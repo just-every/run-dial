@@ -903,7 +903,7 @@
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "6290028b6ccf920e239df12fbb17ff5da4ff364269dd358bc11d96d6c604c9d7",
+      "sha256": "124bda89ebe71692e41daa94527fcc6c2a8dc24890fedb0b0613acf92fead714",
       "executable": false
     },
     "base-copies.json": {
@@ -923,7 +923,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "626186b24ef28160ca431ce482daf539699a35a5f57bc4c40453d55e27d1db04",
+      "sha256": "50773a4e180c0d29f205316fb91173fd52da7f5997a7c55141f2ecce26d5f654",
       "executable": false
     },
     "DEMO.md": {

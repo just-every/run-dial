@@ -18,10 +18,10 @@ owner lands on authenticated `/setup`, see `OPERATIONS.md` for completion.
 cookie after the page trades it); treat the line as a credential. Local dev uses one-click sign-in and silently suppresses mail. The product name
 reads Dial Dev; demos read Dial Demo. Dev persona endpoints remain key-gated;
 there is no injected identity bar or captured-mail inbox.
-Stop dev with `rer dev --stop` or Ctrl-C before verification.
+Stop dev with `rer dev --stop` or Ctrl-C before a build.
 
 ```sh
-rer verify
+rer build
 rer export --output exports/dial.rer
 rer reset --yes
 rer import --input exports/dial.rer --yes
@@ -29,6 +29,10 @@ rer setup --owner-email you@example.com
 rer deploy --dry-run
 rer describe
 ```
+
+Before a deploy, run the tests of the files you touched and `rer build`; add
+`rer deploy --dry-run` to validate the real target. `rer verify` is the whole
+suite and runs in CI, so do not run it locally before a deploy.
 
 Export anything needed before reset and save the original private settings
 securely outside the local state paths. Restore those settings, including the
