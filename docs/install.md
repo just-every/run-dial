@@ -137,8 +137,9 @@ Configure the inputs before the dry run:
    `MAIL_PROVIDER=rer`, `MAIL_FROM`, `MAIL_RELAY_URL` and the private
    `MAIL_API_KEY`. Dial sends no texts, so the answer's `TEXT_RELAY_URL` may stay
    in the file; rer leaves it unbound. Nothing in the checkout changes.
-   To move an existing Worker to the relay, add `--set-secret MAIL_API_KEY,MAIL_FROM`
-   to the deploy: a Worker keeps its held key and sender otherwise.
+   To move an existing Worker to the relay, run once
+   `rer deploy --env-file <file> --set-secret MAIL_PROVIDER,MAIL_FROM,MAIL_RELAY_URL,MAIL_API_KEY`:
+   a plain deploy keeps the Worker's held key and sender.
 
    `MAIL_PROVIDER`, `MAIL_FROM` and `MAIL_RELAY_URL` are public settings and print
    in rer's output; `MAIL_API_KEY` is the private runtime binding.
