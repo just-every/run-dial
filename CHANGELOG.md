@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.3 — 2026-12-01
+
+Dial 0.5.3 stops sending a probe to the managed-mail relay every minute. It pins rer 0.2.140.
+
+Dial used to send an empty `{}` message to the managed-mail relay once a minute to check the relay's health, and the relay refused each one. That probe is removed. With `MAIL_PROVIDER=rer`, the mail check now reads Dial's own settings (the key, the relay URL and the sender) and the last refusal a real send recorded, and calls nothing. Mail health comes from real sends: an accepted send, a 401, a 402 or 403, or a 5xx is recorded, and only a real accepted send clears a recorded refusal. The Resend and SendGrid checks are unchanged.
+
+There are no migrations. Update in place: a redeploy keeps the Worker's held key and sender.
+
 ## 0.5.2 — 2026-11-30
 
 Dial 0.5.2 takes its mail provider and relay settings from the deploy env file. It pins rer 0.2.140.

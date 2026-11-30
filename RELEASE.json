@@ -1,9 +1,9 @@
 {
-  "version": "0.5.2",
-  "previousVersion": "0.5.1",
+  "version": "0.5.3",
+  "previousVersion": "0.5.2",
   "rer": "0.2.140",
-  "date": "2026-11-30",
-  "publicReleaseNotes": "Dial 0.5.2 takes its mail provider and relay settings from the deploy env file. It pins rer 0.2.140.\n\nA sender from a Run Edit Run Business (`MAIL_PROVIDER=rer`, `MAIL_FROM`, `MAIL_RELAY_URL` and the private `MAIL_API_KEY`) goes into the private `--env-file` as it is; nothing in the checkout changes. SendGrid stays available: set `MAIL_PROVIDER=sendgrid` and give the SendGrid key as `MAIL_API_KEY`. The deploy no longer reads `SENDGRID_API_KEY`.\n\nThere are no migrations. A redeploy keeps the Worker's held key and sender. To move an existing Worker to the relay, run `rer deploy --env-file <file> --set-secret MAIL_PROVIDER,MAIL_FROM,MAIL_RELAY_URL,MAIL_API_KEY` once.",
+  "date": "2026-12-01",
+  "publicReleaseNotes": "Dial 0.5.3 stops sending a probe to the managed-mail relay every minute. It pins rer 0.2.140.\n\nDial used to send an empty `{}` message to the managed-mail relay once a minute to check the relay's health, and the relay refused each one. That probe is removed. With `MAIL_PROVIDER=rer`, the mail check now reads Dial's own settings (the key, the relay URL and the sender) and the last refusal a real send recorded, and calls nothing. Mail health comes from real sends: an accepted send, a 401, a 402 or 403, or a 5xx is recorded, and only a real accepted send clears a recorded refusal. The Resend and SendGrid checks are unchanged.\n\nThere are no migrations. Update in place: a redeploy keeps the Worker's held key and sender.",
   "screenshots": [
     {
       "path": ".github/assets/screenshots/bookings-1600.webp",
@@ -17,5 +17,5 @@
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Update Dial 0.5.1 in place with the pinned rer 0.2.140; there are no migrations. A redeploy keeps the held MAIL_API_KEY and MAIL_FROM. A fresh SendGrid install gives its key as MAIL_API_KEY; a Run Edit Run Business sender's settings go into the deploy env file unchanged."
+  "agentUpdateInstructions": "Update Dial 0.5.2 in place with the pinned rer 0.2.140; there are no migrations. Redeploy as usual: the held MAIL_API_KEY and MAIL_FROM are kept, and no env-file or --set-secret change is needed. After the update Dial no longer sends a {} probe to the managed-mail relay each minute; mail health comes from real sends."
 }

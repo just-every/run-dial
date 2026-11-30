@@ -903,7 +903,7 @@
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "08952fbd5e758df9fbbf9c0bbc6dccc2cce71ae7a0d346a563b43e018ff0afab",
+      "sha256": "6290028b6ccf920e239df12fbb17ff5da4ff364269dd358bc11d96d6c604c9d7",
       "executable": false
     },
     "base-copies.json": {
@@ -915,7 +915,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "c096e3b67f59b77d26a735479d2434930161d407fb0f714dddc46c2cac72e57f",
+      "sha256": "cc74c7b887738e7f76e8bfac80a4c920249f43b2b191658e83688a20a3400603",
       "executable": false
     },
     "CLAUDE.md": {
@@ -4343,7 +4343,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "614ef0e4716666be19e1e5c993854268dc0fe6f5ae2fc3d4a988034789c217c2",
+      "sha256": "8ba8853482d9469aca74b8a94270dff3dfb961acd689ba5ec17ae62328fcfde1",
       "executable": false
     },
     "pnpm-lock.yaml": {
@@ -4375,11 +4375,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "9ef9c06b257dad9e58ab829a49943e7d010f53a6c7a098c5e21d1d445f45eab1",
+      "sha256": "cdafb62ef71bc98352185fcc7dc6ceea79bd6c5adff2411a61ae23a3e97d3120",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "162803a41cb55d5869fdb42e30053daf1c25d0e60f917596419c61eb44ccb244",
+      "sha256": "45af2f4f9572cdd072cdbc8db5bf8a7d565c15faa9aaa7e59e1065ea4f485431",
       "executable": false
     },
     "RENDERING.md": {
@@ -5187,7 +5187,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "54b1d7a34b8c06ce5effaad82bc849eca3ec0f8085083ad7b60260d57d7a3725",
+      "sha256": "c17735b4f95d23e4548c1d47629e33f01999df3c7f3168cea2b2838561ff5f46",
       "executable": false
     },
     "src/agent-door/accounting-tools.ts": {
@@ -6443,7 +6443,7 @@
       "executable": false
     },
     "src/core/features/delivery/service.ts": {
-      "sha256": "ccb75d43f33c58733c7ebe78cf88841f7135a2f0d820b1f4a44fb54bbe47e6b0",
+      "sha256": "8a65335a3f8993ac5eb88bd9925635d0c8c7db47519a133ccfad70e7b1c636e2",
       "executable": false
     },
     "src/core/features/delivery/ui/mail-preferences.tsx": {
@@ -8319,7 +8319,7 @@
       "executable": false
     },
     "src/core/platform/calendar/types.ts": {
-      "sha256": "9ab0b971a16d75793a604fce7215383ed71285070f8cea3b22faff4eef7f3c3c",
+      "sha256": "b56803c522281ff5edaf1b9f20e28846a0b3e741a193455eee3b363af3e69391",
       "executable": false
     },
     "src/core/platform/crypto/sealed.ts": {
@@ -8355,7 +8355,7 @@
       "executable": false
     },
     "src/core/platform/mail/base-mail.ts": {
-      "sha256": "27a2dafbe450e6148c65683c6edc0366eacd84e318540e09937f8525fc9173ff",
+      "sha256": "8280044d58b2bf097c9d9f69beae31b2ea73d63c165cc203db544bdb0fccd466",
       "executable": false
     },
     "src/core/platform/mail/connection-message.ts": {
@@ -8375,7 +8375,7 @@
       "executable": false
     },
     "src/core/platform/mail/managed-relay.ts": {
-      "sha256": "cfce5f1dfa7e6520b0c5f00aeaec76a03ce1fc312a191cbd2c55c6b0c0bdca6d",
+      "sha256": "51262f62e181a332bd1e84aa144d68bee2bde999847572045776e75be9f3ddf7",
       "executable": false
     },
     "src/core/platform/mail/resend.ts": {
@@ -10127,11 +10127,11 @@
       "executable": false
     },
     "tests/mail-connection/editor-readiness-journey.mjs": {
-      "sha256": "83ffa0debec8fb274458c463b7f91a30cd751aca3425e23f872161719eb2c8d9",
+      "sha256": "f7aeb25ceb9bd8b47a79ee4d038644b346d6f1e89f4d9c61415fdd9c945fb99c",
       "executable": false
     },
     "tests/mail-connection/fixture.mjs": {
-      "sha256": "c1ac363ab524b260f3930dfb778f65569245e8a5587899c3cfb1d8977bb51efd",
+      "sha256": "4049a3b5cde238ee16d03972e3bb934580efe78ce42e09f310b2963aef91cc5b",
       "executable": false
     },
     "tests/mail-connection/health-journey.mjs": {
@@ -10203,7 +10203,7 @@
       "executable": false
     },
     "tests/managed-mail.test.mjs": {
-      "sha256": "2b16ff70d255f7b060232936840ddcb868d69eceb5a64e0dac3226d3724bb382",
+      "sha256": "f7049ac045b6bb5e080e942d4956ec59a1453c1220d789974665a79f77ba659d",
       "executable": false
     },
     "tests/move-in-booking-actions.test.mjs": {
