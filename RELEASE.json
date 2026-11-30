@@ -1,9 +1,9 @@
 {
-  "version": "0.5.1",
-  "previousVersion": "0.5.0",
+  "version": "0.5.2",
+  "previousVersion": "0.5.1",
   "rer": "0.2.140",
-  "date": "2026-11-25",
-  "publicReleaseNotes": "Dial 0.5.1 supports hosted setup with mail off and owner sign-in through rer. It pins rer 0.2.140.\n\nDeploy with `MAIL_PROVIDER=none` to set up hosted Dial without a mail sender or API key. The setup owner signs in with `rer signin`. Configure a mail provider before opening booking pages that send confirmations or management links.\n\nThis release also adds group seat capacity and English or Spanish booking confirmations. Archive preflight matches installed files against the rer migration ledger.\n\nBack up Dial 0.5.0 before updating in place. Adopt 0.5.1 with the pinned rer 0.2.140 and apply the 39 pending migrations through the normal upgrade runner. Preserve the existing migration ledger and already applied SQL. Confirm owner access and check existing records before resuming writes.",
+  "date": "2026-11-30",
+  "publicReleaseNotes": "Dial 0.5.2 takes its mail provider and relay settings from the deploy env file. It pins rer 0.2.140.\n\nA sender from a Run Edit Run Business (`MAIL_PROVIDER=rer`, `MAIL_FROM`, `MAIL_RELAY_URL` and the private `MAIL_API_KEY`) goes into the private `--env-file` as it is; nothing in the checkout changes. SendGrid stays available: set `MAIL_PROVIDER=sendgrid` and give the SendGrid key as `MAIL_API_KEY`. The deploy no longer reads `SENDGRID_API_KEY`.\n\nThere are no migrations. A redeploy keeps the Worker's held key and sender. To move an existing Worker to the relay, run `rer deploy --env-file <file> --set-secret MAIL_PROVIDER,MAIL_FROM,MAIL_RELAY_URL,MAIL_API_KEY` once.",
   "screenshots": [
     {
       "path": ".github/assets/screenshots/bookings-1600.webp",
@@ -13,169 +13,9 @@
       "height": 1000
     }
   ],
-  "contractChanges": {
-    "EVENT-007": "PARTIAL: native owner-session group capacity from 2 to 1,000 for free, unapproved single-host events with one fixed duration and location and no additional guests or connected calendar. Atomic seat admission, private per-invitee booking authority and reminders, individual cancellation, upgrade and archive custody are implemented. Controls, waitlist, whole-slot cancellation, shared calendar delivery and priced or approval group combinations remain unimplemented.",
-    "LOCALE-001": "MISSING judgment retained pending clause review; added native proof: native owner-session English or Spanish confirmation language, defaulting existing events to English. Built-in invitee confirmations snapshot the language, keep operator text and named timezones, render Spanish dates with explicit 12-hour times, and freeze delivery bytes for retries. Ordinary edits, draft duplication and native archive restoration preserve configuration. Other languages, invitee surfaces, mail families, managed locale templates and browser qualification remain held."
-  },
+  "contractChanges": {},
   "extensionPointChanges": [],
-  "migrations": [
-    {
-      "id": "0066_calendar_connection_health_changes.sql",
-      "buyerSteps": "Back up first. Apply once through the normal upgrade runner in migration order, keeping previous entries in the migration ledger."
-    },
-    {
-      "id": "0067_request_browser_timezone.sql",
-      "buyerSteps": "Back up first. Apply once through the normal upgrade runner in migration order, keeping previous entries in the migration ledger."
-    },
-    {
-      "id": "0068_stripe_payments.sql",
-      "buyerSteps": "Back up first. Apply once through the normal upgrade runner in migration order, keeping previous entries in the migration ledger."
-    },
-    {
-      "id": "0069_deposits_refunds_fees.sql",
-      "buyerSteps": "Back up first. Apply once through the normal upgrade runner in migration order, keeping previous entries in the migration ledger."
-    },
-    {
-      "id": "0070_sales_tax_receipts_invoices.sql",
-      "buyerSteps": "Back up first. Apply once through the normal upgrade runner in migration order, keeping previous entries in the migration ledger."
-    },
-    {
-      "id": "0071_erasure_stripe_customers.sql",
-      "buyerSteps": "Back up first. Apply once through the normal upgrade runner in migration order, keeping previous entries in the migration ledger."
-    },
-    {
-      "id": "0072_invitee_guests.sql",
-      "buyerSteps": "Back up first. Apply once through the normal upgrade runner in migration order, keeping previous entries in the migration ledger."
-    },
-    {
-      "id": "0073_booking_approval_requests.sql",
-      "buyerSteps": "Back up first. Apply once through the normal upgrade runner in migration order, keeping previous entries in the migration ledger."
-    },
-    {
-      "id": "0074_payment_erasure.sql",
-      "buyerSteps": "Back up first. Apply once through the normal upgrade runner in migration order, keeping previous entries in the migration ledger."
-    },
-    {
-      "id": "0075_paid_approval.sql",
-      "buyerSteps": "Back up first. Apply once through the normal upgrade runner in migration order, keeping previous entries in the migration ledger."
-    },
-    {
-      "id": "0076_processor_erasure_requests.sql",
-      "buyerSteps": "Back up first. Apply once through the normal upgrade runner in migration order, keeping previous entries in the migration ledger."
-    },
-    {
-      "id": "0077_client_records.sql",
-      "buyerSteps": "Back up first. Apply once through the normal upgrade runner in migration order, keeping previous entries in the migration ledger."
-    },
-    {
-      "id": "0078_meeting_polls.sql",
-      "buyerSteps": "Back up first. Apply once through the normal upgrade runner in migration order, keeping previous entries in the migration ledger."
-    },
-    {
-      "id": "0079_payment_reconciliation.sql",
-      "buyerSteps": "Back up first. Apply once through the normal upgrade runner in migration order, keeping previous entries in the migration ledger."
-    },
-    {
-      "id": "0080_workspace_notices.sql",
-      "buyerSteps": "Back up first. Apply once through the normal upgrade runner in migration order, keeping previous entries in the migration ledger."
-    },
-    {
-      "id": "0081_your_hours.sql",
-      "buyerSteps": "Back up first. Apply once through the normal upgrade runner in migration order, keeping previous entries in the migration ledger."
-    },
-    {
-      "id": "0082_site_look.sql",
-      "buyerSteps": "Back up first. Apply once through the normal upgrade runner in migration order, keeping previous entries in the migration ledger."
-    },
-    {
-      "id": "0083_payment_entitlements.sql",
-      "buyerSteps": "Back up first. Apply once through the normal upgrade runner in migration order, keeping previous entries in the migration ledger."
-    },
-    {
-      "id": "0084_microsoft_calendar.sql",
-      "buyerSteps": "Back up first. Apply once through the normal upgrade runner in migration order, keeping previous entries in the migration ledger."
-    },
-    {
-      "id": "0085_analytics.sql",
-      "buyerSteps": "Back up first. Apply once through the normal upgrade runner in migration order, keeping previous entries in the migration ledger."
-    },
-    {
-      "id": "0086_import_role_boundary.sql",
-      "buyerSteps": "Back up first. Apply once through the normal upgrade runner in migration order, keeping previous entries in the migration ledger."
-    },
-    {
-      "id": "0087_webhook_sources.sql",
-      "buyerSteps": "Back up first. Apply once through the normal upgrade runner in migration order, keeping previous entries in the migration ledger."
-    },
-    {
-      "id": "0088_webhooks.sql",
-      "buyerSteps": "Back up first. Apply once through the normal upgrade runner in migration order, keeping previous entries in the migration ledger."
-    },
-    {
-      "id": "0089_event_type_webhook_cleanup.sql",
-      "buyerSteps": "Back up first. Apply once through the normal upgrade runner in migration order, keeping previous entries in the migration ledger."
-    },
-    {
-      "id": "0090_api_credentials.sql",
-      "buyerSteps": "Back up first. Apply once through the normal upgrade runner in migration order, keeping previous entries in the migration ledger."
-    },
-    {
-      "id": "0091_public_api.sql",
-      "buyerSteps": "Back up first. Apply once through the normal upgrade runner in migration order, keeping previous entries in the migration ledger."
-    },
-    {
-      "id": "0092_workflows.sql",
-      "buyerSteps": "Back up first. Apply once through the normal upgrade runner in migration order, keeping previous entries in the migration ledger."
-    },
-    {
-      "id": "0093_payment_coupons.sql",
-      "buyerSteps": "Back up first. Apply once through the normal upgrade runner in migration order, keeping previous entries in the migration ledger."
-    },
-    {
-      "id": "0094_coupon_issuance_receipts.sql",
-      "buyerSteps": "Back up first. Apply once through the normal upgrade runner in migration order, keeping previous entries in the migration ledger."
-    },
-    {
-      "id": "0095_api_consent.sql",
-      "buyerSteps": "Back up before applying in filename order after 0094. Preserve every previously applied migration byte. Adds explicit delegated API consent, single-use PKCE authorization codes and native API host partitions. Existing machine applications keep client-credentials grants and existing credentials acquire no delegated grant. Recover with the pre-upgrade backup and matching code rather than resetting populated state."
-    },
-    {
-      "id": "0096_api_authority_cleanup.sql",
-      "buyerSteps": "Back up before applying in filename order after 0094. Preserve every previously applied migration byte. Adds authority cleanup triggers for native operator, application and consent changes. Preserves authored data while invalidating credentials whose issuing authority ends. Recover with the pre-upgrade backup and matching code rather than resetting populated state."
-    },
-    {
-      "id": "0097_api_authority_revocation.sql",
-      "buyerSteps": "Back up before applying in filename order after 0094. Preserve every previously applied migration byte. Permanently revokes old API authority on native role changes so restoring a role cannot revive prior credentials or consent. Recover with the pre-upgrade backup and matching code rather than resetting populated state."
-    },
-    {
-      "id": "0098_booking_webhook_hosts.sql",
-      "buyerSteps": "Back up before applying in filename order after 0094. Preserve every previously applied migration byte. Binds booking webhook receivers and queued delivery authority to the booking event host, including active native host partitions. Preserves prior booking and delivery history. Recover with the pre-upgrade backup and matching code rather than resetting populated state."
-    },
-    {
-      "id": "0099_business_settings.sql",
-      "buyerSteps": "Back up first. Apply once through the normal upgrade runner in migration order, keeping previous entries in the migration ledger."
-    },
-    {
-      "id": "0100_business_people.sql",
-      "buyerSteps": "Back up first. Apply once through the normal upgrade runner in migration order, keeping previous entries in the migration ledger."
-    },
-    {
-      "id": "0101_agent_door.sql",
-      "buyerSteps": "Back up first. Apply once through the normal upgrade runner in migration order, keeping previous entries in the migration ledger."
-    },
-    {
-      "id": "0102_group_seat_capacity.sql",
-      "buyerSteps": "Apply in filename order after a verified backup. Existing events retain null group capacity and ordinary overlap exclusion. Group capacity is configured through the native authenticated event endpoints; disconnect the calendar first. Existing booking records remain the seat ledger; the migration adds configuration guards and a slot lookup index."
-    },
-    {
-      "id": "0103_poll_reminders.sql",
-      "buyerSteps": "Back up first. Apply once through the normal upgrade runner in migration order, keeping previous entries in the migration ledger."
-    },
-    {
-      "id": "0104_confirmation_language.sql",
-      "buyerSteps": "Back up and apply in filename order after 0103. Adds per-event confirmation language with English as the default; existing events, bookings and queued messages remain unchanged. Configure English or Spanish through the authenticated native event confirmation-language endpoint. Restore a verified backup with matching code to recover; do not reset populated state."
-    }
-  ],
+  "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Back up Dial 0.5.0 before updating in place. Adopt 0.5.1 with the pinned rer 0.2.140 and apply the 39 pending migrations through the normal upgrade runner. Preserve the existing migration ledger and already applied SQL. Confirm owner access and check existing records before resuming writes. Deploy with `MAIL_PROVIDER=none` to set up hosted Dial without a mail sender or API key. The setup owner signs in with `rer signin`. Configure a mail provider before opening booking pages that send confirmations or management links. Keep existing provider configuration where the workspace needs mail."
+  "agentUpdateInstructions": "Update Dial 0.5.1 in place with the pinned rer 0.2.140; there are no migrations. A redeploy keeps the held MAIL_API_KEY and MAIL_FROM. A fresh SendGrid install gives its key as MAIL_API_KEY; a Run Edit Run Business sender's settings go into the deploy env file unchanged."
 }

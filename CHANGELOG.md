@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.2 — 2026-11-30
+
+Dial 0.5.2 takes its mail provider and relay settings from the deploy env file. It pins rer 0.2.140.
+
+A sender from a Run Edit Run Business (`MAIL_PROVIDER=rer`, `MAIL_FROM`, `MAIL_RELAY_URL` and the private `MAIL_API_KEY`) goes into the private `--env-file` as it is; nothing in the checkout changes. SendGrid stays available: set `MAIL_PROVIDER=sendgrid` and give the SendGrid key as `MAIL_API_KEY`. The deploy no longer reads `SENDGRID_API_KEY`.
+
+There are no migrations. A redeploy keeps the Worker's held key and sender. To move an existing Worker to the relay, run `rer deploy --env-file <file> --set-secret MAIL_PROVIDER,MAIL_FROM,MAIL_RELAY_URL,MAIL_API_KEY` once.
+
 ## 0.5.1 — 2026-11-25
 
 Dial 0.5.1 supports hosted setup with mail off and owner sign-in through rer. It pins rer 0.2.140.
