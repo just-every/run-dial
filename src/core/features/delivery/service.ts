@@ -70,10 +70,10 @@ export class ProviderDeliveryService {
     if(job.channel==="analytics") { if(!this.analytics)throw new Error("Analytics delivery is not configured"); return this.analytics.process(job.outboxId,now); }
     const record = await this.repository.claim(job.outboxId, now.toISOString());
     if (!record) return "not_due";
+    let providerMessageId: string | null | undefined;
     try {
-      const providerMessageId = await this.execute(record, now);
+      providerMessageId = await this.execute(record, now);
       await this.repository.succeeded(record, providerMessageId);
-      return "succeeded";
     } catch (error) {
       const failure = asProviderFailure(error);
       const backoff = retryDelaysMs[record.attempts - 1];
@@ -82,7 +82,8 @@ export class ProviderDeliveryService {
       // deadline, remaining retries are due immediately; late work is final.
       const delay = backoff === undefined ? undefined : Math.min(Math.max(backoff, (failure.retryAfterSeconds ?? 0) * 1000), remainingMs);
       const retryable = failure.retryable && delay !== undefined && remainingMs >= 0;
-      if (failure.code === "unauthorized" && ["mail_send", "reminder"].includes(record.kind)) await this.repository.setMailHealth("unhealthy", failure.code);
+      if (this.repository.mailProvider !== "rer" && failure.code === "unauthorized" && ["mail_send", "reminder"].includes(record.kind)) await this.repository.setMailHealth("unhealthy", failure.code);
+      await this.recordRelayOutcome(record, failure);
       await this.repository.failed(record, {
         retryable,
         errorCode: failure.code,
@@ -90,6 +91,8 @@ export class ProviderDeliveryService {
       }, now.toISOString());
       return retryable ? "retrying" : "failed";
     }
+    if (providerMessageId !== undefined) await this.recordRelayOutcome(record);
+    return "succeeded";
   }
 
   /**
@@ -284,6 +287,19 @@ export class ProviderDeliveryService {
       }
     }
     throw new ProviderFailure("invalid_delivery_payload", false);
+  }
+
+  /** The relay has no read-only probe, so its health is what real sends last met: accepted, 401, 402/403 or 5xx. */
+  private async recordRelayOutcome(record: DeliveryOutboxRecord, failure?: ProviderFailure) {
+    if (this.repository.mailProvider !== "rer" || !["mail_send", "reminder"].includes(record.kind)) return;
+    let reason: string | null;
+    if (!failure) reason = null;
+    else if (failure.code === "unauthorized" || failure.code === "forbidden") reason = failure.code;
+    else if (failure.relayOutage) reason = "provider_unavailable";
+    else return;
+    const status = reason === null ? "healthy" : "unhealthy";
+    const transition = await this.repository.setMailHealth(status, reason);
+    if (transition.changed) await this.repository.enqueueConnectionAlert({ provider: this.repository.mailProvider, status, reason, alertCycle: transition.alertCycle });
   }
 
   private async checkMailConnectionInternal() {

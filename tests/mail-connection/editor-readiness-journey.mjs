@@ -23,7 +23,7 @@ export async function editorReadinessJourney({ page, origin, f, event, calls, sc
     await f.db.prepare('DELETE FROM provider_connection_health').run();
     const unrecorded = calls.length;
     assert.equal((await open()).ready, true);
-    assert.equal(calls.length, unrecorded + 1, `${width}px: an unchecked sender is checked once`);
+    assert.equal(calls.length, unrecorded, `${width}px: an unchecked sender is read from local configuration, never the relay`);
     assert.equal((await recorded())[0]?.status, 'healthy');
 
     // A current record is read as it stands; viewing makes no provider request.
@@ -78,7 +78,7 @@ export async function editorReadinessJourney({ page, origin, f, event, calls, sc
     assert.equal((await open(true)).ready, true);
     await screenshot(`editor-readiness-${width}-stale.png`);
     await expect.poll(async () => (await recorded())[0].checkedAt).not.toBe(old);
-    assert.ok(calls.length > stale, `${width}px: the refresh checks the provider after the response`);
+    assert.equal(calls.length, stale, `${width}px: the refresh sends nothing to the relay`);
 
     // A recorded failure stays visible under the live event's header, with its repair link.
     await f.db.prepare("UPDATE provider_connection_health SET status='unhealthy',unhealthy_code='unauthorized',last_checked_at=?").bind(new Date().toISOString()).run();
@@ -88,7 +88,7 @@ export async function editorReadinessJourney({ page, origin, f, event, calls, sc
     assert.equal(calls.length, unhealthy, `${width}px: a recorded failure needs no provider request`);
     assert.ok(await page.evaluate(() => globalThis.document.documentElement.scrollWidth <= globalThis.innerWidth));
     await screenshot(`editor-readiness-${width}-unhealthy.png`);
-    assert.equal((await f.request('/api/app/mail/check', {})).status, 200);
+    assert.equal((await f.request('/api/app/mail/check', {})).status, 503);
     const advanced = page.getByRole('link', { name: /^Advanced settings/ });
     const originalRow = await advanced.elementHandle();
     await advanced.focus(); await page.keyboard.press('Enter');

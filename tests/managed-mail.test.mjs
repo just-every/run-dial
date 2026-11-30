@@ -33,7 +33,7 @@ test('NOTIFY-005: the emitted Worker sends Managed sign-in mail, refuses redirec
     const body = await request.json();
     calls.push(body);
     if (status === 307) return new Response(null, { status, headers: { Location: 'https://credential-thief.example.test/' } });
-    if (!Object.keys(body).length) return Response.json({ error: 'Invalid message' }, { status: status === 401 ? 401 : 400 });
+    assert.ok(body.to, 'only a real message ever reaches the relay');
     assert.deepEqual(Object.keys(body).sort(), ['html', 'subject', 'text', 'to']);
     assert.ok(['invitee@example.test', 'owner@example.test'].includes(body.to));
     return Response.json(status === 202 ? { accepted: true } : { error: 'sensitive provider body must not reach Dial' }, { status, headers: status === 429 ? { 'Retry-After': retryAfter } : {} });
@@ -198,7 +198,23 @@ test('NOTIFY-005: the emitted Worker sends Managed sign-in mail, refuses redirec
     await screenshot(`managed-mail-credential-${width}.png`);
     status = 202;
   }
+  // A real accepted send is what clears a refusal the relay gave; the check itself never calls the relay.
+  for (const [refusal, reason] of [[403, 'forbidden'], [503, 'provider_unavailable']]) {
+    status = refusal;
+    await enqueue(`managed-${reason}`);
+    await processDelivery(`managed-${reason}`);
+    const recorded = await (await f.request('/api/app/mail/connection')).json();
+    assert.equal(recorded.state, 'unhealthy'); assert.equal(recorded.reason, reason);
+  }
+  status = 202;
+  const beforeCron = calls.length;
+  for (let minute = 0; minute < 3; minute++) await f.scheduled();
+  assert.equal(calls.length, beforeCron, 'three minutes of the scheduled pass send nothing to the relay');
+  assert.equal((await f.request('/api/app/mail/check', {})).status, 503, 'a recorded refusal stands until a real send is accepted');
+  await enqueue('managed-recovered');
+  assert.equal(await processDelivery('managed-recovered'), 'succeeded');
   assert.equal((await f.request('/api/app/mail/check', {})).status, 200);
+  assert.equal(calls.length, beforeCron + 1, 'the check sent nothing; the one real send did');
   await bookingRelayJourney(f, event, calls);
   t.diagnostic('real booking: relay 202 with a null receipt is durably accepted; both cancellation notices succeed; invitee calendar file is available through the mail’s private download link');
   const bookingUrl = origin + '/book/robin/project-conversation';

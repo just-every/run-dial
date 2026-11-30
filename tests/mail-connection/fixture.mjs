@@ -103,5 +103,6 @@ export async function emittedFixture(t, overrides, outbound) {
     const result = await app.queue('managed-mail-jobs', [{ id: crypto.randomUUID(), timestamp: new Date(), attempts: 1, body: { outboxId } }]);
     assert.equal(result.outcome, 'ok');
   };
-  return { db, fetch, request, queue };
+  const scheduled = async () => { const result = await app.scheduled({ cron: '* * * * *' }); assert.equal(result.outcome, 'ok'); };
+  return { db, fetch, request, queue, scheduled };
 }

@@ -29,6 +29,8 @@ export class ProviderFailure extends Error {
     readonly code: ProviderFailureCode,
     readonly retryable: boolean,
     readonly retryAfterSeconds?: number,
+    /** The relay answered 5xx: its health is recorded, while the message's own outcome stays unknown. */
+    readonly relayOutage = false,
   ) {
     super(code);
   }

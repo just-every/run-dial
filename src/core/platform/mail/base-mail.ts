@@ -7,7 +7,7 @@ import { ProviderFailure } from "../calendar/types";
 import type { MailMessage, MailSender, MailSendResult } from "./types";
 import { suppressesMail } from "./development";
 import { checkMailProvider } from "./connection";
-import { checkManagedRelay, managedRelaySender, type BaseMessage, type BaseResult, type BaseSender } from "./managed-relay";
+import { checkManagedRelayConfig, managedRelaySender, type BaseMessage, type BaseResult, type BaseSender } from "./managed-relay";
 
 type MailRuntime = Pick<RuntimeEnvironment, "MAIL_PROVIDER" | "MAIL_API_KEY" | "MAIL_FROM" | "MAIL_RELAY_URL" | "MAIL_WEBHOOK_KEY" | "RESEND_API_KEY" | "RESEND_FROM_EMAIL"> & Partial<Pick<RuntimeEnvironment, "ENVIRONMENT" | "APP_URL" | "RER_DEMO">>;
 export function mailConfiguration(runtime: MailRuntime) {
@@ -46,7 +46,13 @@ export class BaseMailSender implements MailSender {
     }
     if (config.provider === "none") throw new ProviderFailure("mail_off", false);
     if (!config.from) throw new ProviderFailure("missing_configuration", false);
-    if (config.provider === "rer") return checkManagedRelay({ apiKey: config.apiKey, relayUrl: config.relayUrl }, this.request);
+    if (config.provider === "rer") {
+      // The relay has no read-only route: a check reads local configuration and what real sends last met, and calls nothing.
+      const result = checkManagedRelayConfig({ apiKey: config.apiKey, relayUrl: config.relayUrl });
+      const held = await this.db?.prepare("SELECT unhealthy_code AS code FROM provider_connection_health WHERE provider = 'rer' AND status = 'unhealthy'").first<{ code: string | null }>();
+      if (held?.code === "unauthorized" || held?.code === "forbidden" || held?.code === "provider_unavailable") throw new ProviderFailure(held.code, held.code === "provider_unavailable");
+      return result;
+    }
     return checkMailProvider(config as { provider: "resend" | "sendgrid"; apiKey?: string; from?: string }, this.request);
   }
   async send(message: MailMessage): Promise<MailSendResult> {
@@ -103,6 +109,7 @@ function checkedResult(result: BaseResult, idempotent: boolean): MailSendResult 
   if (result.status === "accepted") return { providerMessageId: result.providerMessageId };
   if (result.status === "rate_limited") throw new ProviderFailure("quota_exhausted", true, result.retryAfterSeconds);
   if (result.code === "unauthorized") throw new ProviderFailure("unauthorized", false);
-  if (result.status === "uncertain") throw new ProviderFailure(idempotent ? "provider_unavailable" : "mail_outcome_unknown", idempotent);
+  if (result.code === "forbidden") throw new ProviderFailure("forbidden", false);
+  if (result.status === "uncertain") throw new ProviderFailure(idempotent ? "provider_unavailable" : "mail_outcome_unknown", idempotent, undefined, result.code === "provider_unavailable");
   throw new ProviderFailure("permanent_delivery_failure", false);
 }

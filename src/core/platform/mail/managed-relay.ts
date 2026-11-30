@@ -21,20 +21,15 @@ export function managedRelaySender(config: RelayConfig, request: typeof fetch): 
       return response;
     } }) as BaseSender;
     const result = await sender.send(message);
-    return { ...result, ...(status === 401 ? { code: "unauthorized" } : {}), ...(retryAfterSeconds === undefined ? {} : { retryAfterSeconds }) };
+    const code = status === 401 ? "unauthorized" : status === 402 || status === 403 ? "forbidden" : status !== undefined && status >= 500 ? "provider_unavailable" : undefined;
+    return { ...result, ...(code ? { code } : {}), ...(retryAfterSeconds === undefined ? {} : { retryAfterSeconds }) };
   } };
 }
 
-/** The relay authenticates and checks hosting before rejecting an empty message.
- * This read-only probe consumes no send allowance and never sends test mail. */
-export async function checkManagedRelay(config: RelayConfig, request: typeof fetch) {
-  try { managedRelaySender(config, request); }
+/** The relay has no read-only route, so nothing is sent to it to check it: a check reads only local configuration
+ * (key, relay URL, from). Relay health is recorded from real sends' outcomes. */
+export function checkManagedRelayConfig(config: RelayConfig) {
+  try { managedRelaySender(config, fetch); }
   catch { throw new ProviderFailure("missing_configuration", false); }
-  let response: Response;
-  try {
-    response = await request(config.relayUrl!, { method: "POST", redirect: "manual", signal: AbortSignal.timeout(10_000),
-      headers: { Authorization: `Bearer ${config.apiKey}`, "Content-Type": "application/json" }, body: "{}" });
-  } catch { throw new ProviderFailure("provider_unavailable", true); }
-  if (response.status !== 400) throw new ProviderFailure(response.status === 401 ? "unauthorized" : [402, 403].includes(response.status) ? "forbidden" : "provider_unavailable", response.status >= 500);
   return { checkedAt: new Date().toISOString() };
 }
