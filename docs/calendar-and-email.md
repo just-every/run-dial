@@ -57,7 +57,7 @@ Set this up before deploying a hosted Dial. After deploy claims the owner, the f
 1. Choose the sender address, such as `hello@example.com`. Any address works if SendGrid has verified it or its domain.
 2. In SendGrid, verify that exact address as a Single Sender, or authenticate its exact domain.
 3. Create an API key with Mail Send (`mail.send`) permission and read access to verified senders and authenticated domains.
-4. Give the sender as `MAIL_FROM` and the API key as `SENDGRID_API_KEY` to your first deploy, as in [Reference: deploy inputs](install.md#reference-deploy-inputs). Deploy stores them as Worker secrets.
+4. Give `MAIL_PROVIDER=sendgrid`, the sender as `MAIL_FROM` and the API key as `MAIL_API_KEY` to your first deploy, as in [Reference: deploy inputs](install.md#reference-deploy-inputs). Deploy stores them as Worker secrets.
 5. After you deploy, choose **Check sender** under **Transactional mail** in **Settings**. It reads your SendGrid account and sends no test email. A successful actual check is required before publishing or opening requests.
 
 The first deploy stops before it creates anything if the API key or sender is missing. Later deploys keep the stored values and do not replace them when you change the variables. Before the first sender check, Settings says **Not yet checked**; a missing-configuration result is only reported after a check finds missing required inputs.

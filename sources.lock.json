@@ -939,7 +939,7 @@
       "executable": false
     },
     "deploy.json": {
-      "sha256": "dade164cc4dc7f0ba205e2867d01b407606ce26fbd956d0ff15cc96cc8006875",
+      "sha256": "be137d55f85bc615a6a6f99c74d125d3baa783776164695ad3853c87f3d2d72f",
       "executable": false
     },
     "deploy/origin.json": {
@@ -967,7 +967,7 @@
       "executable": false
     },
     "docs/calendar-and-email.md": {
-      "sha256": "966b0a2dbed41ed8320a095db19692ca13aa5a2fc625496188697c516f70a084",
+      "sha256": "5a130001cd1537bd1971afbea1b8c2a71cee09ca1e94f1e7b56e4002af81da1e",
       "executable": false
     },
     "docs/CLAIMS.md": {
@@ -991,7 +991,7 @@
       "executable": false
     },
     "docs/install.md": {
-      "sha256": "1d90695a9e32f990d854a14b3bf95f2528726429af17d412689c71a73ac4688a",
+      "sha256": "e53dbbd128ba4b1144bb5bb560693ad79f8b7a74007e7525bcd683a2d5140f38",
       "executable": false
     },
     "docs/overview.md": {
@@ -4327,7 +4327,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "15d89d1dfc75cdf10535d15d618212d27172fe9cdfa95665f56a15f0197a7f1a",
+      "sha256": "b309b1b6be81fa47c0c0d17cb3038cacb565d7cce65a7c5de88b45385e9923ca",
       "executable": false
     },
     "operations/operations.mjs": {
@@ -4371,7 +4371,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "c077e5a834937947edf3c2ad0e5372daae089c46686c729759f8cde8f89a15cf",
+      "sha256": "37beab5515d189c70f4b19d344fbdfad6188e56f75b9d997cb2cd0ae805e7c49",
       "executable": false
     },
     "RELEASE.json": {
@@ -10119,7 +10119,7 @@
       "executable": false
     },
     "tests/mail-connection.test.mjs": {
-      "sha256": "262836c8b0610586626e103d9d35bf12d83777f6e96ce3d16fe3d0de45f762cf",
+      "sha256": "ed62e53879f905e07eeaac6939cfc655bb57b2eacbb8fe982be2b589022e616a",
       "executable": false
     },
     "tests/mail-connection/booking-journey.mjs": {

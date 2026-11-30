@@ -32,8 +32,8 @@ async function verifyPublication(f) {
   const declaration = JSON.parse(await readFile('deploy.json', 'utf8'));
   const { secretBindings } = await import('../node_modules/@runeditrun/rer/modules/deploy-kit/worker.mjs');
   const { ownerPlan } = await import('../node_modules/@runeditrun/rer/modules/deploy-kit/owner.mjs');
-  const plan = ownerPlan({ project: declaration.project, environment: 'production', worker: 'mail-fixture', origin: configuration.APP_URL }, declaration, { migrations: [] }, { publicDefaults: { MAIL_PROVIDER: 'sendgrid' } });
-  const inputs = { OWNER_EMAIL: configuration.OWNER_EMAIL, SESSION_SECRET: configuration.SESSION_SECRET, SETUP_TOKEN: configuration.SETUP_TOKEN, SENDGRID_API_KEY: configuration.MAIL_API_KEY, MAIL_FROM: configuration.MAIL_FROM };
+  const plan = ownerPlan({ project: declaration.project, environment: 'production', worker: 'mail-fixture', origin: configuration.APP_URL }, declaration, { migrations: [] }, { publicDefaults: { MAIL_PROVIDER: 'sendgrid', MAIL_RELAY_URL: '' } });
+  const inputs = { OWNER_EMAIL: configuration.OWNER_EMAIL, SESSION_SECRET: configuration.SESSION_SECRET, SETUP_TOKEN: configuration.SETUP_TOKEN, MAIL_API_KEY: configuration.MAIL_API_KEY, MAIL_FROM: configuration.MAIL_FROM };
   await secretBindings({}, 'fixture-worker', plan, inputs, false);
   for (const missing of ['OWNER_EMAIL', 'SESSION_SECRET']) await assert.rejects(secretBindings({}, 'fixture-worker', plan, { ...inputs, [missing]: undefined }, false), /missing-secret/);
   const event = await (await f.request('/__fixture/seed')).json();

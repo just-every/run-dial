@@ -20,7 +20,8 @@
   },
   "vars": {
     "ENVIRONMENT": "production",
-    "MAIL_PROVIDER": "sendgrid"
+    "MAIL_PROVIDER": "sendgrid",
+    "MAIL_RELAY_URL": ""
   },
   "secrets": [
     {
@@ -37,7 +38,7 @@
     },
     {
       "binding": "MAIL_API_KEY",
-      "environment": "SENDGRID_API_KEY",
+      "environment": "MAIL_API_KEY",
       "optional": true
     },
     {
@@ -49,6 +50,11 @@
     {
       "binding": "MAIL_PROVIDER",
       "environment": "MAIL_PROVIDER",
+      "optional": true
+    },
+    {
+      "binding": "MAIL_RELAY_URL",
+      "environment": "MAIL_RELAY_URL",
       "optional": true
     },
     {
@@ -107,6 +113,8 @@
     }
   ],
   "publicSettings": [
-    "MAIL_PROVIDER"
+    "MAIL_PROVIDER",
+    "MAIL_FROM",
+    "MAIL_RELAY_URL"
   ]
 }

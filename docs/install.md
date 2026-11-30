@@ -120,18 +120,26 @@ Configure the inputs before the dry run:
 
 1. Create an owner-only file outside the repository, for example
    `/absolute/private/dial-deploy.env`, with mode `0600`. Replace every example
-   value below with your real values. The SendGrid path uses these inputs:
+   value below with your real values. The file chooses the mail provider.
+   With your own SendGrid account:
 
    ```dotenv
    CLOUDFLARE_ACCOUNT_ID=your-cloudflare-account-id
    CLOUDFLARE_API_TOKEN=your-cloudflare-api-token
    OWNER_EMAIL=you@your-domain.example
+   MAIL_PROVIDER=sendgrid
    MAIL_FROM=bookings@your-verified-domain.example
-   SENDGRID_API_KEY=your-sendgrid-api-key
+   MAIL_API_KEY=your-sendgrid-api-key
    ```
 
-   The deploy declaration sets `MAIL_PROVIDER=sendgrid` and maps
-   `SENDGRID_API_KEY` to the private runtime binding `MAIL_API_KEY`.
+   With a sender from a Run Edit Run Business (`rer business call mail.sender`),
+   write its answer into the same file instead of the SendGrid lines:
+   `MAIL_PROVIDER=rer`, `MAIL_FROM`, `MAIL_RELAY_URL` and the private
+   `MAIL_API_KEY`. Dial sends no texts, so the answer's `TEXT_RELAY_URL` may stay
+   in the file; rer leaves it unbound. Nothing in the checkout changes.
+
+   `MAIL_PROVIDER`, `MAIL_FROM` and `MAIL_RELAY_URL` are public settings and print
+   in rer's output; `MAIL_API_KEY` is the private runtime binding.
    `MAIL_FROM` may use any local part on the verified domain; it need not start
    with `noreply` or `no-reply`. See [Reference: deploy inputs](#reference-deploy-inputs)
    for the runtime names, relay configuration and generated secrets. Keep API
@@ -208,16 +216,15 @@ Every real deploy needs:
 - `CLOUDFLARE_ACCOUNT_ID`: your Cloudflare account ID.
 - `CLOUDFLARE_API_TOKEN`: the API token from step 2 above.
 
-For a new Worker using the supplied SendGrid deploy declaration, supply these
-before either the dry run or a real deploy:
+For a new Worker, supply these before either the dry run or a real deploy:
 
 - `OWNER_EMAIL`: the hosted owner's mailbox, which you can read. If omitted, rer uses the saved local setup owner; a generated development address is unsuitable for hosted sign-in.
-- `SENDGRID_API_KEY`: a working SendGrid API key, stored as the private runtime binding `MAIL_API_KEY`.
-- `MAIL_FROM`: any sender address on your verified domain.
+- `MAIL_PROVIDER`: `sendgrid`, `resend` or `rer`, or `none` to deploy with mail off (the owner then signs in with `rer signin`). Left unset, the declaration's default is `sendgrid`.
+- `MAIL_API_KEY`: the provider's API key, or the Business relay key for `rer`; a private runtime binding.
+- `MAIL_FROM`: any sender address on your verified domain, or the assigned sender for `rer`.
+- `MAIL_RELAY_URL`: only for `rer`, the assigned relay URL.
 
-The declaration sets the runtime binding `MAIL_PROVIDER=sendgrid`; it does not
-ask you for a provider selector. Missing required inputs stop deployment before
-resource creation. A dry run checks input presence, not whether those values
+Missing required inputs stop deployment before resource creation. A dry run checks input presence, not whether those values
 work: placeholder values cannot deliver your sign-in link.
 
 The runtime mail inputs are `MAIL_PROVIDER`, `MAIL_FROM`, and private
@@ -225,8 +232,9 @@ The runtime mail inputs are `MAIL_PROVIDER`, `MAIL_FROM`, and private
 `MAIL_FROM` is the assigned sender, and `MAIL_API_KEY` is the installation's
 private relay credential. Managed RER Configure supplies all of these
 automatically; a Managed customer does not obtain or paste a provider API key.
-The self-hosted SendGrid declaration above uses the `SENDGRID_API_KEY` input
-alias; setting `MAIL_API_KEY` alone does not supply that declaration's input.
+Every provider reads its key from `MAIL_API_KEY`; a `SENDGRID_API_KEY` line is
+not read by the deploy. A Worker that already holds `MAIL_API_KEY` keeps it on
+later deploys.
 
 `SESSION_SECRET` and `SETUP_TOKEN` are optional inputs for a new Worker: rer generates fresh values when they are omitted. If you supply them, use random values of at least 32 characters. The session secret is needed for archive continuity; keep it securely with your recovery settings. The setup token is used by rer to claim the owner and then removed from the Worker; it is not a sign-in credential to enter in the browser.
 

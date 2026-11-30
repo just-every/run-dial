@@ -204,10 +204,10 @@ files are preserved byte for byte.
 For a self-hosted deployment, configure the Cloudflare account and mail inputs
 **before** running the dry run. Set `OWNER_EMAIL` to a mailbox you can read.
 Dial's runtime mail inputs are `MAIL_PROVIDER`, `MAIL_FROM`, and the private
-`MAIL_API_KEY`; `MAIL_PROVIDER=rer` also requires `MAIL_RELAY_URL`. For the
-SendGrid deploy path, the declaration sets `MAIL_PROVIDER=sendgrid`; supply a
-working SendGrid key as `SENDGRID_API_KEY` (bound privately as `MAIL_API_KEY`),
-and any sender address on your verified domain as `MAIL_FROM`
+`MAIL_API_KEY`, all read from the env file; `MAIL_PROVIDER=rer` also requires
+`MAIL_RELAY_URL`. A Run Edit Run Business sender's answer goes into the env file
+as it is. For SendGrid, set `MAIL_PROVIDER=sendgrid`, a working SendGrid key as
+`MAIL_API_KEY` and any sender address on your verified domain as `MAIL_FROM`
 (for example, `bookings@your-domain.example`). See
 [Install: deploy inputs](docs/install.md#reference-deploy-inputs) for the exact
 private env-file example and generated secrets.

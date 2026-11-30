@@ -137,9 +137,10 @@ migrations for schema changes and verify recovery against existing data.
 
 The local setup explicitly selects the guarded development-mail provider. It
 does not fall back to local mail when hosted credentials are missing or a
-provider request fails. The current deployment declaration selects SendGrid.
-It maps the owner-supplied SENDGRID_API_KEY to the private MAIL_API_KEY
-binding and requires a verified MAIL_FROM sender. The SendGrid
+provider request fails. The deployment declaration takes MAIL_PROVIDER,
+MAIL_FROM and MAIL_RELAY_URL from the deploy env file as public settings
+(MAIL_PROVIDER defaults to sendgrid) and the private MAIL_API_KEY binding from
+MAIL_API_KEY; a verified MAIL_FROM sender is required. The SendGrid
 MAIL_WEBHOOK_KEY is an optional webhook verification key. Without it, delivery
 and bounce tracking is off and callbacks return 401 without changes; sender
 readiness still checks the API key and verified sender before publication.
