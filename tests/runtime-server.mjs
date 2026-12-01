@@ -33,6 +33,7 @@ await run("pnpm", migrationArguments);
 const vite = spawn(process.execPath, [projectViteBinary(process.cwd()), ...fixtureVite.slice(2), "--host", "127.0.0.1", "--port", port, "--strictPort"], { stdio: "inherit", env: childEnvironment });
 activeChild = vite;
 await waitForWorker(vite);
+process.send?.("ready");
 console.log("Local D1 is migrated and ready.");
 const result = await new Promise((resolve) => vite.once("exit", (code) => resolve(code ?? 1)));
 process.exitCode = result;

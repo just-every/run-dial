@@ -9803,7 +9803,7 @@
       "executable": false
     },
     "tests/dev-identity.test.mjs": {
-      "sha256": "026eb889e58a349fbe04d7ef640d99f7f6f1caa98728bf895c752bf3172bf926",
+      "sha256": "a6e678a2b9b6eb01679706ca84b33f7e26350d73d6af99704dbf0a78bc21cde5",
       "executable": false
     },
     "tests/dev-key.mjs": {
@@ -10915,7 +10915,7 @@
       "executable": false
     },
     "tests/runtime-server.mjs": {
-      "sha256": "1170f1c7417b3ec22686772765d2a0143042d5a1df9da8950f2441a39aeb07c4",
+      "sha256": "cf27ddea1264753a1d363f30f1178f1156751ce36d9e6ef3c84799d1bd5327ab",
       "executable": false
     },
     "tests/runtime-vars.mjs": {

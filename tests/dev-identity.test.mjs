@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createServer, request as httpRequest } from "node:http";
+import { once } from "node:events";
 import { mkdtemp, rm, readFile } from "node:fs/promises";
 import { createHmac } from "node:crypto";
 import test from "node:test";
@@ -16,10 +17,11 @@ const origin = `http://127.0.0.1:${port}`;
 
 test(contractTitle("OPER-005", "local dev identity signs in as the owner and a persona only behind the checkout's key, through any proxy, and never survives it"), async (context) => {
   const state = await mkdtemp(resolve(tmpdir(), "dial-dev-identity-"));
+  const varsDir = resolve(state, "vars");
   const server = spawn(process.execPath, ["tests/runtime-server.mjs"], {
-    cwd: new URL("../", import.meta.url), stdio: "pipe", detached: true,
+    cwd: new URL("../", import.meta.url), stdio: ["ignore", "pipe", "pipe", "ipc"], detached: true,
     env: { ...process.env, OWNER_EMAIL: "operator@dial.test", SETUP_TOKEN: "dial-test-only-setup-token-at-least-32", MAIL_FROM: "no-reply@dial.test", DIAL_PORT: String(port),
-      DIAL_PERSIST_STATE_DIR: resolve(state, "d1"), DIAL_DEV_VARS_DIR: resolve(state, "vars"), DIAL_INSPECTOR_PORT: "15805",
+      DIAL_PERSIST_STATE_DIR: resolve(state, "d1"), DIAL_DEV_VARS_DIR: varsDir, DIAL_WRANGLER_CONFIG_PATH: resolve(varsDir, "wrangler.toml"), DIAL_INSPECTOR_PORT: "15805",
       RER_DEV_ORIGIN: origin, RER_DEV_KEY: TEST_DEV_KEY, RER_DEV_IDENTITY: "on" },
   });
   let output = "";
@@ -30,10 +32,20 @@ test(contractTitle("OPER-005", "local dev identity signs in as the owner and a p
     incoming.pipe(upstream);
   });
   context.after(async () => { proxy.close(); try { process.kill(-server.pid, "SIGTERM"); } catch { /* already stopped */ } await rm(state, { recursive: true, force: true }); });
-  for (let attempt = 0; ; attempt++) {
-    if (server.exitCode !== null || attempt >= 480) throw new Error(`The dev runtime did not start: ${output.slice(-4000)}`);
-    try { if ((await fetch(`${origin}/health`)).ok) break; } catch { /* starting */ }
-    await new Promise((done) => setTimeout(done, 125));
+  const startup = new AbortController();
+  const startupSignal = AbortSignal.any([startup.signal, context.signal, AbortSignal.timeout(180_000)]);
+  try {
+    const message = await Promise.race([
+      once(server, "message", { signal: startupSignal }),
+      once(server, "exit", { signal: startupSignal }).then(([code, signal]) => {
+        throw new Error(`Runtime exited with ${signal ?? code}`);
+      }),
+    ]);
+    assert.deepEqual(message, ["ready"]);
+  } catch (cause) {
+    throw new Error(`The dev runtime did not start: ${output.slice(-4000)}`, { cause });
+  } finally {
+    startup.abort();
   }
   await new Promise((done) => proxy.listen(0, "127.0.0.1", done));
   const forwarded = `http://127.0.0.1:${proxy.address().port}`;
