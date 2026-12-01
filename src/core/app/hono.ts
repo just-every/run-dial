@@ -1,3 +1,4 @@
+import { extensionOrigin, extensionRequestMethod } from "../features/api-credentials/browser-extension";
 import { confirmationLanguageRoutes } from "../features/locales";
 import { consentRoutes } from "../features/api-credentials/consent";
 import { credentialRoutes } from "../features/api-credentials/routes";
@@ -63,7 +64,17 @@ export function createApp(documents?: { fetch(request: Request): Promise<Respons
       const runtime = parseRuntimeEnvironment(context.env);
       const services = servicesFactory ? servicesFactory(context.env) : createServices(context.env.DB, runtime, (documents ?? context.env.ASSETS) as Fetcher, { files: context.env.FILES });
       const origin = context.req.header("Origin");
-      if (["POST", "PATCH", "PUT", "DELETE"].includes(context.req.method) && origin && origin !== new URL(runtime.APP_URL).origin && !context.req.path.startsWith("/api/webhooks/")) return apiError(context, 403, "origin_not_allowed", "Use the deployment origin for this action.");
+      const extensionMethod = origin && extensionOrigin.test(origin) && extensionRequestMethod(context.req.path);
+      if (extensionMethod && (context.req.method === extensionMethod || context.req.method === "OPTIONS")) {
+        context.header("Access-Control-Allow-Origin", origin!);
+        context.header("Vary", "Origin", { append: true });
+        if (context.req.method === "OPTIONS") {
+          context.header("Access-Control-Allow-Methods", extensionMethod);
+          context.header("Access-Control-Allow-Headers", "Authorization, Content-Type, Idempotency-Key");
+          return context.body(null, 204);
+        }
+      }
+      if (["POST", "PATCH", "PUT", "DELETE"].includes(context.req.method) && context.req.method !== extensionMethod && origin && origin !== new URL(runtime.APP_URL).origin && !context.req.path.startsWith("/api/webhooks/")) return apiError(context, 403, "origin_not_allowed", "Use the deployment origin for this action.");
       context.set("apiDatabase", context.env.DB);
       context.set("runtime", runtime);
       context.set("services", services);

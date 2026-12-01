@@ -1,5 +1,6 @@
+import { offeredTimeRoutes } from "./offered-times";
 import { Hono } from "hono";
-import { authenticateCredential, requireScope } from "../api-credentials";
+import { authenticateCredential, offerScope, requireScope } from "../api-credentials";
 import { BookingsRepository } from "../bookings";
 import { createId } from "../../shared/ids";
 import { validate } from "../../shared/validation";
@@ -22,7 +23,9 @@ export const publicApiRoutes=new Hono<ApiEnvironment>()
     const read=c.req.method==="GET"||c.req.method==="HEAD",path=c.req.path;
     const scope=path.includes("workflows")?"workflows:manage":path.includes("webhook")?"webhooks:manage":path.includes("routing")?"routing:manage":(path.includes("event-types")||path.includes("teams")||path.includes("polls"))&&!read?"event-types:manage":read?"bookings:read":"bookings:write";
     const configurationRead=read&&(path.includes("event-types")||path.includes("teams")||path.includes("polls"))&&credential.scopes.includes("event-types:manage");
-    const denied=path.endsWith("/openapi.json")||configurationRead?undefined:await requireScope(c,credential,scope);if(denied)return denied;
+    const offerPath = path === "/api/v1/offered-times" || path === "/api/v1/offered-times/events";
+    const offerAvailability = path === "/api/v1/availability" && read && credential.hostId && credential.scopes.includes(offerScope);
+    const denied=offerAvailability||path.endsWith("/openapi.json")||configurationRead?undefined:await requireScope(c,credential,offerPath ? offerScope : scope);if(denied)return denied;
     if(!await hostAllowed(c,credential))return refusal(c,404,"not_found","This record does not exist.");
     await next();
   })
@@ -106,6 +109,7 @@ export const publicApiRoutes=new Hono<ApiEnvironment>()
       return result.kind==="marked"&&result.booking?{status:200,body:bookingView(result.booking),bookingId:booking.id}:{status:409,body:error(result.kind)};
     });
   })
+  .route("/",offeredTimeRoutes)
   .route("/",resourceRoutes)
   .route("/",workflowRoutes)
   .all("/api/v1/*",c=>refusal(c,404,"not_found","This API route does not exist."));

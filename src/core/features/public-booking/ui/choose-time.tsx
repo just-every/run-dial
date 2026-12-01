@@ -1,6 +1,6 @@
 import { AppointmentProducts } from "../../payments";
 import { bookingAnalyticsEvent, useBookingAnalytics } from "./analytics";
-import { formatDay } from "./invitee-time";
+import { formatDay, formatRange } from "./invitee-time";
 import { formatUsd, priceForDuration } from "../../../shared/event-price";
 import { BookingChangeTerms } from "./booking-change-terms";
 import { resolveLockedTimezone } from "../../../shared/timezone-lock";
@@ -105,12 +105,19 @@ export function ChooseTime({ data, embedded = false, preview = false }: { data: 
     finally { selectingNow.current = false; setSelecting(undefined); }
   }
 
+  const requestedStart = link && new URLSearchParams(search).get("offeredStart");
+  const offeredSlot = availability?.state === "available" && availability.slots.find(slot => slot.startAt === requestedStart);
   const shownWeek = week ?? (availability?.state === "available" ? availability.week : undefined);
   const changeWeek = (days: number) => { if (shownWeek) { const next = days < 0 && shiftHostDate(shownWeek, days) < today ? today : shiftHostDate(shownWeek, days); setWeek(next); setSelectedDay(undefined); if (!lockedTimezone) setInviteeTimezone(displayTimezone); remember({ week: next, timezone: displayTimezone, day: "" }); } };
   return <FlowShell data={{ ...data, eventType: { ...data.eventType, durationMinutes } }} embedded={embedded} step={1}>
     {preview ? <p className="pb-preview-banner">Operator preview — providers are not used from preview.</p> : null}
     <div className="pb-event-heading"><div><p className="pb-eyebrow">{data.eventType.title} · {durationMinutes} minutes{data.eventType.price && priceForDuration(data.eventType.price, durationMinutes) !== undefined ? ` · ${formatUsd(priceForDuration(data.eventType.price, durationMinutes)!)}` : ""}</p><h1>Choose a day and time.</h1><p>Times are checked against the host’s availability before confirmation.</p></div></div>
     {new URLSearchParams(search).get("notice") === "slot_changed" ? <p className="pb-request-notice" role="status">That choice is no longer available. Choose another time.{hasRecoveryDraft ? " Your details are saved for this booking." : null}</p> : null}
+    {requestedStart && availability?.state === "available" && !checking ? <section className="pb-request-notice" aria-label="Offered time">
+      {offeredSlot ? <><h2>Your offered time</h2><p>{formatRange(offeredSlot.startAt, offeredSlot.endAt, displayTimezone)} · {displayTimezone}</p>
+        <button type="button" className="pb-primary-button" disabled={Boolean(selecting)} onClick={() => void select(offeredSlot)}>Continue with this time</button></>
+        : <p>This offered time is no longer available. Choose another available time below.</p>}
+    </section> : null}
     <DurationChoice options={eventDurationOptions(data.eventType)} selected={durationMinutes} disabled={Boolean(selecting) || checking} onChange={duration => { selectionReads.current.invalidate(); const day = selectedDay ?? (availability?.state === "available" && availability.slots[0] ? dateInZone(availability.slots[0].startAt, displayTimezone) : undefined); if (day) setSelectedDay(day); setDurationMinutes(duration); remember({ durationMinutes: String(duration), ...(day ? { day } : {}) }); }} />{lockedTimezone ? <LockedTimezoneNotice timezone={lockedTimezone} /> : <TimezoneControl timezone={displayTimezone} hostTimezone={data.profile.timezone} disabled={Boolean(selecting)} onChange={zone => { setInviteeTimezone(zone); remember({ timezone: zone }); }} />}
     {checking ? <p role="status">Checking current times…</p> : null}
     {availability?.state === "available" ? <><section className="pb-week-navigation" aria-label="Availability week"><button type="button" className="pb-secondary-button" disabled={Boolean(selecting) || availability.week <= today} onClick={() => changeWeek(-7)}>Previous week</button><p>{formatDay(availability.week)} – {formatDay(shiftHostDate(availability.week, 6))}</p><button type="button" className="pb-secondary-button" disabled={Boolean(selecting) || shiftHostDate(availability.week, 7) > horizonLastDate(data.eventType, today)} onClick={() => changeWeek(7)}>Next week</button></section><DayTimePicker lockedTimezone={lockedTimezone} availability={availability} timezone={displayTimezone} hostTimezone={data.profile.timezone} selectedDay={selectedDay} onDay={day => { setSelectedDay(day); remember({ day, timezone: displayTimezone, week: availability.week }); }} onSelect={slot => void select(slot)} disabled={Boolean(selecting) || checking} /></> : <section className="pb-unavailable" aria-live="polite"><div><p className="pb-eyebrow">{availability || notice ? "Booking temporarily unavailable" : "Availability"}</p><h2>{availability || notice ? "Times cannot be verified right now." : "Checking available times…"}</h2><p>{availability?.state === "temporarily_unavailable" ? "Availability cannot be verified, so no time is offered." : notice ? "Please retry when availability can be checked." : "This page will update when availability has been checked."}</p></div></section>}

@@ -1,3 +1,4 @@
+import { extensionCallback, offerScope } from "./browser-extension";
 import { hostExists, requireCredentialAdmin, auditCredential } from "./authority";
 import { credentialHostRoutes } from "./host-routes";
 import { Hono, type Context } from "hono";
@@ -15,7 +16,11 @@ const inputFields = z.object({
   expiresAt: z.string().datetime({ offset: true }).transform(value => new Date(value).toISOString()),
 }).strict();
 const inputSchema=inputFields.refine(value => !(value.hostId && value.teamId), { message: "Choose one host or one team." });
-const applicationSchema=inputFields.extend({grantType:z.enum(["client_credentials","authorization_code"]).default("client_credentials"),redirectUri:z.string().url().max(2000).optional()}).strict().refine(value => !(value.hostId && value.teamId), {message:"Choose one host or one team."}).refine(value=>value.grantType!=="authorization_code"||Boolean(value.redirectUri&&new URL(value.redirectUri).protocol==="https:"&&!new URL(value.redirectUri).hash&&!new URL(value.redirectUri).username&&!new URL(value.redirectUri).password),{message:"Delegated apps require a registered HTTPS redirect without a fragment or credentials."});
+const applicationSchema=inputFields.extend({browserExtension:z.literal(true).optional(),grantType:z.enum(["client_credentials","authorization_code"]).default("client_credentials"),redirectUri:z.string().url().max(2000).optional()}).strict().refine(value => !(value.hostId && value.teamId), {message:"Choose one host or one team."}).refine(value=>value.grantType!=="authorization_code"||Boolean(value.redirectUri&&new URL(value.redirectUri).protocol==="https:"&&!new URL(value.redirectUri).hash&&!new URL(value.redirectUri).username&&!new URL(value.redirectUri).password),{message:"Delegated apps require a registered HTTPS redirect without a fragment or credentials."});
+const registrationSchema = applicationSchema.refine(input => !input.browserExtension || (
+  input.grantType === "authorization_code" && input.hostId && input.scopes.length === 1 && input.scopes[0] === offerScope
+  && extensionCallback.test(input.redirectUri ?? "")
+), { message: "Choose one host, the offered-times action and the callback shown by the extension." });
 const target = z.object({ id: z.string().length(26) });
 
 async function scopeExists(context: Context<AppEnvironment>, input: CredentialInput) {
@@ -57,14 +62,14 @@ export const credentialRoutes = new Hono<AppEnvironment>()
       FROM api_oauth_applications ORDER BY created_at,id`).all<{scopes_json:string}>()).results;
     return context.json({ applications: rows.map(({ scopes_json,...row }) => ({ ...row, scopes: JSON.parse(scopes_json) })) });
   })
-  .post("/api/app/oauth-applications",validate("json",applicationSchema),async context => {
+  .post("/api/app/oauth-applications",validate("json",registrationSchema),async context => {
     const input = context.req.valid("json"), refusal = await scopeExists(context,input);
     if (refusal) return refusal;
-    const id=createId(),clientSecret=randomSecret(),now=nowIso();
+    const id=createId(),clientSecret=input.browserExtension ? undefined : randomSecret(),now=nowIso();
     await context.get("apiDatabase").prepare(`INSERT INTO api_oauth_applications
       (id,name,operator_id,host_id,team_id,scopes_json,client_secret_hash,expires_at,created_at,updated_at,grant_type,redirect_uri)
       VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`).bind(id,input.name,context.get("session").id,input.hostId ?? null,input.teamId ?? null,
-        JSON.stringify(input.scopes),await hashSecret(clientSecret),input.expiresAt,now,now,input.grantType,input.redirectUri??null).run();
+        JSON.stringify(input.scopes),clientSecret ? await hashSecret(clientSecret) : null,input.expiresAt,now,now,input.grantType,input.redirectUri??null).run();
     await auditCredential(context.get("apiDatabase"),context.get("session").id,"application_registered",id);
     context.header("Cache-Control","no-store");
     return context.json({ application:{ id,...input,operatorId:context.get("session").id,workspaceId:"default",revokedAt:null,createdAt:now },clientSecret },201);

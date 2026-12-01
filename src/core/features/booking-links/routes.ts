@@ -1,3 +1,4 @@
+import { createBookingLink } from "./create-link";
 import { Hono } from "hono";
 import { z } from "zod";
 import type { AppEnvironment } from "../../app/context";
@@ -6,25 +7,7 @@ import { apiError } from "../../shared/http";
 import { createBookingLinkSchema } from "./types";
 export const bookingLinkRoutes = new Hono<AppEnvironment>()
   .get("/api/app/booking-links", async context => context.json(await context.get("services").bookingLinks.list()))
-  .post("/api/app/booking-links", validate("json", createBookingLinkSchema), async context => {
-    const services = context.get("services"), profile = await services.hostProfile.getProfile();
-    if (!profile) return apiError(context,409,"profile_required","Configure your host profile first.");
-    const input=context.req.valid("json"), slots=[];
-    for (const start of input.offeredStarts ?? []) {
-      const startAt=new Date(start).toISOString();
-      const verified=await services.availability.verifyOperatorSelection(input.eventTypeId,startAt,{overrideNoticeAndHorizon:false});
-      if (verified.kind!=="valid") return apiError(context,409,"slot_unavailable","An offered time is no longer available. Refresh and choose again.");
-      slots.push({startAt,endAt:verified.slot.endAt,occupiedStartAt:new Date(Date.parse(startAt)-verified.event.beforeBufferMinutes*60000).toISOString(),occupiedEndAt:new Date(Date.parse(verified.slot.endAt)+verified.event.afterBufferMinutes*60000).toISOString()});
-    }
-    const result = await services.bookingLinks.create(input,input.offeredStarts ? slots : undefined);
-    if (result.kind === "slot_taken") return apiError(context,409,"slot_unavailable","An offered time was just taken. Refresh and choose again.");
-    if (result.kind === "invalid_expiry") return apiError(context,400,"invalid_expiry","Choose a future expiry date.");
-    if (result.kind === "not_found") return apiError(context,404,"event_not_available","Choose an available event type.");
-    if (result.kind === "not_ready") return apiError(context,409,"event_not_ready",`This link is not ready: ${result.missing.join(", ")}.`,result.missing);
-    const url = new URL(`/book/${profile.handle}/${result.slug}`,context.get("runtime").APP_URL);
-    url.searchParams.set("link",result.token);
-    return context.json({ id: result.id, url: url.href },201);
-  })
+  .post("/api/app/booking-links", validate("json", createBookingLinkSchema), context => createBookingLink(context, context.req.valid("json")))
   .post("/api/app/booking-links/:id/revoke", validate("param",z.object({id:z.string().regex(/^[0-9A-Z]{26}$/)})),async context => {
     const result = await context.get("services").bookingLinks.revoke(context.req.valid("param").id);
     return result ? context.json({revoked:true}) : apiError(context,404,"link_not_found","This link is not available.");
