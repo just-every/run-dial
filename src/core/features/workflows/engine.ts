@@ -9,7 +9,7 @@ export async function runWorkflows(db:D1Database,_runtime?:RuntimeEnvironment,no
   b.id AS bookingId,b.current_occurrence_id AS occurrenceId,b.invitee_email AS inviteeEmail
   FROM workflow_rules r JOIN oa_operators owner ON owner.id=r.operator_id
   JOIN bookings b ON b.event_type_id=r.event_type_id
-  WHERE r.enabled=1 AND r.removed_at IS NULL AND r.enabled_at IS NOT NULL
+  WHERE r.reminder_offset_minutes IS NULL AND r.enabled=1 AND r.removed_at IS NULL AND r.enabled_at IS NOT NULL
    AND owner.status='active' AND owner.role='owner'
    AND b.created_at>=r.enabled_at AND b.created_at>=r.created_at AND b.created_at<=?
    AND b.state IN ('confirmed','rescheduled')
@@ -25,7 +25,7 @@ export async function runWorkflows(db:D1Database,_runtime?:RuntimeEnvironment,no
    db.prepare(`INSERT OR IGNORE INTO workflow_dispatches(id,workflow_id,booking_id,outbox_id,workflow_version,created_at)
     SELECT ?,r.id,b.id,?,r.version,? FROM workflow_rules r
     JOIN oa_operators owner ON owner.id=r.operator_id JOIN bookings b ON b.event_type_id=r.event_type_id
-    WHERE r.id=? AND r.version=? AND r.enabled=1 AND r.removed_at IS NULL
+    WHERE r.id=? AND r.version=? AND r.reminder_offset_minutes IS NULL AND r.enabled=1 AND r.removed_at IS NULL
      AND owner.status='active' AND owner.role='owner'
      AND b.id=? AND b.current_occurrence_id=? AND b.state IN ('confirmed','rescheduled')
      AND b.created_at>=r.enabled_at AND b.created_at>=r.created_at`)

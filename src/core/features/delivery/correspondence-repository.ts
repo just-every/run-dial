@@ -12,7 +12,7 @@ export type BookingCorrespondence = { config: CorrespondenceConfig; configured: 
 
 export class BookingCorrespondenceRepository {
   constructor(private readonly binding: D1Database) {}
-  async read(bookingId: string, occurrenceId: string, runtime?: RuntimeEnvironment): Promise<BookingCorrespondence | undefined> {
+  async read(bookingId: string, occurrenceId: string, runtime?: RuntimeEnvironment, includeDefaults = false): Promise<BookingCorrespondence | undefined> {
     const row = await this.binding.prepare(`SELECT COALESCE(current.templates_json,retained.templates_json) AS config,
       b.event_type_id AS eventTypeId,b.event_title AS eventTitle,b.invitee_name AS inviteeName,
       p.name AS hostName,b.invitee_timezone AS inviteeTimezone,b.host_timezone AS hostTimezone,
@@ -25,7 +25,7 @@ export class BookingCorrespondenceRepository {
       LEFT JOIN booking_presentation presentation ON presentation.booking_id=b.id
       WHERE b.id=? AND o.id=?`)
       .bind(bookingId, occurrenceId).first<BookingTemplateRow>();
-    if (!row || row.config === null && !runtime) return undefined;
+    if (!row || row.config === null && !runtime && !includeDefaults) return undefined;
     const [answers, questions] = await Promise.all([
       this.binding.prepare(`SELECT question_key AS key,question_label AS label,value_json AS value FROM booking_answers WHERE booking_id=? ORDER BY created_at`).bind(bookingId).all<{ key: string; label: string; value: string }>(),
       this.binding.prepare(`SELECT COALESCE(public_key,'q_'||id) AS key,label,private FROM event_questions WHERE event_type_id=? ORDER BY position`).bind(row.eventTypeId).all<{ key: string; label: string; private: number }>(),

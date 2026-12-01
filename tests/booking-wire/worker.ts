@@ -27,7 +27,17 @@ const servicesFor = (env: WireBindings) => {
   const runtime = parseRuntimeEnvironment(env), wire = wireTransport(providerDb(env), env.DB);
   return createServices(env.DB, runtime, env.ASSETS, { ...(env.WEBHOOK_DEFAULT_TRANSPORT ? {} : { webhookTransport: webhookWire(env.WEBHOOK_RECEIVER_ORIGIN) }), operatorNotifications: operatorNotificationCommand(env.BOOKING_COORDINATOR), files: env.FILES, calendar: runtime.CALENDAR_PROVIDER === "microsoft" ? new MicrosoftCalendarAdapter({ clientId: runtime.MICROSOFT_OAUTH_CLIENT_ID!, clientSecret: runtime.MICROSOFT_OAUTH_CLIENT_SECRET! }, wire) : new GoogleCalendarAdapter({ clientId: "wire-client", clientSecret: "wire-secret" }, wire), authMail: captureAuthMail(env.DB), mail: runtime.MAIL_PROVIDER === "development" ? captureMail(env.DB) : new BaseMailSender(env.DB, { ...runtime, ENVIRONMENT: "production" }, wire), calendarChanges: coordinatedCalendarChanges(env), connectionWatch: connectionWatchObservers(env), paymentsClock: async () => { const row = await providerDb(env).prepare("SELECT value FROM wire_controls WHERE name='entitlement-clock'").first<{ value: number }>(); return row?.value ? new Date(row.value) : new Date(); }, paymentsTransport: env.STRIPE_EDGE === "live" ? liveStripe(env.STRIPE_EDGE_RELAY) : wire });
 };
-export class BookingCoordinator extends ProductionCoordinator { protected services(env: WireBindings) { return servicesFor(env); } }
+export class BookingCoordinator extends ProductionCoordinator {
+  protected services(env: WireBindings) {
+    const services = servicesFor(env);
+    const process = services.delivery.processUnknown.bind(services.delivery);
+    services.delivery.processUnknown = async job => {
+      const clock = await providerDb(env).prepare("SELECT value FROM wire_controls WHERE name='booking-delivery-clock'").first<{ value: string }>();
+      return process(job, clock ? new Date(clock.value) : undefined);
+    };
+    return services;
+  }
+}
 const app = createApp(undefined, servicesFor);
 const worker = {
   async fetch(request: Request, env: WireBindings, context: ExecutionContext): Promise<Response> {
@@ -37,6 +47,14 @@ const worker = {
     if (webhookFixture) return webhookFixture;
     if (url.pathname === "/__test/mail") return capturedMail(env.DB);
     if (url.pathname === "/wire/init") { await initializeWire(providerDb(env)); return Response.json({ ok: true }); }
+    if (url.pathname === "/__fixtures/booking-delivery-clock" && request.method === "POST") {
+      const { now } = await request.clone().json<{ now: string }>();
+      if (!Number.isFinite(Date.parse(now))) return new Response(null, { status: 400 });
+      const db = providerDb(env);
+      await db.prepare("INSERT INTO wire_controls VALUES('booking-delivery-clock', ?)").bind(now).run();
+      try { return await pollReminderCron(request, env, worker); }
+      finally { await db.prepare("DELETE FROM wire_controls WHERE name='booking-delivery-clock'").run(); }
+    }
     if (url.pathname === "/__fixtures/poll-cron" && request.method === "POST") return pollReminderCron(request,env,worker);
     if (url.pathname === "/__fixtures/poll-reminders" && request.method === "POST") return pollReminderFixture(request,env,servicesFor(env));
     if (url.pathname === "/wire/state") {

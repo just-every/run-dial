@@ -7,12 +7,12 @@ import { workflowInput,workflowPatch,workflowView,type WorkflowRule } from "./ty
 const missing={error:{code:"not_found",message:"This workflow does not exist."}};
 export const workflowRoutes=new Hono<ApiEnvironment>()
  .get("/api/v1/workflows",async c=>{
-  const rows=(await c.get("apiDatabase").prepare("SELECT * FROM workflow_rules WHERE removed_at IS NULL ORDER BY id").all<WorkflowRule>()).results;
+  const rows=(await c.get("apiDatabase").prepare("SELECT * FROM workflow_rules WHERE removed_at IS NULL AND reminder_offset_minutes IS NULL ORDER BY id").all<WorkflowRule>()).results;
   const scoped=[];for(const row of rows)if(await eventAllowed(c,c.get("apiCredential"),row.event_type_id))scoped.push(workflowView(row));
   return page(c,scoped);
  })
  .get("/api/v1/workflows/:id",async c=>{
-  const row=await c.get("apiDatabase").prepare("SELECT * FROM workflow_rules WHERE id=? AND removed_at IS NULL").bind(c.req.param("id")).first<WorkflowRule>();
+  const row=await c.get("apiDatabase").prepare("SELECT * FROM workflow_rules WHERE id=? AND removed_at IS NULL AND reminder_offset_minutes IS NULL").bind(c.req.param("id")).first<WorkflowRule>();
   return row&&await eventAllowed(c,c.get("apiCredential"),row.event_type_id)?c.json(workflowView(row)):refusal(c,404,"not_found","This workflow does not exist.");
  })
  .post("/api/v1/workflows",validate("json",workflowInput),async c=>{
@@ -28,7 +28,7 @@ export const workflowRoutes=new Hono<ApiEnvironment>()
   });
  })
  .patch("/api/v1/workflows/:id",validate("json",workflowPatch),async c=>{
-  const id=c.req.param("id"),input=c.req.valid("json"),row=await c.get("apiDatabase").prepare("SELECT * FROM workflow_rules WHERE id=?").bind(id).first<WorkflowRule>();
+  const id=c.req.param("id"),input=c.req.valid("json"),row=await c.get("apiDatabase").prepare("SELECT * FROM workflow_rules WHERE id=? AND reminder_offset_minutes IS NULL").bind(id).first<WorkflowRule>();
   if(!row||!await eventAllowed(c,c.get("apiCredential"),row.event_type_id))return refusal(c,404,"not_found","This workflow does not exist.");
   return idempotent(c,input,async()=>{
    const now=nowIso(),enabled=input.enabled??row.enabled===1;
@@ -42,7 +42,7 @@ export const workflowRoutes=new Hono<ApiEnvironment>()
   });
  })
  .delete("/api/v1/workflows/:id",async c=>{
-  const id=c.req.param("id"),row=await c.get("apiDatabase").prepare("SELECT * FROM workflow_rules WHERE id=?").bind(id).first<WorkflowRule>();
+  const id=c.req.param("id"),row=await c.get("apiDatabase").prepare("SELECT * FROM workflow_rules WHERE id=? AND reminder_offset_minutes IS NULL").bind(id).first<WorkflowRule>();
   if(!row||!await eventAllowed(c,c.get("apiCredential"),row.event_type_id))return refusal(c,404,"not_found","This workflow does not exist.");
   return idempotent(c,{},async()=>{
    const now=nowIso();

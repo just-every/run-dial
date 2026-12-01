@@ -15,6 +15,7 @@ export class DeliveryRecovery {
     const inserted = await this.db.prepare(`INSERT INTO delivery_outbox (id, kind, idempotency_key, booking_id, occurrence_id, request_id, payload_json, state, attempts, next_attempt_at, created_at, updated_at)
       SELECT ?, kind, ?, booking_id, occurrence_id, request_id, CASE WHEN kind = 'calendar_upsert' THEN json_set(payload_json, '$.conferencePollAttempt', 0, '$.conferencePollCycle', ?) WHEN kind IN ('mail_send', 'reminder') THEN CASE WHEN last_error_code IN ('bounced', 'permanent_delivery_failure') THEN json_remove(payload_json, '$.providerIdempotencyKey', '$.wireMail') ELSE json_set(payload_json, '$.providerIdempotencyKey', COALESCE(json_extract(payload_json, '$.providerIdempotencyKey'), idempotency_key)) END ELSE payload_json END, 'pending', 0, ?, ?, ? FROM delivery_outbox d
       WHERE d.id = ? AND d.booking_id = ? AND d.state = 'failed' AND d.last_error_code IS NOT 'operator_removed' AND d.last_error_code IS NOT 'operator_mail_outcome_unknown' AND d.last_error_code IS NOT 'mail_outcome_unknown' AND d.last_error_code IS NOT 'reschedule_requested'
+        AND d.last_error_code IS NOT 'reminder_offset_elapsed' AND d.last_error_code IS NOT 'workflow_reminder_disabled'
         AND json_extract(d.payload_json, '$.operatorAccessRevoked') IS NOT 1
         AND json_extract(d.payload_json, '$.archiveHistorical') IS NOT 1
       AND ((d.occurrence_id IS NULL AND EXISTS (SELECT 1 FROM erased_calendar_targets e WHERE e.booking_id = d.booking_id AND e.archive_historical = 0 AND e.completed_at IS NULL))

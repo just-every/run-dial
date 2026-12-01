@@ -1,5 +1,6 @@
 import type { ManagedCalendarCommandAdmission, ManagedCalendarRecoveryPair } from "../../platform/calendar/types";
 import { duePollReminderIds, pollReminderAuthorized } from "./poll-reminders";
+import { customReminderAuthorized } from "../workflows/custom-reminder-commands";
 import { ConfirmationDeliveryRepository } from "./confirmation-repository";
 import { BookingCorrespondenceRepository } from "./correspondence-repository";
 import { and, asc, eq, isNull, lte, sql } from "drizzle-orm";
@@ -49,6 +50,14 @@ export class DeliveryRepository {
     return (await this.binding.prepare("SELECT locked_timezone AS zone FROM booking_presentation WHERE booking_id=?").bind(bookingId).first<{ zone: string }>())?.zone;
   }
   correspondence(bookingId: string, occurrenceId: string, runtime?: import("../../shared/runtime-env").RuntimeEnvironment) { return new BookingCorrespondenceRepository(this.binding).read(bookingId, occurrenceId, runtime); }
+
+  customReminderCorrespondence(bookingId: string, occurrenceId: string) {
+    return new BookingCorrespondenceRepository(this.binding).read(bookingId, occurrenceId, undefined, true);
+  }
+
+  customReminderAuthorized(bookingId: string, rule: { id: string; enabledAt: string }) {
+    return customReminderAuthorized(this.binding, bookingId, rule);
+  }
 
   async releasedRescheduleRequest(bookingId:string) { return Boolean(await this.binding.prepare("SELECT 1 FROM booking_reschedule_requests WHERE booking_id=? AND state='open' AND archive_historical=0 AND release_time=1").bind(bookingId).first()); }
   async activeRescheduleRequest(id:string,now:string) { return Boolean(await this.binding.prepare("SELECT 1 FROM booking_reschedule_requests WHERE id=? AND state='open' AND archive_historical=0 AND expires_at>?").bind(id,now).first()); }
