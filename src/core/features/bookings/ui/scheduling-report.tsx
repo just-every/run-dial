@@ -11,6 +11,7 @@ import { countingNotes } from "../../reports/client";
 import type { SchedulingReport } from "../../reports/client";
 import type { BookingFilters } from "./booking-filters";
 import { ReportTileCard } from "./report-tile";
+import { ReportSchedules } from "./report-schedules";
 
 const fieldLabel = "grid content-start gap-2 text-sm font-[650] text-ink";
 
@@ -38,6 +39,7 @@ export function SchedulingReportView({ filters, eventTypes, onChange }: { filter
       <label className={fieldLabel}>Event type<Select value={eventTypeId ?? "all"} onChange={event => onChange({ eventTypeId: event.currentTarget.value === "all" ? undefined : event.currentTarget.value })}><option value="all">All event types</option>{eventTypes.map(eventType => <option value={eventType.id} key={eventType.id}>{eventType.title}</option>)}</Select></label>
       <div className="flex items-end"><Button type="button" variant="quiet" onClick={() => onChange({ from: undefined, to: undefined, eventTypeId: undefined })} disabled={!from && !to && !eventTypeId}>Last 30 days, all event types</Button></div>
     </fieldset></Card>
+    <ReportSchedules eventTypeId={eventTypeId} eventTypeTitle={eventTypes.find(eventType => eventType.id === eventTypeId)?.title} />
     {error || loading ? <WorkspaceLoadState error={error} label="Loading the report…" onRetry={() => { setError(""); return load(); }} /> : null}
     {!loading && report ? <p className="text-sm font-semibold text-soft" role="status" aria-live="polite">{`Period ${operatorDay(report.period.fromDate)} to ${operatorDay(report.period.throughDate)} in ${report.period.timezone}`}</p> : null}
     {!loading && empty ? <EmptyState title="No bookings in this period" description="Choose a longer period or another event type. Figures appear as bookings are created, moved, cancelled and paid." /> : null}

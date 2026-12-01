@@ -47,7 +47,7 @@ import { SiteLookRepository } from "../features/site-look/repository";
 import { SiteLookService } from "../features/site-look/service";
 import { OperatorsService } from "../features/operators";
 import { PaymentsService } from "../features/payments";
-import { ReportFactsRepository, ReportsService } from "../features/reports";
+import { ReportFactsRepository, ReportScheduleRepository, ReportSchedulesService, ReportsService } from "../features/reports";
 import { PublicAbuseRepository } from "../features/public-abuse";
 import { createSpaSurface } from "../platform/assets/spa-surface";
 import { SendGridWebhookReceiver } from "../features/delivery/sendgrid-webhook";
@@ -56,7 +56,7 @@ import { suppressesMail } from "../platform/mail/development";
 import { BaseMailSender, mailConfiguration } from "../platform/mail/base-mail";
 import type { RuntimeEnvironment } from "../shared/runtime-env";
 
-export function createServices(binding: D1Database, runtime: RuntimeEnvironment, assets: Fetcher, adapters: { operatorNotifications?: OperatorNotificationCommand; files?: R2Bucket; calendar?: CalendarAdapter; mail?: MailSender; authMail?: import("../../../modules/operator-auth/index.mjs").MailSender; calendarChanges?: CalendarExternalChangeHandler; connectionWatch?: ConnectionWatchObservers; paymentsClock?:()=>Promise<Date>; paymentsTransport?: typeof fetch; webhookTransport?: typeof fetch } = {}) {
+export function createServices(binding: D1Database, runtime: RuntimeEnvironment, assets: Fetcher, adapters: { operatorNotifications?: OperatorNotificationCommand; files?: R2Bucket; calendar?: CalendarAdapter; mail?: MailSender; authMail?: import("../../../modules/operator-auth/index.mjs").MailSender; calendarChanges?: CalendarExternalChangeHandler; connectionWatch?: ConnectionWatchObservers; paymentsClock?:()=>Promise<Date>; reportScheduleClock?: () => Promise<Date>; paymentsTransport?: typeof fetch; webhookTransport?: typeof fetch } = {}) {
   const webhookTransport: typeof fetch = adapters.webhookTransport ?? ((input, init) => fetch(input, init));
   const noticeTransport=adapters.paymentsTransport??fetch;
   const analytics={settings:new AnalyticsSettings(binding,runtime.SESSION_SECRET),delivery:new AnalyticsDelivery(binding,runtime.SESSION_SECRET,adapters.paymentsTransport??fetch)};
@@ -84,6 +84,7 @@ export function createServices(binding: D1Database, runtime: RuntimeEnvironment,
     return { status: "accepted" as const, provider: "edition", providerMessageId: result.providerMessageId };
   } } : undefined);
   const operators = new OperatorsService(binding, runtime, authMail);
+  const reports = new ReportsService(new ReportFactsRepository(binding), hostProfile);
   return {
     confirmationLanguages,
     polls: new PollsService(binding,runtime.SESSION_SECRET,runtime.APP_URL,availability,bookingLinks),
@@ -124,7 +125,8 @@ export function createServices(binding: D1Database, runtime: RuntimeEnvironment,
     availability,
     bookings,
     payments,
-    reports: new ReportsService(new ReportFactsRepository(binding), hostProfile),
+    reports,
+    reportSchedules: new ReportSchedulesService(new ReportScheduleRepository(binding), reports, hostProfile, runtime.APP_URL, adapters.reportScheduleClock),
     availabilityRequests: new AvailabilityRequestsService(new AvailabilityRequestsRepository(binding), eventTypes, hostProfile, runtime),
     embeds: new EmbedsService(new EmbedsRepository(binding), eventTypes, hostProfile),
     spaSurface: createSpaSurface(assets),

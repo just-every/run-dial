@@ -13,9 +13,16 @@
       "height": 1000
     }
   ],
-  "contractChanges": {},
+  "contractChanges": {
+    "REPORT-003": "Partial. The scheduling report screen lets owners create and disable weekly and monthly summaries filtered by event type for active workspace members. Clocked Cron and captured mail prove the previous complete host-local period, one send per selected recipient, and disabling before delivery. CSV coverage beyond owner booking export and scoped management for admins and team managers remain open."
+  },
   "extensionPointChanges": [],
-  "migrations": [],
+  "migrations": [
+    {
+      "id": "0105_scheduled_reports.sql",
+      "buyerSteps": "Apply with the ordinary ordered D1 migrations. Existing data is preserved and no report schedules are enabled on upgrade."
+    }
+  ],
   "breaking": false,
-  "agentUpdateInstructions": "Update Dial 0.5.2 in place with the pinned rer 0.2.140; there are no migrations. Redeploy as usual: the held MAIL_API_KEY and MAIL_FROM are kept, and no env-file or --set-secret change is needed. After the update Dial no longer sends a {} probe to the managed-mail relay each minute; mail health comes from real sends."
+  "agentUpdateInstructions": "Update Dial 0.5.2 in place with the pinned rer 0.2.140. Redeploy as usual: the held MAIL_API_KEY and MAIL_FROM are kept, and no env-file or --set-secret change is needed. After the update Dial no longer sends a {} probe to the managed-mail relay each minute; mail health comes from real sends. Apply migration 0105 for email schedules. Archived schedules are restored disabled."
 }

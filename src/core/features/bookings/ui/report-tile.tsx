@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { Card, phoneTapClassName } from "../../../app/ui/primitives";
-import type { ReportTile, SchedulingReport } from "../../reports/client";
-import { drillSearch, formatFigure } from "./report-format";
+import { formatFigure, type ReportTile, type SchedulingReport } from "../../reports/client";
+import { drillSearch } from "./report-format";
 
 /** One figure with its definition, its breakdown and a drill-through to the bookings it counts. */
 export function ReportTileCard({ tile, report }: { tile: ReportTile; report: SchedulingReport }) {

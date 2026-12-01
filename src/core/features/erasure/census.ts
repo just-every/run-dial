@@ -1,6 +1,7 @@
 // Exhaustive migrated application census; unknown tables stop erasure before writes.
 export const applicationTables = [
   "workflow_rules", "workflow_dispatches",
+  "report_schedules", "report_schedule_recipients",
   "api_hosts", "api_event_hosts", "api_credential_audit", "api_oauth_grants", "api_oauth_codes",
   "api_credentials", "api_oauth_applications", "api_request_keys", "api_rate_windows",
   // Installation-local Business/agent stores; native person erasure scrubs retained client payloads.

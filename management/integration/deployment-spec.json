@@ -636,6 +636,12 @@
       "name": "0104_confirmation_language.sql",
       "sha256": "519d02ef06ca59680a388d21b0422d9b138e8b251dbe75b5965501a6cc1616e9",
       "sql": "-- Existing event types retain the English built-in confirmation until explicitly changed.\nALTER TABLE event_types ADD COLUMN confirmation_language TEXT NOT NULL DEFAULT 'en'\n CHECK(confirmation_language IN ('en', 'es'));\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0105_scheduled_reports.sql",
+      "sha256": "64439c4f793e84a302e3e4bbc9d9e76a3581d2970f12c6fe162099d9f4204cb0",
+      "sql": "CREATE TABLE report_schedules (\n  id TEXT PRIMARY KEY NOT NULL,\n  operator_id TEXT NOT NULL,\n  operator_generation INTEGER NOT NULL,\n  cadence TEXT NOT NULL CHECK (cadence IN ('weekly', 'monthly')),\n  event_type_id TEXT,\n  next_on TEXT NOT NULL,\n  disabled_at TEXT,\n  created_at TEXT NOT NULL,\n  updated_at TEXT NOT NULL\n);\nCREATE INDEX report_schedules_due_idx ON report_schedules(next_on, id) WHERE disabled_at IS NULL;\nCREATE INDEX report_schedules_operator_idx ON report_schedules(operator_id);\n\nCREATE TABLE report_schedule_recipients (\n  id TEXT PRIMARY KEY NOT NULL,\n  schedule_id TEXT NOT NULL REFERENCES report_schedules(id) ON DELETE CASCADE,\n  operator_id TEXT NOT NULL,\n  operator_generation INTEGER NOT NULL,\n  created_at TEXT NOT NULL,\n  updated_at TEXT NOT NULL,\n  UNIQUE (schedule_id, operator_id)\n);\nCREATE INDEX report_schedule_recipients_operator_idx ON report_schedule_recipients(operator_id);\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

@@ -4,6 +4,12 @@ import { ProviderFailure, type ProviderFailureCode } from "./calendar/types";
 // operator access changes against invocation of operator notification providers.
 export const operatorNotificationBoundary = "operator-notifications";
 
+export function isOperatorNotificationMutation(path: string, method: string) {
+  return method === "POST" && (path === "/api/app/operators"
+    || /^\/api\/app\/operators\/[^/]+\/remove$/.test(path)
+    || /^\/api\/app\/reports\/schedules\/[^/]+\/disable$/.test(path));
+}
+
 export type OperatorNotificationCommand = <T>(operation: "send", input: unknown) => Promise<T>;
 
 /** Bind the real coordinator at Worker composition; portable services never import ambient Worker globals. */
