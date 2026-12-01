@@ -161,9 +161,21 @@ export async function conditionalJourney(owner, browser, client) {
     await page.waitForURL(url => url.pathname === "/book/dial-host/conditional-consult");
     const booking = new URL(page.url());
     assert.deepEqual([...booking.searchParams.keys()].sort(), ["routing", "utm_source"], "intake answers stay off the booking URL");
-    await page.locator(".pb-slot-button").first().click();
-    await expect(page.getByLabel("Booking goal")).toHaveValue(answers[publicKey]);
-    await expect(page.getByLabel("Booking note")).toHaveValue(answers[privateKey]);
+    const refreshedSelection = url => url.pathname.endsWith("/conditional-consult/selection") && url.searchParams.has("nonce");
+    const releaseRefresh = Promise.withResolvers();
+    await page.route(refreshedSelection, async interception => {
+      await releaseRefresh.promise;
+      await interception.continue();
+    }, { times: 1 });
+    const editedGoal = "Plan a launch with the team";
+    try {
+      await page.locator(".pb-slot-button").first().click();
+      await expect(page.getByLabel("Booking goal")).toHaveValue(answers[publicKey], { timeout: 20_000 });
+      await expect(page.getByLabel("Booking note")).toHaveValue(answers[privateKey]);
+      await page.getByLabel("Booking goal").fill(editedGoal);
+    } finally {
+      releaseRefresh.resolve();
+    }
     await page.getByLabel("Name", { exact: true }).fill("River Lane");
     await page.getByLabel("Email", { exact: true }).fill("river@dial.test");
     let confirmation, payload, confirmationStatus;
@@ -182,7 +194,7 @@ export async function conditionalJourney(owner, browser, client) {
     assert.deepEqual([...target.searchParams.keys()].sort(), [`answer.${publicKey}`, "campaign", "event", "name", "start_time", "utm_source"].sort());
     assert.equal(target.searchParams.get("utm_source"), "conference");
     assert.equal(target.searchParams.get("name"), "River Lane");
-    assert.equal(target.searchParams.get(`answer.${publicKey}`), answers[publicKey]);
+    assert.equal(target.searchParams.get(`answer.${publicKey}`), editedGoal);
     assert.equal(target.searchParams.get("event"), event.title);
     assert.equal(Date.parse(target.searchParams.get("start_time")), Date.parse(payload.startAt));
     assert.equal(beforeRedirect.bookings, initial.bookings + 1, "the booking was committed before browser navigation");

@@ -46,7 +46,8 @@ function BookingDetailsContent({ handle, slug, capability, embedded }: { handle:
   const { nonce, startAt, inviteeTimezone } = capability;
   const initial = seedSelection(useDocumentData<unknown>(), handle, slug, capability);
   const [linkContext] = useState(() => readLinkContext(search));
-  const initializedQuestions = useRef(Boolean(initial) && !routingTokenFromSearch(new URLSearchParams(search)));
+  const routeToken = routingTokenFromSearch(new URLSearchParams(search));
+  const initializedQuestions = useRef(Boolean(initial) && !routeToken);
   const [selection, setSelection] = useState<PublicSelection | undefined>(initial);
   const [data, setData] = useState<PublicEventPayload | undefined>(initial ? { profile: initial.host, eventType: initial.event } : undefined);
   const [missing, setMissing] = useState(false);
@@ -57,7 +58,6 @@ function BookingDetailsContent({ handle, slug, capability, embedded }: { handle:
   const [locationId, setLocationId] = useState(initial?.event.locations?.length === 1 ? initial.event.locations[0].key : "");
   const [locationInput, setLocationInput] = useState("");
   const link = new URLSearchParams(search).get("link") || undefined;
-  const routeToken = routingTokenFromSearch(new URLSearchParams(search));
   const [notice, setNotice] = useState("");
   const [saving, setSaving] = useState(false);
   const [selectionError, setSelectionError] = useState("");
@@ -66,6 +66,15 @@ function BookingDetailsContent({ handle, slug, capability, embedded }: { handle:
   const [appliedCredit, setAppliedCredit] = useState<AppliedCredit>();
   const credit = appliedCredit?.email === email ? appliedCredit : undefined;
   const tax = useTaxQuote({ handle, slug, nonce, startAt, inviteeTimezone, ...(link ? { link } : {}) }, Boolean(selection?.payment?.taxRequired));
+  const initializeAnswers = useCallback((questions: PublicSelection["event"]["questions"]) => {
+    const routed = readRoutingAnswers(routeToken);
+    if (routed?.name && !linkContext.name) setName(routed.name.slice(0, 160));
+    if (routed?.email && !linkContext.email) setEmail(routed.email.slice(0, 320));
+    setAnswers(prefilledAnswers(questions, {
+      ...linkContext, answers: { ...Object.fromEntries(Object.entries(routed ?? {}).map(([key, value]) => [key, [value]])), ...linkContext.answers },
+    }));
+    initializedQuestions.current = true;
+  }, [linkContext, routeToken]);
   const refreshSelection = useCallback(async () => {
     if (attempt.current.pending) return;
     const currentRead = order.current.begin();
@@ -84,23 +93,18 @@ function BookingDetailsContent({ handle, slug, capability, embedded }: { handle:
       rememberSelection(handle, slug, current);
       setLocationId(previous => current.event.locations?.some(location => location.key === previous) ? previous : current.event.locations?.length === 1 ? current.event.locations[0].key : "");
       setMissing(false); setSelection(current); setData({ profile: current.host, eventType: current.event });
-      const initialize = !initializedQuestions.current;
-      const routed = initialize ? readRoutingAnswers(routeToken) : undefined;
-      if (routed?.name && !linkContext.name) setName(routed.name.slice(0, 160));
-      if (routed?.email && !linkContext.email) setEmail(routed.email.slice(0, 320));
-      initializedQuestions.current = true;
-      setAnswers((previous) => initialize ? prefilledAnswers(current.event.questions, {
-        ...linkContext, answers: { ...Object.fromEntries(Object.entries(routed ?? {}).map(([key, value]) => [key, [value]])), ...linkContext.answers },
-      }) : retainConfiguredAnswers(current.event.questions, previous));
+      if (initializedQuestions.current) setAnswers(previous => retainConfiguredAnswers(current.event.questions, previous));
+      else initializeAnswers(current.event.questions);
     } catch { if (currentRead() && !attempt.current.pending) setSelectionError("Your selected time could not be refreshed. Your details are kept; reload it to retry."); }
-  }, [handle, inviteeTimezone, nonce, slug, startAt, linkContext, link, routeToken]);
+  }, [handle, inviteeTimezone, nonce, slug, startAt, link, initializeAnswers]);
   useEffect(() => {
     const reads = order.current, writes = submissions.current;
     const draft = readRecoveryDraft(handle, slug);
     if (draft) { initializedQuestions.current = true; setName(draft.name); setEmail(draft.email); setLocationId(draft.locationId || (initial?.event.locations?.length === 1 ? initial.event.locations[0].key : "")); setLocationInput(draft.locationInput ?? ""); setAnswers(initial ? retainConfiguredAnswers(initial.event.questions, draft.answers) : draft.answers); }
+    else if (initial && !initializedQuestions.current) initializeAnswers(initial.event.questions);
     void refreshSelection();
     return () => { reads.invalidate(); writes.invalidate(); };
-  }, [handle, slug, refreshSelection]);
+  }, [handle, slug, initializeAnswers, refreshSelection]);
   if (missing) return <PublicRecoveryPage kind="booking" />;
   if (!selection || !data) return <PublicTheme><PublicHeader embedded={embedded} step={2} /><main className="pb-loading">{selectionError ? <><p>{selectionError}</p><button type="button" className="pb-secondary-button" disabled={!hydrated} onClick={() => void refreshSelection()}>Reload selected time</button></> : "Loading your details…"}</main></PublicTheme>;
   const currentSelection = selection;
