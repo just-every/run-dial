@@ -1,7 +1,8 @@
 import { clientMount } from "../core/app/public-mount";
 import { SiteDeploymentContext } from "../core/features/public-site/chrome/context";
-import { HeadContent, Outlet, Scripts, createRootRoute } from "@tanstack/react-router";
+import { HeadContent, Outlet, Scripts, createRootRoute, useRouterState } from "@tanstack/react-router";
 import { withEditorLeaf } from "../core/features/editor/editor-leaf";
+import { bookingLanguage } from "../core/features/locales/client";
 import { loadDocument } from "../core/app/loaders";
 import { DocumentData } from "../core/app/document-data";
 import { PublicRecoveryPage } from "../core/features/public-booking/ui/recovery-page";
@@ -21,4 +22,13 @@ export const Route = createRootRoute({
   component: Root,
 });
 const DocumentRecovery = withEditorLeaf(() => <PublicRecoveryPage kind="booking" />);
-function Root() { const result = Route.useLoaderData(); const data = { renderInstant: result.renderInstant, status: result.status, payload: result.payloadJson ? JSON.parse(result.payloadJson) : null }; return <html lang="en"><head><HeadContent /></head><body><div id="root"><SiteDeploymentContext.Provider value={clientMount.deploymentConfig}><DocumentData.Provider value={data}>{data.status >= 400 ? <DocumentRecovery /> : <Outlet />}</DocumentData.Provider></SiteDeploymentContext.Provider></div><Scripts /></body></html>; }
+function Root() {
+  const result = Route.useLoaderData();
+  const location = useRouterState({ select: state => state.location });
+  const data = { renderInstant: result.renderInstant, status: result.status, payload: result.payloadJson ? JSON.parse(result.payloadJson) : null };
+  const event = data.payload?.eventType ?? data.payload?.event;
+  const language = result.status === 200 && event && !event.requestOnly && !location.pathname.endsWith("/request")
+    ? bookingLanguage(new URLSearchParams(location.searchStr).get("lang"))
+      ?? bookingLanguage(event.confirmationLanguage ?? data.payload?.preferences?.language)
+    : undefined;
+  return <html lang={language ?? "en"}><head><HeadContent /></head><body><div id="root"><SiteDeploymentContext.Provider value={clientMount.deploymentConfig}><DocumentData.Provider value={data}>{data.status >= 400 ? <DocumentRecovery /> : <Outlet />}</DocumentData.Provider></SiteDeploymentContext.Provider></div><Scripts /></body></html>; }

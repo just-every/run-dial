@@ -1,7 +1,10 @@
 import { z } from "zod";
 import { nextEventTimestampSql } from "../../shared/event-revision";
 
-export const confirmationLanguageSchema = z.object({ confirmationLanguage: z.enum(["en", "es"]) }).strict();
+import { bookingLanguages, bookingTimeFormats } from "./preferences";
+
+export const confirmationLanguageSchema = z.object({ confirmationLanguage: z.enum(bookingLanguages) }).strict();
+export const bookingPreferencesSchema = z.object({ language: z.enum(bookingLanguages), timeFormat: z.enum(bookingTimeFormats) }).strict();
 export type ConfirmationLanguageConfiguration = z.infer<typeof confirmationLanguageSchema>;
 
 /** Calling native routes supply owner-session authority. */

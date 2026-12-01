@@ -11,7 +11,7 @@ export function spanishConfirmationMail(input: BookingMailDetails & {
   paymentText: string;
   answers: Array<{ label: string; value: string }>;
 }) {
-  const times = bookingTimeFacts(input, "", "es");
+  const times = bookingTimeFacts(input, "", "es", input.timeFormat);
   const location = `${input.locationLabel}: ${input.renderedLocation}`;
   const joinUrl = input.joinUrl;
   const layout: BrandedMailInput = {

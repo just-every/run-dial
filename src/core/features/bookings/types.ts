@@ -1,3 +1,4 @@
+import type { BookingPreferences, ConfirmationLanguage } from "../locales/client";
 import type { ClickIds } from "../analytics";
 import type { BookingAttribution } from "./link-context";
 import type { EventQuestionInput, EventTypeRecord } from "../event-types";
@@ -59,6 +60,7 @@ export type BookingCalendarConflict = {
   createdAt: string;
 };
 export type BookingRecord = {
+  preferences?: BookingPreferences;
   rescheduleRequest?: import("./reschedule-requests").RescheduleRequest;
   changePolicy?: import("../../shared/change-policy").ChangePolicyDecision;
   lockedTimezone?: string;
@@ -134,6 +136,7 @@ export type BookingSelection = { startAt: string; endAt: string; inviteeTimezone
 export type BookingNonce = { nonce: string; expiresAt: string; selection: BookingSelection };
 export type BookingActor = { type: "invitee" } | { type: "operator"; operatorId: string } | { type: "calendar_provider" };
 export type BookingConfirmation = {
+  preferences?: BookingPreferences;
   entitlement?: Awaited<ReturnType<import("../payments/entitlements").Entitlements["forBooking"]>>;
   guests?: string[]; guestLimit?: number;
   rescheduleRequest?: import("./reschedule-requests").RescheduleRequest;
@@ -157,7 +160,7 @@ export type BookingConfirmation = {
 };
 
 export type BookingEmail = {
-  confirmationLanguage?: "en" | "es";
+  confirmationLanguage?: ConfirmationLanguage;
   guest?: true;
   changeReason?: string;
   messageKind?: "confirmation" | "reschedule" | "cancellation";
@@ -174,6 +177,7 @@ export type BookingEmail = {
 };
 
 export type BookingClaim = {
+  preferences?: BookingPreferences;
   clickIds?: ClickIds;
   embedded?: boolean;
   entitlement?: import("../payments/entitlement-repository").Redemption;

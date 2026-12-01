@@ -1,3 +1,4 @@
+import { BookingPresentation, useBookingPreferences } from "./booking-preferences";
 import { EntitlementSummary } from "../../payments";
 import { completePendingAnalytics } from "./analytics";
 import { BookingChangeTerms } from "./booking-change-terms";
@@ -18,6 +19,8 @@ export function BookingConfirmationPage({ token, embedded = false }: { token: st
   const browserTimezone = useBrowserTimezone();
   const search = useRouterState({ select: (state) => state.location.searchStr });
   const [booking, setBooking] = useState<Confirmation | undefined>(useDocumentData<Confirmation>());
+  const presentation = useBookingPreferences(booking?.preferences);
+  const { preferences, t } = presentation;
   useEffect(() => { if (booking) void completePendingAnalytics(booking, embedded); }, [booking, embedded]);
   const [unavailable, setUnavailable] = useState(false);
   const [refreshError, setRefreshError] = useState(false);
@@ -36,28 +39,28 @@ export function BookingConfirmationPage({ token, embedded = false }: { token: st
     return () => window.clearTimeout(timer);
   }, [booking, refreshError, refreshReceipt]);
   if (unavailable) return <PublicRecoveryPage kind="booking" />;
-  if (!booking) return <PublicTheme><PublicHeader embedded={embedded} step={3} /><main className="pb-loading">{refreshError ? <><p>Your receipt could not be loaded.</p><button className="pb-secondary-button" onClick={() => void refreshReceipt()}>Reload receipt</button></> : "Retrieving your booking receipt…"}</main></PublicTheme>;
+  if (!booking) return <PublicTheme><PublicHeader embedded={embedded} step={3} /><main className="pb-loading">{refreshError ? <><p>{t("Your receipt could not be loaded.")}</p><button className="pb-secondary-button" onClick={() => void refreshReceipt()}>{t("Reload receipt")}</button></> : t("Retrieving your booking receipt…")}</main></PublicTheme>;
   const cancelled = booking.state === "cancelled";
   const manage = embedded ? embedManageUrl(booking.manageUrl, search) : booking.manageUrl;
   const joinUrl = safeJoiningUrl(booking.location.value);
   const setupNotice = booking.calendarState === "failed" || booking.meetingState === "failed"
-    ? "Calendar setup is incomplete. Your booking is confirmed; contact the host for help."
-    : isPending(booking) ? "Your booking is confirmed. Calendar and joining details are still being prepared. Your joining link will arrive by email." : undefined;
-  return <PublicTheme><PublicHeader embedded={embedded} step={cancelled ? undefined : 3} /><main className="pb-recovery"><section>
+    ? t("Calendar setup is incomplete. Your booking is confirmed; contact the host for help.")
+    : isPending(booking) ? t("Your booking is confirmed. Calendar and joining details are still being prepared. Your joining link will arrive by email.") : undefined;
+  return <BookingPresentation preferences={preferences}><PublicTheme><PublicHeader embedded={embedded} step={cancelled ? undefined : 3} /><main className="pb-recovery"><section>
     <HostAvatar name={booking.host.name} avatarKey={booking.host.avatarKey} className="pb-avatar" />
-    <p className="pb-eyebrow">{cancelled ? "Booking cancelled" : "Booking receipt"}</p>
-    <h1>{cancelled ? "This booking is cancelled." : "Booking confirmed."}</h1>
-    <p>{booking.event.eventTitle} with {booking.host.name}</p>
-    {booking.lockedTimezone ? <><LockedTimezoneNotice timezone={booking.lockedTimezone} /><LockedBookingTime startAt={booking.occurrence.startAt} endAt={booking.occurrence.endAt} timezone={booking.lockedTimezone} browserTimezone={browserTimezone} /><p>{booking.event.durationMinutes} minutes</p></> : <><p>{formatRange(booking.occurrence.startAt, booking.occurrence.endAt, booking.inviteeTimezone)} · {booking.event.durationMinutes} minutes</p><p>Times in <strong>{booking.inviteeTimezone}</strong></p></>}
+    <p className="pb-eyebrow">{cancelled ? t("Booking cancelled") : t("Booking receipt")}</p>
+    <h1>{cancelled ? t("This booking is cancelled.") : t("Booking confirmed.")}</h1>
+    <p>{booking.event.eventTitle} {preferences.language === "es" ? "con" : "with"} {booking.host.name}</p>
+    {booking.lockedTimezone ? <><LockedTimezoneNotice timezone={booking.lockedTimezone} /><LockedBookingTime startAt={booking.occurrence.startAt} endAt={booking.occurrence.endAt} timezone={booking.lockedTimezone} browserTimezone={browserTimezone} /><p>{booking.event.durationMinutes} {t("minutes")}</p></> : <><p>{formatRange(booking.occurrence.startAt, booking.occurrence.endAt, booking.inviteeTimezone, preferences)} · {booking.event.durationMinutes} {t("minutes")}</p><p>{t("Times in")} <strong>{booking.inviteeTimezone}</strong></p></>}
     {booking.payment ? <PaymentSummary payment={booking.payment} timezone={booking.lockedTimezone ?? booking.inviteeTimezone} open={!cancelled} /> : null}
     {booking.entitlement ? <EntitlementSummary credit={booking.entitlement} timezone={booking.lockedTimezone ?? booking.inviteeTimezone} /> : null}
     <BookingChangeTerms policy={booking.changePolicy?.effectivePolicy} />
     {!cancelled && booking.location.state === "ready" ? <p>{booking.location.label}{booking.location.value && !joinUrl ? <>: {booking.location.value}</> : null}</p> : null}
-    {!cancelled && booking.location.state === "ready" && joinUrl ? <a className="pb-primary-link" href={joinUrl}>Join session</a> : null}
-    {!cancelled && isPending(booking) && !(booking.location.state === "ready" && joinUrl) ? <button className="pb-primary-link" disabled aria-disabled="true">Join session (pending)</button> : null}
-    {(!cancelled && setupNotice) || refreshError ? <p className="pb-request-notice" role="status">{!cancelled ? setupNotice : null}{refreshError ? <> These are your last verified details. <button className="pb-quiet-button" onClick={() => void refreshReceipt()}>Reload receipt</button></> : null}</p> : null}
-    <p className="pb-receipt-actions"><a className="pb-receipt-link" href={booking.icsUrl}>{cancelled ? "Download cancellation" : "Add to calendar"}</a> · <a className="pb-receipt-link" href={manage}>Manage booking</a></p>
-  </section></main><PublicFooter embedded={embedded} /></PublicTheme>;
+    {!cancelled && booking.location.state === "ready" && joinUrl ? <a className="pb-primary-link" href={joinUrl}>{t("Join session")}</a> : null}
+    {!cancelled && isPending(booking) && !(booking.location.state === "ready" && joinUrl) ? <button className="pb-primary-link" disabled aria-disabled="true">{t("Join session (pending)")}</button> : null}
+    {(!cancelled && setupNotice) || refreshError ? <p className="pb-request-notice" role="status">{!cancelled ? setupNotice : null}{refreshError ? <> {t("These are your last verified details.")} <button className="pb-quiet-button" onClick={() => void refreshReceipt()}>{t("Reload receipt")}</button></> : null}</p> : null}
+    <p className="pb-receipt-actions"><a className="pb-receipt-link" href={booking.icsUrl}>{cancelled ? t("Download cancellation") : t("Add to calendar")}</a> · <a className="pb-receipt-link" href={manage}>{t("Manage booking")}</a></p>
+  </section></main><PublicFooter embedded={embedded} /></PublicTheme></BookingPresentation>;
 }
 
 function isPending(booking: Confirmation) { return booking.calendarState === "pending" || booking.meetingState === "pending"; }

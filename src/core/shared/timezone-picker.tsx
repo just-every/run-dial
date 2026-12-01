@@ -5,6 +5,8 @@ import "./timezone-picker.css";
 type Props = {
   label: string;
   accessibleLabel?: string;
+  matchingLabel?: string;
+  noMatchMessage?: string;
   value: string;
   onChange: (zone: string) => void;
   deviceZone?: string;
@@ -16,7 +18,7 @@ type Props = {
 };
 
 /** Search text stays local; only choosing a supported result changes the value. */
-export function TimezonePicker({ label, accessibleLabel, value, onChange, deviceZone, disabled = false, required = false, className = "", emptyLabel }: Props) {
+export function TimezonePicker({ label, accessibleLabel, matchingLabel = "Matching timezones", noMatchMessage = "No matching timezones. Choose a result to change your timezone.", value, onChange, deviceZone, disabled = false, required = false, className = "", emptyLabel }: Props) {
   const id = useId();
   const list = useRef<HTMLUListElement>(null);
   const shown = (zone: string) => zone || emptyLabel || "";
@@ -67,11 +69,11 @@ export function TimezonePicker({ label, accessibleLabel, value, onChange, device
           }
         }} />
       {open ? <div className="dial-timezone-picker__menu">
-        <ul ref={list} id={`${id}-options`} role="listbox" tabIndex={-1} aria-label="Matching timezones">
+        <ul ref={list} id={`${id}-options`} role="listbox" tabIndex={-1} aria-label={matchingLabel}>
           {options.map((zone, index) => <li key={zone || "empty"} id={`${id}-option-${index}`} role="option" tabIndex={-1} aria-selected={index === active}
             onPointerDown={event => event.preventDefault()} onClick={() => commit(zone)} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); commit(zone); } }}>{shown(zone)}</li>)}
         </ul>
-        {empty ? <p id={`${id}-empty`} role="status">No matching timezones. Choose a result to change your timezone.</p> : null}
+        {empty ? <p id={`${id}-empty`} role="status">{noMatchMessage}</p> : null}
       </div> : null}
     </div>
   </div>;

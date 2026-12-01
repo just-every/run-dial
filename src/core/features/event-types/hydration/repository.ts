@@ -52,6 +52,7 @@ function eventRecord(record: typeof eventTypes.$inferSelect, questions: (typeof 
     id: record.id,
     status: record.status,
     requestOnly: record.requestOnly,
+    confirmationLanguage: record.confirmationLanguage,
     slug: record.slug,
     title: record.title,
     description: record.description,

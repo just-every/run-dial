@@ -13,9 +13,16 @@
       "height": 1000
     }
   ],
-  "contractChanges": {},
+  "contractChanges": {
+    "LOCALE-001": "PARTIAL: hosts can choose English or Spanish as the event default. Invitees can switch language and 12-hour or 24-hour time without changing offered slots. The ordinary public booking, built-in confirmation and manage link use the recorded choices."
+  },
   "extensionPointChanges": [],
-  "migrations": [],
+  "migrations": [
+    {
+      "id": "0105_booking_preferences.sql",
+      "buyerSteps": "Apply in filename order. Existing bookings retain English and 12-hour time. New bookings record the invitee’s choices."
+    }
+  ],
   "breaking": false,
   "agentUpdateInstructions": "Update Dial 0.5.2 in place with the pinned rer 0.2.140; there are no migrations. Redeploy as usual: the held MAIL_API_KEY and MAIL_FROM are kept, and no env-file or --set-secret change is needed. After the update Dial no longer sends a {} probe to the managed-mail relay each minute; mail health comes from real sends."
 }

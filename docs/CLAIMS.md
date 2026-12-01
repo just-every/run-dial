@@ -2,7 +2,7 @@
 
 # Implemented contract claims
 
-The contract census is 90 done / 36 partial / 63 missing (189 clauses).
+The contract census is 90 done / 37 partial / 62 missing (189 clauses).
 
 Read each claim with its full requirement and acceptance in [CONTRACT.md](../CONTRACT.md). A partial or missing claim keeps its remaining work explicit.
 
@@ -240,11 +240,11 @@ Evidence: `src/core/features/host-profile/profile-writes.ts`, `src/core/features
 
 Gap: The cited paths cover part of the clause; the rest is still to build.  Confirmation mail evidence is bounded to the native invitee and host path; booking-page and embed qualification, remaining controls, credit removal, other mail families, team branding and additional hostname isolation and live-account proof remain unproved.
 
-LOCALE-001 is missing: Languages and time formats.
+LOCALE-001 is partial: Languages and time formats.
 
-Evidence: `tests/booking-wire/confirmation-locale-journey.mjs` — confirmationLocaleJourney: owner configuration, public nonce confirmation, Spanish built-in subject and MIME bodies, explicit 12-hour local and locked-zone times, unchanged escaped operator content, English control, replay, frozen retries, edit and duplication, revoked authority and person erasure; `tests/archive/locale-upgrade.mjs` — localeUpgrade and localeProjectionRestored within the DATA-001 Base export and restore journey: populated upgrade defaults and preserved Spanish configuration.
+Evidence: `tests/booking-axe.test.mjs` and `tests/booking-axe/booking-locales.mjs` cover the host editor, English and Spanish booking, 12-hour and 24-hour labels on the same offers, the receipt, and delivery and opening of the chosen-language manage link. `tests/booking-wire/confirmation-locale-journey.mjs` covers built-in mail, locked zones, replay, frozen retries and erasure. `tests/archive/locale-upgrade.mjs` covers populated upgrades and preservation in Base export and restore.
 
-Gap: Main's missing judgment is retained pending clause review; the added native proof does not qualify the whole language requirement. Native Spanish built-in invitee confirmation only for an ordinary single-host free unapproved fixed-location event without guests or a connected calendar. Remaining: held language controls and browser qualification; translated booking pages, routing forms, polls, embeds and manage pages; browser negotiation and German-browser acceptance; page language and 12-hour or 24-hour switching; French, German, Brazilian Portuguese, Italian and Dutch; the complete seven-language invitee-string catalog; other invitee mail families and SMS; paid, approval, guest, group and multi-host combinations. Managed team and locale edited templates and fallback remain with NOTIFY-009; Base Managed Mail Reply-To remains unchanged. No whole-clause completion or release is claimed.
+Gap: The ordinary single-host free booking and its built-in confirmation support English and Spanish. Remaining: browser language negotiation, French, German, Brazilian Portuguese, Italian and Dutch, complete invitee string coverage, routing forms, polls, embed qualification, other mail families and SMS, and paid, approval, guest, group and multi-host qualification. Locale-specific edited templates remain with NOTIFY-009.
 
 TEAM-003 is missing: Round-robin events.
 
