@@ -18,7 +18,28 @@ type ProfileSummary = { name: string; title: string; handle: string };
 
 export function AppShell() {
   const initial = useLoaderData({ from: "/app" });
+  if (initial.reportOnly) return <ReportShell />;
   return <Suspense fallback={<RouteLoadPending />}><WorkspaceShell reads={initial.reads} /></Suspense>;
+}
+
+async function signOut() {
+  window.dispatchEvent(new Event("dial:auth-lost"));
+  await api.api.auth["sign-out"].$post();
+  window.location.assign("/signin");
+}
+
+function ReportShell() {
+  const hydrated = useHydrated();
+  return <>
+    <div data-operator-ready={hydrated} inert={!hydrated} className="min-h-screen bg-white text-ink">
+      <header className="flex items-center justify-between border-b border-line bg-sidebar px-4 py-3 sm:px-7">
+        <span className="inline-flex items-center gap-2 text-2xl font-extrabold"><BrandMark /><span data-rer-name>Dial</span></span>
+        <Button variant="secondary" type="button" onClick={() => void signOut()}>Sign out</Button>
+      </header>
+      <main className="mx-auto w-full max-w-[1040px] px-4 py-7 sm:px-7 sm:py-10"><Outlet /></main>
+    </div>
+    {!hydrated ? <WorkspaceBootstrapRecovery /> : null}
+  </>;
 }
 
 function WorkspaceShell({ reads: pending }: { reads: WorkspaceReads | Promise<WorkspaceReads> }) {
@@ -53,12 +74,6 @@ function AppShellContent() {
     document.addEventListener("keydown", close);
     return () => document.removeEventListener("keydown", close);
   }, [menuOpen]);
-
-  async function signOut() {
-    window.dispatchEvent(new Event("dial:auth-lost"));
-    await api.api.auth["sign-out"].$post();
-    window.location.assign("/signin");
-  }
 
   return (
     <>

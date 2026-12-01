@@ -22,6 +22,7 @@ import { Route as AppEventTypesRouteImport } from './routes/app.event-types'
 import { Route as AppPollsRouteImport } from './routes/app.polls'
 import { Route as AppProfileRouteImport } from './routes/app.profile'
 import { Route as AppRequestsRouteImport } from './routes/app.requests'
+import { Route as AppRoundRobinRouteImport } from './routes/app.round-robin'
 import { Route as AppSettingsRouteImport } from './routes/app.settings'
 import { Route as BookHandleRouteImport } from './routes/book.$handle'
 import { Route as DocsIndexRouteImport } from './routes/docs.index'
@@ -125,6 +126,11 @@ const AppProfileRoute = AppProfileRouteImport.update({
 const AppRequestsRoute = AppRequestsRouteImport.update({
   id: '/requests',
   path: '/requests',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppRoundRobinRoute = AppRoundRobinRouteImport.update({
+  id: '/round-robin',
+  path: '/round-robin',
   getParentRoute: () => AppRoute,
 } as any)
 const AppSettingsRoute = AppSettingsRouteImport.update({
@@ -340,6 +346,7 @@ export interface FileRoutesByFullPath {
   '/app/polls': typeof AppPollsRouteWithChildren
   '/app/profile': typeof AppProfileRoute
   '/app/requests': typeof AppRequestsRouteWithChildren
+  '/app/round-robin': typeof AppRoundRobinRoute
   '/app/settings': typeof AppSettingsRoute
   '/book/$handle': typeof BookHandleRoute
   '/docs/$slug': typeof DocsSlugRoute
@@ -392,6 +399,7 @@ export interface FileRoutesByTo {
   '/app/polls': typeof AppPollsRouteWithChildren
   '/app/profile': typeof AppProfileRoute
   '/app/requests': typeof AppRequestsRouteWithChildren
+  '/app/round-robin': typeof AppRoundRobinRoute
   '/app/settings': typeof AppSettingsRoute
   '/book/$handle': typeof BookHandleRoute
   '/docs/$slug': typeof DocsSlugRoute
@@ -447,6 +455,7 @@ export interface FileRoutesById {
   '/app/polls': typeof AppPollsRouteWithChildren
   '/app/profile': typeof AppProfileRoute
   '/app/requests': typeof AppRequestsRouteWithChildren
+  '/app/round-robin': typeof AppRoundRobinRoute
   '/app/settings': typeof AppSettingsRoute
   '/book/$handle': typeof BookHandleRoute
   '/docs/$slug': typeof DocsSlugRoute
@@ -503,6 +512,7 @@ export interface FileRouteTypes {
     | '/app/polls'
     | '/app/profile'
     | '/app/requests'
+    | '/app/round-robin'
     | '/app/settings'
     | '/book/$handle'
     | '/docs/$slug'
@@ -555,6 +565,7 @@ export interface FileRouteTypes {
     | '/app/polls'
     | '/app/profile'
     | '/app/requests'
+    | '/app/round-robin'
     | '/app/settings'
     | '/book/$handle'
     | '/docs/$slug'
@@ -609,6 +620,7 @@ export interface FileRouteTypes {
     | '/app/polls'
     | '/app/profile'
     | '/app/requests'
+    | '/app/round-robin'
     | '/app/settings'
     | '/book/$handle'
     | '/docs/$slug'
@@ -767,6 +779,13 @@ declare module '@tanstack/react-router' {
       path: '/requests'
       fullPath: '/app/requests'
       preLoaderRoute: typeof AppRequestsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/round-robin': {
+      id: '/app/round-robin'
+      path: '/round-robin'
+      fullPath: '/app/round-robin'
+      preLoaderRoute: typeof AppRoundRobinRouteImport
       parentRoute: typeof AppRoute
     }
     '/app/settings': {
@@ -1115,6 +1134,7 @@ interface AppRouteChildren {
   AppPollsRoute: typeof AppPollsRouteWithChildren
   AppProfileRoute: typeof AppProfileRoute
   AppRequestsRoute: typeof AppRequestsRouteWithChildren
+  AppRoundRobinRoute: typeof AppRoundRobinRoute
   AppSettingsRoute: typeof AppSettingsRoute
   AppIndexRoute: typeof AppIndexRoute
   AppBookingsNewRoute: typeof AppBookingsNewRoute
@@ -1133,6 +1153,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppPollsRoute: AppPollsRouteWithChildren,
   AppProfileRoute: AppProfileRoute,
   AppRequestsRoute: AppRequestsRouteWithChildren,
+  AppRoundRobinRoute: AppRoundRobinRoute,
   AppSettingsRoute: AppSettingsRoute,
   AppIndexRoute: AppIndexRoute,
   AppBookingsNewRoute: AppBookingsNewRoute,

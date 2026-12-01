@@ -8,7 +8,7 @@ Dial is for a single host: a consultant, a clinic, a studio, a small business th
 
 An event type can be free or paid. For a paid one, you connect your own Stripe account and set a price in US dollars, or a price for each length you offer; see [Stripe payments](install.md#stripe-payments-optional). Your client pays on Stripe's checkout page while Dial holds the time for 10 minutes, and the booking is confirmed only when Stripe's signed payment event reaches Dial. The receipt, the client's manage page, the emails and your booking record show the amount and Stripe's reference. You can take a deposit and have Dial email your client a link to pay the balance before the meeting, and state a cancellation policy: cancelling inside the free window refunds your client automatically, and after it a late-cancellation fee you stated is charged to a card your client agreed to save; a no-show fee works the same way after you mark the no-show. You refund in full or in part, with a reason, from the booking record. Without a cancellation policy, your client's own cancellation refunds nothing automatically. Turn on Stripe Tax to add US sales tax by your client's billing address: the tax is shown before they pay and on their receipt. Every payment sends one receipt with your business name, the amount, the tax and Stripe's reference to your client and to you, and you can invoice an unpaid booking from its record on an invoice Stripe hosts. Try a paid event type in Stripe's test mode before you take real payments.
 
-If you need several hosts or team round-robin, Dial is not the right tool. See [what Dial does not do](#what-dial-does-not-do).
+Dial’s booking flow uses one host. Owners and admins can report on round-robin assignments managed outside that flow.
 
 ## How a booking works
 
@@ -32,6 +32,14 @@ If nothing suits them, they can send you a request with other dates and times in
 4. Manage bookings and requests from your Dial workspace. You can reschedule, cancel, mark attendance or create a booking for someone yourself. Filter bookings by lifecycle state, future or past start, event type, date range or failed external delivery, then search invitee names and email addresses. Add private annotations to event types, bookings and requests. Open the scheduling report from Bookings to see, for a period and an event type, what was booked, moved, canceled, attended, paid for and refunded; each figure says what it counts and lists those bookings.
 
 Read [Your booking page](booking-page.md) for every setting, and [Calendar and email](calendar-and-email.md) for what Dial sends and reads.
+
+### Round-robin reporting
+
+Open **Bookings → Scheduling report → Round-robin fairness**. Owners can share the private `/app/round-robin` link with workspace admins. Use **Add reporting pool** to choose one event type and at least two registered workspace hosts, then set their weights. The workspace host picker uses the same registry as API credentials. Owners and admins can register an active workspace operator as a host with `POST /api/app/api-hosts` and the operator’s `operatorId`.
+
+Use **Record an assignment** to enter the Dial booking ID and the host who received it. A workspace integration acting through an owner or admin session can also record the assignment with `POST /api/app/reports/round-robin/{poolId}/assignments` and the booking’s `bookingId` and `hostId`. Recording adds a reporting fact. Calendar ownership and booking notifications still follow the booking.
+
+Choose 7, 30 or 90 days and open an assignment count to see the bookings behind it. Each target uses the host’s weight divided by the pool’s total weight. A positive shortfall means fewer assignments than the target. **Reset balancing window** starts the count again for the selected pool. Booking history stays available, and **GET** `/api/app/audit/round-robin` lists each reset with its actor, pool and time.
 
 ## What Dial does not do
 

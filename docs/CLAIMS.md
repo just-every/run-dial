@@ -2,7 +2,7 @@
 
 # Implemented contract claims
 
-The contract census is 90 done / 36 partial / 63 missing (189 clauses).
+The contract census is 90 done / 37 partial / 62 missing (189 clauses).
 
 Read each claim with its full requirement and acceptance in [CONTRACT.md](../CONTRACT.md). A partial or missing claim keeps its remaining work explicit.
 
@@ -252,11 +252,11 @@ Evidence: None.
 
 Gap: No implementing code yet.
 
-TEAM-004 is missing: Fairness reporting and rebalancing.
+TEAM-004 is partial: Fairness reporting and rebalancing.
 
-Evidence: None.
+Evidence: `tests/round-robin-fairness.test.mjs`, `tests/round-robin-fairness-browser.test.mjs`, `src/core/features/reports/fairness.ts`, `src/core/features/teams/round-robin-repository.ts`
 
-Gap: No implementing code yet.
+Gap: Owner and admin reports count recorded assignments for 7, 30 or 90 days, show weighted targets and open the bookings. An audited per-pool reset starts a new window for future assignments and keeps booking history. Open: native equal-distribution selection, absence and reassignment under TEAM-003 and TEAM-007.
 
 TEAM-005 is missing: Collective events.
 
@@ -826,7 +826,7 @@ REPORT-001 is partial: Scheduling analytics.
 
 Evidence: `tests/scheduling-report.test.mjs`, `tests/review/report-month.ts`, `src/core/features/reports/`, `src/core/features/bookings/ui/scheduling-report.tsx`, `scripts/verify-report-screens.mjs`
 
-Gap: Built for today's single-host install and proved on a seeded month: bookings created, rescheduled and canceled with reasons, no-show and attendance rates, lead time, popular days and hours in the host's zone across a daylight-saving change, bookings by the UTM and source values of `LINK-003` and by chosen duration (`EVENT-011`), and revenue, fees and refunds, each figure stating its definition and drilling through to exactly the bookings it counts; imported move-in bookings count by their source creation time and start and are shown separately. Open: choosing a host or a team (one host and no teams until `TEAM-001` and `TEAM-002`); routing-form submissions and conversion by route and UTM source (`ROUTE-001`); round-robin distribution (`TEAM-004`); a member seeing only their own figures (every operator is an owner until `OPER-001`, so that step is not claimed). Revenue, fees, refunds and net read `PAY-001` payments and `PAY-003` money movements.
+Gap: Built for today's single-host install and proved on a seeded month: bookings created, rescheduled and canceled with reasons, no-show and attendance rates, lead time, popular days and hours in the host's zone across a daylight-saving change, bookings by the UTM and source values of `LINK-003` and by chosen duration (`EVENT-011`), and revenue, fees and refunds, each figure stating its definition and drilling through to exactly the bookings it counts; imported move-in bookings count by their source creation time and start and are shown separately. Open: choosing a host or a team (one host and no teams until `TEAM-001` and `TEAM-002`); routing-form submissions and conversion by route and UTM source (`ROUTE-001`); a member seeing only their own figures (every operator is an owner until `OPER-001`, so that step is not claimed). Round-robin distribution and booking drill-through cover explicitly recorded assignments (`TEAM-004`). Revenue, fees, refunds and net read `PAY-001` payments and `PAY-003` money movements.
 
 REPORT-002 is partial: Host calendar view and booking workspace.
 

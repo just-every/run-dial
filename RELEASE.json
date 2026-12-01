@@ -3,7 +3,7 @@
   "previousVersion": "0.5.2",
   "rer": "0.2.140",
   "date": "2026-12-01",
-  "publicReleaseNotes": "Dial 0.5.3 stops sending a probe to the managed-mail relay every minute. It pins rer 0.2.140.\n\nDial used to send an empty `{}` message to the managed-mail relay once a minute to check the relay's health, and the relay refused each one. That probe is removed. With `MAIL_PROVIDER=rer`, the mail check now reads Dial's own settings (the key, the relay URL and the sender) and the last refusal a real send recorded, and calls nothing. Mail health comes from real sends: an accepted send, a 401, a 402 or 403, or a 5xx is recorded, and only a real accepted send clears a recorded refusal. The Resend and SendGrid checks are unchanged.\n\nThere are no migrations. Update in place: a redeploy keeps the Worker's held key and sender.",
+  "publicReleaseNotes": "Dial 0.5.3 stops sending a probe to the managed-mail relay every minute. It pins rer 0.2.140.\n\nDial used to send an empty `{}` message to the managed-mail relay once a minute to check the relay's health, and the relay refused each one. That probe is removed. With `MAIL_PROVIDER=rer`, the mail check now reads Dial's own settings (the key, the relay URL and the sender) and the last refusal a real send recorded, and calls nothing. Mail health comes from real sends: an accepted send, a 401, a 402 or 403, or a 5xx is recorded, and only a real accepted send clears a recorded refusal. The Resend and SendGrid checks are unchanged.\n\nThe fairness report adds weighted 7-, 30- and 90-day counts for recorded round-robin assignments, booking drill-through and an audited balancing reset. Migration 0105 adds the reporting tables.",
   "screenshots": [
     {
       "path": ".github/assets/screenshots/bookings-1600.webp",
@@ -13,9 +13,17 @@
       "height": 1000
     }
   ],
-  "contractChanges": {},
+  "contractChanges": {
+    "TEAM-004": "PARTIAL: owners and admins can report and reset a per-event pool of recorded assignments. Reset audit keeps the actor, pool and time. Native equal-distribution selection, absence and reassignment remain open.",
+    "REPORT-001": "PARTIAL: the scheduling report links to recorded round-robin assignment counts and their exact booking drill-through."
+  },
   "extensionPointChanges": [],
-  "migrations": [],
+  "migrations": [
+    {
+      "id": "0105_round_robin_fairness.sql",
+      "buyerSteps": "Back up first and apply once through the normal upgrade runner. Existing bookings retain their history and reporting pools start empty."
+    }
+  ],
   "breaking": false,
-  "agentUpdateInstructions": "Update Dial 0.5.2 in place with the pinned rer 0.2.140; there are no migrations. Redeploy as usual: the held MAIL_API_KEY and MAIL_FROM are kept, and no env-file or --set-secret change is needed. After the update Dial no longer sends a {} probe to the managed-mail relay each minute; mail health comes from real sends."
+  "agentUpdateInstructions": "Update Dial 0.5.2 in place with the pinned rer 0.2.140. Redeploy as usual: the held MAIL_API_KEY and MAIL_FROM are kept, and no env-file or --set-secret change is needed. After the update Dial no longer sends a {} probe to the managed-mail relay each minute; mail health comes from real sends. Apply 0105_round_robin_fairness.sql through the normal migration runner for the fairness report."
 }

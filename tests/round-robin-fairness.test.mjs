@@ -78,6 +78,8 @@ contract(["TEAM-004", "REPORT-001"], "an admin sees weighted round-robin reports
     assert.deepEqual((await json(reportPath)).pools.map(({ id }) => id), [pool.id]);
     await json(reportPath, 409, { eventTypeId: event.id, hosts });
 
+    const duplicate = await runtime.data(`/api/app/event-types/${event.id}/duplicate`, {}, 201);
+    const otherPool = await json(reportPath, 201, { eventTypeId: duplicate.id, hosts });
     const now = Date.now();
     const seed = (name, age, state) => seedBooking(runtime.db, event, name, new Date(now - age * day).toISOString(), state);
     const [ada, beau, cy, dia, outside, unassigned] = await Promise.all([
@@ -85,6 +87,9 @@ contract(["TEAM-004", "REPORT-001"], "an admin sees weighted round-robin reports
     ]);
     const record = (bookingId, hostId, status = 201, poolId = pool.id) =>
       json(`${reportPath}/${poolId}/assignments`, status, { bookingId, hostId });
+    const otherBooking = await seedBooking(runtime.db, duplicate, "Other", new Date(now - day).toISOString());
+    await record(unassigned, profile.id, 404, otherPool.id);
+    await record(otherBooking, profile.id, 201, otherPool.id);
     await record(ada, profile.id);
     await record(beau, profile.id);
     await record(cy, detachedHost.id);
@@ -134,8 +139,11 @@ contract(["TEAM-004", "REPORT-001"], "an admin sees weighted round-robin reports
     })).status, 403);
     assert.deepEqual(await json(auditPath), { entries: [] });
 
-    const reset = await json(resetPath, 201, { previousResetId: null });
-    await json(resetPath, 409, { previousResetId: null });
+    const attempts = await Promise.all([0, 1].map(() => adminCall(resetPath, {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ previousResetId: null }),
+    })));
+    assert.deepEqual(attempts.map(response => response.status).sort(), [201, 409]);
+    const reset = await attempts.find(response => response.status === 201).json();
     assert.deepEqual((await json(auditPath)).entries, [{
       id: reset.id, action: "round_robin_window_reset", poolId: pool.id, actorId: admin.id, at: reset.at,
     }]);
@@ -145,16 +153,21 @@ contract(["TEAM-004", "REPORT-001"], "an admin sees weighted round-robin reports
       assert.deepEqual(values(fresh), [[0, 0.25, 0, 0], [0, 0.75, 0, 0]]);
     }
     assert.deepEqual(await runtime.data(`/api/app/bookings/${ada}`), original);
+    assert.equal((await json(`${reportPath}/${otherPool.id}?days=7`)).total, 1);
     assert.deepEqual((await drill(week, profile.id)).bookings.map(row => row.id), [ada, beau]);
 
     // Ingesting an old assignment after the reset must not move it into the new window.
     await record(unassigned, detachedHost.id);
     assert.equal((await report(90)).total, 0);
+    assert.deepEqual((await drill(week, detachedHost.id)).bookings, [], "a late record does not change a previous report's drill-through");
     const next = await seedBooking(runtime.db, event, "Next", new Date(Date.parse(reset.at) + 1).toISOString());
     await record(next, detachedHost.id);
     const fresh = await report(7);
     assert.deepEqual(values(fresh), [[0, 0.25, 0.25, 0.25], [1, 0.75, 0.75, -0.25]]);
     assert.deepEqual((await drill(fresh, detachedHost.id)).bookings.map(row => row.id), [next]);
+    await runtime.data(`/api/app/bookings/${next}`, undefined, 202, "DELETE");
+    assert.equal((await report(7)).total, 0);
+    await json(`${reportPath}/bookings/${next}`, 404);
   } finally {
     await runtime.close();
   }

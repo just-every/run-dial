@@ -8,7 +8,7 @@ const bookingProjection = `b.id, b.invitee_name AS inviteeName, b.event_title AS
   b.state, a.assigned_at AS assignedAt, o.start_at AS startAt, b.host_timezone AS timezone`;
 const bookingJoin = `FROM round_robin_pool_hosts h JOIN round_robin_assignments a ON a.pool_host_id = h.id
   JOIN bookings b ON b.id = a.booking_id JOIN booking_occurrences o ON o.id = b.current_occurrence_id`;
-const inWindow = "a.assigned_at >= ?2 AND a.assigned_at <= ?3 AND (?4 IS NULL OR a.assigned_at > ?4)";
+const inWindow = "a.assigned_at >= ?2 AND a.assigned_at <= ?3 AND a.created_at <= ?3 AND (?4 IS NULL OR a.assigned_at > ?4)";
 
 export class RoundRobinRepository {
   constructor(private readonly db: D1Database) {}
