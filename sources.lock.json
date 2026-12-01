@@ -967,7 +967,7 @@
       "executable": false
     },
     "docs/booking-page.md": {
-      "sha256": "6965a40887e4ccf295c6960d1e5fb5b425b7c5c34115b9c94bd57a624cd4cbfa",
+      "sha256": "f44bdeafa92a97f14be7deb0321888b229d6afeec7e8e5acd14cd4880e58c47b",
       "executable": false
     },
     "docs/calendar-and-email.md": {
@@ -4347,7 +4347,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "c00330e35f262a908f9dd7b469e6c3bd1eb31bdf35e8b6b25e56a88a9c1be337",
+      "sha256": "8e68ef4319c930fc0917ed01da757539afa4675fe8e74d9e18375335369c71f3",
       "executable": false
     },
     "operations/operations.mjs": {

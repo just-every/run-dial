@@ -1,6 +1,6 @@
 # Your booking page
 
-Your booking page is what clients see: your profile, your event types, and a three-step flow for picking a time. Your profile lives at `/book/your-handle` and each event type at `/book/your-handle/your-slug`. The address `/` on your install is Dial's front page, with a link to your booking profile once you have set one up.
+Your booking page is what clients see: your profile, your event types, and a three-step flow for picking a time. Share `/book/your-handle` for the profile or `/book/your-handle/your-slug` for one event type. The address `/` on your install is the front door for operator sign-in.
 
 ## Your host profile
 

@@ -199,6 +199,13 @@ checkout and provider fixtures it exercised; it is not remote health, email
 delivery, production installation, or complete accessibility and capacity
 acceptance. Record remaining evidence separately in [HANDOVER.md](HANDOVER.md).
 
+If a forcibly stopped check reports an active local operation on Linux,
+inspect its reported PID with `ps -p PID -o stat,comm`. A state starting with
+`Z` means that process has exited and is awaiting cleanup by the system.
+When the reported holder is a zombie and no other Dial command is running in
+this checkout, remove the abandoned `.wrangler/local-operation/active.json`
+lock and retry. It is local operation metadata.
+
 rer build creates the production Worker and assets. Private
 settings are excluded from build output and restored after the build. Use
 rer preview to serve that fixed output locally; stop it
