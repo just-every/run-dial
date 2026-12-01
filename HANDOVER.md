@@ -6,6 +6,13 @@
 - Migration `0106_team_booking_pages.sql` preserves team assignments and leaves existing teams private until an owner sets a handle. The same default applies when importing an earlier backup. A personal profile using the handle `team` can keep its direct links. To publish a team page, its owner must first choose another personal handle.
 - `tests/team-booking-pages.test.mjs` exercises the owner and visitor browser journeys on local workerd with synthetic providers. It also checks migration of a populated team. TEAM-002 remains partial for team membership, manager access and team-specific settings and reporting.
 - Local booking HTTP, signed webhook, archive restoration and build checks passed. The first native regression run exposed a UI style imported through the team server entry. The editor now uses the team's client entry. Full `npm run verify` reached the ten-minute limit during the test suite.
+## Post-meeting follow-ups
+
+Owners can configure one follow-up email per event type under **Advanced settings → Emails and calendar invite**. It starts off with a 60-minute delay and no attendance requirement. Enabling the follow-up applies to new Dial bookings. The message can include links the owner supplies. Automatic outstanding-balance links and assigned-host sender identity remain under PAY-003 and NOTIFY-010.
+
+`tests/workflow-follow-up.test.mjs` drives the owner settings, public booking, operator changes and real Cron in local workerd with a controlled clock. The synthetic SendGrid edge receives one message at the replacement time and one after attendance is reconfirmed. Cancellation, a released original time, an imported booking and a no-show in an attendance-gated event suppress delivery. Editing the delay moves an unsent email. Migration 0105 keeps existing workflow triggers. The native archive round trip preserves the follow-up delay, attendance requirement and message, with sending disabled until an owner enables it.
+
+`tests/booking-record.test.mjs` covers settings save and reload at 1440 and 390 pixels. The production build, D1 migration replay, populated workflow upgrade, prior archive row upgrade and standalone approval browser check passed locally. Full `rer verify` reached the ten-minute limit in the test phase. Its approval browser fixture tried to share a port with the running booking-record journey and received a bootstrap conflict. The legacy archive import CLI failed to complete on both the review branch and main.
 
 ## Release 0.5.0 (20 Oct 2026)
 

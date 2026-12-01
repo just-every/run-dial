@@ -2,7 +2,7 @@
 
 # Implemented contract claims
 
-The contract census is 90 done / 40 partial / 59 missing (189 clauses).
+The contract census is 90 done / 41 partial / 58 missing (189 clauses).
 
 Read each claim with its full requirement and acceptance in [CONTRACT.md](../CONTRACT.md). A partial or missing claim keeps its remaining work explicit.
 
@@ -792,11 +792,11 @@ Evidence: None.
 
 Gap: No implementing code yet.
 
-FLOW-003 is missing: Post-meeting follow-ups.
+FLOW-003 is partial: Post-meeting follow-ups.
 
-Evidence: None.
+Evidence: `tests/workflow-follow-up.test.mjs`, `tests/booking-record.test.mjs`, `tests/export-base-adoption.test.mjs`
 
-Gap: No implementing code yet.
+Gap: The owner can schedule one custom email per event type, include links in its message and require attendance. Automatic per-booking balance links and assigned-host sender identity remain under PAY-003 and NOTIFY-010.
 
 FLOW-004 is missing: No-show handling.
 

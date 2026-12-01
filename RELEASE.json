@@ -3,7 +3,7 @@
   "previousVersion": "0.5.2",
   "rer": "0.2.140",
   "date": "2026-12-01",
-  "publicReleaseNotes": "Dial 0.5.3 stops sending a probe to the managed-mail relay every minute. It pins rer 0.2.140.\n\nDial used to send an empty `{}` message to the managed-mail relay once a minute to check the relay's health, and the relay refused each one. That probe is removed. With `MAIL_PROVIDER=rer`, the mail check now reads Dial's own settings (the key, the relay URL and the sender) and the last refusal a real send recorded, and calls nothing. Mail health comes from real sends: an accepted send, a 401, a 402 or 403, or a 5xx is recorded, and only a real accepted send clears a recorded refusal. The Resend and SendGrid checks are unchanged.\n\nThere are no migrations. Update in place: a redeploy keeps the Worker's held key and sender.",
+  "publicReleaseNotes": "Dial 0.5.3 stops sending a probe to the managed-mail relay every minute. It pins rer 0.2.140.\n\nDial used to send an empty `{}` message to the managed-mail relay once a minute to check the relay's health, and the relay refused each one. That probe is removed. With `MAIL_PROVIDER=rer`, the mail check now reads Dial's own settings (the key, the relay URL and the sender) and the last refusal a real send recorded, and calls nothing. Mail health comes from real sends: an accepted send, a 401, a 402 or 403, or a 5xx is recorded, and only a real accepted send clears a recorded refusal. The Resend and SendGrid checks are unchanged.\n\nEvent types can now schedule a custom email after the meeting and wait for an attendance mark. The update adds migration 0105 for follow-up settings. An in-place update keeps the Worker's held key and sender.",
   "screenshots": [
     {
       "path": ".github/assets/screenshots/bookings-1600.webp",
@@ -17,15 +17,20 @@
     "MIGRATE-002": "Partial. Owners and admins can preview and silently apply a saved Acuity appointments CSV with intake answers, replay it without duplicates, and undo unchanged imports. Full API and account migration remain open.",
     "BOOK-006": "A weekly-series member link also permits listing times and canceling occurrences for the same invitee and event in that series. Each link expires and rotates independently.",
     "EVENT-010": "PARTIAL (unreleased): invitees can book 2 to 24 weeks on eligible free single-host events without a calendar connection. Weekly confirmation rechecks all selected times and commits the whole series. Each occurrence has reminders and can be cancelled alone or with all following occurrences from the private manage page.",
-    "ROUTE-001": "Partial. Owners can publish and edit hosted, account-free text intake forms with required questions, event routing, a fallback message and editable booking answer mappings."
+    "ROUTE-001": "Partial. Owners can publish and edit hosted, account-free text intake forms with required questions, event routing, a fallback message and editable booking answer mappings.",
+    "FLOW-003": "PARTIAL. The owner can configure one custom follow-up per event type with a delay and optional attendance requirement. The native journey proves rescheduling, cancellation and one delivery after an attendance correction. Automatic outstanding-balance links and assigned-host sender identity remain open."
   },
   "extensionPointChanges": [],
   "migrations": [
     {
       "id": "0105_weekly_booking_series.sql",
       "buyerSteps": "Back up the database and apply this additive migration in order through the normal upgrade runner. Existing bookings remain individual appointments."
+    },
+    {
+      "id": "0107_workflow_follow_ups.sql",
+      "buyerSteps": "Back up and apply in filename order. Existing booking-created workflow rules keep their triggers. Follow-ups are off until configured in an event type’s email settings."
     }
   ],
   "breaking": false,
-  "agentUpdateInstructions": "Update Dial 0.5.2 in place with the pinned rer 0.2.140; apply the additive weekly-series migration before redeploying. On redeploy, the held MAIL_API_KEY and MAIL_FROM are kept, and no env-file or --set-secret change is needed. After the update Dial no longer sends a {} probe to the managed-mail relay each minute; mail health comes from real sends."
+  "agentUpdateInstructions": "Update Dial 0.5.2 in place with the pinned rer 0.2.140; apply the additive weekly-series migration before redeploying. On redeploy, the held MAIL_API_KEY and MAIL_FROM are kept, and no env-file or --set-secret change is needed. After the update Dial no longer sends a {} probe to the managed-mail relay each minute; mail health comes from real sends. Update Dial 0.5.2 in place with the pinned rer 0.2.140. Back up before applying migration 0105. Existing workflows keep their booking-created trigger and every event type starts with follow-up emails off. Configure follow-ups in the event type’s email settings. The deployment retains the existing mail relay configuration and reads relay health from real sends."
 }

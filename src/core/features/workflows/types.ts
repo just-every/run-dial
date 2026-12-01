@@ -1,7 +1,7 @@
 import { z } from "zod";
+import { followUpSettings } from "../../shared/follow-up-settings";
 const name=z.string().trim().min(1).max(120);
-const subject=z.string().trim().min(1).max(200).refine(value=>!/[\r\n]/.test(value),"Use one subject line.");
-const text=z.string().trim().min(1).max(8000);
+const { subject, text } = followUpSettings.shape;
 export const workflowInput=z.object({name,eventTypeId:z.string().length(26),enabled:z.boolean().default(false),subject,text}).strict();
 export const workflowPatch=z.object({name:name.optional(),enabled:z.boolean().optional(),subject:subject.optional(),text:text.optional()}).strict().refine(value=>Object.keys(value).length>0,"Supply a workflow change.");
 export type WorkflowRule={

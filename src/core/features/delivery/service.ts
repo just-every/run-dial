@@ -19,6 +19,7 @@ import { escapeHtml, inviteeCalendarUrl, renderBrandedMail, validateMailUrl, typ
 import { hashToken } from "../../platform/auth/tokens";
 
 const retryDelaysMs = [60_000, 3 * 60_000, 8 * 60_000, 18 * 60_000, 30 * 60_000];
+const waitingForWorkflow = Symbol("waitingForWorkflow");
 
 export const deliveryJobSchema = z.object({ outboxId: z.string().min(1).max(256), channel:z.enum(["notice","analytics"]).optional() });
 export type DeliveryJob = z.infer<typeof deliveryJobSchema>;
@@ -72,7 +73,12 @@ export class ProviderDeliveryService {
     if (!record) return "not_due";
     let providerMessageId: string | null | undefined;
     try {
-      providerMessageId = await this.execute(record, now);
+      const result = await this.execute(record, now);
+      if (result === waitingForWorkflow) {
+        await this.repository.parkWorkflowMail(record, now.toISOString());
+        return "not_due";
+      }
+      providerMessageId = result;
       await this.repository.succeeded(record, providerMessageId);
     } catch (error) {
       const failure = asProviderFailure(error);
@@ -256,19 +262,22 @@ export class ProviderDeliveryService {
     }
     const message = toMailMessage(frozen ?? payload, providerKey);
     if (!message) throw new ProviderFailure("invalid_delivery_payload", false);
-    if (payload.messageKind === "workflow" && (typeof payload.workflowId !== "string" || typeof payload.workflowVersion !== "number"
-      || typeof payload.workflowCreatorId !== "string"
-      || !await this.repository.workflowMailAuthorized(payload.workflowId,payload.workflowVersion,payload.workflowCreatorId,record))) {
-      throw new ProviderFailure("workflow_authority_revoked", false);
-    }
     if (await this.repository.operatorMailRevoked(record)) throw new ProviderFailure("operator_removed", false);
     if (isOperatorBookingMail(record, payload) && await this.repository.bookingMailMuted(message.to)) return undefined;
-    if (!frozen) await this.repository.freezeMail(record, message, payload.recipientRole === "invitee" && typeof payload.manageUrl === "string" ? payload.manageUrl : undefined);
+    const workflowTime = payload.messageKind === "workflow" ? now.toISOString() : undefined;
+    const manageUrl = payload.recipientRole === "invitee" && typeof payload.manageUrl === "string" ? payload.manageUrl : undefined;
+    const admitted = frozen || await this.repository.freezeMail(record, message, manageUrl, workflowTime);
+    if (workflowTime !== undefined && (frozen || !admitted)) {
+      const status = await this.repository.workflowMailStatus(record, workflowTime);
+      if (status === "waiting") return waitingForWorkflow;
+      if (status === "revoked") throw new ProviderFailure("workflow_authority_revoked", false);
+    }
+    if (!admitted) throw new Error("Delivery claim was lost before freezing mail.");
     if (isOperatorNotification(record, payload)) {
       if (!this.operatorNotification) throw new ProviderFailure("operator_notification_coordination_missing", false);
       return this.operatorNotification<string | null>("send", { outboxId: record.id, attempt: record.attempts });
     }
-    if (!await this.repository.pollReminderAuthorized(record,now.toISOString(),this.sessionSecret)) throw new ProviderFailure("poll_reminder_inactive",false);
+    if (workflowTime === undefined && !await this.repository.pollReminderAuthorized(record,now.toISOString(),this.sessionSecret)) throw new ProviderFailure("poll_reminder_inactive",false);
     return (await this.mail.send(message)).providerMessageId;
   }
 
