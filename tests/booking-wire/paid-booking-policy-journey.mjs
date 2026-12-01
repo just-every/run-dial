@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { paymentFetch } from "./payment-request.mjs";
-import { bookingMail, recipient } from "./mail-contracts.mjs";
+import { bookingMail, recipient, textBody } from "./mail-contracts.mjs";
 import { invitationActionLinks } from "./direct-invitation-journey.mjs";
 
 // Exercise paid invitee changes through native HTTP; only provider transports are synthetic.
@@ -101,7 +101,11 @@ assert.ok(blockedBooking.calendar_provider_event_id, "the refusal protects an ac
 assert.ok(initial.wire_events.some(row => row.id === blockedBooking.calendar_provider_event_id));
 assert.ok(initial.delivery_outbox.some(row => row.booking_id === blocked.id && row.kind === "reminder"), "the refusal protects queued reminders");
 assert.equal(persisted.booking_manage_tokens.filter(row => row.booking_id === blocked.id).length, 1);
-assert.equal(bookingMail(initial, blocked.id).filter(mail => /^(Confirmed:|New booking:)/u.test(mail.subject)).length, 2);
+const confirmations = bookingMail(initial, blocked.id).filter(mail => /^(Confirmed:|New booking:)/u.test(mail.subject));
+assert.equal(confirmations.length, 2);
+const confirmation = confirmations.find(mail => recipient(mail).includes(email(152)));
+assert.ok(confirmation, "saving the calendar option keeps the invitee's built-in confirmation");
+assert.ok(textBody(confirmation).includes("$90.00"), "the built-in confirmation still carries the payment amount");
 
 // Every blocked command is repeated, with the original capability and no operator session.
 for (let attempt = 0; attempt < 2; attempt++) {

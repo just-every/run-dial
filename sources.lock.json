@@ -6447,7 +6447,7 @@
       "executable": false
     },
     "src/core/features/delivery/service.ts": {
-      "sha256": "8a65335a3f8993ac5eb88bd9925635d0c8c7db47519a133ccfad70e7b1c636e2",
+      "sha256": "872e7ad1b326fae10b2f96c3a51cda00781bd37308ef780e4b656fba27def61a",
       "executable": false
     },
     "src/core/features/delivery/ui/mail-preferences.tsx": {
@@ -9591,7 +9591,7 @@
       "executable": false
     },
     "tests/booking-wire/paid-booking-policy-journey.mjs": {
-      "sha256": "4c6a88b055f3dffa28cc4cf86435992b3d6d09f9908525d2d6aa9805f06262b6",
+      "sha256": "1ec3a4e5928143acda318c1903f9d73b80f56ede05169f601cd935f3f103d3ec",
       "executable": false
     },
     "tests/booking-wire/payment-cancellation-probes.mjs": {

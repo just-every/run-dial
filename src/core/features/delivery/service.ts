@@ -249,9 +249,15 @@ export class ProviderDeliveryService {
             return undefined;
           }
         }
-        const localizedBuiltIn = kind === "confirmation" && payload.confirmationLanguage === "es"
-          && !data?.config.templates.confirmationSubject && !data?.config.templates.confirmationBody;
-        if (data && !localizedBuiltIn) payload = templatedMail(payload, kind, data, await this.currentInviteeManageUrl(record, now), kind === "confirmation" ? brand : undefined);
+        if (data) {
+          const edited = data.config.templates[`${kind}Subject`] || data.config.templates[`${kind}Body`];
+          const localized = kind === "confirmation" && payload.confirmationLanguage === "es";
+          // A calendar-only edit leaves the built-in mail intact, including payment and cancellation terms.
+          const calendarChoiceSaved = data.config.invitationDirectLinksEnabled !== undefined;
+          if (edited || (!localized && !calendarChoiceSaved)) {
+            payload = templatedMail(payload, kind, data, await this.currentInviteeManageUrl(record, now), kind === "confirmation" ? brand : undefined);
+          }
+        }
       }
     }
     const message = toMailMessage(frozen ?? payload, providerKey);
