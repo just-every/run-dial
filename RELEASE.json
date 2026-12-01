@@ -13,7 +13,9 @@
       "height": 1000
     }
   ],
-  "contractChanges": {},
+  "contractChanges": {
+    "NOTIFY-009": "Event types can opt into separate Reschedule and Cancel links in managed Google and Microsoft invitations and calendar files. Each link authorizes one action for the current occurrence and stops working after a move."
+  },
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,

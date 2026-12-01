@@ -137,6 +137,10 @@ export function appendInvitationManageLink(description: string, invitationUrl: s
   return `${description}\n\nManage this booking: ${invitationUrl}\nThis link emails a booking management link to the invitee.`;
 }
 
+export function invitationActionDescription(links: { reschedule: string; cancel: string }) {
+  return `Reschedule: ${links.reschedule}\nCancel: ${links.cancel}`;
+}
+
 /** Calendar templates cannot reference private answers or a booking manage capability. */
 export function renderCalendarCorrespondence(config: CorrespondenceConfig, values: CorrespondenceValues, questions: readonly CorrespondenceQuestion[] = []) {
   const publicQuestions = questions.filter(({ private: isPrivate }) => !isPrivate);

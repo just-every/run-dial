@@ -1,5 +1,6 @@
 import { runAxe } from "./booking-axe/run-axe.mjs";
 import test from "node:test";
+import { contract } from "./contract.mjs";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -32,7 +33,7 @@ async function wireJourney(t, feature) {
     if (server?.exitCode === null) { const stopped = new Promise(done => server.once("exit", done)); try { process.kill(-server.pid, "SIGTERM"); } catch { server.kill("SIGTERM"); } await stopped; }
     await nativeRuntime?.dispose();
     // C.1 keeps captured Worker evidence free of generated manage capability URLs.
-    await writeFile(evidencePath("booking-wire-worker.log"), output.replace(/\/manage\/(?:invite\/)?[^/?\s"'<>]+/gu, "/manage/[redacted]")); await rm(state, { recursive: true, force: true });
+    await writeFile(evidencePath("booking-wire-worker.log"), output.replace(/\/manage\/(?:invite\/|calendar\/(?:reschedule|cancel)\/)?[^/?\s"'<>]+/gu, "/manage/[redacted]")); await rm(state, { recursive: true, force: true });
   };
   t.after(cleanup);
   const run = args => new Promise((done, reject) => {
@@ -75,7 +76,7 @@ async function wireJourney(t, feature) {
 }
 
 test("Native Google and Microsoft calendar lifecycles and Base SendGrid outbox preserve request-only scheduling", async t => { await wireJourney(t); await wireJourney(t, "microsoft"); });
-test("saved calendar correspondence follows reschedules and the invitation-link toggle on Google and Microsoft", async t => {
+contract(["AUTH-001", "NOTIFY-009"], "saved calendar correspondence and scoped invitation actions on Google and Microsoft", async t => {
   await wireJourney(t, "calendar-correspondence-google");
   await wireJourney(t, "calendar-correspondence-microsoft");
 });

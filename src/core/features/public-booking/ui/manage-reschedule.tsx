@@ -12,7 +12,21 @@ import type { PublicSelection } from "./selection-types";
 import type { Confirmation } from "./types";
 
 type Change = { nonce: string; startAt: string; inviteeTimezone: string; reason?: string };
-export function ManageReschedule({ token, booking, timezone, onTimezoneChange, onBooked, onBusy, onPending }: { token: string; booking: Confirmation; timezone: string; onTimezoneChange: (zone: string) => void; onBooked: (booking: Confirmation) => void; onBusy: (busy: boolean) => void; onPending: (pending: boolean) => void }) {
+const invitationReschedule = publicApi.api.public.manage.calendar.reschedule[":token"];
+const manageReschedule = publicApi.api.public.manage[":token"].reschedule;
+
+type RescheduleProps = {
+  token: string;
+  booking: Pick<Confirmation, "event" | "host" | "occurrence" | "lockedTimezone" | "rescheduleRequest" | "changePolicy">;
+  timezone: string;
+  onTimezoneChange: (zone: string) => void;
+  onBusy?: (busy: boolean) => void;
+  onPending?: (pending: boolean) => void;
+} & ({ invitation: true; onBooked: () => void } | { invitation?: false; onBooked: (booking: Confirmation) => void });
+
+export function ManageReschedule(props: RescheduleProps) {
+  const { token, booking, timezone, onTimezoneChange, onBusy, onPending, invitation } = props;
+  const api = invitation ? invitationReschedule : manageReschedule;
   const instant = useDocumentInstant();
   const displayTimezone = booking.lockedTimezone ?? timezone;
   const requestOpen = !booking.rescheduleRequest?.archiveHistorical && booking.rescheduleRequest?.state === "open";
@@ -28,7 +42,7 @@ export function ManageReschedule({ token, booking, timezone, onTimezoneChange, o
     if (!rescheduleAllowed) return;
     const current = reads.current.begin(); setChecking(true); setNotice("");
     try {
-      const response = await publicApi.api.public.manage[":token"].reschedule.availability.$get({ param: { token }, query: { durationMinutes: String(durationMinutes), ...(!booking.lockedTimezone ? { inviteeTimezone: timezone } : {}), ...(week ? { week } : {}) } });
+      const response = await api.availability.$get({ param: { token }, query: { durationMinutes: String(durationMinutes), ...(!booking.lockedTimezone ? { inviteeTimezone: timezone } : {}), ...(week ? { week } : {}) } });
       if (!current()) return;
       if (response.ok) {
         const value = await response.json() as PickerAvailability & { durationOptionsMinutes?: number[] };
@@ -40,36 +54,42 @@ export function ManageReschedule({ token, booking, timezone, onTimezoneChange, o
       else { const message = await errorMessage(response); if (current()) { setAvailability(undefined); setNotice(message); } }
     } catch { if (current()) { setAvailability(undefined); setNotice("Available times could not be checked. Please retry."); } }
     finally { if (current()) setChecking(false); }
-  }, [token, timezone, week, durationMinutes, booking.lockedTimezone, booking.occurrence.startAt, rescheduleAllowed]);
+  }, [api, token, timezone, week, durationMinutes, booking.lockedTimezone, booking.occurrence.startAt, rescheduleAllowed]);
   useEffect(() => { void refresh(); const order = reads.current; return () => order.invalidate(); }, [refresh]);
   useEffect(() => { const order = selections.current; return () => order.invalidate(); }, []);
   function change(clear: () => void) { if (attempt.current || posting.current) return; selections.current.invalidate(); setSelection(undefined); clear(); }
   async function select(slot: PickerSlot) {
     if (!rescheduleAllowed || posting.current || checking || attempt.current || slot.startAt === booking.occurrence.startAt) return;
     if (booking.lockedTimezone && !timezone) { setNotice("Your browser timezone could not be detected. Check your device timezone and reload this page."); return; }
-    const current = selections.current.begin(); posting.current = true; setWorking(true); onBusy(true); setNotice("");
+    const current = selections.current.begin(); posting.current = true; setWorking(true); onBusy?.(true); setNotice("");
     try {
-      const response = await publicApi.api.public.manage[":token"].reschedule.selection.$post({ param: { token }, json: { startAt: slot.startAt, inviteeTimezone: timezone, durationMinutes } });
+      const response = await api.selection.$post({ param: { token }, json: { startAt: slot.startAt, inviteeTimezone: timezone, durationMinutes } });
       if (!current()) return;
       if (response.ok) { const value = await response.json() as PublicSelection; if (current()) setSelection(value); }
       else { const message = await errorMessage(response); if (current()) { setSelection(undefined); if (response.status === 409) await refresh(); setNotice(message); } }
     } catch { if (current()) setNotice("That time could not be checked. Please choose it again."); }
-    finally { posting.current = false; setWorking(false); onBusy(false); }
+    finally { posting.current = false; setWorking(false); onBusy?.(false); }
   }
   async function confirm() {
     if (!rescheduleAllowed || !selection || posting.current) return;
     attempt.current ??= { nonce: selection.nonce, startAt: selection.selection.startAt, inviteeTimezone: selection.selection.inviteeTimezone, reason: reason || undefined };
-    setPending(true); onPending(true);
-    posting.current = true; setWorking(true); onBusy(true); setNotice("");
+    setPending(true); onPending?.(true);
+    posting.current = true; setWorking(true); onBusy?.(true); setNotice("");
     try {
-      const response = await publicApi.api.public.manage[":token"].reschedule.$post({ param: { token }, json: attempt.current });
-      if (response.ok) { onBooked(await response.json() as Confirmation); return; }
+      const response = await api.$post({ param: { token }, json: attempt.current });
+      if (response.ok) {
+        if (props.invitation) props.onBooked();
+        else props.onBooked(await response.json() as Confirmation);
+        return;
+      }
       const message = await errorMessage(response);
-      if (!uncertain.current && response.status >= 400 && response.status < 500) { attempt.current = undefined; setPending(false); onPending(false); setSelection(undefined); await refresh(); }
+      if (!uncertain.current && response.status >= 400 && response.status < 500) { attempt.current = undefined; setPending(false); onPending?.(false); setSelection(undefined); await refresh(); }
       if (response.status >= 500) uncertain.current = true;
       setNotice(message);
-    } catch { uncertain.current = true; setNotice("The result could not be received. Confirm again to retrieve the same reschedule; your original booking stays visible until its result is verified."); }
-    finally { posting.current = false; setWorking(false); onBusy(false); }
+    } catch { uncertain.current = true; setNotice(invitation
+      ? "The result could not be received. Check your email for a reschedule confirmation, or try again."
+      : "The result could not be received. Confirm again to retrieve the same reschedule; your original booking stays visible until its result is verified."); }
+    finally { posting.current = false; setWorking(false); onBusy?.(false); }
   }
   if (!rescheduleAllowed) return null;
   const blocked = working || checking || pending;

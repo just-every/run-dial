@@ -1,4 +1,5 @@
-import { invitationBookingId } from "../features/bookings/invitation-capability";
+import { getPath } from "hono/utils/url";
+import { invitationBookingId, readInvitationAction } from "../features/bookings/invitation-capability";
 import type { AppBindings } from "./bindings";
 import { BookingsRepository, CalendarDeletionProbesRepository } from "../features/bookings";
 import { hashToken } from "../platform/auth/tokens";
@@ -9,7 +10,7 @@ import { paymentApprovalTarget } from "./payment-approval-coordination";
 
 export async function bookingMutationTarget(request: Request, env: AppBindings) {
   if (!["POST", "PATCH", "PUT", "DELETE"].includes(request.method)) return undefined;
-  const path = new URL(request.url).pathname;
+  const path = getPath(request);
   if (path === "/api/webhooks/stripe" && request.method === "POST") return paymentApprovalTarget(request, env.DB);
   if (/^\/api\/public\/book\/[^/]+\/[^/]+\/confirm$/.test(path) && request.method === "POST") {
     const body = await request.clone().json().catch(() => null) as { nonce?: unknown } | null;
@@ -34,6 +35,13 @@ export async function bookingMutationTarget(request: Request, env: AppBindings) 
   if (balance) return (await env.DB.prepare("SELECT booking_id AS id FROM payment_link_tokens WHERE token_hash = ?").bind(await hashToken(balance[1], parseRuntimeEnvironment(env).SESSION_SECRET)).first<{ id: string }>())?.id;
   const invitation = /^\/api\/public\/manage\/invite\/([^/]+)\/email$/.exec(path);
   if (invitation) return invitationBookingId(invitation[1], parseRuntimeEnvironment(env));
+  const invitationAction = /^\/api\/public\/manage\/calendar\/(reschedule|cancel)\/([^/]+)(\/selection)?$/.exec(path);
+  if (invitationAction) {
+    const [, action, token, selection] = invitationAction;
+    if (action === "cancel" && selection) return undefined;
+    const claim = await readInvitationAction(action === "cancel" ? "cancel" : "reschedule", token, parseRuntimeEnvironment(env));
+    return claim?.bookingId;
+  }
   const capability = /^\/api\/public\/manage\/([^/]+)(?:\/|$)/.exec(path);
   if (!capability) return undefined;
   const hash = await hashToken(capability[1], parseRuntimeEnvironment(env).SESSION_SECRET);

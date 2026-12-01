@@ -50,14 +50,17 @@ contract('CAL-006', 'restored Calendar preserves health history, requires reauth
     } finally { disconnected.db.close(); }
   } finally { source.db.close(); target.db.close(); }
 });
-contract('BASE-OPS-003', 'NOTIFY-001 confirmation choice survives restore; restored outbox, retries, deletion probes and erasure reconciliation cannot recreate historical provider effects', async () => {
+contract(['BASE-OPS-003', 'NOTIFY-009'], 'Invitation link choice and NOTIFY-001 confirmation choice survives restore; restored outbox, retries, deletion probes and erasure reconciliation cannot recreate historical provider effects', async () => {
   const source = await fixture(); const target = await schemaModel();
   try {
+    const tables = ['event_correspondence', 'booking_correspondence'];
+    for (const table of tables) source.db.exec(`UPDATE ${table} SET templates_json=json_set(templates_json,'$.invitationDirectLinksEnabled',json('true'))`);
     const destination = testPlatform(target.db); await restoreArchive(destination, await createArchive(testPlatform(source.db)));
-    for (const table of ['event_correspondence', 'booking_correspondence']) {
+    for (const table of tables) {
       const row = target.db.prepare(`SELECT templates_json FROM ${table}`).get();
       assert.equal(JSON.parse(row.templates_json).inviteeConfirmationEnabled, false, 'NOTIFY-001: archive restores the saved confirmation choice');
       assert.equal(JSON.parse(row.templates_json).invitationManageLinkEnabled, false, 'NOTIFY-009: archive restores the saved invitation manage-link choice');
+      assert.equal(JSON.parse(row.templates_json).invitationDirectLinksEnabled, true, 'NOTIFY-009: archive restores the saved direct invitation choice');
     }
     const { DeliveryRepository } = await load('../src/core/features/delivery/repository.ts');
     const { DeliveryRecovery } = await load('../src/core/features/delivery/recovery.ts');

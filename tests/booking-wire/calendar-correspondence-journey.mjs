@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { writeFile } from "node:fs/promises";
 import { evidencePath } from "../../scripts/evidence-path.mjs";
+import { directInvitationJourney } from "./direct-invitation-journey.mjs";
 import { bookingMail, recipient, textBody } from "./mail-contracts.mjs";
 
 const origin = process.env.DIAL_REVIEW_ORIGIN;
@@ -184,5 +185,11 @@ for (const enabledAtCreation of [true, false]) {
   assert.equal(calendarWrites(snapshot, bookingId).filter(row => row.method === "POST").length, 1);
   checks.push(`${provider}: saved title and exact UTC description on creation and reschedule, invitation link ${enabledAtCreation ? "enabled then disabled" : "disabled throughout"}, stable event identity, private answer and manage capability exclusion, once-only mail and event delivery`);
 }
+config.invitationManageLinkEnabled = true;
+config.invitationDirectLinksEnabled = true;
+await data(correspondencePath, config, 200, "PUT");
+assert.equal((await data(correspondencePath)).invitationDirectLinksEnabled, true);
+await directInvitationJourney({ origin, provider, base, future, event, goal, budget, state, deliver, calendarWrites });
+checks.push("NOTIFY-009 and AUTH-001: direct invitation actions in provider descriptions, downloads and attachments are action and occurrence scoped");
 await writeFile(evidencePath(`calendar-correspondence-${provider}.json`), JSON.stringify({ checks, scope: "Native operator and public booking routes; both provider and mail transports synthetic at the HTTP edge" }, null, 2));
 console.log(`${provider} calendar correspondence public-door journey passed.`);

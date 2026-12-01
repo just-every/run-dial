@@ -75,7 +75,10 @@ contract("AUTH-002", "the public Hono flow binds a nonce to its selected event a
 contract("AUTH-001", "the invitation manage capability and the booking manage capability each open only their own declared public surface; anonymous, forged and crossed tokens change nothing", async (context) => {
   const { deploy } = JSON.parse(await readFile(new URL("../seed.json", import.meta.url), "utf8"));
   const declared = path => deploy.publicPaths.some(entry => entry.endsWith("/") && entry !== "/" ? path.startsWith(entry) : path === entry);
-  for (const path of ["/manage/invite/token", "/api/public/manage/invite/token", "/api/public/manage/invite/token/email"]) assert.ok(declared(path), `${path} is a declared public path`);
+  const publicPaths = ["/manage/invite/token", "/api/public/manage/invite/token", "/api/public/manage/invite/token/email",
+    "/manage/calendar/reschedule/token", "/manage/calendar/cancel/token", "/api/public/manage/calendar/reschedule/token",
+    "/api/public/manage/calendar/reschedule/token/availability", "/api/public/manage/calendar/reschedule/token/selection", "/api/public/manage/calendar/cancel/token"];
+  for (const path of publicPaths) assert.ok(declared(path), `${path} is a declared public path`);
   const server = await startWorker(context);
   await fetch(`${server.origin}/fixture`);
   const event = await readJson(await fetch(`${server.origin}/api/public/events/dial-host/intro`), "public event");

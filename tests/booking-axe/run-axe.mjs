@@ -17,19 +17,20 @@ export async function runAxe(t, journey) {
   delete env.RER_DEV_IDENTITY;
   delete env.RER_DEV_ORIGIN;
   let server, output = "";
+  const redact = value => value.replace(/\/manage\/(?:invite\/|calendar\/(?:reschedule|cancel)\/)?[^/?\s"'<>]+/gu, "/manage/[redacted]");
   t.after(async () => {
     if (server?.exitCode === null) {
       const stopped = new Promise(done => server.once("exit", done));
       try { process.kill(-server.pid, "SIGTERM"); } catch { server.kill("SIGTERM"); }
       await stopped;
     }
-    await writeFile(evidencePath("booking-axe-worker.log"), output);
+    await writeFile(evidencePath("booking-axe-worker.log"), redact(output));
     await rm(state, { recursive: true, force: true });
   });
   const run = args => new Promise((done, reject) => {
     const child = spawn(args[0], args.slice(1), { env, stdio: "pipe" }); let log = "";
     child.stdout.on("data", chunk => { log += chunk; }); child.stderr.on("data", chunk => { log += chunk; });
-    child.on("error", reject); child.on("exit", code => code === 0 ? done(log) : reject(new Error(log.replace(/\/manage\/(?:invite\/)?[^/?\s"'<>]+/gu, "/manage/[redacted]"))));
+    child.on("error", reject); child.on("exit", code => code === 0 ? done(log) : reject(new Error(redact(log))));
   });
   await run(["pnpm", "exec", "wrangler", "d1", "migrations", "apply", "dial-booking-axe-test", "--local", "--persist-to", state, "--config", config]);
   server = spawn("pnpm", [...fixtureVite, "--host", "127.0.0.1", "--port", "15752", "--strictPort"], { env, stdio: "pipe", detached: true });

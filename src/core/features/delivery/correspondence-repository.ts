@@ -1,14 +1,14 @@
 import { defaultCorrespondenceConfig, type CorrespondenceConfig, type CorrespondenceQuestion, type CorrespondenceValues } from "../../shared/correspondence";
 import { formatTimeRange } from "./booking-mail-times";
 import type { RuntimeEnvironment } from "../../shared/runtime-env";
-import { invitationManageUrl } from "../bookings";
+import { invitationActionUrls, invitationManageUrl } from "../bookings";
 
 type BookingTemplateRow = {
   config: string | null; eventTypeId: string | null; eventTitle: string; inviteeName: string; hostName: string;
   inviteeTimezone: string; hostTimezone: string; lockedTimezone: string | null;
   startAt: string; endAt: string; locationType: string; locationLabel: string; locationValue: string; meetingUrl: string | null;
 };
-export type BookingCorrespondence = { config: CorrespondenceConfig; configured: boolean; invitationManageUrl?: string; values: CorrespondenceValues; questions: CorrespondenceQuestion[] };
+export type BookingCorrespondence = { config: CorrespondenceConfig; configured: boolean; invitationManageUrl?: string; actionUrls?: Awaited<ReturnType<typeof invitationActionUrls>>; values: CorrespondenceValues; questions: CorrespondenceQuestion[] };
 
 export class BookingCorrespondenceRepository {
   constructor(private readonly binding: D1Database) {}
@@ -43,7 +43,8 @@ export class BookingCorrespondenceRepository {
     const zone = row.lockedTimezone ?? row.inviteeTimezone;
     const config = row.config === null ? defaultCorrespondenceConfig() : JSON.parse(row.config) as CorrespondenceConfig;
     return { config, configured: row.config !== null,
-      invitationManageUrl: runtime && config.invitationManageLinkEnabled ? await invitationManageUrl(bookingId, runtime) : undefined,
+      invitationManageUrl: runtime && !config.invitationDirectLinksEnabled && config.invitationManageLinkEnabled ? await invitationManageUrl(bookingId, runtime) : undefined,
+      actionUrls: runtime && config.invitationDirectLinksEnabled ? await invitationActionUrls(bookingId, occurrenceId, runtime) : undefined,
       questions: metadata, values: {
       "invitee full name": row.inviteeName, "invitee first name": row.inviteeName.trim().split(/\s+/u)[0],
       "host name": row.hostName, "event name": row.eventTitle,
