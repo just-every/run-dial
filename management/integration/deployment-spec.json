@@ -636,6 +636,12 @@
       "name": "0104_confirmation_language.sql",
       "sha256": "519d02ef06ca59680a388d21b0422d9b138e8b251dbe75b5965501a6cc1616e9",
       "sql": "-- Existing event types retain the English built-in confirmation until explicitly changed.\nALTER TABLE event_types ADD COLUMN confirmation_language TEXT NOT NULL DEFAULT 'en'\n CHECK(confirmation_language IN ('en', 'es'));\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0105_workspace_activity.sql",
+      "sha256": "1c3476d8064a2c671419fc13fd9edac1482e90bc53d9bcd22b4ef775300c0a29",
+      "sql": "CREATE TABLE workspace_activity (\n id TEXT PRIMARY KEY NOT NULL,\n actor_type TEXT NOT NULL CHECK (actor_type IN ('operator', 'api_credential', 'agent')),\n actor_id TEXT,\n happened_at TEXT NOT NULL,\n action TEXT NOT NULL CHECK (action IN ('signed_in', 'event_published', 'requests_opened',\n   'workflow_created', 'workflow_updated', 'workflow_removed')),\n subject_kind TEXT NOT NULL CHECK (subject_kind IN ('workspace', 'event_type', 'workflow')),\n subject_id TEXT\n);\nCREATE INDEX workspace_activity_time ON workspace_activity(happened_at DESC, id DESC);\nCREATE INDEX workspace_activity_actor ON workspace_activity(actor_type, actor_id);\nCREATE INDEX anonymized_audit_workspace_time ON anonymized_audit(happened_at DESC, id DESC)\n WHERE action = 'erased' AND entity_kind IN ('booking', 'availability_request');\n\n-- Session creation is shared by native links, first-owner claims, and dev sign-in.\n-- Keep no session identifiers, token material, or submitted identity data.\nCREATE TRIGGER workspace_activity_sign_in AFTER INSERT ON oa_sessions\nWHEN new.kind IN ('native', 'oidc', 'password', 'dev') AND new.revoked_at IS NULL\nBEGIN\n INSERT INTO workspace_activity(id, actor_type, actor_id, happened_at, action, subject_kind)\n VALUES (lower(hex(randomblob(16))), 'operator', new.operator_id,\n   strftime('%Y-%m-%dT%H:%M:%fZ', new.created_at / 1000.0, 'unixepoch'), 'signed_in', 'workspace');\nEND;\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

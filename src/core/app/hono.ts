@@ -55,6 +55,7 @@ import { accountingRoutes } from "../features/payments/accounting-routes";
 import { paymentRoutes } from "../features/payments";
 import { reportRoutes } from "../features/reports";
 import { auditRoutes } from "../features/audit/routes";
+import { activityCsvPath, activityPath, activitySettingsPath, canReadActivity, isActivitySettings } from "../features/audit/activity";
 
 /** Compose typed sub-apps so AppType retains the complete Hono RPC schema. */
 export function createApp(documents?: { fetch(request: Request): Promise<Response> }, servicesFactory?: (env: AppBindings) => AppServices, admitProvider?: (request: Request, env: AppBindings, provider: CallbackProvider) => Promise<Admission>) {
@@ -190,8 +191,17 @@ async function requireSession(context: Context<AppEnvironment>, next: Next) {
   const importing=context.req.path.startsWith('/api/app/move-in/');
   const apiAdministration=/^\/api\/app\/(api-credentials|oauth-applications|api-hosts)(\/|$)/.test(context.req.path);
   const consent=/^\/api\/app\/oauth\//.test(context.req.path);
-  if(authority?.role!=='owner'&&!(authority?.role==='admin'&&(importing||apiAdministration||consent))){
+  const read = context.req.method === "GET" || context.req.method === "HEAD";
+  const activity = read && (context.req.path === activityPath || context.req.path === activityCsvPath || isActivitySettings(context.req.path));
+  // Native invitation and magic links land at /setup. A signed-in admin can
+  // enter Settings once the owner has finished setup.
+  if (authority?.role === "admin" && read && /^\/setup\/?$/.test(context.req.path) && await context.get("services").hostSetup.completion()) {
+    context.header("Cache-Control", "private, no-store");
+    return context.redirect(activitySettingsPath, 302);
+  }
+  if(authority?.role!=='owner' && !(activity && canReadActivity(authority?.role)) && !(authority?.role==='admin'&&(importing||apiAdministration||consent))){
     await discardRequestBody(context.req.raw);
+    if (activity) context.header("Cache-Control", "private, no-store");
     return apiError(context,403,'role_forbidden',`This role cannot perform ${importing?'move-in':context.req.path}.`);
   }
   if (document) {

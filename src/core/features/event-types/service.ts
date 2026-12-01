@@ -1,3 +1,4 @@
+import type { ActivityActor } from "../audit";
 import { publicationRequirements, requestRequirements } from "./publication-readiness.server";
 import { validHostProfile } from "../host-setup";
 import type { ProfileRecord } from "../host-profile";
@@ -73,8 +74,8 @@ export class EventTypesService {
     return own ? this.repository.create({ ...input, availability: own }) : this.repository.create({ ...input, availability: [] }, "yours");
   }
 
-  async duplicateEventType(id: string) {
-    const copyId = await this.repository.duplicate(id);
+  async duplicateEventType(id: string, actor: ActivityActor) {
+    const copyId = await this.repository.duplicate(id, actor);
     return copyId ? this.repository.get(copyId) : undefined;
   }
 
@@ -197,27 +198,27 @@ export class EventTypesService {
     return requestRequirements(event, profile, mailHealthy === true);
   }
 
-  async openRequests(id: string) {
+  async openRequests(id: string, actor: ActivityActor) {
     const event = await this.repository.get(id);
     if (!event) return { kind: "event_not_found" as const };
     const readiness = await this.requestReadiness(event);
     if (!readiness.ready) return { kind: "not_ready" as const, readiness };
     const profile = await this.hostTimezone.getProfile();
     if (!validHostProfile(profile)) return { kind: "not_ready" as const, readiness: { ready: false, missing: ["host_profile"] } };
-    const opened = await this.repository.openRequestsChecked(event, profile!);
+    const opened = await this.repository.publishChecked(event, profile!, actor, true);
     return opened ? { kind: "published" as const, eventType: opened } : { kind: "not_ready" as const, readiness: { ready: false, missing: ["event_configuration_changed"] } };
   }
 
   setAlternativeRequests(id: string, enabled: boolean) { return this.repository.setAlternativeRequests(id, enabled); }
 
-  async publishEventType(id: string) {
+  async publishEventType(id: string, actor: ActivityActor) {
     const eventType = await this.repository.get(id);
     if (!eventType) return { kind: "event_not_found" as const };
     const readiness = await this.publishReadiness(eventType);
     if (!readiness.ready) return { kind: "not_ready" as const, readiness };
     const profile = await this.hostTimezone.getProfile();
     if (!validHostProfile(profile)) return { kind: "not_ready" as const, readiness: { ready: false, missing: ["host_profile"] } };
-    const published = await this.repository.publishChecked(eventType, profile!);
+    const published = await this.repository.publishChecked(eventType, profile!, actor, false);
     if (published) return { kind: "published" as const, eventType: published };
     const current = await this.repository.get(id);
     if (!current) return { kind: "event_not_found" as const };

@@ -1,40 +1,55 @@
-/** Only the existing native erasure facts are visible here. In particular, do
- * not join subjects or actors back to personal records or select payment facts. */
-export type ErasureAuditEntry = {
-  id: string;
-  actorType: string;
-  actorId: string | null;
-  happenedAt: string;
+import type { ActivityEntry } from "./activity";
+
+type ErasureAuditEntry = Pick<ActivityEntry, "id" | "actorType" | "actorId" | "happenedAt"> & {
   action: "erased";
   subjectKind: "booking" | "availability_request";
 };
 
-const projection = "id, actor_type AS actorType, actor_id AS actorId, happened_at AS happenedAt, action, entity_kind AS subjectKind";
-const predicate = "action = 'erased' AND entity_kind IN ('booking', 'availability_request')";
-const ordering = "happened_at DESC, id DESC";
+const erasures = `SELECT id, actor_type, actor_id, happened_at, action, entity_kind AS subject_kind
+  FROM anonymized_audit WHERE action = 'erased' AND entity_kind IN ('booking', 'availability_request')`;
+const activity = `SELECT id, actor_type, actor_id, happened_at, action, subject_kind, subject_id FROM workspace_activity
+  UNION ALL SELECT *, NULL FROM (${erasures})`;
+const projection = `log.id, log.actor_type AS actorType, log.actor_id AS actorId, log.happened_at AS happenedAt,
+  log.action, log.subject_kind AS subjectKind`;
 
-export class ErasureAuditQuery {
-  constructor(private readonly db: D1Database) {}
+class AuditQuery<T extends Pick<ActivityEntry, "id" | "happenedAt">> {
+  constructor(private readonly db: D1Database, private readonly source: string, private readonly select: string, private readonly joins = "") {}
 
   async page(limit: number, offset: number) {
     const [count, rows] = await this.db.batch([
-      this.db.prepare(`SELECT count(*) AS total FROM anonymized_audit WHERE ${predicate}`),
-      this.db.prepare(`SELECT ${projection} FROM anonymized_audit WHERE ${predicate} ORDER BY ${ordering} LIMIT ? OFFSET ?`).bind(limit, offset),
+      this.db.prepare(`SELECT count(*) AS total FROM (${this.source})`),
+      this.db.prepare(this.readSql("", "LIMIT ? OFFSET ?")).bind(limit, offset),
     ]);
-    return { total: (count.results[0] as { total: number }).total, entries: rows.results as ErasureAuditEntry[] };
+    return { total: (count.results[0] as { total: number }).total, entries: rows.results as T[] };
   }
 
-  /** Bounded keyset reads export all matching entries, including past the JSON
-   * page limit. The same allowlist and predicate apply to both public doors. */
-  async *all(): AsyncGenerator<ErasureAuditEntry> {
-    let cursor: ErasureAuditEntry | undefined;
+  /** Bounded keyset reads export all entries, including past the JSON page limit. */
+  async *all(): AsyncGenerator<T> {
+    let cursor: T | undefined;
     while (true) {
-      const after = cursor ? " AND (happened_at < ? OR (happened_at = ? AND id < ?))" : "";
-      const statement = this.db.prepare(`SELECT ${projection} FROM anonymized_audit WHERE ${predicate}${after} ORDER BY ${ordering} LIMIT 500`);
-      const rows = (await (cursor ? statement.bind(cursor.happenedAt, cursor.happenedAt, cursor.id) : statement).all<ErasureAuditEntry>()).results;
-      for (const row of rows) yield row;
+      const statement = this.db.prepare(this.readSql(cursor ? "WHERE (log.happened_at, log.id) < (?, ?)" : "", "LIMIT 500"));
+      const rows = (await (cursor ? statement.bind(cursor.happenedAt, cursor.id) : statement).all<T>()).results;
+      yield* rows;
       if (rows.length < 500) return;
       cursor = rows[rows.length - 1];
     }
   }
+
+  private readSql(where: string, limit: string) {
+    return `SELECT ${this.select} FROM (${this.source}) log ${this.joins} ${where}
+      ORDER BY log.happened_at DESC, log.id DESC ${limit}`;
+  }
+}
+
+// Erasure subjects have no identifiers. The only optional labels come from
+// authenticated actors' own records. No invitee, workflow content or event detail is joined.
+export function workspaceActivity(db: D1Database) {
+  return new AuditQuery<ActivityEntry>(db, activity,
+    `${projection}, log.subject_id AS subjectId, COALESCE(operator.display_name, credential.name) AS actorLabel`,
+    `LEFT JOIN oa_operators operator ON log.actor_type = 'operator' AND operator.id = log.actor_id AND operator.status = 'active'
+     LEFT JOIN api_credentials credential ON log.actor_type = 'api_credential' AND credential.id = log.actor_id`);
+}
+
+export function erasureAudit(db: D1Database) {
+  return new AuditQuery<ErasureAuditEntry>(db, erasures, projection);
 }

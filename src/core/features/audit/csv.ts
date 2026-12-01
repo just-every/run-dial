@@ -1,11 +1,10 @@
-import type { ErasureAuditEntry } from "./query";
-
-const columns = ["id", "actorType", "actorId", "happenedAt", "action", "subjectKind"] as const;
-const cell = (value: string | null) => `"${(value ?? "").replace(/^[=+@\-\t\r]/u, "'$&").replaceAll('"', '""')}"`;
+export const erasureColumns = ["id", "actorType", "actorId", "happenedAt", "action", "subjectKind"] as const;
+export const activityColumns = [...erasureColumns, "subjectId", "actorLabel"] as const;
+const cell = (value: string | null) => `"${(value ?? "").replace(/^(?:[\t\r\n]|\s*[=+@-])/u, "'$&").replaceAll('"', '""')}"`;
 const line = (values: Array<string | null>) => values.map(cell).join(",") + "\r\n";
 
-/** Stream the explicit safe projection; newly stored columns never join CSV. */
-export function erasureAuditCsv(entries: AsyncIterable<ErasureAuditEntry>) {
+/** Stream only the columns declared for each public export. */
+export function auditCsv<K extends string>(columns: readonly K[], entries: AsyncIterable<Record<K, string | null>>) {
   const encoder = new TextEncoder();
   const iterator = entries[Symbol.asyncIterator]();
   let header = true;

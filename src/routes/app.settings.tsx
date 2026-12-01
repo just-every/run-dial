@@ -1,3 +1,8 @@
+import { ActivityCard } from "../core/features/audit/ui/activity-card";
+import { api } from "../core/api/client";
+import { PageHeader } from "../core/app/ui/page-header";
+import { Button } from "../core/app/ui/primitives";
+import { useHydrated } from "../core/app/use-hydrated";
 import { ApiCredentialsCard } from "../core/features/api-credentials/ui/settings-card";
 import { EntitlementsCard } from "../core/features/payments/ui/entitlements-card";
 import { WebhookSettingsCard } from "../core/features/webhooks/ui/settings-card";
@@ -21,5 +26,19 @@ export const Route = createFileRoute('/app/settings' )({ codeSplitGroupings: [],
 
 function SettingsRoute() {
   const { shell } = Route.useRouteContext();
-  return <><SettingsPage paymentSettings={timezone => <><StripeConnectionCard timezone={timezone} /><EntitlementsCard timezone={timezone} /><AccountingCard /><NoticeDestinationsCard /><WebhookSettingsCard /><ApiCredentialsCard /><AnalyticsSettingsCard /></>} privacySettings={<PersonErasureCard />} embedSettings={<EmbedSettingsCard publicOrigin={shell.publicOrigin} />} blockingSettings={<BlockedAddressesCard />} mailPreferences={<MailPreferencesCard />} />{shell.canInspectArchive ? <ArchiveStatusCard /> : null}<div className="mt-7"><MoveInCard /></div><SwitchOverCard className="mt-7" /></>;
+  if (shell.operator.role === "admin") return <ActivitySettings email={shell.operator.email} />;
+  return <><SettingsPage activitySettings={<ActivityCard />} paymentSettings={timezone => <><StripeConnectionCard timezone={timezone} /><EntitlementsCard timezone={timezone} /><AccountingCard /><NoticeDestinationsCard /><WebhookSettingsCard /><ApiCredentialsCard /><AnalyticsSettingsCard /></>} privacySettings={<PersonErasureCard />} embedSettings={<EmbedSettingsCard publicOrigin={shell.publicOrigin} />} blockingSettings={<BlockedAddressesCard />} mailPreferences={<MailPreferencesCard />} />{shell.canInspectArchive ? <ArchiveStatusCard /> : null}<div className="mt-7"><MoveInCard /></div><SwitchOverCard className="mt-7" /></>;
+}
+
+function ActivitySettings({ email }: { email: string }) {
+  const hydrated = useHydrated();
+  async function signOut() {
+    await api.api.auth["sign-out"].$post();
+    window.location.assign("/signin");
+  }
+  return <div data-operator-ready={hydrated} inert={!hydrated} className="grid gap-7">
+    <PageHeader title="Settings" description={email}
+      actions={<Button variant="secondary" type="button" onClick={() => void signOut()}>Sign out</Button>} />
+    <ActivityCard />
+  </div>;
 }

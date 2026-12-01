@@ -99,6 +99,7 @@ const overrides = {
   embed_allowed_origins: { origin: 'https://example.test' },
   booking_calendar_conflicts: { state: 'open' },
   anonymized_audit: { actor_type: 'operator', actor_id: 'owner' },
+  workspace_activity: { actor_type: 'operator', actor_id: 'owner', action: 'signed_in', subject_kind: 'workspace' },
   calendar_deletion_probes: { state: 'pending', occurrence_id: 'booking_occurrences-1' },
   operator_mail_invocations: { state: 'invoking', attempt_number: 2 },
   base_mail_dispatch: { state: 'uncertain' },

@@ -26,21 +26,25 @@ import { extensionRoutes } from "./mount.server";
 import { checkPlatformBindings } from "../platform/health";
 import { archiveStatus } from "../features/portability/admission";
 import { bookingListQuery, readBookingFilters, readBookingPage } from "../features/bookings/ui/booking-filters";
+import { activityPath, isActivitySettings } from "../features/audit/activity";
+import { auditRoutes } from "../features/audit/routes";
 import { readKey, type WorkspaceReads, type WorkspaceRead } from "./workspace-reads";
 
 /** Called only after the document/server function independently validates its native session. */
-export async function readWorkspaceReads(path: string, request: Request, bound: AppBindings, runtime: RuntimeEnvironment, services: AppServices, operator: SessionRecord, canInspectArchive: boolean) {
+export async function readWorkspaceReads(path: string, request: Request, bound: AppBindings, runtime: RuntimeEnvironment, services: AppServices, operator: SessionRecord & { role: string }, canInspectArchive: boolean) {
   // This internal router reuses the native GET handlers, validation and errors.
   // Its fixed read inventory is never supplied by the caller and is never served as an HTTP surface.
+  const { role, ...session } = operator;
   const app = new Hono<AppEnvironment>().use("*", async (context, next) => {
-    context.set("services", services); context.set("runtime", runtime); context.set("session", operator);
+    context.set("services", services); context.set("runtime", runtime); context.set("session", session); context.set("apiDatabase", bound.DB);
     await next();
-  }).get("/api/app/session", context => context.json({ operator }))
+  }).get("/api/app/session", context => context.json({ operator: session }))
     .get("/api/app/platform-health", async context => context.json({ ...await checkPlatformBindings({ database: bound.DB, files: bound.FILES, jobs: bound.JOBS }), checkedAt: new Date().toISOString() }))
     .route("/", hostProfileRoutes).route("/", hostSetupRoutes).route("/", eventTypeRoutes)
     .route("/", bookingOperatorRoutes).route("/", availabilityRequestRoutes).route("/", deliveryRoutes)
     .route("/", calendarConnectionRoutes).route("/", operatorManagementRoutes).route("/", embedRoutes)
-    .route("/", publicAbuseRoutes).route("/", moveInRoutes).route("/", clientRoutes).route("/", pollRoutes).route("/", extensionRoutes);
+    .route("/", publicAbuseRoutes).route("/", moveInRoutes).route("/", clientRoutes).route("/", pollRoutes).route("/", extensionRoutes)
+    .route("/", auditRoutes);
   app.onError(appError);
   // Work a handler leaves for after its response (a due provider health refresh) follows this request's deferred reads.
   const execution = { waitUntil: (task: Promise<unknown>) => { deferPrivateRead(task); }, passThroughOnException() {}, props: {} } as ExecutionContext;
@@ -59,14 +63,19 @@ export async function readWorkspaceReads(path: string, request: Request, bound: 
     }
     return job;
   };
+  if (role !== "owner") {
+    await read(activityPath);
+    return reads;
+  }
   const url = new URL(path, runtime.APP_URL);
   const routes = ["/api/app/profile", "/api/app/host-setup"];
   const name = url.pathname;
+  const settings = isActivitySettings(name);
   // A record path reads its list and its record, so a deep link or a reload opens with both drawn (DW6).
   const record = (list: string) => new RegExp(`^/app/${list}/(${recordIdPattern})$`).exec(name)?.[1];
   const bookingRecord = record("bookings"), requestRecord = record("requests"), pollRecord = record("polls");
   const clientRecord = /^\/app\/clients\/([^/]+)$/.exec(name)?.[1];
-  if (["/app", "/app/", "/app/event-types", "/app/availability", "/app/bookings", "/app/bookings/new", "/app/settings", "/app/polls"].includes(name) || bookingRecord || pollRecord) routes.push("/api/app/event-types");
+  if (["/app", "/app/", "/app/event-types", "/app/availability", "/app/bookings", "/app/bookings/new", "/app/polls"].includes(name) || settings || bookingRecord || pollRecord) routes.push("/api/app/event-types");
   if (name === "/app" || name === "/app/") {
     routes.push("/api/app/bookings?order=created&limit=3", "/api/app/availability-requests");
     if (new URL(request.url).pathname.startsWith("/app")) routes.push("/api/app/platform-health");
@@ -95,9 +104,9 @@ export async function readWorkspaceReads(path: string, request: Request, bound: 
     // Readiness reads recorded provider health; it never holds the form for a provider.
     reads[endpoint] = deferPrivateRead(Promise.resolve(fetchRead(endpoint)).then(async response => ({ body: await response.text(), status: response.status, headers: Object.fromEntries(response.headers) } satisfies WorkspaceRead)));
   }
-  if (name === "/app/settings") routes.push(...["session", "calendar/connection", "calendar/setup", "mail/connection", "mail/preferences", "operators", "embed-settings", "blocked-addresses", "custom-fields", "move-in/jobs", "move-in/switch-over"].map(p => "/api/app/" + p));
+  if (settings) routes.push(activityPath, ...["session", "calendar/connection", "calendar/setup", "mail/connection", "mail/preferences", "operators", "embed-settings", "blocked-addresses", "custom-fields", "move-in/jobs", "move-in/switch-over"].map(p => "/api/app/" + p));
   const work = routes.map(read);
-  if (name === "/app/settings" && canInspectArchive) work.push(archiveStatus(bound.DB).then(status => { reads["/api/portability/status"] = { status: 200, body: JSON.stringify(status), headers: { "cache-control": "no-store", "content-type": "application/json" } }; }));
+  if (settings && canInspectArchive) work.push(archiveStatus(bound.DB).then(status => { reads["/api/portability/status"] = { status: 200, body: JSON.stringify(status), headers: { "cache-control": "no-store", "content-type": "application/json" } }; }));
   if (bookingRecord) {
     const endpoint = `/api/app/bookings/${bookingRecord}`;
     work.push(read(endpoint).then(async () => {

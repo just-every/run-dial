@@ -24,7 +24,7 @@ export const exported = [
   'blocked_address_rules', 'availability_requests', 'availability_request_windows', 'embed_allowed_origins',
   'meeting_polls', 'poll_candidates', 'poll_participants', 'poll_votes',
   'client_profiles', 'client_aliases', 'client_notes', 'client_fields',
-  'booking_calendar_conflicts', 'booking_links', 'anonymized_audit', 'erased_calendar_targets', 'calendar_deletion_probes',
+  'booking_calendar_conflicts', 'booking_links', 'anonymized_audit', 'workspace_activity', 'erased_calendar_targets', 'calendar_deletion_probes',
   'oc_owner_claims', 'operator_setup_identity', 'operator_mail_invocations', 'oa_operators', 'oa_bootstrap', 'base_mail_dispatch',
   'operator_creation_receipts', 'operator_creation_tombstones', 'oa_invitation_cancellations', 'oa_domain_rules',
   // PAY-001: the connected Stripe account ID (no credential), event prices and each booking's payment record.

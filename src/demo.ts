@@ -47,7 +47,7 @@ export async function seedDemo(env: AppBindings, { now }: { ownerEmail: string; 
   for (const input of demoEventTypes) {
     let event = existing.find((item) => item.slug === input.slug) ?? await services.eventTypes.createEventType(input);
     if (event.status !== "published") {
-      const published = await services.eventTypes.publishEventType(event.id);
+      const published = await services.eventTypes.publishEventType(event.id, { type: "operator", id: owner.id });
       if (published.kind !== "published") throw new Error(`Demo event ${input.slug} was not published: ${JSON.stringify(published)}`);
       event = published.eventType;
     }

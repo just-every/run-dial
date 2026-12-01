@@ -24,6 +24,7 @@ export const applicationTables = [
   "teams", "team_event_types", "routing_forms", "routing_submissions", "routing_capabilities",
   "webhook_subscriptions", "webhook_deliveries",
   "anonymized_audit",
+  "workspace_activity",
   "availability_date_override_windows",
   "availability_date_overrides",
   "availability_request_review_nonces",

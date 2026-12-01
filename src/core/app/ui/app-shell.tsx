@@ -18,12 +18,15 @@ type ProfileSummary = { name: string; title: string; handle: string };
 
 export function AppShell() {
   const initial = useLoaderData({ from: "/app" });
-  return <Suspense fallback={<RouteLoadPending />}><WorkspaceShell reads={initial.reads} /></Suspense>;
+  return <Suspense fallback={<RouteLoadPending />}><WorkspaceShell reads={initial.reads} activityOnly={initial.operator.role === "admin"} /></Suspense>;
 }
 
-function WorkspaceShell({ reads: pending }: { reads: WorkspaceReads | Promise<WorkspaceReads> }) {
+function WorkspaceShell({ reads: pending, activityOnly }: { reads: WorkspaceReads | Promise<WorkspaceReads>; activityOnly: boolean }) {
   const reads = pending instanceof Promise ? use(pending) : pending;
   useInsertionEffect(() => { installWorkspaceReads(reads); }, [reads]);
+  if (activityOnly) return <WorkspaceReadsContext.Provider value={reads}>
+    <main className="app-column mx-auto w-full max-w-[1100px] px-4 py-7 sm:px-7 sm:py-10"><Outlet /></main>
+  </WorkspaceReadsContext.Provider>;
   return <WorkspaceReadsContext.Provider value={reads}><PlatformHealthProvider><AppShellContent /></PlatformHealthProvider></WorkspaceReadsContext.Provider>;
 }
 

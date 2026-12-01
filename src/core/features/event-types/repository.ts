@@ -1,3 +1,5 @@
+import type { ActivityActor } from "../audit";
+import { writePublication } from "./publication-writes";
 import { groupConfigurationIssue } from "../group-events";
 import type { EventBookingPolicy } from "../../shared/booking-policy";
 import { duplicateEvent } from "./duplicate";
@@ -175,7 +177,7 @@ export class EventTypesRepository {
     return result;
   }
 
-  duplicate(id: string) { return duplicateEvent(this.binding, id); }
+  duplicate(id: string, actor: ActivityActor) { return duplicateEvent(this.binding, id, actor); }
 
   async update(id: string, input: EventTypeInput): Promise<EventTypeRecord | undefined> {
     const existing = await this.get(id);
@@ -208,17 +210,8 @@ export class EventTypesRepository {
     return updated.length === 1 && updated[0].id === id ? this.get(id) : undefined;
   }
 
-  /** Provider checks may await network reads; recheck their local prerequisites at commit. */
-  async publishChecked(event: EventTypeRecord, profile: ProfileRecord): Promise<EventTypeRecord | undefined> {
-    const result = await this.binding.prepare(`UPDATE event_types SET status = 'published', request_only = 0, updated_at = ${nextEventTimestampSql} WHERE id = ? AND status = ? AND location_type = ? AND updated_at = ? AND EXISTS (SELECT 1 FROM host_profiles WHERE id = ? AND updated_at = ? AND handle = ? AND name = ? AND timezone = ?) AND EXISTS (SELECT 1 FROM recurring_availability_windows WHERE event_type_id = event_types.id) RETURNING id`)
-      .bind(nowIso(), event.id, event.status, event.locationType, event.updatedAt, profile.id, profile.updatedAt, profile.handle, profile.name, profile.timezone).all();
-    return result.results.length === 1 ? this.get(event.id) : undefined;
-  }
-
-  async openRequestsChecked(event: EventTypeRecord, profile: ProfileRecord): Promise<EventTypeRecord | undefined> {
-    const result = await this.binding.prepare(`UPDATE event_types SET status='published', request_only=1, updated_at=${nextEventTimestampSql} WHERE id=? AND status=? AND updated_at=? AND alternative_requests_enabled=1 AND EXISTS(SELECT 1 FROM host_profiles WHERE id=? AND updated_at=? AND handle=? AND name=? AND timezone=?) RETURNING id`)
-      .bind(nowIso(), event.id, event.status, event.updatedAt, profile.id, profile.updatedAt, profile.handle, profile.name, profile.timezone).all();
-    return result.results.length === 1 ? this.get(event.id) : undefined;
+  async publishChecked(event: EventTypeRecord, profile: ProfileRecord, actor: ActivityActor, requestsOnly: boolean) {
+    return await writePublication(this.binding, event, profile, actor, requestsOnly) ? this.get(event.id) : undefined;
   }
 
   async setAlternativeRequests(id: string, enabled: boolean) {

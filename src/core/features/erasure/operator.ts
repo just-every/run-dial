@@ -36,6 +36,9 @@ export async function eraseRemovedOperator(db:D1Database,target:{id:string;email
     {sql:`INSERT INTO rer_erasure_guard(value) SELECT CASE WHEN EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='inactive') AND EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active') AND (? OR NOT EXISTS(SELECT 1 FROM oa_domain_rules WHERE created_by=?)) AND NOT EXISTS(SELECT 1 FROM bookings WHERE invitee_email_folded=?) AND NOT EXISTS(SELECT 1 FROM availability_requests WHERE ${emailFoldSql("invitee_email")}=?) THEN 1 ELSE 0 END`,params:[target.id,actor.id,retainNative ? 1 : 0,target.id,email,email]},
     // The helper re-reads its planned rows first; address cleanup that overlaps them runs after.
     {sql:"UPDATE api_hosts SET operator_id=NULL,updated_at=? WHERE operator_id=?",params:[now,target.id]},
+    {sql:`UPDATE workspace_activity SET actor_id=NULL
+      WHERE (actor_type='operator' AND actor_id=?)
+         OR (actor_type='api_credential' AND actor_id IN (SELECT id FROM api_credentials WHERE operator_id=?))`,params:[target.id,target.id]},
     ...plan.statements,
     ...await addressRemainders(db,fence,email,secret,[target.email]),
     ...(retainNative ? [{ sql: "UPDATE oa_operators SET email='erased:'||id,display_name='Removed operator',version=version+1 WHERE id=? AND status='inactive'", params: [target.id] }] : []),

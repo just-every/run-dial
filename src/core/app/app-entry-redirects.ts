@@ -1,3 +1,5 @@
+import { activitySettingsPath } from "../features/audit/activity";
+
 /** Plain addresses for the Bookings views, and the front door for an open session. */
 const bookingViews: Record<string, string> = { "/app/calendar": "calendar", "/app/reports": "report" };
 const headers = { "cache-control": "no-store" };
@@ -34,7 +36,8 @@ export function plainAddressRedirect(request: Request): Response | null {
 }
 
 /** An open session never meets the sign-in front door at /: it goes to the workspace. */
-export async function openSessionHome(request: Request, hasSession: () => Promise<unknown>): Promise<Response | null> {
+export async function openSessionHome(request: Request, readSession: () => Promise<{ operator: { role: string } } | null>): Promise<Response | null> {
   if ((request.method !== "GET" && request.method !== "HEAD") || new URL(request.url).pathname !== "/" || !request.headers.has("cookie")) return null;
-  return await hasSession() ? redirect("/app") : null;
+  const session = await readSession();
+  return session ? redirect(session.operator.role === "admin" ? activitySettingsPath : "/app") : null;
 }

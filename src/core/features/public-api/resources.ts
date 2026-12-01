@@ -39,7 +39,7 @@ export const resourceRoutes=new Hono<ApiEnvironment>()
  })
  .post("/api/v1/event-types/:id/publish",async c=>{
   const id=c.req.param("id");if(!await eventAllowed(c,c.get("apiCredential"),id))return refusal(c,404,"not_found","This event type does not exist.");
-  return idempotent(c,{},async()=>{const result=await c.get("services").eventTypes.publishEventType(id);return result.kind==="published"?{status:200,body:{id:result.eventType.id,status:result.eventType.status,...toPublicEventType(result.eventType)}}:{status:409,body:fail(result.kind)};});
+  return idempotent(c,{},async()=>{const result=await c.get("services").eventTypes.publishEventType(id,{type:"api_credential",id:c.get("apiCredential").id});return result.kind==="published"?{status:200,body:{id:result.eventType.id,status:result.eventType.status,...toPublicEventType(result.eventType)}}:{status:409,body:fail(result.kind)};});
  })
  .post("/api/v1/event-types/:id/disable",async c=>{
   const id=c.req.param("id"),credential=c.get("apiCredential");

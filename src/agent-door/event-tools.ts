@@ -36,7 +36,7 @@ export function eventTools(services: AppServices): ToolDefinition[] {
       classify: async args => { await eventRecord(services, args.id); return standard(); },
       revisionType: "string", revision: async args => (await eventRecord(services, args.id)).updatedAt,
       summary: async args => { const event = await eventRecord(services, args.id); return { target: { id: event.id, name: event.title }, items: ["Create a draft copy without bookings, requests or history"] }; },
-      run: async args => ({ result: required(await services.eventTypes.duplicateEventType(args.id)) }),
+      run: async (args, ctx) => ({ result: required(await services.eventTypes.duplicateEventType(args.id, { type: "agent", id: ctx.agent.id })) }),
     }),
     eventWrite(services, {
       name: "dial.event.update_details", title: "Update event details", description: "Replace native event details while preserving hours and alternative-request settings. Referenced template questions remain protected.",
@@ -79,8 +79,8 @@ export function eventTools(services: AppServices): ToolDefinition[] {
       name: "dial.event.publish", title: "Publish event type", description: "Run native live mail/calendar readiness checks and publish the event for real bookings only when its requirements pass.",
       input: eventIdInput, clauses: ["EVENT-001", "EVENT-006", "AVAIL-004"], publicWrite: true,
       items: (_args, event) => ["Publish this event for real bookings", `Public path: ${event.slug}`, "Check the native mail and calendar requirements before publication"],
-      run: async args => {
-        const result = await services.eventTypes.publishEventType(args.id);
+      run: async (args, ctx) => {
+        const result = await services.eventTypes.publishEventType(args.id, { type: "agent", id: ctx.agent.id });
         if (result.kind !== "published") throw new ToolRefusal(result.kind === "event_not_found" ? "not_found" : "event_not_ready", "The event could not be published.", result.kind === "not_ready" ? { requirements: result.readiness.missing } : {});
         return { result: result.eventType };
       },
@@ -89,8 +89,8 @@ export function eventTools(services: AppServices): ToolDefinition[] {
       name: "dial.event.open_requests", title: "Open event for requests", description: "Run native request-opening readiness checks and publish a draft or disabled event in request-only mode.",
       input: eventIdInput, clauses: ["EVENT-006", "REQUEST-001", "REQUEST-004"], publicWrite: true,
       items: () => ["Publish this event in request-only mode", "Require a valid host profile, alternative requests and a verified mail sender"],
-      run: async args => {
-        const result = await services.eventTypes.openRequests(args.id);
+      run: async (args, ctx) => {
+        const result = await services.eventTypes.openRequests(args.id, { type: "agent", id: ctx.agent.id });
         if (result.kind !== "published") throw new ToolRefusal(result.kind === "event_not_found" ? "not_found" : "event_not_ready", "The event could not be opened for requests.", result.kind === "not_ready" ? { requirements: result.readiness.missing } : {});
         return { result: result.eventType };
       },

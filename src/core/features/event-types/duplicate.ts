@@ -1,3 +1,4 @@
+import type { ActivityActor } from "../audit";
 import { duplicateWorkflowStatements } from "../workflows";
 import { createId, nowIso } from "../../shared/ids";
 
@@ -5,7 +6,7 @@ type Source = { slug: string; title: string; updated_at: string };
 type Child = { kind: "question" | "recurring" | "override" | "window" | "custom"; id: string; parent_id: string | null };
 
 /** Copy one saved configuration atomically; bookings and public authority never carry across. */
-export async function duplicateEvent(binding: D1Database, id: string): Promise<string | undefined> {
+export async function duplicateEvent(binding: D1Database, id: string, actor: ActivityActor): Promise<string | undefined> {
   const source = await binding.prepare("SELECT slug, title, updated_at FROM event_types WHERE id = ?").bind(id).first<Source>();
   if (!source) return undefined;
   const children = await binding.prepare(`
@@ -72,7 +73,7 @@ export async function duplicateEvent(binding: D1Database, id: string): Promise<s
       WHERE id = ? AND override_id = ? ${guard}
     `).bind(createId(), overrideId, timestamp, timestamp, child.id, child.parent_id, duplicateId));
   }
-  statements.push(...await duplicateWorkflowStatements(binding, id, duplicateId, timestamp));
+  statements.push(...await duplicateWorkflowStatements(binding, id, duplicateId, timestamp, actor));
   const results = await binding.batch(statements);
   if (results[0].results.length === 0) throw new Error("Event type changed while duplicating; reload and try again.");
   return duplicateId;
