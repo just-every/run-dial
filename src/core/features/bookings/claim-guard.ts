@@ -1,3 +1,4 @@
+import { roundRobinClaimPredicate } from "../teams";
 import { groupClaimPredicate, slotLedgerPredicate } from "../group-events";
 import { offeredHoldPredicate } from "../booking-links";
 import { BookingLimits, approvalHoldPredicate } from "../availability";
@@ -6,7 +7,7 @@ import { paymentHoldPredicate } from "../payments";
 import type { BookingClaim } from "./types";
 
 type Admission = { sql: string; params: unknown[] };
-type GuardInput = Pick<BookingClaim, "event" | "hostTimezone" | "selection" | "invitee" | "occupiedStartAt" | "occupiedEndAt" | "hostDate">;
+type GuardInput = Pick<BookingClaim, "event" | "hostTimezone" | "selection" | "invitee" | "occupiedStartAt" | "occupiedEndAt" | "hostDate" | "poolAssignment">;
 
 /** The single atomic slot check (BOOK-002) shared by a free confirmation, a payment hold and a paid
  * conversion: no blocked address, an admitting capability, no overlapping booking or active payment hold,
@@ -14,16 +15,18 @@ type GuardInput = Pick<BookingClaim, "event" | "hostTimezone" | "selection" | "i
 export async function slotClaimGuard(binding: D1Database, input: GuardInput, admission: Admission, linkId?: string | null, exceptHoldId?: string, exceptApprovalId?: string) {
   const hostId = input.event.calendarFreeHostId ?? null;
   const holds = offeredHoldPredicate(input.occupiedStartAt, input.occupiedEndAt, linkId ?? undefined, hostId);
-  const limits = await new BookingLimits(binding).predicate(input.event.id, input.hostTimezone, input.selection.startAt, input.selection.endAt, input.invitee.email, undefined);
+  const limits = await new BookingLimits(binding).predicate(input.event.id, input.hostTimezone, input.selection.startAt, input.selection.endAt, input.invitee.email, undefined, hostId);
   const approval = approvalHoldPredicate(input.occupiedStartAt,input.occupiedEndAt,exceptApprovalId,hostId);
   const paid = paymentHoldPredicate(input.occupiedStartAt, input.occupiedEndAt, exceptHoldId, hostId);
   const ledger = slotLedgerPredicate({ hostId, eventId: input.event.id, startAt: input.selection.startAt, endAt: input.selection.endAt, occupiedStartAt: input.occupiedStartAt, occupiedEndAt: input.occupiedEndAt });
   const group = groupClaimPredicate(input.event.id, input.event.groupCapacity);
+  const pool = input.poolAssignment ? roundRobinClaimPredicate(input.event, input.poolAssignment, input.hostTimezone)
+    : { sql: "NOT EXISTS (SELECT 1 FROM event_types WHERE id=? AND round_robin_json IS NOT NULL)", params: [input.event.id] };
   return {
     sql: `NOT ${blockedAddressSql}
-      AND ${admission.sql}
+      AND ${admission.sql} AND ${pool.sql}
       AND ${group.sql} AND ${ledger.sql} AND (? IS NULL OR (SELECT count(*) FROM booking_occurrences o JOIN bookings b ON b.id = o.booking_id WHERE o.is_current = 1 AND o.blocks_time = 1 AND b.state IN ('confirmed', 'rescheduled') AND b.calendar_free_host_id IS ? AND o.host_date = ?) < ?) AND ${holds.sql} AND ${limits.sql} AND ${paid.sql} AND ${approval.sql}`,
-    params: [...blockedAddressValues(input.invitee.email), ...admission.params, ...group.params, ...ledger.params, input.event.hostDayBookingLimit, hostId, input.hostDate, input.event.hostDayBookingLimit, ...holds.params, ...limits.params, ...paid.params, ...approval.params],
+    params: [...blockedAddressValues(input.invitee.email), ...admission.params, ...pool.params, ...group.params, ...ledger.params, input.event.hostDayBookingLimit, hostId, input.hostDate, input.event.hostDayBookingLimit, ...holds.params, ...limits.params, ...paid.params, ...approval.params],
   };
 }
 

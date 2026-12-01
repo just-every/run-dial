@@ -17,7 +17,7 @@ export class BookingLinksRepository {
       return {sql:`NOT EXISTS(SELECT 1 FROM booking_occurrences o JOIN bookings b ON b.id=o.booking_id WHERE o.is_current=1 AND o.blocks_time=1 AND b.state IN ('confirmed','rescheduled') AND b.calendar_free_host_id IS ${eventHostSql('?')} AND o.occupied_start_at<? AND o.occupied_end_at>?) AND ${hold.sql}`,params:[input.eventTypeId,slot.occupiedEndAt,slot.occupiedStartAt,...hold.params]};
     });
     const results = await this.db.batch([
-      this.db.prepare(`INSERT INTO booking_links(id,event_type_id,kind,overrides_json,expires_at,created_at,updated_at,offered_slots_json,hold_until) SELECT ?,?,?,?,?,?,?,?,? WHERE ${guards.map(g=>`(${g.sql})`).join(" AND ") || "1"}`).bind(id,input.eventTypeId,input.kind,input.overrides ? JSON.stringify(input.overrides) : null,input.expiresAt,now,now,slots ? JSON.stringify(slots) : null,holdUntil,...guards.flatMap(g=>g.params)),
+      this.db.prepare(`INSERT INTO booking_links(id,event_type_id,kind,overrides_json,expires_at,created_at,updated_at,offered_slots_json,hold_until) SELECT ?,?,?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM event_types WHERE id=? AND round_robin_json IS NULL) AND (${guards.map(g=>`(${g.sql})`).join(" AND ") || "1"})`).bind(id,input.eventTypeId,input.kind,input.overrides ? JSON.stringify(input.overrides) : null,input.expiresAt,now,now,slots ? JSON.stringify(slots) : null,holdUntil,input.eventTypeId,...guards.flatMap(g=>g.params)),
       this.db.prepare("INSERT INTO booking_link_tokens(id,link_id,token_hash,created_at,updated_at) SELECT ?,?,?,?,? WHERE EXISTS(SELECT 1 FROM booking_links WHERE id=?)").bind(createId(),id,tokenHash,now,now,id),
     ]);
     return results[0].meta.changes ? id : undefined;

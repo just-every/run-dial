@@ -18,6 +18,14 @@ Open **Profile** in the operator app. This is the primary host profile. Fill in:
 
 In **Settings**, under **Booking hosts**, choose **Add booking host**. Give the host a unique handle, select their timezone, and set their weekly hours. In **Event types → New event type**, choose that host and give the event a unique slug. Use a meeting link, phone number, or in-person address, then publish and copy the booking link. The event uses that host’s weekly hours by default. Each confirmed booking takes time off that host’s other event types, and other hosts can still take bookings for the same time.
 
+## Round-robin booking
+
+Add at least two calendar-free hosts in **Settings → Booking hosts**. Create a free event type under the host whose handle you want in the public URL. Open the saved draft in **Event types**, enable **Round-robin booking**, choose the pool members and save the host pool. Publish and share the event link.
+
+**Optimize for availability** shows every time a member can take the chosen duration and gives priority to the highest-ranked available host. **Equal distribution** shows times from members furthest behind their weighted share of assignments in the last 30 days. A host with twice the weight has twice the target share in equal distribution. A new host starts with medium priority and weight 1.
+
+Each member’s hours use their own timezone. Event date overrides can narrow those hours. The receipt and the workspace booking record show the assigned host, and invitees can reschedule with that host using their manage link.
+
 ## Event types
 
 Open **Event types** and choose **New event type**. Each has an **Event name**, a **Description**, a **Duration** from 5 to 480 minutes and a **Slug** for its address, which you find under **More options**. A slug follows the handle rules. If you change it, the old link and any embeds stop working, but the manage links of existing bookings keep working.

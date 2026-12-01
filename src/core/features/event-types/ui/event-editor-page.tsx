@@ -10,7 +10,7 @@ import { EventFields } from "./event-fields";
 import { RedirectFields } from "./redirect-fields";
 import { QuestionsEditor } from "./questions-editor";
 import { defaultEventTypeInput } from "../defaults";
-import { useCalendarFreeHosts } from "../../host-profile/ui/calendar-free-hosts";
+import { useCalendarFreeHosts } from "../../host-profile/ui";
 import type { EventTypeInput } from "../repository";
 
 /** The legacy creation form remains until the separate New event type round lands. */

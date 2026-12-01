@@ -11,9 +11,9 @@ export class AvailabilityRepository {
   constructor(private readonly binding: D1Database) {}
   async groupConfigurationIssue(event: EventTypeRecord) { return groupConfigurationIssue(this.binding, event, event.id); }
 
-  async limitsForRange(eventId: string, zone: string, date: string, days: number, excludedBookingId?: string, inviteeEmail?: string) {
+  async limitsForRange(eventId: string, zone: string, date: string, days: number, excludedBookingId?: string, inviteeEmail?: string, hostId?: string | null) {
     if (excludedBookingId && !inviteeEmail) inviteeEmail = (await this.binding.prepare("SELECT invitee_email AS email FROM bookings WHERE id=?").bind(excludedBookingId).first<{ email: string }>())?.email;
-    return new BookingLimits(this.binding).forRange(eventId, zone, date, days, excludedBookingId, inviteeEmail);
+    return new BookingLimits(this.binding).forRange(eventId, zone, date, days, excludedBookingId, inviteeEmail, hostId);
   }
 
   async listInternalClaims(startAt: string, endAt: string, excludedBookingId?: string, capHostDates: string[] = [], excludedLinkId?: string, hostId?: string | null): Promise<InternalClaim[]> {

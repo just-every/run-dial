@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { offeredLocations } from "./locations";
 import { toPublicEventType } from "./public";
 import { z } from "zod";
 import { isPaid } from "../payments";
@@ -27,7 +28,7 @@ export const eventTypeRoutes = new Hono<AppEnvironment>()
     throw error;
   })
   .get("/api/app/event-types/:id/approval",validate("param",idSchema),async context=>{const settings=await context.get("services").bookings.approvalSettings(context.req.valid("param").id);return settings?context.json(settings):apiError(context,404,"not_found","Event type not found.");})
-  .put("/api/app/event-types/:id/approval",validate("param",idSchema),validate("json",z.object({required:z.boolean(),windowHours:z.number().int().min(1).default(24)}).strict()),async context=>{const event=await context.get("services").eventTypes.getEventType(context.req.valid("param").id);if(event?.groupCapacity!=null&&context.req.valid("json").required)return apiError(context,409,"group_approval_unsupported",groupConfigurationMessages.group_approval_unsupported);const result=await context.get("services").bookings.saveApprovalSettings(context.req.valid("param").id,context.req.valid("json"));return result.kind==="saved"?context.json(result.settings):apiError(context,result.kind==="not_found"?404:409,result.kind,result.kind==="approval_window_too_long"?"Approval must be decided within 7 days.":"Priced approval cannot also require a saved card for fees.");})
+  .put("/api/app/event-types/:id/approval",validate("param",idSchema),validate("json",z.object({required:z.boolean(),windowHours:z.number().int().min(1).default(24)}).strict()),async context=>{const event=await context.get("services").eventTypes.getEventType(context.req.valid("param").id);if (event?.roundRobin && context.req.valid("json").required) return apiError(context,409,"round_robin_configuration","Round-robin bookings confirm immediately.");if(event?.groupCapacity!=null&&context.req.valid("json").required)return apiError(context,409,"group_approval_unsupported",groupConfigurationMessages.group_approval_unsupported);const result=await context.get("services").bookings.saveApprovalSettings(context.req.valid("param").id,context.req.valid("json"));return result.kind==="saved"?context.json(result.settings):apiError(context,result.kind==="not_found"?404:409,result.kind,result.kind==="approval_window_too_long"?"Approval must be decided within 7 days.":"Priced approval cannot also require a saved card for fees.");})
   .get("/api/app/event-types/:id/guests",validate("param",idSchema),async context=>{ const settings=await context.get("services").bookings.guestSettings(context.req.valid("param").id); return settings?context.json(settings):apiError(context,404,"not_found","Event type not found."); })
   .put("/api/app/event-types/:id/guests",validate("param",idSchema),validate("json",z.object({guestLimit:z.number().int().min(0).max(20)}).strict()),async context=>{ const guestLimit=context.req.valid("json").guestLimit;const event=await context.get("services").eventTypes.getEventType(context.req.valid("param").id);if(event?.groupCapacity!=null&&guestLimit>0)return apiError(context,409,"group_guest_unsupported",groupConfigurationMessages.group_guest_unsupported); return await context.get("services").bookings.saveGuestSettings(context.req.valid("param").id,guestLimit)?context.json({guestLimit}):apiError(context,404,"not_found","Event type not found."); })
     .post("/api/app/event-types/:id/open-requests", validate("param", idSchema), async (context) => {
@@ -67,12 +68,19 @@ export const eventTypeRoutes = new Hono<AppEnvironment>()
     .patch("/api/app/event-types/:id/details", validate("param", idSchema), validate("json", eventDetailsInputSchema), async (context) => {
       const issue = await context.get("services").eventTypes.groupConfigurationIssue(context.req.valid("json"), context.req.valid("param").id);
       if (issue) return apiError(context, 409, issue, groupConfigurationMessages[issue]);
+      const current = await context.get("services").eventTypes.getEventType(context.req.valid("param").id);
+      const input = context.req.valid("json");
+      if (current?.roundRobin && (input.groupCapacity != null || offeredLocations(input).some(location => location.type === "google_meet"))) {
+        return apiError(context, 409, "round_robin_configuration", "Round-robin uses one assigned host and a calendar-free location.");
+      }
       const config = await context.get("services").correspondence.read(context.req.valid("param").id);
       if (config && !context.get("services").correspondence.validateQuestions(config, context.req.valid("json").questions).success) return apiError(context, 400, "template_question_in_use", "Edit invitation and email templates before removing a referenced question or making its calendar answer private.");
       const event = await context.get("services").eventTypes.updateEventDetails(context.req.valid("param").id, context.req.valid("json"));
       return event ? context.json(event) : apiError(context, 404, "event_not_found", "The event type does not exist.");
     })
     .patch("/api/app/event-types/:id/alternative-requests", validate("param", idSchema), validate("json", z.object({ enabled: z.boolean() }).strict()), async (context) => {
+      const current = await context.get("services").eventTypes.getEventType(context.req.valid("param").id);
+      if (current?.roundRobin && context.req.valid("json").enabled) return apiError(context, 409, "round_robin_configuration", "Round-robin uses direct booking only.");
       const event = await context.get("services").eventTypes.setAlternativeRequests(context.req.valid("param").id, context.req.valid("json").enabled);
       return event ? context.json(event) : apiError(context, 404, "event_not_found", "The event type does not exist.");
     })
@@ -122,8 +130,14 @@ export const eventTypeRoutes = new Hono<AppEnvironment>()
     .patch("/api/app/event-types/:id", validate("param", idSchema), validate("json", eventTypeInputSchema), async (context) => {
       const issue = await context.get("services").eventTypes.groupConfigurationIssue(context.req.valid("json"), context.req.valid("param").id);
       if (issue) return apiError(context, 409, issue, groupConfigurationMessages[issue]);
+      const current = await context.get("services").eventTypes.getEventType(context.req.valid("param").id);
+      const input = context.req.valid("json");
+      if (current?.roundRobin && (input.groupCapacity != null || offeredLocations(input).some(location => location.type === "google_meet"))) {
+        return apiError(context, 409, "round_robin_configuration", "Round-robin uses one assigned host and a calendar-free location.");
+      }
       const config = await context.get("services").correspondence.read(context.req.valid("param").id);
       if (config && !context.get("services").correspondence.validateQuestions(config, context.req.valid("json").questions).success) return apiError(context, 400, "template_question_in_use", "Edit invitation and email templates before removing a referenced question or making its calendar answer private.");
+      if (current?.roundRobin && input.alternativeRequestsEnabled) return apiError(context, 409, "round_robin_configuration", "Round-robin uses direct booking only.");
       const eventType = await context.get("services").eventTypes.updateEventType(context.req.valid("param").id, context.req.valid("json"));
       return eventType ? context.json(eventType) : apiError(context, 404, "event_not_found", "The event type does not exist.");
     })

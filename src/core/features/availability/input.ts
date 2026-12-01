@@ -5,9 +5,10 @@ import type { CalendarBusyReader } from "./service";
 import type { SlotEngineInput } from "./engine";
 import { datePlus, firstInstantOfHostDate } from "./timezone";
 import { endOfHostDate } from "./date-bounds";
+import { windowsForDate } from "./windows";
 import { withoutIntervals } from "./intervals";
 
-export type OperatorAvailabilityOptions = { overrideNoticeAndHorizon: boolean; overridePublishedAvailability?: boolean; includeRecommendations?: boolean };
+export type OperatorAvailabilityOptions = { overrideNoticeAndHorizon: boolean; overridePublishedAvailability?: boolean; includeRecommendations?: boolean; inviteeEmail?: string };
 /** One authoritative, bounded read context for offers, selection and private diagnostics. */
 export async function loadAvailabilityInput(
   dependencies: { repository: AvailabilityRepository; calendar: CalendarBusyReader; eventTypes: EventTypesService },
@@ -26,7 +27,7 @@ export async function loadAvailabilityInput(
     event.calendarFreeHostId ? { kind: "ok" as const, calendarRequired: false, intervals: [], observedAt: now.toISOString() } : dependencies.calendar.readBusy({ startAt: busyStart, endAt: busyEnd, freshness }),
     dependencies.repository.listInternalClaims(busyStart, busyEnd, excludedBookingId, event.hostDayBookingLimit === null ? [] : Array.from({ length: days }, (_, day) => datePlus(firstDate, day)), event.bookingLink?.id, event.calendarFreeHostId),
     event.bookingLink?.dates ? Promise.resolve(event.bookingLink.dates.map(date => ({ hostDate: date.hostDate, mode: "open" as const, windows: date.windows }))) : dependencies.eventTypes.effectiveDateOverrides(event.id, firstDate, days),
-    dependencies.repository.limitsForRange(event.id, hostTimeZone, firstDate, days, excludedBookingId),
+    dependencies.repository.limitsForRange(event.id, hostTimeZone, firstDate, days, excludedBookingId, operatorOverride.inviteeEmail, event.calendarFreeHostId ?? null),
   ]);
   if (busy.kind !== "ok" || !overrides || (event.locationType === "google_meet" && busy.calendarRequired === false)) return undefined;
   const ownEvents = busy.calendarRequired === false ? [] : await dependencies.repository.listOwnCalendarEvents(busyStart, busyEnd, busy.observedAt);
@@ -34,7 +35,14 @@ export async function loadAvailabilityInput(
     additionalExclusions: limitExclusions,
     hostTimeZone,
     recurringWindows: operatorOverride.overridePublishedAvailability ? allDayWindows : event.availability,
-    overrides: operatorOverride.overridePublishedAvailability ? [] : overrides,
+    overrides: operatorOverride.overridePublishedAvailability ? [] : event.roundRobin
+      ? overrides.map(override => ({
+        ...override,
+        windows: windowsForDate(event.availability, [], override.hostDate).flatMap(host => override.windows
+          .map(window => ({ startMinute: Math.max(host.startMinute, window.startMinute), endMinute: Math.min(host.endMinute, window.endMinute) }))
+          .filter(window => window.endMinute > window.startMinute)),
+      }))
+      : overrides,
     constraints: {
       durationMinutes: event.durationMinutes,
       slotIncrementMinutes: operatorOverride.overridePublishedAvailability ? 1 : event.slotIncrementMinutes,

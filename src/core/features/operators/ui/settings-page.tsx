@@ -1,6 +1,6 @@
 import { useDocumentInstant } from "../../../app/document-data";
 import { useWorkspaceRead } from "../../../app/workspace-reads";
-import { CalendarFreeHostsCard } from "../../host-profile/ui/calendar-free-hosts";
+import { CalendarFreeHostsCard } from "../../host-profile/ui";
 import { readProfile } from "../../host-profile";
 import { mailConnectionMessage } from "../../../platform/mail/connection-message";
 import { ExtensionContribution } from "../../../app/extensions";

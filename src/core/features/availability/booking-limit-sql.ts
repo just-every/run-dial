@@ -25,7 +25,7 @@ totals AS MATERIALIZED (
      JOIN bookings booking ON booking.id = occurrence.booking_id
      WHERE occurrence.is_current = 1 AND occurrence.blocks_time = 1
        AND booking.state IN ('confirmed', 'rescheduled')
-       AND booking.calendar_free_host_id IS ${eventHostSql("json_extract(candidate.data, '$.eventId')")}
+       AND booking.calendar_free_host_id IS CASE WHEN json_type(candidate.data, '$.hostId') IS NULL THEN ${eventHostSql("json_extract(candidate.data, '$.eventId')")} ELSE json_extract(candidate.data, '$.hostId') END
        AND occurrence.start_at >= periods.start_at
        AND occurrence.start_at < periods.end_at
        AND (policies.scope = 'host' OR booking.event_type_id = policies.scope)
@@ -57,7 +57,7 @@ WHERE invitee_gap.minutes > 0
     JOIN booking_occurrences occurrence ON occurrence.booking_id = booking.id
     WHERE lower(trim(booking.invitee_email)) = json_extract(candidate.data, '$.inviteeEmail')
       AND booking.state IN ('confirmed', 'rescheduled')
-      AND booking.calendar_free_host_id IS ${eventHostSql("json_extract(candidate.data, '$.eventId')")}
+      AND booking.calendar_free_host_id IS CASE WHEN json_type(candidate.data, '$.hostId') IS NULL THEN ${eventHostSql("json_extract(candidate.data, '$.eventId')")} ELSE json_extract(candidate.data, '$.hostId') END
       AND occurrence.is_current = 1 AND occurrence.blocks_time = 1
       AND booking.id IS NOT json_extract(candidate.data, '$.excludedBookingId')
       AND unixepoch(occurrence.start_at, 'subsec') * 1000

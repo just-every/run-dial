@@ -49,6 +49,7 @@ export const paymentRoutes = new Hono<AppEnvironment>()
     const event = await context.get("services").eventTypes.getEventType(context.req.valid("param").id);
     if (!event) return apiError(context, 404, "event_type_not_found", "Event type not found.");
     const input = context.req.valid("json");
+    if (event.roundRobin && (input.amountCents !== null || input.durationPrices.length > 0)) return apiError(context, 409, "round_robin_configuration", "Round-robin bookings are free.");
     if (event.groupCapacity != null && (input.amountCents !== null || input.durationPrices.length > 0)) return apiError(context, 409, "group_payment_unsupported", groupConfigurationMessages.group_payment_unsupported);
     const result = await context.get("services").payments.savePrice(event, context.req.valid("json"));
     if (result.kind === "deposit_conflict") return apiError(context, 409, "deposit_conflict", "The saved deposit must stay below every price. Change the deposit first.", ["deposit"]);
@@ -63,6 +64,7 @@ export const paymentRoutes = new Hono<AppEnvironment>()
     const event = await context.get("services").eventTypes.getEventType(context.req.valid("param").id);
     if (!event) return apiError(context, 404, "event_type_not_found", "Event type not found.");
     const input = context.req.valid("json");
+    if (event.roundRobin && (input.deposit.kind !== "none" || input.lateCancelFeeCents > 0 || input.noShowFeeCents > 0)) return apiError(context, 409, "round_robin_configuration", "Round-robin supports free events.");
     if (event.groupCapacity != null && (input.deposit.kind !== "none" || input.lateCancelFeeCents > 0 || input.noShowFeeCents > 0)) return apiError(context, 409, "group_payment_unsupported", groupConfigurationMessages.group_payment_unsupported);
     const result = await context.get("services").payments.saveTerms(event, context.req.valid("json"));
     return result.kind === "saved" ? context.json(result.terms) : apiError(context, 400, result.refusal, termsRefusalMessages[result.refusal]);

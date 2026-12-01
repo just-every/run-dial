@@ -41,7 +41,7 @@ export function PublicFooter({ embedded = false }: { embedded?: boolean }) {
 export function SessionSidebar({ profile, eventType, compact = false }: { profile: PublicProfile; eventType: PublicEvent; compact?: boolean }) {
   const quote = profile.socialProof[0];
   return <aside className={`pb-session ${compact ? "pb-session-compact" : ""}`} aria-label="Session details">
-    <div className="pb-session-host"><HostAvatar name={profile.name} avatarKey={profile.avatarKey} className="pb-avatar" /><div><h2>{profile.name}</h2><p>{profile.title}</p></div></div>
-    {!compact ? <div className="pb-session-body"><div><p className="pb-eyebrow">This session</p><h2>{eventType.title}</h2><p>{eventType.description}</p></div><dl><div><Icon name="clock" className="line-icon pb-fact-icon" /><dt>Duration</dt><dd>{eventType.durationMinutes} minutes</dd></div><div><Icon name="pin" className="line-icon pb-fact-icon" /><dt>Location</dt><dd>{eventType.locationLabel}</dd></div></dl>{quote ? <blockquote>“{quote.quote}”<cite>— {quote.attribution}</cite></blockquote> : null}</div> : null}
+    {eventType.roundRobin ? <div className="pb-session-host"><div><h2>Round-robin booking</h2><p>Your host is assigned when you book.</p></div></div> : <div className="pb-session-host"><HostAvatar name={profile.name} avatarKey={profile.avatarKey} className="pb-avatar" /><div><h2>{profile.name}</h2><p>{profile.title}</p></div></div>}
+    {!compact ? <div className="pb-session-body"><div><p className="pb-eyebrow">This session</p><h2>{eventType.title}</h2><p>{eventType.description}</p></div><dl><div><Icon name="clock" className="line-icon pb-fact-icon" /><dt>Duration</dt><dd>{eventType.durationMinutes} minutes</dd></div><div><Icon name="pin" className="line-icon pb-fact-icon" /><dt>Location</dt><dd>{eventType.locationLabel}</dd></div></dl>{quote && !eventType.roundRobin ? <blockquote>“{quote.quote}”<cite>— {quote.attribution}</cite></blockquote> : null}</div> : null}
   </aside>;
 }

@@ -6,12 +6,13 @@ export type PublicEventQuestion = Required<Pick<EventQuestionInput, "key">> & Om
 export type PublicEventTypeRecord = Pick<
   EventTypeRecord,
   "bookingPolicy" | "requestOnly" | "slug" | "title" | "description" | "bookingHorizonDays" | "bookingHorizonMode" | "bookingStartDate" | "bookingEndDate" | "durationMinutes" | "durationOptionsMinutes" | "color" | "locationLabel" | "alternativeRequestsEnabled"
-> & { locations?: PublicLocationOption[]; questions: PublicEventQuestion[] };
+> & { roundRobin?: true; locations?: PublicLocationOption[]; questions: PublicEventQuestion[] };
 
 /** Deliberately project only values an invitee may receive before a booking exists. */
 export function toPublicEventType(eventType: EventTypeRecord): PublicEventTypeRecord {
   return {
     ...(eventType.bookingPolicy ? { bookingPolicy: eventType.bookingPolicy } : {}),
+    ...(eventType.roundRobin ? { roundRobin: true as const } : {}),
     requestOnly: eventType.requestOnly,
     slug: eventType.slug,
     title: eventType.title,

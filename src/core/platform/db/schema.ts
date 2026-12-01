@@ -51,6 +51,8 @@ export const socialProofEntries = sqliteTable("social_proof_entries", {
 });
 
 export const eventTypes = sqliteTable("event_types", {
+  roundRobinJson: text("round_robin_json"),
+  roundRobinSequence: integer("round_robin_sequence").notNull().default(0),
   calendarFreeHostId: text("calendar_free_host_id"),
   id: text("id").primaryKey(),
   status: text("status", { enum: ["draft", "published", "disabled"] }).notNull(),
@@ -96,6 +98,7 @@ export const eventQuestions = sqliteTable("event_questions", {
 });
 
 export const bookings = sqliteTable("bookings", {
+  roundRobinPublicHostId: text("round_robin_public_host_id"),
   calendarFreeHostId: text("calendar_free_host_id"),
   id: text("id").primaryKey(),
   eventTypeId: text("event_type_id"),

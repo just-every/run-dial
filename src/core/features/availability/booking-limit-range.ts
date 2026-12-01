@@ -18,6 +18,7 @@ export async function bookingLimitsForRange(
   days: number,
   excludedBookingId?: string,
   inviteeEmail?: string,
+  hostId?: string | null,
 ): Promise<(startAt: string, endAt: string) => BookingLimitExclusion[]> {
   z.string().min(1).parse(eventId);
   z.number().int().positive().max(Number.MAX_SAFE_INTEGER).parse(days);
@@ -31,19 +32,20 @@ export async function bookingLimitsForRange(
   const gapMs = Math.max(limits.host.inviteeGapMinutes, limits.event.inviteeGapMinutes) * 60000;
   const hasCaps = scopes.some((scope) => Object.entries(limits[scope])
     .some(([key, value]) => key !== "inviteeGapMinutes" && value !== null));
+  const hostFilter = hostId === undefined ? eventHostSql("?") : "?";
   const selection = `SELECT booking.event_type_id AS eventId, occurrence.start_at AS startAt,
       occurrence.end_at AS endAt FROM booking_occurrences occurrence
     JOIN bookings booking ON booking.id = occurrence.booking_id
     WHERE occurrence.is_current = 1 AND occurrence.blocks_time = 1 AND booking.state IN ('confirmed', 'rescheduled')
-      AND booking.id IS NOT ? AND booking.calendar_free_host_id IS ${eventHostSql("?")}`;
+      AND booking.id IS NOT ? AND booking.calendar_free_host_id IS ${hostFilter}`;
   const [counts, sameInvitee] = await Promise.all([
     hasCaps ? binding.prepare(`${selection} AND occurrence.start_at >= ? AND occurrence.start_at < ?`)
-      .bind(excludedBookingId ?? null, eventId, from, until).all<Occurrence>() : undefined,
+      .bind(excludedBookingId ?? null, hostId === undefined ? eventId : hostId, from, until).all<Occurrence>() : undefined,
     email && gapMs > 0 ? binding.prepare(`${selection}
         AND lower(trim(booking.invitee_email)) = ?
         AND unixepoch(occurrence.start_at, 'subsec') * 1000 < ?
         AND unixepoch(occurrence.end_at, 'subsec') * 1000 > ?`)
-      .bind(excludedBookingId ?? null, eventId, email, Date.parse(until) + gapMs, Date.parse(from) - gapMs)
+      .bind(excludedBookingId ?? null, hostId === undefined ? eventId : hostId, email, Date.parse(until) + gapMs, Date.parse(from) - gapMs)
       .all<Occurrence>() : undefined,
   ]);
   const occurrences = (counts?.results ?? []).map((row) => ({

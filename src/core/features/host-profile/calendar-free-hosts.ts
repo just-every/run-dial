@@ -1,5 +1,5 @@
 import { createId, nowIso } from "../../shared/ids";
-import { materializeSchedule } from "../availability/named-schedules";
+import { materializeSchedule } from "../availability";
 import type { AvailabilityWindowInput } from "../event-types";
 
 export type CalendarFreeHostInput = {

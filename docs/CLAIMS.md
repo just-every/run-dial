@@ -2,7 +2,7 @@
 
 # Implemented contract claims
 
-The contract census is 90 done / 37 partial / 62 missing (189 clauses).
+The contract census is 90 done / 38 partial / 61 missing (189 clauses).
 
 Read each claim with its full requirement and acceptance in [CONTRACT.md](../CONTRACT.md). A partial or missing claim keeps its remaining work explicit.
 
@@ -246,11 +246,11 @@ Evidence: `tests/booking-wire/confirmation-locale-journey.mjs` — confirmationL
 
 Gap: Main's missing judgment is retained pending clause review; the added native proof does not qualify the whole language requirement. Native Spanish built-in invitee confirmation only for an ordinary single-host free unapproved fixed-location event without guests or a connected calendar. Remaining: held language controls and browser qualification; translated booking pages, routing forms, polls, embeds and manage pages; browser negotiation and German-browser acceptance; page language and 12-hour or 24-hour switching; French, German, Brazilian Portuguese, Italian and Dutch; the complete seven-language invitee-string catalog; other invitee mail families and SMS; paid, approval, guest, group and multi-host combinations. Managed team and locale edited templates and fallback remain with NOTIFY-009; Base Managed Mail Reply-To remains unchanged. No whole-clause completion or release is claimed.
 
-TEAM-003 is missing: Round-robin events.
+TEAM-003 is partial: Round-robin events.
 
-Evidence: None.
+Evidence: `tests/booking-wire.test.mjs` and `tests/booking-wire/round-robin-journey.mjs`
 
-Gap: No implementing code yet.
+Gap: Owners publish calendar-free pools with host priorities and weighted distribution. Sessionless availability checks each host for the selected duration. Distinct concurrent claims commit at most one overlapping booking per host. The receipt uses the assigned host's zone, and rescheduling keeps that host. Remaining acceptance includes provider-backed host calendars, assigned-host mail and calendar delivery, the 300-booking share simulation, 50 simultaneous claims, and capacity-fixture timings.
 
 TEAM-004 is missing: Fairness reporting and rebalancing.
 

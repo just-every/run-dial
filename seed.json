@@ -368,7 +368,7 @@
   "nonGoals": [
     "Multiple workspaces or independent host sign-ins",
     "Roles and permissions",
-    "Team round-robin or collective scheduling",
+    "Collective scheduling or calendar-connected round-robin",
     "Group events, classes, waitlists, or resource capacity",
     "Additional invitee guests on a booking",
     "Optional tentative calendar display, direct mail decisions and native mobile approval (PAY-007 single and combined price/deposit-plus-fee requests use manual authorization and SetupIntent consent as applicable)",

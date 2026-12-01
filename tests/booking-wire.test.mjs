@@ -41,7 +41,7 @@ async function wireJourney(t, feature) {
     child.stdout.on("data", chunk => { log += chunk; }); child.stderr.on("data", chunk => { log += chunk; });
     child.on("error", reject); child.on("exit", code => code === 0 ? done(log) : reject(new Error(log)));
   });
-  const native = ["webhooks", "confirmation-locale", "google-duplicate-recovery"].includes(feature);
+  const native = ["webhooks", "confirmation-locale", "google-duplicate-recovery", "calendar-free-hosts", "round-robin"].includes(feature);
   if (!native) await run(["pnpm", "exec", "wrangler", "d1", "migrations", "apply", "dial-booking-wire-test", "--local", "--persist-to", state, "--config", config]);
   const microsoft = ["microsoft", "calendar-correspondence-microsoft"].includes(feature) ? ["--var", "CALENDAR_PROVIDER:microsoft", "--var", "MICROSOFT_OAUTH_CLIENT_ID:synthetic-dial-801-client", "--var", "MICROSOFT_OAUTH_CLIENT_SECRET:synthetic-dial-802-secret"] : [];
   if (native) {
@@ -97,3 +97,5 @@ test("Spanish built-in confirmation preserves saved language, local times, autho
 test("Google owned outage duplicates recover only for a current authorized booking and verified provider pair", t => wireJourney(t, "google-duplicate-recovery"));
 
 contract("TEAM-001", "independent calendar-free hosts publish in their own zone and only block their own offers", t => wireJourney(t, "calendar-free-hosts"));
+
+contract("TEAM-003", "round-robin public booking assigns a free host for the selected duration without double-booking", t => wireJourney(t, "round-robin"));

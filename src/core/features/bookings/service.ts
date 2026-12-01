@@ -1,3 +1,4 @@
+import { confirmRoundRobin } from "./round-robin-confirmation";
 import { sameSchedulingHost } from "../../shared/scheduling-host";
 import { spanishConfirmation, type EventConfirmationLanguages } from "../locales";
 import { clickIdsSchema, type ClickIds } from "../analytics";
@@ -180,7 +181,7 @@ export class BookingsService {
       const booking = await this.repository.getByConsumedNonce(nonce);
       if (!booking) { const approval=await this.repository.approvals.forNonce(nonce.id); if(approval)return {kind:"approval_required",approval:{url:new URL(`/manage/${await this.approvals.token(input.nonce)}`,this.runtime.APP_URL).toString(),expiresAt:approval.expiresAt}}; }
       if (!booking) return (this.payments ? await paidReplay(this.payments, this.runtime, nonce.id, input.nonce, input.handle, input.slug) : undefined) ?? { kind: "invalid_nonce" };
-      return { kind: "replayed", booking: await this.toInitialConfirmation(booking, profile, await this.replayManageToken(nonce.id, input.nonce)) };
+      return { kind: "replayed", booking: await this.toInitialConfirmation(booking, await this.profiles.getForHost(booking) ?? profile, await this.replayManageToken(nonce.id, input.nonce)) };
     }
     if (nonce.purpose !== "confirm" || nonce.selectionStartAt !== input.startAt || nonce.inviteeTimezone !== input.inviteeTimezone) return { kind: "invalid_nonce" };
     if (offer && offer.kind !== "active") return {kind:"expired_nonce"};
@@ -198,6 +199,21 @@ export class BookingsService {
     if (!guests || (event.groupCapacity != null && guests.length > 0)) return { kind: "invalid_answers" };
     invitee.guests = guests;
     if (await this.repository.isBlocked(invitee.email)) return await this.confirmationReplay(nonceHash, payloadHash, profile, input.nonce) ?? { kind: "blocked" };
+    if (event.roundRobin) {
+      if (input.redemption) return { kind: "entitlement_refused", reason: "credit_payment_terms_unsupported", balance: 0 };
+      const manageToken = await this.managedTokenFromNonce(input.nonce);
+      const selection = { startAt: nonce.selectionStartAt, endAt: nonce.selectionEndAt, inviteeTimezone: input.inviteeTimezone };
+      const result = await confirmRoundRobin(this.repository, this.availability, {
+        event: { ...event, durationMinutes: selectedDuration }, invitee, selection, nonceId: nonce.id, nonceHash, payloadHash,
+        manageTokenId: createId(), manageTokenHash: await hashToken(manageToken, this.runtime.SESSION_SECRET),
+        manageTokenExpiresAt: new Date(Date.parse(selection.startAt) + manageTokenLifetimeMs).toISOString(),
+        attribution, clickIds, embedded: input.embedded ?? false,
+      }, (assigned, bookingId) => this.confirmationEmails({
+        profile: assigned, event, invitee, ...selection, manageToken, bookingId, calendarRequired: false,
+      }), async (booking, assigned) => ({ kind: "created", booking: await this.toInitialConfirmation(booking, assigned, manageToken) }));
+      return result.kind === "slot_taken" || result.kind === "blocked"
+        ? await this.confirmationReplay(nonceHash, payloadHash, profile, input.nonce) ?? result : result;
+    }
     const selection = await this.availability.verifyResolvedPublicSelection(profile, { ...event, ...(offer?.event.bookingLink ? {bookingLink:offer.event.bookingLink} : {}) }, input.startAt, new Date(), undefined, selectedDuration);
     if (selection.kind !== "valid") {
       const replay = await this.confirmationReplay(nonceHash, payloadHash, profile, input.nonce);
@@ -355,9 +371,12 @@ export class BookingsService {
     const result = await this.repository.findManageToken(await hashToken(input.token, this.runtime.SESSION_SECRET), nowIso());
     if (!result) return { kind: "not_found" as const };
     if (result.status !== "active") return { kind: "expired" as const };
-    const profile = await this.profiles.getPublicProfile(input.handle);
-    if (!profile || !sameSchedulingHost(profile, result.booking) || result.booking.eventSlug !== input.slug) return { kind: "not_found" as const };
-    return { kind: "found" as const, booking: await this.toConfirmation(result.booking, profile, input.token) };
+    const { booking } = result;
+    const routeProfile = await this.profiles.getPublicProfile(input.handle);
+    const routeHost = { calendarFreeHostId: booking.roundRobinPublicHostId ?? booking.calendarFreeHostId };
+    if (!routeProfile || !sameSchedulingHost(routeProfile, routeHost) || booking.eventSlug !== input.slug) return { kind: "not_found" as const };
+    const profile = booking.roundRobinPublicHostId ? await this.profiles.getForHost(booking) : routeProfile;
+    return profile ? { kind: "found" as const, booking: await this.toConfirmation(booking, profile, input.token) } : { kind: "not_found" as const };
   }
 
   recoverOperatorCreation(input: OperatorCreationPayload) {
@@ -388,8 +407,12 @@ export class BookingsService {
   /** The operator record adds PAY-003's terms, consent and money movements to the booking. */
   async getForOperator(id: string) {
     const booking = await this.repository.getById(id);
-    const money = booking && this.payments ? await this.payments.money.bookingMoney(id, booking.payment) : undefined;
-    return booking && money ? { ...booking, money } : booking;
+    if (!booking) return undefined;
+    const [money, host] = await Promise.all([
+      this.payments?.money.bookingMoney(id, booking.payment),
+      booking.roundRobinPublicHostId ? this.profiles.getForHost(booking) : undefined,
+    ]);
+    return { ...booking, ...(money ? { money } : {}), ...(host ? { assignedHostName: host.name } : {}) };
   }
 
   async requestReschedule(id: string, operatorId: string, input: RescheduleRequestInput) {
@@ -672,7 +695,7 @@ export class BookingsService {
     const consumed = await this.repository.getNonce(nonceHash);
     if (!consumed?.consumedAt || consumed.payloadHash !== payloadHash) return undefined;
     const stored = await this.repository.getByConsumedNonce(consumed);
-    return stored ? { kind: "replayed" as const, booking: await this.toInitialConfirmation(stored, profile, await this.replayManageToken(consumed.id, nonce)) } : undefined;
+    return stored ? { kind: "replayed" as const, booking: await this.toInitialConfirmation(stored, await this.profiles.getForHost(stored) ?? profile, await this.replayManageToken(consumed.id, nonce)) } : undefined;
   }
 
   private async toInitialConfirmation(booking: BookingRecord, profile: ProfileRecord, token: string): Promise<BookingConfirmation> {

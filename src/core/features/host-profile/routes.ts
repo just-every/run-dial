@@ -5,7 +5,7 @@ import { apiError } from "../../shared/http";
 import { ianaTimeZoneSchema } from "../../shared/scheduling";
 import { validate } from "../../shared/validation";
 import { CalendarFreeHosts } from "./calendar-free-hosts";
-import { recurringAvailabilitySchema } from "../event-types/event-input";
+import { recurringAvailabilitySchema } from "../event-types";
 import { toPublicProfile } from "./public";
 
 const handleSchema = z.object({ handle: z.string().regex(/^[a-z0-9-]+$/).max(80) });
@@ -46,13 +46,13 @@ export const hostProfileRoutes = new Hono<AppEnvironment>()
         throw error;
       }
     })
-    .get("/api/app/calendar-free-hosts", async context => context.json(await new CalendarFreeHosts(context.env.DB).list()))
+    .get("/api/app/calendar-free-hosts", async context => context.json(await new CalendarFreeHosts(context.get("apiDatabase")).list()))
     .post("/api/app/calendar-free-hosts", validate("json", calendarFreeHostSchema), async context => {
-      const result = await new CalendarFreeHosts(context.env.DB).save(context.req.valid("json"));
+      const result = await new CalendarFreeHosts(context.get("apiDatabase")).save(context.req.valid("json"));
       return result.kind === "saved" ? context.json(result.host, 201) : apiError(context, 409, "host_handle_taken", "This booking handle is already in use.");
     })
     .put("/api/app/calendar-free-hosts/:id", validate("param", hostIdSchema), validate("json", calendarFreeHostSchema), async context => {
-      const result = await new CalendarFreeHosts(context.env.DB).save(context.req.valid("json"), context.req.valid("param").id);
+      const result = await new CalendarFreeHosts(context.get("apiDatabase")).save(context.req.valid("json"), context.req.valid("param").id);
       if (result.kind === "saved") return context.json(result.host);
       return result.kind === "not_found" ? apiError(context, 404, "host_not_found", "This host does not exist.") : apiError(context, 409, "host_handle_taken", "This booking handle is already in use.");
     });

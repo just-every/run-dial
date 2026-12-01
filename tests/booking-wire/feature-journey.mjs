@@ -1,3 +1,4 @@
+import { roundRobinJourney } from "./round-robin-journey.mjs";
 import { calendarFreeHostsJourney } from "./calendar-free-hosts-journey.mjs";
 import { confirmationLocaleJourney } from "./confirmation-locale-journey.mjs";
 import { pollReminderJourney } from "./poll-reminder-journey.mjs";
@@ -15,7 +16,7 @@ import { rescheduleRequestContextJourney } from "./reschedule-request-context-jo
 
 // Each feature gets a fresh production Worker and an independent registration; only providers are synthetic.
 const origin = process.env.DIAL_REVIEW_ORIGIN, feature = process.argv[2], checks = [];
-const journeys = { "calendar-free-hosts": calendarFreeHostsJourney, "confirmation-locale": confirmationLocaleJourney, "poll-reminders": pollReminderJourney, analytics: analyticsJourney, webhooks: webhookJourney, guests: guestJourney, approval: approvalJourney, "approval-meet": approvalMeetJourney, "approval-access": approvalAccessJourney, "reschedule-request-context": rescheduleRequestContextJourney };
+const journeys = { "round-robin": roundRobinJourney, "calendar-free-hosts": calendarFreeHostsJourney, "confirmation-locale": confirmationLocaleJourney, "poll-reminders": pollReminderJourney, analytics: analyticsJourney, webhooks: webhookJourney, guests: guestJourney, approval: approvalJourney, "approval-meet": approvalMeetJourney, "approval-access": approvalAccessJourney, "reschedule-request-context": rescheduleRequestContextJourney };
 assert.ok(Object.hasOwn(journeys, feature));
 let cookie;
 const phase=process.env.DIAL_POLL_PHASE;

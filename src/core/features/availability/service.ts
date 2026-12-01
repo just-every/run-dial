@@ -1,4 +1,6 @@
 import { sameSchedulingHost, type SchedulingHost } from "../../shared/scheduling-host";
+import { forRoundRobinHost, type RoundRobinRepository } from "../teams";
+import { eligiblePoolHosts, poolWeek } from "./round-robin";
 import type { BookingLinksService } from "../booking-links";
 import type { LinkEvent } from "../booking-links";
 import { resolveEventDuration } from "../../shared/event-duration";
@@ -31,6 +33,7 @@ export class AvailabilityService {
     private readonly eventTypes: EventTypesService,
     private readonly calendar: CalendarBusyReader,
     private readonly links?: BookingLinksService,
+    private readonly roundRobin?: RoundRobinRepository,
   ) {}
 
   async listPublicWeek(handle: string, slug: string, week: string | undefined, inviteeTimeZone?: string, now = new Date(), durationMinutes?: number, link?: string): Promise<AvailabilityResult | { kind: "invalid_duration" | "link_used" | "link_expired" } | undefined> {
@@ -42,7 +45,13 @@ export class AvailabilityService {
     if (selectedDuration === undefined) return { kind: "invalid_duration" };
     const today = hostDateAt(now, profile.timezone);
     const firstDate = week ?? event.bookingLink?.offeredStarts?.map(start=>hostDateForInstant(start,profile.timezone)).sort().find(date=>date>=today) ?? event.bookingLink?.dates?.map(date=>date.hostDate).sort().find(date=>date>=today) ?? today;
-    return this.listEventWeek({ ...event, durationMinutes: selectedDuration }, profile.timezone, firstDate, inviteeTimeZone, now);
+    const effective = { ...event, durationMinutes: selectedDuration };
+    if (event.roundRobin) {
+      const pool = await this.roundRobin?.snapshot(event, now);
+      return poolWeek(effective, pool?.hosts ?? [], profile.timezone, firstDate, (hostEvent, zone, date, days) =>
+        this.listEventWeek(hostEvent, zone, date, undefined, now, "cached", undefined, { overrideNoticeAndHorizon: false, includeRecommendations: false }, days));
+    }
+    return this.listEventWeek(effective, profile.timezone, firstDate, inviteeTimeZone, now);
   }
 
   async verifyPublicSelection(handle: string, slug: string, startAt: string, now = new Date(), excludedBookingId?: string, durationMinutes?: number, retainedDurationMinutes?: number, link?: string) {
@@ -50,6 +59,12 @@ export class AvailabilityService {
     const event = profile && await this.resolvePublicEvent(slug, profile, link);
     if (!profile || !event) return { kind: "not_found" as const };
     if ("kind" in event) return { kind: "not_found" as const };
+    if (event.roundRobin) {
+      const duration = resolveEventDuration(event, durationMinutes);
+      if (duration === undefined) return { kind: "invalid_duration" as const };
+      const selection = await this.verifyPoolSelection({ ...event, durationMinutes: duration }, startAt, now);
+      return selection ?? { kind: "slot_invalid" as const };
+    }
     return this.verifyResolvedPublicSelection(profile, event, startAt, now, excludedBookingId, durationMinutes, retainedDurationMinutes);
   }
 
@@ -71,6 +86,28 @@ export class AvailabilityService {
     return slot ? { kind: "valid" as const, profile, event: effectiveEvent, slot, calendarRequired: selected.calendarRequired } : { kind: "slot_invalid" as const };
   }
 
+  async verifyPoolSelection(event: LinkEvent, startAt: string, now: Date, inviteeEmail?: string) {
+    const publicHostId = event.calendarFreeHostId;
+    const pool = publicHostId && await this.roundRobin?.snapshot(event, now);
+    if (!pool || !publicHostId) return undefined;
+    const ranked = eligiblePoolHosts(event, pool.hosts);
+    const verified = await Promise.all(ranked.map(async host => {
+      const hostEvent = forRoundRobinHost(event, host);
+      const date = hostDateForInstant(startAt, host.timezone);
+      const result = await this.listEventWeek(hostEvent, host.timezone, date, undefined, now, "fresh", undefined,
+        { overrideNoticeAndHorizon: false, includeRecommendations: false, inviteeEmail }, 1);
+      const slot = result.slots.find(candidate => candidate.startAt === startAt);
+      return slot ? { host, hostEvent, slot } : undefined;
+    }));
+    for (const match of verified) {
+      if (!match) continue;
+      const profile = await this.profiles.getForHost(match.hostEvent);
+      if (profile?.timezone !== match.host.timezone) continue;
+      return { kind: "valid" as const, profile, event: match.hostEvent, slot: match.slot, calendarRequired: false,
+        assignment: { publicHostId, sequence: pool.sequence, windowsJson: match.host.windowsJson } };
+    }
+  }
+
   /** The booking service resolves both IDs from a validated manage capability. */
   async listRescheduleWeek(eventTypeId: string, excludedBookingId: string, week?: string, inviteeTimeZone?: string, now = new Date(), durationMinutes?: number, retainedDurationMinutes?: number): Promise<AvailabilityResult | { kind: "invalid_duration" } | undefined> {
     const event = await this.resolveManagedEvent(eventTypeId, excludedBookingId);
@@ -82,8 +119,15 @@ export class AvailabilityService {
   }
 
   private async resolveManagedEvent(eventTypeId:string,bookingId:string) {
-    return await this.links?.resolveForBooking(bookingId) ?? this.eventTypes.getEventType(eventTypeId);
+    const event = await this.links?.resolveForBooking(bookingId) ?? await this.eventTypes.getEventType(eventTypeId);
+    return event?.roundRobin ? this.withAssignedHost(event, bookingId) : event;
   }
+
+  private async withAssignedHost(event: LinkEvent, bookingId: string) {
+    const host = await this.roundRobin?.assignedHost(bookingId, event.id);
+    return host ? forRoundRobinHost(event, host) : undefined;
+  }
+
   async verifyManagedSelection(eventTypeId:string,bookingId:string,startAt:string,now = new Date(),durationMinutes?:number,retainedDurationMinutes?:number) {
     const event = await this.resolveManagedEvent(eventTypeId, bookingId);
     const profile = event && await this.profiles.getForHost(event);
@@ -99,7 +143,9 @@ export class AvailabilityService {
    */
   async verifyOperatorSelection(eventTypeId: string, startAt: string, options: { overrideNoticeAndHorizon: boolean; overridePublishedAvailability?: boolean }, now = new Date(), excludedBookingId?: string, durationMinutes?: number, retainedDurationMinutes?: number, excludedLinkId?: string) {
     if (!hasSupportedInstantPrecision(startAt)) return { kind: "slot_invalid" as const, exclusions: ["start_increment" as const] };
-    const event = await this.eventTypes.getEventType(eventTypeId);
+    const saved = await this.eventTypes.getEventType(eventTypeId);
+    if (saved?.roundRobin && !excludedBookingId) return { kind: "not_found" as const };
+    const event = saved?.roundRobin && excludedBookingId ? await this.withAssignedHost(saved, excludedBookingId) : saved;
     const profile = event && await this.profiles.getForHost(event);
     if (!profile || !event) return { kind: "not_found" as const };
     const selectedDuration = resolveEventDuration(event, durationMinutes ?? retainedDurationMinutes, retainedDurationMinutes);
