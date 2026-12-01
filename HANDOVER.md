@@ -5,7 +5,7 @@
 - Bookings → Reports counts public routing outcomes by submission date, form, matched rule and source. Explicit source takes precedence over UTM source. Qualified submissions without tracking are excluded because their conversion history is unknown. The booked count survives cancellation and is recorded in the same write as confirmation.
 - Migration 0105 preserves existing rows. Archive export retains the reporting facts and excludes the capability hashes. Booking erasure clears the booking association and submitted source text from the conversion record.
 - ROUTE-005 remains partial pending follow-up mail, disclosure and opt-out. REPORT-001 still needs routing drill-through. Verification uses local Workerd and synthetic providers.
-- The ROUTE-005 browser journey and the ROUTE-004 handoff regressions passed locally. Booking authorization, scheduling and CSV reporting, migration replay, and a current-schema archive round-trip also passed. The retained prior-release archive CLI restore exceeded its fixture timeout.
+- The ROUTE-005 browser journey and the ROUTE-004 handoff regressions passed locally. Booking authorization, scheduling and CSV reporting, populated migration replay, and the current-schema archive census also passed. The retained prior-release archive CLI restore exceeded its fixture timeout. Full seed verification reached the test phase within the ten-minute budget.
 
 ## Release 0.5.0 (20 Oct 2026)
 
