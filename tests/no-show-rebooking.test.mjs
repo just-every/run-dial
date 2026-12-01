@@ -98,13 +98,13 @@ contract(['FLOW-004', 'BOOK-011'], 'an opted-in no-show sends one rebooking emai
   await set(disabled.id, true);
 
   const ownerCookie = cookie;
-  await json('/api/app/operators', { email: 'second-dial-owner@example.test' }, 201);
+  const { operator: secondOwner } = await json('/api/app/operators', { email: 'second-dial-owner@example.test' }, 201);
   const { developmentLink } = await localMagicLink(origin);
   const secondSession = await confirmAuthLink(developmentLink);
   assert.equal(secondSession.status, 303);
   const secondCookie = secondSession.headers.get('set-cookie').split(';')[0];
-  assert.notEqual(secondCookie, ownerCookie);
   cookie = secondCookie;
+  assert.equal((await json('/api/app/session')).operator.id, secondOwner.id);
   assert.deepEqual(await set(source.id, true), { enabled: true });
   cookie = ownerCookie;
 

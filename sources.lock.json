@@ -10639,7 +10639,7 @@
       "executable": false
     },
     "tests/no-show-rebooking.test.mjs": {
-      "sha256": "3f6363b10bd2d13d2b0b33e5f30cb880b2ce1897c07eae8b6b32cef18449e29d",
+      "sha256": "d022c8999b418ff7efc6aedfca876eabe01e2a77f8473c4338eb250af844da48",
       "executable": false
     },
     "tests/occurrence-mail-duration.test.mjs": {
