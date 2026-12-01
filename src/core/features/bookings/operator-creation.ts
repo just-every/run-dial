@@ -21,7 +21,7 @@ export type OperatorBookingCreateResult =
   | { kind: "slot_invalid"; exclusions: SlotExclusion[] };
 type CreationDependencies = {
   repository: BookingsRepository; availability: AvailabilityService; runtime: RuntimeEnvironment;
-  confirmationEmails(input: { profile: ProfileRecord; event: EventTypeRecord; invitee: ValidatedInvitee; startAt: string; endAt: string; inviteeTimezone: string; browserTimezone?: string | null; manageToken: string; bookingId: string; calendarRequired?: boolean }): Promise<BookingEmail[]>;
+  confirmationEmails(input: { profile: ProfileRecord; event: EventTypeRecord; invitee: ValidatedInvitee; startAt: string; endAt: string; inviteeTimezone: string; browserTimezone?: string | null; manageToken: string; bookingId: string; occurrenceId: string; calendarRequired?: boolean }): Promise<BookingEmail[]>;
 };
 const manageTokenLifetimeMs = 90 * 24 * 60 * 60 * 1000;
 
@@ -63,7 +63,7 @@ export async function createOperatorBooking(dependencies: CreationDependencies, 
   const manageTokenId = createId();
   const manageToken = createOpaqueToken();
   const now = nowIso();
-  const emails = await dependencies.confirmationEmails({ profile: selection.profile, event, invitee, startAt: selection.slot.startAt, endAt: selection.slot.endAt, inviteeTimezone: input.inviteeTimezone, browserTimezone, manageToken, bookingId, calendarRequired: selection.calendarRequired });
+  const emails = await dependencies.confirmationEmails({ profile: selection.profile, event, invitee, startAt: selection.slot.startAt, endAt: selection.slot.endAt, inviteeTimezone: input.inviteeTimezone, browserTimezone, manageToken, bookingId, occurrenceId, calendarRequired: selection.calendarRequired });
   // A participant who is also an operator gets just the participant confirmation.
   const participantEmails = new Set(poll?.participants.map(person => person.email));
   const claim = await dependencies.repository.claimForOperator({

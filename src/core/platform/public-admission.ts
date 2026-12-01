@@ -1,3 +1,4 @@
+import { getPath } from "hono/utils/url";
 import manifest from "../../../seed.json";
 import { createId } from "../shared/ids";
 import type { RuntimeEnvironment } from "../shared/runtime-env";
@@ -27,8 +28,8 @@ export class PublicAdmissionGate {
   async admit(request: Request, provider?: CallbackProvider, now = Date.now()): Promise<Admission> {
     const client = clientIdentity(request, this.runtime);
     const clientKey = await hashToken(`public-client:${client}`, this.runtime.SESSION_SECRET);
-    const path = new URL(request.url).pathname;
-    const mutation = request.method === "POST" && (/^\/api\/public\/polls\/[^/]+\/votes$/.test(path) || /^\/api\/public\/book\/[^/]+\/[^/]+\/(confirm|recurring-confirm|waitlist(?:-selection)?|remember\/(request|redeem))$/.test(path) || /^\/api\/public\/manage\/[^/]+\/(cancel|reschedule|series\/cancel)$/.test(path));
+    const path = getPath(request);
+    const mutation = request.method === "POST" && (/^\/api\/public\/polls\/[^/]+\/votes$/.test(path) || /^\/api\/public\/book\/[^/]+\/[^/]+\/(confirm|recurring-confirm|waitlist(?:-selection)?|remember\/(request|redeem))$/.test(path) || /^\/api\/public\/manage\/[^/]+\/(cancel|reschedule|series\/cancel)$/.test(path) || /^\/api\/public\/manage\/calendar\/(cancel|reschedule)\/[^/]+$/.test(path));
     const invitation = request.method === "POST" && /^\/api\/public\/manage\/invite\/[^/]+\/email$/.test(path);
     const alternative = request.method === "POST" && /^\/api\/public\/events\/[^/]+\/[^/]+\/request$/.test(path);
     const minute = 60_000;

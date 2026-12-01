@@ -3,18 +3,13 @@ import { ToolRefusal } from "../../modules/agent-door/errors.ts";
 import type { ToolDefinition } from "../../modules/agent-door/types.ts";
 import type { AppServices } from "../core/app/services";
 import { eventBookingPolicySchema } from "../core/shared/booking-policy";
-import { correspondenceConfigSchema,requestRoutingSchema } from "../core/shared/correspondence";
+import { correspondenceConfigSchema, correspondenceEnvelope } from "../core/shared/correspondence";
 import { nowIso } from "../core/shared/ids";
 import { eventIdInput,eventWrite } from "./event-tool-support";
 import { nativeTool,objectOutput,required,standard } from "./native-tool";
 
 // Native templates need current question metadata. The repository parses that after this route-shaped envelope.
-const correspondenceInput = z.object({
-  inviteeConfirmationEnabled: z.boolean().default(true),
-  invitationManageLinkEnabled: z.boolean().default(true),
-  requestRouting: requestRoutingSchema.optional(),
-  templates: correspondenceConfigSchema().shape.templates,
-}).strict();
+const correspondenceInput = correspondenceEnvelope(correspondenceConfigSchema().shape.templates);
 
 export function eventConfigurationTools(services: AppServices): ToolDefinition[] {
   const read = { scope: "dial:read", readOnly: true, input: eventIdInput, outputSchema: objectOutput, classes: ["standard"] as ["standard"], classify: () => standard() };

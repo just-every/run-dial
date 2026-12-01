@@ -385,7 +385,7 @@ export class BookingsRepository {
   }
 
   /** `money` holds PAY-003's pending refund or fee movements, each conditioned on this cancellation winning. */
-  async cancel(booking: BookingRecord, actor: { type: "invitee" | "operator" | "calendar_provider" | "system"; id?: string }, reason: string | undefined, now: string, emails: BookingEmail[], money: D1PreparedStatement[] = []) {
+  async cancel(booking: BookingRecord, actor: { type: "invitee" | "operator" | "calendar_provider" | "system"; id?: string }, reason: string | undefined, now: string, emails: BookingEmail[], money: D1PreparedStatement[] = [], expectedOccurrenceId?: string) {
     if (booking.state === "cancelled") return booking;
     await this.binding.batch(this.cancellationStatements(booking, actor, reason, now, emails, money));
     return this.getById(booking.id);
@@ -400,11 +400,10 @@ export class BookingsRepository {
 
   private cancellationStatements(booking: BookingRecord, actor: { type: "invitee" | "operator" | "calendar_provider" | "system"; id?: string }, reason: string | undefined, now: string, emails: BookingEmail[], money: D1PreparedStatement[], admission: { sql: string; params: (string | number)[] } = { sql: "1", params: [] }) {
     const policy = actor.type === "invitee" ? inviteeChangePolicyPredicate({ bookingId: booking.id, action: "cancel", now }) : { sql: "1", params: [] };
-    // This transaction deliberately selects `current_occurrence_id` after it wins the
-    // cancellation update. A concurrent reschedule therefore cancels its replacement,
-    // instead of closing the stale occurrence supplied by the caller.
+    // Ordinary cancellation applies to the occurrence current at commit time.
+    // A calendar action supplies its signed occurrence and can only cancel that one.
     return [
-      this.binding.prepare(`UPDATE bookings SET state = 'cancelled', calendar_state = CASE WHEN calendar_required=0 THEN calendar_state WHEN imported=1 AND calendar_provider_event_id IS NULL THEN 'succeeded' ELSE 'pending' END, cancelled_at = ?, cancelled_reason = ?, updated_at = ? WHERE id = ? AND state IN ('confirmed', 'rescheduled') AND ${policy.sql} AND ${admission.sql}`).bind(now, reason ?? null, now, booking.id, ...policy.params, ...admission.params),
+      this.binding.prepare(`UPDATE bookings SET state = 'cancelled', calendar_state = CASE WHEN calendar_required=0 THEN calendar_state WHEN imported=1 AND calendar_provider_event_id IS NULL THEN 'succeeded' ELSE 'pending' END, cancelled_at = ?, cancelled_reason = ?, updated_at = ? WHERE id = ? AND state IN ('confirmed', 'rescheduled') AND (? IS NULL OR current_occurrence_id = ?) AND ${policy.sql} AND ${admission.sql}`).bind(now, reason ?? null, now, booking.id, expectedOccurrenceId ?? null, expectedOccurrenceId ?? null, ...policy.params, ...admission.params),
       this.binding.prepare(`UPDATE booking_occurrences
         SET state = 'cancelled', closed_at = ?
         WHERE booking_id = ? AND is_current = 1
@@ -440,6 +439,7 @@ export class BookingsRepository {
 
   async reschedule(input: {
     booking: BookingRecord;
+    manageCapability?: { id: string; hash: string };
     nonceId: string;
     nonceHash: string;
     payloadHash: string;
@@ -479,6 +479,7 @@ export class BookingsRepository {
       this.binding.prepare("UPDATE booking_presentation SET browser_timezone=?,updated_at=? WHERE booking_id=? AND EXISTS (SELECT 1 FROM booking_occurrences WHERE id=? AND is_current=1)").bind(input.selection.inviteeTimezone, input.now, input.booking.id, occurrenceId),
       this.binding.prepare("INSERT INTO booking_history (id, booking_id, occurrence_id, action, actor_type, actor_id, previous_start_at, new_start_at, reason, created_at) SELECT ?, ?, ?, 'rescheduled', 'invitee', NULL, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM booking_occurrences WHERE id = ? AND is_current = 1)").bind(createId(), input.booking.id, occurrenceId, input.booking.occurrence.startAt, input.selection.startAt, input.reason ?? null, input.now, occurrenceId),
       this.binding.prepare("UPDATE booking_manage_tokens SET expires_at = ?, updated_at = ? WHERE booking_id = ? AND rotated_at IS NULL AND invalidated_at IS NULL AND EXISTS (SELECT 1 FROM booking_occurrences WHERE id = ? AND is_current = 1)").bind(new Date(Date.parse(input.selection.startAt) + 90 * 86400000).toISOString(), input.now, input.booking.id, occurrenceId),
+      ...this.replacementManageStatements(input.manageCapability, input.booking.id, occurrenceId, input.selection.startAt, input.now),
       ...outboxStatements(this.binding, input.booking.id, occurrenceId, input.calendarPayload ? { ...input.calendarPayload, occurrenceId } : undefined, input.emails, input.now),
       this.binding.prepare("UPDATE booking_nonces SET consumed_at = ?, payload_hash = ?, result_booking_id = ? WHERE id = ? AND nonce_hash = ? AND consumed_at IS NULL AND EXISTS (SELECT 1 FROM booking_occurrences WHERE id = ? AND is_current = 1)").bind(input.now, input.payloadHash, input.booking.id, input.nonceId, input.nonceHash, occurrenceId),
     ];
@@ -529,14 +530,33 @@ export class BookingsRepository {
       this.binding.prepare("UPDATE bookings SET state = 'rescheduled', current_occurrence_id = ?, invitee_timezone = ?, calendar_required = ?, calendar_state = 'pending', updated_at = ? WHERE id = ? AND EXISTS (SELECT 1 FROM booking_occurrences WHERE id = ? AND is_current = 1)").bind(occurrenceId, input.selection.inviteeTimezone, input.calendarPayload ? 1 : 0, input.now, input.booking.id, occurrenceId),
       this.binding.prepare("INSERT INTO booking_history (id, booking_id, occurrence_id, action, actor_type, actor_id, previous_start_at, new_start_at, reason, created_at) SELECT ?, ?, ?, 'rescheduled', 'operator', ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM booking_occurrences WHERE id = ? AND is_current = 1)").bind(createId(), input.booking.id, occurrenceId, input.operatorId, input.booking.occurrence.startAt, input.selection.startAt, input.reason ?? null, input.now, occurrenceId),
       this.binding.prepare("UPDATE booking_manage_tokens SET expires_at = ?, updated_at = ? WHERE booking_id = ? AND rotated_at IS NULL AND invalidated_at IS NULL AND EXISTS (SELECT 1 FROM booking_occurrences WHERE id = ? AND is_current = 1)").bind(new Date(Date.parse(input.selection.startAt) + 90 * 86400000).toISOString(), input.now, input.booking.id, occurrenceId),
-      ...(input.manageCapability ? [
-        this.binding.prepare("UPDATE booking_manage_tokens SET rotated_at = ?, updated_at = ? WHERE booking_id = ? AND rotated_at IS NULL AND invalidated_at IS NULL AND EXISTS (SELECT 1 FROM bookings WHERE id = ? AND current_occurrence_id = ?)").bind(input.now, input.now, input.booking.id, input.booking.id, occurrenceId),
-        this.binding.prepare("INSERT INTO booking_manage_tokens (id, booking_id, token_hash, expires_at, created_at, updated_at) SELECT ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM bookings WHERE id = ? AND current_occurrence_id = ?)").bind(input.manageCapability.id, input.booking.id, input.manageCapability.hash, new Date(Date.parse(input.selection.startAt) + 90 * 86400000).toISOString(), input.now, input.now, input.booking.id, occurrenceId),
-      ] : []),
+      ...this.replacementManageStatements(input.manageCapability, input.booking.id, occurrenceId, input.selection.startAt, input.now),
       ...outboxStatements(this.binding, input.booking.id, occurrenceId, input.calendarPayload ? { ...input.calendarPayload, occurrenceId } : undefined, input.emails, input.now),
     ];
     const results = await this.binding.batch(statements);
     return results[0].meta.changes === 1 ? "rescheduled" : "slot_taken";
+  }
+
+  private replacementManageStatements(capability: { id: string; hash: string } | undefined, bookingId: string, occurrenceId: string, startAt: string, now: string) {
+    if (!capability) return [];
+    return [
+      this.binding.prepare("UPDATE booking_manage_tokens SET rotated_at = ?, updated_at = ? WHERE booking_id = ? AND rotated_at IS NULL AND invalidated_at IS NULL AND EXISTS (SELECT 1 FROM bookings WHERE id = ? AND current_occurrence_id = ?)").bind(now, now, bookingId, bookingId, occurrenceId),
+      this.binding.prepare("INSERT INTO booking_manage_tokens (id, booking_id, token_hash, expires_at, created_at, updated_at) SELECT ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM bookings WHERE id = ? AND current_occurrence_id = ?)").bind(capability.id, bookingId, capability.hash, new Date(Date.parse(startAt) + 90 * 86400000).toISOString(), now, now, bookingId, occurrenceId),
+    ];
+  }
+
+  async eventDirectInvitationLinksEnabled(eventId: string) {
+    const row = await this.binding.prepare("SELECT json_extract(templates_json,'$.invitationDirectLinksEnabled') AS enabled FROM event_correspondence WHERE event_type_id=?")
+      .bind(eventId).first<{ enabled: number | null }>();
+    return row?.enabled === 1;
+  }
+
+  async directInvitationLinksEnabled(bookingId: string, occurrenceId: string) {
+    const row = await this.binding.prepare(`SELECT json_extract(COALESCE(current.templates_json,retained.templates_json),'$.invitationDirectLinksEnabled') AS enabled
+      FROM bookings b LEFT JOIN event_correspondence current ON current.event_type_id=b.event_type_id
+      LEFT JOIN booking_correspondence retained ON retained.booking_id=b.id
+      WHERE b.id=? AND b.current_occurrence_id=?`).bind(bookingId, occurrenceId).first<{ enabled: number | null }>();
+    return row?.enabled === 1;
   }
 
   async storedManageUrl(bookingId: string) {

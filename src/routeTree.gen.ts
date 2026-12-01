@@ -63,6 +63,7 @@ import { Route as BookHandleSlugRequestRouteImport } from './routes/book.$handle
 import { Route as EmbedHandleSlugConfirmedRouteImport } from './routes/embed.$handle.$slug_.confirmed'
 import { Route as EmbedHandleSlugDetailsRouteImport } from './routes/embed.$handle.$slug_.details'
 import { Route as EmbedHandleSlugRequestRouteImport } from './routes/embed.$handle.$slug_.request'
+import { Route as ManageCalendarActionTokenRouteImport } from './routes/manage.calendar.$action.$token'
 import { Route as SetupEventTypesIdAdvancedRouteImport } from './routes/setup.event-types_.$id.advanced'
 import { Route as SetupEventTypesIdHoursRouteImport } from './routes/setup.event-types_.$id.hours'
 import { Route as SetupEventTypesIdAvailabilityRouteImport } from './routes/setup.event-types_.$id_.availability'
@@ -339,6 +340,12 @@ const EmbedHandleSlugRequestRoute = EmbedHandleSlugRequestRouteImport.update({
   path: '/embed/$handle/$slug/request',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ManageCalendarActionTokenRoute =
+  ManageCalendarActionTokenRouteImport.update({
+    id: '/manage/calendar/$action/$token',
+    path: '/manage/calendar/$action/$token',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const SetupEventTypesIdAdvancedRoute =
   SetupEventTypesIdAdvancedRouteImport.update({
     id: '/advanced',
@@ -412,6 +419,7 @@ export interface FileRoutesByFullPath {
   '/embed/$handle/$slug/confirmed': typeof EmbedHandleSlugConfirmedRoute
   '/embed/$handle/$slug/details': typeof EmbedHandleSlugDetailsRoute
   '/embed/$handle/$slug/request': typeof EmbedHandleSlugRequestRoute
+  '/manage/calendar/$action/$token': typeof ManageCalendarActionTokenRoute
   '/setup/event-types/$id/advanced': typeof SetupEventTypesIdAdvancedRoute
   '/setup/event-types/$id/hours': typeof SetupEventTypesIdHoursRoute
   '/setup/event-types/$id/availability': typeof SetupEventTypesIdAvailabilityRoute
@@ -469,6 +477,7 @@ export interface FileRoutesByTo {
   '/embed/$handle/$slug/confirmed': typeof EmbedHandleSlugConfirmedRoute
   '/embed/$handle/$slug/details': typeof EmbedHandleSlugDetailsRoute
   '/embed/$handle/$slug/request': typeof EmbedHandleSlugRequestRoute
+  '/manage/calendar/$action/$token': typeof ManageCalendarActionTokenRoute
   '/setup/event-types/$id/advanced': typeof SetupEventTypesIdAdvancedRoute
   '/setup/event-types/$id/hours': typeof SetupEventTypesIdHoursRoute
   '/setup/event-types/$id/availability': typeof SetupEventTypesIdAvailabilityRoute
@@ -529,6 +538,7 @@ export interface FileRoutesById {
   '/embed/$handle/$slug_/confirmed': typeof EmbedHandleSlugConfirmedRoute
   '/embed/$handle/$slug_/details': typeof EmbedHandleSlugDetailsRoute
   '/embed/$handle/$slug_/request': typeof EmbedHandleSlugRequestRoute
+  '/manage/calendar/$action/$token': typeof ManageCalendarActionTokenRoute
   '/setup/event-types_/$id/advanced': typeof SetupEventTypesIdAdvancedRoute
   '/setup/event-types_/$id/hours': typeof SetupEventTypesIdHoursRoute
   '/setup/event-types_/$id_/availability': typeof SetupEventTypesIdAvailabilityRoute
@@ -590,6 +600,7 @@ export interface FileRouteTypes {
     | '/embed/$handle/$slug/confirmed'
     | '/embed/$handle/$slug/details'
     | '/embed/$handle/$slug/request'
+    | '/manage/calendar/$action/$token'
     | '/setup/event-types/$id/advanced'
     | '/setup/event-types/$id/hours'
     | '/setup/event-types/$id/availability'
@@ -647,6 +658,7 @@ export interface FileRouteTypes {
     | '/embed/$handle/$slug/confirmed'
     | '/embed/$handle/$slug/details'
     | '/embed/$handle/$slug/request'
+    | '/manage/calendar/$action/$token'
     | '/setup/event-types/$id/advanced'
     | '/setup/event-types/$id/hours'
     | '/setup/event-types/$id/availability'
@@ -706,6 +718,7 @@ export interface FileRouteTypes {
     | '/embed/$handle/$slug_/confirmed'
     | '/embed/$handle/$slug_/details'
     | '/embed/$handle/$slug_/request'
+    | '/manage/calendar/$action/$token'
     | '/setup/event-types_/$id/advanced'
     | '/setup/event-types_/$id/hours'
     | '/setup/event-types_/$id_/availability'
@@ -737,6 +750,7 @@ export interface RootRouteChildren {
   EmbedHandleSlugConfirmedRoute: typeof EmbedHandleSlugConfirmedRoute
   EmbedHandleSlugDetailsRoute: typeof EmbedHandleSlugDetailsRoute
   EmbedHandleSlugRequestRoute: typeof EmbedHandleSlugRequestRoute
+  ManageCalendarActionTokenRoute: typeof ManageCalendarActionTokenRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -1119,6 +1133,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EmbedHandleSlugRequestRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/manage/calendar/$action/$token': {
+      id: '/manage/calendar/$action/$token'
+      path: '/manage/calendar/$action/$token'
+      fullPath: '/manage/calendar/$action/$token'
+      preLoaderRoute: typeof ManageCalendarActionTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/setup/event-types_/$id/advanced': {
       id: '/setup/event-types_/$id/advanced'
       path: '/advanced'
@@ -1308,6 +1329,7 @@ const rootRouteChildren: RootRouteChildren = {
   EmbedHandleSlugConfirmedRoute: EmbedHandleSlugConfirmedRoute,
   EmbedHandleSlugDetailsRoute: EmbedHandleSlugDetailsRoute,
   EmbedHandleSlugRequestRoute: EmbedHandleSlugRequestRoute,
+  ManageCalendarActionTokenRoute: ManageCalendarActionTokenRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

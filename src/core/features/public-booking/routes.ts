@@ -14,8 +14,8 @@ import { hostDateSchema, ianaTimeZoneSchema } from "../../shared/scheduling";
 const handleSchema = z.object({ handle: z.string().regex(/^[a-z0-9-]+$/).max(80) });
 const eventSchema = handleSchema.extend({ slug: z.string().regex(/^[a-z0-9-]+$/).max(80) });
 const recoverySchema = z.object({ token: z.string().min(1).max(512) });
-const availabilityQuerySchema = z.object({ link:z.string().max(200).optional(), week: hostDateSchema.optional(), inviteeTimezone: ianaTimeZoneSchema.optional(), durationMinutes: z.coerce.number().int().min(5).max(480).optional() });
-const selectionSchema = z.object({ link:z.string().max(200).optional(), startAt: z.string().datetime({ offset: true }), inviteeTimezone: ianaTimeZoneSchema, durationMinutes: z.number().int().min(5).max(480).optional() });
+export const availabilityQuerySchema = z.object({ link:z.string().max(200).optional(), week: hostDateSchema.optional(), inviteeTimezone: ianaTimeZoneSchema.optional(), durationMinutes: z.coerce.number().int().min(5).max(480).optional() });
+export const selectionSchema = z.object({ link:z.string().max(200).optional(), startAt: z.string().datetime({ offset: true }), inviteeTimezone: ianaTimeZoneSchema, durationMinutes: z.number().int().min(5).max(480).optional() });
 const waitlistOfferSchema = z.string().max(80);
 const waitlistJoinSchema = z.object({ startAt: selectionSchema.shape.startAt, inviteeTimezone: ianaTimeZoneSchema, email: z.string().trim().max(320).email().transform(email => email.toLowerCase()), nonce: z.string().regex(/^[A-Za-z0-9_-]{43}$/) }).strict();
 // Capability recovery must answer 404 for an absent or incomplete query, before
@@ -34,8 +34,8 @@ const confirmationSchema = selectionSchema.extend({ preferences: bookingPreferen
   // PAY-005: the billing address Stripe Tax prices, and the tax the booking step showed for it.
   shownPriceCents:z.number().int().min(0).max(99_999_999).optional(), shownPaymentCents:z.number().int().min(0).max(99_999_999).optional(), billingAddress: billingAddressSchema.optional(), shownTaxCents: z.number().int().min(0).max(99_999_999).optional() });
 const taxQuoteSchema = z.object({ link: z.string().max(200).optional(), nonce: z.string().min(1).max(200), startAt: z.string().max(40), inviteeTimezone: z.string().max(80), billingAddress: billingAddressSchema }).strict();
-const manageRescheduleSchema = selectionSchema.extend({ nonce: z.string().max(200).optional(), reason: z.string().trim().max(500).optional() });
-const cancelSchema = z.object({ reason: z.string().trim().max(500).optional() });
+export const manageRescheduleSchema = selectionSchema.extend({ nonce: z.string().max(200).optional(), reason: z.string().trim().max(500).optional() });
+export const cancelSchema = z.object({ reason: z.string().trim().max(500).optional() });
 
 export const availabilityResponseSchema = z.object({
   state: z.literal("temporarily_unavailable"),
@@ -212,7 +212,7 @@ async function recoverySurface(context: Context<AppEnvironment>, options?: { blo
   return context.get("services").spaSurface.serve(context.req.raw, status, options);
 }
 
-function selectionResult(context: Context<AppEnvironment>, result: Awaited<ReturnType<AppEnvironment["Variables"]["services"]["bookings"]["issuePublicSelection"]>> | Awaited<ReturnType<AppEnvironment["Variables"]["services"]["bookings"]["issueRescheduleSelection"]>>) {
+export function selectionResult(context: Context<AppEnvironment>, result: Awaited<ReturnType<AppEnvironment["Variables"]["services"]["bookings"]["issuePublicSelection"]>> | Awaited<ReturnType<AppEnvironment["Variables"]["services"]["bookings"]["issueRescheduleSelection"]>>) {
   if (result.kind === "invalid_duration") return invalidDuration(context);
   if (result.kind === "policy_blocked") return apiError(context, 409, result.reason ?? "reschedule_window_closed", "This booking can no longer be rescheduled online.");
   if (result.kind === "issued") return context.json(result.nonce, 201);
@@ -248,8 +248,9 @@ function confirmationResult(context: Context<AppEnvironment>, result: Awaited<Re
   return apiError(context, 409, result.kind === "slot_taken" ? "slot_taken" : "slot_unavailable", "That time is no longer available. Choose another time.");
 }
 
-function rescheduleResult(context: Context<AppEnvironment>, result: Awaited<ReturnType<AppEnvironment["Variables"]["services"]["bookings"]["rescheduleByManageToken"]>>) {
+export function rescheduleResult(context: Context<AppEnvironment>, result: Awaited<ReturnType<AppEnvironment["Variables"]["services"]["bookings"]["rescheduleByManageToken"]>> | Awaited<ReturnType<AppEnvironment["Variables"]["services"]["bookings"]["rescheduleByInvitation"]>>) {
   if (result.kind === "invalid_duration") return invalidDuration(context);
+  if (result.kind === "invitation_rescheduled") return context.json({ rescheduled: true });
   if (result.kind === "rescheduled" || result.kind === "replayed") return context.json(result.booking);
   if (result.kind === "not_found" || result.kind === "invalid_nonce") return apiError(context, 404, "booking_nonce_not_found", "This booking selection is not valid.");
   if (result.kind === "expired" || result.kind === "expired_nonce") return apiError(context, 410, "booking_nonce_expired", "This booking selection has expired. Choose a new time.");
@@ -271,6 +272,6 @@ function paymentsUnavailable(context: Context<AppEnvironment>, reason: string) {
   return apiError(context, 503, "payments_unavailable", "Payments for this event are unavailable right now. No booking was made; contact the host.", [reason]);
 }
 
-function invalidDuration(context: Context<AppEnvironment>) {
+export function invalidDuration(context: Context<AppEnvironment>) {
   return apiError(context, 400, "invalid_duration", "Choose a duration offered by this event.", ["durationMinutes"]);
 }

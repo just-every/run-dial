@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { operatorDateTime } from "../../../shared/operator-format";
-import { appendInvitationManageLink, renderCorrespondenceTemplate } from "../../../shared/correspondence";
+import { appendInvitationManageLink, invitationActionDescription, renderCorrespondenceTemplate } from "../../../shared/correspondence";
 
 type PreviewValues = Parameters<typeof renderCorrespondenceTemplate>[1];
 
-export function CorrespondencePreview({ templates, keys, questionKeys, hostName, eventTitle, questions, calendar, invitationManageLinkEnabled, invalid }: {
+export function CorrespondencePreview({ templates, keys, questionKeys, hostName, eventTitle, questions, calendar, invitationManageLinkEnabled, invitationDirectLinksEnabled, invalid }: {
   templates: Record<string, string>;
   keys: readonly [string, string];
   questionKeys: string[];
@@ -13,6 +13,7 @@ export function CorrespondencePreview({ templates, keys, questionKeys, hostName,
   questions: { key: string; label: string }[];
   calendar: boolean;
   invitationManageLinkEnabled: boolean;
+  invitationDirectLinksEnabled: boolean;
   invalid: boolean;
 }) {
   const [date] = useState(() => {
@@ -39,7 +40,8 @@ export function CorrespondencePreview({ templates, keys, questionKeys, hostName,
   if (!invalid) {
     try {
       preview = [renderCorrespondenceTemplate(templates[keys[0]], values, questionKeys, true), renderCorrespondenceTemplate(templates[keys[1]], values, questionKeys, false)];
-      if (calendar && invitationManageLinkEnabled) preview[1] = appendInvitationManageLink(preview[1], "[Invitation manage link]");
+      if (calendar && invitationDirectLinksEnabled) preview[1] += `\n\n${invitationActionDescription({ reschedule: "[Reschedule link]", cancel: "[Cancel link]" })}`;
+      else if (calendar && invitationManageLinkEnabled) preview[1] = appendInvitationManageLink(preview[1], "[Invitation manage link]");
     } catch (cause) {
       error = cause instanceof Error ? cause.message : "This template could not be previewed.";
     }

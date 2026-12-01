@@ -32,7 +32,7 @@ async function wireJourney(t, feature) {
     cleaned = true;
     if (server?.exitCode === null) { const stopped = new Promise(done => server.once("exit", done)); try { process.kill(-server.pid, "SIGTERM"); } catch { server.kill("SIGTERM"); } await stopped; }
     await nativeRuntime?.dispose();
-    const evidence = output.replace(/\/manage\/(?:invite\/)?[^/?\s"'<>]+/gu, "/manage/[redacted]").replace(/([?&](?:link|token)=)[^&\s"'<>]+/gu, "$1[redacted]");
+    const evidence = output.replace(/\/manage\/(?:invite\/|calendar\/(?:reschedule|cancel)\/)?[^/?\s"'<>]+/gu, "/manage/[redacted]").replace(/([?&](?:link|token)=)[^&\s"'<>]+/gu, "$1[redacted]");
     await writeFile(evidencePath("booking-wire-worker.log"), evidence); await rm(state, { recursive: true, force: true });
   };
   t.after(cleanup);
@@ -76,7 +76,7 @@ async function wireJourney(t, feature) {
 }
 
 test("Native Google and Microsoft calendar lifecycles and Base SendGrid outbox preserve request-only scheduling", async t => { await wireJourney(t); await wireJourney(t, "microsoft"); });
-test("saved calendar correspondence follows reschedules and the invitation-link toggle on Google and Microsoft", async t => {
+contract(["AUTH-001", "NOTIFY-009"], "saved calendar correspondence and scoped invitation actions on Google and Microsoft", async t => {
   await wireJourney(t, "calendar-correspondence-google");
   await wireJourney(t, "calendar-correspondence-microsoft");
 });

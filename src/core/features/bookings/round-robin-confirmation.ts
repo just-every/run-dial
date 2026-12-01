@@ -27,7 +27,7 @@ type Input = {
 
 export async function confirmRoundRobin(
   repository: BookingsRepository, availability: AvailabilityService, input: Input,
-  mail: (profile: ProfileRecord, bookingId: string) => Promise<BookingEmail[]>,
+  mail: (profile: ProfileRecord, bookingId: string, occurrenceId: string) => Promise<BookingEmail[]>,
   receipt: (record: BookingRecord, profile: ProfileRecord) => Promise<BookingConfirmationResult>,
 ): Promise<BookingConfirmationResult> {
   const { event, invitee, selection, attribution } = input;
@@ -46,7 +46,7 @@ export async function confirmRoundRobin(
       occupiedEndAt: new Date(Date.parse(slot.endAt) + event.afterBufferMinutes * 60_000).toISOString(),
       now: nowIso(), calendarPayload: undefined,
       postBookingRedirectUrl: bookingRedirect({ event, selection, invitee, hostName: profile.name, bookingId, attribution }),
-      emails: await mail(profile, bookingId),
+      emails: await mail(profile, bookingId, occurrenceId),
     });
     if (result === "blocked") return { kind: "blocked" };
     if (result === "claimed") {

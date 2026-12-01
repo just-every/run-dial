@@ -80,10 +80,18 @@ function CorrespondenceForm({ eventId, hostName, eventTitle, questions, initial,
       </label>
       <SaveFailed id={`${id}-confirmation-failed`} state={save.state("inviteeConfirmationEnabled")} what="confirmation email" choice onRetry={save.retry} />
       <label className="flex min-h-11 items-center gap-3 text-sm font-semibold">
+        <input type="checkbox" className="h-5 w-5 shrink-0 accent-ink" checked={Boolean(value.invitationDirectLinksEnabled)} onChange={event => save.choose("invitationDirectLinksEnabled", event.target.checked)} aria-describedby={`${id}-direct-description`} />
+        <span>Include direct Reschedule and Cancel links</span><SavedMark state={save.state("invitationDirectLinksEnabled")} />
+      </label>
+      <p id={`${id}-direct-description`} className="text-sm leading-6 text-muted">Anyone who can read the calendar invitation can use these links to reschedule or cancel the booking.</p>
+      <SaveFailed id={`${id}-direct-failed`} state={save.state("invitationDirectLinksEnabled")} what="direct invitation links" choice onRetry={save.retry} />
+      {!value.invitationDirectLinksEnabled ? <>
+      <label className="flex min-h-11 items-center gap-3 text-sm font-semibold">
         <input type="checkbox" aria-label="Include invitation manage link" className="h-5 w-5 shrink-0 accent-ink" checked={value.invitationManageLinkEnabled} onChange={event => save.choose("invitationManageLinkEnabled", event.target.checked)} />
         <span>Include invitation manage link</span><SavedMark state={save.state("invitationManageLinkEnabled")} />
       </label>
       <SaveFailed id={`${id}-manage-failed`} state={save.state("invitationManageLinkEnabled")} what="the manage link" choice onRetry={save.retry} />
+      </> : null}
       <RequestRoutingFields value={value.requestRouting} operators={operators} disabled={disabled} state={save.state("requestRouting")} onChange={routing => save.choose("requestRouting", routing)} />
       <SaveFailed id={`${id}-routing-failed`} state={save.state("requestRouting")} what="request email" choice onRetry={save.retry} />
       <div className="mt-5 grid min-w-0 gap-5">
@@ -110,7 +118,7 @@ function CorrespondenceForm({ eventId, hostName, eventTitle, questions, initial,
             {issues[key].length ? <p id={`${id}-${key}-errors`} className="text-sm leading-6 text-danger">{issues[key].join(" ")}</p> : null}
           </div>;
         })}
-        {<CorrespondencePreview templates={templates} keys={selected.keys} questionKeys={questionKeys} hostName={hostName} eventTitle={eventTitle} questions={availableQuestions} calendar={calendar} invitationManageLinkEnabled={value.invitationManageLinkEnabled} invalid={selected.keys.some(key => issues[key].length > 0)} />}
+        {<CorrespondencePreview templates={templates} keys={selected.keys} questionKeys={questionKeys} hostName={hostName} eventTitle={eventTitle} questions={availableQuestions} calendar={calendar} invitationManageLinkEnabled={value.invitationManageLinkEnabled} invitationDirectLinksEnabled={Boolean(value.invitationDirectLinksEnabled)} invalid={selected.keys.some(key => issues[key].length > 0)} />}
       </div>
     <SaveFailed id={`${id}-templates-failed`} state={save.state("templates")} what="the wording" onRetry={save.retry} />
   </form>;

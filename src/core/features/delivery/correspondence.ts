@@ -1,4 +1,4 @@
-import { appendInvitationManageLink, renderCalendarCorrespondence, renderMailCorrespondence } from "../../shared/correspondence";
+import { appendInvitationManageLink, invitationActionDescription, renderCalendarCorrespondence, renderMailCorrespondence } from "../../shared/correspondence";
 import type { MailBrand } from "./mail-brand";
 import { formatTimeRange } from "./booking-mail-times";
 import { inviteeCalendarUrl, renderBrandedMail } from "./branded-layout";
@@ -9,6 +9,7 @@ export function templatedCalendar<T extends { title: string; description: string
   const publicKeys = new Set(data.questions.filter(question => !question.private).map(question => question.key));
   const values = { ...data.values, "date and time": formatTimeRange(event.startAt, event.endAt, event.timeZone, true), answers: Object.fromEntries(Object.entries(data.values.answers).filter(([key]) => publicKeys.has(key))) };
   const rendered = data.configured ? renderCalendarCorrespondence(data.config, values, data.questions) : event;
+  if (data.actionUrls) return { ...event, ...rendered, description: `${rendered.description}\n\n${invitationActionDescription(data.actionUrls)}` };
   if (!data.config.invitationManageLinkEnabled) return { ...event, ...rendered };
   if (!data.invitationManageUrl) throw new TypeError("Calendar correspondence requires an invitation manage URL.");
   return { ...event, ...rendered, description: appendInvitationManageLink(rendered.description, data.invitationManageUrl) };

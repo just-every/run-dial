@@ -76,6 +76,7 @@ export async function readPublicDocument(path: string): Promise<{ status: number
     } else if (!step || step === "request") endpoint = `/api/public/events/${encodeURIComponent(handle)}/${encodeURIComponent(slug)}${url.searchParams.has("link") ? `?link=${encodeURIComponent(url.searchParams.get("link")!)}` : ""}`;
   } else if (pieces[0] === "poll" && pieces.length === 2) endpoint = `/api/public/polls/${encodeURIComponent(pieces[1])}?${url.searchParams}`;
   else if (pieces[0] === "intake" && pieces.length === 2) endpoint = `/api/public/routing/${encodeURIComponent(pieces[1])}/form`;
+  else if (pieces[0] === "manage" && pieces[1] === "calendar" && pieces.length === 4 && ["reschedule", "cancel"].includes(pieces[2])) endpoint = `/api/public/manage/calendar/${pieces[2]}/${encodeURIComponent(pieces[3])}`;
   else if (pieces[0] === "manage" && pieces[1] === "invite" && pieces.length === 3) endpoint = `/api/public/manage/invite/${encodeURIComponent(pieces[2])}`;
   else if (pieces[0] === "manage" && pieces.length === 2) endpoint = `/api/public/manage/${encodeURIComponent(pieces[1])}`;
   if (!endpoint) return { status: 200, payloadJson: null };

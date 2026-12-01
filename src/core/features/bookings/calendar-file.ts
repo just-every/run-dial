@@ -3,27 +3,30 @@ import { hostDateForInstant, wallClockInstants, zonedParts } from "../availabili
 import { formatTimeRange } from "../delivery/mail";
 import type { BookingRecord } from "./types";
 
-export function bookingIcs(booking: BookingRecord) {
+export function bookingIcs(booking: BookingRecord, actionDescription?: string) {
   const cancelled = booking.state === "cancelled";
   return calendarFile({
     uid: booking.icalUid, sequence: booking.occurrence.sequence + (cancelled ? 1 : 0), cancelled,
     updatedAt: booking.updatedAt, startAt: booking.occurrence.startAt, endAt: booking.occurrence.endAt,
-    lockedTimezone: booking.lockedTimezone,
+    lockedTimezone: booking.lockedTimezone, actionDescription,
     title: booking.eventTitle,
     location: booking.locationType === "google_meet" ? booking.meetingUrl ?? booking.locationLabel : booking.locationValue,
   });
 }
 
-export function initialBookingIcs(input: { bookingId: string; lockedTimezone?: string; eventTitle: string; startAt: string; endAt: string; location: string; createdAt: string }) {
+export function initialBookingIcs(input: { bookingId: string; lockedTimezone?: string; eventTitle: string; startAt: string; endAt: string; location: string; createdAt: string; actionDescription?: string }) {
   return calendarFile({ lockedTimezone: input.lockedTimezone, uid: `dial-${input.bookingId}@dial`, sequence: 0, cancelled: false,
-    updatedAt: input.createdAt, startAt: input.startAt, endAt: input.endAt, title: input.eventTitle, location: input.location });
+    updatedAt: input.createdAt, startAt: input.startAt, endAt: input.endAt, title: input.eventTitle, location: input.location, actionDescription: input.actionDescription });
 }
 
-function calendarFile(input: { lockedTimezone?: string; uid: string; sequence: number; cancelled: boolean; updatedAt: string; startAt: string; endAt: string; title: string; location: string }) {
+function calendarFile(input: { lockedTimezone?: string; uid: string; sequence: number; cancelled: boolean; updatedAt: string; startAt: string; endAt: string; title: string; location: string; actionDescription?: string }) {
+  const zone = input.lockedTimezone;
+  const description = [zone && `Meeting time: ${formatTimeRange(input.startAt, input.endAt, zone, true)}`, input.actionDescription].filter(Boolean).join("\n\n");
   return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Dial//Booking//EN", `METHOD:${input.cancelled ? "CANCEL" : "PUBLISH"}`,
     ...(input.lockedTimezone ? lockedCalendarZoneLines(input.lockedTimezone, input.startAt, input.endAt) : []),
     "BEGIN:VEVENT", `UID:${text(input.uid)}`, `SEQUENCE:${input.sequence}`, `DTSTAMP:${instant(input.updatedAt)}`,
     ...eventTimes(input.startAt, input.endAt, input.lockedTimezone), `SUMMARY:${text(input.title)}`, `LOCATION:${text(input.location)}`,
+    ...(description ? [`DESCRIPTION:${text(description)}`] : []),
     ...(input.cancelled ? ["STATUS:CANCELLED"] : []), "END:VEVENT", "END:VCALENDAR"]
     .map(fold).join("\r\n") + "\r\n";
 }
@@ -55,5 +58,5 @@ function eventTimes(startAt: string, endAt: string, zone?: string): string[] {
     const laterFold = matches.length > 1 && Date.parse(at) >= matches[1].getTime();
     return laterFold ? `${name}:${instant(at)}` : `${name};TZID=${zone}:${calendarLocalInstant(at, zone)}`;
   };
-  return [property("DTSTART", startAt), property("DTEND", endAt), `DESCRIPTION:${text(`Meeting time: ${formatTimeRange(startAt, endAt, zone, true)}`)}`];
+  return [property("DTSTART", startAt), property("DTEND", endAt)];
 }

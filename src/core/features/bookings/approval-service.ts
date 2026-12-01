@@ -21,6 +21,7 @@ type ConfirmationInput = {
     inviteeTimezone: string;
     manageToken: string;
     bookingId: string;
+    occurrenceId: string;
     calendarRequired?: boolean;
     payment?: PaymentMailFacts;
 };
@@ -42,7 +43,7 @@ export class ApprovalService {
             this.payment = new PaymentApprovals({repository:deps.repository.approvals,payments:deps.payments,
                 notices:(claim,state,expiresAt,reason)=>this.emails({title:claim.event.title,startAt:claim.selection.startAt,endAt:claim.selection.endAt,inviteeName:claim.invitee.name,inviteeEmail:claim.invitee.email,publicUrl:claim.money!.approval!.url,expiresAt,reason},state),
                 available:(request,claim)=>this.available(request,claim),
-                confirmationEmails:async(claim,payment)=>{const profile=await deps.profiles.getForHost(claim.event);if(!profile)throw new Error("Approval host profile missing");const manageToken=new URL(claim.money!.manageUrl!).pathname.split("/").at(-1)!;return deps.confirmationEmails({profile:{...profile,timezone:claim.hostTimezone},event:claim.event,invitee:claim.invitee,preferences:claim.preferences,startAt:claim.selection.startAt,endAt:claim.selection.endAt,inviteeTimezone:claim.selection.inviteeTimezone,manageToken,bookingId:claim.bookingId,calendarRequired:Boolean(claim.calendarPayload),payment});},
+                confirmationEmails:async(claim,payment)=>{const profile=await deps.profiles.getForHost(claim.event);if(!profile)throw new Error("Approval host profile missing");const manageToken=new URL(claim.money!.manageUrl!).pathname.split("/").at(-1)!;return deps.confirmationEmails({profile:{...profile,timezone:claim.hostTimezone},event:claim.event,invitee:claim.invitee,preferences:claim.preferences,startAt:claim.selection.startAt,endAt:claim.selection.endAt,inviteeTimezone:claim.selection.inviteeTimezone,manageToken,bookingId:claim.bookingId,occurrenceId:claim.occurrenceId,calendarRequired:Boolean(claim.calendarPayload),payment});},
             });
             deps.payments.setApprovalLifecycle({receive:(hold,event)=>this.payment!.receive(hold,event),expire:hold=>this.payment!.expireHold(hold),resume:hold=>this.payment!.resume(hold)});
         }
@@ -97,7 +98,7 @@ export class ApprovalService {
         if (!manageUrl)
             return { kind: "not_available" as const };
         const manageToken = new URL(manageUrl).pathname.split("/").at(-1)!;
-        const emails = await this.deps.confirmationEmails({ profile: { ...profile, timezone: claim.hostTimezone }, event: claim.event, invitee: claim.invitee, preferences: claim.preferences, startAt: claim.selection.startAt, endAt: claim.selection.endAt, inviteeTimezone: claim.selection.inviteeTimezone, manageToken, bookingId: claim.bookingId, calendarRequired: Boolean(claim.calendarPayload) });
+        const emails = await this.deps.confirmationEmails({ profile: { ...profile, timezone: claim.hostTimezone }, event: claim.event, invitee: claim.invitee, preferences: claim.preferences, startAt: claim.selection.startAt, endAt: claim.selection.endAt, inviteeTimezone: claim.selection.inviteeTimezone, manageToken, bookingId: claim.bookingId, occurrenceId: claim.occurrenceId, calendarRequired: Boolean(claim.calendarPayload) });
         const outcome = await this.deps.repository.claim({ ...claim, emails, now: nowIso() }, undefined, { id, operatorId });
         return outcome === "claimed" ? { kind: "approved" as const, bookingId: claim.bookingId } : { kind: "not_available" as const };
     }

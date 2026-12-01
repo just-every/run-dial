@@ -25,6 +25,7 @@ export async function runAxe(t, journey) {
   delete env.RER_DEV_IDENTITY;
   delete env.RER_DEV_ORIGIN;
   let server, output = "";
+  const redact = value => value.replace(/\/manage\/(?:invite\/|calendar\/(?:reschedule|cancel)\/)?[^/?\s"'<>]+/gu, "/manage/[redacted]");
   t.after(async () => {
     if (reservation.listening) await new Promise(done => reservation.close(done));
     if (server?.exitCode === null) {
@@ -32,13 +33,13 @@ export async function runAxe(t, journey) {
       try { process.kill(-server.pid, "SIGTERM"); } catch { server.kill("SIGTERM"); }
       await stopped;
     }
-    await writeFile(evidencePath(journey ? `${basename(journey, ".mjs")}-worker.log` : "booking-axe-worker.log"), output);
+    await writeFile(evidencePath(journey ? `${basename(journey, ".mjs")}-worker.log` : "booking-axe-worker.log"), redact(output));
     await rm(state, { recursive: true, force: true });
   });
   const run = args => new Promise((done, reject) => {
     const child = spawn(args[0], args.slice(1), { env, stdio: "pipe" }); let log = "";
     child.stdout.on("data", chunk => { log += chunk; }); child.stderr.on("data", chunk => { log += chunk; });
-    child.on("error", reject); child.on("exit", code => code === 0 ? done(log) : reject(new Error(log.replace(/\/manage\/(?:invite\/)?[^/?\s"'<>]+/gu, "/manage/[redacted]"))));
+    child.on("error", reject); child.on("exit", code => code === 0 ? done(log) : reject(new Error(redact(log))));
   });
   const source = (await readFile(template, "utf8"))
     .replace(/^(main|directory|migrations_dir) = "([^"]+)"$/gm, (_, field, relative) =>

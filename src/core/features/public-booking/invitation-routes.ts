@@ -21,7 +21,7 @@ export const invitationManageRoutes = new Hono<AppEnvironment>()
     return context.get("services").spaSurface.serve(context.req.raw, result.kind === "available" ? 200 : result.kind === "expired" ? 410 : 404, { blockFraming: true });
   });
 
-function unavailable(context: Context<AppEnvironment>, kind: "not_found" | "expired") {
+export function unavailable(context: Context<AppEnvironment>, kind: "not_found" | "expired") {
   return kind === "expired"
     ? apiError(context, 410, "invitation_link_expired", "This invitation link is no longer available.")
     : apiError(context, 404, "invitation_link_not_found", "This invitation link is not valid.");

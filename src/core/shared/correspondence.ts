@@ -14,7 +14,7 @@ export const requestRoutingSchema = z.object({ mode: z.enum(requestRoutingModes)
   if (routing.mode !== "selected" && routing.operatorIds.length) context.addIssue({ code: "custom", path: ["operatorIds"], message: "People are chosen only when request email goes to selected people." });
   if (new Set(routing.operatorIds).size !== routing.operatorIds.length) context.addIssue({ code: "custom", path: ["operatorIds"], message: "Each person can be chosen once." });
 });
-export type CorrespondenceConfig = { inviteeConfirmationEnabled: boolean; invitationManageLinkEnabled: boolean; requestRouting?: RequestRouting; templates: Record<CorrespondenceTemplateKey, string | null> };
+export type CorrespondenceConfig = { inviteeConfirmationEnabled: boolean; invitationManageLinkEnabled: boolean; invitationDirectLinksEnabled?: boolean; requestRouting?: RequestRouting; templates: Record<CorrespondenceTemplateKey, string | null> };
 /** Values are already formatted for the recipient, including the named timezone. */
 export type CorrespondenceValues = Record<CorrespondenceVariable, string> & { answers: Readonly<Record<string, string>> };
 const questionKeyPattern = /^q_[A-Za-z0-9_-]{10,80}$/u;
@@ -24,7 +24,7 @@ const singleLineKey = (key: CorrespondenceTemplateKey) => key === "calendarTitle
 export function correspondenceConfigSchema(questions: readonly CorrespondenceQuestion[] = []) {
   const questionKeys = questions.map(({ key }) => key);
   const shape = Object.fromEntries(correspondenceTemplateKeys.map((key) => [key, z.string().min(1).max(singleLineKey(key) ? 500 : 10_000).nullable().default(null)])) as Record<CorrespondenceTemplateKey, z.ZodDefault<z.ZodNullable<z.ZodString>>>;
-  return z.object({ inviteeConfirmationEnabled: z.boolean().default(true), invitationManageLinkEnabled: z.boolean().default(true), requestRouting: requestRoutingSchema.optional(), templates: z.object(shape).strict().default(emptyTemplates()) }).strict().superRefine((config, context) => {
+  return correspondenceEnvelope(z.object(shape).strict().default(emptyTemplates())).superRefine((config, context) => {
     for (const key of correspondenceTemplateKeys) {
       const template = config.templates[key];
       if (template === null) continue;
@@ -37,6 +37,16 @@ export function correspondenceConfigSchema(questions: readonly CorrespondenceQue
       }
     }
   });
+}
+
+export function correspondenceEnvelope<T extends z.ZodType>(templates: T) {
+  return z.object({
+    inviteeConfirmationEnabled: z.boolean().default(true),
+    invitationManageLinkEnabled: z.boolean().default(true),
+    invitationDirectLinksEnabled: z.boolean().optional(),
+    requestRouting: requestRoutingSchema.optional(),
+    templates,
+  }).strict();
 }
 
 export function defaultCorrespondenceConfig(): CorrespondenceConfig {
@@ -114,7 +124,7 @@ export function renderCorrespondenceTemplate(template: string, values: Correspon
 
 export function renderMailCorrespondence(config: CorrespondenceConfig, kind: "confirmation" | "reschedule" | "cancellation" | "reminder" | "rescheduleRequest" | "rescheduleRequestReminder", values: CorrespondenceValues, options: { questions?: readonly CorrespondenceQuestion[] } = {}) {
   const questions = options.questions ?? [];
-  const parsed = z.object({ inviteeConfirmationEnabled: z.boolean().default(true), invitationManageLinkEnabled: z.boolean().default(true), requestRouting: requestRoutingSchema.optional(), templates: correspondenceConfigSchema().shape.templates }).strict().parse(config);
+  const parsed = correspondenceEnvelope(correspondenceConfigSchema().shape.templates).parse(config);
   const templates = editableCorrespondenceTemplates(parsed, questions);
   const keys = questions.map(({ key }) => key);
   const subject = renderCorrespondenceTemplate(templates[`${kind}Subject`], values, keys, true);
@@ -125,6 +135,10 @@ export function renderMailCorrespondence(config: CorrespondenceConfig, kind: "co
 /** The invitation link emails access to the invitee; it never grants shared calendar readers booking access. */
 export function appendInvitationManageLink(description: string, invitationUrl: string): string {
   return `${description}\n\nManage this booking: ${invitationUrl}\nThis link emails a booking management link to the invitee.`;
+}
+
+export function invitationActionDescription(links: { reschedule: string; cancel: string }) {
+  return `Reschedule: ${links.reschedule}\nCancel: ${links.cancel}`;
 }
 
 /** Calendar templates cannot reference private answers or a booking manage capability. */

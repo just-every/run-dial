@@ -12,6 +12,7 @@ import { analyticsRoutes } from "../features/analytics";
 import { pollRoutes } from "../features/polls";
 import { clientRoutes, rememberRoutes } from "../features/clients";
 import { noticeRoutes } from '../features/workspace-notices';
+import { invitationActionRoutes } from "../features/public-booking/invitation-action-routes";
 import { invitationManageRoutes } from "../features/public-booking/invitation-routes";
 import { bookingLinkRoutes } from "../features/booking-links/routes";
 import { customReminderRoutes } from "../features/workflows";
@@ -134,6 +135,7 @@ export function createApp(documents?: { fetch(request: Request): Promise<Respons
     .route("/", moveInRoutes)
     .route("/", embedRoutes)
     .route("/", invitationManageRoutes)
+    .route("/", invitationActionRoutes)
     .route("/", paymentRoutes)
     .route("/", accountingRoutes)
     .route("/", webhookRoutes)
