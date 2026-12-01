@@ -9,7 +9,7 @@ import { contract } from './contract.mjs';
 import { fixture, testPlatform, sqliteBinding } from './archive/fixture.mjs';
 import { createArchive } from './archive/artifact.mjs';
 import { captures, operators, request, runtime, token } from './archive/auth.mjs';
-import { migrationFiles, schemaModel, tableQuery } from '../scripts/archive/schema.mjs';
+import { migrationFiles, schemaModel, tableQuery, validateRows } from '../scripts/archive/schema.mjs';
 import { restoreArchive } from './archive/artifact.mjs';
 import { assertCoverage, exported, excluded } from '../scripts/archive/policy.mjs';
 import { paymentErasureUpgrade, paidApprovalUpgrade, processorErasureUpgrade, reconciliationUpgrade, noticeUpgrade, entitlementUpgrade } from './archive/payment-erasure-upgrade.mjs';
@@ -305,5 +305,13 @@ contract(['TEAM-001', 'DATA-001'], 'portable archives preserve a calendar-free h
     assert.equal(restored.handle, 'west-coast');
     assert.equal(restored.timezone, 'America/Los_Angeles');
     assert.deepEqual(JSON.parse(restored.windows_json), [{ weekday: 1, startMinute: 540, endMinute: 600 }]);
+    assert.throws(() => target.db.exec("UPDATE bookings SET calendar_free_host_id='unknown-host'"), /calendar_free_host_missing/);
+    assert.throws(() => target.db.exec("DELETE FROM calendar_free_hosts"), /calendar_free_host_in_use/);
+    const invalid = structuredClone(archive);
+    invalid.tables.find(table => table.name === 'event_types').rows[0].calendar_free_host_id = 'unknown-host';
+    assert.throws(() => validateRows(invalid, target), /archive-invalid-references/);
+    const duplicate = structuredClone(archive);
+    duplicate.tables.find(table => table.name === 'calendar_free_hosts').rows[0].handle = 'host';
+    assert.throws(() => validateRows(duplicate, target), /archive-invalid-host-handles/);
   } finally { source.db.close(); target.db.close(); }
 });

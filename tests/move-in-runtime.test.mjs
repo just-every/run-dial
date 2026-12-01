@@ -199,3 +199,29 @@ contract('DATA-002','erasure scrubs planted personal data from originals, plans 
   assert.equal((await rt.db.prepare('SELECT count(*) AS n FROM host_profiles').first()).n,1);
  }finally{await rt.close();}
 });
+
+contract(['TEAM-001', 'DATA-003'], 'Calendly move-in preserves a separate host booking at the same time', async () => {
+  const rt = await runtime();
+  try {
+    await seedNative(rt);
+    const host = await result(await rt.api('/api/app/calendar-free-hosts', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ handle: 'west-coast', name: 'West Coast Host', title: 'Advisor',
+        biography: 'Independent appointments', timezone: 'America/Los_Angeles',
+        windows: [{ weekday: 2, startMinute: 420, endMinute: 600 }] }),
+    }), 201);
+    await rt.db.batch([
+      rt.db.prepare("UPDATE event_types SET calendar_free_host_id=? WHERE id='existing'").bind(host.id),
+      rt.db.prepare("UPDATE bookings SET calendar_free_host_id=? WHERE id='native'").bind(host.id),
+    ]);
+    const files = await saved('edges');
+    const preview = await result(await rt.upload('preview', files));
+    assert.equal(preview.report.bookingCounts.toImport, 2);
+    const applied = await result(await rt.upload('apply', files, { fingerprint: preview.report.fingerprint, acknowledged: true }));
+    await complete(rt, applied);
+    const bookings = (await rt.db.prepare(`SELECT b.calendar_free_host_id AS hostId, b.imported
+      FROM bookings b JOIN booking_occurrences o ON o.id=b.current_occurrence_id
+      WHERE o.start_at='2027-01-05T15:00:00.000Z' ORDER BY b.imported`).all()).results;
+    assert.deepEqual(bookings, [{ hostId: host.id, imported: 0 }, { hostId: null, imported: 1 }]);
+  } finally { await rt.close(); }
+});

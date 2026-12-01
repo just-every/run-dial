@@ -53,10 +53,17 @@ export function restoreStatements(tables, triggers) {
 }
 export function validateRows(archive, model) {
   if (JSON.stringify(archive.migrations) !== JSON.stringify(model.migrations) || !Array.isArray(archive.tables) || JSON.stringify(archive.tables.map(table => table.name)) !== JSON.stringify(exported)) throw new Error('archive-schema-mismatch');
+  const hosts = archive.tables.find(table => table.name === 'calendar_free_hosts').rows;
+  const primaryProfiles = archive.tables.find(table => table.name === 'host_profiles').rows;
+  if (!Array.isArray(hosts) || !Array.isArray(primaryProfiles)) throw new Error('archive-invalid-rows');
+  const primaryHandles = new Set(primaryProfiles.map(row => row?.handle));
+  if (hosts.some(host => primaryHandles.has(host?.handle))) throw new Error('archive-invalid-host-handles');
+  const hostIds = new Set(hosts.map(host => host?.id));
   for (const table of archive.tables) {
     if (JSON.stringify(Object.keys(table).sort()) !== JSON.stringify(['name', 'rows']) || !Array.isArray(table.rows)) throw new Error('archive-invalid-rows');
     for (const row of table.rows) {
       if (!row || Array.isArray(row) || JSON.stringify(Object.keys(row).sort()) !== JSON.stringify([...model.columns[table.name]].sort()) || Object.values(row).some(value => !validSqlValue(value))) throw new Error('archive-invalid-row');
+      if (['event_types', 'bookings'].includes(table.name) && row.calendar_free_host_id !== null && !hostIds.has(row.calendar_free_host_id)) throw new Error('archive-invalid-references');
       if (table.name === 'bookings' && (row.invitee_name_folded !== foldBookingSearch(row.invitee_name) || row.invitee_email_folded !== foldBookingSearch(row.invitee_email))) throw new Error('archive-invalid-search-values');
       if (table.name === 'event_types') {
         if (!['en', 'es'].includes(row.confirmation_language)) throw new Error('archive-invalid-confirmation-language');

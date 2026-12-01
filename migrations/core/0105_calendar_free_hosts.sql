@@ -27,8 +27,36 @@ CREATE TRIGGER primary_host_handle_update BEFORE UPDATE OF handle ON host_profil
 WHEN EXISTS (SELECT 1 FROM calendar_free_hosts WHERE handle = NEW.handle)
 BEGIN SELECT RAISE(ABORT, 'host_handle_taken'); END;
 
-ALTER TABLE event_types ADD COLUMN calendar_free_host_id TEXT REFERENCES calendar_free_hosts(id);
-ALTER TABLE bookings ADD COLUMN calendar_free_host_id TEXT REFERENCES calendar_free_hosts(id);
+-- A pre-host archive cannot include the host table in Base's explicit row
+-- upgrade. Use triggers for these two references so that archive can restore
+-- its primary-host rows. Dial separately validates staged archive references.
+ALTER TABLE event_types ADD COLUMN calendar_free_host_id TEXT;
+ALTER TABLE bookings ADD COLUMN calendar_free_host_id TEXT;
+
+CREATE TRIGGER event_type_calendar_free_host_insert BEFORE INSERT ON event_types
+WHEN NEW.calendar_free_host_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM calendar_free_hosts WHERE id=NEW.calendar_free_host_id)
+BEGIN SELECT RAISE(ABORT, 'calendar_free_host_missing'); END;
+
+CREATE TRIGGER event_type_calendar_free_host_update BEFORE UPDATE OF calendar_free_host_id ON event_types
+WHEN NEW.calendar_free_host_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM calendar_free_hosts WHERE id=NEW.calendar_free_host_id)
+BEGIN SELECT RAISE(ABORT, 'calendar_free_host_missing'); END;
+
+CREATE TRIGGER booking_calendar_free_host_insert BEFORE INSERT ON bookings
+WHEN NEW.calendar_free_host_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM calendar_free_hosts WHERE id=NEW.calendar_free_host_id)
+BEGIN SELECT RAISE(ABORT, 'calendar_free_host_missing'); END;
+
+CREATE TRIGGER booking_calendar_free_host_update BEFORE UPDATE OF calendar_free_host_id ON bookings
+WHEN NEW.calendar_free_host_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM calendar_free_hosts WHERE id=NEW.calendar_free_host_id)
+BEGIN SELECT RAISE(ABORT, 'calendar_free_host_missing'); END;
+
+CREATE TRIGGER calendar_free_host_delete BEFORE DELETE ON calendar_free_hosts
+WHEN EXISTS (SELECT 1 FROM event_types WHERE calendar_free_host_id=OLD.id)
+  OR EXISTS (SELECT 1 FROM bookings WHERE calendar_free_host_id=OLD.id)
+BEGIN SELECT RAISE(ABORT, 'calendar_free_host_in_use'); END;
+
+CREATE TRIGGER calendar_free_host_id_update BEFORE UPDATE OF id ON calendar_free_hosts
+WHEN OLD.id IS NOT NEW.id
+BEGIN SELECT RAISE(ABORT, 'calendar_free_host_id_immutable'); END;
 
 CREATE INDEX event_types_calendar_free_host_idx ON event_types(calendar_free_host_id);
 CREATE INDEX bookings_calendar_free_host_idx ON bookings(calendar_free_host_id);
