@@ -5551,7 +5551,7 @@
       "executable": false
     },
     "src/core/app/services.ts": {
-      "sha256": "7e4606ef59fcf415a0521480f8fd05cacb36aa1600c52e54c7731afd76b6ccf2",
+      "sha256": "0a126788e95c541aeb75a6c745578e429f96ce7b5d5e2bcd50788daf4b89555b",
       "executable": false
     },
     "src/core/app/signin-options.server.ts": {
@@ -5807,7 +5807,7 @@
       "executable": false
     },
     "src/core/features/availability/client.ts": {
-      "sha256": "4c1d32720cd4cd7214300df248c5282508d536b465910f876e9f115ba1089992",
+      "sha256": "2868f4976c60d1d48fc694f041724b41b1b0fa58a3923ba1a90b7a293d07c31a",
       "executable": false
     },
     "src/core/features/availability/control-routes.ts": {
@@ -5827,7 +5827,7 @@
       "executable": false
     },
     "src/core/features/availability/index.ts": {
-      "sha256": "cd3c3b95d193a956b888839ebe6b3905cfcf0d3887862df08f7d5a08ce44e795",
+      "sha256": "43cf8ab8afdaf04a39b13c76b5743f9c16df48e509073d90dc2f8d3c95f2f122",
       "executable": false
     },
     "src/core/features/availability/input.ts": {
@@ -6763,7 +6763,7 @@
       "executable": false
     },
     "src/core/features/event-types/ui/event-editor-page.tsx": {
-      "sha256": "89f703eee3758ccc1804862a3e886c78dceb1e523a533117215b788d65577567",
+      "sha256": "f1133079b424653f5cef19eaeff17543c3b487d5476a886d0baf57ca1228ed7f",
       "executable": false
     },
     "src/core/features/event-types/ui/event-field-saving.tsx": {
@@ -6871,11 +6871,11 @@
       "executable": false
     },
     "src/core/features/host-profile/calendar-free-hosts.ts": {
-      "sha256": "7de746c51f189f044408ed6f80ad2ab1e932670de87e628267e78703aeb8db34",
+      "sha256": "8eaefc8c40d2d3b4a7712a786d983fdd1c6ac1f7e65fefc0841c29f64c67a034",
       "executable": false
     },
     "src/core/features/host-profile/index.ts": {
-      "sha256": "285e33e19f94164469439b5b5a658c57eb01d8dd9ec7502a432a168ac330f2c4",
+      "sha256": "cb1e34034460666eb5fdbe2091114105015578e360688a3514fa6892af058ce8",
       "executable": false
     },
     "src/core/features/host-profile/profile-writes.ts": {
@@ -6895,7 +6895,7 @@
       "executable": false
     },
     "src/core/features/host-profile/routes.ts": {
-      "sha256": "22858dc2d80f0f979536ef9438e960989e24e26491ab0e1f227be34bcb52f999",
+      "sha256": "0fb1a0f96b1127166b7c2d5b0eafa96d3d605f548eb3873c3ee70837ac1f4bbd",
       "executable": false
     },
     "src/core/features/host-profile/service.ts": {
@@ -6907,7 +6907,7 @@
       "executable": false
     },
     "src/core/features/host-profile/ui/calendar-free-hosts.tsx": {
-      "sha256": "cb373a3c9e101a35599b65ac518a1d3bb25aae322d36e578ebf183e21008e118",
+      "sha256": "8c3efb1cf334acff2b7ea3ea5b2256875457d9ed7f45bfdd1cb6f856d43558a8",
       "executable": false
     },
     "src/core/features/host-profile/ui/host-avatar.tsx": {
@@ -7239,7 +7239,7 @@
       "executable": false
     },
     "src/core/features/operators/ui/settings-page.tsx": {
-      "sha256": "4ef8fd556e02e46023e27777ce840d8d8264b2de2994afb45e30d3269c440bc4",
+      "sha256": "d23571c1a679ace291e0188883fa4cc4e260b09644b10104134957fae2580548",
       "executable": false
     },
     "src/core/features/operators/ui/sign-in-page.tsx": {

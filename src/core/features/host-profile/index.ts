@@ -8,3 +8,4 @@ export type { ProfileInput, ProfileRecord } from "./repository";
 export type { PublicProfileRecord } from "./public";
 
 export { HostAvatar } from "./ui/host-avatar";
+export { CalendarFreeHostsCard, useCalendarFreeHosts } from "./ui/calendar-free-hosts";

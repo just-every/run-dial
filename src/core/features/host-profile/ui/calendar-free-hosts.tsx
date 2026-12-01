@@ -6,7 +6,7 @@ import { SectionHeading } from "../../../app/ui/page-header";
 import { Button, Card, Input, Textarea, textLinkClassName } from "../../../app/ui/primitives";
 import { WorkspaceLoadState } from "../../../app/ui/route-load-error";
 import { TimezonePicker } from "../../../shared/timezone-picker";
-import { WeeklyHours } from "../../availability/ui/weekly-hours";
+import { WeeklyHours } from "../../availability/client";
 import { hostSetupChanged } from "../../host-setup";
 import type { CalendarFreeHost, CalendarFreeHostInput } from "../calendar-free-hosts";
 

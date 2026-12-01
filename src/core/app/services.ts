@@ -41,6 +41,7 @@ import { EmbedsRepository, EmbedsService } from "../features/embeds";
 import { EventTypesRepository, EventTypesService } from "../features/event-types";
 import { HostProfileRepository } from "../features/host-profile/repository";
 import { HostProfileService } from "../features/host-profile/service";
+import { CalendarFreeHosts } from "../features/host-profile/calendar-free-hosts";
 import { AvatarStorage } from "../features/host-profile/avatar-storage";
 import { BrandFiles } from "../features/site-look/brand-files";
 import { SiteLookRepository } from "../features/site-look/repository";
@@ -114,6 +115,7 @@ export function createServices(binding: D1Database, runtime: RuntimeEnvironment,
     avatarStorage: new AvatarStorage(new HostProfileRepository(binding), adapters.files),
     siteLook: new SiteLookService(new SiteLookRepository(binding), new BrandFiles(adapters.files)),
     hostProfile,
+    calendarFreeHosts: new CalendarFreeHosts(binding),
     hostSetup: new HostSetupService(new HostSetupRepository(binding), hostProfile, eventTypes, installPublicOrigin(runtime.APP_URL)),
     eventTypes,
     bookingLinks,
