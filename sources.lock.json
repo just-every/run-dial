@@ -4487,7 +4487,7 @@
       "executable": false
     },
     "scripts/archive/prior-schemas.mjs": {
-      "sha256": "adcf1616d5eaaab6f1787dd0a28d0d5dd0541f63787d61fab2555522ba2bf0d0",
+      "sha256": "e8d7f3841379d7a923bfb801f72fa32c8c1a65abc6e7225278cb821303912e01",
       "executable": false
     },
     "scripts/archive/private-links.mjs": {
@@ -4835,7 +4835,7 @@
       "executable": false
     },
     "scripts/local/archive-policy.mjs": {
-      "sha256": "564967585f818b6d83cb2f55d6c7e5add4d8a69469a9582514600815f62e3698",
+      "sha256": "1cf5786f0398c4e8700f602b04ead52647b944fdd0655040ab7de6855d5a0e35",
       "executable": false
     },
     "scripts/local/export-diagnostic.mjs": {
@@ -6380,6 +6380,10 @@
     },
     "src/core/features/delivery/correspondence.ts": {
       "sha256": "0814bdbfaada790a53c125e944078cc308804e46fb2042a80cf151b252d989a7",
+      "executable": false
+    },
+    "src/core/features/delivery/custom-reminder-status.ts": {
+      "sha256": "7068d8fff713891fde2433f939598c6e69384311d3c4cd717aeeff1868940ee4",
       "executable": false
     },
     "src/core/features/delivery/email-content.ts": {
@@ -9723,7 +9727,7 @@
       "executable": false
     },
     "tests/booking-wire/webhook-runtime.mjs": {
-      "sha256": "cb441f191df21b0ba330f390104c911def575737a6785aab2841b3da691d5420",
+      "sha256": "b2a1317028b3e133f93b946028bfd5a175e418a5f900ed91edfcb762bbff1e6d",
       "executable": false
     },
     "tests/booking-wire/webhook-wire.ts": {
@@ -9731,7 +9735,7 @@
       "executable": false
     },
     "tests/booking-wire/worker.ts": {
-      "sha256": "eb89a3b69c90ae74a149c38a69020e9a3a2b7c290a265b2aa66d688a2194f650",
+      "sha256": "41572e4069f33e9dfaae8758f7558f739a2929d334fb198aef4c20052e2ec6f2",
       "executable": false
     },
     "tests/booking-wire/worker.wrangler.toml": {
@@ -9779,7 +9783,7 @@
       "executable": false
     },
     "tests/custom-booking-reminders.test.mjs": {
-      "sha256": "ba4cb34cc609e012ff094fe1c7b07fe6666d00dec912095c342ff57c00744e15",
+      "sha256": "155eb95278b56e64f8024d27f423ebb68f80548e7da3da78ee30abdf8f6e034a",
       "executable": false
     },
     "tests/custom-fields.test.mjs": {

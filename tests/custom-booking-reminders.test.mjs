@@ -14,7 +14,7 @@ contract("FLOW-001", "custom invitee reminders follow the current booking and sh
   const { port } = reservation.address();
   await new Promise(resolve => reservation.close(resolve));
   const origin = `http://127.0.0.1:${port}`, state = await mkdtemp(join(tmpdir(), "dial-custom-reminder-"));
-  const runtime = await startWebhookRuntime({ state, port, origin });
+  const runtime = await startWebhookRuntime({ state, port, origin, bookingDeliveryClock: true });
   context.after(async () => { await runtime.dispose(); await rm(state, { recursive: true, force: true }); });
   let cookie;
   const call = (path, { body, method = body === undefined ? "GET" : "POST", anonymous = false } = {}) => fetch(origin + path, {

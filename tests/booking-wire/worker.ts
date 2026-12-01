@@ -19,7 +19,7 @@ import { connectionWatchObservers } from "../../src/core/app/connection-watch";
 import { captureAuthMail, captureMail, capturedMail } from "../mail-capture";
 import { paymentFixtures } from "./payment-fixtures";
 // STRIPE_EDGE=live is the local-only PAY-001 test-mode proof: Stripe calls go to api.stripe.com.
-type WireBindings = AppBindings & { PROVIDER_DB?: D1Database; STRIPE_EDGE?: "live"; STRIPE_EDGE_RELAY?: string; WEBHOOK_RECEIVER_ORIGIN?: string; WEBHOOK_DEFAULT_TRANSPORT?: string };
+type WireBindings = AppBindings & { PROVIDER_DB?: D1Database; STRIPE_EDGE?: "live"; STRIPE_EDGE_RELAY?: string; WEBHOOK_RECEIVER_ORIGIN?: string; WEBHOOK_DEFAULT_TRANSPORT?: string; BOOKING_DELIVERY_TEST_CLOCK?: string };
 // A sandbox without direct egress relays the unchanged request bytes through a local forwarder to Stripe.
 const liveStripe = (relay?: string): typeof fetch => relay ? (input, init) => { const url = new URL(String(input)); return fetch(`${relay}/${url.hostname}${url.pathname}${url.search}`, init); } : fetch;
 const providerDb = (env: WireBindings) => env.PROVIDER_DB ?? env.DB;
@@ -30,6 +30,7 @@ const servicesFor = (env: WireBindings) => {
 export class BookingCoordinator extends ProductionCoordinator {
   protected services(env: WireBindings) {
     const services = servicesFor(env);
+    if (!env.BOOKING_DELIVERY_TEST_CLOCK) return services;
     const process = services.delivery.processUnknown.bind(services.delivery);
     services.delivery.processUnknown = async job => {
       const clock = await providerDb(env).prepare("SELECT value FROM wire_controls WHERE name='booking-delivery-clock'").first<{ value: number }>();
@@ -47,7 +48,7 @@ const worker = {
     if (webhookFixture) return webhookFixture;
     if (url.pathname === "/__test/mail") return capturedMail(env.DB);
     if (url.pathname === "/wire/init") { await initializeWire(providerDb(env)); return Response.json({ ok: true }); }
-    if (url.pathname === "/__fixtures/booking-delivery-clock" && request.method === "POST") {
+    if (env.BOOKING_DELIVERY_TEST_CLOCK && url.pathname === "/__fixtures/booking-delivery-clock" && request.method === "POST") {
       const { now } = await request.clone().json<{ now: string }>();
       const timestamp = Date.parse(now);
       if (!Number.isFinite(timestamp)) return new Response(null, { status: 400 });
