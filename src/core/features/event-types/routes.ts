@@ -46,7 +46,11 @@ export const eventTypeRoutes = new Hono<AppEnvironment>()
       if (!eventType) return apiError(context, 404, "event_not_available", "This event type is not publicly available.");
       // PAY-001: a paid event shows its USD price, or the price of each offered duration.
       const price = await context.get("services").payments.eventPrice(offer!.event.id);
-      return context.json({ profile: toPublicProfile(profile), eventType: isPaid(price) ? { ...eventType, price } : eventType });
+      return context.json({
+        profile: toPublicProfile(profile),
+        eventType: isPaid(price) ? { ...eventType, price } : eventType,
+        ...(offer?.event.bookingLink?.declinable ? { offerDeclinable: true as const } : {}),
+      });
     })
     .get("/api/app/event-types", async (context) => context.json(await context.get("services").eventTypes.listEventTypes()))
     .post("/api/app/event-types", validate("json", eventTypeCreationSchema), async (context) => {

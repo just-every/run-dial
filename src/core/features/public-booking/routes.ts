@@ -47,6 +47,14 @@ export const publicBookingRoutes = new Hono<AppEnvironment>()
     if ("kind" in result) return result.kind === "invalid_duration" ? invalidDuration(context) : apiError(context,410,result.kind,result.kind === "link_used" ? "This link has already been used." : "This booking link has expired.");
     return context.json(result);
   })
+  .post("/api/public/book/:handle/:slug/decline", validate("param", eventSchema), validate("json", z.object({ link: z.string().max(200) }).strict()), async context => {
+    const { handle, slug } = context.req.valid("param");
+    const services = context.get("services");
+    if (await services.hostProfile.getPublicProfile(handle) && await services.bookingLinks.decline(slug, context.req.valid("json").link)) {
+      return context.json({ declined: true });
+    }
+    return apiError(context, 404, "offer_not_available", "This offer is no longer available.");
+  })
   .post("/api/public/book/:handle/:slug/selection", validate("param", eventSchema), validate("json", selectionSchema), async (context) => {
     const result = await context.get("services").bookings.issuePublicSelection(context.req.valid("param").handle, context.req.valid("param").slug, context.req.valid("json").startAt, context.req.valid("json").inviteeTimezone, context.req.valid("json").durationMinutes, context.req.valid("json").link);
     return selectionResult(context, result);

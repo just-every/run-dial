@@ -1,3 +1,4 @@
+import { contract } from "./contract.mjs";
 import { runAxe } from "./booking-axe/run-axe.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -94,3 +95,5 @@ test("unanswered poll reminders follow explicit durable offsets and stop at ever
 test("Spanish built-in confirmation preserves saved language, local times, authority and frozen retry content", t => wireJourney(t, "confirmation-locale"));
 
 test("Google owned outage duplicates recover only for a current authorized booking and verified provider pair", t => wireJourney(t, "google-duplicate-recovery"));
+
+contract("AGENT-003", "time offers follow up twice and stop after booking, decline or expiry", t => wireJourney(t, "offer-follow-up"));

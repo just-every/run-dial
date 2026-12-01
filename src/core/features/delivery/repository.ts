@@ -1,4 +1,5 @@
 import type { ManagedCalendarCommandAdmission, ManagedCalendarRecoveryPair } from "../../platform/calendar/types";
+import { offerMailAuthorized } from "./offer-mail";
 import { duePollReminderIds, pollReminderAuthorized } from "./poll-reminders";
 import { ConfirmationDeliveryRepository } from "./confirmation-repository";
 import { BookingCorrespondenceRepository } from "./correspondence-repository";
@@ -38,6 +39,7 @@ export class DeliveryRepository {
   }
 
   pollReminderAuthorized(record: DeliveryOutboxRecord, now: string, secret: string) { return pollReminderAuthorized(this.binding,record,now,secret); }
+  offerMailAuthorized(record: DeliveryOutboxRecord, payload: Record<string, unknown>, now: string) { return offerMailAuthorized(this.binding, record, payload, now); }
   duePollReminderIds(now: string) { return duePollReminderIds(this.binding,now); }
 
   async recoverProcessing(now: string) {

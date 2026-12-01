@@ -34,7 +34,7 @@ function event(value: PublicEvent): PublicEvent {
 /** Root document data is untyped and can belong to another route during navigation. */
 export function seedEvent(value: unknown, handle: string, slug: string): PublicEventPayload | undefined {
   if (!record(value) || !isProfile(value.profile) || !isEvent(value.eventType) || value.profile.handle !== handle || value.eventType.slug !== slug) return undefined;
-  return { profile: profile(value.profile), eventType: event(value.eventType) };
+  return { profile: profile(value.profile), eventType: event(value.eventType), offerDeclinable: value.offerDeclinable === true };
 }
 export function seedProfile(value: unknown, handle: string): { profile: PublicProfile; eventTypes: PublicEvent[] } | undefined {
   if (!record(value) || !isProfile(value.profile) || value.profile.handle !== handle || !Array.isArray(value.eventTypes) || !value.eventTypes.every(isEvent)) return undefined;
