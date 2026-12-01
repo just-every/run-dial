@@ -272,6 +272,7 @@ export async function groupSeatJourney(rt, context) {
   assert.equal(first.startAt, waitlistStart);
   assert.ok(Date.parse(first.expiresAt) > Date.now() && Date.parse(first.expiresAt) - Date.now() <= 30 * 60_000, 'the offer has a 30-minute response window');
   await publicData(`${base}/waitlist-offer`, { offer: firstOffer }, 404, 223);
+  await publicData(`${workshopBase.replace('/dial-host/', '/another-host/')}/waitlist-offer`, { offer: firstOffer }, 404, 223);
   await selectOffer(firstOffer, 404, 223, initialSlots[22].startAt);
   const expiringSelection = await selectOffer(firstOffer, 201, 223);
   assert.equal(expiringSelection.expiresAt, first.expiresAt);
@@ -298,15 +299,23 @@ export async function groupSeatJourney(rt, context) {
   await runCron();
   assert.equal((await waitlistMail()).length, 2, 'later entries do not receive an offer while the session is full');
   const queuedPreview = await rt.data('/api/app/privacy/preview', { email: address(802) });
+  assert.equal(queuedPreview.waitlists, 1);
   const erasedWaitlist = await rt.data('/api/app/privacy/erase', { email: address(802), confirmation: queuedPreview.confirmation, expiresAt: queuedPreview.expiresAt });
   assert.equal(erasedWaitlist.localComplete, true);
   assert.equal((await rt.db.prepare('SELECT count(*) AS n FROM group_waitlist_entries WHERE email=?').bind(address(802)).first()).n, 0);
   await join(803, 225);
+  const beforeSignup = await rt.data('/api/app/privacy/preview', { email: address(804) });
+  await join(804, 226);
+  await rt.data('/api/app/privacy/erase', { email: address(804), confirmation: beforeSignup.confirmation, expiresAt: beforeSignup.expiresAt }, 409);
+  await publicData(`/api/public/manage/${tokenOf(waitingSeats[1])}/cancel`, {}, 200, 227);
   await rt.data(`/api/app/event-types/${workshop.id}/availability-overrides/${waitlistSlot.hostDate}`, { mode: 'closed', windows: [] }, 200, 'PUT');
-  for (const seat of [...waitingSeats.slice(1), claimedSeat]) await publicData(`/api/public/manage/${tokenOf(seat)}/cancel`, {}, 200, 227);
+  for (const seat of [waitingSeats[2], claimedSeat]) await publicData(`/api/public/manage/${tokenOf(seat)}/cancel`, {}, 200, 227);
+  await rt.data('/api/app/booking-links', { kind: 'single_use', eventTypeId: ordinary.id, expiresAt: new Date(Date.now() + 3_600_000).toISOString(), offeredStarts: [waitlistStart], holdHours: 1 }, 409);
+  const expiredPending = await rt.db.prepare("UPDATE group_waitlist_entries SET expires_at='2000-01-01T00:00:00.000Z' WHERE event_type_id=? AND state='offered' AND email=?").bind(workshop.id, address(803)).run();
+  assert.equal(expiredPending.meta.changes, 1, 'the other event was blocked by the active offer alone');
   assert.equal(await offered(waitlistStart), true, 'waiting for a closed group session does not occupy the host’s time for other events');
   const reopened = await select(waitlistStart, 228, ordinaryBase);
-  await publicData(`${ordinaryBase}/confirm`, composition(ordinary, reopened.nonce, waitlistStart, 804), 201, 228);
+  await publicData(`${ordinaryBase}/confirm`, composition(ordinary, reopened.nonce, waitlistStart, 805), 201, 228);
   await runCron();
   assert.equal((await waitlistMail()).length, 2, 'a closed session does not issue another offer');
 

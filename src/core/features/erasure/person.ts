@@ -23,7 +23,7 @@ export class PersonErasure {
   constructor(private readonly db: D1Database, private readonly secret: string, private readonly processors?: {prepare(email:string,receiptId:string,actorId:string):Promise<void>;retry(receiptId:string):Promise<void>}) {}
   private records(email: string) { return personScope(this.db, email); }
   private signature(email: string, records: Awaited<ReturnType<PersonErasure["records"]>>, session: SessionRecord, expiresAt: number, operatorIdentityRetained: boolean) {
-    return hashToken(this.secret, "person-erasure-confirmation", JSON.stringify([email,records.bookings,records.requests,records.approvals,records.holds,records.entitlements,records.client,records.emails,records.polls,session.id,session.sessionId,expiresAt,operatorIdentityRetained]));
+    return hashToken(this.secret, "person-erasure-confirmation", JSON.stringify([email,records.bookings,records.requests,records.approvals,records.holds,records.entitlements,records.client,records.emails,records.polls,records.waitlists,session.id,session.sessionId,expiresAt,operatorIdentityRetained]));
   }
   async preview(raw: string, session: SessionRecord) {
     await assertErasureCensus(this.db);
@@ -31,7 +31,7 @@ export class PersonErasure {
     const email=foldEmail(raw), records=await this.records(raw), expiresAt=Date.now()+300_000;
     const pending=Boolean(await this.db.prepare("SELECT 1 FROM person_erasure_locks WHERE email IN(SELECT value FROM json_each(?))").bind(JSON.stringify(records.emails)).first());
     const operatorIdentityRetained=await scopeOperatorOverlap(this.db,records.emails);
-    return { bookings: records.bookings.length, requests: records.requests.length+records.approvals.length, payments: records.holds.length+records.entitlements.length, pending, operatorIdentityRetained, expiresAt,
+    return { bookings: records.bookings.length, requests: records.requests.length+records.approvals.length, waitlists: records.waitlists.length, payments: records.holds.length+records.entitlements.length, pending, operatorIdentityRetained, expiresAt,
       externalRequests: [...processorReceiptItems((await Promise.all(records.emails.map(alias => new ProcessorRequestsRepository(this.db).preview(alias)))).flat()),...(await Promise.all(records.emails.map(alias=>NoticeErasure.preview(this.db,alias)))).flat()], confirmation: await this.signature(email,records,session,expiresAt,operatorIdentityRetained) };
   }
   async erase(input: PersonConfirmation, session: SessionRecord, eraseEntity: EraseEntity, cleanupPending?: CleanupPendingPayments) {

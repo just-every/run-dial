@@ -1,4 +1,4 @@
-import { waitlistSeatPredicate, type WaitlistPriority } from "./waitlist-ledger";
+import { waitlistOfferOverlapPredicate, waitlistSeatPredicate, type WaitlistPriority } from "./waitlist-ledger";
 
 /** Confirmed current occurrences are the durable seat ledger. Cancelling or erasing one
  * booking releases only that booking's seat, in the existing booking transaction. */
@@ -13,6 +13,7 @@ export type Placement = {
 
 export function slotLedgerPredicate(input: Placement, priority: WaitlistPriority = "waiting", capacity: "available" | "full" = "available") {
   const waitlist = waitlistSeatPredicate(input, priority);
+  const waitlistOverlap = waitlistOfferOverlapPredicate(input);
   const excluded = input.excludedBookingId ?? null;
   return {
     sql: `NOT EXISTS (
@@ -32,11 +33,11 @@ export function slotLedgerPredicate(input: Placement, priority: WaitlistPriority
       WHERE o.is_current = 1 AND o.blocks_time = 1 AND b.state IN ('confirmed', 'rescheduled')
         AND b.event_type_id = ? AND o.start_at = ? AND o.end_at = ?
         AND (? IS NULL OR b.id <> ?)
-    ) + ${waitlist.seats} ${capacity === "full" ? ">=" : "<"} COALESCE((SELECT group_capacity FROM event_types WHERE id = ?), 1)
-    AND ${waitlist.overlaps}`,
+    ) + ${waitlist.sql} ${capacity === "full" ? ">=" : "<"} COALESCE((SELECT group_capacity FROM event_types WHERE id = ?), 1)
+    AND ${waitlistOverlap.sql}`,
     params: [excluded, excluded, input.occupiedEndAt, input.occupiedStartAt,
       input.eventId, input.startAt, input.endAt, input.occupiedStartAt, input.occupiedEndAt, input.eventId,
-      input.eventId, input.startAt, input.endAt, excluded, excluded, ...waitlist.seatParams, input.eventId, ...waitlist.overlapParams],
+      input.eventId, input.startAt, input.endAt, excluded, excluded, ...waitlist.params, input.eventId, ...waitlistOverlap.params],
   };
 }
 

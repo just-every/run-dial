@@ -112,7 +112,9 @@ contract('DATA-001', 'the actual Base cancellation ledger survives the full popu
     assert.equal(JSON.stringify(archive).includes(poll.token),false);assert.equal(JSON.stringify(archive).includes(poll.hash),false);
     assert.ok(archive.tables.find(t=>t.name==='meeting_polls').rows.every(row=>row.state==='closed'));
     const archivedWaitlist = archive.tables.find(table => table.name === 'group_waitlist_entries').rows;
-    assert.ok(archivedWaitlist.length && archivedWaitlist.every(row => row.state === 'closed'), 'waitlist history travels with live offers closed');
+    const originalWaitlist = source.db.prepare('SELECT * FROM group_waitlist_entries ORDER BY id').all();
+    assert.ok(originalWaitlist.some(row => row.state === 'offered'));
+    assert.deepEqual(archivedWaitlist, originalWaitlist.map(row => ({ ...row, state: 'closed' })), 'waitlist history preserves every field except closing live offers');
     assert.ok(archive.tables.find(t=>t.name==='meeting_polls').rows.every(row=>row.reminder_offsets_json==='[120,60]'),'the owner reminder configuration survives as closed history');
     assert.equal(archive.tables.find(t=>t.name==='poll_votes').rows[0].choice,'yes');
     assert.equal(JSON.stringify(archive).includes(remembered.token),false);
@@ -138,6 +140,7 @@ contract('DATA-001', 'the actual Base cancellation ledger survives the full popu
     await assert.rejects(restoreArchive(destination,changedOwner),/archive-missing-bootstrap-authority/);
     assert.equal(target.db.prepare('SELECT count(*) AS n FROM bookings').get().n,0,'an archive cannot demote the protected bootstrap owner');
     await restoreArchive(destination, archive);
+    assert.deepEqual(target.db.prepare('SELECT * FROM group_waitlist_entries ORDER BY id').all().map(row => ({ ...row })), archivedWaitlist);
     assert.equal(target.db.prepare('SELECT count(*) AS n FROM active_group_waitlist').get().n, 0, 'restored waitlists cannot reserve or send offers');
     await localeProjectionRestored(source.db, target.db, workflowCopyId);
     await clientProjectionRestored(source.db, target.db, remembered);

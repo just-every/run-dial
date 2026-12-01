@@ -1,4 +1,7 @@
 import { createId } from "../../shared/ids";
+import { approvalHoldPredicate } from "../availability";
+import { offeredHoldPredicate } from "../booking-links";
+import { paymentHoldPredicate } from "../payments";
 import { blockedAddressSql, blockedAddressValues } from "../public-abuse";
 import { slotLedgerPredicate, type Placement } from "./slot-ledger";
 
@@ -63,11 +66,14 @@ export class GroupWaitlistRepository {
 
   async promote(id: string, slot: Placement, expiresAt: string, now: string) {
     const ledger = slotLedgerPredicate(slot, "offered");
+    const interval = [slot.occupiedStartAt, slot.occupiedEndAt] as const;
+    const holds = [offeredHoldPredicate(...interval), paymentHoldPredicate(...interval), approvalHoldPredicate(...interval)];
     await this.db.batch([
       this.db.prepare(`UPDATE group_waitlist_entries SET state='offered',expires_at=?,updated_at=? WHERE id=? AND state='waiting'
         AND ?>strftime('%Y-%m-%dT%H:%M:%fZ','now')
         AND id=(SELECT id FROM active_group_waitlist WHERE event_type_id=? AND start_at=? AND state='waiting' ORDER BY enqueue_order LIMIT 1)
-        AND ${ledger.sql}`).bind(expiresAt, now, id, expiresAt, slot.eventId, slot.startAt, ...ledger.params),
+        AND ${ledger.sql} AND ${holds.map(hold => hold.sql).join(" AND ")}`)
+        .bind(expiresAt, now, id, expiresAt, slot.eventId, slot.startAt, ...ledger.params, ...holds.flatMap(hold => hold.params)),
       this.db.prepare(`INSERT INTO delivery_outbox(id,kind,idempotency_key,payload_json,state,attempts,next_attempt_at,created_at,updated_at)
         SELECT ?,'mail_send',?,json_object('groupWaitlistEntryId',id,'to',email),'pending',0,?,?,?
         FROM group_waitlist_entries WHERE id=? AND state='offered' AND expires_at=? AND updated_at=?
