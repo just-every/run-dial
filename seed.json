@@ -374,7 +374,6 @@
     "Optional tentative calendar display, direct mail decisions and native mobile approval (PAY-007 single and combined price/deposit-plus-fee requests use manual authorization and SetupIntent consent as applicable)",
     "Packages, coupons, gift certificates, memberships (PAY-004; native Stripe payments, deposits, refunds, consented fees, tax and invoices ship under PAY-001, PAY-003 and PAY-005)",
     "Biweekly or monthly series, and recurring events on a connected calendar",
-    "Scheduling polls",
     "Marketplace discovery, ratings, or invitee-submitted reviews",
     "SMS, WhatsApp, phone automation, CRM, campaigns, or marketing automation",
     "Automatic adoption of arbitrary external-calendar time or location edits",

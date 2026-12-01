@@ -4,8 +4,15 @@ import type { EventQuestionInput, EventTypeRecord } from "../event-types";
 import type { MailAttachment } from "../../platform/mail";
 import type { BookingCancellationTemplate } from "../delivery";
 import { normalizePhoneNumber } from "../../shared/phone";
+import { z } from "zod";
 
 export type InviteeAnswers = Record<string, string | string[]>;
+export const operatorBookingDetailsSchema = z.object({
+  locationId: z.string().max(80).optional(),
+  locationInput: z.string().max(1000).optional(),
+  answers: z.record(z.string().max(100), z.union([z.string().max(4_000), z.array(z.string().max(500)).max(50)])),
+});
+export type OperatorBookingDetails = z.infer<typeof operatorBookingDetailsSchema>;
 export type ValidatedInvitee = { name: string; email: string; answers: InviteeAnswers; guests?: string[] };
 export type BookingState = "confirmed" | "cancelled" | "rescheduled";
 export type DeliveryState = "pending" | "succeeded" | "failed";
@@ -202,10 +209,10 @@ export type BookingClaim = {
   emails: BookingEmail[];
 };
 
-export function validateInvitee(event: EventTypeRecord, candidate: { name: string; email: string; answers: unknown }): ValidatedInvitee | undefined {
+export function validateInvitee(event: EventTypeRecord, candidate: { name: string; email: string; answers: unknown }, nameLimit = 160): ValidatedInvitee | undefined {
   const name = candidate.name.trim();
   const email = candidate.email.trim().toLowerCase();
-  if (name.length === 0 || name.length > 160 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(email) || email.length > 320) return undefined;
+  if (name.length === 0 || name.length > nameLimit || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(email) || email.length > 320) return undefined;
   if (!isRecord(candidate.answers)) return undefined;
   const answers: InviteeAnswers = {};
   const questionKeys = new Set<string>();

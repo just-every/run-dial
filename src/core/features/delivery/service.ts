@@ -194,7 +194,10 @@ export class ProviderDeliveryService {
         if (released) event = {...event,title:`Reschedule requested: ${event.title}`,transparency:"transparent"};
       }
       event = { ...event, guestEmails: record.bookingId ? await this.repository.guestEmails(record.bookingId) : [] };
-      if (record.bookingId && await this.repository.guestsEnabled(record.bookingId)) event = { ...event, description: "Dial booking invitation. The invitee manages this booking." };
+      const guestPolicy = record.bookingId ? await this.repository.calendarGuestPolicy(record.bookingId) : null;
+      if (guestPolicy?.poll || guestPolicy?.guestLimit) {
+        event = { ...event, hideAttendees: Boolean(guestPolicy.poll), description: "Dial booking invitation. The invitee manages this booking." };
+      }
       const result = await this.calendar.upsertManagedEvent(event, beginCleanup => this.repository.calendarDuplicateRecoveryAdmitted(record, beginCleanup));
       const delivered = await this.repository.markCalendarDelivered(record, result);
       if (delivered.meetingFailed) throw new ProviderFailure("meeting_creation_failed", false);
@@ -269,7 +272,9 @@ export class ProviderDeliveryService {
       const kind = record.kind === "reminder" ? "reminder" : payload.messageKind;
       if (kind === "confirmation" || kind === "reschedule" || kind === "cancellation" || kind === "reminder" || kind === "rescheduleRequest" || kind === "rescheduleRequestReminder") {
         const data = await this.repository.correspondence(record.bookingId, record.occurrenceId);
-        if (kind === "confirmation" && data?.config.inviteeConfirmationEnabled === false) {
+        // The shared poll event carries no manage link, so the lead participant still needs their private confirmation.
+        if (kind === "confirmation" && data?.config.inviteeConfirmationEnabled === false
+          && !(await this.repository.calendarGuestPolicy(record.bookingId))?.poll) {
           // Queue order is not authority. Under the booking coordinator, attempt
           // the pending calendar write first; any failure still sends Dial mail.
           const calendar = await this.repository.confirmations.calendar(record);

@@ -1,4 +1,5 @@
 import { runAxe } from "./booking-axe/run-axe.mjs";
+import { contract } from "./contract.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -79,7 +80,7 @@ test("saved calendar correspondence follows reschedules and the invitation-link 
   await wireJourney(t, "calendar-correspondence-google");
   await wireJourney(t, "calendar-correspondence-microsoft");
 });
-test("EVENT-009/POLL-001 invitee guests receive invitations and changes without booking authority", t => wireJourney(t, "guests"));
+contract(["EVENT-009", "POLL-001"], "poll confirmation rechecks availability, releases holds and invites each participant once", t => wireJourney(t, "guests"));
 test("host reschedule requests preserve stored answers and guests through released and held invitee picks", t => wireJourney(t, "reschedule-request-context"));
 test("EVENT-008/PAY-007 approval requests authorize shown terms and confirm only after host approval and signed capture", t => wireJourney(t, "approval"));
 test("approval creates one Google Meet conference only after the owner decides and never on decline or expiry", t => wireJourney(t, "approval-meet"));

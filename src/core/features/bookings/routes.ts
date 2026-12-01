@@ -7,6 +7,7 @@ import { validate } from "../../shared/validation";
 import { unavailableTimeMessage, type SlotExclusion } from "../availability";
 import { reportRefusal } from "../reports";
 import { instantSchema, operatorListSchema, resolveOperatorBookingQuery } from "./operator-query";
+import { operatorBookingDetailsSchema } from "./types";
 
 const bookingIdSchema = z.object({ id: z.string().length(26) });
 const calendarConflictSchema = bookingIdSchema.extend({ conflictId: z.string().length(26) });
@@ -14,14 +15,12 @@ const operatorCreateSchema = z.object({
   idempotencyKey: z.string().uuid().optional(),
   requestId: z.string().length(26).optional(),
   eventTypeId: z.string().length(26),
-  locationId: z.string().max(80).optional(),
-  locationInput: z.string().max(1000).optional(),
+  ...operatorBookingDetailsSchema.shape,
   durationMinutes: z.number().int().min(5).max(480).optional(),
   startAt: instantSchema,
   inviteeTimezone: ianaTimeZoneSchema,
   name: z.string().trim().min(1).max(160),
   email: z.string().trim().email().max(320),
-  answers: z.record(z.string().max(100), z.union([z.string().max(4_000), z.array(z.string().max(500)).max(50)])),
   overrideNoticeAndHorizon: z.boolean().default(false),
 });
 const cancellationSchema = z.object({ reason: z.string().trim().max(500).optional() });

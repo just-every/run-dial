@@ -3,8 +3,9 @@ import { renderBrandedMail } from "../delivery/mail";
 import { createId, nowIso } from "../../shared/ids";
 import { createOpaqueToken, hashToken } from "../../platform/auth/tokens";
 import { foldEmail } from "../erasure";
+import { closePollStatements } from "../bookings";
 import type { Candidate, Participant, Poll, PollInput, Vote } from "./types";
-const pollFields="id,event_type_id AS eventTypeId,title,closes_at AS closesAt,state,show_tally AS showTally,hold_link_id AS holdLinkId,reminder_offsets_json AS reminderOffsetsJson";
+const pollFields="id,event_type_id AS eventTypeId,title,closes_at AS closesAt,state,show_tally AS showTally,hold_link_id AS holdLinkId,reminder_offsets_json AS reminderOffsetsJson,booking_id AS bookingId,booked_candidate_id AS bookedCandidateId";
 export class PollsRepository {
  readonly reminders: PollReminders;
  constructor(private readonly db:D1Database, private readonly secret:string,private readonly origin:string){this.reminders=new PollReminders(db,secret,origin);}
@@ -12,7 +13,7 @@ export class PollsRepository {
  async list(){return (await this.db.prepare(`SELECT ${pollFields} FROM meeting_polls ORDER BY created_at DESC,id DESC LIMIT 100`).all<Omit<Poll,"reminderOffsetsMinutes"> & {reminderOffsetsJson:string}>()).results.map(row=>this.view(row));}
  async get(id:string){const row=await this.db.prepare(`SELECT ${pollFields} FROM meeting_polls WHERE id=?`).bind(id).first<Omit<Poll,"reminderOffsetsMinutes"> & {reminderOffsetsJson:string}>();return row?this.view(row):null;}
  async candidates(id:string){return (await this.db.prepare("SELECT id,start_at AS startAt,end_at AS endAt FROM poll_candidates WHERE poll_id=? ORDER BY start_at,id").bind(id).all<Candidate>()).results;}
- async participants(id:string){return (await this.db.prepare("SELECT id,name,email,revision FROM poll_participants WHERE poll_id=? ORDER BY created_at,id").bind(id).all<Participant>()).results;}
+ async participants(id:string){return (await this.db.prepare("SELECT id,name,email,revision FROM poll_participants WHERE poll_id=? ORDER BY created_at,rowid").bind(id).all<Participant>()).results;}
  async votes(id:string){return (await this.db.prepare("SELECT candidate_id AS candidateId,choice FROM poll_votes WHERE participant_id=? ORDER BY candidate_id").bind(id).all<Vote>()).results;}
  async create(input:PollInput, slots:Array<{startAt:string;endAt:string}>,holdLinkId:string|null){
   const id=createId(),now=nowIso();const statements=[this.db.prepare("INSERT INTO meeting_polls(id,event_type_id,title,closes_at,show_tally,hold_link_id,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)").bind(id,input.eventTypeId,input.title,input.closesAt,input.showTally?1:0,holdLinkId,now,now)];
@@ -39,6 +40,6 @@ export class PollsRepository {
   ]);return next;
  }
  async settings(id:string,show:boolean){return this.db.prepare("UPDATE meeting_polls SET show_tally=?,updated_at=? WHERE id=? RETURNING id").bind(show?1:0,nowIso(),id).first();}
- async close(id:string){const now=nowIso();await this.db.batch([this.db.prepare("UPDATE delivery_outbox SET state='failed',last_error_code='poll_closed',updated_at=? WHERE state='pending' AND json_extract(payload_json,'$.pollParticipantId') IN(SELECT id FROM poll_participants WHERE poll_id=?)").bind(now,id),this.db.prepare("UPDATE booking_links SET revoked_at=?,updated_at=? WHERE id=(SELECT hold_link_id FROM meeting_polls WHERE id=?)").bind(now,now,id),this.db.prepare("UPDATE meeting_polls SET state='closed',updated_at=? WHERE id=?").bind(now,id)]);}
+ async close(id:string){await this.db.batch(closePollStatements(this.db,id,nowIso()));}
  async tally(id:string){return (await this.db.prepare("SELECT c.id AS candidateId,sum(CASE WHEN v.choice='yes' THEN 1 ELSE 0 END) AS yes,sum(CASE WHEN v.choice='if_needed' THEN 1 ELSE 0 END) AS ifNeeded,sum(CASE WHEN v.choice='no' THEN 1 ELSE 0 END) AS no FROM poll_candidates c LEFT JOIN poll_votes v ON v.candidate_id=c.id WHERE c.poll_id=? GROUP BY c.id ORDER BY c.start_at,c.id").bind(id).all<{candidateId:string;yes:number;ifNeeded:number;no:number}>()).results;}
 }

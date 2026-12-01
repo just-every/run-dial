@@ -28,6 +28,7 @@ contract('DATA-001', 'the actual Base cancellation ledger survives the full popu
     await processorErasureUpgrade(source.db);
     const remembered=await clientUpgrade(source.db);
     const poll=await pollUpgrade(source.db);
+    source.db.prepare("UPDATE meeting_polls SET state='closed', booking_id='bookings-1', booked_candidate_id='poll_candidates-1' WHERE id='meeting_polls-1'").run();
     await localeUpgrade(source.db);
     source.db.exec("UPDATE teams SET handle='planning' WHERE id='teams-1'");
     source.db.exec("UPDATE payment_movements SET stripe_customer_id='synthetic-dial-customer-1',stripe_customer_observed=1; UPDATE person_erasure_receipts SET stripe_sessions_retained=1; UPDATE anonymized_audit SET reason='Person erasure before payment confirmation'");
@@ -184,6 +185,7 @@ contract('DATA-001', 'the actual Base cancellation ledger survives the full popu
     const originalWaitlist = source.db.prepare('SELECT * FROM group_waitlist_entries ORDER BY id').all();
     assert.ok(originalWaitlist.some(row => row.state === 'offered'));
     assert.deepEqual(archivedWaitlist, originalWaitlist.map(row => ({ ...row, state: 'closed' })), 'waitlist history preserves every field except closing live offers');
+    assert.equal(archive.tables.find(t=>t.name==='meeting_polls').rows[0].booking_id, 'bookings-1');
     assert.ok(archive.tables.find(t=>t.name==='meeting_polls').rows.every(row=>row.reminder_offsets_json==='[120,60]'),'the owner reminder configuration survives as closed history');
     assert.equal(archive.tables.find(t=>t.name==='poll_votes').rows[0].choice,'yes');
     assert.equal(JSON.stringify(archive).includes(remembered.token),false);
@@ -255,6 +257,8 @@ contract('DATA-001', 'the actual Base cancellation ledger survives the full popu
     assert.equal(target.db.prepare('SELECT count(*) AS n FROM routing_capabilities').get().n, 0);
     assert.equal(target.db.prepare('SELECT count(*) AS n FROM client_remember_links').get().n,0,'restoring never recreates saved-details authority');
     assert.equal(target.db.prepare("SELECT count(*) AS n FROM meeting_polls WHERE state='open'").get().n,0,'restored poll configuration cannot schedule more reminders');
+    assert.deepEqual({ ...target.db.prepare("SELECT booking_id, booked_candidate_id FROM meeting_polls WHERE id='meeting_polls-1'").get() },
+      { booking_id: 'bookings-1', booked_candidate_id: 'poll_candidates-1' }, 'archive retains the winning candidate and booking');
     assert.equal(target.db.prepare('SELECT count(*) AS n FROM poll_vote_tokens').get().n,0,'restored participants have no live voting authority');
     const restoredReminder=target.db.prepare('SELECT state,last_error_code,payload_json FROM delivery_outbox WHERE id=?').get(poll.reminderId);
     assert.equal(restoredReminder.state,'failed','a reminder queued at export never resumes delivery');

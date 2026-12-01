@@ -12,6 +12,7 @@ const json = new DatabaseSync(':memory:');
 const confirmation = json.prepare("SELECT CASE WHEN json_type(?1, '$.inviteeConfirmationEnabled') IS NULL THEN json_set(?1, '$.inviteeConfirmationEnabled', json('true')) ELSE ?1 END AS templates_json");
 const invitation = json.prepare("SELECT CASE WHEN json_type(?1, '$.invitationManageLinkEnabled') IS NULL THEN json_set(?1, '$.invitationManageLinkEnabled', json('true')) ELSE ?1 END AS templates_json");
 export const rowUpgrades = {
+  'core/0114_poll_booking.sql': (table, row) => table === 'meeting_polls' ? { ...row, booked_candidate_id: null, booking_id: null } : row,
   "core/0113_custom_booking_reminders.sql": (table, row) => table === "workflow_rules" ? { ...row, reminder_offset_minutes: null } : row,
   // Report schedules and selections start empty in earlier archives.
   'core/0112_scheduled_reports.sql': (_table, row) => row,

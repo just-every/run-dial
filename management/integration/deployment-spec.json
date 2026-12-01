@@ -690,6 +690,12 @@
       "name": "0113_custom_booking_reminders.sql",
       "sha256": "051614616278ef05aa1f79066883675662f74ea0b4a55f03ecf6093f1564565f",
       "sql": "ALTER TABLE workflow_rules ADD COLUMN reminder_offset_minutes INTEGER\n  CHECK (reminder_offset_minutes BETWEEN 1 AND 10080);\nCREATE UNIQUE INDEX workflow_rules_custom_reminder_event ON workflow_rules(event_type_id)\n  WHERE reminder_offset_minutes IS NOT NULL AND removed_at IS NULL;\n\nCREATE INDEX delivery_outbox_custom_reminder ON delivery_outbox(\n  json_extract(payload_json, '$.customReminder.id'), created_at DESC, id DESC\n) WHERE kind = 'reminder' AND json_valid(payload_json);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0114_poll_booking.sql",
+      "sha256": "266acd326bc705432f1d56a889d5c6810ff65083765c27bda7a62ed12015fadb",
+      "sql": "-- A closed poll can keep its winning time even after the booking is erased.\nALTER TABLE meeting_polls ADD COLUMN booked_candidate_id TEXT REFERENCES poll_candidates(id) ON DELETE SET NULL;\nALTER TABLE meeting_polls ADD COLUMN booking_id TEXT REFERENCES bookings(id);\nCREATE UNIQUE INDEX meeting_polls_booking_idx ON meeting_polls(booking_id) WHERE booking_id IS NOT NULL;\n"
     }
   ],
   "compatibilityDate": "2026-09-08",
