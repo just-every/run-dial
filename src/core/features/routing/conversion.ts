@@ -1,10 +1,9 @@
-/** Resolve a consumed routing capability while creating a booking selection nonce.
- * The visitor's routing nonce grants attribution only to its matched event and host. */
+/** Resolve an attribution-only capability for its matched event and host. */
 export const routingSubmissionForSelection = `(
   SELECT s.id
   FROM routing_capabilities c
   JOIN routing_submissions s ON s.id = c.submission_id AND s.form_id = c.form_id
-  WHERE c.nonce_hash = ? AND c.consumed_at IS NOT NULL AND c.expires_at > ?
+  WHERE c.booking_conversion_hash = ? AND c.consumed_at IS NOT NULL AND c.expires_at > ?
     AND s.event_type_id = ? AND s.host_id = ? AND s.state = 'matched' AND s.booked_at IS NULL
 )`;
 

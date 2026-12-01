@@ -1,5 +1,5 @@
 import { AppointmentProducts } from "../../payments";
-import { routingNonceForBooking } from "../../routing/browser-handoff";
+import { routingConversionForBooking } from "../../../shared/routing-handoff";
 import { bookingAnalyticsEvent, useBookingAnalytics } from "./analytics";
 import { formatDay } from "./invitee-time";
 import { formatUsd, priceForDuration } from "../../../shared/event-price";
@@ -92,8 +92,8 @@ export function ChooseTime({ data, embedded = false, preview = false }: { data: 
     setSelecting(slot.startAt); setNotice("");
     try {
       const { handle } = data.profile, { slug } = data.eventType;
-      const routingNonce = embedded || preview ? undefined : routingNonceForBooking(handle, slug);
-      const response = await publicApi.api.public.book[":handle"][":slug"].selection.$post({ param: { handle, slug }, json: { link, routingNonce, startAt: slot.startAt, inviteeTimezone: selectionTimezone, durationMinutes } });
+      const routingConversion = embedded || preview ? undefined : routingConversionForBooking(handle, slug);
+      const response = await publicApi.api.public.book[":handle"][":slug"].selection.$post({ param: { handle, slug }, json: { link, routingConversion, startAt: slot.startAt, inviteeTimezone: selectionTimezone, durationMinutes } });
       if (!currentSelection()) return;
       if (!response.ok) {
         if (response.status === 409) { await refreshAvailability(); if (currentSelection()) setNotice("That time is no longer available. Choose from the current times."); return; }

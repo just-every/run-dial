@@ -1,6 +1,6 @@
 import { groupClaimPredicate, slotLedgerPredicate } from "../group-events";
 import { conversionStatements } from "../analytics";
-import { routingConversionStatement, routingSubmissionForSelection } from "../routing/conversion";
+import { routingConversionStatement, routingSubmissionForSelection } from "../routing";
 import { entitlementGuard, redeemStatements, restoreEntitlementStatements } from "../payments";
 import { ApprovalsRepository } from "./approvals";
 import { GuestsRepository } from "./guests";
@@ -52,7 +52,7 @@ export class BookingsRepository {
   async createNonce(input: {
     nonceHash: string;
     linkId?: string;
-    routing?: { nonceHash: string; hostId: string };
+    routing?: { conversionHash: string; hostId: string };
     purpose: "confirm" | "reschedule";
     eventTypeId: string;
     bookingId?: string;
@@ -65,7 +65,7 @@ export class BookingsRepository {
       .prepare(`INSERT INTO booking_nonces (id, nonce_hash, purpose, event_type_id, booking_id, selection_start_at, selection_end_at, invitee_timezone, expires_at, created_at, link_id, routing_submission_id)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ${routingSubmissionForSelection})`)
       .bind(id, input.nonceHash, input.purpose, input.eventTypeId, input.bookingId ?? null, input.selection.startAt, input.selection.endAt, input.selection.inviteeTimezone, input.expiresAt, input.now, input.linkId ?? null,
-        input.routing?.nonceHash ?? null, input.now, input.eventTypeId, input.routing?.hostId ?? null)
+        input.routing?.conversionHash ?? null, input.now, input.eventTypeId, input.routing?.hostId ?? null)
       .run();
     return id;
   }

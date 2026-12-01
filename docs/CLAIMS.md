@@ -304,7 +304,7 @@ ROUTE-005 is partial: Routing outcomes and follow-up.
 
 Evidence: `tests/external-routing.test.mjs` ([ROUTE-005]), `migrations/core/0105_routing_conversion.sql`
 
-Gap: Single-workspace report counts booked, disqualified and still-unbooked qualified submissions by form, matched rule and source for the selected submission dates. A confirmation replay leaves the counts unchanged. Older qualified submissions lack reliable attribution and are excluded. Follow-up timing, disclosure and opt-out remain open.
+Gap: Single-workspace report counts booked, disqualified and still-unbooked qualified submissions by form, matched rule and source for the selected submission dates. A confirmation replay leaves the counts unchanged. Qualified submissions without public conversion tracking, including older matches, are excluded. Follow-up timing, disclosure and opt-out remain open.
 
 HOME-001 is done: Product landing.
 

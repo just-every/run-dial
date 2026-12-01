@@ -105,7 +105,7 @@ export class BookingsService {
     return this.getManageBooking(token);
   }
 
-  async issuePublicSelection(handle: string, slug: string, startAt: string, inviteeTimezone: string, durationMinutes?: number, link?: string, routingNonce?: string): Promise<BookingSelectionResult> {
+  async issuePublicSelection(handle: string, slug: string, startAt: string, inviteeTimezone: string, durationMinutes?: number, link?: string, routingConversion?: string): Promise<BookingSelectionResult> {
     if (!isCanonicalIanaTimeZone(inviteeTimezone) || !isIsoInstant(startAt)) return { kind: "invalid_timezone" };
     const verified = await this.availability.verifyPublicSelection(handle, slug, startAt, new Date(), undefined, durationMinutes, undefined, link);
     if (verified.kind !== "valid") return verified;
@@ -114,8 +114,8 @@ export class BookingsService {
     const rawNonce = createOpaqueToken();
     const now = nowIso();
     const expiresAt = new Date(Date.now() + nonceLifetimeMs).toISOString();
-    const routing = routingNonce && !verified.event.bookingLink
-      ? { nonceHash: await hashToken(routingNonce, this.runtime.SESSION_SECRET), hostId: verified.profile.id }
+    const routing = routingConversion && !verified.event.bookingLink
+      ? { conversionHash: await hashToken(routingConversion, this.runtime.SESSION_SECRET), hostId: verified.profile.id }
       : undefined;
     await this.repository.createNonce({
       nonceHash: await hashToken(rawNonce, this.runtime.SESSION_SECRET),

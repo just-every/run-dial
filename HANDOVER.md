@@ -1,5 +1,11 @@
 # Dial handover
 
+## Routing conversion
+
+- Bookings → Reports counts public routing outcomes by submission date, form, matched rule and source. Explicit source takes precedence over UTM source. Qualified submissions without tracking are excluded because their conversion history is unknown. The booked count survives cancellation and is recorded in the same write as confirmation.
+- Migration 0105 preserves existing rows. Archive export retains the reporting facts and excludes the capability hashes. Booking erasure clears the booking association and submitted source text from the conversion record.
+- ROUTE-005 remains partial pending follow-up mail, disclosure and opt-out. REPORT-001 still needs routing drill-through. Verification uses local Workerd and synthetic providers.
+
 ## Release 0.5.0 (20 Oct 2026)
 
 - 0.5.0 carries AUTH-001, DATA-003, NOTIFY-008 and REQUEST-004 (per-event alternative-request routing) to done, with NOTIFY-001, NOTIFY-009's invitation manage link (migrations 0064 and 0065), PUBLIC-006, BOOK-009, BOOK-011, BOOK-012, REQUEST-003, OPER-002, CUSTOM-001 and EDITOR-001 landed since 0.4.2. Pins rer 0.2.68.

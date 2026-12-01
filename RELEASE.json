@@ -25,5 +25,5 @@
     }
   ],
   "breaking": false,
-  "agentUpdateInstructions": "Update Dial 0.5.2 in place with the pinned rer 0.2.140; there are no migrations. Redeploy as usual: the held MAIL_API_KEY and MAIL_FROM are kept, and no env-file or --set-secret change is needed. After the update Dial no longer sends a {} probe to the managed-mail relay each minute; mail health comes from real sends."
+  "agentUpdateInstructions": "Update Dial 0.5.2 in place with the pinned rer 0.2.140 for the 0.5.3 mail change. The held MAIL_API_KEY and MAIL_FROM are kept. Mail health comes from real sends. For source revisions with ROUTE-005 conversion reporting, apply migration 0105 in filename order using the standard migration runner."
 }

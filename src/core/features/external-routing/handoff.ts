@@ -1,5 +1,5 @@
 import { mappingSource } from "./mapping";
-import { routingHandoffStorageKey } from "../routing/browser-handoff";
+import { routingConversionStorageKey } from "../../shared/routing-handoff";
 
 export const handoffPath = "/api/public/external-routing/handoff";
 
@@ -48,7 +48,8 @@ ul{margin:0 0 12px;padding-left:20px}
  */
 export const handoffScript = String.raw`(() => {
 ${mappingSource}
-  const STORE = '${routingHandoffStorageKey}', BOOK = /^\/book\/[a-z0-9-]{1,80}\/[a-z0-9-]{1,80}$/;
+  const STORE = 'dial-external-routing:v1', CONVERSION_STORE = '${routingConversionStorageKey}';
+  const BOOK = /^\/book\/[a-z0-9-]{1,80}\/[a-z0-9-]{1,80}$/;
   const title = document.getElementById('title'), detail = document.getElementById('detail'), actions = document.getElementById('actions');
   try { window.opener = null; } catch { /* Already detached. */ }
   const read = () => { try { return JSON.parse(sessionStorage.getItem(STORE) || 'null'); } catch { return null; } };
@@ -90,7 +91,10 @@ ${mappingSource}
     if (response.ok && typeof body.bookingPath === 'string' && BOOK.test(body.bookingPath)) {
       const query = dialBookingQuery(record.payload.prefill);
       const target = body.bookingPath + (query ? '?' + query : '');
-      write({ key: record.key, stage: 'done', target, nonce: record.nonce });
+      if (typeof body.bookingConversion === 'string' && /^[A-Za-z0-9_-]{43}$/.test(body.bookingConversion)) {
+        sessionStorage.setItem(CONVERSION_STORE, JSON.stringify({ path: body.bookingPath, token: body.bookingConversion }));
+      }
+      write({ key: record.key, stage: 'done', target });
       return location.replace(target);
     }
     if (response.ok && typeof body.message === 'string') {
@@ -117,6 +121,7 @@ ${mappingSource}
       try { payload = dialDecode(fragment); } catch { return refusal('This link cannot be used', 'It does not hold a valid form submission. Return to the form and submit it again.'); }
       const key = await hex(fragment);
       if (!record || record.key !== key) {
+        sessionStorage.removeItem(CONVERSION_STORE);
         write({ key, stage: 'new', payload });
         // An edited form arriving while another attempt runs restarts cleanly on the new payload.
         if (starting) return location.reload();

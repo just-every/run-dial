@@ -2,10 +2,11 @@ import { Card } from "../../../app/ui/primitives";
 import type { RoutingConversionRow } from "../../reports/client";
 
 export function RoutingConversionReport({ rows }: { rows: RoutingConversionRow[] }) {
-  return <Card className="grid gap-3 p-4 sm:p-5">
+  return <Card className="grid min-w-0 gap-3 p-4 sm:p-5">
     <h2 id="routing-conversion-title" className="text-lg font-semibold text-ink">Routing conversion</h2>
-    <p className="text-sm leading-6 text-soft">Counts use the date each form was submitted. A qualified submission counts as abandoned until its booking is confirmed. Qualified submissions from before conversion tracking are excluded.</p>
+    <p className="text-sm leading-6 text-soft">Counts use the submission date. A tracked qualified submission counts as abandoned until its booking is confirmed. Tracking covers qualified submissions through public routing.</p>
     {rows.length === 0 ? <p className="text-sm text-soft">No routing outcomes in this period.</p> :
+      // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- Keyboard users need to scroll the table at narrow widths.
       <div className="overflow-x-auto" role="region" aria-labelledby="routing-conversion-title" tabIndex={0}>
         <table aria-labelledby="routing-conversion-title" className="w-full text-left text-sm text-ink">
           <thead>

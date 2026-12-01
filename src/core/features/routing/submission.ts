@@ -3,7 +3,7 @@ import type { z } from "zod";
 import type { AppEnvironment } from "../../app/context";
 import { apiError } from "../../shared/http";
 import { createId } from "../../shared/ids";
-import { hashToken } from "../../platform/auth/tokens";
+import { deriveOpaqueToken, hashToken } from "../../platform/auth/tokens";
 import type { RoutingForm, SubmissionResult, submissionSchema } from "./types";
 
 /** Evaluate the same ordered rules before either door issues or consumes authority. */
@@ -16,7 +16,7 @@ export function routingAnswerDecision(config:RoutingForm,answers:Record<string,s
 }
 
 /** The invitee and machine doors share the capability check and atomic submission. */
-export async function submitRoutingForm(context:Context<AppEnvironment>,formId:string,input:z.infer<typeof submissionSchema>){
+export async function submitRoutingForm(context:Context<AppEnvironment>,formId:string,input:z.infer<typeof submissionSchema>,includeBookingConversion=false){
  context.header("Cache-Control","no-store");
  const repository=context.get("services").routing,form=await repository.get(formId);
  if(!form)return apiError(context,404,"routing_form_not_found","This routing form is not available.");
@@ -24,6 +24,9 @@ export async function submitRoutingForm(context:Context<AppEnvironment>,formId:s
  const capability=await repository.capability(form.id,hash);
  if(!capability)return apiError(context,404,"routing_capability_invalid","This submission capability is not available.");
  if(capability.expiresAt<=new Date().toISOString())return apiError(context,410,"routing_capability_expired","Open the form again to submit your answers.");
+ const bookingConversion = includeBookingConversion ? await deriveOpaqueToken(input.nonce, secret, "routing-booking-conversion") : undefined;
+ const reply = (result: SubmissionResult, status: 200 | 201) =>
+  context.json(bookingConversion && "bookingPath" in result ? { ...result, bookingConversion } : result, status);
  const source = input.source || input.utm_source || null;
  const answers = Object.entries(input.answers).sort(([a],[b])=>a<b?-1:a>b?1:0);
  const payloadHash = await hashToken(JSON.stringify(source === null ? answers : { answers, source }), secret);
@@ -31,7 +34,7 @@ export async function submitRoutingForm(context:Context<AppEnvironment>,formId:s
   if(capability.payloadHash!==payloadHash)return apiError(context,409,"routing_payload_mismatch","This capability was already used with different answers.");
   const result=await repository.result(capability.submissionId);
   if(!result)throw new Error("routing_submission_missing");
-  return context.json(result);
+  return reply(result, 200);
  }
  const config=JSON.parse(form.configJson) as RoutingForm;
  const {invalid,rule}=routingAnswerDecision(config,input.answers);
@@ -43,12 +46,13 @@ export async function submitRoutingForm(context:Context<AppEnvironment>,formId:s
   if(!target)return apiError(context,409,"routing_target_unavailable","The selected booking destination is no longer available.");
   result={submissionId,eventTypeId:rule.eventTypeId,bookingPath:`/book/${target.handle}/${target.slug}`};
  }
- const stored=await repository.submit(form,capability.id,payloadHash,rule,result,source);
- if(stored)return context.json(stored,201);
+ const conversionHash = bookingConversion && rule ? await hashToken(bookingConversion, secret) : null;
+ const stored=await repository.submit(form,capability.id,payloadHash,rule,result,source,conversionHash);
+ if(stored)return reply(stored, 201);
  const current=await repository.capability(form.id,hash);
  if(current?.submissionId&&current.payloadHash===payloadHash){
   const replay=await repository.result(current.submissionId);
-  if(replay)return context.json(replay);
+  if(replay)return reply(replay, 200);
  }
  return apiError(context,409,"routing_submission_conflict","The submission changed or its destination is no longer available.");
 }

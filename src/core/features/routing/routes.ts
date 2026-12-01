@@ -26,5 +26,5 @@ export const routingRoutes = new Hono<AppEnvironment>()
   return context.json({id:form.id,title:form.title,questions:input.questions,capability:{nonce,expiresAt}});
  })
  .post("/api/public/routing/:id/submit",validate("param",formParams),validate("json",submissionSchema),async context=>{
-  return submitRoutingForm(context,context.req.valid("param").id,context.req.valid("json"));
+  return submitRoutingForm(context,context.req.valid("param").id,context.req.valid("json"),true);
  });

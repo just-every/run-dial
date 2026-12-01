@@ -23,7 +23,8 @@ export function bookingGraph(statements?: Declaration["statements"]) {
       { table: "move_in_targets", from: "bookings", where: "kind='booking' AND id=?", params: ["id"] },
     ],
     redact: [{ table: "availability_requests", from: "bookings", on: { booking_id: "id" }, set: { booking_id: null }, reason: "An unrelated request remains independently usable." },
-      { table: "booking_links", from:"bookings",on:{consumed_booking_id:"id"},set:{consumed_booking_id:null},reason:"Keep the used state without retaining the erased booking association." }],
+      { table: "booking_links", from:"bookings",on:{consumed_booking_id:"id"},set:{consumed_booking_id:null},reason:"Keep the used state without retaining the erased booking association." },
+      { table: "routing_submissions", from: "bookings", on: { booking_id: "id" }, set: { booking_id: null, source: null }, reason: "Keep the conversion count after removing the booking and its submitted source text." }],
   });
 }
 export function requestGraph(statements?: Declaration["statements"]) {
