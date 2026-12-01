@@ -30,10 +30,10 @@ function inviteeResult(stored: StoredSubmission, answers?: Record<string, string
 }
 
 /** The invitee and machine doors share the capability check and atomic submission. */
-export async function submitRoutingForm(context: Context<AppEnvironment>, formId: string, input: z.infer<typeof submissionSchema>, includeBookingAnswers = true) {
+export async function submitRoutingForm(context: Context<AppEnvironment>, formId: string, input: z.infer<typeof submissionSchema>, includeBookingAnswers = false) {
   context.header("Cache-Control", "no-store");
   const prefill = includeBookingAnswers ? input.answers : undefined;
-  const { routing: repository, eventTypes } = context.get("services");
+  const { routing: repository } = context.get("services");
   const form = await repository.get(formId);
   if (!form) return apiError(context, 404, "routing_form_not_found", "This routing form is not available.");
   const secret = context.get("runtime").SESSION_SECRET, hash = await hashToken(input.nonce, secret);
@@ -57,16 +57,15 @@ export async function submitRoutingForm(context: Context<AppEnvironment>, formId
   const submissionId = createId();
   let result: StoredSubmission = { submissionId, message: config.defaultMessage };
   if (rule) {
-    const target = await repository.target(rule.eventTypeId, rule.teamId);
-    const event = config.hosted ? await eventTypes.getEventType(rule.eventTypeId) : undefined;
-    if (!target || (config.hosted && (!event || event.requestOnly))) {
+    const target = await repository.target(rule.eventTypeId, rule.teamId, Boolean(config.hosted));
+    if (!target) {
       return apiError(context, 409, "routing_target_unavailable", "The selected booking destination is no longer available.");
     }
     result = { submissionId, eventTypeId: rule.eventTypeId, bookingPath: `/book/${target.handle}/${target.slug}`,
       ...(config.hosted && rule.bookingMappings?.length ? { bookingMappings: rule.bookingMappings } : {}),
     };
   }
-  const stored = await repository.submit(form, capability.id, payloadHash, rule, result);
+  const stored = await repository.submit(form, capability.id, payloadHash, rule, result, Boolean(config.hosted));
   if (stored) return context.json(inviteeResult(stored, prefill), 201);
   const current = await repository.capability(form.id, hash);
   if (current?.submissionId && current.payloadHash === payloadHash) {

@@ -42,7 +42,10 @@ export async function hostedIntakeJourney(browser, client, eventId, foreignFormI
     await editor.getByLabel("Into booking question").selectOption({ label: "Goal of the call" });
     await editor.getByLabel("Message when no route matches").fill(fallback);
     await editor.getByLabel("Carry hidden UTM parameters into the booking").check();
+    const published = editor.waitForResponse(response => response.url() === origin + "/api/app/routing-forms" && response.request().method() === "POST");
     await editor.getByRole("button", { name: "Publish form", exact: true }).click();
+    const publication = await published;
+    assert.equal(publication.status(), 201, publication.ok() ? undefined : await publication.text());
     await editor.getByText("Intake form published.", { exact: true }).waitFor();
     const publicLink = editor.locator('a[href*="/intake/"]');
     const url = new URL(await publicLink.getAttribute("href"));
@@ -128,6 +131,8 @@ export async function hostedIntakeJourney(browser, client, eventId, foreignFormI
       }
     });
     url.searchParams.set("utm_source", "conference");
+    url.searchParams.set("gclid", "synthetic-intake-google");
+    url.searchParams.set("li_fat_id", "synthetic-intake-linkedin");
     url.searchParams.set("unmapped", "never-forward");
     await page.goto(url.href);
     await expect.poll(() => recorded.filter(item => item.page === origin + url.pathname)).toEqual([
@@ -142,7 +147,7 @@ export async function hostedIntakeJourney(browser, client, eventId, foreignFormI
     await page.getByRole("button", { name: "Try again", exact: true }).click();
     await expect(page).toHaveURL(/\/book\/dial-host\/route-consult\?/);
     assert.deepEqual(submitStatuses, [201, 200]);
-    assert.deepEqual([...new URL(page.url()).searchParams.keys()].sort(), ["intake", "utm_source"]);
+    assert.deepEqual([...new URL(page.url()).searchParams.keys()].sort(), ["gclid", "intake", "li_fat_id", "utm_source"]);
     const matched = await state();
     assert.equal(matched.submissions.length, unmatched.submissions.length + 1);
     assert.equal(matched.submissions.at(-1).state, "matched");
@@ -150,8 +155,20 @@ export async function hostedIntakeJourney(browser, client, eventId, foreignFormI
     await submit(originalAnswers.nonce, "Different answers", 409);
     assert.equal((await state()).submissions.length, matched.submissions.length);
 
+    const draftMatchesPage = () => page.evaluate(expected => {
+      const draft = JSON.parse(sessionStorage.getItem("dial:booking-recovery") ?? "null");
+      return {
+        answer: draft?.answers?.q_goal === expected,
+        reference: Boolean(draft?.intake && draft.intake === new URL(globalThis.location.href).searchParams.get("intake")),
+      };
+    }, goal);
+    assert.deepEqual(await draftMatchesPage(), { answer: true, reference: true });
     await page.locator(".pb-slot-button").first().click();
-    await expect(page.getByLabel("Goal of the call", { exact: true })).toHaveValue(goal);
+    await page.waitForFunction(() => globalThis.location.pathname.endsWith("/details"));
+    assert.deepEqual(await draftMatchesPage(), { answer: true, reference: true });
+    const mappedQuestion = page.getByLabel("Goal of the call", { exact: true });
+    await expect(mappedQuestion).toBeEnabled({ timeout: 30_000 });
+    await expect(mappedQuestion).toHaveValue(goal, { timeout: 30_000 });
     assert.ok(!page.url().includes(encodeURIComponent(goal)));
     await page.getByLabel("Name", { exact: true }).fill("Intake Visitor");
     await page.getByLabel("Email", { exact: true }).fill(inviteeEmail);
@@ -159,14 +176,15 @@ export async function hostedIntakeJourney(browser, client, eventId, foreignFormI
     await page.getByRole("button", { name: "Confirm booking", exact: true }).click();
     const receipt = await confirmed;
     assert.equal(receipt.status(), 201);
+    assert.deepEqual(receipt.request().postDataJSON().clickIds, { gclid: "synthetic-intake-google", li_fat_id: "synthetic-intake-linkedin" });
     const { bookingReference } = await receipt.json();
     await expect(page.getByRole("heading", { name: "Booking confirmed.", exact: true })).toBeVisible();
     assert.equal(await page.evaluate(() => sessionStorage.getItem("dial:booking-recovery")), null);
     assert.equal((await guest.cookies()).length, 0);
     assert.equal((await state()).submissions.length, matched.submissions.length);
     await editor.goto(`${origin}/app/bookings/${bookingReference}`);
-    await expect(editor.getByText(goal, { exact: true })).toBeVisible();
-    await expect(editor.getByText("conference", { exact: true })).toBeVisible();
+    await expect(editor.getByText(`Goal of the call: ${goal}`, { exact: true })).toBeVisible();
+    await expect(editor.getByText("utm_source: conference", { exact: true })).toBeVisible();
     assert.equal(recorded.filter(item => item.event === "page_view" && item.page === origin + url.pathname).length, 1);
     assert.equal(recorded.filter(item => item.event === "slot_selected").length, 1);
     assert.equal(recorded.filter(item => item.event === "booking_confirmed").length, 1);

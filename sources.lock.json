@@ -7531,7 +7531,7 @@
       "executable": false
     },
     "src/core/features/public-api/resources.ts": {
-      "sha256": "6106c9539c928e832b19a2976dde0329b7a46c9d582cb5dd855e0e4f0f07e889",
+      "sha256": "b633b269f118d614ae43e41051d3fc40bdf5e7355b31b6ab585f2b19760cfd61",
       "executable": false
     },
     "src/core/features/public-api/routes.ts": {
@@ -8099,15 +8099,15 @@
       "executable": false
     },
     "src/core/features/routing/repository.ts": {
-      "sha256": "6c0fdc80c5150a1dc3e743d0b394a3d693f4a7f061e0649ed4cee3073c23af0c",
+      "sha256": "f04cfd8b1db7526e5b70066339f331e3b5eb93d83141269145d42bf0ea3cbbac",
       "executable": false
     },
     "src/core/features/routing/routes.ts": {
-      "sha256": "23362474d99380f9e72d6328b75fc4393d03075eda915d4aee3359b2a36dc7b6",
+      "sha256": "8f1c0e191990b54d88814ea9997b91b58cb457bff02e0b01c375cd7a4e4a1df0",
       "executable": false
     },
     "src/core/features/routing/submission.ts": {
-      "sha256": "df770c668f705e5b14500a1196b5376f4dfd07767c6a66d007287b61962fc60f",
+      "sha256": "bbb5521f573cdce6d10975cf4ae31d28c68e119e292a7f96936958b787c64125",
       "executable": false
     },
     "src/core/features/routing/types.ts": {
@@ -8119,7 +8119,7 @@
       "executable": false
     },
     "src/core/features/routing/ui/intake-forms-page.tsx": {
-      "sha256": "85afea7ea84684fa7e1470209b0e81167051ab9b3fa82f57241d4fd468d50efd",
+      "sha256": "80bc9d11efcd97869a6c37dd92e89191b48df02ba8b1bf8deeef36809d55a8e6",
       "executable": false
     },
     "src/core/features/routing/ui/intake-page.tsx": {
@@ -8419,7 +8419,7 @@
       "executable": false
     },
     "src/core/platform/public-admission.ts": {
-      "sha256": "ae26fed468a22c48a6fe59e5c806593d640c8e0807136dcf29b254cb205f8100",
+      "sha256": "2d0bdc9cb66ef34e262de2c3aa8e46ad1b8365c25de5e1d4b483c750ed3f91bc",
       "executable": false
     },
     "src/core/platform/site-reader/address.ts": {
@@ -9951,7 +9951,7 @@
       "executable": false
     },
     "tests/external-routing/hosted-journey.mjs": {
-      "sha256": "5ff00e7454c275185519a12112e0730d9205ff7fd5e235f84f3242f19e8a3ae4",
+      "sha256": "9f50d82b72ce258ebf007b5aec23ad1b56895e64b74790dcfaf5cd4c47ff8bd1",
       "executable": false
     },
     "tests/external-routing/parent-page.mjs": {

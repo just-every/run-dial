@@ -9,12 +9,12 @@ import { formParams, formSchema, submissionSchema, updateFormSchema, type Routin
 async function checkTargets(context: Context<AppEnvironment>, form: RoutingForm) {
   const { routing, eventTypes } = context.get("services");
   for (const rule of form.rules) {
-    const target = await routing.target(rule.eventTypeId, rule.teamId);
-    if (!target) return apiError(context, 400, "routing_target_unavailable", "Choose a published event belonging to the selected team.", [rule.id]);
-    if (!form.hosted) continue;
+    const target = await routing.target(rule.eventTypeId, rule.teamId, Boolean(form.hosted));
+    if (!target) return apiError(context, 400, "routing_target_unavailable",
+      form.hosted ? "Choose a published event that offers booking times." : "Choose a published event belonging to the selected team.", [rule.id]);
+    if (!form.hosted || !rule.bookingMappings?.length) continue;
     const event = await eventTypes.getEventType(rule.eventTypeId);
-    if (!event || event.requestOnly) return apiError(context, 400, "routing_target_unavailable", "Choose a published event that offers booking times.", [rule.id]);
-    if (rule.bookingMappings?.some(mapping => !event.questions.some(question =>
+    if (rule.bookingMappings.some(mapping => !event?.questions.some(question =>
       question.key === mapping.bookingKey && (question.kind === "text" || question.kind === "textarea")
     ))) return apiError(context, 400, "routing_mapping_invalid", "Map answers to text questions on the selected event.", [rule.id]);
   }
@@ -84,5 +84,5 @@ export const routingRoutes = new Hono<AppEnvironment>()
     return context.json({ id: form.id, title: form.title, questions: input.questions, revision, capability: { nonce, expiresAt } });
   })
   .post("/api/public/routing/:id/submit", validate("param", formParams), validate("json", submissionSchema), async context => {
-    return submitRoutingForm(context, context.req.valid("param").id, context.req.valid("json"));
+    return submitRoutingForm(context, context.req.valid("param").id, context.req.valid("json"), true);
   });

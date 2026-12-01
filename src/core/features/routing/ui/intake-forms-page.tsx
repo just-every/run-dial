@@ -33,7 +33,7 @@ export function IntakeFormsPage() {
   return <div className="grid gap-6">
     <PageHeader title="Intake forms" description="Ask invitees a few questions and send them to the right booking page." />
     {initial && events ? <>
-      <div className="flex flex-wrap gap-2" aria-label="Intake forms">
+      <div className="flex flex-wrap gap-2">
         <Button type="button" variant="secondary" aria-pressed={!selected} onClick={() => { setSelected(undefined); setNotice(""); }}>New form</Button>
         {forms.map(form => <Button key={form.id} type="button" variant="secondary" aria-pressed={form.id === selected}
           onClick={() => { setSelected(form.id); setNotice(""); }}>{form.title}</Button>)}
