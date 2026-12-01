@@ -40,7 +40,9 @@ contract('MIGRATE-002', 'the owner previews and imports an Acuity CSV silently, 
     const beforeProfile = await result(await rt.api('/api/app/profile'));
     assert.equal(profile.id, beforeProfile.id);
     assert.equal((await rt.upload('preview', files, { uploadIdentity: 'invalid' })).status, 400);
-    const { report } = await result(await rt.upload('preview', files));
+    const preview = await rt.upload('preview', files);
+    assert.equal(preview.headers.get('cache-control'), 'no-store');
+    const { report, acuityIntake } = await result(preview);
     assertReport(report);
     assert.equal(report.sourceUser.name, 'Acuity Scheduling CSV');
     assert.equal(report.hostZone, 'UTC');
@@ -50,6 +52,10 @@ contract('MIGRATE-002', 'the owner previews and imports an Acuity CSV silently, 
     });
     assert.equal(report.counts.questions.imported, 2);
     assert.deepEqual(report.items.filter(item => item.kind === 'questions').map(item => item.name), ['Intake goal', 'Intake goal']);
+    assert.deepEqual(acuityIntake.map(appointment => [appointment.name, appointment.answers[0].answer]), [
+      ['Ada Example', 'A useful, accessible\nworkspace'], ['Lin Example', 'Bring "the revisions".'],
+    ]);
+    assert.ok(!JSON.stringify(report).includes('the revisions'), 'Answer values stay out of the downloadable report');
     assert.ok(report.items.some(item => item.bookingOutcome === 'invalid' && /daylight-saving/u.test(item.reason)));
     for (const name of ['Calendar', 'Paid?', 'Certificate Code', 'Notes', 'Schedule', 'Intake form setup', 'Location, padding and price settings']) {
       assert.ok(report.items.some(item => item.name === name && item.outcome === 'skipped'), name);

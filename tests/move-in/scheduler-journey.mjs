@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { confirmAuthLink } from '../auth-client.mjs';
 import { runtime, instant } from './runtime.mjs';
 import { savedUploader } from './upload.mjs';
@@ -85,6 +86,8 @@ export async function schedulerConnections(){
   const before=await snapshot(rt),calls=rt.calls.length;
   const denied=await result(await api('/api/app/move-in/connections/calcom',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({token:'synthetic-dial-700'})}),403);assert.equal(denied.error.code,'role_forbidden');
   const preview=await result(await upload('preview',genericFiles()),403);assert.equal(preview.error.code,'role_forbidden');assert.equal(preview.uploadIdentity,undefined);
+  const acuityFiles=[{name:'appointments.csv',bytes:await readFile(new URL('./fixtures/acuity-appointments.csv',import.meta.url))}];
+  const acuityDenied=await result(await upload('preview',acuityFiles),403);assert.equal(acuityDenied.error.code,'role_forbidden');assert.equal(acuityDenied.acuityIntake,undefined);
   for(const path of ['/auth/operators','/api/app/bookings','/api/editor/config','/app'])assert.equal((await api(path)).status,403,'Import role foundation grants no other workspace authority');
   assert.equal(rt.calls.length,calls,'Member cannot contact a provider');assert.deepEqual(await snapshot(rt),before,'Refusals write nothing');
   await rt.db.prepare("UPDATE oa_operators SET role='admin' WHERE id='synthetic-dial-701'").run();

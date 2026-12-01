@@ -2,7 +2,7 @@
 
 # Implemented contract claims
 
-The contract census is 90 done / 36 partial / 63 missing (189 clauses).
+The contract census is 90 done / 37 partial / 62 missing (189 clauses).
 
 Read each claim with its full requirement and acceptance in [CONTRACT.md](../CONTRACT.md). A partial or missing claim keeps its remaining work explicit.
 
@@ -960,11 +960,11 @@ Evidence: `src/core/features/move-in/service.ts`, `src/core/features/move-in/map
 
 Gap: The cited paths cover part of the clause; the rest is still to build.
 
-MIGRATE-002 is missing: Acuity Scheduling move-in.
+MIGRATE-002 is partial: Acuity Scheduling move-in.
 
-Evidence: None.
+Evidence: Synthetic appointments CSV preview, silent apply, idempotent replay and undo via `tests/move-in-acuity.test.mjs` and `tests/move-in-browser.test.mjs`.
 
-Gap: No implementing code yet.
+Gap: API key and OAuth, calendar-to-host mapping, availability, full type and form setup, client and entitlement records, payment state and catch-up remain.
 
 MIGRATE-003 is missing: Microsoft Bookings move-in.
 

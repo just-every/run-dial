@@ -15,6 +15,7 @@ import { captureMode } from './catch-up';
 import { importedBookings } from './differences';
 import { captureFacts, recordFacts, forgetFacts } from './facts';
 import { describeDifferences, storedDifferences } from './difference-report';
+import { intakeReview } from './intake-review';
 export function importContext(db:D1Database,session:SessionRecord):D1ImportContext{
  return {destination:'dial',namespace:'saved-schedule',mappingVersion:'1',storage:{database:db,targets:importTargets},batchSize:2,maxBatches:1,reversalPolicy:'preserve-conflicts',
  // D1 permits 1000 queries per paid invocation; kit accounts all SQL; two source entities bound native statement expansion.
@@ -51,13 +52,13 @@ export class MoveInService{
   const generation=await uploadGeneration(context);
   const binding={owner:session.id,session:session.sessionId,source:sha256(identity(source.bundle.artifacts)),asOf,generation,bookingCount:source.data.scheduled_events.length};
   const upload=uploadIdentity?await verifyUploadIdentity(uploadIdentity,this.secret,binding):await issueUploadIdentity(this.secret,{...binding,asOf:existing?reportFromPlan(existing).asOf:asOf});
-  if(existing){const report=reportFromPlan(existing,'already here');report.items=report.items.map(item=>({...item,reason:`Already here. ${item.reason}`}));return {plan:existing,report,uploadIdentity:upload.identity,generation,operationKey};}
+  if(existing){const report=reportFromPlan(existing,'already here');report.items=report.items.map(item=>({...item,reason:`Already here. ${item.reason}`}));return {plan:existing,report,uploadIdentity:upload.identity,generation,operationKey,acuityIntake:source.provider==='acuity'&&!applying?intakeReview(existing):undefined};}
   const mode=await captureMode(this.db,source.data);
   if(source.provider==='acuity'&&mode.mode==='catch-up')throw new Error('A different Acuity CSV cannot update a saved import. Review or undo the saved import before applying a different export.');
   const catchUp=mode.mode==='catch-up'?{known:mode.known,imported:await importedBookings(this.db)}:undefined;
   const {plan}=await planMoveIn(files,choices,asOf,await this.snapshot(),context,this.secret,upload.nonces,catchUp);
   await guardErasedSources(plan,this.db);await reserveSourceContext(plan,context);
-  return {plan,report:reportFromPlan(plan,'preview',await describeDifferences(this.db,captureFacts(plan).differences)),uploadIdentity:upload.identity,generation};
+  return {plan,report:reportFromPlan(plan,'preview',await describeDifferences(this.db,captureFacts(plan).differences)),uploadIdentity:upload.identity,generation,acuityIntake:source.provider==='acuity'&&!applying?intakeReview(plan):undefined};
  }
  async apply(files:SavedFile[],choices:Choices,asOf:string,fingerprint:string,acknowledged:boolean,session:SessionRecord,uploadIdentity?:string){
   if(!acknowledged)throw new Error('Acknowledge losses, rejected overlaps and changed values before applying.');

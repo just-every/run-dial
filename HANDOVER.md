@@ -95,6 +95,11 @@ Saved-source import validation remains synthetic-only; no real account export
 has been supplied. The manifest names Calendly, Acuity Scheduling and SavvyCal as
 incumbent products; no real Calendly export has been checked.
 The import guide and source download naming identify the supported saved format.
+MIGRATE-002 now has an Acuity appointments CSV path in Settings → Move in.
+The native and hydrated browser tests use a synthetic export. The CSV preview
+shows saved answers and reports fields that require manual review. It imports
+draft types and future appointments for the single Dial host. API connection,
+calendar-to-host mapping, account records, paid state and catch-up remain open.
 The first preview captures its as-of instant when uploaded; repeated previews,
 choice changes, applying and resuming retain that instant. Reselecting files
 starts a fresh review. Native Base crypto supplies a separate 256-bit CSPRNG

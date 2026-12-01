@@ -13,7 +13,9 @@
       "height": 1000
     }
   ],
-  "contractChanges": {},
+  "contractChanges": {
+    "MIGRATE-002": "Partial. Owners and admins can preview and silently apply a saved Acuity appointments CSV with intake answers, replay it without duplicates, and undo unchanged imports. Full API and account migration remain open."
+  },
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,
