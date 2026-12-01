@@ -358,7 +358,7 @@ EMBED-001 is partial: Website embeds and builder plugins.
 
 Evidence: `tests/embed-document-authorization.test.mjs`, `tests/embed-document-authorization/browser.mjs`, `src/core/features/embeds/snippet.ts`, `src/core/features/embeds/embed-bootstrap.ts`
 
-Gap: Copyable floating and text-link popups, native booking changes, parent events, prefill and attribution, and the popup redirect ship. Builder-specific installation, height, colors and host-detail controls remain.
+Gap: Copyable floating and text-link popups ship with prefill, attribution, direct booking lifecycle events, and the configured redirect. Builder-specific installation, height, colors, host-detail controls and parent event delivery after payment or approval handoffs remain.
 
 EMBED-002 is missing: Browser extension.
 
