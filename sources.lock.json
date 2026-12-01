@@ -4427,7 +4427,7 @@
       "executable": false
     },
     "scripts/archive/correspondence.mjs": {
-      "sha256": "25315e00e56c3dfa5302203310f1f3d50fe62e5b77778ac8c08bf39eb25287b3",
+      "sha256": "082e4f44936b7080101b143352919d1d003eaa1c08cbe25f401f5495045407c1",
       "executable": false
     },
     "scripts/archive/custom-fields.mjs": {
@@ -5259,7 +5259,7 @@
       "executable": false
     },
     "src/agent-door/event-configuration-tools.ts": {
-      "sha256": "46f01abab39888fce07d52c29cb98ee0636202f8fd101a1f06a53ea38ccde7aa",
+      "sha256": "4edce38f8196adf87528ed6d41621b68ae46cd3199e033a818dc4199e10af680",
       "executable": false
     },
     "src/agent-door/event-hours-tools.ts": {
@@ -6603,7 +6603,7 @@
       "executable": false
     },
     "src/core/features/event-types/correspondence-routes.ts": {
-      "sha256": "f2db26bd80d2407c658af57182184acf646a8cb73dc5fc5225daed98475a60f6",
+      "sha256": "b115af9a66bdb87d3bb6193291d4c8650da40a04b1dd44e889da6a717eb5c82d",
       "executable": false
     },
     "src/core/features/event-types/date-overrides/repository.ts": {
@@ -8531,7 +8531,7 @@
       "executable": false
     },
     "src/core/shared/correspondence.ts": {
-      "sha256": "71cfd8e7c410d71dc033ccf24a499513261d7f3ec3d85f81d1e5eaa6d6c1b767",
+      "sha256": "4a853d4fd74e7e9c3d4a5c317e068dcec33b827ff8d5a98df54c90689456e904",
       "executable": false
     },
     "src/core/shared/drawing/Burst.tsx": {

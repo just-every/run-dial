@@ -12,7 +12,11 @@ export function validateCorrespondence(name, row) {
   if (!['event_correspondence', 'booking_correspondence'].includes(name)) return;
   let config;
   try { config = JSON.parse(row.templates_json); } catch { throw new Error('archive-invalid-correspondence'); }
-  if (!object(config) || Object.keys(config).some(key => !['templates', 'inviteeConfirmationEnabled', 'invitationManageLinkEnabled', 'requestRouting'].includes(key)) || Object.hasOwn(config, 'requestRouting') && !validRouting(config.requestRouting) || Object.hasOwn(config, 'inviteeConfirmationEnabled') && typeof config.inviteeConfirmationEnabled !== 'boolean' || Object.hasOwn(config, 'invitationManageLinkEnabled') && typeof config.invitationManageLinkEnabled !== 'boolean' || !Object.hasOwn(config, 'templates') || !object(config.templates)
+  const switches = ['inviteeConfirmationEnabled', 'invitationManageLinkEnabled', 'invitationDirectLinksEnabled'];
+  if (!object(config) || Object.keys(config).some(key => !['templates', 'requestRouting', ...switches].includes(key))
+    || switches.some(key => Object.hasOwn(config, key) && typeof config[key] !== 'boolean')
+    || Object.hasOwn(config, 'requestRouting') && !validRouting(config.requestRouting)
+    || !Object.hasOwn(config, 'templates') || !object(config.templates)
     || Object.keys(config.templates).some(key => !keys.includes(key)) || keys.slice(0, 10).some(key => !Object.hasOwn(config.templates, key))) throw new Error('archive-invalid-correspondence');
   for (const key of keys) {
     const template = config.templates[key];
