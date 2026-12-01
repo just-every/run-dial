@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { confirmAuthLink } from "../auth-client.mjs";
 import { pollEvent } from "../polls/fixture.mjs";
 import { wireMail, recipient, textBody } from "./mail-contracts.mjs";
 
@@ -124,6 +125,33 @@ export async function offerFollowUpJourney({ data, call, state, future, checks }
   expectOfferMail(await state(), late, 2);
   await cron(clock(lateSentAt, 5));
   expectOfferMail(await state(), late, 3);
+
+  const formerHost = "former-offer-host@example.test";
+  const { operator } = await data("/api/app/operators", { email: formerHost }, 201);
+  const invitation = (await data("/__test/mail")).map(row => row.message).find(message => message.to.includes(formerHost));
+  assert.ok(invitation, "the invited host receives a native sign-in message");
+  const inviteLink = invitation.text.match(/https?:\/\/\S+\/auth\/confirm\?token=\S+/u)?.[0];
+  assert.ok(inviteLink);
+  const signedIn = await confirmAuthLink(inviteLink);
+  assert.equal(signedIn.status, 303);
+  const authoredStart = erased.offeredStarts[0];
+  const authoredResponse = await fetch(origin + "/api/app/booking-links", {
+    method: "POST",
+    headers: { "content-type": "application/json", origin, cookie: signedIn.headers.get("set-cookie").split(";")[0] },
+    body: JSON.stringify({
+      eventTypeId: event.id, kind: "single_use", offeredStarts: [authoredStart], holdHours: 48,
+      expiresAt: clock(new Date().toISOString(), 7), followUpEmail: "independent-recipient@example.test",
+    }),
+  });
+  assert.equal(authoredResponse.status, 201);
+  const authored = await authoredResponse.json();
+  const authoredLink = new URL(authored.url).searchParams.get("link");
+  assert.equal((await data(`${eventView}?link=${authoredLink}`)).offerDeclinable, true);
+  await call(`/api/app/operators/${operator.id}/remove`, undefined, 204, "POST");
+  await call(`${eventView}?link=${authoredLink}`, undefined, 404);
+  assert.ok(slotsByStart(await availability()).has(authoredStart));
+  assert.equal((await state()).delivery_outbox.some(row => row.idempotency_key.startsWith(`booking-offer:${authored.id}:`)), false);
+
   checks.push("AGENT-003 sends one offer and at most two follow-ups at the granted offsets. Booking, decline and expiry stop later mail, and declining releases all held times and notifies the host once.");
 }
 

@@ -32,7 +32,7 @@ async function wireJourney(t, feature) {
     cleaned = true;
     if (server?.exitCode === null) { const stopped = new Promise(done => server.once("exit", done)); try { process.kill(-server.pid, "SIGTERM"); } catch { server.kill("SIGTERM"); } await stopped; }
     await nativeRuntime?.dispose();
-    const evidence = output.replace(/\/manage\/(?:invite\/)?[^/?\s"'<>]+/gu, "/manage/[redacted]").replace(/([?&]link=)[^&\s"'<>]+/gu, "$1[redacted]");
+    const evidence = output.replace(/\/manage\/(?:invite\/)?[^/?\s"'<>]+/gu, "/manage/[redacted]").replace(/([?&](?:link|token)=)[^&\s"'<>]+/gu, "$1[redacted]");
     await writeFile(evidencePath("booking-wire-worker.log"), evidence); await rm(state, { recursive: true, force: true });
   };
   t.after(cleanup);

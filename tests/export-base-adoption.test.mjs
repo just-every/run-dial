@@ -32,6 +32,37 @@ async function createEmailedOffer(db) {
   return { offerId, capability, hash };
 }
 
+contract(['DATA-001', 'AGENT-003'], 'the emailed offer round-trips as history without mail or link authority', async () => {
+  const source = await fixture();
+  const target = await schemaModel();
+  try {
+    const { offerId, capability, hash } = await createEmailedOffer(source.db);
+    const archive = await createArchive(testPlatform(source.db));
+    assert.equal(JSON.stringify(archive).includes(capability), false, 'the offer URL never travels in queued mail');
+    assert.equal(JSON.stringify(archive).includes(hash), false, 'the offer lookup hash never travels');
+    const destination = testPlatform(target.db);
+    await restoreArchive(destination, archive);
+    const offerQuery = "SELECT * FROM booking_links WHERE id=?";
+    assert.deepEqual(target.db.prepare(offerQuery).get(offerId), source.db.prepare(offerQuery).get(offerId));
+    assert.equal(target.db.prepare("SELECT 1 FROM booking_link_tokens WHERE link_id=?").get(offerId), undefined);
+    const offerMailQuery = "SELECT * FROM delivery_outbox WHERE json_extract(payload_json,'$.bookingOfferId')=? ORDER BY next_attempt_at";
+    const sourceOfferMail = source.db.prepare(offerMailQuery).all(offerId);
+    const restoredOfferMail = target.db.prepare(offerMailQuery).all(offerId);
+    assert.equal(restoredOfferMail.length, 3);
+    for (const [index, restored] of restoredOfferMail.entries()) {
+      const original = sourceOfferMail[index];
+      const { text, ...retained } = JSON.parse(original.payload_json);
+      assert.ok(text.includes(capability));
+      assert.deepEqual(JSON.parse(restored.payload_json), { ...retained, archiveHistorical: true });
+      assert.deepEqual({ ...restored }, { ...original, payload_json: restored.payload_json, state: 'failed', last_error_code: 'restored_historical_command' });
+    }
+    assert.deepEqual(await createArchive(destination), archive);
+  } finally {
+    source.db.close();
+    target.db.close();
+  }
+});
+
 contract('DATA-001', 'the actual Base cancellation ledger survives the full populated census and unknown future schema remains refused', async () => {
   const source = await fixture(); const target = await schemaModel();
   try {
@@ -94,10 +125,7 @@ contract('DATA-001', 'the actual Base cancellation ledger survives the full popu
     assert.ok(copiedWorkflow, 'the actual event duplication creates an attached workflow');
     assert.equal(copiedWorkflow.enabled, 1, 'local duplication preserves explicit enablement');
     assert.notEqual(copiedWorkflow.id, source.db.prepare("SELECT id FROM workflow_rules WHERE event_type_id='event_types-1'").get().id);
-    const { offerId, capability, hash } = await createEmailedOffer(source.db);
     const archive = await createArchive(testPlatform(source.db));
-    assert.equal(JSON.stringify(archive).includes(capability), false, 'the offer URL never travels in queued mail');
-    assert.equal(JSON.stringify(archive).includes(hash), false, 'the offer lookup hash never travels');
     const archivedCopy = archive.tables.find(table => table.name === 'workflow_rules').rows.find(row => row.id === copiedWorkflow.id);
     assert.deepEqual({ ...archivedCopy, enabled: copiedWorkflow.enabled, enabled_at: copiedWorkflow.enabled_at }, { ...copiedWorkflow }, 'archive preserves the complete copied configuration with only outbound authority disabled');
     assert.equal(archivedCopy.enabled, 0); assert.equal(archivedCopy.enabled_at, null);
@@ -183,20 +211,6 @@ contract('DATA-001', 'the actual Base cancellation ledger survives the full popu
     assert.equal(restoredReminder.state,'failed','a reminder queued at export never resumes delivery');
     assert.equal(restoredReminder.last_error_code,'restored_historical_command');
     assert.equal(JSON.parse(restoredReminder.payload_json).archiveHistorical,true);
-    const offerQuery = "SELECT * FROM booking_links WHERE id=?";
-    assert.deepEqual(target.db.prepare(offerQuery).get(offerId), source.db.prepare(offerQuery).get(offerId));
-    assert.equal(target.db.prepare("SELECT 1 FROM booking_link_tokens WHERE link_id=?").get(offerId), undefined);
-    const offerMailQuery = "SELECT * FROM delivery_outbox WHERE json_extract(payload_json,'$.bookingOfferId')=? ORDER BY next_attempt_at";
-    const sourceOfferMail = source.db.prepare(offerMailQuery).all(offerId);
-    const restoredOfferMail = target.db.prepare(offerMailQuery).all(offerId);
-    assert.equal(restoredOfferMail.length, 3);
-    for (const [index, restored] of restoredOfferMail.entries()) {
-      const original = sourceOfferMail[index];
-      const { text, ...retained } = JSON.parse(original.payload_json);
-      assert.ok(text.includes(capability));
-      assert.deepEqual(JSON.parse(restored.payload_json), { ...retained, archiveHistorical: true });
-      assert.deepEqual({ ...restored }, { ...original, payload_json: restored.payload_json, state: 'failed', last_error_code: 'restored_historical_command' });
-    }
     assert.deepEqual(target.db.prepare('SELECT * FROM oa_invitation_cancellations').all(), ledger);
     assert.deepEqual(target.db.prepare('SELECT * FROM oa_domain_rules').all(), source.db.prepare('SELECT * FROM oa_domain_rules').all());
     assert.equal(target.db.prepare('SELECT count(*) AS n FROM oa_step_up_challenges').get().n, 0);
