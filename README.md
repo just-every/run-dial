@@ -41,7 +41,7 @@ book available time, manage a booking through its private link, or ask the host
 for another window. Operators manage event types, availability, bookings,
 requests, and calendar connections.
 
-Public source: [just-every/run-dial](https://github.com/just-every/run-dial), release 0.2.0.
+Public source: [just-every/run-dial](https://github.com/just-every/run-dial).
 Licensed under the [MIT License](LICENSE).
 
 ## Run it on your computer
@@ -52,7 +52,7 @@ One line installs the latest `rer`, clones Dial into `run-dial` and starts it. G
 curl -fsSL https://runeditrun.com/install.sh | sh -s -- dev just-every/run-dial
 ```
 
-Already have Node 22 or later? `npx -y @runeditrun/rer dev just-every/run-dial` does the same. To start it again later, run the same line from the same folder, or `cd run-dial && rer dev`. The default clone follows
+Already have Node 22 or later? `npx -y @runeditrun/rer@0.2.140 dev just-every/run-dial` does the same. To start it again later, run the same line from the same folder, or `cd run-dial && rer dev`. The default clone follows
 `main`. To start from the tagged **v0.5.0** release instead, clone it yourself and
 run `rer dev` in the checkout:
 
@@ -75,8 +75,21 @@ automatically created owner is local to this checkout. `RER_OPEN` carries this
 checkout's local dev key in its fragment, which the page trades for a cookie:
 treat the line as a credential and do not share it.
 
+From an existing Git checkout where `rer` is unavailable, run
+`npx --yes @runeditrun/rer@0.2.140 install`, then put this checkout's
+`rer` on PATH with `export PATH="$PWD/node_modules/.bin:$PATH"`. Run
+`rer dev` from the same checkout. If rer's runtime downloader fails but npm
+can reach its registry, put the pinned tools on PATH before retrying:
+
+```sh
+npm install --prefix "$HOME/.local/share/dial-runtime" --no-save node@22.20.0 pnpm@10.12.4
+export PATH="$HOME/.local/share/dial-runtime/node_modules/.bin:$PATH"
+npx --yes @runeditrun/rer@0.2.140 install
+export PATH="$PWD/node_modules/.bin:$PATH"
+```
+
 If your local workflow needs a chosen owner address, fetch the checkout without
-starting it (`npx -y @runeditrun/rer install just-every/run-dial`), run explicit
+starting it (`npx -y @runeditrun/rer@0.2.140 install just-every/run-dial`), run explicit
 setup in `run-dial` before its first dev launch, then start dev:
 
 ```sh

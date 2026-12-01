@@ -2,7 +2,10 @@
 
 ## Run it locally
 
-From this runnable checkout, use the pinned Node 22.20.0 and pnpm 10.12.4:
+From a fresh checkout, use `rer dev` for an automatically created local owner.
+Follow [README.md](README.md#run-it-on-your-computer) to bootstrap the pinned
+rer, Node and pnpm versions if needed. To choose the local owner before the
+first launch, use:
 
 ```sh
 rer install
@@ -10,8 +13,9 @@ rer setup --owner-email you@example.com
 rer dev
 ```
 
-Use the real owner mailbox. Setup can prompt for it instead of putting the
-address in the command. `dev` prints `RER_SIGNED_IN EMAIL` and `RER_OPEN URL`:
+Use a mailbox you control for a real installation. A disposable local checkout
+can use an example address because it sends no mail. Setup can prompt for the
+address. `dev` prints `RER_SIGNED_IN EMAIL` and `RER_OPEN URL`:
 open that URL on this computer and Dial opens signed in as the owner; a fresh
 owner lands on authenticated `/setup`, see `OPERATIONS.md` for completion.
 `RER_OPEN` carries the checkout's local dev key in its fragment (it is only a

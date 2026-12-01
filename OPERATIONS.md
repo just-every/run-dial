@@ -77,12 +77,10 @@ render, and with it build, setup and verify, when the two differ. Reminders and
 retries need bookings, and bookings need a checked destination calendar, so a
 local install without Google has nothing to remind; `node
 scripts/verify-lifecycle-journey.mjs` drives the whole lifecycle on this schedule
-against synthetic provider HTTP. Preview runs no schedule and serves the fixed
-production Worker and assets after setup. Both are managed foreground servers
-on loopback and share the same owner and canonical data. Readiness output appears
-only after application health succeeds. Open the
-printed RER_SIGN_IN URL, choose the newest ordinary sign-in message, and
-follow its link. No email is sent.
+against synthetic provider HTTP. Preview serves the fixed production Worker
+and assets after setup and runs the same schedule. Both are managed foreground
+servers on loopback and share the same owner and canonical data. Readiness
+output appears only after application health succeeds.
 
 Local dev and demos silently suppress mail. Open the printed RER_OPEN link
 for one-click owner sign-in. The nav/title identify Dial Dev or Dial Demo,
