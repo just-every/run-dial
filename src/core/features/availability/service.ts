@@ -9,6 +9,7 @@ import { loadAvailabilityInput, type OperatorAvailabilityOptions } from "./input
 import { hostDateForInstant, buildRecommendationContext, listAvailableSlots, rankSlots, type AvailableSlot, type BusyInterval } from "./engine";
 import { AvailabilityRepository } from "./repository";
 import { diagnoseAvailability } from "./diagnostics";
+import { requestSlots, requestWindowsByHostDate, type RequestSlot } from "./request-slots";
 
 export type CalendarBusyRead =
   | { kind: "ok"; calendarRequired?: boolean; observedAt: string; intervals: BusyInterval[] }
@@ -113,6 +114,20 @@ export class AvailabilityService {
     const slot = listAvailableSlots(loaded.input).find((candidate) => Date.parse(candidate.startAt) === Date.parse(startAt));
     return slot ? { kind: "valid" as const, profile, event: effectiveEvent, slot, calendarRequired: loaded.calendarRequired }
       : { kind: "slot_invalid" as const, exclusions: diagnoseAvailability(loaded.input, startAt, now).exclusions };
+  }
+
+  async findRequestSlots(event: LinkEvent, hostZone: string, requested: Parameters<typeof requestWindowsByHostDate>[0], inviteeZone: string, starts?: ReadonlySet<string>, now = new Date()) {
+    const dates = requestWindowsByHostDate(requested, inviteeZone, hostZone, now);
+    const candidates: RequestSlot[] = [];
+    const selectedDays = starts && new Set([...starts].map(start => hostDateForInstant(start, hostZone)));
+    for (const [day, windows] of dates) {
+      if (selectedDays && !selectedDays.has(day)) continue;
+      const loaded = await this.loadInput({ ...event, requestOnly: false }, hostZone, day, 1, now, "fresh", { overrideNoticeAndHorizon: false });
+      if (!loaded) return { kind: "calendar_unavailable" as const };
+      candidates.push(...requestSlots(loaded.input, windows).filter(slot => !starts || starts.has(slot.startAt)));
+      if (candidates.length >= 3) break;
+    }
+    return { kind: "available" as const, slots: candidates.slice(0, 3) };
   }
 
   async diagnoseOperatorTime(eventTypeId: string, startAt: string, options: { overrideNoticeAndHorizon: boolean } = { overrideNoticeAndHorizon: false }, now = new Date(), durationMinutes?: number) {
