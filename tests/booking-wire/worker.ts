@@ -18,8 +18,9 @@ import { initializeWire, wireTransport } from "./transport";
 import { connectionWatchObservers } from "../../src/core/app/connection-watch";
 import { captureAuthMail, captureMail, capturedMail } from "../mail-capture";
 import { paymentFixtures } from "./payment-fixtures";
+import { readControlledClock } from "./controlled-clock";
 // STRIPE_EDGE=live is the local-only PAY-001 test-mode proof: Stripe calls go to api.stripe.com.
-type WireBindings = AppBindings & { PROVIDER_DB?: D1Database; STRIPE_EDGE?: "live"; STRIPE_EDGE_RELAY?: string; WEBHOOK_RECEIVER_ORIGIN?: string; WEBHOOK_DEFAULT_TRANSPORT?: string };
+type WireBindings = AppBindings & { PROVIDER_DB?: D1Database; STRIPE_EDGE?: "live"; STRIPE_EDGE_RELAY?: string; WEBHOOK_RECEIVER_ORIGIN?: string; WEBHOOK_DEFAULT_TRANSPORT?: string; WIRE_CONTROLLED_CLOCK?: string };
 // A sandbox without direct egress relays the unchanged request bytes through a local forwarder to Stripe.
 const liveStripe = (relay?: string): typeof fetch => relay ? (input, init) => { const url = new URL(String(input)); return fetch(`${relay}/${url.hostname}${url.pathname}${url.search}`, init); } : fetch;
 const providerDb = (env: WireBindings) => env.PROVIDER_DB ?? env.DB;
@@ -27,12 +28,20 @@ const servicesFor = (env: WireBindings) => {
   const runtime = parseRuntimeEnvironment(env), wire = wireTransport(providerDb(env), env.DB);
   return createServices(env.DB, runtime, env.ASSETS, { ...(env.WEBHOOK_DEFAULT_TRANSPORT ? {} : { webhookTransport: webhookWire(env.WEBHOOK_RECEIVER_ORIGIN) }), operatorNotifications: operatorNotificationCommand(env.BOOKING_COORDINATOR), files: env.FILES, calendar: runtime.CALENDAR_PROVIDER === "microsoft" ? new MicrosoftCalendarAdapter({ clientId: runtime.MICROSOFT_OAUTH_CLIENT_ID!, clientSecret: runtime.MICROSOFT_OAUTH_CLIENT_SECRET! }, wire) : new GoogleCalendarAdapter({ clientId: "wire-client", clientSecret: "wire-secret" }, wire), authMail: captureAuthMail(env.DB), mail: runtime.MAIL_PROVIDER === "development" ? captureMail(env.DB) : new BaseMailSender(env.DB, { ...runtime, ENVIRONMENT: "production" }, wire), calendarChanges: coordinatedCalendarChanges(env), connectionWatch: connectionWatchObservers(env), paymentsClock: async () => { const row = await providerDb(env).prepare("SELECT value FROM wire_controls WHERE name='entitlement-clock'").first<{ value: number }>(); return row?.value ? new Date(row.value) : new Date(); }, paymentsTransport: env.STRIPE_EDGE === "live" ? liveStripe(env.STRIPE_EDGE_RELAY) : wire });
 };
-export class BookingCoordinator extends ProductionCoordinator { protected services(env: WireBindings) { return servicesFor(env); } }
+export class BookingCoordinator extends ProductionCoordinator {
+  protected services(env: WireBindings) { return servicesFor(env); }
+  async fetch(request: Request) {
+    const env = this.env as WireBindings;
+    if (env.WIRE_CONTROLLED_CLOCK) await readControlledClock(providerDb(env));
+    return super.fetch(request);
+  }
+}
 const app = createApp(undefined, servicesFor);
 const worker = {
   async fetch(request: Request, env: WireBindings, context: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
     if (url.hostname !== "127.0.0.1") return new Response("Not found", { status: 404 });
+    if (env.WIRE_CONTROLLED_CLOCK && url.pathname !== "/wire/init") await readControlledClock(providerDb(env));
     const webhookFixture = await webhookFixtures(request, servicesFor(env), env);
     if (webhookFixture) return webhookFixture;
     if (url.pathname === "/__test/mail") return capturedMail(env.DB);
@@ -119,6 +128,9 @@ const worker = {
   },
   // Production's own Queue and Cron handlers, over the wire providers.
   async queue(batch: MessageBatch<unknown>, env: WireBindings) { await consumeJobs(batch, env, servicesFor(env)); },
-  async scheduled(_controller: ScheduledController, env: WireBindings) { await runScheduledWork(env, servicesFor(env)); },
+  async scheduled(_controller: ScheduledController, env: WireBindings) {
+    if (env.WIRE_CONTROLLED_CLOCK) await readControlledClock(providerDb(env));
+    await runScheduledWork(env, servicesFor(env));
+  },
 };
 export default worker;

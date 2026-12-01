@@ -12,6 +12,7 @@ import { connectionAlertMail } from "./connection-mails";
 import { pendingMeetFollowUp } from "./pending-meet";
 import { operatorMailRevoked, operatorRecipientAdmission } from "./operator-mail";
 import { calendarErasureRepair, calendarCleanupOutcome } from "../erasure";
+import { workflowDue } from "../workflows/eligibility";
 
 export type DeliveryKind = "calendar_upsert" | "calendar_cancel" | "mail_send" | "reminder";
 export type DeliveryOutboxRecord = {
@@ -203,15 +204,18 @@ export class DeliveryRepository {
     return result.meta.changes > 0;
   }
 
-  async workflowMailAuthorized(workflowId: string, version: number, creatorId: string, record: DeliveryOutboxRecord) {
-    if (!record.bookingId) return false;
-    return Boolean(await this.binding.prepare(`SELECT 1 FROM workflow_rules rule
-      JOIN oa_operators owner ON owner.id=rule.operator_id
-      JOIN workflow_dispatches dispatch ON dispatch.workflow_id=rule.id
-      WHERE rule.id=? AND rule.version=? AND rule.operator_id=? AND rule.enabled=1 AND rule.removed_at IS NULL
+  async workflowMailAuthorized(workflowId: string, version: number, creatorId: string, record: DeliveryOutboxRecord, now: string) {
+    if (!record.bookingId || !record.occurrenceId) return false;
+    return Boolean(await this.binding.prepare(`SELECT 1 FROM workflow_rules r
+      JOIN oa_operators owner ON owner.id=r.operator_id
+      JOIN workflow_dispatches dispatch ON dispatch.workflow_id=r.id
+      JOIN bookings b ON b.id=dispatch.booking_id AND b.event_type_id=r.event_type_id
+      JOIN booking_occurrences o ON o.id=b.current_occurrence_id
+      WHERE r.id=? AND r.version=? AND r.operator_id=? AND r.enabled=1 AND r.removed_at IS NULL
        AND owner.status='active' AND owner.role='owner'
-       AND dispatch.booking_id=? AND dispatch.outbox_id=? AND dispatch.workflow_version=rule.version`)
-      .bind(workflowId,version,creatorId,record.bookingId,record.id).first());
+       AND b.id=? AND o.id=? AND b.state IN ('confirmed','rescheduled')
+       AND dispatch.outbox_id=? AND dispatch.workflow_version=r.version AND ${workflowDue}`)
+      .bind(workflowId,version,creatorId,record.bookingId,record.occurrenceId,record.id,now).first());
   }
 
   async currentBookingMail(record: DeliveryOutboxRecord, cancelled: boolean, directContact = false) {

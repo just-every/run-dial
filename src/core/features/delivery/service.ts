@@ -258,7 +258,7 @@ export class ProviderDeliveryService {
     if (!message) throw new ProviderFailure("invalid_delivery_payload", false);
     if (payload.messageKind === "workflow" && (typeof payload.workflowId !== "string" || typeof payload.workflowVersion !== "number"
       || typeof payload.workflowCreatorId !== "string"
-      || !await this.repository.workflowMailAuthorized(payload.workflowId,payload.workflowVersion,payload.workflowCreatorId,record))) {
+      || !await this.repository.workflowMailAuthorized(payload.workflowId,payload.workflowVersion,payload.workflowCreatorId,record,now.toISOString()))) {
       throw new ProviderFailure("workflow_authority_revoked", false);
     }
     if (await this.repository.operatorMailRevoked(record)) throw new ProviderFailure("operator_removed", false);

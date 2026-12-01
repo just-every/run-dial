@@ -32,7 +32,7 @@ export async function runScheduledWork(env: AppBindings, services: AppServices) 
   await services.calendar.syncManagedEvents();
   await processDueCalendarDeletionProbes(env);
   await services.delivery.renewCalendarChannels();
-  await runWorkflows(env.DB,parseRuntimeEnvironment(env));
+  await runWorkflows(env.DB);
   await services.polls.repository.reminders.sweep();
   await services.delivery.enqueueDue(env.JOBS);
   await services.webhooks.delivery.enqueue(env.JOBS);
