@@ -27,6 +27,7 @@ import { detailsErrors, questionErrorKey } from "./details-validation";
 import { Question } from "./public-question";
 import { forgetRecoveryDraft, readRecoveryDraft, rememberRecoveryDraft } from "./booking-recovery-draft";
 import { dateInZone } from "./day-picker-model";
+import { forgetRoutingAnswers, readRoutingAnswers, routingTokenFromSearch } from "../../routing/client";
 import { prefilledAnswers, readLinkContext } from "./link-context";
 import { completeBooking, type CommittedConfirmation } from "./booking-completion";
 import type { PublicEventPayload } from "./types";
@@ -45,7 +46,7 @@ function BookingDetailsContent({ handle, slug, capability, embedded }: { handle:
   const { nonce, startAt, inviteeTimezone } = capability;
   const initial = seedSelection(useDocumentData<unknown>(), handle, slug, capability);
   const [linkContext] = useState(() => readLinkContext(search));
-  const initializedQuestions = useRef(Boolean(initial));
+  const initializedQuestions = useRef(Boolean(initial) && !routingTokenFromSearch(new URLSearchParams(search)));
   const [selection, setSelection] = useState<PublicSelection | undefined>(initial);
   const [data, setData] = useState<PublicEventPayload | undefined>(initial ? { profile: initial.host, eventType: initial.event } : undefined);
   const [missing, setMissing] = useState(false);
@@ -56,6 +57,7 @@ function BookingDetailsContent({ handle, slug, capability, embedded }: { handle:
   const [locationId, setLocationId] = useState(initial?.event.locations?.length === 1 ? initial.event.locations[0].key : "");
   const [locationInput, setLocationInput] = useState("");
   const link = new URLSearchParams(search).get("link") || undefined;
+  const routeToken = routingTokenFromSearch(new URLSearchParams(search));
   const [notice, setNotice] = useState("");
   const [saving, setSaving] = useState(false);
   const [selectionError, setSelectionError] = useState("");
@@ -83,10 +85,15 @@ function BookingDetailsContent({ handle, slug, capability, embedded }: { handle:
       setLocationId(previous => current.event.locations?.some(location => location.key === previous) ? previous : current.event.locations?.length === 1 ? current.event.locations[0].key : "");
       setMissing(false); setSelection(current); setData({ profile: current.host, eventType: current.event });
       const initialize = !initializedQuestions.current;
+      const routed = initialize ? readRoutingAnswers(routeToken) : undefined;
+      if (routed?.name && !linkContext.name) setName(routed.name.slice(0, 160));
+      if (routed?.email && !linkContext.email) setEmail(routed.email.slice(0, 320));
       initializedQuestions.current = true;
-      setAnswers((previous) => initialize ? prefilledAnswers(current.event.questions, linkContext) : retainConfiguredAnswers(current.event.questions, previous));
+      setAnswers((previous) => initialize ? prefilledAnswers(current.event.questions, {
+        ...linkContext, answers: { ...Object.fromEntries(Object.entries(routed ?? {}).map(([key, value]) => [key, [value]])), ...linkContext.answers },
+      }) : retainConfiguredAnswers(current.event.questions, previous));
     } catch { if (currentRead() && !attempt.current.pending) setSelectionError("Your selected time could not be refreshed. Your details are kept; reload it to retry."); }
-  }, [handle, inviteeTimezone, nonce, slug, startAt, linkContext, link]);
+  }, [handle, inviteeTimezone, nonce, slug, startAt, linkContext, link, routeToken]);
   useEffect(() => {
     const reads = order.current, writes = submissions.current;
     const draft = readRecoveryDraft(handle, slug);
@@ -113,7 +120,7 @@ function BookingDetailsContent({ handle, slug, capability, embedded }: { handle:
     }
     submitting.current = true; order.current.invalidate();
     const currentSubmission = submissions.current.begin();
-    const input = attempt.current.begin({ ...(credit ? { redemption: credit.redemption, shownPriceCents: currentSelection.payment?.priceCents, shownPaymentCents: credit.dueNowCents } : {}), clickIds: linkContext.clickIds, embedded, ...(currentSelection.guestLimit ? {guests:guestEmails(guests)} : {}), nonce: currentSelection.nonce, startAt: currentSelection.selection.startAt, inviteeTimezone: currentSelection.selection.inviteeTimezone, name, email, answers, ...(chosenLocationId ? { locationId: chosenLocationId } : {}), ...(locationInput ? { locationInput } : {}), ...(link ? { link } : {}), ...(Object.keys(linkContext.attribution).length ? { attribution: linkContext.attribution } : {}), ...(currentSelection.payment?.consent ? { cardConsent: { accepted: consented, version: currentSelection.payment.consent.version } } : {}), ...(currentSelection.approval && currentSelection.payment?.mode === "payment" ? { shownPriceCents:currentSelection.payment.priceCents, shownPaymentCents: tax.quote?.dueNowTotalCents ?? currentSelection.payment.amountCents } : {}), ...(currentSelection.payment?.taxRequired && tax.address && tax.quote ? { billingAddress: tax.address, shownTaxCents: tax.quote.dueNowTaxCents } : {}) });
+    const input = attempt.current.begin({ ...(routeToken ? { routeToken } : {}), ...(credit ? { redemption: credit.redemption, shownPriceCents: currentSelection.payment?.priceCents, shownPaymentCents: credit.dueNowCents } : {}), clickIds: linkContext.clickIds, embedded, ...(currentSelection.guestLimit ? {guests:guestEmails(guests)} : {}), nonce: currentSelection.nonce, startAt: currentSelection.selection.startAt, inviteeTimezone: currentSelection.selection.inviteeTimezone, name, email, answers, ...(chosenLocationId ? { locationId: chosenLocationId } : {}), ...(locationInput ? { locationInput } : {}), ...(link ? { link } : {}), ...(Object.keys(linkContext.attribution).length ? { attribution: linkContext.attribution } : {}), ...(currentSelection.payment?.consent ? { cardConsent: { accepted: consented, version: currentSelection.payment.consent.version } } : {}), ...(currentSelection.approval && currentSelection.payment?.mode === "payment" ? { shownPriceCents:currentSelection.payment.priceCents, shownPaymentCents: tax.quote?.dueNowTotalCents ?? currentSelection.payment.amountCents } : {}), ...(currentSelection.payment?.taxRequired && tax.address && tax.quote ? { billingAddress: tax.address, shownTaxCents: tax.quote.dueNowTaxCents } : {}) });
     setPending(true); setSaving(true); setNotice("");
     try {
       const response = await publicApi.api.public.book[":handle"][":slug"].confirm.$post({
@@ -154,6 +161,7 @@ function BookingDetailsContent({ handle, slug, capability, embedded }: { handle:
         return;
       }
       attempt.current.unknown();
+      forgetRoutingAnswers(routeToken);
       if (response.status === 202) {
         // PAY-001: the slot is held while the invitee pays; Stripe's signed event confirms the booking.
         const step = await response.json() as unknown as { payment?: { checkoutUrl: string }; approvalRequired?: boolean; approval?: {url:string} };

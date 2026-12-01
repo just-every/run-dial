@@ -5,3 +5,6 @@ export { dateInZone, dayLabel, groupSlotsByDay, shiftHostDate, slotTimeLabel } f
 export type { PickerAvailability, PickerSlot } from "./ui/day-picker-model";
 
 export { PublicTheme, PublicHeader, PublicFooter } from "./ui/public-shell";
+export { readLinkContext } from "./ui/link-context";
+export { PublicRecoveryPage } from "./ui/recovery-page";
+export { safePostBookingRedirect } from "./ui/booking-completion";

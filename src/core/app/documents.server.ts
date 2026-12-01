@@ -8,6 +8,7 @@ import { createApp } from "./hono";
 import { createServices } from "./services";
 import type { AppBindings } from "./bindings";
 import { parseRuntimeEnvironment } from "../shared/runtime-env";
+import { routingId } from "../features/routing/types";
 import { canReadEmbedDocument } from "./embed-document-policy";
 
 const bindings = () => env as unknown as AppBindings;
@@ -55,6 +56,11 @@ export async function readPublicDocument(path: string): Promise<{ status: number
   const pieces = url.pathname.split("/").filter(Boolean);
   let endpoint: string | undefined;
   if (url.pathname === "/") endpoint = "/api/public/home/profile";
+  else if (pieces[0] === "routing" && pieces.length === 2) {
+    const id = routingId.safeParse(pieces[1]);
+    const form = id.success ? await publicServices().routing.presentation(id.data) : undefined;
+    return form ? { status: 200, payloadJson: JSON.stringify(form) } : { status: 404, payloadJson: null };
+  }
   else if (["book", "embed"].includes(pieces[0]) && pieces.length >= 2 && pieces.length <= 4) {
     const [, handle, slug, step] = pieces;
     if (pieces[0] === "embed" && handle === "manage" && !step) endpoint = `/api/public/manage/${encodeURIComponent(slug)}`;

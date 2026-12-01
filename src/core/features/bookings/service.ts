@@ -8,6 +8,7 @@ import { resolveBookingLocation } from "../event-types";
 import { suppressesMail } from "../../platform/mail/development";
 import type { RescheduleRequestInput } from "./reschedule-requests";
 import { requestEmail } from "./reschedule-request-mail";
+import type { RoutingRepository } from "../routing";
 import { bookingRedirect, cleanAttribution, type BookingAttribution } from "./link-context";
 import { resolveEventDuration } from "../../shared/event-duration";
 import { intervalDuration } from "./duration";
@@ -50,7 +51,7 @@ export type BookingConfirmationResult =
   | { kind: "approval_required"; approval: { url:string; expiresAt:string } }
   | { kind: "created"; booking: BookingConfirmation }
   | { kind: "replayed"; booking: BookingConfirmation }
-  | { kind: "invalid_nonce" | "expired_nonce" | "slot_invalid" | "calendar_unavailable" | "invalid_answers" | "payload_mismatch" | "slot_taken" | "blocked" | "invalid_duration" | "card_consent_required" | "billing_address_required" | "payment_terms_changed" }
+  | { kind: "invalid_nonce" | "expired_nonce" | "invalid_routing_handoff" | "slot_invalid" | "calendar_unavailable" | "invalid_answers" | "payload_mismatch" | "slot_taken" | "blocked" | "invalid_duration" | "card_consent_required" | "billing_address_required" | "payment_terms_changed" }
   | { kind: "tax_changed"; taxCents: number }
   | { kind: "payment_required"; payment: PaymentStep }
   | { kind: "payments_unavailable"; reason: string };
@@ -82,6 +83,7 @@ export class BookingsService {
     private readonly confirmationLanguages: EventConfirmationLanguages,
     private readonly bookingLinks?: BookingLinksService,
     private readonly payments?: PaymentsService,
+    private readonly routing?: RoutingRepository,
   ) { this.approvals=new ApprovalService({repository,availability,profiles,eventTypes,runtime,payments,confirmationEmails:input=>this.confirmationEmails(input),toConfirmation:(booking,profile,token)=>this.toConfirmation(booking,profile,token)}); }
 
   async approvalSettings(eventId:string){return this.approvals.settings(eventId);}
@@ -156,7 +158,7 @@ export class BookingsService {
     };
   }
 
-  async confirmPublic(input: { clickIds?: ClickIds; embedded?: boolean; redemption?:{code?:string}; handle: string; slug: string; nonce: string; startAt: string; inviteeTimezone: string; name: string; email: string; answers: unknown; guests?: string[]; durationMinutes?: number; attribution?: BookingAttribution; link?: string; locationId?: string; locationInput?: string; cardConsent?: { accepted: boolean; version: string }; billingAddress?: BillingAddress; shownTaxCents?: number; shownPriceCents?:number; shownPaymentCents?:number }): Promise<BookingConfirmationResult> {
+  async confirmPublic(input: { clickIds?: ClickIds; embedded?: boolean; redemption?:{code?:string}; handle: string; slug: string; nonce: string; startAt: string; inviteeTimezone: string; name: string; email: string; answers: unknown; guests?: string[]; durationMinutes?: number; attribution?: BookingAttribution; link?: string; routeToken?: string; locationId?: string; locationInput?: string; cardConsent?: { accepted: boolean; version: string }; billingAddress?: BillingAddress; shownTaxCents?: number; shownPriceCents?:number; shownPaymentCents?:number }): Promise<BookingConfirmationResult> {
     if (!isIsoInstant(input.startAt) || !isCanonicalIanaTimeZone(input.inviteeTimezone)) return { kind: "invalid_answers" };
     const nonceHash = await hashToken(input.nonce, this.runtime.SESSION_SECRET);
     const nonce = await this.repository.getNonce(nonceHash);
@@ -167,7 +169,7 @@ export class BookingsService {
     const clicks = clickIdsSchema.safeParse(input.clickIds ?? {});
     if (!clicks.success) return { kind: "invalid_answers" };
     const clickIds = clicks.data;
-    const payloadHash = await hashPayload({ ...(Object.keys(clickIds).length ? {clickIds} : {}), ...(input.embedded ? {embedded:true} : {}), ...(input.redemption?{redemption:input.redemption}:{}), ...(input.shownPriceCents===undefined?{}:{shownPriceCents:input.shownPriceCents}), ...(input.shownPaymentCents===undefined?{}:{shownPaymentCents:input.shownPaymentCents}), ...(input.guests === undefined ? {} : { guests: input.guests }), startAt: input.startAt, inviteeTimezone: input.inviteeTimezone, name: input.name.trim(), email: input.email.trim().toLowerCase(), answers: input.answers, ...(Object.keys(attribution).length ? { attribution } : {}), ...(input.durationMinutes === undefined ? {} : { durationMinutes: input.durationMinutes }), ...(input.locationId === undefined ? {} : { locationId: input.locationId }), ...(input.locationInput === undefined ? {} : { locationInput: input.locationInput }), ...(input.cardConsent === undefined ? {} : { cardConsent: input.cardConsent }), ...(input.billingAddress === undefined ? {} : { billingAddress: input.billingAddress, shownTaxCents: input.shownTaxCents }) });
+    const payloadHash = await hashPayload({ ...(input.routeToken ? { routeToken: input.routeToken } : {}), ...(Object.keys(clickIds).length ? {clickIds} : {}), ...(input.embedded ? {embedded:true} : {}), ...(input.redemption?{redemption:input.redemption}:{}), ...(input.shownPriceCents===undefined?{}:{shownPriceCents:input.shownPriceCents}), ...(input.shownPaymentCents===undefined?{}:{shownPaymentCents:input.shownPaymentCents}), ...(input.guests === undefined ? {} : { guests: input.guests }), startAt: input.startAt, inviteeTimezone: input.inviteeTimezone, name: input.name.trim(), email: input.email.trim().toLowerCase(), answers: input.answers, ...(Object.keys(attribution).length ? { attribution } : {}), ...(input.durationMinutes === undefined ? {} : { durationMinutes: input.durationMinutes }), ...(input.locationId === undefined ? {} : { locationId: input.locationId }), ...(input.locationInput === undefined ? {} : { locationInput: input.locationInput }), ...(input.cardConsent === undefined ? {} : { cardConsent: input.cardConsent }), ...(input.billingAddress === undefined ? {} : { billingAddress: input.billingAddress, shownTaxCents: input.shownTaxCents }) });
     const profile = await this.profiles.getPublicProfile(input.handle);
     if (!profile) return { kind: "invalid_nonce" };
     const offer = this.bookingLinks ? await this.bookingLinks.resolve(input.slug, input.link) : undefined;
@@ -185,6 +187,8 @@ export class BookingsService {
     const event = resolveBookingLocation(originalEvent, input);
     if (!event) return {kind:"invalid_answers"};
     if (event.status !== "published") return { kind: "slot_invalid" };
+    const route = input.routeToken && await this.routing?.bookingHandoff(await hashToken(input.routeToken, this.runtime.SESSION_SECRET), event.id, profile.id, now);
+    if (input.routeToken && !route) return { kind: "invalid_routing_handoff" };
     const selectedDuration = intervalDuration(nonce.selectionStartAt, nonce.selectionEndAt);
     if (selectedDuration === undefined) return { kind: "invalid_nonce" };
     const requestedDuration = input.durationMinutes ?? selectedDuration;
@@ -214,10 +218,15 @@ export class BookingsService {
     const manageTokenId = createId();
     const hostDate = hostDateForInstant(selection.slot.startAt, profile.timezone);
     const expiresAt = new Date(Date.parse(selection.slot.startAt) + manageTokenLifetimeMs).toISOString();
+    const postBookingRedirectUrl = bookingRedirect({
+      event, redirect: route ? route.redirect : undefined,
+      selection: { startAt: selection.slot.startAt, endAt: selection.slot.endAt, inviteeTimezone: input.inviteeTimezone },
+      invitee, hostName: profile.name, bookingId, attribution,
+    });
     const claimBase = {
       clickIds, embedded: input.embedded ?? false,
       attribution,
-      postBookingRedirectUrl: bookingRedirect({ event, selection: { startAt: selection.slot.startAt, endAt: selection.slot.endAt, inviteeTimezone: input.inviteeTimezone }, invitee, hostName: profile.name, bookingId, attribution }),
+      postBookingRedirectUrl,
       bookingId, occurrenceId, nonceId: nonce.id, nonceHash, payloadHash, manageTokenId, manageTokenExpiresAt: expiresAt, event, invitee,
       selection: { startAt: selection.slot.startAt, endAt: selection.slot.endAt, inviteeTimezone: input.inviteeTimezone },
       hostTimezone: profile.timezone, hostDate,
@@ -262,7 +271,7 @@ export class BookingsService {
       clickIds, embedded: input.embedded ?? false,
       entitlement,
       attribution,
-      postBookingRedirectUrl: bookingRedirect({ event, selection: { startAt: selection.slot.startAt, endAt: selection.slot.endAt, inviteeTimezone: input.inviteeTimezone }, invitee, hostName: profile.name, bookingId, attribution }),
+      postBookingRedirectUrl,
       bookingId,
       occurrenceId,
       nonceId: nonce.id,

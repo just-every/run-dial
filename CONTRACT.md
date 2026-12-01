@@ -527,8 +527,8 @@ Done means implemented with a test exercising the clause through its public or o
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 70 | 6 | 0 | 76 |
-| Target and push further | 20 | 30 | 63 | 113 |
-| All | 90 | 36 | 63 | 189 |
+| Target and push further | 20 | 31 | 62 | 113 |
+| All | 90 | 37 | 62 | 189 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -578,7 +578,7 @@ Done means implemented with a test exercising the clause through its public or o
 | `TEAM-006` | Managed event templates | target | missing |  | No implementing code yet. |
 | `TEAM-007` | Reassignment, absence and delegation | target | missing |  | No implementing code yet. |
 | `ROUTE-001` | Routing forms | target | missing |  | No implementing code yet. |
-| `ROUTE-002` | Routing rules and outcomes | target | missing |  | No implementing code yet. |
+| `ROUTE-002` | Routing rules and outcomes | target | partial | `tests/external-routing.test.mjs` (hosted preview and live conditional routes), `tests/external-routing/conditional-journey.mjs`, `src/core/features/routing/`, `src/core/features/bookings/link-context.ts` | Operators preview ordered AND/OR groups for published events, custom messages and HTTPS destinations, with a configurable fallback. Submissions record the first matched rule. Hosted forms prefill matching booking questions within the same tab, and ordinary confirmed bookings honor the selected route’s HTTPS redirect and field allowlist. Round-robin host selection and qualification with payment, approval and embedding remain. |
 | `ROUTE-003` | CRM-owner routing and lookup | target | missing |  | No implementing code yet. |
 | `ROUTE-004` | Routing from existing website forms | target | missing |  | No implementing code yet. |
 | `ROUTE-005` | Routing outcomes and follow-up | target | missing |  | No implementing code yet. |

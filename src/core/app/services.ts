@@ -68,6 +68,7 @@ export function createServices(binding: D1Database, runtime: RuntimeEnvironment,
     : new ResendMailSender(mailConfig.apiKey && mailConfig.from && (runtime.MAIL_PROVIDER === "resend" ? runtime.MAIL_WEBHOOK_KEY : runtime.RESEND_WEBHOOK_SECRET) ? { apiKey: mailConfig.apiKey, fromEmail: mailConfig.from } : undefined));
   const deliveryRepository = new DeliveryRepository(binding, mailConfig.provider, Boolean(runtime.MAIL_PROVIDER ? runtime.MAIL_WEBHOOK_KEY : runtime.RESEND_WEBHOOK_SECRET));
   const eventTypes = new EventTypesService(new EventTypesRepository(binding), hostProfile, { calendar, mail, recorded: { calendar: () => calendar.connectionHealth(), mail: () => deliveryRepository.mailHealth() } });
+  const routing = new RoutingRepository(binding);
   const bookingLinks = new BookingLinksService(new BookingLinksRepository(binding), eventTypes, runtime.SESSION_SECRET);
   const availability = new AvailabilityService(new AvailabilityRepository(binding), hostProfile, eventTypes, calendar, bookingLinks);
   const bookingsRepository = new BookingsRepository(binding);
@@ -76,7 +77,7 @@ export function createServices(binding: D1Database, runtime: RuntimeEnvironment,
   const confirmationLanguages = new EventConfirmationLanguages(binding);
   const bookings = new BookingsService(bookingsRepository, availability, hostProfile, eventTypes, runtime, {
     probes: new CalendarDeletionProbesRepository(binding), inspect: (input) => calendar.inspectManagedEvent(input),
-  }, confirmationLanguages, bookingLinks, payments);
+  }, confirmationLanguages, bookingLinks, payments, routing);
   calendar.setExternalChangeHandler(adapters.calendarChanges ?? bookings);
   if (adapters.connectionWatch) calendar.setWatchObservers(adapters.connectionWatch);
   const authMail = adapters.authMail ?? (adapters.mail ? { async send(message: import("../../../modules/operator-auth/index.mjs").MailMessage) {
@@ -91,7 +92,7 @@ export function createServices(binding: D1Database, runtime: RuntimeEnvironment,
     rememberedDetails: new RememberedDetails(binding,runtime.SESSION_SECRET,runtime.APP_URL,bookings),
     notices,
     teams: new TeamsRepository(binding),
-    routing: new RoutingRepository(binding),
+    routing,
     webhooks: { subscriptions: new WebhookSubscriptions(binding, runtime.SESSION_SECRET, webhookTransport), delivery: new WebhookDelivery(binding, runtime.SESSION_SECRET, webhookTransport) },
     analytics,
     invitationManage: new InvitationManageService(binding, runtime),

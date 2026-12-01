@@ -745,6 +745,7 @@
       "/book/",
       "/manage/",
       "/poll/",
+      "/routing/",
       "/embed/",
       "/api/public/",
       "/api/v1/",

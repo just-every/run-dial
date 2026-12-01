@@ -2,7 +2,7 @@
 
 # Implemented contract claims
 
-The contract census is 90 done / 36 partial / 63 missing (189 clauses).
+The contract census is 90 done / 37 partial / 62 missing (189 clauses).
 
 Read each claim with its full requirement and acceptance in [CONTRACT.md](../CONTRACT.md). A partial or missing claim keeps its remaining work explicit.
 
@@ -282,11 +282,11 @@ Evidence: None.
 
 Gap: No implementing code yet.
 
-ROUTE-002 is missing: Routing rules and outcomes.
+ROUTE-002 is partial: Routing rules and outcomes.
 
-Evidence: None.
+Evidence: `tests/external-routing.test.mjs` (hosted preview and live conditional routes), `tests/external-routing/conditional-journey.mjs`, `src/core/features/routing/`, `src/core/features/bookings/link-context.ts`
 
-Gap: No implementing code yet.
+Gap: Operators preview ordered AND/OR groups for published events, custom messages and HTTPS destinations, with a configurable fallback. Submissions record the first matched rule. Hosted forms prefill matching booking questions within the same tab, and ordinary confirmed bookings honor the selected route’s HTTPS redirect and field allowlist. Round-robin host selection and qualification with payment, approval and embedding remain.
 
 ROUTE-003 is missing: CRM-owner routing and lookup.
 

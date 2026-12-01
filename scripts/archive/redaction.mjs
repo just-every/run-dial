@@ -6,7 +6,7 @@ const credentialColumns = {
   api_oauth_applications: ["client_secret_hash"],
   api_request_keys: ["key_hash", "request_hash"],
   webhook_subscriptions: ["secret_ciphertext"],
-  routing_capabilities: ["nonce_hash", "payload_hash"],
+  routing_capabilities: ["nonce_hash", "payload_hash", "booking_handoff_hash"],
   analytics_connections: ["credential_ciphertext"],
   workspace_notice_destinations: ["credential_ciphertext"],
   notice_oauth_states: ["id"],
@@ -32,7 +32,7 @@ const credentialFields = new Set([
   'secret', 'secrets', 'clientsecret', 'sessionsecret', 'webhooksecret', 'apisecret', 'secretaccesskey',
   'password', 'passwords', 'credential', 'credentials', 'authorization', 'proxyauthorization',
   'cookie', 'cookies', 'setcookie', 'apikey', 'privatekey', 'signingkey', 'webhookkey', 'webhooksignature',
-  'nonce', 'noncehash', 'ciphertext', 'manageurl', 'managelink',
+  'nonce', 'noncehash', 'routetoken', 'ciphertext', 'manageurl', 'managelink',
 ]);
 const sensitiveField = key => credentialFields.has(key.replaceAll(/[_-]/g, '').toLowerCase());
 const commandKey = /^(?:wireMail|text|html|manage|mail|headers|body)$/i;
