@@ -5,6 +5,7 @@ import { PaymentSummary } from "./pay-step";
 import { LockedBookingTime, LockedTimezoneNotice, useBrowserTimezone } from "./locked-timezone";
 import { HostAvatar } from "../../host-profile";
 import { formatRange } from "./flow-shell";
+import { formatWeeklyRange } from "./invitee-time";
 import { useRouterState } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { useDocumentData } from "../../../app/document-data";
@@ -46,10 +47,17 @@ export function BookingConfirmationPage({ token, embedded = false }: { token: st
     : isPending(booking) ? "Your booking is confirmed. Calendar and joining details are still being prepared. Your joining link will arrive by email." : undefined;
   return <PublicTheme><PublicHeader embedded={embedded} step={cancelled ? undefined : 3} /><main className="pb-recovery"><section>
     <HostAvatar name={booking.host.name} avatarKey={booking.host.avatarKey} className="pb-avatar" />
-    <p className="pb-eyebrow">{cancelled ? "Booking cancelled" : "Booking receipt"}</p>
+    <p className="pb-eyebrow">{cancelled && !series ? "Booking cancelled" : "Booking receipt"}</p>
     <h1>{series ? "Weekly series" : cancelled ? "This booking is cancelled." : "Booking confirmed."}</h1>
     <p>{booking.event.eventTitle} with {booking.host.name}</p>
-    {series ? <><p>{series.members.filter(member => member.state !== "cancelled").length} of {series.members.length} occurrences confirmed.</p><ol className="grid gap-2">{series.members.map(member => <li key={member.position}>Week {member.position} · {formatRange(member.startAt, member.endAt, booking.lockedTimezone ?? booking.inviteeTimezone)}{member.state === "cancelled" ? " · Cancelled" : ""}</li>)}</ol></> : booking.lockedTimezone ? <><LockedTimezoneNotice timezone={booking.lockedTimezone} /><LockedBookingTime startAt={booking.occurrence.startAt} endAt={booking.occurrence.endAt} timezone={booking.lockedTimezone} browserTimezone={browserTimezone} /><p>{booking.event.durationMinutes} minutes</p></> : <><p>{formatRange(booking.occurrence.startAt, booking.occurrence.endAt, booking.inviteeTimezone)} · {booking.event.durationMinutes} minutes</p><p>Times in <strong>{booking.inviteeTimezone}</strong></p></>}
+    {series ? <>
+      {booking.lockedTimezone ? <LockedTimezoneNotice timezone={booking.lockedTimezone} /> : <p>Times in <strong>{booking.inviteeTimezone}</strong></p>}
+      <p>{series.members.filter(member => member.state !== "cancelled").length} of {series.members.length} occurrences confirmed.</p>
+      <ol className="grid gap-2">{series.members.map(member => <li key={member.position}>
+        Week {member.position} · {formatWeeklyRange(member, booking.inviteeTimezone, booking.lockedTimezone)}{member.state === "cancelled" ? " · Cancelled" : ""}
+        {booking.lockedTimezone && browserTimezone && browserTimezone !== booking.lockedTimezone ? <p>Your browser time: {formatWeeklyRange(member, browserTimezone)}</p> : null}
+      </li>)}</ol>
+    </> : booking.lockedTimezone ? <><LockedTimezoneNotice timezone={booking.lockedTimezone} /><LockedBookingTime startAt={booking.occurrence.startAt} endAt={booking.occurrence.endAt} timezone={booking.lockedTimezone} browserTimezone={browserTimezone} /><p>{booking.event.durationMinutes} minutes</p></> : <><p>{formatRange(booking.occurrence.startAt, booking.occurrence.endAt, booking.inviteeTimezone)} · {booking.event.durationMinutes} minutes</p><p>Times in <strong>{booking.inviteeTimezone}</strong></p></>}
     {booking.payment ? <PaymentSummary payment={booking.payment} timezone={booking.lockedTimezone ?? booking.inviteeTimezone} open={!cancelled} /> : null}
     {booking.entitlement ? <EntitlementSummary credit={booking.entitlement} timezone={booking.lockedTimezone ?? booking.inviteeTimezone} /> : null}
     <BookingChangeTerms policy={booking.changePolicy?.effectivePolicy} />

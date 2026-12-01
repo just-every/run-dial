@@ -4,14 +4,15 @@ import type { SeriesMember } from "../recurring-bookings";
 import { nonceAdmission } from "./claim-guard";
 import type { BookingClaim, BookingRecord } from "./types";
 
-export function seriesAdmission(claim: BookingClaim, handle: string) {
+export function seriesAdmission(claim: BookingClaim, handle: string, closureRevision: string | null) {
   const nonce = nonceAdmission(claim.nonceId, claim.nonceHash, claim.now);
   const restrictions = weeklyEventRestrictions(claim.event.id);
   return {
     sql: `${nonce.sql} AND ${restrictions.sql}
       AND EXISTS (SELECT 1 FROM event_types WHERE id=? AND status='published' AND updated_at=?)
-      AND EXISTS (SELECT 1 FROM host_profiles WHERE handle=? AND timezone=?)`,
-    params: [...nonce.params, ...restrictions.params, claim.event.id, claim.event.updatedAt, handle, claim.hostTimezone],
+      AND EXISTS (SELECT 1 FROM host_profiles WHERE handle=? AND timezone=?)
+      AND (SELECT updated_at FROM availability_schedules WHERE is_default=1) IS ?`,
+    params: [...nonce.params, ...restrictions.params, claim.event.id, claim.event.updatedAt, handle, claim.hostTimezone, closureRevision],
   };
 }
 
@@ -29,9 +30,11 @@ export async function seriesMembers(db: D1Database, bookingId: string, now: stri
   const { results } = await db.prepare(`SELECT member.booking_id AS bookingId, member.position,
       occurrence.start_at AS startAt, occurrence.end_at AS endAt, b.state, ${policy.sql} AS cancellationAllowed
     FROM booking_series_members root JOIN booking_series_members member USING (series_id)
+    JOIN bookings origin ON origin.id=root.booking_id
     JOIN bookings b ON b.id=member.booking_id
     JOIN booking_occurrences occurrence ON occurrence.id=b.current_occurrence_id
-    WHERE root.booking_id=? ORDER BY member.position`)
+    WHERE root.booking_id=? AND b.event_type_id IS origin.event_type_id AND b.invitee_email=origin.invitee_email
+    ORDER BY member.position`)
     .bind(...policy.params, bookingId).all<Omit<SeriesMember, "cancellationAllowed"> & { bookingId: string; cancellationAllowed: number }>();
   return results.map(row => ({ ...row, cancellationAllowed: row.state !== "cancelled" && Boolean(row.cancellationAllowed) }));
 }

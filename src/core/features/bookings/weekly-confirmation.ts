@@ -5,6 +5,7 @@ import { resolveBookingLocation } from "../event-types";
 import type { ProfileRecord } from "../host-profile";
 import type { RecurringConfirmationInput, WeeklyPreviewResult } from "../recurring-bookings";
 import { hashConfirmationPayload } from "./confirmation-payload";
+import { bookingRedirect, cleanAttribution } from "./link-context";
 import type { BookingsRepository } from "./repository";
 import { validateInvitee, type BookingClaim, type BookingConfirmation, type BookingRecord } from "./types";
 
@@ -26,9 +27,12 @@ export async function confirmWeeklySeries(deps: Dependencies, input: RecurringCo
     return { kind: "invalid_nonce" as const };
   }
   const eventId = nonce.eventTypeId;
+  const attribution = cleanAttribution(input.attribution);
   const payloadHash = await hashConfirmationPayload({
     flow: "weekly", slug: input.slug, startAt: input.startAt, starts: input.starts, inviteeTimezone: input.inviteeTimezone,
     name: input.name.trim(), email: input.email.trim().toLowerCase(), answers: input.answers,
+    ...(Object.keys(attribution).length ? { attribution } : {}),
+    ...(input.clickIds && Object.keys(input.clickIds).length ? { clickIds: input.clickIds } : {}),
   });
   const manageToken = (index: number) => deriveOpaqueToken(input.nonce, secret, `weekly-booking-manage.v1:${index}`);
   async function replay(current: Awaited<ReturnType<BookingsRepository["getNonce"]>>) {
@@ -52,19 +56,24 @@ export async function confirmWeeklySeries(deps: Dependencies, input: RecurringCo
   if (!event || !invitee) return { kind: "invalid_answers" as const };
 
   const starts = input.starts.map(value => new Date(value).toISOString());
+  if (preview.occurrences[0].proposed.endAt !== nonce.selectionEndAt) return { kind: "invalid_nonce" as const };
   if (starts.some((start, index) => !preview.availableStarts[index].has(start) || (index > 0 && start <= starts[index - 1]))) {
     return (await replay(await repository.getNonce(nonceHash))) ?? { kind: "slot_taken" as const };
   }
   if (await repository.isBlocked(invitee.email)) return { kind: "blocked" as const };
   const times = starts.map(startAt => ({ startAt, endAt: new Date(Date.parse(startAt) + event.durationMinutes * 60_000).toISOString() }));
-  const manageTokenExpiresAt = new Date(Date.parse(times.at(-1)!.startAt) + deps.manageLifetimeMs).toISOString();
   const claims = await Promise.all(times.map(async (time, index): Promise<BookingClaim> => {
     const token = await manageToken(index);
+    const bookingId = createId();
+    const selection = { ...time, inviteeTimezone: input.inviteeTimezone };
     const claim = {
-      bookingId: createId(), occurrenceId: createId(), manageTokenId: createId(),
+      bookingId, occurrenceId: createId(), manageTokenId: createId(),
       nonceId: nonce.id, nonceHash, payloadHash,
-      manageTokenHash: await hashToken(token, secret), manageTokenExpiresAt,
-      event, invitee, selection: { ...time, inviteeTimezone: input.inviteeTimezone },
+      manageTokenHash: await hashToken(token, secret),
+      manageTokenExpiresAt: new Date(Date.parse(time.startAt) + deps.manageLifetimeMs).toISOString(),
+      attribution,
+      ...(index === 0 ? { clickIds: input.clickIds, postBookingRedirectUrl: bookingRedirect({ event, selection, invitee, hostName: profile.name, bookingId, attribution }) } : {}),
+      event, invitee, selection,
       hostTimezone: profile.timezone, hostDate: hostDateForInstant(time.startAt, profile.timezone),
       occupiedStartAt: new Date(Date.parse(time.startAt) - event.beforeBufferMinutes * 60_000).toISOString(),
       occupiedEndAt: new Date(Date.parse(time.endAt) + event.afterBufferMinutes * 60_000).toISOString(),
@@ -72,7 +81,7 @@ export async function confirmWeeklySeries(deps: Dependencies, input: RecurringCo
     };
     return { ...claim, emails: await deps.emails(claim, token) };
   }));
-  if (!await repository.claimWeeklySeries(claims, profile.handle)) {
+  if (!await repository.claimWeeklySeries(claims, profile.handle, preview.closureRevision)) {
     return (await replay(await repository.getNonce(nonceHash))) ?? { kind: "slot_taken" as const };
   }
   const first = await repository.getById(claims[0].bookingId);

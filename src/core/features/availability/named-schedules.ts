@@ -65,7 +65,7 @@ export class NamedSchedules {
   async save(input: ScheduleInput, id = createId()) {
     const now = nowIso();
     await this.binding.batch([
-      this.binding.prepare(`INSERT INTO availability_schedules (id,name,windows_json,block_us_holidays,reopened_holidays_json,time_off_json,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,windows_json=excluded.windows_json,block_us_holidays=excluded.block_us_holidays,reopened_holidays_json=excluded.reopened_holidays_json,time_off_json=excluded.time_off_json,updated_at=excluded.updated_at`).bind(id, input.name, JSON.stringify(input.windows), Number(input.blockUsHolidays), JSON.stringify(input.reopenedHolidays), JSON.stringify(input.timeOff), now, now),
+      this.binding.prepare(`INSERT INTO availability_schedules (id,name,windows_json,block_us_holidays,reopened_holidays_json,time_off_json,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,windows_json=excluded.windows_json,block_us_holidays=excluded.block_us_holidays,reopened_holidays_json=excluded.reopened_holidays_json,time_off_json=excluded.time_off_json,updated_at=${nextEventTimestampSql}`).bind(id, input.name, JSON.stringify(input.windows), Number(input.blockUsHolidays), JSON.stringify(input.reopenedHolidays), JSON.stringify(input.timeOff), now, now),
       ...materializeSchedule(this.binding, id, now),
     ]);
     return (await this.get(id))!;

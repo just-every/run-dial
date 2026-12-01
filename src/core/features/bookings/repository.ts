@@ -114,9 +114,9 @@ export class BookingsRepository {
     return seriesMembers(this.binding, bookingId, now);
   }
 
-  async claimWeeklySeries(claims: BookingClaim[], handle: string) {
+  async claimWeeklySeries(claims: BookingClaim[], handle: string, closureRevision: string | null) {
     const first = claims[0];
-    const admission = seriesAdmission(first, handle);
+    const admission = seriesAdmission(first, handle, closureRevision);
     const guards = await Promise.all(claims.map(claim => slotClaimGuard(this.binding, claim, admission)));
     try {
       await this.binding.batch([

@@ -9,14 +9,15 @@ type PreviewDependencies = { eventTypes: EventTypesService; hostProfile: HostPro
 
 /** Advisory only: no booking command, provider capability or persistent state is used. */
 export async function previewWeeklySeries(db: D1Database, services: PreviewDependencies, handle: string, slug: string, proposal: RecurringPreviewInput, now = new Date()) {
-  const [profile, event] = await Promise.all([
+  const [profile, event, closureRevision] = await Promise.all([
     services.hostProfile.getPublicProfile(handle),
     services.eventTypes.resolvePublishedEventForPublicRequest(slug),
+    db.prepare("SELECT updated_at FROM availability_schedules WHERE is_default=1").first<string>("updated_at"),
   ]);
   if (!profile || !event) return { kind: "not_found" as const };
   if (!await supportsWeeklySeries(db, event)) return { kind: "unsupported" as const };
 
-  const first = new Date(proposal.startAt), zone = proposal.inviteeTimezone;
+  const first = new Date(proposal.startAt), zone = event.bookingPolicy?.lockedTimezone ?? proposal.inviteeTimezone;
   const firstDate = hostDateForInstant(first.toISOString(), zone), local = zonedParts(first, zone);
   const starts: string[] = [];
   for (let index = 0; index < proposal.count; index++) {
@@ -50,7 +51,7 @@ export async function previewWeeklySeries(db: D1Database, services: PreviewDepen
       .slice(0, 3).map(({ startAt, endAt }) => ({ startAt, endAt }));
     occurrences.push({ proposed: { startAt, endAt: new Date(Date.parse(startAt) + event.durationMinutes * 60_000).toISOString() }, available, alternatives });
   }
-  return { kind: "preview" as const, occurrences, availableStarts, event, profile };
+  return { kind: "preview" as const, occurrences, availableStarts, event, profile, closureRevision };
 }
 
 export type WeeklyPreviewResult = Awaited<ReturnType<typeof previewWeeklySeries>>;

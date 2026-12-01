@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { clickIdsSchema } from "../analytics";
+import { attributionSchema } from "../bookings";
 import { hasSupportedInstantPrecision } from "../../shared/instants";
 import { ianaTimeZoneSchema } from "../../shared/scheduling";
 
@@ -28,6 +30,8 @@ export const recurringConfirmationSchema = recurringPreviewSchema.extend({
   name: z.string().max(160),
   email: z.string().max(320),
   answers: z.record(z.string().max(100), z.union([z.string().max(4_000), z.array(z.string().max(500)).max(50)])),
+  attribution: attributionSchema.optional(),
+  clickIds: clickIdsSchema.optional(),
 }).refine(value => value.starts.length === value.count, { path: ["starts"], message: "Choose a time for every week." });
 
 export const seriesCancelSchema = z.object({

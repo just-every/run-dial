@@ -74,7 +74,7 @@ export class YourHours {
   /** Your holidays and time off. An install without yours first makes "Your hours"; no event is bound or given other windows. */
   async saveClosures(closures: Closures) {
     const id = await yoursId(this.binding);
-    await this.binding.prepare("UPDATE availability_schedules SET block_us_holidays=?,reopened_holidays_json=?,time_off_json=?,updated_at=? WHERE id=?")
+    await this.binding.prepare(`UPDATE availability_schedules SET block_us_holidays=?,reopened_holidays_json=?,time_off_json=?,updated_at=${nextEventTimestampSql} WHERE id=?`)
       .bind(Number(closures.blockUsHolidays), JSON.stringify(closures.reopenedHolidays), JSON.stringify(closures.timeOff), nowIso(), id).run();
     return (await new NamedSchedules(this.binding).get(id))!;
   }

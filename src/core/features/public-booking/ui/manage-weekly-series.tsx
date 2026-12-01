@@ -1,11 +1,11 @@
 import { useRef, useState } from "react";
 import { errorMessage, publicApi } from "../../../api/client";
 import type { SeriesCancellationScope } from "../../recurring-bookings";
-import { formatRange } from "./invitee-time";
+import { formatWeeklyRange } from "./invitee-time";
 import type { Confirmation } from "./types";
 
-export function ManageWeeklySeries({ token, series, timezone, disabled, onChanged, onBusy }: {
-  token: string; series: NonNullable<Confirmation["series"]>; timezone: string; disabled: boolean;
+export function ManageWeeklySeries({ token, series, timezone, lockedTimezone, disabled, onChanged, onBusy }: {
+  token: string; series: NonNullable<Confirmation["series"]>; timezone: string; lockedTimezone?: string; disabled: boolean;
   onChanged(booking: Confirmation): void; onBusy(busy: boolean): void;
 }) {
   const [option, setOption] = useState<{ position: number; scope: SeriesCancellationScope }>();
@@ -37,7 +37,7 @@ export function ManageWeeklySeries({ token, series, timezone, disabled, onChange
     <h2>Weekly series</h2>
     <ol className="grid gap-4">
       {series.members.map((member, index) => <li key={member.position}>
-        <p><strong>Week {member.position}</strong> · {formatRange(member.startAt, member.endAt, timezone)}{member.state === "cancelled" ? " · Cancelled" : ""}</p>
+        <p><strong>Week {member.position}</strong> · {formatWeeklyRange(member, timezone, lockedTimezone)}{member.state === "cancelled" ? " · Cancelled" : ""}</p>
         {member.cancellationAllowed ? <div className="pb-request-actions">
           <button type="button" className="pb-secondary-button" disabled={disabled} aria-label={`Cancel only week ${member.position}`} onClick={() => setOption({ position: member.position, scope: "one" })}>Cancel this occurrence</button>
           {series.members.slice(index + 1).some(next => next.cancellationAllowed) && series.members.slice(index + 1).every(next => next.state === "cancelled" || next.cancellationAllowed) ?

@@ -29,6 +29,14 @@ try {
     } });
     assert.equal(created.status(), 201);
     const { id } = await created.json();
+    const lockedTimezone = width === 390 ? "America/New_York" : undefined;
+    if (lockedTimezone) {
+      const policy = await owner.request.put(origin + `/api/app/event-types/${id}/booking-policy`, {
+        headers: requestHeaders,
+        data: { lockedTimezone, rescheduleCutoffMinutes: null, cancellationCutoffMinutes: null, maxInviteeReschedules: null },
+      });
+      assert.equal(policy.status(), 200);
+    }
     assert.equal((await owner.request.post(origin + `/api/app/event-types/${id}/publish`, { headers: requestHeaders })).status(), 200);
 
     const client = await browser.newContext({ viewport: { width, height: 900 }, timezoneId: "Australia/Brisbane" });
@@ -36,7 +44,7 @@ try {
       const page = await client.newPage();
       const audit = auditor(page, width, scans);
       const api = origin + `/api/public/book/dial-host/${slug}`;
-      await page.goto(origin + `/book/dial-host/${slug}`);
+      await page.goto(origin + `/book/dial-host/${slug}?utm_source=weekly-browser`);
       const slot = page.locator(".pb-slot-button").first();
       await expect(slot).toBeEnabled({ timeout: 15000 });
       const startAt = await slot.getAttribute("data-start-at");
@@ -58,13 +66,21 @@ try {
       await page.getByRole("button", { name: "Check weekly times" }).click();
       const alternate = page.getByLabel("Alternate for week 3");
       await expect(alternate).toBeEnabled();
+      if (lockedTimezone) {
+        await expect(page.getByRole("list", { name: "Weekly times" }).getByRole("listitem").first()).toContainText(lockedTimezone);
+        await expect(page.getByRole("list", { name: "Weekly times" }).getByRole("listitem").first()).toContainText("Your browser time:");
+      }
       const chosen = await alternate.locator("option").nth(1).getAttribute("value");
       assert.ok(chosen && chosen !== blocked);
       await alternate.selectOption(chosen);
       await page.getByRole("textbox", { name: "Name", exact: true }).fill("Weekly visitor");
       await page.getByRole("textbox", { name: "Email", exact: true }).fill(`weekly-visitor-${width}@example.test`);
       await audit("weekly-choices");
+      const confirmation = page.waitForResponse(response => response.url() === api + "/recurring-confirm" && response.request().method() === "POST");
       await page.getByRole("button", { name: "Confirm weekly series" }).click();
+      const committed = await (await confirmation).json();
+      const booking = await owner.request.get(origin + `/api/app/bookings/${committed.bookingReference}`);
+      assert.equal((await booking.json()).attribution.utm_source, "weekly-browser");
       await expect(page.getByRole("heading", { name: "Weekly series", exact: true })).toBeVisible({ timeout: 15000 });
       await expect(page.getByText("6 of 6 occurrences confirmed.")).toBeVisible();
       await page.getByRole("link", { name: "Manage weekly series" }).click();
