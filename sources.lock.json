@@ -7559,7 +7559,7 @@
       "executable": false
     },
     "src/core/features/operators/ui/settings-page.tsx": {
-      "sha256": "becfc9fe126c6b07d954c848f747393e4495ebfc11141025342ab177da2fc8fb",
+      "sha256": "f7fcd1d419f7be196c25dc5a74dfd2d2836bd28e90aef891c8d9dce672c51bd8",
       "executable": false
     },
     "src/core/features/operators/ui/sign-in-page.tsx": {
@@ -9959,7 +9959,7 @@
       "executable": false
     },
     "tests/booking-axe/keyboard-settings.mjs": {
-      "sha256": "d065a7c51b267181bb092998768f2cc34480388636a1947bf9c59d2d76c308ba",
+      "sha256": "befc7f7cd58341aa72d7a4993258f38b9dd6b65a80a352997f4dc2c5f7268923",
       "executable": false
     },
     "tests/booking-axe/keyboard-timezone.mjs": {

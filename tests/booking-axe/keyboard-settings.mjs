@@ -9,11 +9,13 @@ export async function settingsKeyboardJourney(page, origin, width, keys, checks,
   assert.equal(await destination.inputValue(), "");
   await keys.activate(button(page, "Save calendar selection"), "Validate missing calendar destination");
   await page.getByRole("alert").filter({ hasText: "Choose one writable destination" }).waitFor();
+  assert.ok(await destination.evaluate(element => element === globalThis.document.activeElement), "calendar validation returns focus to the missing destination");
   await keys.select(destination, "synthetic-calendar", "Recover calendar destination");
   const conflict = page.getByRole("group", { name: "Conflict calendars", exact: true }).getByRole("checkbox");
   await keys.activate(conflict, "Remove conflict calendar selection", "Space");
   await keys.activate(button(page, "Save calendar selection"), "Validate empty conflict selection");
   await page.getByRole("alert").filter({ hasText: "Choose one writable destination" }).waitFor();
+  assert.ok(await conflict.evaluate(element => element === globalThis.document.activeElement), "calendar validation returns focus to the conflict calendars");
   await keys.activate(conflict, "Restore conflict calendar selection", "Space");
   await mutation(page, "/api/app/calendar/selection", () => keys.activate(button(page, "Save calendar selection"), "Save calendar selection"));
   const calendar = await get(page, origin, "/api/app/calendar/connection");
