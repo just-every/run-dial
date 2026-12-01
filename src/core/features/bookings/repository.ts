@@ -1,5 +1,4 @@
-import { GroupWaitlistRepository } from "../group-events";
-import { groupClaimPredicate, slotLedgerPredicate } from "../group-events";
+import { GroupWaitlistRepository, groupClaimPredicate, slotLedgerPredicate } from "../group-events";
 import { conversionStatements } from "../analytics";
 import { entitlementGuard, redeemStatements, restoreEntitlementStatements } from "../payments";
 import { ApprovalsRepository } from "./approvals";
@@ -113,7 +112,6 @@ export class BookingsRepository {
       ).bind(createId(), input.bookingId, input.occurrenceId, input.selection.startAt, input.now, input.bookingId),
       ...outboxStatements(this.binding, input.bookingId, input.occurrenceId, input.calendarPayload, input.emails, input.now),
       ...conversionStatements(this.binding, input),
-      ...(waitlistEntryId ? [this.waitlists.claim(waitlistEntryId, input.bookingId, input.now)] : []),
       this.binding.prepare("UPDATE booking_links SET consumed_at=?,consumed_booking_id=?,updated_at=? WHERE id=(SELECT link_id FROM booking_nonces WHERE id=?) AND consumed_at IS NULL AND EXISTS(SELECT 1 FROM bookings WHERE id=?)").bind(input.now,input.bookingId,input.now,input.nonceId,input.bookingId),
       payment || approval
         // The hold consumed the nonce when the slot was held; the paid booking becomes its replay result.

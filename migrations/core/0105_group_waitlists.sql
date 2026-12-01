@@ -43,3 +43,15 @@ BEGIN
   UPDATE group_waitlist_entries SET state='closed',updated_at=NEW.updated_at
     WHERE event_type_id=NEW.id AND state IN ('waiting','offered');
 END;
+
+-- A booking uses up its invitee's queue entry, even when the seat was booked
+-- from an unreserved surplus or by the operator. This commits with the seat.
+CREATE TRIGGER group_waitlist_claim_after_booking
+AFTER UPDATE OF current_occurrence_id ON bookings
+WHEN NEW.current_occurrence_id IS NOT NULL AND NEW.current_occurrence_id IS NOT OLD.current_occurrence_id
+  AND NEW.state IN ('confirmed','rescheduled')
+BEGIN
+  UPDATE group_waitlist_entries SET state='claimed',updated_at=NEW.updated_at
+    WHERE event_type_id=NEW.event_type_id AND email=NEW.invitee_email_folded AND state IN ('waiting','offered')
+      AND start_at=(SELECT start_at FROM booking_occurrences WHERE id=NEW.current_occurrence_id);
+END;

@@ -46,6 +46,13 @@ export class AvailabilityService {
     return this.listEventWeek({ ...event, durationMinutes: selectedDuration }, profile.timezone, firstDate, inviteeTimeZone, now, "cached", undefined, { overrideNoticeAndHorizon: false, includeWaitlist: !link });
   }
 
+  async findWaitlistSlot(event: LinkEvent, hostTimezone: string, startAt: string, now: Date) {
+    const day = hostDateForInstant(startAt, hostTimezone);
+    const result = await this.listEventWeek(event, hostTimezone, day, undefined, now, "fresh", undefined,
+      { overrideNoticeAndHorizon: false, includeRecommendations: false, includeWaitlist: true }, 1);
+    return result.state === "available" ? result.waitlistSlots?.find(slot => slot.startAt === startAt) : undefined;
+  }
+
   async verifyPublicSelection(handle: string, slug: string, startAt: string, now = new Date(), excludedBookingId?: string, durationMinutes?: number, retainedDurationMinutes?: number, link?: string, waitlistStart?: string) {
     const [profile, event] = await Promise.all([
       this.profiles.getPublicProfile(handle),

@@ -22,6 +22,7 @@ export async function consumeJobs(batch: MessageBatch<unknown>, env: AppBindings
 
 /** The Worker's Cron handler: connection health and alerts (its healthy check also times the next connection probe), calendar sync and channel renewal, due deliveries. */
 export async function runScheduledWork(env: AppBindings, services: AppServices) {
+  await services.bookings.waitlists.advance();
   await processDueRescheduleRequests(env);
   await processDueApprovalRequests(env);
   // PAY-001: end payment windows by expiring their Checkout Sessions, then free the slots.
@@ -34,7 +35,6 @@ export async function runScheduledWork(env: AppBindings, services: AppServices) 
   await services.delivery.renewCalendarChannels();
   await runWorkflows(env.DB,parseRuntimeEnvironment(env));
   await services.polls.repository.reminders.sweep();
-  await services.bookings.waitlists.advance();
   await services.delivery.enqueueDue(env.JOBS);
   await services.webhooks.delivery.enqueue(env.JOBS);
   // Admission-state cleanup cannot prevent the independent booking recovery work above.

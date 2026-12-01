@@ -10,28 +10,32 @@ export class GroupWaitlistRepository {
 
   async join(slot: Placement, email: string, timezone: string, now: string) {
     const ledger = slotLedgerPredicate(slot, "waiting", "full");
+    const joinable = `e.id=? AND e.status='published' AND e.group_waitlist_enabled=1 AND e.request_only=0
+      AND ?>strftime('%Y-%m-%dT%H:%M:%fZ','now','+'||e.minimum_notice_minutes||' minutes')
+      AND ?=strftime('%Y-%m-%dT%H:%M:%fZ',?,'+'||e.duration_minutes||' minutes')
+      AND ?=strftime('%Y-%m-%dT%H:%M:%fZ',?,'-'||e.before_buffer_minutes||' minutes')
+      AND ?=strftime('%Y-%m-%dT%H:%M:%fZ',?,'+'||e.after_buffer_minutes||' minutes')
+      AND NOT EXISTS(SELECT 1 FROM calendar_connections WHERE status<>'disconnected')
+      AND ${ledger.sql}`;
+    const slotParams = [slot.eventId, slot.startAt, slot.endAt, slot.startAt, slot.occupiedStartAt, slot.startAt,
+      slot.occupiedEndAt, slot.endAt, ...ledger.params];
     const result = await this.db.batch([
       this.db.prepare(`UPDATE group_waitlist_entries SET state='closed',updated_at=?
         WHERE event_type_id=? AND start_at=? AND email=? AND state='offered' AND expires_at<=?`)
         .bind(now, slot.eventId, slot.startAt, email, now),
       this.db.prepare(`INSERT INTO group_waitlist_entries
         (id,event_type_id,start_at,end_at,occupied_start_at,occupied_end_at,email,timezone,state,created_at,updated_at)
-        SELECT ?,e.id,?,?,?,?,?,?,'waiting',?,? FROM event_types e WHERE e.id=?
-          AND e.status='published' AND e.group_waitlist_enabled=1 AND e.request_only=0
-          AND ?>strftime('%Y-%m-%dT%H:%M:%fZ','now','+'||e.minimum_notice_minutes||' minutes')
-          AND ?=strftime('%Y-%m-%dT%H:%M:%fZ',?,'+'||e.duration_minutes||' minutes')
-          AND ?=strftime('%Y-%m-%dT%H:%M:%fZ',?,'-'||e.before_buffer_minutes||' minutes')
-          AND ?=strftime('%Y-%m-%dT%H:%M:%fZ',?,'+'||e.after_buffer_minutes||' minutes')
+        SELECT ?,e.id,?,?,?,?,?,?,'waiting',?,? FROM event_types e WHERE ${joinable}
           AND NOT ${blockedAddressSql}
           AND NOT EXISTS(SELECT 1 FROM person_erasure_locks WHERE email=?)
-          AND NOT EXISTS(SELECT 1 FROM calendar_connections WHERE status<>'disconnected')
           AND NOT EXISTS (SELECT 1 FROM bookings b JOIN booking_occurrences o ON o.id=b.current_occurrence_id
             WHERE b.event_type_id=e.id AND b.invitee_email_folded=? AND b.state IN ('confirmed','rescheduled') AND o.start_at=? AND o.blocks_time=1)
-          AND ${ledger.sql} ON CONFLICT DO NOTHING`)
-        .bind(createId(), slot.startAt, slot.endAt, slot.occupiedStartAt, slot.occupiedEndAt, email, timezone, now, now, slot.eventId,
-          slot.startAt, slot.endAt, slot.startAt, slot.occupiedStartAt, slot.startAt, slot.occupiedEndAt, slot.endAt,
-          ...blockedAddressValues(email), email, email, slot.startAt, ...ledger.params),
-      this.db.prepare(`SELECT 1 FROM active_group_waitlist WHERE event_type_id=? AND start_at=? AND email=?`).bind(slot.eventId, slot.startAt,email),
+          ON CONFLICT DO NOTHING`)
+        .bind(createId(), slot.startAt, slot.endAt, slot.occupiedStartAt, slot.occupiedEndAt, email, timezone, now, now,
+          ...slotParams, ...blockedAddressValues(email), email, email, slot.startAt),
+      // The public response discloses slot availability only. It cannot reveal
+      // whether the supplied address already booked, joined, or is blocked.
+      this.db.prepare(`SELECT 1 FROM event_types e WHERE ${joinable}`).bind(...slotParams),
     ]);
     return result[2].results.length > 0;
   }
@@ -69,10 +73,5 @@ export class GroupWaitlistRepository {
         FROM group_waitlist_entries WHERE id=? AND state='offered' AND expires_at=? AND updated_at=?
         ON CONFLICT(idempotency_key) DO NOTHING`).bind(createId(), `group-waitlist:${id}:offer`, now, now, now, id, expiresAt, now),
     ]);
-  }
-
-  claim(id: string, bookingId: string, now: string) {
-    return this.db.prepare(`UPDATE group_waitlist_entries SET state='claimed',updated_at=? WHERE id=?
-      AND EXISTS (SELECT 1 FROM bookings WHERE id=?)`).bind(now, id, bookingId);
   }
 }

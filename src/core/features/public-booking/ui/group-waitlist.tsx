@@ -33,7 +33,7 @@ export function WaitlistSignup({ event, slot, timezone, refresh, onClose }: { ev
 
   return <section className="pb-unavailable" aria-label="Session waitlist"><div>
     <h2>Waitlist for {format(slot.startAt, timezone)}</h2>
-    {joined ? <p role="status">You’re on the waitlist. If a seat opens and it’s your turn, we’ll email you a link to claim it.</p>
+    {joined ? <p role="status">Waitlist request received. If a seat opens for you, we’ll email you a link to claim it.</p>
       : <form onSubmit={join}>
         <p>Join with the email you’ll use to book if a seat opens.</p>
         <label className="pb-field"><span>Email address</span><input ref={input} type="email" autoComplete="email" value={email} onChange={event => setEmail(event.target.value)} maxLength={320} required disabled={pending} /></label>

@@ -111,6 +111,8 @@ contract('DATA-001', 'the actual Base cancellation ledger survives the full popu
     assert.equal(archive.tables.some(table=>table.name==='poll_vote_tokens'),false);
     assert.equal(JSON.stringify(archive).includes(poll.token),false);assert.equal(JSON.stringify(archive).includes(poll.hash),false);
     assert.ok(archive.tables.find(t=>t.name==='meeting_polls').rows.every(row=>row.state==='closed'));
+    const archivedWaitlist = archive.tables.find(table => table.name === 'group_waitlist_entries').rows;
+    assert.ok(archivedWaitlist.length && archivedWaitlist.every(row => row.state === 'closed'), 'waitlist history travels with live offers closed');
     assert.ok(archive.tables.find(t=>t.name==='meeting_polls').rows.every(row=>row.reminder_offsets_json==='[120,60]'),'the owner reminder configuration survives as closed history');
     assert.equal(archive.tables.find(t=>t.name==='poll_votes').rows[0].choice,'yes');
     assert.equal(JSON.stringify(archive).includes(remembered.token),false);
@@ -136,6 +138,7 @@ contract('DATA-001', 'the actual Base cancellation ledger survives the full popu
     await assert.rejects(restoreArchive(destination,changedOwner),/archive-missing-bootstrap-authority/);
     assert.equal(target.db.prepare('SELECT count(*) AS n FROM bookings').get().n,0,'an archive cannot demote the protected bootstrap owner');
     await restoreArchive(destination, archive);
+    assert.equal(target.db.prepare('SELECT count(*) AS n FROM active_group_waitlist').get().n, 0, 'restored waitlists cannot reserve or send offers');
     await localeProjectionRestored(source.db, target.db, workflowCopyId);
     await clientProjectionRestored(source.db, target.db, remembered);
     assert.equal(target.db.prepare("SELECT role FROM oa_operators WHERE id='synthetic-dial-archive-admin'").get().role,'admin','native API administrators retain their role without inheriting owner authority');

@@ -1,4 +1,4 @@
-import { hostDateForInstant, type AvailabilityService } from "../availability";
+import type { AvailabilityService } from "../availability";
 import type { EventTypeRecord, EventTypesService } from "../event-types";
 import type { HostProfileService } from "../host-profile";
 import { hasSupportedInstantPrecision } from "../../shared/instants";
@@ -30,8 +30,7 @@ export class GroupWaitlists {
     const [profile, event] = await Promise.all([this.profiles.getPublicProfile(handle), this.eventTypes.resolvePublishedEventForPublicRequest(slug)]);
     if (!profile || !event?.groupWaitlistEnabled) return false;
     const now = new Date();
-    const result = await this.availability.listPublicWeek(handle, slug, hostDateForInstant(startAt, profile.timezone), undefined, now);
-    const slot = result && "state" in result && result.state === "available" && result.waitlistSlots?.find(candidate => candidate.startAt === startAt);
+    const slot = await this.availability.findWaitlistSlot(event, profile.timezone, startAt, now);
     return Boolean(slot && await this.repository.join(placement(event, slot), email, timezone, now.toISOString()));
   }
 

@@ -230,7 +230,8 @@ export async function groupSeatJourney(rt, context) {
   await join(800, 223);
   await join(801, 224);
   await join(802, 225);
-  await publicData(`${base}/waitlist`, { startAt: waitlistStart, inviteeTimezone: 'UTC', email: address(790) }, 409, 226);
+  assert.deepEqual(await join(790, 226), { joined: true }, 'signup does not reveal if an address already has a seat');
+  assert.equal((await rt.db.prepare('SELECT count(*) AS n FROM group_waitlist_entries WHERE email=?').bind(address(790)).first()).n, 0);
   const waitlistMail = async () => wireMail(await rt.data('/wire/state')).filter(mail => /^A seat opened for /.test(mail.subject));
   assert.equal((await waitlistMail()).length, 0);
   const release = `/api/public/manage/${tokenOf(waitingSeats[0])}/cancel`;

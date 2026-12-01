@@ -963,7 +963,7 @@
       "executable": false
     },
     "docs/booking-page.md": {
-      "sha256": "ee0eaaec29c1941830845f29b1f61ca5f314892295930974cd3175441b540702",
+      "sha256": "efa2e23e93e128cbaf28b9738fc6dbc75dcb970e28f0d6036b00935e242ba5f4",
       "executable": false
     },
     "docs/calendar-and-email.md": {
@@ -2119,7 +2119,7 @@
       "executable": false
     },
     "migrations/core/0105_group_waitlists.sql": {
-      "sha256": "b8bdd83da7c2b4acdcbe01f20d09cdeb1628f7ca3bb696dbdedeb0cf6eba4841",
+      "sha256": "c06dc77101c2438de9d97cbcdc3347a2bb9f2e24388094ddcab15a0663427e62",
       "executable": false
     },
     "modules/agent-door/admission.ts": {
@@ -4451,7 +4451,7 @@
       "executable": false
     },
     "scripts/archive/group-events.mjs": {
-      "sha256": "980e5123021828caf983ec0e77010509c88a71b4164fdd3ca35e578c8e49618c",
+      "sha256": "05736b95a770805ed8dc808db91cd9e070faab91a63b5e8bdcf373ced21f6732",
       "executable": false
     },
     "scripts/archive/guarded-bucket.d.mts": {
@@ -5475,7 +5475,7 @@
       "executable": false
     },
     "src/core/app/background-work.ts": {
-      "sha256": "ebff75c272e78c07d83111a00674212740b9273530050d2337bf52253d8ef4c1",
+      "sha256": "278acd5ddb4805dc4d2b46d5e133d20d235f59635c9ca27bfd37d3df81b62665",
       "executable": false
     },
     "src/core/app/bindings.ts": {
@@ -5859,7 +5859,7 @@
       "executable": false
     },
     "src/core/features/availability/service.ts": {
-      "sha256": "7cf7b5f32a07e0e816ab046229c865eb1245221a61eb79331ffeb16071ac1163",
+      "sha256": "2aa2434f672a39e4b2bbdaf48ba8d0e85f2d0dd010cb494a8f25116169d23590",
       "executable": false
     },
     "src/core/features/availability/timezone.ts": {
@@ -6091,7 +6091,7 @@
       "executable": false
     },
     "src/core/features/bookings/repository.ts": {
-      "sha256": "caff1af175e1f18e266a975446cb0548b9f37018d983edb1388f091ea42e3872",
+      "sha256": "1f8e1a1ac696080003965df19c1895eee3ed3ad65b8929252aa203d76068b253",
       "executable": false
     },
     "src/core/features/bookings/reschedule-request-mail.ts": {
@@ -6867,11 +6867,11 @@
       "executable": false
     },
     "src/core/features/group-events/waitlist-repository.ts": {
-      "sha256": "0fdd6ef0f5a4848684229693b523c93a88797ac810b04d046235d8b83a0031c8",
+      "sha256": "5c363acc12c7e68c37ff139918445e8eaf04fc010ef2cf8a07c1271cedd18c75",
       "executable": false
     },
     "src/core/features/group-events/waitlists.ts": {
-      "sha256": "82f611d14ac7e703d425af8cfead959013531297fdf9d24fd26cfb0f8013e59e",
+      "sha256": "84dcf10c8cef3ec626587681210b6876b07ff20ba13ead20a776a3ecf370a81d",
       "executable": false
     },
     "src/core/features/host-profile/avatar-routes.ts": {
@@ -7679,7 +7679,7 @@
       "executable": false
     },
     "src/core/features/public-booking/ui/group-waitlist.tsx": {
-      "sha256": "a926b37d689fd5de69ac570ca0775995eb33d876a5cf4ef7d4b2a11365f10caf",
+      "sha256": "32332513c3bd7b3bf47f28040326b8f2014096bdaf419754747ec96f59801464",
       "executable": false
     },
     "src/core/features/public-booking/ui/guest-fields.tsx": {
@@ -9123,7 +9123,7 @@
       "executable": false
     },
     "tests/archive/group-upgrade.mjs": {
-      "sha256": "991755e16e38a8353026746f39228e07d72fd03d7c9756e9a0a3e9b252831e29",
+      "sha256": "9b92537a84a180b66669ff5749346e702b06f0ffa68390161c7f16f76ed29f53",
       "executable": false
     },
     "tests/archive/hosted-refusal.mjs": {
@@ -9479,7 +9479,7 @@
       "executable": false
     },
     "tests/booking-wire/group-seat-journey.mjs": {
-      "sha256": "dca5e5f2fb6a491f7bda13a7e066d5e4b7dcd992ee1fe6e8f0280e791a8a1b57",
+      "sha256": "67a043eeab159ebe9ab3ad14c0e1546f550974e9f781a880484a53473c9b70ca",
       "executable": false
     },
     "tests/booking-wire/guest-journey.mjs": {
@@ -9923,7 +9923,7 @@
       "executable": false
     },
     "tests/export-base-adoption.test.mjs": {
-      "sha256": "7a89881f4da1a0e15bf70a0f4f868250e7c8cbd8599b5b55fc59e4a85bd9cc79",
+      "sha256": "e53678d36154cdbebc952d92728c6914433273de2c8df3badc77738fba2b4620",
       "executable": false
     },
     "tests/export-creation-guards.test.mjs": {
