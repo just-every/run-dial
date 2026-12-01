@@ -33,4 +33,13 @@ export const hostProfileRoutes = new Hono<AppEnvironment>()
       const profile = await context.get("services").hostProfile.getProfile();
       return context.json(profile ?? null);
     })
-    .patch("/api/app/profile", validate("json", profileSchema), async (context) => context.json(await context.get("services").hostProfile.saveProfile(context.req.valid("json"))));
+    .patch("/api/app/profile", validate("json", profileSchema), async (context) => {
+      try {
+        return context.json(await context.get("services").hostProfile.saveProfile(context.req.valid("json")));
+      } catch (error) {
+        if (String(error).includes("team_page_namespace_in_use")) {
+          return apiError(context, 409, "team_page_namespace_in_use", 'The handle "team" is in use by your team booking pages. Choose another personal handle.');
+        }
+        throw error;
+      }
+    });

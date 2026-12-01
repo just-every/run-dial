@@ -70,7 +70,13 @@ export async function readPublicDocument(path: string): Promise<{ status: number
   if (!endpoint) return { status: 200, payloadJson: null };
   const bound = bindings();
   const origin = parseRuntimeEnvironment(bound).APP_URL;
-  const response = await createApp().fetch(new Request(new URL(endpoint, origin)), bound);
+  const app = createApp();
+  if (pieces[0] === "book" && pieces[1] === "team" && pieces.length === 3) {
+    const team = await app.fetch(new Request(new URL(`/api/public/teams/${pieces[2]}`, origin)), bound);
+    if (team.status !== 404) return { status: team.status, payloadJson: team.ok ? await team.text() : null };
+    // If the host already uses the personal handle "team", its direct event paths still work.
+  }
+  const response = await app.fetch(new Request(new URL(endpoint, origin)), bound);
   // HOME-001: the landing renders without a host profile; a 404 there only means no booking-profile link.
   if (url.pathname === "/" && response.status === 404) return { status: 200, payloadJson: null };
   return { status: response.status, payloadJson: response.ok ? await response.text() : null };

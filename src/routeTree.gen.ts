@@ -41,6 +41,7 @@ import { Route as AppPollsIdRouteImport } from './routes/app.polls.$id'
 import { Route as AppRequestsIdRouteImport } from './routes/app.requests.$id'
 import { Route as AppSettingsHoursRouteImport } from './routes/app.settings_.hours'
 import { Route as BookHandleSlugRouteImport } from './routes/book.$handle_.$slug'
+import { Route as BookTeamTeamHandleRouteImport } from './routes/book.team.$teamHandle'
 import { Route as EmbedHandleSlugRouteImport } from './routes/embed.$handle.$slug'
 import { Route as EmbedManageTokenRouteImport } from './routes/embed.manage.$token'
 import { Route as ManageBalanceTokenRouteImport } from './routes/manage.balance.$token'
@@ -222,6 +223,11 @@ const BookHandleSlugRoute = BookHandleSlugRouteImport.update({
   path: '/book/$handle/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BookTeamTeamHandleRoute = BookTeamTeamHandleRouteImport.update({
+  id: '/book/team/$teamHandle',
+  path: '/book/team/$teamHandle',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const EmbedHandleSlugRoute = EmbedHandleSlugRouteImport.update({
   id: '/embed/$handle/$slug',
   path: '/embed/$handle/$slug',
@@ -360,6 +366,7 @@ export interface FileRoutesByFullPath {
   '/app/requests/$id': typeof AppRequestsIdRoute
   '/app/settings/hours': typeof AppSettingsHoursRoute
   '/book/$handle/$slug': typeof BookHandleSlugRoute
+  '/book/team/$teamHandle': typeof BookTeamTeamHandleRoute
   '/embed/$handle/$slug': typeof EmbedHandleSlugRoute
   '/embed/manage/$token': typeof EmbedManageTokenRoute
   '/manage/balance/$token': typeof ManageBalanceTokenRoute
@@ -412,6 +419,7 @@ export interface FileRoutesByTo {
   '/app/requests/$id': typeof AppRequestsIdRoute
   '/app/settings/hours': typeof AppSettingsHoursRoute
   '/book/$handle/$slug': typeof BookHandleSlugRoute
+  '/book/team/$teamHandle': typeof BookTeamTeamHandleRoute
   '/embed/$handle/$slug': typeof EmbedHandleSlugRoute
   '/embed/manage/$token': typeof EmbedManageTokenRoute
   '/manage/balance/$token': typeof ManageBalanceTokenRoute
@@ -467,6 +475,7 @@ export interface FileRoutesById {
   '/app/requests/$id': typeof AppRequestsIdRoute
   '/app/settings_/hours': typeof AppSettingsHoursRoute
   '/book/$handle_/$slug': typeof BookHandleSlugRoute
+  '/book/team/$teamHandle': typeof BookTeamTeamHandleRoute
   '/embed/$handle/$slug': typeof EmbedHandleSlugRoute
   '/embed/manage/$token': typeof EmbedManageTokenRoute
   '/manage/balance/$token': typeof ManageBalanceTokenRoute
@@ -523,6 +532,7 @@ export interface FileRouteTypes {
     | '/app/requests/$id'
     | '/app/settings/hours'
     | '/book/$handle/$slug'
+    | '/book/team/$teamHandle'
     | '/embed/$handle/$slug'
     | '/embed/manage/$token'
     | '/manage/balance/$token'
@@ -575,6 +585,7 @@ export interface FileRouteTypes {
     | '/app/requests/$id'
     | '/app/settings/hours'
     | '/book/$handle/$slug'
+    | '/book/team/$teamHandle'
     | '/embed/$handle/$slug'
     | '/embed/manage/$token'
     | '/manage/balance/$token'
@@ -629,6 +640,7 @@ export interface FileRouteTypes {
     | '/app/requests/$id'
     | '/app/settings_/hours'
     | '/book/$handle_/$slug'
+    | '/book/team/$teamHandle'
     | '/embed/$handle/$slug'
     | '/embed/manage/$token'
     | '/manage/balance/$token'
@@ -663,6 +675,7 @@ export interface RootRouteChildren {
   PollIdRoute: typeof PollIdRoute
   DocsIndexRoute: typeof DocsIndexRoute
   BookHandleSlugRoute: typeof BookHandleSlugRoute
+  BookTeamTeamHandleRoute: typeof BookTeamTeamHandleRoute
   EmbedHandleSlugRoute: typeof EmbedHandleSlugRoute
   EmbedManageTokenRoute: typeof EmbedManageTokenRoute
   ManageBalanceTokenRoute: typeof ManageBalanceTokenRoute
@@ -900,6 +913,13 @@ declare module '@tanstack/react-router' {
       path: '/book/$handle/$slug'
       fullPath: '/book/$handle/$slug'
       preLoaderRoute: typeof BookHandleSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/book/team/$teamHandle': {
+      id: '/book/team/$teamHandle'
+      path: '/book/team/$teamHandle'
+      fullPath: '/book/team/$teamHandle'
+      preLoaderRoute: typeof BookTeamTeamHandleRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/embed/$handle/$slug': {
@@ -1192,6 +1212,7 @@ const rootRouteChildren: RootRouteChildren = {
   PollIdRoute: PollIdRoute,
   DocsIndexRoute: DocsIndexRoute,
   BookHandleSlugRoute: BookHandleSlugRoute,
+  BookTeamTeamHandleRoute: BookTeamTeamHandleRoute,
   EmbedHandleSlugRoute: EmbedHandleSlugRoute,
   EmbedManageTokenRoute: EmbedManageTokenRoute,
   ManageBalanceTokenRoute: ManageBalanceTokenRoute,

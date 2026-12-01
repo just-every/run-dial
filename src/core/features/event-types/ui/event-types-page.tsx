@@ -15,6 +15,7 @@ import { Button, Card, buttonClassName } from "../../../app/ui/primitives";
 import { Tooltip } from "../../../app/ui/tooltip";
 import { useHydrated } from "../../../app/use-hydrated";
 import { hostSetupChanged } from "../../host-setup";
+import { TeamPagesPanel } from "../../teams";
 import type { EventTypeRecord } from "../repository";
 
 export function EventTypesPage({ workspace = "/app" }: { workspace?: "/app" | "/setup" }) {
@@ -37,7 +38,7 @@ export function EventTypesPage({ workspace = "/app" }: { workspace?: "/app" | "/
       {setup.error ? <p role="alert" className="rounded-[14px] bg-danger-wash p-3 text-sm leading-6 text-danger">{setup.error}</p> : null}
       {error && eventTypes !== undefined ? <WorkspaceLoadState error={error} onRetry={() => { setError(""); setRevision(value => value + 1); }} /> : null}
       {eventTypes === undefined ? <WorkspaceLoadState error={error} label="Loading event types…" onRetry={() => { setError(""); setRevision(value => value + 1); }} /> : eventTypes.length === 0 ? <EmptyState title="No event types yet" description="Create your first event type to begin configuring availability and public booking." action={<Link to={`${workspace}/event-types/new`} className={buttonClassName()}>New event type</Link>} /> : <div className="grid gap-4">{eventTypes.map((eventType) => <EventTypeRow workspace={workspace} link={setup.state?.links.find((link) => link.eventTypeId === eventType.id)} eventType={eventType} key={eventType.id} />)}</div>}
-      {workspace === "/app" && eventTypes ? <><OfferedTimesPanel events={eventTypes} /><BookingLinksPanel events={eventTypes} /></> : null}
+      {workspace === "/app" && eventTypes ? <><OfferedTimesPanel events={eventTypes} /><BookingLinksPanel events={eventTypes} /><TeamPagesPanel events={eventTypes} /></> : null}
     </div>
   );
 }

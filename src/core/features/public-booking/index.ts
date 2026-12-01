@@ -5,3 +5,4 @@ export { dateInZone, dayLabel, groupSlotsByDay, shiftHostDate, slotTimeLabel } f
 export type { PickerAvailability, PickerSlot } from "./ui/day-picker-model";
 
 export { PublicTheme, PublicHeader, PublicFooter } from "./ui/public-shell";
+export { EventCard } from "./ui/event-card";
