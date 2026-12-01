@@ -5291,7 +5291,7 @@
       "executable": false
     },
     "scripts/verify-profile-authoring.mjs": {
-      "sha256": "50903c5aa0610e6bde4354a6bcaa8c27cc98c421a0f8aac81cbcb30af6bd98b0",
+      "sha256": "1fceb0dcfc7dca9a6adb06a42e18fd495f1f4c7caf13e0dcbff390e64d910dbd",
       "executable": false
     },
     "scripts/verify-public-admission.mjs": {

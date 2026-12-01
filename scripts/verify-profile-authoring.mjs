@@ -87,7 +87,12 @@ try {
   assert.equal(profile.id, stable.id); assert.equal(profile.createdAt, stable.createdAt);
   assert.deepEqual(rowsExceptProfile(await snapshot()), rowsExceptProfile(beforeZone));
   const retained = await data(`/api/app/bookings/${booking.id}`, undefined, 200, true);
-  assert.deepEqual(retained, { ...booking, customFields: [] }); assert.equal(retained.hostTimezone, "UTC"); assert.equal(retained.inviteeTimezone, "America/New_York"); assert.equal(retained.occurrence.startAt, startAt);
+  const { preMeetingBrief, ...retainedSnapshot } = retained;
+  assert.deepEqual(retainedSnapshot, { ...booking, customFields: [] });
+  assert.deepEqual(preMeetingBrief.answers.map(({ key, value }) => ({ key, value })), [
+    { key: event.questions[0].key, value: "Profile snapshot answer" },
+  ]);
+  assert.equal(retained.hostTimezone, "UTC"); assert.equal(retained.inviteeTimezone, "America/New_York"); assert.equal(retained.occurrence.startAt, startAt);
   const canonicalReplay = await data("/api/app/bookings", body, 200, true); assert.equal(canonicalReplay.id, booking.id);
   const denied = await data("/api/app/bookings", { ...body, idempotencyKey: randomUUID(), email: "occupied-profile-invitee@dial.test" }, 409, true);
   assert.equal(denied.error.code, "slot_unavailable"); assert.ok(denied.error.details.includes("dial_booking"));
