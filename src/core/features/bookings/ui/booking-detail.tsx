@@ -10,9 +10,11 @@ import { BookingHistory } from "./booking-history";
 import { calendarStatus, meetingStatus } from "../../../shared/booking-status";
 import { RescheduleRequestSummary } from "./reschedule-request-summary";
 import { BookingMoney } from "./booking-money";
+import { bookingAnswerAnchor, type PreMeetingBrief } from "../pre-meeting-brief";
+import { BookingBrief } from "./booking-brief";
 
 /** The booking record (OPER-004) as its own page: on the white column with no card, the invitee's name its one title (DW6). */
-export function BookingDetail({ booking, onChanged, onCancel, onAttendance, onErased }: { booking: BookingRecord; onChanged(notice?: string): Promise<void>; onCancel(id: string): Promise<void>; onAttendance(id: string, status: "attended" | "no_show", note: string): Promise<void>; onErased(notice: string, id: string): void }) {
+export function BookingDetail({ booking, onChanged, onCancel, onAttendance, onErased }: { booking: BookingRecord & { preMeetingBrief: PreMeetingBrief }; onChanged(notice?: string): Promise<void>; onCancel(id: string): Promise<void>; onAttendance(id: string, status: "attended" | "no_show", note: string): Promise<void>; onErased(notice: string, id: string): void }) {
   const delivery = useBookingDeliveries({ bookingId: booking.id, onErased });
   const instant = useDocumentInstant();
   const [now, setNow] = useState(instant);
@@ -36,8 +38,9 @@ export function BookingDetail({ booking, onChanged, onCancel, onAttendance, onEr
       {booking.lockedTimezone ? <><Fact label="Meeting timezone" value={booking.lockedTimezone} /><Fact label="Invitee browser zone" value={booking.browserTimezone ?? "Zone not provided by invitee"} /></> : null}
       <Fact label="Location" value={booking.meetingUrl || booking.locationValue || booking.locationLabel} />{booking.attendance ? <Fact label="Attendance" value={booking.attendance.status === "attended" ? "Attended" : "No-show"} /> : null}<Fact label="Calendar delivery" value={booking.imported ? "Original calendar entry retained" : calendarStatus(booking.calendarState)} /><Fact label="Meeting" value={meetingStatus(booking.meetingState)} />
       {Object.keys(booking.attribution).length ? <div className="sm:col-span-2"><dt className="text-[13px] font-[650] text-muted">Booking source</dt><dd className="mt-2 grid gap-2">{Object.entries(booking.attribution).map(([key, value]) => <span className="break-words text-[15px]" key={key}><strong>{key}: </strong>{value}</span>)}</dd></div> : null}
-      {booking.answers.length ? <div className="sm:col-span-2"><dt className="text-[13px] font-[650] text-muted">Answers</dt><dd className="mt-2 grid gap-2">{booking.answers.map((answer) => <span className="break-words rounded-xl bg-row px-3.5 py-3 text-[15px]" key={answer.key}><strong>{answer.label}: </strong>{Array.isArray(answer.value) ? answer.value.join(", ") : answer.value}</span>)}</dd></div> : null}
+      {booking.answers.length ? <div className="sm:col-span-2"><dt className="text-[13px] font-[650] text-muted">Answers</dt><dd className="mt-2 grid gap-2">{booking.answers.map((answer) => <span className="break-words rounded-xl bg-row px-3.5 py-3 text-[15px]" id={bookingAnswerAnchor(answer.key)} key={answer.key}><strong>{answer.label}: </strong>{Array.isArray(answer.value) ? answer.value.join(", ") : answer.value}</span>)}</dd></div> : null}
     </dl>
+    <BookingBrief brief={booking.preMeetingBrief} timezone={booking.hostTimezone} />
     <BookingMoney key={`${booking.id}:${booking.state}:${booking.attendance?.status ?? ""}`} bookingId={booking.id} timezone={booking.hostTimezone} noShow={booking.attendance?.status === "no_show"} onChanged={onChanged} />
     <ExtensionSlot id="booking.detail.sidebar.after.v1" entityId={booking.id} />
     <RescheduleRequestSummary booking={booking} />

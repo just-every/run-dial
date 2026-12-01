@@ -31,6 +31,11 @@ contract('DATA-003','[DATA-002] native CLI carries erasure fences and refuses ol
   const later=await saved('solo-later'),catchUp=await(await rt.upload('preview',later,{asOf:'2027-01-02T00:00:00.000Z'})).json();assert.equal(catchUp.report.mode,'catch-up');
   response=await rt.upload('apply',later,{fingerprint:catchUp.report.fingerprint,acknowledged:true});assert.equal(response.status,200,'Native move-in response has unexpected status');current=await response.json();await complete();
   const released=(await rt.db.prepare("SELECT id FROM bookings WHERE invitee_email='guest-5@example.test'").first()).id;
+  const importedPath=`/api/app/bookings/${released}`;
+  const importedRecord=await (await rt.api(importedPath)).json();
+  assert.ok(importedRecord.answers.length,'the move-in retained saved intake answers');
+  assert.deepEqual(importedRecord.preMeetingBrief,{answers:[],missingAnswers:[],
+   intakeUnavailable:{reason:'imported',source:`/app/bookings/${released}`},previousAppointments:[]});
   assert.equal((await rt.api(`/api/app/bookings/${released}/release-imported`,{method:'POST',headers:{'content-type':'application/json'},body:'{}'})).status,200);
   const authorEmail='erased-policy-author@example.test';
   const invitedAuthor=await rt.api('/api/app/operators',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:authorEmail})});assert.equal(invitedAuthor.status,201);const author=(await invitedAuthor.json()).operator;
@@ -67,6 +72,9 @@ contract('DATA-003','[DATA-002] native CLI carries erasure fences and refuses ol
   assert.equal((await restored.request('/auth/confirm',{body:{token:oldAuthority.token}})).status,400);
   assert.equal((await restored.request('/auth/bootstrap',{body:{token:setupToken,displayName:'Replacement owner',returnTo:'/app'}})).status,409);
   const authority=await restored.signIn();
+  const restoredRecord=await (await restored.request(importedPath,{cookie:authority.cookie})).json();
+  assert.deepEqual(restoredRecord.answers,importedRecord.answers,'restoring the archive retains the imported intake');
+  assert.deepEqual(restoredRecord.preMeetingBrief,importedRecord.preMeetingBrief,'the restored record derives the same brief');
   const reactivate=await restored.request('/auth/operator/status',{cookie:authority.cookie,body:{operatorId:author.id,status:'active'}});assert.equal(reactivate.status,404);await reactivate.arrayBuffer();
   assert.equal((await restored.env.DB.prepare('SELECT status FROM oa_operators WHERE id=?').bind(author.id).first()).status,'inactive');
 

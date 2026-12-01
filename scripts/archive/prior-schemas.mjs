@@ -12,6 +12,8 @@ const json = new DatabaseSync(':memory:');
 const confirmation = json.prepare("SELECT CASE WHEN json_type(?1, '$.inviteeConfirmationEnabled') IS NULL THEN json_set(?1, '$.inviteeConfirmationEnabled', json('true')) ELSE ?1 END AS templates_json");
 const invitation = json.prepare("SELECT CASE WHEN json_type(?1, '$.invitationManageLinkEnabled') IS NULL THEN json_set(?1, '$.invitationManageLinkEnabled', json('true')) ELSE ?1 END AS templates_json");
 export const rowUpgrades = {
+  // The history index changes no archived row or field.
+  'core/0123_booking_invitee_history.sql': (_table, row) => row,
   'core/0122_routed_webhook_host_authority.sql': (_table, row) => row,
   // Ownership views and webhook guards preserve existing archive rows.
   'core/0121_calendar_free_host_authority.sql': (_table, row) => row,

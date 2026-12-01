@@ -8,6 +8,7 @@ import { unavailableTimeMessage, type SlotExclusion } from "../availability";
 import { reportRefusal } from "../reports";
 import { instantSchema, operatorListSchema, resolveOperatorBookingQuery } from "./operator-query";
 import { operatorBookingDetailsSchema } from "./types";
+import { readPreMeetingBrief } from "./pre-meeting-brief";
 
 const bookingIdSchema = z.object({ id: z.string().length(26) });
 const calendarConflictSchema = bookingIdSchema.extend({ conflictId: z.string().length(26) });
@@ -70,8 +71,14 @@ export const bookingOperatorRoutes = new Hono<AppEnvironment>()
     return createResult(context, result.kind, result.kind === "slot_invalid" ? result.exclusions : undefined);
   })
   .get("/api/app/bookings/:id", validate("param", z.object({ id: z.string().min(1).max(200) })), async (context) => {
-    const booking = await context.get("services").bookings.getForOperator(context.req.valid("param").id);
-    return booking ? context.json({ ...booking, customFields: await context.get("services").customFields.entries("booking", booking.id) }) : apiError(context, 404, "booking_not_found", "The booking does not exist.");
+    const services = context.get("services");
+    const booking = await services.bookings.getForOperator(context.req.valid("param").id);
+    if (!booking) return apiError(context, 404, "booking_not_found", "The booking does not exist.");
+    const [customFields, preMeetingBrief] = await Promise.all([
+      services.customFields.entries("booking", booking.id),
+      readPreMeetingBrief(services, booking, true),
+    ]);
+    return context.json({ ...booking, customFields, preMeetingBrief });
   })
   .post("/api/app/bookings/:id/release-imported", validate("param", bookingIdSchema), validate("json", cancellationSchema), async (context) => {
     const { id } = context.req.valid("param"), services = context.get("services");

@@ -5,6 +5,7 @@ import { useRecordRead } from "../../../app/use-record-read";
 import { WorkspaceLoadState } from "../../../app/ui/route-load-error";
 import { noticeClassName } from "../../../app/ui/primitives";
 import type { BookingRecord } from "../types";
+import type { PreMeetingBrief } from "../pre-meeting-brief";
 import { BookingDetail } from "./booking-detail";
 
 export type BookingRead = ReturnType<typeof useBookingRead>;
@@ -14,7 +15,7 @@ export function useBookingRead(id: string | undefined) {
   const [revision, setRevision] = useState(0);
   const latest = useRef(0), waiting = useRef<Array<{ revision: number; done(): void }>>([]);
   const valid = recordId(id);
-  const read = useRecordRead<BookingRecord>(valid && `/api/app/bookings/${valid}`, revision);
+  const read = useRecordRead<BookingRecord & { preMeetingBrief: PreMeetingBrief }>(valid && `/api/app/bookings/${valid}`, revision);
   useEffect(() => {
     waiting.current = waiting.current.filter(entry => { if (entry.revision > read.settled) return true; entry.done(); return false; });
   }, [read.settled]);
