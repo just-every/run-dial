@@ -16,6 +16,8 @@ Use `pnpm run import`, not `pnpm import`. Plain `pnpm import` is a different bui
 
 Stop `pnpm run dev` or `pnpm run preview` before you export or import. Archives live in the `exports/` folder of your Dial checkout, which git ignores and reset keeps. Give each new export a `.rer` name inside it so the CLI can verify that the dev server will not serve it. An absolute output path outside the checkout is also accepted; served and tracked paths are refused.
 
+Use Ctrl-C in the foreground terminal or `rer dev --stop` / `rer preview --stop`. If a stop command reports a lifecycle error, retry it with `--json` for the result and verify the original runtime is no longer listening before moving data.
+
 Export writes a new file that only you can read, and it refuses to overwrite an existing one, so give each archive its own name. Keep the archive private: it contains your clients' names, emails and answers. Add `--json` to either command to see the archive's `contentHash`, which identifies its contents.
 
 ## Export from a hosted install
@@ -80,6 +82,8 @@ Restore only works into an install that has no data at all: no owner, no rows an
    rer setup --owner-email you@example.com
    rer dev
    ```
+
+   If the local settings use a non-default port, give setup and dev that same port with `--port`.
 
 For a same-revision backup rehearsal, export the imported destination again to a **new** filename with `--json` immediately after import, before starting Dial or editing settings. Compare its `contentHash` with the original export. Verify the original owner, event settings, bookings and retained assets after startup. For an upgrade, separately check those records and behavior after migration, since an intentional schema or data change can change the hash.
 

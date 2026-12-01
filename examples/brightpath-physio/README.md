@@ -10,7 +10,7 @@ Brightpath is a fictional Leeds clinic group with 30 practitioners across Headin
 4. Publish both in-person events and finish the first-run checklist. Share `/book/brightpath-physio` on the clinic’s website, or share the direct links ending in `/initial-assessment` and `/follow-up`. Check the profile and event copy and the teal controls in a signed-out browser.
 5. Book one synthetic appointment of each type. In **Bookings**, set **Event type** to *Initial physiotherapy assessment* and search by the invitee's name or email. **Download bookings CSV** follows the filters. Verify that the matching row has the correct `eventTypeId` and `eventTitle`.
 
-The fixture uses the native profile and event schemas. For scripted setup on a local test instance, send `profile` to `PATCH /api/app/profile` and send each event with the common `settings` merged into it to `POST /api/app/event-types`. These calls use the owner's session. The example uses the existing public config, event type and scheduling controls. It adds no migration or business-specific core code.
+The fixture uses the native profile and event schemas. For scripted setup on a local test instance, send `profile` to `PATCH /api/app/profile` and send each event with the common `settings` merged into it to `POST /api/app/event-types`. These calls use the owner's session. Finish publishing and copying the canonical link through the checklist. The example uses the existing public config, event type and scheduling controls, with zero migrations or business-specific core edits.
 
 ## Delegate integration work
 
