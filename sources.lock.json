@@ -9395,7 +9395,7 @@
       "executable": false
     },
     "tests/booking-axe/weekly-series.mjs": {
-      "sha256": "a1b4d1ebea490459c080bc789f3a92e1de4e6097544a59f8f4978c60f29e5ccc",
+      "sha256": "4a77d6ee2e7cecbb67424c92840fc4ae6406b36697e67ddc2501fabfe6fb770a",
       "executable": false
     },
     "tests/booking-axe/worker.wrangler.toml": {
