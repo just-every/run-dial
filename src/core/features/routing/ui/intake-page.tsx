@@ -1,3 +1,4 @@
+import { markRoutedBookingVisit } from "../../../shared/routing-handoff";
 import { useRef, useState } from "react";
 import { useRouterState } from "@tanstack/react-router";
 import { publicApi, type ApiError } from "../../../api/client";
@@ -49,7 +50,8 @@ function IntakeForm({ form, search }: { form: HostedForm; search: string }) {
           }
           capability.current = opened.capability.nonce;
         }
-        const response = await door.submit.$post({ param, json: { nonce: capability.current, answers } });
+        const source = form.carryUtm ? readLinkContext(search).attribution.utm_source : undefined;
+        const response = await door.submit.$post({ param, json: { nonce: capability.current, answers, utm_source: source } });
         if (!response.ok) {
           if (response.status >= 500) throw new Error("intake_submission_unavailable");
           const failure = await response.json() as ApiError;
@@ -64,6 +66,7 @@ function IntakeForm({ form, search }: { form: HostedForm; search: string }) {
         completed.current = result;
       }
       if ("message" in result) { setMessage(result.message); setAnswers({}); return; }
+      if (!("bookingPath" in result)) throw new Error("invalid_booking_destination");
       const [, handle, slug] = /^\/book\/([a-z0-9-]+)\/([a-z0-9-]+)$/.exec(result.bookingPath) ?? [];
       if (!handle || !slug) throw new Error("invalid_booking_destination");
       const context = readLinkContext(search);
@@ -76,7 +79,8 @@ function IntakeForm({ form, search }: { form: HostedForm; search: string }) {
         }
         query.set("intake", result.submissionId);
       }
-      window.location.assign(query.size ? `${result.bookingPath}?${query}` : result.bookingPath);
+      const fragment = markRoutedBookingVisit(result.bookingPath, result.bookingConversion);
+      window.location.assign(result.bookingPath + (query.size ? `?${query}` : "") + fragment);
     } catch {
       setError("The submission result could not be received. Try again to continue with the same answers.");
       setRetry(true);

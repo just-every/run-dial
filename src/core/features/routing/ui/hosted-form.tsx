@@ -1,3 +1,4 @@
+import { markRoutedBookingVisit } from "../../../shared/routing-handoff";
 import { useRef, useState, type FormEvent } from "react";
 import { publicApi, errorMessage } from "../../../api/client";
 import { useDocumentData } from "../../../app/document-data";
@@ -32,7 +33,8 @@ export function HostedRoutingForm({ id }: { id: string }) {
         if (!preparation.ok) { setError(await errorMessage(preparation)); return; }
         pending.current = { serialized, nonce: (await preparation.json()).capability.nonce };
       }
-      const response = await door.submit.$post({ param, json: { nonce: pending.current.nonce, answers, bookingHandoff: true } });
+      const { attribution, clickIds } = readLinkContext(window.location.search);
+      const response = await door.submit.$post({ param, json: { nonce: pending.current.nonce, answers, bookingHandoff: true, utm_source: attribution.utm_source } });
       if (!response.ok) {
         if (response.status === 410) pending.current = undefined;
         const failure = await response.json();
@@ -44,12 +46,12 @@ export function HostedRoutingForm({ id }: { id: string }) {
       if ("bookingPath" in result) {
         const url = new URL(result.bookingPath, window.location.origin);
         // Keep only attribution from the original link. Answer text stays in this tab.
-        const { attribution, clickIds } = readLinkContext(window.location.search);
         url.search = new URLSearchParams({ ...attribution, ...clickIds }).toString();
         if ("routeToken" in result && result.routeToken) {
           rememberRoutingAnswers(result.routeToken, answers);
           url.searchParams.set("routing", result.routeToken);
         }
+        url.hash = markRoutedBookingVisit(url.pathname, result.bookingConversion);
         window.location.assign(url);
       } else if ("redirectUrl" in result) {
         const url = safePostBookingRedirect(result.redirectUrl);
