@@ -4,7 +4,8 @@
  * up to 25 keys / 50 values per key / 4000 chars per value), and utm_source,
  * utm_medium, utm_campaign, utm_term, utm_content or source (500 chars each).
  * Only these bounded fields are copied to the iframe; data attributes retain their
- * existing handle and event slug. Values never verify identity.
+ * existing handle, event slug and inline, floating widget, popup link and modal meanings. Values never verify identity.
+ * A routing integration can supply its returned route token in data-dial-routing-handoff.
  */
 export const embedBootstrap = String.raw`(() => {
   const current = document.currentScript;
@@ -17,6 +18,8 @@ export const embedBootstrap = String.raw`(() => {
       script.dataset.dialMounted = 'true';
       const scriptUrl = new URL(script.src, window.location.href), source = scriptUrl.origin;
       const query = new URLSearchParams(), answerKeys = new Map();
+      const routing = script.dataset.dialRoutingHandoff;
+      if (routing && /^[A-Za-z0-9_-]{43}$/.test(routing)) query.set('routing', routing);
       const limits = { name: 160, email: 320, utm_source: 500, utm_medium: 500, utm_campaign: 500, utm_term: 500, utm_content: 500, source: 500 };
       for (const [key, value] of scriptUrl.searchParams) {
         if (Object.hasOwn(limits, key) && value.length <= limits[key] && !query.has(key)) query.set(key, value);

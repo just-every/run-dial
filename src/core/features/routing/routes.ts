@@ -1,28 +1,22 @@
 import { Hono, type Context } from "hono";
-import { formRevision, submitRoutingForm } from "./submission";
 import type { AppEnvironment } from "../../app/context";
 import { apiError } from "../../shared/http";
 import { validate } from "../../shared/validation";
 import { createOpaqueToken, hashToken } from "../../platform/auth/tokens";
-import { formParams, editorFormSchema, submissionSchema, updateFormSchema, type RoutingForm, type HostedForm } from "./types";
+import { invalidDestination, resolveOutcome } from "./destinations";
+import { routingAnswerDecision } from "./evaluation";
+import { formRevision, invalidAnswers, submitRoutingForm } from "./submission";
+import { appFormSchema, formParams, previewSchema, submissionSchema, updateFormSchema, type HostedForm, type RoutingForm } from "./types";
 
-async function checkTargets(context: Context<AppEnvironment>, form: RoutingForm) {
+async function checkDestinations(context: Context<AppEnvironment>, form: RoutingForm) {
   const { routing, eventTypes } = context.get("services");
-  for (const rule of form.rules) {
-    const target = await routing.target(rule.eventTypeId, rule.teamId, Boolean(form.hosted));
-    if (!target) return apiError(context, 400, "routing_target_unavailable",
-      form.hosted ? "Choose a published event that offers booking times." : "Choose a published event belonging to the selected team.", [rule.id]);
-    if (!form.hosted || !rule.bookingMappings?.length) continue;
-    const event = await eventTypes.getEventType(rule.eventTypeId);
-    if (rule.bookingMappings.some(mapping => !event?.questions.some(question =>
-      question.key === mapping.bookingKey && (question.kind === "text" || question.kind === "textarea")
-    ))) return apiError(context, 400, "routing_mapping_invalid", "Map answers to text questions on the selected event.", [rule.id]);
-  }
+  const issue = await invalidDestination(form, routing, eventTypes);
+  if (issue) return apiError(context, 400, issue.code ?? "routing_target_unavailable", issue.message, [issue.path]);
 }
 
 function hostedConfig(form: { configJson: string } | null) {
   const config = form && JSON.parse(form.configJson) as RoutingForm;
-  return config?.hosted ? { title: config.title, questions: config.questions, carryUtm: config.hosted.carryUtm } : undefined;
+  return config && "hosted" in config && config.hosted ? { title: config.title, questions: config.questions, carryUtm: config.hosted.carryUtm } : undefined;
 }
 
 async function hostedDocument(context: Context<AppEnvironment>, available: boolean) {
@@ -35,24 +29,37 @@ export const routingRoutes = new Hono<AppEnvironment>()
     const profile = await hostProfile.getProfile();
     return context.json({ forms: profile ? await routing.list(profile.id) : [] });
   })
-  .post("/api/app/routing-forms", validate("json", editorFormSchema), async context => {
+  .post("/api/app/routing-forms/preview", validate("json", previewSchema), async context => {
+    context.set("inertMutation", true);
+    context.header("Cache-Control", "no-store");
+    const { form, answers } = context.req.valid("json");
+    const { invalid, ruleId, outcome } = routingAnswerDecision(form, answers);
+    if (invalid.length) return invalidAnswers(context, invalid);
+    const problem = await checkDestinations(context, form);
+    if (problem) return problem;
+    const destination = await resolveOutcome(context.get("services").routing, outcome);
+    if (!destination) return apiError(context, 409, "routing_target_unavailable", "The selected booking destination is no longer available.");
+    return context.json({ ruleId, ...destination });
+  })
+  .post("/api/app/routing-forms", validate("json", appFormSchema), async context => {
     const { hostProfile, routing } = context.get("services");
     const profile = await hostProfile.getProfile();
     if (!profile) return apiError(context, 409, "profile_required", "Configure your host profile first.");
     const input = context.req.valid("json");
-    const refusal = await checkTargets(context, input);
-    if (refusal) return refusal;
+    const problem = await checkDestinations(context, input);
+    if (problem) return problem;
     return context.json(await routing.create(input, profile.id), 201);
   })
   .put("/api/app/routing-forms/:id", validate("param", formParams), validate("json", updateFormSchema), async context => {
     const { hostProfile, routing } = context.get("services");
-    const { id } = context.req.valid("param");
-    const [profile, current] = await Promise.all([hostProfile.getProfile(), routing.get(id)]);
-    if (!profile || current?.hostId !== profile.id) return apiError(context, 404, "routing_form_not_found", "This routing form is not available.");
-    const { form, updatedAt } = context.req.valid("json");
-    const refusal = await checkTargets(context, form);
-    if (refusal) return refusal;
-    const saved = await routing.update(id, profile.id, updatedAt, form);
+    const [profile, form] = await Promise.all([hostProfile.getProfile(), routing.get(context.req.valid("param").id)]);
+    if (!form || form.hostId !== profile?.id) return apiError(context, 404, "routing_form_not_found", "This routing form is not available.");
+    const input = context.req.valid("json");
+    const updated = "form" in input ? input.form : input;
+    const revision = "form" in input ? input.updatedAt : form.updatedAt;
+    const problem = await checkDestinations(context, updated);
+    if (problem) return problem;
+    const saved = await routing.update(form.id, profile.id, revision, updated);
     return saved ? context.json(saved) : apiError(context, 409, "routing_form_changed", "This form changed. Reload the latest version before editing.");
   })
   .get("/intake/:id", async context => {
@@ -72,17 +79,15 @@ export const routingRoutes = new Hono<AppEnvironment>()
     } satisfies HostedForm);
   })
   .get("/api/public/routing/:id", validate("param", formParams), async context => {
-    const repository = context.get("services").routing;
-    const form = await repository.get(context.req.valid("param").id);
+    const repository = context.get("services").routing, form = await repository.get(context.req.valid("param").id);
     if (!form) return apiError(context, 404, "routing_form_not_found", "This routing form is not available.");
-    const input = JSON.parse(form.configJson) as RoutingForm;
     const nonce = createOpaqueToken(), expiresAt = new Date(Date.now() + 15 * 60_000).toISOString();
+    const config = JSON.parse(form.configJson) as RoutingForm;
     const secret = context.get("runtime").SESSION_SECRET;
-    const revision = input.hosted ? await formRevision(form, secret) : undefined;
+    const revision = hostedConfig(form) ? await formRevision(form, secret) : undefined;
     await repository.issue(form.id, await hashToken(nonce, secret), expiresAt, revision);
     context.header("Cache-Control", "no-store");
-    return context.json({ id: form.id, title: form.title, questions: input.questions, revision, capability: { nonce, expiresAt } });
+    return context.json({ id: form.id, title: form.title, questions: config.questions, revision, capability: { nonce, expiresAt } });
   })
-  .post("/api/public/routing/:id/submit", validate("param", formParams), validate("json", submissionSchema), async context => {
-    return submitRoutingForm(context, context.req.valid("param").id, context.req.valid("json"), true);
-  });
+  .post("/api/public/routing/:id/submit", validate("param", formParams), validate("json", submissionSchema), async context =>
+    submitRoutingForm(context, context.req.valid("param").id, context.req.valid("json"), undefined, true));

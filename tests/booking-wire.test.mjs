@@ -1,6 +1,5 @@
 import { contract } from "./contract.mjs";
 import { runAxe } from "./booking-axe/run-axe.mjs";
-import { contract } from "./contract.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";

@@ -51,12 +51,19 @@ export async function bookingAnalyticsEvent(event: "page_view" | "slot_selected"
 export async function confirmedAnalytics(identity: string, embedded: boolean) {
   if (!embedded) await bookingAnalyticsEvent("booking_confirmed", identity).catch(reportFailure);
 }
+const pendingKey = (path: string) => `dial.analytics.pending.${path}`;
+
 export function rememberPendingAnalytics(url: string) {
   const target=new URL(url,window.location.origin);
-  if(target.origin===window.location.origin)sessionStorage.setItem(`dial.analytics.pending.${target.pathname}`,"waiting");
+  if (target.origin !== window.location.origin) return;
+  try { sessionStorage.setItem(pendingKey(target.pathname), "waiting"); } catch { /* Storage is optional for analytics. */ }
 }
-export async function completePendingAnalytics(booking: { bookingReference?: string; state: string; approval?: unknown }, embedded: boolean) {
-  const key=`dial.analytics.pending.${window.location.pathname}`;
-  if(embedded||!booking.bookingReference||booking.approval||booking.state!=="confirmed"||!sessionStorage.getItem(key))return;
-  await confirmedAnalytics(booking.bookingReference,false);sessionStorage.removeItem(key);
+export function hasPendingConfirmation(pathname = window.location.pathname) {
+  try { return sessionStorage.getItem(pendingKey(pathname)) === "waiting"; }
+  catch { return false; }
+}
+export async function completePendingAnalytics(booking: { bookingReference?: string; state: string; approval?: unknown }, embedded: boolean, pathname = window.location.pathname) {
+  if (embedded || !booking.bookingReference || booking.approval || booking.state !== "confirmed" || !hasPendingConfirmation(pathname)) return;
+  sessionStorage.removeItem(pendingKey(pathname));
+  await confirmedAnalytics(booking.bookingReference, false);
 }

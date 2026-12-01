@@ -746,6 +746,7 @@
       "/manage/",
       "/poll/",
       "/intake/",
+      "/routing/",
       "/embed/",
       "/api/public/",
       "/api/v1/",

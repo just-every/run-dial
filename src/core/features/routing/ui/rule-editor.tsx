@@ -1,5 +1,5 @@
 import { Button, Input, Select } from "../../../app/ui/primitives";
-import type { RoutingForm } from "../types";
+import type { IntakeForm } from "../types";
 
 export type BookingDestination = {
   id: string;
@@ -8,13 +8,13 @@ export type BookingDestination = {
   requestOnly?: boolean;
   questions: Array<{ key: string; label: string; kind: string }>;
 };
-type Rule = RoutingForm["rules"][number];
+type Rule = IntakeForm["rules"][number];
 type Mapping = NonNullable<Rule["bookingMappings"]>[number];
 
 export function RuleEditor({ rule, index, questions, events, onChange, onMove, onRemove }: {
   rule: Rule;
   index: number;
-  questions: RoutingForm["questions"];
+  questions: IntakeForm["questions"];
   events: BookingDestination[];
   onChange: (rule: Rule) => void;
   onMove: () => void;

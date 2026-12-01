@@ -53,6 +53,25 @@ export async function resourceJourney({call,json,issue,fixture,week,profile,db})
   assert.equal((await call("/api/v1/routing-forms",{...restrictedOptions,key:"synthetic-dial-unscoped-create",body:{title,questions,rules:[],defaultMessage}})).status,404);
   assert.equal(JSON.stringify(await captures())===settled,true,"foreign team submissions create nothing");
   assert.ok((await json("/api/v1/routing-submissions",options)).data.some(row=>row.id===submitted.submissionId));
+  const teamRouter = await issue(["routing:manage"], { teamId: team.id });
+  const teamRouting = { secret: teamRouter.secret };
+  const conditional = {
+    title: "Team intake", questions: [{ key: "purpose", label: "Purpose", required: true }], rules: [],
+    fallback: { kind: "event", eventTypeId: fixture.eventId, teamId: team.id },
+  };
+  assert.equal((await call("/api/v1/routing-forms", {
+    ...teamRouting, key: "synthetic-dial-route-foreign-fallback",
+    body: { ...conditional, fallback: { ...conditional.fallback, teamId: outsider.id } },
+  })).status, 404, "the fallback must lie within the caller's team scope");
+  const teamForm = await json("/api/v1/routing-forms", { ...teamRouting, key: "synthetic-dial-conditional-team", body: conditional }, 201);
+  assert.ok((await json("/api/v1/routing-forms", teamRouting)).data.some(row => row.id === teamForm.id));
+  assert.deepEqual((await json("/api/v1/routing-forms", { secret: restricted.secret })).data, []);
+  const fallbackSubmission = { formId: teamForm.id, answers: { purpose: "review" } };
+  assert.equal((await call("/api/v1/routing-submissions", { secret: restricted.secret, key: "synthetic-dial-foreign-fallback", body: fallbackSubmission })).status, 404);
+  assert.deepEqual(await captures(), JSON.parse(settled), "foreign fallback submission issues no authority");
+  const fallbackResult = await json("/api/v1/routing-submissions", { ...teamRouting, key: "synthetic-dial-team-fallback", body: fallbackSubmission }, 201);
+  assert.equal(fallbackResult.eventTypeId, fixture.eventId);
+  assert.deepEqual((await json("/api/v1/routing-submissions", { secret: restricted.secret })).data, []);
   const day=new Date(week+"T00:00:00Z");
   const poll=await json("/api/v1/polls",{...options,key:"synthetic-dial-poll-once",body:{eventTypeId:fixture.eventId,title:"Synthetic Dial poll",participants:[{name:"Synthetic participant",email:`synthetic-dial-902${String.fromCharCode(64)}example.test`}],starts:[new Date(+day+3*86400000).toISOString(),new Date(+day+4*86400000).toISOString()],closesAt:new Date(+day+86400000).toISOString()}},201);
   assert.ok((await json("/api/v1/polls",options)).data.some(row=>row.id===poll.id));

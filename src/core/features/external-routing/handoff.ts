@@ -43,7 +43,7 @@ ul{margin:0 0 12px;padding-left:20px}
  * handoff of the same payload therefore reuses the same capability, and the existing
  * routing door answers every replay with its one recorded submission. A payload that
  * differs (an edited form) starts a new attempt. The onward path is always a validated
- * /book/ path returned by the routing door; the capability never reaches any URL.
+ * /book/ path or an HTTPS destination returned by the routing door. The submission nonce stays in the handoff tab.
  */
 export const handoffScript = String.raw`(() => {
 ${mappingSource}
@@ -86,7 +86,9 @@ ${mappingSource}
     const response = await fetch('/api/public/routing/' + record.payload.form + '/submit', { method: 'POST', headers: { 'content-type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ nonce: record.nonce, answers: record.payload.answers }), cache: 'no-store' });
     const body = await json(response);
     if (response.ok && typeof body.bookingPath === 'string' && BOOK.test(body.bookingPath)) {
-      const query = dialBookingQuery(record.payload.prefill);
+      const params = new URLSearchParams(dialBookingQuery(record.payload.prefill));
+      if (typeof body.routeToken === 'string' && /^[A-Za-z0-9_-]{43}$/.test(body.routeToken)) params.set('routing', body.routeToken);
+      const query = params.toString();
       const target = body.bookingPath + (query ? '?' + query : '');
       write({ key: record.key, stage: 'done', target });
       return location.replace(target);
@@ -94,6 +96,15 @@ ${mappingSource}
     if (response.ok && typeof body.message === 'string') {
       write({ key: record.key, stage: 'message', message: body.message });
       return show('Thank you', body.message);
+    }
+    if (response.ok && typeof body.redirectUrl === 'string') {
+      try {
+        const url = new URL(body.redirectUrl);
+        if (url.protocol === 'https:' && !url.username && !url.password) {
+          write({ key: record.key, stage: 'done', target: url.href });
+          return location.replace(url.href);
+        }
+      } catch { return failed(); }
     }
     const code = body.error && body.error.code;
     if (response.status === 400 && code === 'invalid_answers') {

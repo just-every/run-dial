@@ -67,6 +67,7 @@ export const navigation: ReadonlyArray<readonly [string, string, IconName]> = [
   ["Bookings", "/app/bookings", "calendar"],
   ["Event types", "/app/event-types", "clock"],
   ["Intake forms", "/app/intake-forms", "mail"],
+  ["Routing forms", "/app/routing-forms", "link"],
   ["Hours", "/app/settings/hours", "overrides"],
   ["Requests", "/app/requests", "mail"],
   ["Profile", "/app/profile", "user"],

@@ -9,3 +9,5 @@ export { useBookingAnalytics } from "./ui/analytics";
 export { rememberRecoveryDraft } from "./ui/booking-recovery-draft";
 export { readLinkContext } from "./ui/link-context";
 export { EventCard } from "./ui/event-card";
+export { PublicRecoveryPage } from "./ui/recovery-page";
+export { safePostBookingRedirect } from "./ui/booking-completion";

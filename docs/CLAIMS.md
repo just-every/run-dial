@@ -2,7 +2,7 @@
 
 # Implemented contract claims
 
-The contract census is 90 done / 45 partial / 54 missing (189 clauses).
+The contract census is 90 done / 46 partial / 53 missing (189 clauses).
 
 Read each claim with its full requirement and acceptance in [CONTRACT.md](../CONTRACT.md). A partial or missing claim keeps its remaining work explicit.
 
@@ -278,15 +278,15 @@ Gap: No implementing code yet.
 
 ROUTE-001 is partial: Routing forms.
 
-Evidence: `tests/external-routing.test.mjs` ([ROUTE-001], `tests/external-routing/hosted-journey.mjs`), `tests/export-base-adoption.test.mjs`, `src/core/features/routing/`
+Evidence: `tests/external-routing.test.mjs` ([ROUTE-001], `tests/external-routing/hosted-journey.mjs`), `tests/export-base-adoption.test.mjs`, `src/core/features/routing/` `tests/external-routing.test.mjs`, `tests/public-api/resources.mjs`, `src/core/features/routing/`
 
-Gap: Owners publish and edit hosted intake forms with ordered text questions, required answers, exact-match event routes and a fallback message. The account-free form uses revision-bound submission capabilities, including when a legacy form is published. An exact replay returns the original result; altered answers and forged, foreign or expired capabilities create no submission. Explicit mappings prefill editable booking text answers in the invitee’s current tab. An unavailable destination or a booking field that no longer accepts the mapped text blocks the submission. Optional hidden UTM values reach the booking. The hosted page uses the booking analytics controls and privacy notice. Archive restore preserves the form configuration and submission receipts and excludes live capabilities. Other question types, intake embeds, and route and source conversion reports remain open.
+Gap: Owners publish and edit hosted intake forms with ordered text questions, required answers, exact-match event routes and a fallback message. The account-free form uses revision-bound submission capabilities, including when a legacy form is published. An exact replay returns the original result; altered answers and forged, foreign or expired capabilities create no submission. Explicit mappings prefill editable booking text answers in the invitee’s current tab. An unavailable destination or a booking field that no longer accepts the mapped text blocks the submission. Optional hidden UTM values reach the booking. The hosted page uses the booking analytics controls and privacy notice. Archive restore preserves the form configuration and submission receipts and excludes live capabilities. Other question types, intake embeds, and route and source conversion reports remain open. Hosted forms support ordered text questions, required fields, a public URL, and one recorded response on capability replay. Matching booking answers can be prefilled and edited. Other question types, hidden fields, hosted form embeds, routing attribution and conversion reporting, and routing-form analytics remain open.
 
-ROUTE-002 is missing: Routing rules and outcomes.
+ROUTE-002 is partial: Routing rules and outcomes.
 
-Evidence: None.
+Evidence: `tests/external-routing.test.mjs`, `tests/external-routing/conditional-journey.mjs`, `tests/booking-wire/payment-journey.mjs`, `tests/booking-wire/payment-entitlements-screens.mjs`, `src/core/features/routing/`, `src/core/features/bookings/link-context.ts`
 
-Gap: No implementing code yet.
+Gap: Operators preview ordered AND/OR groups for published events, custom messages and HTTPS destinations, with a configurable fallback. Submissions record the first matched rule. Hosted forms prefill matching booking questions within the same tab. The selected route's HTTPS redirect and field allowlist are applied after a direct confirmation, on the approval completion page after the host confirms, or on Stripe return after signed confirmation. An allowed inline booking embed emits the booked event before navigating its parent. Round-robin host selection and embedded payment and approval completion remain open.
 
 ROUTE-003 is missing: CRM-owner routing and lookup.
 
@@ -934,7 +934,7 @@ DATA-005 is partial: Target record kinds in the archive.
 
 Evidence: `tests/export-base-adoption.test.mjs`, `tests/archive/client-upgrade.mjs`, `tests/archive/poll-upgrade.mjs`, `tests/archive/payment-erasure-upgrade.mjs`
 
-Gap: Host profiles, schedules, guests, payment references and both phone carriers round-trip. The client landing adds profiles, aliases, notes and text fields; this poll landing adds polls, candidates, participants and votes. Saved-details and poll capabilities and hashes are excluded, mail links scrubbed, and restored polls are closed with no live hold or participation authority. The c12 port adds processor facts and accounting export receipts, workspace notice destinations, delivery outcomes and anonymous erasure requests. Accounting and notice credentials/OAuth states are excluded, destinations require reconnect and restored commands cannot execute. Weekly-series membership round-trips with the bookings it links. Other recurrence modes, seats and remaining target kinds await their feature clauses.
+Gap: Host profiles, schedules, guests, payment references and both phone carriers round-trip. The client landing adds profiles, aliases, notes and text fields; this poll landing adds polls, candidates, participants and votes. Saved-details and poll capabilities and hashes are excluded, mail links scrubbed, and restored polls are closed with no live hold or participation authority. The c12 port adds processor facts and accounting export receipts, workspace notice destinations, delivery outcomes and anonymous erasure requests. Accounting and notice credentials/OAuth states are excluded, destinations require reconnect and restored commands cannot execute. Weekly-series membership round-trips with the bookings it links. Other recurrence modes, seats and remaining target kinds await their feature clauses. Host profiles, schedules, guests, payment references and both phone carriers round-trip. Conditional routing form configurations and submission outcomes round-trip, with submission and booking handoff capabilities excluded. The client landing adds profiles, aliases, notes and text fields; this poll landing adds polls, candidates, participants and votes. Saved-details and poll capabilities and hashes are excluded, mail links scrubbed, and restored polls are closed with no live hold or participation authority. The c12 port adds processor facts and accounting export receipts, workspace notice destinations, delivery outcomes and anonymous erasure requests. Accounting and notice credentials/OAuth states are excluded, destinations require reconnect and restored commands cannot execute. Seats, recurring series and other target kinds await their feature clauses.
 
 DATA-006 is partial: Target personal rows in erasure.
 

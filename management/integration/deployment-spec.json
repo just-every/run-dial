@@ -708,6 +708,12 @@
       "name": "0116_booking_preferences.sql",
       "sha256": "eec8dad177236b97d303556658dbeb7af807e1bc16680e1ac7be6f0c85a7164a",
       "sql": "-- Existing bookings retain the English, 12-hour presentation they had before.\nALTER TABLE bookings ADD COLUMN invitee_language TEXT NOT NULL DEFAULT 'en'\n CHECK(invitee_language IN ('en', 'es'));\n\nALTER TABLE bookings ADD COLUMN invitee_time_format TEXT NOT NULL DEFAULT '12'\n CHECK(invitee_time_format IN ('12', '24'));\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0117_routing_booking_handoff.sql",
+      "sha256": "3410bfe2efaa1b42642216ebb8a252167edb9d11b817a33617fd85c57ce0b683",
+      "sql": "-- Keep route booking authority and its redirect snapshot with the\n-- installation-local submission capability, outside portable history.\nALTER TABLE routing_capabilities ADD COLUMN booking_handoff_hash TEXT;\nALTER TABLE routing_capabilities ADD COLUMN booking_handoff_expires_at TEXT;\nALTER TABLE routing_capabilities ADD COLUMN booking_redirect_json TEXT;\nCREATE UNIQUE INDEX routing_booking_handoff_idx ON routing_capabilities(booking_handoff_hash)\n WHERE booking_handoff_hash IS NOT NULL;\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

@@ -100,7 +100,7 @@ export class ApprovalService {
         const outcome = await this.deps.repository.claim({ ...claim, emails, now: nowIso() }, undefined, { id, operatorId });
         return outcome === "claimed" ? { kind: "approved" as const, bookingId: claim.bookingId } : { kind: "not_available" as const };
     }
-    async confirmation(request: ApprovalRequest, token: string): Promise<{
+    async confirmation(request: ApprovalRequest, token: string, initial = false): Promise<{
         kind: "found";
         booking: BookingConfirmation;
     } | {
@@ -116,8 +116,14 @@ export class ApprovalService {
                 // BOOK-006: an approved request reads its booking only while the booking's manage token is live, so rotation and expiry close it too.
                 const manage = new URL(url).pathname.split("/").at(-1)!;
                 const access = await this.deps.repository.findManageToken(await hashToken(manage, this.deps.runtime.SESSION_SECRET), nowIso());
-                if (access?.booking.id === request.bookingId)
-                    return access.status === "active" ? { kind: "found", booking: await this.deps.toConfirmation(access.booking, profile, manage) } : { kind: "expired" };
+                if (access?.booking.id === request.bookingId) {
+                    if (access.status !== "active") return { kind: "expired" };
+                    const booking = await this.deps.toConfirmation(access.booking, profile, manage);
+                    if (initial && access.booking.state === "confirmed" && access.booking.occurrence.sequence === 0 && access.booking.postBookingRedirectUrl) {
+                        booking.postBookingRedirectUrl = access.booking.postBookingRedirectUrl;
+                    }
+                    return { kind: "found", booking };
+                }
             }
         }
         const payment=publicApprovalPayment(approvalPayment(request.paymentJson));

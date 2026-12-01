@@ -185,6 +185,30 @@ try {
     assert.ok(await current.evaluate(() => globalThis.document.documentElement.scrollWidth <= globalThis.document.documentElement.clientWidth + 1), "changed credit screens have no horizontal overflow");
   }
   assert.equal((await json(await invitee.request.get(origin + new URL(booked.manageUrl).pathname.replace("/manage/", "/api/public/manage/")))).entitlement.balance, 2);
+
+  const destination = "https://studio.example.test/paid-routing";
+  const intake = await post("/api/app/routing-forms", {
+    title: "Paid intake", questions: [{ key: "intent", label: "Intake intent", required: true }], rules: [],
+    fallback: { kind: "event", eventTypeId: event.id, postBookingRedirect: { url: destination, fields: ["event", "name"] } },
+  }, 201);
+  await page.route(`${destination}*`, route => route.fulfill({ contentType: "text/html", body: "<h1>Paid routing destination</h1>" }));
+  await page.goto(`${origin}/routing/${intake.id}`);
+  await page.getByLabel("Intake intent").fill("Paid consultation");
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await page.locator(".pb-slot-button").first().click();
+  await page.getByLabel("Name", { exact: true }).fill("Paid routing guest");
+  await page.getByLabel("Email", { exact: true }).fill("synthetic-paid-routing@example.test");
+  const routedStep = page.waitForResponse(response => new URL(response.url()).pathname === `${root}/confirm` && response.request().method() === "POST");
+  await page.getByRole("button", { name: "Continue to payment · $50.00 USD", exact: true }).click();
+  assert.equal((await routedStep).status(), 202);
+  const { checkoutUrl, returnUrl } = confirmationResults.at(-1).body.payment;
+  await page.waitForURL(url => url.origin === "https://checkout.stripe.com");
+  await page.goto(returnUrl);
+  await page.getByRole("heading", { name: "Waiting for Stripe to confirm your payment." }).waitFor();
+  await pay(checkoutUrl);
+  await page.waitForURL(url => url.origin + url.pathname === destination);
+  assert.deepEqual([...new URL(page.url()).searchParams], [["event", event.title], ["name", "Paid routing guest"]]);
+
   assert.deepEqual(errors, [], "credit screens have no browser errors");
   console.log("PAY-004 host product creation, package and membership and gift purchase, code and email preview, coupon remainder, restored credit and manage history passed; eight screenshots at 1440 and 390.");
 } finally { await invitee.close(); await owner.close(); await browser.close(); }

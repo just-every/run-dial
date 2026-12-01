@@ -176,9 +176,10 @@ export class PaymentsService {
     if (!hold) return { kind: "not_found" as const };
     if (hold.returnExpiresAt <= nowIso()) return { kind: "expired" as const };
     const manageUrl = hold.state === "confirmed" ? new URL(`/manage/${await this.manageToken(token)}`, this.runtime.APP_URL).toString() : undefined;
+    const redirect = hold.state === "confirmed" && hold.bookingId ? await this.repository.confirmedBookingRedirect(hold.bookingId) : undefined;
     const request = await this.repository.approvalForNonce(hold.nonceId), claim = hold.claimJson ? JSON.parse(hold.claimJson) as BookingClaim : undefined;
     const approval = claim?.money?.approval ?? (request?.claimJson ? (JSON.parse(request.claimJson) as BookingClaim).money?.approval : undefined);
-    return { kind: "found" as const, status: { ...(approval || request ? {approvalRequired:true} : {}), ...(request && approval && hold.state!=="confirmed" ? {approvalUrl:approval.url} : {}), state: hold.state, mode: hold.kind, amountCents: hold.amountCents, currency: hold.currency, startAt: hold.startAt, endAt: hold.endAt, expiresAt: hold.expiresAt, reference: hold.checkoutSessionId, checkoutUrl: hold.state === "held" ? hold.checkoutUrl : null, ...(manageUrl ? { manageUrl } : {}), ...(hold.endedReason ? { reason: hold.endedReason } : {}) } };
+    return { kind: "found" as const, status: { ...(approval || request ? {approvalRequired:true} : {}), ...(request && approval && hold.state!=="confirmed" ? {approvalUrl:approval.url} : {}), state: hold.state, mode: hold.kind, amountCents: hold.amountCents, currency: hold.currency, startAt: hold.startAt, endAt: hold.endAt, expiresAt: hold.expiresAt, reference: hold.checkoutSessionId, checkoutUrl: hold.state === "held" ? hold.checkoutUrl : null, ...(manageUrl ? { manageUrl } : {}), ...(redirect?.url ? { postBookingRedirectUrl: redirect.url, bookingReference: redirect.id } : {}), ...(hold.endedReason ? { reason: hold.endedReason } : {}) } };
   }
 
   /** AUTH-005: an unsigned, mis-signed or stale event, or one whose connected account is not the hold's,

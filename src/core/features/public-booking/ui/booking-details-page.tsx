@@ -31,8 +31,9 @@ import { WeeklyChoices, type WeeklyChoicesValue } from "./weekly-choices";
 import type { RecurringConfirmationInput } from "../../recurring-bookings";
 import { forgetRecoveryDraft, readRecoveryDraft, rememberRecoveryDraft } from "./booking-recovery-draft";
 import { dateInZone } from "./day-picker-model";
+import { forgetRoutingAnswers, readRoutingAnswers, routingTokenFromSearch } from "../../routing/client";
 import { prefilledAnswers, readLinkContext } from "./link-context";
-import { completeBooking, type CommittedConfirmation } from "./booking-completion";
+import { approvalCompletionUrl, completeBooking, type CommittedConfirmation } from "./booking-completion";
 import type { PublicEventPayload } from "./types";
 import type { BookingDetailsCapability, PublicSelection } from "./selection-types";
 
@@ -54,7 +55,8 @@ function BookingDetailsContent({ handle, slug, capability, embedded }: { handle:
   const { nonce, startAt, inviteeTimezone } = capability;
   const initial = seedSelection(useDocumentData<unknown>(), handle, slug, capability);
   const [linkContext] = useState(() => readLinkContext(search));
-  const initializedQuestions = useRef(Boolean(initial));
+  const routeToken = routingTokenFromSearch(new URLSearchParams(search));
+  const initializedQuestions = useRef(Boolean(initial) && !routeToken);
   const [selection, setSelection] = useState<PublicSelection | undefined>(initial);
   const [data, setData] = useState<PublicEventPayload | undefined>(initial ? { profile: initial.host, eventType: initial.event } : undefined);
   const [missing, setMissing] = useState(false);
@@ -77,6 +79,15 @@ function BookingDetailsContent({ handle, slug, capability, embedded }: { handle:
   const { preferences, t } = presentation;
   const credit = appliedCredit?.email === email ? appliedCredit : undefined;
   const tax = useTaxQuote({ handle, slug, nonce, startAt, inviteeTimezone, ...(link ? { link } : {}) }, Boolean(selection?.payment?.taxRequired));
+  const initializeAnswers = useCallback((questions: PublicEventPayload["eventType"]["questions"]) => {
+    const routed = readRoutingAnswers(routeToken);
+    if (routed?.name && !linkContext.name) setName(routed.name.slice(0, 160));
+    if (routed?.email && !linkContext.email) setEmail(routed.email.slice(0, 320));
+    setAnswers(prefilledAnswers(questions, {
+      ...linkContext, answers: { ...Object.fromEntries(Object.entries(routed ?? {}).map(([key, value]) => [key, [value]])), ...linkContext.answers },
+    }));
+    initializedQuestions.current = true;
+  }, [linkContext, routeToken]);
   const refreshSelection = useCallback(async () => {
     if (attempt.current.pending || seriesAttempt.current.pending) return;
     const currentRead = order.current.begin();
@@ -95,18 +106,18 @@ function BookingDetailsContent({ handle, slug, capability, embedded }: { handle:
       rememberSelection(handle, slug, current);
       setLocationId(previous => current.event.locations?.some(location => location.key === previous) ? previous : current.event.locations?.length === 1 ? current.event.locations[0].key : "");
       setMissing(false); setSelection(current); setData({ profile: current.host, eventType: current.event });
-      const initialize = !initializedQuestions.current;
-      initializedQuestions.current = true;
-      setAnswers((previous) => initialize ? prefilledAnswers(current.event.questions, linkContext) : retainConfiguredAnswers(current.event.questions, previous));
+      if (initializedQuestions.current) setAnswers(previous => retainConfiguredAnswers(current.event.questions, previous));
+      else initializeAnswers(current.event.questions);
     } catch { if (currentRead() && !attempt.current.pending) setSelectionError("Your selected time could not be refreshed. Your details are kept; reload it to retry."); }
-  }, [handle, inviteeTimezone, nonce, slug, startAt, linkContext, link]);
+  }, [handle, inviteeTimezone, nonce, slug, startAt, link, initializeAnswers]);
   useEffect(() => {
     const reads = order.current, writes = submissions.current;
     const draft = readRecoveryDraft(handle, slug, intake);
     if (draft) { initializedQuestions.current = true; setName(draft.name); setEmail(draft.email); setLocationId(draft.locationId || (initial?.event.locations?.length === 1 ? initial.event.locations[0].key : "")); setLocationInput(draft.locationInput ?? ""); setAnswers(initial ? retainConfiguredAnswers(initial.event.questions, draft.answers) : draft.answers); }
+    else if (initial && !initializedQuestions.current) initializeAnswers(initial.event.questions);
     void refreshSelection();
     return () => { reads.invalidate(); writes.invalidate(); };
-  }, [handle, slug, refreshSelection, intake]);
+  }, [handle, slug, initializeAnswers, refreshSelection, intake]);
   if (missing) return <PublicRecoveryPage kind="booking" />;
   if (!selection || !data) return <PublicTheme><PublicHeader embedded={embedded} step={2} /><main className="pb-loading">{selectionError ? <><p>{translateBookingNotice(preferences.language, selectionError)}</p><button type="button" className="pb-secondary-button" disabled={!hydrated} onClick={() => void refreshSelection()}>{t("Reload selected time")}</button></> : t("Loading your details…")}</main></PublicTheme>;
   const currentSelection = selection;
@@ -177,7 +188,7 @@ function BookingDetailsContent({ handle, slug, capability, embedded }: { handle:
     if (recurring) { await confirmSeries(); return; }
     submitting.current = true; order.current.invalidate();
     const currentSubmission = submissions.current.begin();
-    const input = attempt.current.begin({ preferences, ...(credit ? { redemption: credit.redemption, shownPriceCents: currentSelection.payment?.priceCents, shownPaymentCents: credit.dueNowCents } : {}), clickIds: linkContext.clickIds, embedded, ...(currentSelection.guestLimit ? {guests:guestEmails(guests)} : {}), nonce: currentSelection.nonce, startAt: currentSelection.selection.startAt, inviteeTimezone: currentSelection.selection.inviteeTimezone, name, email, answers, ...(chosenLocationId ? { locationId: chosenLocationId } : {}), ...(locationInput ? { locationInput } : {}), ...(link ? { link } : {}), ...(Object.keys(linkContext.attribution).length ? { attribution: linkContext.attribution } : {}), ...(currentSelection.payment?.consent ? { cardConsent: { accepted: consented, version: currentSelection.payment.consent.version } } : {}), ...(currentSelection.approval && currentSelection.payment?.mode === "payment" ? { shownPriceCents:currentSelection.payment.priceCents, shownPaymentCents: tax.quote?.dueNowTotalCents ?? currentSelection.payment.amountCents } : {}), ...(currentSelection.payment?.taxRequired && tax.address && tax.quote ? { billingAddress: tax.address, shownTaxCents: tax.quote.dueNowTaxCents } : {}) });
+    const input = attempt.current.begin({ preferences, ...(routeToken ? { routeToken } : {}), ...(credit ? { redemption: credit.redemption, shownPriceCents: currentSelection.payment?.priceCents, shownPaymentCents: credit.dueNowCents } : {}), clickIds: linkContext.clickIds, embedded, ...(currentSelection.guestLimit ? {guests:guestEmails(guests)} : {}), nonce: currentSelection.nonce, startAt: currentSelection.selection.startAt, inviteeTimezone: currentSelection.selection.inviteeTimezone, name, email, answers, ...(chosenLocationId ? { locationId: chosenLocationId } : {}), ...(locationInput ? { locationInput } : {}), ...(link ? { link } : {}), ...(Object.keys(linkContext.attribution).length ? { attribution: linkContext.attribution } : {}), ...(currentSelection.payment?.consent ? { cardConsent: { accepted: consented, version: currentSelection.payment.consent.version } } : {}), ...(currentSelection.approval && currentSelection.payment?.mode === "payment" ? { shownPriceCents:currentSelection.payment.priceCents, shownPaymentCents: tax.quote?.dueNowTotalCents ?? currentSelection.payment.amountCents } : {}), ...(currentSelection.payment?.taxRequired && tax.address && tax.quote ? { billingAddress: tax.address, shownTaxCents: tax.quote.dueNowTaxCents } : {}) });
     setPending(true); setSaving(true); setNotice("");
     try {
       const response = await publicApi.api.public.book[":handle"][":slug"].confirm.$post({
@@ -218,12 +229,17 @@ function BookingDetailsContent({ handle, slug, capability, embedded }: { handle:
         return;
       }
       attempt.current.unknown();
+      forgetRoutingAnswers(routeToken);
       if (response.status === 202) {
         // PAY-001: the slot is held while the invitee pays; Stripe's signed event confirms the booking.
         const step = await response.json() as unknown as { payment?: { checkoutUrl: string }; approvalRequired?: boolean; approval?: {url:string} };
         if (!currentSubmission()) return;
         forgetRecoveryDraft(handle, slug, intake);
-        if(step.approvalRequired&&step.approval){if (!embedded) rememberPendingAnalytics(step.approval.url);window.location.assign(step.approval.url);return;}
+        if (step.approvalRequired && step.approval) {
+          if (!embedded) rememberPendingAnalytics(step.approval.url);
+          window.location.assign(embedded ? step.approval.url : approvalCompletionUrl(step.approval.url));
+          return;
+        }
         if(!step.payment)throw new Error("Confirmation result is missing its next step");
         if (!embedded) rememberPendingAnalytics(`/book/${handle}/${slug}/confirmed`);
         window.location.assign(step.payment.checkoutUrl);

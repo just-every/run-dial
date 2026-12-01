@@ -1,3 +1,4 @@
+import { routingTokenFromSearch } from "../../routing/client";
 import { appendLinkContext } from "./link-context";
 
 /** Embedded navigation retains the explicitly supplied parent without reading browser state during SSR. */
@@ -13,6 +14,8 @@ export function bookingPath(handle: string, slug: string, suffix: "" | "/details
     if (link) search.set("link",link);
     const intake = intakeReference(current);
     if (intake && suffix !== "/request") search.set("intake", intake);
+    const routing = routingTokenFromSearch(current);
+    if (routing && suffix !== "/request") search.set("routing", routing);
     appendLinkContext(search, currentSearch);
     for (const key of ["week", "day", "timezone"]) {
       const value = current.get(key);

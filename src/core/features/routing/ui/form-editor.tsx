@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { Button, Card, Input, Textarea, noticeClassName } from "../../../app/ui/primitives";
-import type { PublishedForm, RoutingForm } from "../types";
+import type { PublishedForm, IntakeForm } from "../types";
 import { RuleEditor, type BookingDestination } from "./rule-editor";
 
 export type { BookingDestination } from "./rule-editor";
-type Question = RoutingForm["questions"][number];
-type Rule = RoutingForm["rules"][number];
+type Question = IntakeForm["questions"][number];
+type Rule = IntakeForm["rules"][number];
 
-const blank: RoutingForm = {
+const blank: IntakeForm = {
   title: "",
   questions: [{ key: "q_first", label: "", required: true }],
   rules: [],
@@ -18,9 +18,9 @@ const blank: RoutingForm = {
 export function FormEditor({ initial, events, onPublish }: {
   initial?: PublishedForm;
   events: BookingDestination[];
-  onPublish: (form: RoutingForm) => Promise<void>;
+  onPublish: (form: IntakeForm) => Promise<void>;
 }) {
-  const [form, setForm] = useState<RoutingForm>(() => initial ? {
+  const [form, setForm] = useState<IntakeForm>(() => initial ? {
     title: initial.title, questions: initial.questions, rules: initial.rules, defaultMessage: initial.defaultMessage,
     hosted: initial.hosted ?? blank.hosted,
   } : blank);

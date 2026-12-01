@@ -12,8 +12,8 @@ export function cleanAttribution(input: BookingAttribution = {}): BookingAttribu
 }
 
 /** Construct once, before the atomic claim. Replays read this committed projection. */
-export function bookingRedirect(input: { event: EventTypeRecord; selection: BookingSelection; invitee: ValidatedInvitee; hostName: string; bookingId: string; attribution: BookingAttribution }): string | null {
-  const configuration = input.event.postBookingRedirect;
+export function bookingRedirect(input: { event: EventTypeRecord; selection: BookingSelection; redirect?: EventTypeRecord["postBookingRedirect"]; invitee: ValidatedInvitee; hostName: string; bookingId: string; attribution: BookingAttribution }): string | null {
+  const configuration = input.redirect ?? input.event.postBookingRedirect;
   if (!configuration) return null;
   const url = new URL(configuration.url);
   if (url.protocol !== "https:" || url.username || url.password) throw new Error("postBookingRedirect.url must be an HTTPS URL without credentials.");
@@ -28,7 +28,7 @@ export function bookingRedirect(input: { event: EventTypeRecord; selection: Book
   }
   for (const key of configuration.fields) {
     // A later privacy edit takes precedence over a previously selected answer field.
-    if (!(key in values)) continue;
+    if (!Object.hasOwn(values, key)) continue;
     url.searchParams.delete(key);
     for (const value of Array.isArray(values[key]) ? values[key] : [values[key]]) url.searchParams.append(key, value);
   }

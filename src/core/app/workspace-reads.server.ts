@@ -87,6 +87,7 @@ export async function readWorkspaceReads(path: string, request: Request, bound: 
     if (email) routes.push(clientHistoryPath(email, clientPage(url.searchParams.get("historyPage"))));
   }
   if (name === "/app/intake-forms") routes.push("/api/app/event-types", "/api/app/routing-forms");
+  if (name === "/app/routing-forms") routes.push("/api/app/routing-forms", "/api/app/event-types");
   if (name === "/app/polls" || pollRecord) routes.push("/api/app/polls");
   if (pollRecord) routes.push(`/api/app/polls/${pollRecord}`);
   const eventId = /^\/app\/event-types\/([0-9A-Z]{26})$/.exec(name)?.[1];

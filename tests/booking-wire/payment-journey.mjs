@@ -72,9 +72,9 @@ assert.deepEqual((await data("/api/public/events/dial-host/paid-session")).event
 assert.equal((await data("/api/public/events/dial-host/intro")).eventType.price, undefined, "free event types are unchanged");
 const book = "/api/public/book/dial-host/paid-session";
 const slots = async duration => (await data(`${book}/availability?week=${future}&durationMinutes=${duration}`)).slots.map(slot => slot.startAt);
-async function hold(startAt, duration, email, name = "Paying guest") {
+async function hold(startAt, duration, email, name = "Paying guest", routeToken) {
   const selection = await data(`${book}/selection`, { startAt, inviteeTimezone: "UTC", durationMinutes: duration }, 201);
-  const payload = { nonce: selection.nonce, startAt, durationMinutes: duration, inviteeTimezone: "UTC", name, email, answers: {} };
+  const payload = { nonce: selection.nonce, startAt, durationMinutes: duration, inviteeTimezone: "UTC", name, email, answers: {}, ...(routeToken ? { routeToken } : {}) };
   const step = await data(`${book}/confirm`, payload, 202);
   return { selection, payload, step, returnToken: new URL(step.payment.returnUrl).searchParams.get("return") };
 }
@@ -85,9 +85,18 @@ const lookupSelection = await data(`${book}/selection`, { startAt: first, invite
 const shown = (await data(`${book}/selection?${new URLSearchParams({ nonce: lookupSelection.nonce, startAt: first, inviteeTimezone: "UTC" })}`)).payment;
 assert.deepEqual([shown.amountCents, shown.currency, shown.priceCents, shown.balanceCents, shown.freeWindowEndsAt, shown.consent], [9000, "usd", 9000, 0, null, undefined], "the full price is due now and no fee or consent applies");
 assert.ok(shown.policy.length, "the booking step states that the event has no cancellation policy");
-const payer = await hold(first, 60, "payer@dial.test", "Avery Payer");
+const paidRouting = await data("/api/app/routing-forms", {
+  title: "Paid intake", questions: [{ key: "intent", label: "Intent", required: true }], rules: [],
+  fallback: { kind: "event", eventTypeId: paid.id, postBookingRedirect: { url: "https://studio.example.test/paid", fields: ["event", "name"] } },
+}, 201);
+const paidRoutingPath = `/api/public/routing/${paidRouting.id}`;
+const routingDoor = await data(paidRoutingPath);
+const { routeToken } = await data(paidRoutingPath + "/submit", { answers: { intent: "planning" }, nonce: routingDoor.capability.nonce }, 201);
+assert.match(routeToken, /^[A-Za-z0-9_-]{43}$/);
+const payer = await hold(first, 60, "payer@dial.test", "Avery Payer", routeToken);
 assert.equal(payer.step.paymentRequired, true);
 assert.equal(payer.step.payment.amountCents, 9000);
+assert.equal(payer.step.postBookingRedirectUrl, undefined);
 snap = await state();
 const session = JSON.parse(snap.wire_stripe_sessions[0].payload);
 const create = snap.wire_calls.find(row => new URL(row.url).pathname === "/v1/checkout/sessions");
@@ -108,7 +117,9 @@ assert.equal((await state()).wire_stripe_sessions.length, 1);
 checks.push("paid confirm returns 202 with Stripe Checkout for $90 (60-minute price), holds the slot for 10 minutes, offers it to nobody else and a second payer gets 409; a replay reuses the session");
 
 // S3: the return URL alone never confirms; forged and unknown return capabilities change nothing.
-assert.equal((await data(`/api/public/payments/${payer.returnToken}`)).state, "held");
+const beforePayment = await data(`/api/public/payments/${payer.returnToken}`);
+assert.equal(beforePayment.state, "held");
+assert.equal(beforePayment.postBookingRedirectUrl, undefined);
 // The return page reads only this capability; Stripe's session_id in its query is ignored.
 await call(`/api/public/payments/${payer.returnToken}?session_id=${session.id}`, undefined, 200);
 await call(`/api/public/payments/forged-capability?session_id=${session.id}`, undefined, 404);
@@ -151,9 +162,14 @@ checks.push("signed checkout.session.completed confirms one 60-minute booking wi
 // S4: receipt, manage page and the operator booking record show the amount and the Stripe reference.
 const returned = await data(`/api/public/payments/${payer.returnToken}`);
 assert.equal(returned.state, "confirmed");
+const redirect = new URL(returned.postBookingRedirectUrl);
+assert.equal(redirect.origin + redirect.pathname, "https://studio.example.test/paid");
+assert.deepEqual([...redirect.searchParams], [["event", paid.title], ["name", payer.payload.name]]);
+assert.equal(returned.bookingReference, paidBookings[0].id);
 const manage = new URL(returned.manageUrl).pathname.split("/").at(-1);
 const receipt = await data(`/api/public/manage/${manage}`);
 assert.deepEqual([receipt.payment.amountCents, receipt.payment.currency, receipt.payment.reference, receipt.payment.kind, receipt.payment.paidCents, receipt.payment.refundedCents, receipt.payment.balanceDueCents], [9000, "usd", session.id, "payment", 9000, 0, 0]);
+assert.equal(receipt.postBookingRedirectUrl, undefined, "the manage surface never redirects");
 assert.deepEqual(receipt.payment.cancellation, { outcome: "none", amountCents: 0 }, "without a cancellation policy, cancelling moves no money");
 assert.deepEqual((await data(`${book}/confirm`, payer.payload, 200)).manageUrl, returned.manageUrl, "a replayed confirmation returns the paid receipt");
 const record = await data(`/api/app/bookings/${paidBookings[0].id}`);

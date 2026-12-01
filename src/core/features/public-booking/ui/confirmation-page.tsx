@@ -27,7 +27,7 @@ export function BookingConfirmationPage({ token, embedded = false }: { token: st
   const [refreshError, setRefreshError] = useState(false);
   const refreshReceipt = useCallback(async () => {
     try {
-      const response = await publicApi.api.public.manage[":token"].$get({ param: { token } });
+      const response = await publicApi.api.public.manage[":token"].$get({ param: { token }, query: {} });
       if (response.ok) { setBooking(await response.json() as Confirmation); setRefreshError(false); return; }
       if ([403, 404, 410].includes(response.status)) setUnavailable(true);
       else setRefreshError(true);

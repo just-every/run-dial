@@ -19,10 +19,12 @@ export function privateLinks(text, { known = [], hashes = new Set(), trusted = f
       const poll = /^\/(?:api\/public\/)?polls?\//.test(url.pathname);
       const remembered = /^\/(?:embed\/)?book\//.test(url.pathname) && url.searchParams.has('remember');
       const groupOffer = /^\/book\//.test(url.pathname) ? new URLSearchParams(url.hash.slice(1)).get('offer') : null;
-      const raw = manage?.[1] ?? groupOffer ?? (bookingLink ? url.searchParams.get('link') : remembered ? url.searchParams.get('remember') : url.searchParams.get('token'));
+      const routeToken = /^\/(?:embed\/)?book\//.test(url.pathname) ? url.searchParams.get('routing') : null;
+      const routing = routeToken && opaque.test(routeToken);
+      const raw = manage?.[1] ?? groupOffer ?? (routing ? routeToken : bookingLink ? url.searchParams.get('link') : remembered ? url.searchParams.get('remember') : url.searchParams.get('token'));
       if (!raw) continue;
       const token = manage ? decodeURIComponent(raw) : raw;
-      if (!manage && !bookingLink && !remembered && !groupOffer && !poll && !authentication && !url.pathname.endsWith('/confirmed')) continue;
+      if (!manage && !bookingLink && !routing && !groupOffer && !remembered && !poll && !authentication && !url.pathname.endsWith('/confirmed')) continue;
       // A supplied token parameter on an authentication route is explicit
       // credential material. Known/persisted manage tokens have no size cutoff.
       const persisted = manage && known.some(salt => hashes.has(tokenHash(`${salt}:${token}`)));

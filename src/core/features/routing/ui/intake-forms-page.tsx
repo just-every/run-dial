@@ -4,26 +4,26 @@ import { api, errorMessage } from "../../../api/client";
 import { useWorkspaceRead } from "../../../app/workspace-reads";
 import { PageHeader } from "../../../app/ui/page-header";
 import { Button, noticeClassName, textLinkClassName } from "../../../app/ui/primitives";
-import type { PublishedForm, RoutingForm } from "../types";
+import type { PublishedForm, IntakeForm, SavedForm } from "../types";
 import { FormEditor, type BookingDestination } from "./form-editor";
 
 export function IntakeFormsPage() {
   const { publicOrigin } = useLoaderData({ from: "/app" });
-  const initial = useWorkspaceRead<{ forms: PublishedForm[] }>("/api/app/routing-forms");
+  const initial = useWorkspaceRead<{ forms: SavedForm[] }>("/api/app/routing-forms");
   const events = useWorkspaceRead<BookingDestination[]>("/api/app/event-types");
   const [local, setLocal] = useState<PublishedForm[]>();
   const [selected, setSelected] = useState<string | undefined>();
   const [notice, setNotice] = useState("");
-  const forms = local ?? initial?.forms ?? [];
+  const forms = local ?? initial?.forms.filter((form): form is PublishedForm => "defaultMessage" in form) ?? [];
   const current = forms.find(form => form.id === selected);
 
-  async function publish(form: RoutingForm) {
+  async function publish(form: IntakeForm) {
     const door = api.api.app["routing-forms"];
     const response = current
       ? await door[":id"].$put({ param: { id: current.id }, json: { form, updatedAt: current.updatedAt } })
       : await door.$post({ json: form });
     if (!response.ok) throw new Error(await errorMessage(response));
-    const saved = await response.json();
+    const saved = await response.json() as PublishedForm;
     setLocal(current ? forms.map(form => form.id === saved.id ? saved : form) : [...forms, saved]);
     setSelected(saved.id);
     setNotice(current?.hosted ? "Changes published." : "Intake form published.");

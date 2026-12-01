@@ -14,6 +14,15 @@ export function startParent(dialOrigin) {
       request.on("end", () => { received.push(url.searchParams.get("tag")); response.writeHead(204).end(); });
       return;
     }
+    if (url.pathname === "/embedded-booking") {
+      const slug = escape(url.searchParams.get("slug") ?? "");
+      const routing = escape(url.searchParams.get("routing") ?? "");
+      response.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "referrer-policy": "no-referrer" });
+      response.end(`<!doctype html><html lang="en"><title>Book a consultation</title><h1>Book a consultation</h1>
+<script>window.addEventListener('dial:booked', event => { sessionStorage.setItem('dial:booked', JSON.stringify(event.detail)); });</script>
+<script src="${dialOrigin}/embed/dial.js" data-dial-handle="dial-host" data-dial-embed="${slug}" data-dial-routing-handoff="${routing}"></script></html>`);
+      return;
+    }
     const routing = url.searchParams.get("routing") ?? "", map = url.searchParams.get("map") ?? "[]";
     const script = `<script src="${dialOrigin}/api/public/external-routing/dial-form.js" data-dial-form="#contact" data-dial-routing="${escape(routing)}" data-dial-map="${escape(map)}"></script>`;
     const mounts = Number(url.searchParams.get("mounts") ?? 1);

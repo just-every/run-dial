@@ -50,6 +50,36 @@ contract('DATA-001', 'held request offers round-trip as history without private 
     assert.equal(delivery.last_error_code, 'restored_historical_command');
     assert.equal(delivery.request_id, requestId);
     assert.equal(JSON.parse(delivery.payload_json).requestOfferId, linkId);
+  } finally { source.db.close(); target.db.close(); }
+});
+
+contract('DATA-005', 'the conditional routing archive round trips form and submission records without handoff authority', async () => {
+  const source = await fixture(), target = await schemaModel();
+  try {
+    const postBookingRedirect = { url: 'https://studio.example.test/booked', fields: ['event', 'utm_source'] };
+    const conditional = {
+      title: 'Planning route', questions: [{ key: 'intent', label: 'Intent', required: true }],
+      rules: [{ id: 'consultation', mode: 'all', groups: [{ mode: 'any', conditions: [{ questionKey: 'intent', operator: 'equals', value: 'consult' }] }],
+        outcome: { kind: 'event', eventTypeId: 'event_types-1', postBookingRedirect } }],
+      fallback: { kind: 'url', url: 'https://studio.example.test/resources' },
+    };
+    source.db.prepare('UPDATE routing_forms SET config_json=?').run(JSON.stringify(conditional));
+    source.db.prepare('UPDATE routing_submissions SET rule_id=?').run(conditional.rules[0].id);
+    const handoffHash = 'synthetic-routing-handoff-hash', at = '2026-10-07T00:00:00.000Z';
+    source.db.prepare(`INSERT INTO routing_capabilities(id,form_id,nonce_hash,expires_at,consumed_at,submission_id,created_at,updated_at,booking_handoff_hash,booking_handoff_expires_at,booking_redirect_json)
+      VALUES ('routing-capability-1','routing_forms-1','synthetic-routing-submission-hash',?,?,'routing_submissions-1',?,?,?,?,?)`)
+      .run('2026-10-07T00:15:00.000Z', at, at, at, handoffHash, '2026-10-07T02:00:00.000Z', JSON.stringify(postBookingRedirect));
+    const archive = await createArchive(testPlatform(source.db));
+    assert.equal(archive.tables.some(table => table.name === 'routing_capabilities'), false);
+    assert.equal(JSON.stringify(archive).includes(handoffHash), false);
+    const destination = testPlatform(target.db);
+    await restoreArchive(destination, archive);
+    for (const table of ['routing_forms', 'routing_submissions']) {
+      const rows = db => db.prepare(`SELECT * FROM ${table} ORDER BY id`).all();
+      assert.deepEqual(archive.tables.find(entry => entry.name === table).rows, rows(source.db).map(row => ({ ...row })));
+      assert.deepEqual(rows(target.db), rows(source.db));
+    }
+    assert.equal(target.db.prepare('SELECT count(*) AS n FROM routing_capabilities').get().n, 0);
     assert.deepEqual(await createArchive(destination), archive);
   } finally { source.db.close(); target.db.close(); }
 });

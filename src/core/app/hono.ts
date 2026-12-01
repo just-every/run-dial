@@ -6,6 +6,7 @@ import { publicApiRoutes } from "../features/public-api/routes";
 import { webhookRoutes } from "../features/webhooks/routes";
 import { teamRoutes } from "../features/teams";
 import { routingRoutes } from "../features/routing";
+import { routingId } from "../features/routing/types";
 import { externalRoutingRoutes } from "../features/external-routing";
 import { analyticsRoutes } from "../features/analytics";
 import { pollRoutes } from "../features/polls";
@@ -151,6 +152,12 @@ export function createApp(documents?: { fetch(request: Request): Promise<Respons
     .get("/app/*", (context) => (documents ?? context.env.ASSETS).fetch(context.req.raw))
     .get("/setup", (context) => (documents ?? context.env.ASSETS).fetch(context.req.raw))
     .get("/setup/*", (context) => (documents ?? context.env.ASSETS).fetch(context.req.raw))
+    .get("/routing/:id", async context => {
+      const id = routingId.safeParse(context.req.param("id"));
+      const { routing, spaSurface } = context.get("services");
+      const form = id.success ? await routing.get(id.data) : undefined;
+      return spaSurface.serve(context.req.raw, form ? 200 : 404, { blockFraming: true });
+    })
     .get("/poll/*", async context => {
       const response=await (documents ?? context.env.ASSETS).fetch(context.req.raw);
       const headers=new Headers(response.headers);headers.set("Cache-Control","private, no-store");headers.set("Referrer-Policy","no-referrer");

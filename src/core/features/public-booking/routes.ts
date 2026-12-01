@@ -1,4 +1,5 @@
 import { bookingPreferencesSchema } from "../locales";
+import { routingToken } from "../routing";
 import { clickIdsSchema } from "../analytics";
 import { attributionSchema } from "../bookings";
 import { billingAddressSchema } from "../payments";
@@ -26,7 +27,7 @@ const selectionLookupSchema = z.object({
 });
 const confirmedLookupSchema = z.object({ token: z.string().min(1).max(512).optional() });
 const answerValueSchema = z.union([z.string().max(4_000), z.array(z.string().max(500)).max(50)]);
-const confirmationSchema = selectionSchema.extend({ preferences: bookingPreferencesSchema.optional(), clickIds: clickIdsSchema.optional(), embedded: z.boolean().optional(), redemption: z.object({code:z.string().min(1).max(200).optional()}).strict().optional(), guests: z.array(z.string().max(320)).max(20).optional(), locationId:z.string().max(80).optional(),locationInput:z.string().max(1000).optional(), nonce: z.string().max(200).optional(), name: z.string().max(160), email: z.string().max(320), answers: z.record(z.string().max(100), answerValueSchema), attribution: attributionSchema.optional(),
+const confirmationSchema = selectionSchema.extend({ preferences: bookingPreferencesSchema.optional(), routeToken: routingToken.optional(), clickIds: clickIdsSchema.optional(), embedded: z.boolean().optional(), redemption: z.object({code:z.string().min(1).max(200).optional()}).strict().optional(), guests: z.array(z.string().max(320)).max(20).optional(), locationId:z.string().max(80).optional(),locationInput:z.string().max(1000).optional(), nonce: z.string().max(200).optional(), name: z.string().max(160), email: z.string().max(320), answers: z.record(z.string().max(100), answerValueSchema), attribution: attributionSchema.optional(),
   // PAY-003: the invitee's explicit agreement to a saved card for the stated fees, with the wording version shown.
   cardConsent: z.object({ accepted: z.boolean(), version: z.string().max(40) }).strict().optional(),
   // PAY-005: the billing address Stripe Tax prices, and the tax the booking step showed for it.
@@ -94,8 +95,10 @@ export const publicBookingRoutes = new Hono<AppEnvironment>()
     if (result.kind === "not_taxed") return apiError(context, 409, "tax_not_enabled", "This booking does not collect sales tax.");
     return result.kind === "expired" ? apiError(context, 410, "booking_nonce_expired", "This booking selection has expired. Choose a new time.") : apiError(context, 404, "booking_nonce_not_found", "This booking selection is not valid.");
   })
-  .get("/api/public/manage/:token", validate("param", recoverySchema), async (context) => {
-    const result = await context.get("services").bookings.getManageBooking(context.req.valid("param").token);
+  .get("/api/public/manage/:token", validate("param", recoverySchema), validate("query", z.object({ approvalCompletion: z.literal("1").optional() })), async (context) => {
+    const initialApproval = context.req.valid("query").approvalCompletion === "1";
+    if (initialApproval) context.header("Cache-Control", "private, no-store");
+    const result = await context.get("services").bookings.getManageBooking(context.req.valid("param").token, initialApproval);
     if (result.kind === "found") return context.json(result.booking);
     return result.kind === "expired"
       ? apiError(context, 410, "manage_token_expired", "This management link has expired. Start a new booking or contact the host.")
@@ -225,6 +228,7 @@ function confirmationResult(context: Context<AppEnvironment>, result: Awaited<Re
   if (result.kind === "billing_address_required") return apiError(context, 400, "billing_address_required", "Enter the billing address that sales tax is calculated for.", ["billingAddress"]);
   if (result.kind === "payment_terms_changed") return apiError(context,409,"payment_terms_changed","The price changed. Review the current total before authorizing.",["shownPaymentCents"]);
   if (result.kind === "tax_changed") return apiError(context, 409, "tax_changed", "The sales tax for this address has changed. Review the new total before paying.", [String(result.taxCents)]);
+  if (result.kind === "invalid_routing_handoff") return apiError(context, 409, "invalid_routing_handoff", "This routing link is no longer valid. Return to the routing form and submit again.");
   if (result.kind === "invalid_nonce") return apiError(context, 404, "booking_nonce_not_found", "This booking selection is not valid.");
   if (result.kind === "expired_nonce") return apiError(context, 410, "booking_nonce_expired", "This booking selection has expired. Choose a new time.");
   if (result.kind === "calendar_unavailable") return context.json(availabilityResponseSchema.parse({ state: "temporarily_unavailable", provider: "calendar_provider_unavailable", slots: [] }), 503);

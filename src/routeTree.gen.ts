@@ -23,6 +23,7 @@ import { Route as AppIntakeFormsRouteImport } from './routes/app.intake-forms'
 import { Route as AppPollsRouteImport } from './routes/app.polls'
 import { Route as AppProfileRouteImport } from './routes/app.profile'
 import { Route as AppRequestsRouteImport } from './routes/app.requests'
+import { Route as AppRoutingFormsRouteImport } from './routes/app.routing-forms'
 import { Route as AppSettingsRouteImport } from './routes/app.settings'
 import { Route as BookHandleRouteImport } from './routes/book.$handle'
 import { Route as DocsIndexRouteImport } from './routes/docs.index'
@@ -30,6 +31,7 @@ import { Route as DocsSlugRouteImport } from './routes/docs.$slug'
 import { Route as IntakeIdRouteImport } from './routes/intake.$id'
 import { Route as ManageTokenRouteImport } from './routes/manage.$token'
 import { Route as PollIdRouteImport } from './routes/poll.$id'
+import { Route as RoutingIdRouteImport } from './routes/routing.$id'
 import { Route as SetupIndexRouteImport } from './routes/setup.index'
 import { Route as SetupEventTypesRouteImport } from './routes/setup.event-types'
 import { Route as SetupProfileRouteImport } from './routes/setup.profile'
@@ -135,6 +137,11 @@ const AppRequestsRoute = AppRequestsRouteImport.update({
   path: '/requests',
   getParentRoute: () => AppRoute,
 } as any)
+const AppRoutingFormsRoute = AppRoutingFormsRouteImport.update({
+  id: '/routing-forms',
+  path: '/routing-forms',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppSettingsRoute = AppSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
@@ -168,6 +175,11 @@ const ManageTokenRoute = ManageTokenRouteImport.update({
 const PollIdRoute = PollIdRouteImport.update({
   id: '/poll/$id',
   path: '/poll/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RoutingIdRoute = RoutingIdRouteImport.update({
+  id: '/routing/$id',
+  path: '/routing/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SetupIndexRoute = SetupIndexRouteImport.update({
@@ -359,12 +371,14 @@ export interface FileRoutesByFullPath {
   '/app/polls': typeof AppPollsRouteWithChildren
   '/app/profile': typeof AppProfileRoute
   '/app/requests': typeof AppRequestsRouteWithChildren
+  '/app/routing-forms': typeof AppRoutingFormsRoute
   '/app/settings': typeof AppSettingsRoute
   '/book/$handle': typeof BookHandleRoute
   '/docs/$slug': typeof DocsSlugRoute
   '/intake/$id': typeof IntakeIdRoute
   '/manage/$token': typeof ManageTokenRoute
   '/poll/$id': typeof PollIdRoute
+  '/routing/$id': typeof RoutingIdRoute
   '/setup/event-types': typeof SetupEventTypesRoute
   '/setup/profile': typeof SetupProfileRoute
   '/setup/settings': typeof SetupSettingsRoute
@@ -414,12 +428,14 @@ export interface FileRoutesByTo {
   '/app/polls': typeof AppPollsRouteWithChildren
   '/app/profile': typeof AppProfileRoute
   '/app/requests': typeof AppRequestsRouteWithChildren
+  '/app/routing-forms': typeof AppRoutingFormsRoute
   '/app/settings': typeof AppSettingsRoute
   '/book/$handle': typeof BookHandleRoute
   '/docs/$slug': typeof DocsSlugRoute
   '/intake/$id': typeof IntakeIdRoute
   '/manage/$token': typeof ManageTokenRoute
   '/poll/$id': typeof PollIdRoute
+  '/routing/$id': typeof RoutingIdRoute
   '/setup/event-types': typeof SetupEventTypesRoute
   '/setup/profile': typeof SetupProfileRoute
   '/setup/settings': typeof SetupSettingsRoute
@@ -472,12 +488,14 @@ export interface FileRoutesById {
   '/app/polls': typeof AppPollsRouteWithChildren
   '/app/profile': typeof AppProfileRoute
   '/app/requests': typeof AppRequestsRouteWithChildren
+  '/app/routing-forms': typeof AppRoutingFormsRoute
   '/app/settings': typeof AppSettingsRoute
   '/book/$handle': typeof BookHandleRoute
   '/docs/$slug': typeof DocsSlugRoute
   '/intake/$id': typeof IntakeIdRoute
   '/manage/$token': typeof ManageTokenRoute
   '/poll/$id': typeof PollIdRoute
+  '/routing/$id': typeof RoutingIdRoute
   '/setup/event-types': typeof SetupEventTypesRoute
   '/setup/profile': typeof SetupProfileRoute
   '/setup/settings': typeof SetupSettingsRoute
@@ -531,12 +549,14 @@ export interface FileRouteTypes {
     | '/app/polls'
     | '/app/profile'
     | '/app/requests'
+    | '/app/routing-forms'
     | '/app/settings'
     | '/book/$handle'
     | '/docs/$slug'
     | '/intake/$id'
     | '/manage/$token'
     | '/poll/$id'
+    | '/routing/$id'
     | '/setup/event-types'
     | '/setup/profile'
     | '/setup/settings'
@@ -586,12 +606,14 @@ export interface FileRouteTypes {
     | '/app/polls'
     | '/app/profile'
     | '/app/requests'
+    | '/app/routing-forms'
     | '/app/settings'
     | '/book/$handle'
     | '/docs/$slug'
     | '/intake/$id'
     | '/manage/$token'
     | '/poll/$id'
+    | '/routing/$id'
     | '/setup/event-types'
     | '/setup/profile'
     | '/setup/settings'
@@ -643,12 +665,14 @@ export interface FileRouteTypes {
     | '/app/polls'
     | '/app/profile'
     | '/app/requests'
+    | '/app/routing-forms'
     | '/app/settings'
     | '/book/$handle'
     | '/docs/$slug'
     | '/intake/$id'
     | '/manage/$token'
     | '/poll/$id'
+    | '/routing/$id'
     | '/setup/event-types'
     | '/setup/profile'
     | '/setup/settings'
@@ -698,6 +722,7 @@ export interface RootRouteChildren {
   IntakeIdRoute: typeof IntakeIdRoute
   ManageTokenRoute: typeof ManageTokenRoute
   PollIdRoute: typeof PollIdRoute
+  RoutingIdRoute: typeof RoutingIdRoute
   DocsIndexRoute: typeof DocsIndexRoute
   BookHandleSlugRoute: typeof BookHandleSlugRoute
   BookTeamTeamHandleRoute: typeof BookTeamTeamHandleRoute
@@ -814,6 +839,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppRequestsRouteImport
       parentRoute: typeof AppRoute
     }
+    '/app/routing-forms': {
+      id: '/app/routing-forms'
+      path: '/routing-forms'
+      fullPath: '/app/routing-forms'
+      preLoaderRoute: typeof AppRoutingFormsRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/app/settings': {
       id: '/app/settings'
       path: '/settings'
@@ -861,6 +893,13 @@ declare module '@tanstack/react-router' {
       path: '/poll/$id'
       fullPath: '/poll/$id'
       preLoaderRoute: typeof PollIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/routing/$id': {
+      id: '/routing/$id'
+      path: '/routing/$id'
+      fullPath: '/routing/$id'
+      preLoaderRoute: typeof RoutingIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/setup/': {
@@ -1175,6 +1214,7 @@ interface AppRouteChildren {
   AppPollsRoute: typeof AppPollsRouteWithChildren
   AppProfileRoute: typeof AppProfileRoute
   AppRequestsRoute: typeof AppRequestsRouteWithChildren
+  AppRoutingFormsRoute: typeof AppRoutingFormsRoute
   AppSettingsRoute: typeof AppSettingsRoute
   AppIndexRoute: typeof AppIndexRoute
   AppBookingsNewRoute: typeof AppBookingsNewRoute
@@ -1194,6 +1234,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppPollsRoute: AppPollsRouteWithChildren,
   AppProfileRoute: AppProfileRoute,
   AppRequestsRoute: AppRequestsRouteWithChildren,
+  AppRoutingFormsRoute: AppRoutingFormsRoute,
   AppSettingsRoute: AppSettingsRoute,
   AppIndexRoute: AppIndexRoute,
   AppBookingsNewRoute: AppBookingsNewRoute,
@@ -1252,6 +1293,7 @@ const rootRouteChildren: RootRouteChildren = {
   IntakeIdRoute: IntakeIdRoute,
   ManageTokenRoute: ManageTokenRoute,
   PollIdRoute: PollIdRoute,
+  RoutingIdRoute: RoutingIdRoute,
   DocsIndexRoute: DocsIndexRoute,
   BookHandleSlugRoute: BookHandleSlugRoute,
   BookTeamTeamHandleRoute: BookTeamTeamHandleRoute,

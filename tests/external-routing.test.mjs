@@ -3,7 +3,9 @@ import { after, before } from "node:test";
 import { chromium } from "@playwright/test";
 import { contract } from "./contract.mjs";
 import { auditor, keyboardActivate } from "./booking-axe/audit.mjs";
+import { completeEmptyWorkspace } from "./booking-axe/first-run-fixture.mjs";
 import { call, data, origin, start, stop } from "./external-routing/runtime.mjs";
+import { conditionalJourney } from "./external-routing/conditional-journey.mjs";
 import { parentOrigin, startParent } from "./external-routing/parent-page.mjs";
 
 const handoffPath = "/api/public/external-routing/handoff";
@@ -14,7 +16,7 @@ const fullMap = [
   { field: "topic", question: "purpose" }, { field: "company", question: "company" },
   { field: "goal", prefill: "answer.q_goal" },
 ];
-let browser, parent, formId, eventId, scans = [];
+let browser, owner, parent, formId, eventId, scans = [];
 const state = () => data("/__fixtures/external-routing/state");
 const inviteeEmail = ["synthetic-dial-1501", "example.test"].join("@");
 let visitors = 0;
@@ -24,10 +26,16 @@ const tokenShape = /[A-Za-z0-9_-]{43}/;
 
 before(async () => {
   await start();
+  browser = await chromium.launch();
+  owner = await browser.newContext({ extraHTTPHeaders: client() });
+  const signIn = await owner.request.post(origin + "/auth/bootstrap", {
+    headers: { Origin: origin }, data: { token: "dial-test-only-setup-token-at-least-32", displayName: "Routing owner", returnTo: "/app" }, maxRedirects: 0,
+  });
+  assert.equal(signIn.status(), 303);
+  await completeEmptyWorkspace(owner, origin);
   await data("/__fixtures/setup", {});
   ({ formId, eventId } = await data("/__fixtures/external-routing/seed", {}));
   parent = await startParent(origin);
-  browser = await chromium.launch();
 });
 after(async () => { await browser?.close(); await parent?.close(); await stop(); });
 
@@ -325,3 +333,4 @@ contract(["ROUTE-001", "AUTH-001", "AUTH-007", "INTEG-006"], "an owner publishes
   const { hostedIntakeJourney } = await import("./external-routing/hosted-journey.mjs");
   await hostedIntakeJourney(browser, client, eventId, formId);
 });
+contract("ROUTE-002", "hosted preview and live conditional routes agree and committed bookings redirect with selected public fields", () => conditionalJourney(owner, browser, client));

@@ -2,7 +2,7 @@
 
 # Dial acceptance
 
-Counts: 189 clauses — 90 done, 45 partial, 54 missing.
+Counts: 189 clauses — 90 done, 46 partial, 53 missing.
 
 CONTRACT.md is the source of requirements, acceptance and status. Every row below retains its acceptance text; provider and role boundaries remain in the source clause.
 
@@ -54,7 +54,7 @@ CONTRACT.md is the source of requirements, acceptance and status. Every row belo
 | TEAM-006 — Managed event templates | Operator journey: a template pushed to five members creates five event types, a locked duration change propagates to all five, a member's attempt to edit a locked field is refused, and existing bookings keep their original duration; a member's copy has the same settings, questions, locations and templates as the template and no bookings (`EVENT-001`). | missing |
 | TEAM-007 — Reassignment, absence and delegation | Operator journey: reassigning a Zoom booking deletes the old meeting and provisions one under the new host, sends one change email to each party and records the actor; a host's out-of-office event removes them from the round-robin pool for those days; an assistant delegated by host A reschedules A's booking, the booking history records the assistant acting for A, and the assistant's change to host B's booking returns 403 with no change. | missing |
 | ROUTE-001 — Routing forms | Public journey: a form with hidden UTM fields and a required question refuses a missing answer with the field named, records one submission on replay, and its answers appear on the booking it routes to. A forged, foreign, expired or replayed submission capability is refused with no write (`AUTH-007`). | partial |
-| ROUTE-002 — Routing rules and outcomes | Public and operator journey: three answer sets reach three routes as the preview predicted, a disqualifying answer shows the custom message and books nothing, the submission record names the matched rule, and a route with a redirect lands the booked invitee on it with the fields `BOOK-013` selects. | missing |
+| ROUTE-002 — Routing rules and outcomes | Public and operator journey: three answer sets reach three routes as the preview predicted, a disqualifying answer shows the custom message and books nothing, the submission record names the matched rule, and a route with a redirect lands the booked invitee on it with the fields `BOOK-013` selects. | partial |
 | ROUTE-003 — CRM-owner routing and lookup | Integration test with HubSpot and Salesforce sandboxes and an Orbit instance: an existing contact routes to its owner, an unknown domain routes to the pool, and a timed-out lookup uses the fallback with the reason recorded. | missing |
 | ROUTE-004 — Routing from existing website forms | Browser journey on a test page with a HubSpot form and a plain HTML form: each submission opens the routed booking page with answers prefilled, and the submission is recorded once in Dial. | missing |
 | ROUTE-005 — Routing outcomes and follow-up | Public journey: an abandoned qualified submission receives exactly one follow-up after the delay, booking within the delay cancels it, an opted-out submitter receives none, and the conversion report counts each outcome once. | missing |
