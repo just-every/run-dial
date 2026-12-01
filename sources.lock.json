@@ -9419,7 +9419,7 @@
       "executable": false
     },
     "tests/booking-wire.test.mjs": {
-      "sha256": "e6de4b93bbfa8ca4f731d45c3c2b6d1461ce9ce351810572cda1f7dbf9fb610b",
+      "sha256": "636ced6a99050280bbb2b84ad74a3bb717d0f42fe804562612ba10e91ad32286",
       "executable": false
     },
     "tests/booking-wire/accounting-wire.ts": {
@@ -9727,7 +9727,7 @@
       "executable": false
     },
     "tests/booking-wire/webhook-runtime.mjs": {
-      "sha256": "286f06f552b32a0999c61986fc3fb86b43e99734f3c98731c7be75edd88eceee",
+      "sha256": "cd30185cd282e1634a122f1ea1bc4049470952cec0393035bc6dd0bd80035d6b",
       "executable": false
     },
     "tests/booking-wire/webhook-wire.ts": {

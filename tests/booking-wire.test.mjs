@@ -51,8 +51,8 @@ async function wireJourney(t, feature) {
   if (!native) await run(["pnpm", "exec", "wrangler", "d1", "migrations", "apply", "dial-booking-wire-test", "--local", "--persist-to", state, "--config", config]);
   const microsoft = ["microsoft", "calendar-correspondence-microsoft"].includes(feature) ? ["--var", "CALENDAR_PROVIDER:microsoft", "--var", "MICROSOFT_OAUTH_CLIENT_ID:synthetic-dial-801-client", "--var", "MICROSOFT_OAUTH_CLIENT_SECRET:synthetic-dial-802-secret"] : [];
   if (native) {
-    const { startBookingWireRuntime } = await import("./booking-wire/webhook-runtime.mjs");
-    nativeRuntime = await startBookingWireRuntime({ state, port, origin, receiver, caldav: Boolean(caldav) });
+    const { startWebhookRuntime } = await import("./booking-wire/webhook-runtime.mjs");
+    nativeRuntime = await startWebhookRuntime({ state, port, origin, receiver, caldav: Boolean(caldav) });
     if (feature === "confirmation-locale") {
       const db = await nativeRuntime.getD1Database("DB");
       const colours = { background: "#ffffff", ink: "#1d1c1a", accent: "#275b83", buttonInk: "#ffffff" };

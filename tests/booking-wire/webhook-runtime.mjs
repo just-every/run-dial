@@ -7,7 +7,7 @@ import { unstable_getMiniflareWorkerOptions, unstable_splitSqlQuery as splitSqlQ
 const require = createRequire(import.meta.resolve("wrangler"));
 const { Miniflare, convertV4MiniflareOptions } = await import(pathToFileURL(require.resolve("miniflare")));
 
-export async function startBookingWireRuntime({ state, port, origin, receiver, caldav }) {
+export async function startWebhookRuntime({ state, port, origin, receiver, caldav }) {
   const { workerOptions, main, define } = unstable_getMiniflareWorkerOptions("tests/booking-wire/worker.wrangler.toml");
   const compiled = await build({ entryPoints: [main], define, bundle: true, format: "esm", platform: "browser", external: ["node:*", "cloudflare:workers"], write: false });
   const runtime = new Miniflare(convertV4MiniflareOptions({ host: "127.0.0.1", port, cf: false, unsafeTriggerHandlers: true, workers: [{
