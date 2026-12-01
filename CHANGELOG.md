@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.4 — 2026-12-01
+
+Dial 0.5.4 shows the business name saved by rer setup, not "Dial", across the signed-in workspace: the navigation wordmark, the setup header, operator sign-in, browser titles and the page-not-found message. Long names wrap on narrow screens, and the Dev/Demo marker stays beside the name. It pins rer 0.2.163, whose rer setup writes that name to src/branding.json.
+
+There are no migrations.
+
 ## 0.5.3 — 2026-12-01
 
 Dial 0.5.3 stops sending a probe to the managed-mail relay every minute. It pins rer 0.2.140.

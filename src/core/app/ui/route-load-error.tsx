@@ -1,3 +1,4 @@
+import { BrandName } from "./brand-name";
 import type { IconName } from "../../shared/drawing/icons";
 import { Link, useMatch, useRouter, useRouterState, type ErrorComponentProps } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
@@ -86,7 +87,7 @@ function RouteLoadFrame({ children }: { children: ReactNode }) {
   if (!/^\/app(?:\/|$)/.test(pathname) || match.routeId !== "/app" && match.routeId !== "__root__") return children;
   return <div className="min-h-screen bg-white text-ink lg:grid lg:grid-cols-[19rem_minmax(0,1fr)]">
     <aside className="border-b border-line bg-sidebar px-5 py-6 lg:min-h-screen lg:border-r lg:border-b-0">
-      <PlainLink to="/app" className="mb-8 inline-flex text-[30px] font-extrabold leading-none tracking-[-.02em]"><span data-rer-name>Dial</span></PlainLink>
+      <PlainLink to="/app" className="mb-8 inline-flex min-w-0 max-w-full text-[30px] font-extrabold leading-none tracking-[-.02em]"><BrandName /></PlainLink>
       <nav aria-label="Operator navigation" className="flex flex-wrap gap-1 lg:grid">
         {navigation.map(([label, to]) => <Link key={to} to={to} activeOptions={{ exact: to !== currentPath }} className="flex min-h-11 items-center rounded-[14px] px-3.5 text-[15px] font-[550] text-soft hover:bg-row">{label}</Link>)}
       </nav>

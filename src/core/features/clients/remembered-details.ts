@@ -1,3 +1,4 @@
+import branding from "../../../branding.json";
 import { createOpaqueToken, hashToken } from "../../platform/auth/tokens";
 import { createId, nowIso } from "../../shared/ids";
 import { foldEmail } from "../erasure";
@@ -16,7 +17,7 @@ export class RememberedDetails {
     if (!source) return;
     const url=new URL(`/book/${encodeURIComponent(handle)}/${encodeURIComponent(slug)}`,this.origin); url.searchParams.set("remember",token);
     const text=`Use your saved booking details\nOpen ${url.href}\nThen choose Use saved details on the booking form. This link works once and expires in 15 minutes.`;
-    const payload={to:source.email,subject:"Your saved booking details",text,html:renderBrandedMail({businessName:"Dial",heading:"Your saved booking details",intro:"This link works once and expires in 15 minutes.",facts:[{label:"Open the booking page",value:url.href}]}),clientRememberId:id};
+    const payload={to:source.email,subject:"Your saved booking details",text,html:renderBrandedMail({businessName:branding.name,heading:"Your saved booking details",intro:"This link works once and expires in 15 minutes.",facts:[{label:"Open the booking page",value:url.href}]}),clientRememberId:id};
     await this.db.batch([
       this.db.prepare(`INSERT INTO client_remember_links(id,event_type_id,booking_id,email,token_hash,expires_at,created_at,updated_at)
         SELECT ?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM bookings WHERE id=? AND invitee_email_folded=?)
