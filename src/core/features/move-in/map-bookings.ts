@@ -4,7 +4,10 @@ export function mapBooking(raw:SourceData['scheduled_events'][number],data:Sourc
  const id=stableId(raw.uri),invitees=data.invitees.filter(i=>i.event===raw.uri&&i.status==='active'),invitee=invitees[0];
  const accounting:Accounting={kind:'bookings',sourceId:raw.uri,name:invitee?.name??raw.name??'Booking',...(Number.isFinite(Date.parse(raw.start_time))?{startAt:raw.start_time}:{}),outcome:'imported',bookingOutcome:'toImport',reason:'Confirmed; imported silently.'};
  function skip(reason:string,reject=false,bookingOutcome:Accounting['bookingOutcome']='invalid'){return {id,value:undefined,accounting:{...accounting,outcome:reject?'rejected' as const:'skipped' as const,reason,bookingOutcome}};}
- if(provider==='acuity'&&raw.status!=='canceled'&&typeof raw.acuity_import_issue==='string')return skip(raw.acuity_import_issue,true);
+ if(provider==='acuity'){
+  if(raw.status==='no-show')return skip('Marked as a no-show in Acuity.',false,'cancelled');
+  if(raw.status!=='canceled'&&typeof raw.acuity_import_issue==='string')return skip(raw.acuity_import_issue,true);
+ }
  if(raw.status!=='active')return skip('Cancelled in source.',false,'cancelled');
  if(!Number.isFinite(Date.parse(raw.start_time))||!Number.isFinite(Date.parse(raw.end_time)))return skip('Invalid booking instant.',true);
  if(Date.parse(raw.start_time)<=Date.parse(asOf))return skip('Already past at import time.',false,'past');

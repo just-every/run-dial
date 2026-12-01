@@ -3,6 +3,8 @@ import { validZone } from '../model';
 
 export function acuityZone(value: string) {
   if (validZone(value)) return value;
+  if (/^(?:UTC|GMT)$/iu.test(value)) return 'UTC';
+  if (!value.includes('/')) return undefined;
   try {
     const canonical = new Intl.DateTimeFormat('en', { timeZone: value }).resolvedOptions().timeZone;
     return validZone(canonical) ? canonical : undefined;

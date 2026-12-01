@@ -4,9 +4,15 @@ import { expect } from '@playwright/test';
 
 export async function acuityJourney({ page, context, origin, audit }) {
   assert.equal((await context.request.post(origin + '/__fixtures/import-empty')).status(), 200);
+  assert.equal((await context.request.patch(origin + '/api/app/profile', { headers: { Origin: origin }, data: {
+    handle: 'dial-host', name: 'Dial Host', title: 'Example', biography: 'Independent scheduling practice.',
+    timezone: 'UTC', focusAreas: [], socialProof: [],
+  } })).status(), 200);
   await page.goto(origin + '/app/settings#move-in');
   const card = page.locator('#move-in');
-  await expect(card.getByRole('link', { name: 'Acuity export guide' })).toHaveAttribute('href', '/docs/importing#acuity-appointments-csv');
+  await card.getByRole('link', { name: 'Acuity export guide' }).click();
+  await expect(page.locator('#acuity-appointments-csv')).toHaveText('Acuity appointments CSV');
+  await page.goBack();
   const input = card.getByLabel('Saved response files');
   await expect(input).toBeEnabled();
   await input.setInputFiles({
@@ -20,6 +26,7 @@ export async function acuityJourney({ page, context, origin, audit }) {
   await expect(card.getByText('A useful, accessible workspace', { exact: true })).toBeVisible();
   await expect(card.getByText('Bring "the revisions".', { exact: true })).toBeVisible();
   await expect(card.getByText('Certificate Code', { exact: true })).toBeVisible();
+  await expect(card.getByText(/Intake answer for Pat Past stays in Acuity/u)).toBeVisible();
   await expect(card.getByText('Consultation', { exact: true }).first()).toBeVisible();
   await audit('acuity-preview');
 
@@ -47,4 +54,5 @@ export async function acuityJourney({ page, context, origin, audit }) {
   }
   await expect(card.getByRole('status').filter({ hasText: 'undone:' })).toBeVisible();
   assert.deepEqual(await (await context.request.get(origin + '/api/app/bookings')).json(), []);
+  assert.equal((await context.request.post(origin + '/__fixtures/import-empty')).status(), 200);
 }

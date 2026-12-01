@@ -23,7 +23,7 @@ export async function readSavedFiles(files:SavedFile[]){
   // Inspect every source field before retaining original bytes, even a field
   // which is reported as a loss and never mapped into a native record.
   if(acuity){
-   const rows=csvRecords(text);
+   const rows=csvRecords(text,240);
    safeValue(rows,[],{artifact:file.name},'page-token-v1');
    external=readAcuityAppointments(rows);
   } else {

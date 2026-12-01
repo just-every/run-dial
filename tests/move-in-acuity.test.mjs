@@ -31,6 +31,8 @@ contract('MIGRATE-002', 'the owner previews and imports an Acuity CSV silently, 
   const files = [{ name: 'Acuity Appointments.csv', bytes }];
   const rt = await runtime();
   try {
+    const withoutProfile = await result(await rt.upload('preview', files), 400);
+    assert.match(withoutProfile.error.message, /Save your workspace host profile/u);
     const profile = await result(await rt.api('/api/app/profile', {
       method: 'PATCH', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
@@ -50,8 +52,11 @@ contract('MIGRATE-002', 'the owner previews and imports an Acuity CSV silently, 
     assert.deepEqual(report.bookingCounts, {
       read: 6, toImport: 2, past: 1, cancelled: 1, severalInvitees: 0, skippedEvent: 0, overlapping: 1, invalid: 1, movedAtSource: 0,
     });
-    assert.equal(report.counts.questions.imported, 2);
-    assert.deepEqual(report.items.filter(item => item.kind === 'questions').map(item => item.name), ['Intake goal', 'Intake goal']);
+    assert.deepEqual(report.counts.questions, { read: 6, imported: 2, changed: 0, skipped: 4, rejected: 0 });
+    const skippedAnswers = report.items.filter(item => item.kind === 'questions' && item.outcome === 'skipped');
+    for (const reason of ['Already past', 'Cancelled in source', 'daylight-saving', 'Overlapping confirmed']) {
+      assert.ok(skippedAnswers.some(item => item.name === 'Intake goal' && item.reason.includes(reason)), reason);
+    }
     assert.deepEqual(acuityIntake.map(appointment => [appointment.name, appointment.answers[0].answer]), [
       ['Ada Example', 'A useful, accessible\nworkspace'], ['Lin Example', 'Bring "the revisions".'],
     ]);
@@ -99,6 +104,56 @@ contract('MIGRATE-002', 'the owner previews and imports an Acuity CSV silently, 
     assert.deepEqual(await result(await rt.api('/api/app/event-types')), []);
     assert.equal((await rt.db.prepare('SELECT count(*) AS n FROM booking_answers').first()).n, 0);
     assert.deepEqual(await result(await rt.api('/api/app/profile')), beforeProfile);
+    await assertSilent(rt);
+  } finally {
+    await rt.close();
+  }
+});
+
+contract('MIGRATE-002', 'Acuity CSV fields described in its export guide are mapped or reported and ambiguous zones are refused', async () => {
+  const question = 'What would you like your practitioner to know about your appointment, including accessibility needs and any changes we should prepare for?';
+  const headers = [
+    'Start time and date', 'End time and date', 'Time zone', 'Client first name', 'Client last name',
+    'Phone number', 'Email address', 'Appointment type', 'Calendar', 'Price',
+    'If the appointment was paid', 'Amount paid online', 'Discount codes used', 'Notes', 'Date scheduled',
+    'Label', 'If the appointment was scheduled by a client or an Acuity user', 'Appointment ID', question, 'Long answer',
+  ];
+  const rows = [
+    ['01/09/2027 10:15 AM', '01/09/2027 10:45 AM', 'America/New_York', 'Sal', 'Example',
+      '5551234567', 'sal@example.test', 'Consultation', 'First calendar', '$50.00',
+      'Yes', '$50.00', 'EXAMPLE-DISCOUNT', 'Private note', '12/10/2026 10:15 AM',
+      'Priority', 'Acuity user', '60101', '  Quiet waiting area, please.  ', 'x'.repeat(4001)],
+    ['01/12/2027 10:15 AM', '01/12/2027 10:45 AM', 'CST', 'Su', 'Example',
+      '', 'su@example.test', 'Consultation', '', '', '', '', '', '', '', '', '', '60102', 'Keep in source', ''],
+  ];
+  const csv = [headers, ...rows].map(row => row.map(value => `"${value.replaceAll('"', '""')}"`).join(',')).join('\r\n');
+  const files = [{ name: 'Appointments (1).CSV', bytes: Buffer.from(csv) }];
+  const rt = await runtime();
+  try {
+    await result(await rt.api('/api/app/profile', {
+      method: 'PATCH', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        handle: 'dial-host', name: 'Dial Host', title: 'Example', biography: 'Independent scheduling practice.',
+        timezone: 'UTC', focusAreas: [], socialProof: [],
+      }),
+    }));
+    const { report, acuityIntake } = await result(await rt.upload('preview', files));
+    assertReport(report);
+    assert.equal(report.bookingCounts.toImport, 1);
+    assert.equal(report.bookingCounts.invalid, 1);
+    assert.ok(report.items.some(item => item.name === 'Cancellation status' && /export again/u.test(item.reason)));
+    assert.ok(report.items.some(item => item.bookingOutcome === 'invalid' && /valid Acuity time zone/u.test(item.reason)));
+    for (const name of headers.slice(5, 17).filter(field => !['Email address', 'Appointment type', 'Date scheduled'].includes(field))) {
+      assert.ok(report.items.some(item => item.name === name && item.outcome === 'skipped' && /60101/u.test(item.reason)), name);
+    }
+    assert.ok(report.items.some(item => item.kind === 'questions' && item.name === 'Long answer' && item.outcome === 'skipped'));
+    assert.deepEqual(acuityIntake.map(({ startAt, answers }) => ({ startAt, answers })), [{
+      startAt: '2027-01-09T15:15:00.000Z', answers: [{ question, answer: '  Quiet waiting area, please.  ' }],
+    }]);
+    await complete(rt, await result(await rt.upload('apply', files, { fingerprint: report.fingerprint, acknowledged: true })), 'completed');
+    const [booking] = await result(await rt.api('/api/app/bookings'));
+    assert.deepEqual(booking.answers.map(({ label, value }) => ({ label, value })), [{ label: question, value: '  Quiet waiting area, please.  ' }]);
+    assert.equal((await rt.db.prepare('SELECT created_at FROM bookings').first()).created_at, '2026-12-10T15:15:00.000Z');
     await assertSilent(rt);
   } finally {
     await rt.close();

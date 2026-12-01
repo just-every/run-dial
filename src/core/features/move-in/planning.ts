@@ -29,14 +29,16 @@ export async function planMoveIn(files:SavedFile[],choices:Choices,asOf:string,s
   const related=new Set([sourceId]);
   if(kind==='booking')for(const invitee of data.invitees.filter(i=>i.event===sourceId))related.add(invitee.uri);
   if(kind==='event')for(const association of data.event_availability.filter(a=>a.event_type===sourceId))if(association.availability_rule.uri)related.add(association.availability_rule.uri);
-  accounting=[...accounting,...losses.filter(loss=>related.has(loss.sourceId)).map(loss=>({kind:'settings' as const,sourceId,name:loss.field,outcome:'skipped' as const,reason:loss.reason}))];
+  accounting=[...accounting,...losses.filter(loss=>related.has(loss.sourceId)).map((loss):Accounting=>({kind:provider==='acuity'&&loss.resource==='invitees'?'questions':'settings',sourceId,name:loss.field,outcome:'skipped',reason:loss.reason}))];
   const origin=origins.get(`${({profile:'user',event:'event_types',booking:'scheduled_events'} as Record<string,string>)[kind]}:${sourceId}`)??artifact;
   const input=json({raw:payload,accounting});if(value)effects.set(sourceId,{targetKind:kind,targetId:stableId(sourceId),value:json(value)});
   if(catchUp){pending.push({kind,sourceId,input});return;}
   bundle.records.push({namespace,kind,sourceId,payload:input,payloadHash:sha256(canonicalJson(input)),artifactHash:origin.sha256,location:{artifact:origin.name}});
  }
- const profileId=stableId(user.uri);const profileReason=snapshot.profile?`Existing host profile retained: name ${user.name} → ${snapshot.profile.name}; zone ${user.timezone} → ${snapshot.profile.timezone}; handle ${user.slug} → ${snapshot.profile.handle}.`:provider==='acuity'?'The CSV has no host profile. Review the name, handle and timezone before publishing.':'Name, source scheduling handle and chosen timezone retained.';
  let profile:NativeValue|undefined;
+ if(provider==='acuity'&&!snapshot.profile)throw new Error('Save your workspace host profile in Profile before importing Acuity appointments.');
+ const profileId=stableId(user.uri);
+ const profileReason=provider==='acuity'?'The CSV has no host profile. Dial retains this workspace’s existing host profile.':snapshot.profile?`Existing host profile retained: name ${user.name} → ${snapshot.profile.name}; zone ${user.timezone} → ${snapshot.profile.timezone}; handle ${user.slug} → ${snapshot.profile.handle}.`:'Name, source scheduling handle and chosen timezone retained.';
  if(known('profile',user.uri)){alreadyHere.profile++;if(choices.zone&&choices.zone!==snapshot.profile?.timezone)throw new Error('Change your saved host timezone in Profile before adopting that schedule zone.');}
  else{
   if(!snapshot.profile){safeText(user.name,120,'Host name');if(!/^[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(user.slug)||user.slug.length>80)throw new Error('Source handle is invalid; save a valid Dial host profile first.');profile={tables:{host_profiles:[{id:profileId,singleton_key:'default',handle:user.slug,name:user.name,title:'',biography:'',timezone:zone,created_at:asOf,updated_at:asOf}],profile_focus_areas:[],social_proof_entries:[]}};}
@@ -67,9 +69,9 @@ export async function planMoveIn(files:SavedFile[],choices:Choices,asOf:string,s
   const token=await deriveOpaqueToken(nonces[index],secret,'dial.move-in.manage.v1');const tokenHash=await hashToken(token,secret);
   const mapped=mapBooking(raw,data,events,snapshot,zone,asOf,tokenHash,context.authorization.principalId,provider);
   const accounting=[mapped.accounting];
-  if(provider==='acuity'&&mapped.value){
-   for(const {question} of invitees.find(invitee=>invitee.status==='active')?.questions_and_answers??[]){
-    accounting.push({kind:'questions',sourceId:raw.uri,name:question,outcome:'imported',reason:`Saved intake answer for ${mapped.accounting.name}.`});
+  if(provider==='acuity'){
+   for(const invitee of invitees)for(const {question} of invitee.questions_and_answers){
+    accounting.push({kind:'questions',sourceId:raw.uri,name:question,outcome:mapped.value?'imported':'skipped',reason:mapped.value?`Saved intake answer for ${invitee.name}.`:`Intake answer for ${invitee.name} stays in Acuity. ${mapped.accounting.reason}`});
    }
   }
   record('booking',raw.uri,{event:raw,invitees},accounting,mapped.value);

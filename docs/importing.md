@@ -10,18 +10,18 @@ for the date range you want to move. Leave **Include canceled appointments**
 off. Select the intake forms whose answers you want to keep. Acuity limits that
 export to appointments with the selected forms attached. [Acuity export instructions](https://help.acuityscheduling.com/hc/en-us/articles/16676916553485-Exporting-Acuity-Scheduling-appointments-and-clients)
 
-In Dial, choose the single CSV under **Settings → Move in** and select **Preview
-saved data**. Dial shows the draft appointment types, the upcoming bookings it
-can import, the intake answers it can carry over, and fields that need attention.
+Save your Dial host profile first. Then choose the single CSV under
+**Settings → Move in** and select **Preview saved data**. Dial shows the draft
+appointment types, the upcoming bookings it can import, the intake answers it
+can carry over, and fields that need attention.
 The answer text stays in the private preview and imported booking. A local appointment time needs a supported
 IANA zone in the CSV. A local time that falls in a daylight-saving gap or appears
 twice needs an explicit UTC offset. Dial flags rows it cannot place.
 
-Appointments use this workspace's host. Review calendar assignment, availability,
-locations, intake form setup, prices, and payment or package records separately.
-If you already have a Dial profile, it stays in place. Without a profile, the
-import creates one for review before you publish. Dial sends no notifications and
-keeps the original calendar entries. The same CSV can be applied again without
+Appointments use this workspace's existing host. Review calendar assignment,
+availability, locations, intake form setup, prices, and payment or package
+records separately. Dial sends no notifications and keeps the original calendar
+entries. The same CSV can be applied again without
 creating duplicates. Use **Undo import** to remove unchanged imported records.
 A different export needs a fresh import after undo.
 

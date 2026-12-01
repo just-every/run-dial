@@ -9,12 +9,16 @@ const typeId = (name: string) => `${base}/types/${stableId(name)}`;
 const required = ['appointment id', 'type', 'start time', 'end time', 'first name', 'last name', 'email'];
 const aliases: Record<string, string> = {
   'appointment type': 'type', 'time zone': 'timezone', 'email address': 'email',
+  'client email address': 'email', 'client first name': 'first name', 'client last name': 'last name',
+  'start time and date': 'start time', 'end time and date': 'end time',
   'start date and time': 'start time', 'end date and time': 'end time',
   'appointment status': 'status', 'canceled?': 'canceled', 'cancelled?': 'canceled', cancelled: 'canceled',
 };
 const manualColumns = new Set([
-  'calendar', 'phone', 'phone number', 'appointment price', 'price', 'paid', 'paid?', 'amount paid online',
-  'certificate code', 'discount code', 'discount codes', 'notes', 'label', 'scheduled by', 'date rescheduled',
+  'calendar', 'phone', 'phone number', 'client phone number', 'appointment price', 'price',
+  'paid', 'paid?', 'if the appointment was paid', 'amount paid online',
+  'certificate code', 'discount code', 'discount codes', 'discount codes used', 'notes', 'label',
+  'scheduled by', 'if the appointment was scheduled by a client or an acuity user', 'date rescheduled',
   'location', 'appointment location',
 ]);
 const structural = new Set([...required, 'timezone', 'date scheduled', 'status', 'canceled']);
@@ -28,7 +32,8 @@ function column(header: string) {
 function appointmentStatus(row: CsvRow) {
   const status = row.status?.toLowerCase();
   const canceled = row.canceled?.toLowerCase();
-  if (['canceled', 'cancelled', 'no show', 'no-show'].includes(status) || ['yes', 'true', '1'].includes(canceled)) return 'canceled';
+  if (['no show', 'no-show'].includes(status)) return 'no-show';
+  if (['canceled', 'cancelled'].includes(status) || ['yes', 'true', '1'].includes(canceled)) return 'canceled';
   if ((!status || ['confirmed', 'scheduled', 'active'].includes(status)) &&
       (!canceled || ['no', 'false', '0'].includes(canceled))) return 'active';
   return undefined;
@@ -54,7 +59,7 @@ export function readAcuityAppointments(rows: CsvRow[]): ExternalSource {
   loss('user', userId, 'Host assignment', 'Review the host profile and calendar assignment. Appointments use this Dial workspace’s host.');
   loss('user', userId, 'Client list, packages, gift certificates and coupons', 'The appointments CSV has no separate client list or balances. Review them in Acuity.');
   if (!keys.has('status') && !keys.has('canceled')) {
-    loss('user', userId, 'Cancellation status', 'No status column. In Acuity, export with “Include canceled appointments” turned off.');
+    loss('user', userId, 'Cancellation status', 'Dial treats these rows as scheduled. If your export included canceled appointments, export again with “Include canceled appointments” turned off before applying.');
   }
   for (const original of rows) {
     const row = Object.fromEntries(headers.map(({ header, key }) => [key, original[header].trim()]));
@@ -62,7 +67,8 @@ export function readAcuityAppointments(rows: CsvRow[]): ExternalSource {
       throw new Error('Every Acuity appointment needs a distinct numeric Appointment ID.');
     }
     seen.add(row['appointment id']);
-    const uri = `${base}/appointments/${row['appointment id']}`;
+    const appointmentId = row['appointment id'];
+    const uri = `${base}/appointments/${appointmentId}`;
     const title = row.type;
     if (!title || title.length > 120) throw new Error('Each Acuity appointment needs a Type of at most 120 characters.');
     const eventType = typeId(title);
@@ -70,7 +76,7 @@ export function readAcuityAppointments(rows: CsvRow[]): ExternalSource {
     types.set(title, durations);
     const zone = acuityZone(row.timezone ?? '');
     if (zone) zones.add(zone);
-    else loss('scheduled_events', uri, 'Time Zone', 'No supported IANA zone. An explicit offset is needed for both times, and Dial records the invitee zone as UTC.');
+    else loss('scheduled_events', uri, 'Time Zone', `Appointment ${appointmentId} has no supported IANA zone. With explicit offsets, Dial records its invitee zone as UTC.`);
     const status = appointmentStatus(row);
     let start = '', end = '', issue = status ? undefined : 'Unknown Acuity appointment status.';
     try {
@@ -87,19 +93,20 @@ export function readAcuityAppointments(rows: CsvRow[]): ExternalSource {
     try {
       created = acuityInstant(row['date scheduled'] ?? '', zone);
     } catch {
-      loss('scheduled_events', uri, 'Date Scheduled', 'No unambiguous scheduling timestamp. Dial uses the review time for the booking record.');
+      loss('scheduled_events', uri, 'Date Scheduled', `Appointment ${appointmentId} has no unambiguous scheduling timestamp. Dial uses the review time if the booking is imported.`);
     }
     const name = [row['first name'], row['last name']].filter(Boolean).join(' ');
     if (!name) issue ??= 'Missing Acuity client name.';
     const answers: SourceData['invitees'][number]['questions_and_answers'] = [];
     for (const { header, key } of headers) {
-      if (!row[key] || structural.has(key)) continue;
+      const answer = original[header];
+      if (!answer || structural.has(key)) continue;
       if (manualColumns.has(key)) {
-        loss('scheduled_events', uri, header, 'This Acuity field needs manual review. Its value stays in the source file.');
-      } else if (original[header].length > 4000 || answers.length === 25) {
-        loss('scheduled_events', uri, header, 'This answer exceeds Dial’s limit of 4,000 characters or 25 answers per booking.');
+        loss('scheduled_events', uri, header, `Review this field for appointment ${appointmentId} in Acuity. Its value stays in the source file.`);
+      } else if (answer.length > 4000 || answers.length === 25) {
+        loss('invitees', `${uri}/invitee`, header, `Appointment ${appointmentId} exceeds Dial’s limit of 4,000 characters per answer or 25 answers per booking.`);
       } else {
-        answers.push({ question: header.trim(), answer: original[header], position: answers.length });
+        answers.push({ question: header.trim(), answer, position: answers.length });
       }
     }
     data.scheduled_events.push({
@@ -126,7 +133,7 @@ export function readAcuityAppointments(rows: CsvRow[]): ExternalSource {
     });
     if (durations.size > 1) loss('event_types', uri, 'Appointment type duration', `CSV lengths differ. Review the draft’s ${duration}-minute default. Bookings keep their own lengths.`);
     loss('event_types', uri, 'Intake form setup', 'Saved answers can travel with bookings. Recreate the form questions and required settings before publishing.');
-    loss('event_types', uri, 'Location, padding and price settings', 'Configure these on the draft. Appointments keep their original time and have no location in Dial.');
+    loss('event_types', uri, 'Location, padding and price settings', 'Configure these on the draft. Imported bookings retain their original time and need a location review.');
   }
   return { data, losses, capturedAt: null, provider: 'acuity' };
 }
