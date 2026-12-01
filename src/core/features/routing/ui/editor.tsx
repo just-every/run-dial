@@ -113,12 +113,13 @@ function RoutingEditor({ initial, events }: { initial: SavedForm[]; events: Even
   const previewRule = draft.rules.findIndex(rule => rule.id === preview?.ruleId);
   return <>
     <Card className="flex flex-wrap items-end gap-4 p-5 sm:p-6">
-      <label className="grid w-full max-w-md gap-1 text-sm font-semibold">Routing form
-        <Select value={selected} disabled={busy} onChange={event => selectForm(event.target.value)}>
+      <div className="grid w-full max-w-md gap-1 text-sm font-semibold">
+        <label htmlFor="routing-form-choice">Routing form</label>
+        <Select id="routing-form-choice" value={selected} disabled={busy} onChange={event => selectForm(event.target.value)}>
           <option value="">New form</option>
           {forms.map(form => <option key={form.id} value={form.id}>{form.title}</option>)}
         </Select>
-      </label>
+      </div>
       {selected ? <a className={textLinkClassName} href={`/routing/${selected}`} target="_blank" rel="noreferrer">Open public form</a> : null}
     </Card>
     <form ref={editor} onSubmit={save} className="grid gap-5">

@@ -18,8 +18,9 @@ export function privateLinks(text, { known = [], hashes = new Set(), trusted = f
       const bookingLink = /^\/(?:book\/|api\/public\/(?:book|events)\/)/.test(url.pathname) && url.searchParams.has('link');
       const poll = /^\/(?:api\/public\/)?polls?\//.test(url.pathname);
       const remembered = /^\/(?:embed\/)?book\//.test(url.pathname) && url.searchParams.has('remember');
-      const routing = /^\/(?:embed\/)?book\//.test(url.pathname) && url.searchParams.has('routing');
-      const raw = manage?.[1] ?? (routing ? url.searchParams.get('routing') : bookingLink ? url.searchParams.get('link') : remembered ? url.searchParams.get('remember') : url.searchParams.get('token'));
+      const routeToken = /^\/(?:embed\/)?book\//.test(url.pathname) ? url.searchParams.get('routing') : null;
+      const routing = routeToken && opaque.test(routeToken);
+      const raw = manage?.[1] ?? (routing ? routeToken : bookingLink ? url.searchParams.get('link') : remembered ? url.searchParams.get('remember') : url.searchParams.get('token'));
       if (!raw) continue;
       const token = manage ? decodeURIComponent(raw) : raw;
       if (!manage && !bookingLink && !routing && !remembered && !poll && !authentication && !url.pathname.endsWith('/confirmed')) continue;

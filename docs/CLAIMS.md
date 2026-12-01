@@ -284,9 +284,9 @@ Gap: No implementing code yet.
 
 ROUTE-002 is partial: Routing rules and outcomes.
 
-Evidence: `tests/external-routing.test.mjs` (hosted preview and live conditional routes), `tests/external-routing/conditional-journey.mjs`, `src/core/features/routing/`, `src/core/features/bookings/link-context.ts`
+Evidence: `tests/external-routing.test.mjs` (hosted preview and live conditional routes), `tests/external-routing/conditional-journey.mjs`, `tests/booking-wire/payment-journey.mjs`, `src/core/features/routing/`, `src/core/features/bookings/link-context.ts`
 
-Gap: Operators preview ordered AND/OR groups for published events, custom messages and HTTPS destinations, with a configurable fallback. Submissions record the first matched rule. Hosted forms prefill matching booking questions within the same tab, and ordinary confirmed bookings honor the selected route’s HTTPS redirect and field allowlist. Round-robin host selection and qualification with payment, approval and embedding remain.
+Gap: Operators preview ordered AND/OR groups for published events, custom messages and HTTPS destinations, with a configurable fallback. Submissions record the first matched rule. Hosted forms prefill matching booking questions within the same tab, and confirmed bookings honor the selected route’s HTTPS redirect and field allowlist. The Stripe return API exposes that redirect only after signed confirmation. Round-robin host selection, asynchronous approval, and browser qualification of paid and embedded handoffs remain.
 
 ROUTE-003 is missing: CRM-owner routing and lookup.
 

@@ -71,7 +71,8 @@ export async function conditionalJourney(owner, browser, client) {
     [{ intent: "planning call", size: "20" }, "consultation", { eventTypeId: event.id, bookingPath: "/book/dial-host/conditional-consult" }],
     [{ intent: "consult", size: "21" }, "disqualified", { message: form.rules[1].outcome.message }],
     [{ intent: "guide" }, "resources", { redirectUrl: resources }],
-    [{ intent: "other", size: "0x10" }, null, { message: form.fallback.message }],
+    [{ intent: "consult", size: "0x10" }, "disqualified", { message: form.rules[1].outcome.message }],
+    [{ intent: "other" }, null, { message: form.fallback.message }],
   ];
   for (const [sample, ruleId, destination] of cases) {
     assert.deepEqual(await preview({ form, answers: sample }), { ruleId, ...destination });
@@ -96,11 +97,18 @@ export async function conditionalJourney(owner, browser, client) {
   assert.equal(live.delivery_outbox, initial.delivery_outbox, "routing alone never queues booking email");
 
   const operator = await owner.newPage();
+  const errors = [];
+  operator.on("pageerror", error => errors.push(error.message));
   const editor = await operator.goto(origin + "/app/routing-forms");
   assert.equal(editor.status(), 200);
   assert.equal(new URL(operator.url()).pathname, "/app/routing-forms");
   await expect(operator.getByRole("heading", { name: "Routing forms" })).toBeVisible({ timeout: 20_000 });
-  await operator.getByLabel("Routing form", { exact: true }).selectOption(saved.id);
+  await operator.locator('[data-operator-ready="true"]').waitFor({ timeout: 30_000 }).catch(() => {
+    assert.fail(`Routing editor did not hydrate. ${errors.join(" ")}`);
+  });
+  const chooser = operator.getByRole("combobox", { name: "Routing form", exact: true });
+  await expect(chooser).toBeVisible({ timeout: 20_000 });
+  await chooser.selectOption(saved.id);
   const previewCard = operator.locator("section").filter({ has: operator.getByRole("heading", { name: "Preview", exact: true }) });
   await previewCard.getByLabel("Intake intent").fill("consult");
   await previewCard.getByLabel("Team size").fill("12");
@@ -154,22 +162,28 @@ export async function conditionalJourney(owner, browser, client) {
     await expect(page.getByLabel("Booking note")).toHaveValue(answers[privateKey]);
     await page.getByLabel("Name", { exact: true }).fill("River Lane");
     await page.getByLabel("Email", { exact: true }).fill("river@dial.test");
-    const confirmedResponse = page.waitForResponse(response => response.url().endsWith("/confirm") && response.request().method() === "POST");
+    let confirmation, payload, confirmationStatus;
+    await page.route("**/api/public/book/dial-host/conditional-consult/confirm", async interception => {
+      // Read the native response before releasing it to the browser, which navigates away immediately.
+      const response = await interception.fetch();
+      confirmationStatus = response.status();
+      confirmation = await response.json();
+      payload = interception.request().postDataJSON();
+      await interception.fulfill({ response });
+    });
     await page.getByRole("button", { name: "Confirm booking", exact: true }).click();
-    const response = await confirmedResponse;
-    assert.equal(response.status(), 201);
-    const confirmation = await response.json();
     await page.waitForURL(url => url.origin + url.pathname === thanks);
+    assert.equal(confirmationStatus, 201);
     const target = new URL(page.url());
     assert.deepEqual([...target.searchParams.keys()].sort(), [`answer.${publicKey}`, "campaign", "event", "name", "start_time", "utm_source"].sort());
     assert.equal(target.searchParams.get("utm_source"), "conference");
     assert.equal(target.searchParams.get("name"), "River Lane");
     assert.equal(target.searchParams.get(`answer.${publicKey}`), answers[publicKey]);
     assert.equal(target.searchParams.get("event"), event.title);
+    assert.equal(Date.parse(target.searchParams.get("start_time")), Date.parse(payload.startAt));
     assert.equal(beforeRedirect.bookings, initial.bookings + 1, "the booking was committed before browser navigation");
     assert.equal(beforeRedirect.submissions.at(-1).ruleId, "consultation");
 
-    const payload = response.request().postDataJSON();
     const replay = await data("/api/public/book/dial-host/conditional-consult/confirm", payload);
     assert.equal(replay.postBookingRedirectUrl, confirmation.postBookingRedirectUrl);
     const other = "/api/public/book/dial-host/route-consult";

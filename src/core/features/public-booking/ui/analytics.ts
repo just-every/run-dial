@@ -55,8 +55,8 @@ export function rememberPendingAnalytics(url: string) {
   const target=new URL(url,window.location.origin);
   if(target.origin===window.location.origin)sessionStorage.setItem(`dial.analytics.pending.${target.pathname}`,"waiting");
 }
-export async function completePendingAnalytics(booking: { bookingReference?: string; state: string; approval?: unknown }, embedded: boolean) {
-  const key=`dial.analytics.pending.${window.location.pathname}`;
+export async function completePendingAnalytics(booking: { bookingReference?: string; state: string; approval?: unknown }, embedded: boolean, pathname = window.location.pathname) {
+  const key=`dial.analytics.pending.${pathname}`;
   if(embedded||!booking.bookingReference||booking.approval||booking.state!=="confirmed"||!sessionStorage.getItem(key))return;
   await confirmedAnalytics(booking.bookingReference,false);sessionStorage.removeItem(key);
 }

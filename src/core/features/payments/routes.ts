@@ -125,6 +125,7 @@ export const paymentRoutes = new Hono<AppEnvironment>()
     return context.json({ received: true });
   })
   .get("/api/public/payments/:token", validate("param", tokenSchema), async context => {
+    context.header("Cache-Control", "private, no-store");
     const result = await context.get("services").payments.returnStatus(context.req.valid("param").token);
     if (result.kind === "found") return context.json(result.status);
     return result.kind === "expired" ? apiError(context, 410, "payment_return_expired", "This payment link has expired.") : apiError(context, 404, "payment_return_not_found", "This payment link is not valid.");

@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { errorMessage, publicApi } from "../../../api/client";
 import { formatUsd } from "../../../shared/event-price";
+import { completePendingAnalytics } from "./analytics";
+import { safePostBookingRedirect } from "./booking-completion";
 import { format, formatRange } from "./flow-shell";
 import { manageToken } from "./navigation";
 import { PublicFooter, PublicHeader, PublicTheme } from "./public-shell";
 import { PublicRecoveryPage } from "./recovery-page";
 
-type ReturnStatus = { state: "held" | "processing" | "confirmed" | "released" | "unbookable"; mode?: "payment" | "setup"; approvalRequired?: boolean; approvalUrl?: string; amountCents: number; currency: "usd"; startAt: string; endAt: string; expiresAt: string; reference: string | null; checkoutUrl: string | null; manageUrl?: string; reason?: string };
+type ReturnStatus = { state: "held" | "processing" | "confirmed" | "released" | "unbookable"; mode?: "payment" | "setup"; approvalRequired?: boolean; approvalUrl?: string; amountCents: number; currency: "usd"; startAt: string; endAt: string; expiresAt: string; reference: string | null; checkoutUrl: string | null; manageUrl?: string; postBookingRedirectUrl?: string; bookingReference?: string; reason?: string };
 
 /** Stripe returns the invitee here. The page only reads the hold: its URL, and Stripe's session ID in it,
  * never confirm anything. The receipt opens once Stripe's signed event has confirmed the booking. */
@@ -26,8 +28,16 @@ export function PaymentReturnPage({ handle, slug, token }: { handle: string; slu
   useEffect(() => {
     if (status?.approvalUrl) { window.location.replace(status.approvalUrl); return; }
     if (status?.state === "confirmed" && status.manageUrl) {
+      const confirmed = `/book/${handle}/${slug}/confirmed`;
+      const redirect = safePostBookingRedirect(status.postBookingRedirectUrl);
+      if (redirect) {
+        let active = true;
+        const navigate = () => { if (active) window.location.replace(redirect); };
+        void completePendingAnalytics(status, false, confirmed).then(navigate, navigate);
+        return () => { active = false; };
+      }
       const receipt = manageToken(status.manageUrl);
-      if (receipt) window.location.replace(`/book/${handle}/${slug}/confirmed?token=${encodeURIComponent(receipt)}`);
+      if (receipt) window.location.replace(`${confirmed}?token=${encodeURIComponent(receipt)}`);
       return;
     }
     if (!status || !["held", "processing"].includes(status.state)) return;

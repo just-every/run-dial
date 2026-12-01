@@ -43,7 +43,7 @@ ul{margin:0 0 12px;padding-left:20px}
  * handoff of the same payload therefore reuses the same capability, and the existing
  * routing door answers every replay with its one recorded submission. A payload that
  * differs (an edited form) starts a new attempt. The onward path is always a validated
- * /book/ path returned by the routing door; the capability never reaches any URL.
+ * /book/ path or an HTTPS destination returned by the routing door. The submission nonce stays in the handoff tab.
  */
 export const handoffScript = String.raw`(() => {
 ${mappingSource}
