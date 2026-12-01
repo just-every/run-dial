@@ -1007,7 +1007,7 @@
       "executable": false
     },
     "docs/updating.md": {
-      "sha256": "004b2d5c9720dd1964682d0b57b01519a6013e598bd40b39e167a8ec99784260",
+      "sha256": "ff525e1e30db962d332094152b2e41e5c36e9db6729b38bf03f2cfb0c222e4c8",
       "executable": false
     },
     "docs/WEBHOOKS.md": {
@@ -1699,7 +1699,7 @@
       "executable": false
     },
     "examples/brightpath-physio/README.md": {
-      "sha256": "4bf9e75a92d05d4ca1e83de242429f9dfd1d4774c4737dbf5fa520bbd3e9bf61",
+      "sha256": "be66e55e27971e4ef7ee19770784e46688b1e6070b127e5a398aa1e71aa8dcb9",
       "executable": false
     },
     "foundation/runtime/icon-head.ts": {

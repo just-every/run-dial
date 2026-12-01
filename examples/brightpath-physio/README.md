@@ -21,3 +21,16 @@ The operations lead remains the owner. Invite the clinic's integration coordinat
 Back up the exact Brightpath source commit, its durable archive and its private settings. Restore the archive into a separate checkout at that commit and compare the content hash before starting Dial. Then verify the profile, both event categories, the notice rules, the sample bookings and the coordinator’s role. Reissue any integration credential after restoration.
 
 For an upstream update, merge the target release into the restored candidate and rerun those checks. Pay particular attention to `src/ext/public-config.ts` if upstream changed the same file. Keep the Brightpath values and adopt any new required configuration from the release. The [update guide](../../docs/updating.md) gives a reproducible rehearsal.
+
+
+The local rehearsal started from v0.5.2 and merged the v0.5.3 tag into a
+freshly restored copy. The export, import and re-export reported the same
+content hash for 47 durable rows and one uploaded image. The source merge had
+no conflicts and added no migrations. The Brightpath profile, teal theme, both
+appointment categories, notice rules, bookings and administrator role survived
+the update. After rechecking mail, a signed-out customer could book a new
+follow-up.
+
+A separate rehearsal with Brightpath notes at the top of the upstream
+`CHANGELOG.md` produced a conflict there. Keep the upstream release notes
+and move the local note into the owner’s own change record.
