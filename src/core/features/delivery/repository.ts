@@ -12,7 +12,14 @@ import { connectionAlertMail } from "./connection-mails";
 import { pendingMeetFollowUp } from "./pending-meet";
 import { operatorMailRevoked, operatorRecipientAdmission } from "./operator-mail";
 import { calendarErasureRepair, calendarCleanupOutcome } from "../erasure";
-import { workflowDue } from "../workflows";
+import { parkWorkflowMail, waitingForWorkflowMail, workflowMailBlocked, workflowMailReady, workflowMailStatus } from "./workflow-mail-repository";
+
+// Attendance can unblock a parked command. Revocation lets normal delivery close it as stale.
+function workflowMailSelectable(now: string) {
+  return sql`(delivery_outbox.last_error_code IS NOT ${waitingForWorkflowMail} OR NOT EXISTS (
+    SELECT 1 FROM (SELECT ${now} AS now) clock ${sql.raw(workflowMailBlocked)}
+  ))`;
+}
 
 export type DeliveryKind = "calendar_upsert" | "calendar_cancel" | "mail_send" | "reminder";
 export type DeliveryOutboxRecord = {
@@ -62,7 +69,7 @@ export class DeliveryRepository {
     const records = await this.db
       .select({ id: deliveryOutbox.id })
       .from(deliveryOutbox)
-      .where(and(eq(deliveryOutbox.state, "pending"), sql`CASE WHEN json_valid(${deliveryOutbox.payloadJson}) THEN json_extract(${deliveryOutbox.payloadJson}, '$.archiveHistorical') END IS NOT 1`, lte(deliveryOutbox.nextAttemptAt, now)))
+      .where(and(eq(deliveryOutbox.state, "pending"), sql`CASE WHEN json_valid(${deliveryOutbox.payloadJson}) THEN json_extract(${deliveryOutbox.payloadJson}, '$.archiveHistorical') END IS NOT 1`, lte(deliveryOutbox.nextAttemptAt, now), workflowMailSelectable(now)))
       .orderBy(asc(deliveryOutbox.nextAttemptAt), asc(deliveryOutbox.createdAt))
       .limit(limit);
     return records.map((record) => record.id);
@@ -72,7 +79,7 @@ export class DeliveryRepository {
     const updated = await this.db
       .update(deliveryOutbox)
       .set({ state: "processing", attempts: sql`${deliveryOutbox.attempts} + 1`, updatedAt: now })
-      .where(and(eq(deliveryOutbox.id, id), eq(deliveryOutbox.state, "pending"), sql`CASE WHEN json_valid(${deliveryOutbox.payloadJson}) THEN json_extract(${deliveryOutbox.payloadJson}, '$.archiveHistorical') END IS NOT 1`, lte(deliveryOutbox.nextAttemptAt, now)))
+      .where(and(eq(deliveryOutbox.id, id), eq(deliveryOutbox.state, "pending"), sql`CASE WHEN json_valid(${deliveryOutbox.payloadJson}) THEN json_extract(${deliveryOutbox.payloadJson}, '$.archiveHistorical') END IS NOT 1`, lte(deliveryOutbox.nextAttemptAt, now), workflowMailSelectable(now)))
       .run();
     if (updated.meta.changes !== 1) return undefined;
     const [record] = await this.db
@@ -204,18 +211,12 @@ export class DeliveryRepository {
     return result.meta.changes > 0;
   }
 
-  async workflowMailAuthorized(workflowId: string, version: number, creatorId: string, record: DeliveryOutboxRecord, now: string) {
-    if (!record.bookingId || !record.occurrenceId) return false;
-    return Boolean(await this.binding.prepare(`SELECT 1 FROM workflow_rules r
-      JOIN oa_operators owner ON owner.id=r.operator_id
-      JOIN workflow_dispatches dispatch ON dispatch.workflow_id=r.id
-      JOIN bookings b ON b.id=dispatch.booking_id AND b.event_type_id=r.event_type_id
-      JOIN booking_occurrences o ON o.id=b.current_occurrence_id
-      WHERE r.id=? AND r.version=? AND r.operator_id=? AND r.enabled=1 AND r.removed_at IS NULL
-       AND owner.status='active' AND owner.role='owner'
-       AND b.id=? AND o.id=? AND b.state IN ('confirmed','rescheduled')
-       AND dispatch.outbox_id=? AND dispatch.workflow_version=r.version AND ${workflowDue}`)
-      .bind(workflowId,version,creatorId,record.bookingId,record.occurrenceId,record.id,now).first());
+  workflowMailStatus(record: DeliveryOutboxRecord, now: string) {
+    return workflowMailStatus(this.binding, record.id, record.attempts, now);
+  }
+
+  parkWorkflowMail(record: DeliveryOutboxRecord, now: string) {
+    return parkWorkflowMail(this.binding, record.id, record.attempts, now);
   }
 
   async currentBookingMail(record: DeliveryOutboxRecord, cancelled: boolean, directContact = false) {
@@ -244,7 +245,7 @@ export class DeliveryRepository {
     return this.binding.prepare("SELECT b.event_title AS eventTitle, (unixepoch(o.end_at) - unixepoch(o.start_at)) / 60 AS durationMinutes, b.invitee_name AS inviteeName, b.invitee_email AS inviteeEmail, b.host_timezone AS hostTimezone, b.invitee_timezone AS inviteeTimezone, presentation.locked_timezone AS lockedTimezone, presentation.browser_timezone AS browserTimezone, b.location_type AS locationType, b.location_label AS locationLabel, b.location_value AS locationValue, b.meeting_url AS meetingUrl, b.meeting_state AS meetingState, CASE WHEN b.calendar_required = 0 THEN 'not_required' ELSE 'pending' END AS calendarState, o.start_at AS startAt, o.end_at AS endAt, pay.amount_cents AS paymentAmountCents, pay.checkout_session_id AS paymentReference FROM bookings b JOIN booking_occurrences o ON o.id = b.current_occurrence_id LEFT JOIN booking_presentation presentation ON presentation.booking_id = b.id LEFT JOIN booking_payments pay ON pay.booking_id = b.id WHERE b.id = ? AND o.id = ? AND b.state = 'cancelled'").bind(record.bookingId, record.occurrenceId).first<Pick<BookingMailDetails, "eventTitle" | "durationMinutes" | "hostTimezone" | "inviteeTimezone" | "lockedTimezone" | "browserTimezone" | "locationType" | "locationLabel" | "locationValue" | "meetingUrl" | "calendarState" | "meetingState" | "startAt" | "endAt"> & { inviteeName: string; inviteeEmail: string; paymentAmountCents: number | null; paymentReference: string | null }>();
   }
 
-  async freezeMail(record: DeliveryOutboxRecord, message: unknown, manageUrl?: string) {
+  async freezeMail(record: DeliveryOutboxRecord, message: unknown, manageUrl?: string, workflowTime?: string) {
     const wire = JSON.stringify(message);
     if (wire === undefined) throw new TypeError("Mail message is not serializable");
     const parts = JSON.parse(wire) as { html?: unknown };
@@ -257,8 +258,10 @@ export class DeliveryRepository {
     if (hasHtml) values.push(wire);
     if (manageUrl !== undefined) values.push(manageUrl);
     values.push(record.id, record.attempts);
+    if (workflowTime !== undefined) values.push(workflowTime);
     const result = await this.binding.prepare(`UPDATE delivery_outbox SET payload_json = ${frozenPayload}
-      WHERE id = ? AND state = 'processing' AND attempts = ?`).bind(...values).run();
+      WHERE id = ? AND state = 'processing' AND attempts = ?
+      ${workflowTime === undefined ? "" : `AND ${workflowMailReady}`}`).bind(...values).run();
     return result.meta.changes === 1;
   }
 

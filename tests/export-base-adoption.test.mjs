@@ -77,10 +77,18 @@ contract('DATA-001', 'the actual Base cancellation ledger survives the full popu
     assert.ok(copiedWorkflow, 'the actual event duplication creates an attached workflow');
     assert.equal(copiedWorkflow.enabled, 1, 'local duplication preserves explicit enablement');
     assert.notEqual(copiedWorkflow.id, source.db.prepare("SELECT id FROM workflow_rules WHERE event_type_id='event_types-1'").get().id);
+    const followUpId = 'synthetic-dial-archive-follow-up';
+    source.db.prepare(`INSERT INTO workflow_rules (id,name,event_type_id,operator_id,enabled,enabled_at,subject,text,
+      delay_minutes,requires_attendance,created_at,updated_at)
+      SELECT ?,name,event_type_id,operator_id,enabled,enabled_at,'Follow-up notes','Synthetic resources',75,1,created_at,updated_at
+      FROM workflow_rules WHERE id=?`).run(followUpId, copiedWorkflow.id);
+    const sourceFollowUp = source.db.prepare('SELECT * FROM workflow_rules WHERE id=?').get(followUpId);
     const archive = await createArchive(testPlatform(source.db));
     const archivedCopy = archive.tables.find(table => table.name === 'workflow_rules').rows.find(row => row.id === copiedWorkflow.id);
     assert.deepEqual({ ...archivedCopy, enabled: copiedWorkflow.enabled, enabled_at: copiedWorkflow.enabled_at }, { ...copiedWorkflow }, 'archive preserves the complete copied configuration with only outbound authority disabled');
     assert.equal(archivedCopy.enabled, 0); assert.equal(archivedCopy.enabled_at, null);
+    const archivedFollowUp = archive.tables.find(table => table.name === 'workflow_rules').rows.find(row => row.id === followUpId);
+    assert.deepEqual(archivedFollowUp, { ...sourceFollowUp, enabled: 0, enabled_at: null }, 'archive preserves follow-up fields with sending disabled');
     const archivedAudit = archive.tables.find(table => table.name === 'agent_door_audit')?.rows;
     assert.deepEqual(archivedAudit, audit, 'owner export retains every agent audit field in sequence order');
     assert.equal(archive.tables.some(table => table.name === 'routing_capabilities'), false, 'routing replay authority stays local');
@@ -151,6 +159,7 @@ contract('DATA-001', 'the actual Base cancellation ledger survives the full popu
     assert.equal(target.db.prepare('SELECT count(*) AS n FROM workflow_rules WHERE enabled=1 OR enabled_at IS NOT NULL').get().n, 0, 'imported workflow configuration requires a fresh owner enable');
     assert.equal(target.db.prepare('SELECT count(*) AS n FROM workflow_dispatches').get().n, 0);
     assert.deepEqual({ ...target.db.prepare('SELECT * FROM workflow_rules WHERE id=?').get(copiedWorkflow.id) }, archivedCopy, 'the copied rule restores disabled with its own identity and configuration');
+    assert.deepEqual({ ...target.db.prepare('SELECT * FROM workflow_rules WHERE id=?').get(followUpId) }, archivedFollowUp, 'restore retains every archived follow-up field');
     assert.equal(target.db.prepare('SELECT status FROM event_types WHERE id=?').get(workflowCopyId).status, 'draft');
     console.log('PROBE FLOW-001 archive: actual copied workflow through Base export and restore -> independent draft and equivalent configuration, disabled outbound authority and zero execution receipts');
     assert.equal(target.db.prepare("SELECT count(*) AS n FROM webhook_subscriptions WHERE enabled=1 OR secret_ciphertext IS NOT NULL").get().n, 0, 'restore never enables outbound authority');

@@ -887,7 +887,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "63969d64a33976bc5f27d424fc39a9434000a406c3e76f80f0db0d4715b4bae6",
+      "sha256": "a7bf2655dede1fbbb31c63132e39bdd7f1f5c52abd7e31ee3be6e925a67567c2",
       "executable": false
     },
     "ADAPTERS.md": {
@@ -923,7 +923,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "a03ef0478a002f7427f9bde606e3783e914582e11e94ed59c913054bac2f1b2c",
+      "sha256": "7c19e5f22ef0393c5e8f1590524eeaf112e7ac50f1b68e4dfca0b9888567e8b6",
       "executable": false
     },
     "DEMO.md": {
@@ -971,7 +971,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "48659335549258aa2c212f0af2d78af4a8f622fddf852f5467d76e7edcf72df0",
+      "sha256": "42ead5dc9d5b6a8babead117b2727cf54b29db07e58d984e6c1ef7ea8fa7ca59",
       "executable": false
     },
     "docs/getting-started.md": {
@@ -1695,7 +1695,7 @@
       "executable": false
     },
     "HANDOVER.md": {
-      "sha256": "d08512ee4542760bc4a77d67e39ea350e2f4703749308d804d4bd49e954e8522",
+      "sha256": "ef55bf638a6f957f5f6f0a28f3e144332f91efd943bab1eecc64e906fc1b1a23",
       "executable": false
     },
     "LICENSE": {
@@ -6431,7 +6431,7 @@
       "executable": false
     },
     "src/core/features/delivery/repository.ts": {
-      "sha256": "36d02e76198871b305709b7d46324983c135a587db3a9d07f0ebe4b52804e809",
+      "sha256": "aa0e139e92787b80cadb31f68092a76bcc7ebfb314100fa327d11fb9100d32c1",
       "executable": false
     },
     "src/core/features/delivery/request-mails.ts": {
@@ -6447,11 +6447,15 @@
       "executable": false
     },
     "src/core/features/delivery/service.ts": {
-      "sha256": "72ac36b31f7370559e41cbfb1cdf949360d298ad402c4995fecda6150822c5f4",
+      "sha256": "41d9a57eb72487c3db6c9403597556051f217734eee127b7f49c5af39f8fd235",
       "executable": false
     },
     "src/core/features/delivery/ui/mail-preferences.tsx": {
       "sha256": "1b0aa3d8ee41511d2f22b6d130fefbe4609f58f7c562300ccd5be51e99bffefd",
+      "executable": false
+    },
+    "src/core/features/delivery/workflow-mail-repository.ts": {
+      "sha256": "843f1a2e8ca8a64ccf3d0f0141e613232086079f729a99e61f1f14f3c3ad775e",
       "executable": false
     },
     "src/core/features/editor/editor-leaf.tsx": {
@@ -6707,7 +6711,7 @@
       "executable": false
     },
     "src/core/features/event-types/ui/advanced-groups/emails-and-calendar-invite.tsx": {
-      "sha256": "6a99556b0849f7f0bb2ee7ee16a3225d655e5f65e16cb6b4d21c49a99bfbeb7f",
+      "sha256": "ffe2b295799a932000fc5c0c3120a890e9cd9f2e25d7ee8e8122eeb8a8792d29",
       "executable": false
     },
     "src/core/features/event-types/ui/advanced-groups/guests-and-approval.tsx": {
@@ -8211,11 +8215,11 @@
       "executable": false
     },
     "src/core/features/workflows/eligibility.ts": {
-      "sha256": "bb51953816a6bbc0a7423ff3af62a676de325684fa21338a47e89b42573fcac4",
+      "sha256": "9bce5887be877d48fd6971d866db5639439a65b3bb1b343e267fdbaf8c2fe8da",
       "executable": false
     },
     "src/core/features/workflows/engine.ts": {
-      "sha256": "d054380afe2d4189f332e84d45f464f2378f13614a335d6cb17fbd24ae17e440",
+      "sha256": "e99b8faf05fc79da4c8a015251da81eea3fd68a203be3daf2c54ab1f25461374",
       "executable": false
     },
     "src/core/features/workflows/follow-up-repository.ts": {
@@ -8227,7 +8231,7 @@
       "executable": false
     },
     "src/core/features/workflows/index.ts": {
-      "sha256": "53a9014504baed5ef6948a0c0ce6df8be06dacd7b950857e4f5cc1de38efd92e",
+      "sha256": "0b3af3658bf39f188a3c1a5aa7f2fc4f2c8668f9d4a718c20218e5f7a00186ac",
       "executable": false
     },
     "src/core/features/workflows/routes.ts": {
@@ -9927,7 +9931,7 @@
       "executable": false
     },
     "tests/export-base-adoption.test.mjs": {
-      "sha256": "7a89881f4da1a0e15bf70a0f4f868250e7c8cbd8599b5b55fc59e4a85bd9cc79",
+      "sha256": "8eb5d924ea1a1047d79d77b095c92c4da1ec67652a91006c4e6dfef93eb8920b",
       "executable": false
     },
     "tests/export-creation-guards.test.mjs": {
@@ -11015,7 +11019,7 @@
       "executable": false
     },
     "tests/workflow-follow-up.test.mjs": {
-      "sha256": "ac397c4f9f9cbd5d53bb8e2f36a48f79016ea50723a89683de0fdbcf4914ff38",
+      "sha256": "5d03b60100e97254ae1c9fce17d4ee19fa8e26ab2639e75d1fc0fa2f35a2f96b",
       "executable": false
     },
     "tests/your-hours.test.mjs": {

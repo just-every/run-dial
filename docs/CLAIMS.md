@@ -794,9 +794,9 @@ Gap: No implementing code yet.
 
 FLOW-003 is partial: Post-meeting follow-ups.
 
-Evidence: `src/core/features/event-types/ui/follow-up-editor.tsx`, `src/core/features/workflows/engine.ts`, `tests/workflow-follow-up.test.mjs`
+Evidence: `tests/workflow-follow-up.test.mjs`, `tests/booking-record.test.mjs`, `tests/export-base-adoption.test.mjs`
 
-Gap: The owner can schedule one custom email per event type, include links in its message and require attendance. Automatic per-booking balance links remain to build under PAY-003.
+Gap: The owner can schedule one custom email per event type, include links in its message and require attendance. Automatic per-booking balance links and assigned-host sender identity remain under PAY-003 and NOTIFY-010.
 
 FLOW-004 is missing: No-show handling.
 

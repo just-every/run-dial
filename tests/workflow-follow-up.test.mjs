@@ -60,7 +60,7 @@ contract("FLOW-003", "post-meeting mail follows the replacement time, skips canc
   const week = new Date(Date.now() + 7 * 86400_000).toISOString().slice(0, 10);
   const publicPath = event => `/api/public/book/dial-host/${event.slug}`;
   const { slots } = await json(`${publicPath(source)}/availability?week=${week}&inviteeTimezone=UTC`, { anonymous: true });
-  assert.ok(slots.length >= 20);
+  assert.ok(slots.length >= 28);
   const email = name => `synthetic-follow-up-${name}@example.test`;
   const book = async (event, slot, name) => {
     const base = publicPath(event);
@@ -76,6 +76,14 @@ contract("FLOW-003", "post-meeting mail follows the replacement time, skips canc
   const attended = await book(copy, slots[12], "attended");
   const noShow = await book(copy, slots[15], "no-show");
   const edited = await book(source, slots[19], "edited");
+  const imported = await book(source, slots[23], "imported");
+  const released = await book(source, slots[27], "released");
+  await json(`/api/app/bookings/${released.id}/reschedule-request`, {
+    body: { message: "Please choose a new time.", releaseTime: true },
+  });
+  const db = await runtime.getD1Database("DB");
+  // Move-in preserves the source's created_at, including dates after enablement.
+  await db.prepare("UPDATE bookings SET imported=1 WHERE id=?").bind(imported.id).run();
   const mark = (booking, status) => json(`/api/app/bookings/${booking.id}/attendance`, { body: { status, note: "" } });
   const advance = time => json("/wire/control", { body: { name: "test-clock", value: time } });
   const deliver = () => json("/__fixtures/deliver", { body: {} });
@@ -127,7 +135,18 @@ contract("FLOW-003", "post-meeting mail follows the replacement time, skips canc
   await tick(gatedDue + minute);
   assert.equal((await sent()).length, 1, "a no-show mark is insufficient");
   await mark(attended, "attended");
+  await cron();
+  const queuedAttendance = await pendingFollowUp(attended.id);
+  assert.equal(queuedAttendance.state, "pending");
+  await mark(attended, "no_show");
+  await deliver();
   await tick(gatedDue + 2 * minute);
+  assert.equal((await sent()).length, 1, "correcting the mark while mail is queued keeps it unsent");
+  const waitingAttendance = await pendingFollowUp(attended.id);
+  assert.equal(waitingAttendance.id, queuedAttendance.id, "the original command waits for attendance");
+  assert.equal(waitingAttendance.state, "pending");
+  assert.equal(waitingAttendance.attempts, 0, "waiting spends no provider attempts");
+  await mark(attended, "attended");
   await mark(attended, "attended");
   await tick(gatedDue + 3 * minute);
   await tick(gatedDue + 4 * minute);
@@ -154,4 +173,9 @@ contract("FLOW-003", "post-meeting mail follows the replacement time, skips canc
   assert.equal(finalMessages.length, 3, "saving the same settings keeps the queued message valid");
   assert.equal(finalMessages[2].personalizations[0].to[0].email, edited.email);
   assert.deepEqual(finalMessages[2].content, [{ type: "text/plain", value: updatedSettings.text }]);
+  await tick(imported.endAt + updatedSettings.delayMinutes * minute);
+  assert.equal(await pendingFollowUp(imported.id), undefined, "source bookings never notify through follow-up on move-in");
+  await tick(released.endAt + updatedSettings.delayMinutes * minute);
+  assert.equal(await pendingFollowUp(released.id), undefined, "an occurrence released while the invitee picks a new time sends nothing");
+  assert.equal((await sent()).length, 3);
 });

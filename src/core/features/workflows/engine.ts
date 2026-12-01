@@ -1,5 +1,5 @@
 import { createId } from "../../shared/ids";
-import { workflowDue } from "./eligibility";
+import { workflowBookingEligible, workflowDue } from "./eligibility";
 
 type Candidate = {
   workflowId: string; version: number; operatorId: string; subject: string; text: string;
@@ -10,10 +10,10 @@ const eligibleBookings = `
   FROM workflow_rules r JOIN oa_operators owner ON owner.id=r.operator_id
   JOIN bookings b ON b.event_type_id=r.event_type_id
   JOIN booking_occurrences o ON o.id=b.current_occurrence_id
+  CROSS JOIN (SELECT ? AS now) clock
   WHERE r.enabled=1 AND r.removed_at IS NULL AND r.enabled_at IS NOT NULL
     AND owner.status='active' AND owner.role='owner'
-    AND b.created_at>=r.enabled_at AND b.created_at>=r.created_at AND b.created_at<=?
-    AND b.state IN ('confirmed','rescheduled') AND ${workflowDue}
+    AND b.created_at<=clock.now AND ${workflowBookingEligible} AND ${workflowDue}
     AND NOT EXISTS (
       SELECT 1 FROM workflow_dispatches d LEFT JOIN delivery_outbox prior ON prior.id=d.outbox_id
       WHERE d.workflow_id=r.id AND d.booking_id=b.id
@@ -30,7 +30,7 @@ export async function runWorkflows(db: D1Database, now = new Date()) {
   const candidates = (await db.prepare(`SELECT r.id AS workflowId,r.version,r.operator_id AS operatorId,r.subject,r.text,
     b.id AS bookingId,o.id AS occurrenceId,b.invitee_email AS inviteeEmail,r.delay_minutes AS delayMinutes
     ${eligibleBookings}
-    ORDER BY b.created_at,b.id,r.id LIMIT 100`).bind(timestamp,timestamp).all<Candidate>()).results;
+    ORDER BY b.created_at,b.id,r.id LIMIT 100`).bind(timestamp).all<Candidate>()).results;
   let queued = 0;
   for (const candidate of candidates) {
     const id = createId(), outboxId = createId();
@@ -47,7 +47,7 @@ export async function runWorkflows(db: D1Database, now = new Date()) {
         AND r.id=? AND r.version=? AND b.id=? AND o.id=?
         ON CONFLICT(workflow_id,booking_id) DO UPDATE SET outbox_id=excluded.outbox_id,
           workflow_version=excluded.workflow_version,created_at=excluded.created_at,id=excluded.id`)
-        .bind(id,outboxId,timestamp,timestamp,timestamp,candidate.workflowId,candidate.version,candidate.bookingId,candidate.occurrenceId),
+        .bind(id,outboxId,timestamp,timestamp,candidate.workflowId,candidate.version,candidate.bookingId,candidate.occurrenceId),
       db.prepare(`INSERT INTO delivery_outbox
         (id,kind,idempotency_key,booking_id,occurrence_id,request_id,payload_json,state,attempts,next_attempt_at,created_at,updated_at)
         SELECT ?,'mail_send',?,?,?,NULL,?,'pending',0,?,?,?
