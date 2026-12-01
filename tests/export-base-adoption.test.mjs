@@ -14,6 +14,7 @@ import { restoreArchive } from './archive/artifact.mjs';
 import { assertCoverage, exported, excluded } from '../scripts/archive/policy.mjs';
 import { paymentErasureUpgrade, paidApprovalUpgrade, processorErasureUpgrade, reconciliationUpgrade, noticeUpgrade, entitlementUpgrade } from './archive/payment-erasure-upgrade.mjs';
 import { clientUpgrade, clientProjectionRestored } from './archive/client-upgrade.mjs';
+import { addRoundRobinBooking, poolEventId } from './archive/round-robin.mjs';
 
 contract('DATA-001', 'the actual Base cancellation ledger survives the full populated census and unknown future schema remains refused', async () => {
   const source = await fixture(); const target = await schemaModel();
@@ -77,6 +78,7 @@ contract('DATA-001', 'the actual Base cancellation ledger survives the full popu
     assert.ok(copiedWorkflow, 'the actual event duplication creates an attached workflow');
     assert.equal(copiedWorkflow.enabled, 1, 'local duplication preserves explicit enablement');
     assert.notEqual(copiedWorkflow.id, source.db.prepare("SELECT id FROM workflow_rules WHERE event_type_id='event_types-1'").get().id);
+    addRoundRobinBooking(source.db);
     const archive = await createArchive(testPlatform(source.db));
     const archivedCopy = archive.tables.find(table => table.name === 'workflow_rules').rows.find(row => row.id === copiedWorkflow.id);
     assert.deepEqual({ ...archivedCopy, enabled: copiedWorkflow.enabled, enabled_at: copiedWorkflow.enabled_at }, { ...copiedWorkflow }, 'archive preserves the complete copied configuration with only outbound authority disabled');
@@ -121,6 +123,14 @@ contract('DATA-001', 'the actual Base cancellation ledger survives the full popu
     }
     const ledger = source.db.prepare('SELECT * FROM oa_invitation_cancellations').all();
     const destination = testPlatform(target.db);
+    const orphanedPool = await createArchive(testPlatform(source.db), undefined, { transformRow: (name, row) => {
+      if (name !== 'event_types' || row.id !== poolEventId) return row;
+      const pool = JSON.parse(row.round_robin_json);
+      pool.hosts[0].hostId = '0'.repeat(26);
+      return { ...row, round_robin_json: JSON.stringify(pool) };
+    } });
+    await assert.rejects(restoreArchive(destination, orphanedPool), /archive-invalid-round-robin/);
+    assert.equal(target.db.prepare('SELECT count(*) AS n FROM calendar_free_hosts').get().n, 0, 'invalid pool references leave the destination empty');
     const forged = await createArchive(testPlatform(source.db), undefined, { transformRow: (name, row) => name === 'bookings' ? { ...row, invitee_name_folded: 'attacker supplied unrelated match' } : row });
     await assert.rejects(restoreArchive(destination, forged), /archive-invalid-search-values/);
     assert.equal(target.db.prepare('SELECT count(*) AS n FROM bookings').get().n, 0, 'forged derived search data cannot cross the atomic restore boundary');

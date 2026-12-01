@@ -27,8 +27,10 @@ CREATE TRIGGER primary_host_handle_update BEFORE UPDATE OF handle ON host_profil
 WHEN EXISTS (SELECT 1 FROM calendar_free_hosts WHERE handle = NEW.handle)
 BEGIN SELECT RAISE(ABORT, 'host_handle_taken'); END;
 
-ALTER TABLE event_types ADD COLUMN calendar_free_host_id TEXT REFERENCES calendar_free_hosts(id);
-ALTER TABLE bookings ADD COLUMN calendar_free_host_id TEXT REFERENCES calendar_free_hosts(id);
+-- An archive from before this table existed must be able to restore with the
+-- parent table excluded. The scheduling host triggers enforce live references.
+ALTER TABLE event_types ADD COLUMN calendar_free_host_id TEXT;
+ALTER TABLE bookings ADD COLUMN calendar_free_host_id TEXT;
 
 CREATE INDEX event_types_calendar_free_host_idx ON event_types(calendar_free_host_id);
 CREATE INDEX bookings_calendar_free_host_idx ON bookings(calendar_free_host_id);

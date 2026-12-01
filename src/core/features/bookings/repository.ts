@@ -105,8 +105,8 @@ export class BookingsRepository {
         "INSERT INTO booking_manage_tokens (id, booking_id, token_hash, expires_at, created_at, updated_at) SELECT ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM bookings WHERE id = ?)",
       ).bind(input.manageTokenId, input.bookingId, input.manageTokenHash, input.manageTokenExpiresAt, input.now, input.now, input.bookingId),
       this.binding.prepare(
-        "INSERT INTO booking_history (id, booking_id, occurrence_id, action, actor_type, actor_id, new_start_at, created_at) SELECT ?, ?, ?, 'created', 'invitee', NULL, ?, ? WHERE EXISTS (SELECT 1 FROM bookings WHERE id = ?)",
-      ).bind(createId(), input.bookingId, input.occurrenceId, input.selection.startAt, input.now, input.bookingId),
+        "INSERT INTO booking_history (id, booking_id, occurrence_id, action, actor_type, actor_id, new_start_at, reason, created_at) SELECT ?, ?, ?, 'created', 'invitee', NULL, ?, ?, ? WHERE EXISTS (SELECT 1 FROM bookings WHERE id = ?)",
+      ).bind(createId(), input.bookingId, input.occurrenceId, input.selection.startAt, input.poolAssignment?.reason ?? null, input.now, input.bookingId),
       ...outboxStatements(this.binding, input.bookingId, input.occurrenceId, input.calendarPayload, input.emails, input.now),
       ...conversionStatements(this.binding, input),
       this.binding.prepare("UPDATE booking_links SET consumed_at=?,consumed_booking_id=?,updated_at=? WHERE id=(SELECT link_id FROM booking_nonces WHERE id=?) AND consumed_at IS NULL AND EXISTS(SELECT 1 FROM bookings WHERE id=?)").bind(input.now,input.bookingId,input.now,input.nonceId,input.bookingId),

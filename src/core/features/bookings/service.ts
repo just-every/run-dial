@@ -743,7 +743,9 @@ export class BookingsService {
     // Managed mail carries the private Add to calendar link in both mail parts;
     // its relay does not accept attachments. Direct providers also carry the file.
     const calendarFile = this.runtime.MAIL_PROVIDER === "rer" ? {} : { attachments: [{ filename: "booking.ics", contentBase64: base64(initialBookingIcs({ bookingId, lockedTimezone: event.bookingPolicy?.lockedTimezone ?? undefined, eventTitle: event.title, startAt, endAt, location, createdAt: nowIso() })), contentType: "text/calendar" }] };
-    const operators = await this.repository.listOperatorRecipients();
+    // Calendar-free pools have no host mailbox configured. Keep the existing
+    // single-host mail preferences out of pooled bookings.
+    const operators = event.roundRobin ? [] : await this.repository.listOperatorRecipients();
     const details = {
       hostName: profile.name, eventTitle: event.title, startAt, endAt, durationMinutes: (Date.parse(endAt) - Date.parse(startAt)) / 60_000,
       lockedTimezone: event.bookingPolicy?.lockedTimezone ?? undefined, browserTimezone: input.browserTimezone === undefined ? inviteeTimezone : input.browserTimezone,
@@ -760,6 +762,7 @@ export class BookingsService {
   }
 
   private async changeEmails(profile: ProfileRecord, booking: BookingRecord, template: "booking_changed" | "booking_cancelled", reason?: string, change: { actor: string; newStartAt?: string; newEndAt?: string; newInviteeTimezone?: string; manageUrl?: string; calendarRequired?: boolean; money?: { amount: string; reference: string; kind: "payment" | "deposit" | "setup"; notes: string[] } } = { actor: "the invitee" }): Promise<BookingEmail[]> {
+    const operators = booking.roundRobinPublicHostId ? [] : await this.repository.listOperatorRecipients();
     const changed = template === "booking_cancelled";
     const normalizedReason = reason?.trim() || undefined;
     const inviteeManageUrl = changed ? undefined : change.manageUrl ?? await this.repository.storedManageUrl(booking.id);
@@ -795,7 +798,7 @@ export class BookingsService {
       return [
         { to: booking.inviteeEmail, recipientRole: "invitee" as const, messageKind: "cancellation", subject: inviteeMail.subject, text: inviteeMail.text, html: inviteeMail.html, mailTemplate: template },
         ...(await this.repository.guests.list(booking.id)).map(to => guestNotice({ eventTitle: booking.eventTitle, startAt, endAt, location: booking.meetingUrl ?? booking.locationValue }, to, "cancellation")),
-      ...(await this.repository.listOperatorRecipients()).map(({ email: to, id, generation }) => {
+        ...operators.map(({ email: to, id, generation }) => {
           const operatorMail = bookingCancellationMail({ ...mailDetails, calendarState: (change.calendarRequired ?? (booking.calendarState !== "not_required")) ? "pending" : "not_required", actor: template.actor, reason: template.reason, recipientRole: "operator", inviteeName: booking.inviteeName, inviteeEmail: booking.inviteeEmail });
           return { to, operatorAccess: { id, generation }, recipientRole: "operator" as const, subject: operatorMail.subject, text: operatorMail.text, html: operatorMail.html, mailTemplate: template };
         }),
@@ -805,7 +808,7 @@ export class BookingsService {
     return [
       { to: booking.inviteeEmail, recipientRole: "invitee", messageKind: "reschedule", changeReason: normalizedReason, subject: `Rescheduled: ${booking.eventTitle}`, text: inviteeMail.text, ...(inviteeManageUrl ? { manageUrl: inviteeManageUrl } : {}), html: inviteeMail.html },
       ...(await this.repository.guests.list(booking.id)).map(to => guestNotice({ eventTitle: booking.eventTitle, startAt, endAt, location: booking.meetingUrl ?? booking.locationValue }, to, "reschedule")),
-      ...(await this.repository.listOperatorRecipients()).map(({ email: to, id, generation }) => {
+      ...operators.map(({ email: to, id, generation }) => {
         const operatorMail = bookingChangeHtml({ ...mailDetails, recipientRole: "operator" });
         return { to, operatorAccess: { id, generation }, recipientRole: "operator" as const, subject: `Rescheduled: ${booking.eventTitle}`, text: operatorMail.text, html: operatorMail.html };
       }),

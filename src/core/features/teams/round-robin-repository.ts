@@ -27,6 +27,7 @@ export type RoundRobinAssignment = {
   sequence: number;
   windowsJson: string;
   publicHostId: string;
+  reason: string;
 };
 
 export class RoundRobinRepository {

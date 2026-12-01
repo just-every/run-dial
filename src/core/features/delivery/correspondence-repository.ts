@@ -19,7 +19,7 @@ export class BookingCorrespondenceRepository {
       presentation.locked_timezone AS lockedTimezone,o.start_at AS startAt,o.end_at AS endAt,
       b.location_type AS locationType,b.location_label AS locationLabel,b.location_value AS locationValue,b.meeting_url AS meetingUrl
       FROM bookings b JOIN booking_occurrences o ON o.id=b.current_occurrence_id
-      JOIN host_profiles p ON p.singleton_key='default'
+      JOIN scheduling_host_profiles p ON p.calendar_free_host_id IS b.calendar_free_host_id
       LEFT JOIN event_correspondence current ON current.event_type_id=b.event_type_id
       LEFT JOIN booking_correspondence retained ON retained.booking_id=b.id
       LEFT JOIN booking_presentation presentation ON presentation.booking_id=b.id

@@ -67,7 +67,9 @@ export async function roundRobinJourney({ call, data, future, state, checks }) {
   assert.deepEqual(long.host, { name: second.name, timezone: eastern, avatarKey: null });
   assert.deepEqual(long.occurrence, { startAt: start("10:30"), endAt: start("11:30") });
   assert.equal(long.calendarState, "not_required");
-  assert.equal((await data(`/api/app/bookings/${long.bookingReference}`)).assignedHostName, second.name);
+  const detail = await data(`/api/app/bookings/${long.bookingReference}`);
+  assert.equal(detail.assignedHostName, second.name);
+  assert.match(detail.history.find(entry => entry.action === "created").reason, /Optimize for availability\. Best-ranked available host: low priority, 1 weight, 0 assignments/);
   assert.deepEqual(await confirm(longBody, 200), long, "replay keeps the assigned host");
   const longToken = new URL(long.manageUrl).pathname.split("/").at(-1);
   assert.equal((await fetch(origin + `${page}/confirmed?token=${longToken}`)).status, 200);
@@ -92,6 +94,15 @@ export async function roundRobinJourney({ call, data, future, state, checks }) {
   assert.deepEqual(assigned.map(booking => booking.calendar_free_host_id).sort(), [anchor.id, second.id].sort());
   assert.ok(rows.bookings.filter(booking => booking.event_type_id === event.id).length === 4);
   assert.ok(!rows.delivery_outbox.some(job => job.kind === "calendar_upsert" && rows.bookings.some(booking => booking.event_type_id === event.id && booking.id === job.booking_id)));
+  const notices = rows.delivery_outbox.filter(job => job.booking_id === long.bookingReference && ["mail_send", "reminder"].includes(job.kind));
+  assert.ok(notices.some(job => job.kind === "mail_send"), "the invitee is sent a confirmation");
+  assert.ok(notices.every(job => JSON.parse(job.payload_json).recipientRole === "invitee"), "operators do not receive pooled booking details by default");
+
+  const limitsPath = `/api/app/booking-limits/${event.id}`;
+  const limits = await data(limitsPath);
+  await data(limitsPath, { ...limits, dayCount: 4 }, 200, "PUT");
+  assert.deepEqual(times(await availability(30)), [], "the event cap counts bookings across the whole pool");
+  await data(limitsPath, limits, 200, "PUT");
 
   // The counts are tied at two. A higher target weight puts Bailey behind
   // her share, so Alex-only 10:00 disappears even though Alex is free.
@@ -112,5 +123,7 @@ export async function roundRobinJourney({ call, data, future, state, checks }) {
   const moved = await publicRequest(`/api/public/manage/${longToken}/reschedule`, { nonce: move.nonce, startAt: moveTo.startAt, inviteeTimezone: "UTC" });
   assert.deepEqual(moved.host, long.host);
   assert.equal(moved.occurrence.startAt, moveTo.startAt);
+  assert.ok((await state()).delivery_outbox.filter(job => job.booking_id === long.bookingReference && ["mail_send", "reminder"].includes(job.kind))
+    .every(job => JSON.parse(job.payload_json).recipientRole === "invitee"), "rescheduling also keeps mail within the booking's recipients");
   checks.push("TEAM-003: owner pool configuration, sessionless duration-aware pooled availability, priority and weighted distribution, concurrent atomic assignment, assigned-host receipt and stale hours.");
 }

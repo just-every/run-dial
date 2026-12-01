@@ -11,6 +11,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { exported, assertCoverage } from './policy.mjs';
 import { validateCustomFields } from './custom-fields.mjs';
 import { validSqlValue } from './json-values.mjs';
+import { validateSchedulingHosts } from './scheduling-hosts.mjs';
 import { quote, tableQuery, catalogQuery, applicationCatalog } from './catalog.mjs';
 export { quote, tableQuery, catalogQuery, applicationCatalog } from './catalog.mjs';
 export const hash = value => createHash('sha256').update(value).digest('hex');
@@ -85,6 +86,7 @@ export function validateRows(archive, model) {
     }
   }
   validateYourHours(archive.tables);
+  validateSchedulingHosts(archive.tables);
   const triggers = model.db.prepare("SELECT name,sql FROM sqlite_master WHERE type='trigger' ORDER BY name").all();
   model.db.exec('PRAGMA foreign_keys=ON; BEGIN;');
   try {

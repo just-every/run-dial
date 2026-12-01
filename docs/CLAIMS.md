@@ -248,9 +248,9 @@ Gap: Main's missing judgment is retained pending clause review; the added native
 
 TEAM-003 is partial: Round-robin events.
 
-Evidence: `tests/booking-wire.test.mjs` and `tests/booking-wire/round-robin-journey.mjs`
+Evidence: `tests/booking-wire.test.mjs`, `tests/booking-wire/round-robin-journey.mjs`, and `tests/export-base-adoption.test.mjs`
 
-Gap: Owners publish calendar-free pools with host priorities and weighted distribution. Sessionless availability checks each host for the selected duration. Distinct concurrent claims commit at most one overlapping booking per host. The receipt uses the assigned host's zone, and rescheduling keeps that host. Remaining acceptance includes provider-backed host calendars, assigned-host mail and calendar delivery, the 300-booking share simulation, 50 simultaneous claims, and capacity-fixture timings.
+Gap: Owners publish calendar-free pools with host priorities and weighted distribution. Sessionless availability checks each host for the selected duration. Ten concurrent claims commit at most one overlapping booking per host. Event caps count across the pool. The receipt uses the assigned host's zone, rescheduling keeps that host, and the booking history records the mode, priority, weight and measured count used for assignment. Pool settings and assignments round-trip in the archive. Pool bookings send invitee mail and omit automatic operator copies. Remaining acceptance includes provider-backed host calendars, assigned-host mail and calendar delivery, the 300-booking share simulation, 50 simultaneous claims, and capacity-fixture timings.
 
 TEAM-004 is missing: Fairness reporting and rebalancing.
 

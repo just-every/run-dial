@@ -103,8 +103,12 @@ export class AvailabilityService {
       if (!match) continue;
       const profile = await this.profiles.getForHost(match.hostEvent);
       if (profile?.timezone !== match.host.timezone) continue;
+      const { priority, count, weight } = match.host;
+      const mode = event.roundRobin?.mode === "equal_distribution" ? "Equal distribution" : "Optimize for availability";
       return { kind: "valid" as const, profile, event: match.hostEvent, slot: match.slot, calendarRequired: false,
-        assignment: { publicHostId, sequence: pool.sequence, windowsJson: match.host.windowsJson } };
+        assignment: { publicHostId, sequence: pool.sequence, windowsJson: match.host.windowsJson,
+          reason: `${mode}. Best-ranked available host: ${priority} priority, ${weight} weight, ${count} assignments in the previous 30 days.` },
+      };
     }
   }
 

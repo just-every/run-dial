@@ -32,7 +32,8 @@ export async function confirmRoundRobin(
   const bookingId = createId(), occurrenceId = createId();
   // Re-evaluate distribution after a competing claim. The database compares the
   // pool's sequence and selected host's hours in the same batch as the insert.
-  for (let attempt = 0; attempt < 8; attempt += 1) {
+  const attempts = Math.max(8, (event.roundRobin?.hosts.length ?? 0) + 1);
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
     const match = await availability.verifyPoolSelection(event, selection.startAt, new Date(), invitee.email);
     if (!match || match.slot.endAt !== selection.endAt) return { kind: "slot_taken" };
     const { profile, assignment, slot } = match;
