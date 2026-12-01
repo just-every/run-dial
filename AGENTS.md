@@ -23,6 +23,9 @@ reads Dial Dev; demos read Dial Demo. Dev persona endpoints remain key-gated;
 there is no injected identity bar or captured-mail inbox.
 Stop dev with `rer dev --stop` or Ctrl-C before a build.
 
+For an owner adaptation, start with [Adapting Dial](docs/customizing.md) and
+the [Saltmarsh example](examples/saltmarsh-outdoor/README.md).
+
 ```sh
 rer build
 rer export --output exports/dial.rer

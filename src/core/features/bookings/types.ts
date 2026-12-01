@@ -100,6 +100,7 @@ export type BookingRecord = {
   cancelledReason: string | null;
   occurrence: BookingOccurrence;
   answers: Array<{ key: string; label: string; kind: string; value: string | string[] }>;
+  choiceAnswer?: string | null;
   history: BookingHistoryEntry[];
   deliveries: BookingDelivery[];
   attendance: BookingAttendance | null;

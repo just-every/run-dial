@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 const publicDeploymentConfigSchema = z.object({
-  /** Who runs this deployment, named in the public footer; omitted until the owner names one. */
+  /** Who runs this deployment, named on the booking pages and in the installed lobby. */
   owner: z.object({ name: z.string().min(1) }).optional(),
   description: z.string().min(1).max(180),
   privacyNoticeUrl: z.union([z.string().regex(/^\/[^\s]*$/), z.string().url()]),

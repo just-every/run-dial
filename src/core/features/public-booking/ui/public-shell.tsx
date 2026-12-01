@@ -30,7 +30,8 @@ export function PublicHeader({ profilePath, embedded = false, step }: { profileP
   }, [menuOpen]);
   return <header className={`pb-header ${step ? "" : "pb-header-simple"}`}>
     {ownerName
-      ? profilePath ? <a className="pb-brand min-h-11" href={profilePath}>{ownerName}</a> : <span className="pb-brand min-h-11">{ownerName}</span>
+      ? profilePath ? <a className="pb-brand min-h-11 max-w-full" href={profilePath}><BrandMark /><span className="min-w-0 wrap-anywhere">{ownerName}</span></a>
+        : <Link className="pb-brand min-h-11 max-w-full" to="/" reloadDocument><BrandMark /><span className="min-w-0 wrap-anywhere">{ownerName}</span></Link>
       : <Link className="pb-brand min-h-11" to="/" reloadDocument aria-label={t("Dial home")}><BrandMark /><span data-rer-name>Dial</span></Link>}
     {step ? <nav className="pb-progress" aria-label={t("Booking progress")}>{([ "Choose time", "Your details", "Confirmed" ] as const).map((label, index) => <span key={label} aria-current={step === index + 1 ? "step" : undefined}><b>{index + 1}</b>{t(label)}</span>)}</nav> : null}
     <div className="pb-header-links"><PublicPrivacyLink embedded={embedded}>{t("Privacy notice")}</PublicPrivacyLink>{profilePath ? <a href={profilePath}>{t("View event types")}</a> : null}</div>

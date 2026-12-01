@@ -2,7 +2,7 @@ import { useHydrated } from "../../../app/use-hydrated";
 import type { EventTypeRecord } from "../../event-types";
 import { Button, Card, Input, Segmented, Select } from "../../../app/ui/primitives";
 import { hasBookingFilters, type BookingFilters } from "./booking-filters";
-import { isReportableBookingQuestion } from "../booking-question-filter";
+import { BookingChoiceFilter } from "./booking-choice-filter";
 
 type LifecycleState = NonNullable<BookingFilters["state"]> | "all";
 const stateOptions = [["all", "All states"], ["confirmed", "Confirmed"], ["rescheduled", "Rescheduled"], ["cancelled", "Cancelled"]] as const;
@@ -23,8 +23,6 @@ export function BookingsFilterBar({
 }) {
   const hydrated = useHydrated();
   const deliverySelection = filters.deliveryFailed === "true" ? "failed" : filters.deliveryFailed === "false" ? "clear" : "any";
-  const questions = eventTypes.find(eventType => eventType.id === filters.eventTypeId)?.questions.filter(isReportableBookingQuestion) ?? [];
-  const selectedQuestion = questions.find(question => question.key === filters.questionKey);
 
   return <Card className="p-4 sm:p-5"><fieldset disabled={!hydrated} aria-busy={!hydrated} className="grid min-w-0 gap-5 border-0 p-0">
     <Segmented<LifecycleState> stacked label="Lifecycle state" name="booking-lifecycle-state" value={filters.state ?? "all"} options={stateOptions} onChange={(state) => onChange({ state: state === "all" ? undefined : state })} />
@@ -43,27 +41,12 @@ export function BookingsFilterBar({
       </label>
       <label className={fieldLabel}>
         Event type
-        <Select value={filters.eventTypeId ?? "all"} onChange={(event) => onChange({ eventTypeId: event.currentTarget.value === "all" ? undefined : event.currentTarget.value, questionKey: undefined, answerValue: undefined })}>
+        <Select value={filters.eventTypeId ?? "all"} onChange={(event) => onChange({ eventTypeId: event.currentTarget.value === "all" ? undefined : event.currentTarget.value, choiceQuestion: undefined, choiceValue: undefined })}>
           <option value="all">All event types</option>
           {eventTypes.map((eventType) => <option value={eventType.id} key={eventType.id}>{eventType.title}</option>)}
         </Select>
       </label>
-      {questions.length ? <label className={fieldLabel}>
-        Booking question
-        <Select value={filters.questionKey ?? ""} onChange={event => onChange({ questionKey: event.currentTarget.value || undefined, answerValue: undefined })}>
-          <option value="">Any question</option>
-          {questions.map(question => <option key={question.key} value={question.key}>{question.label}</option>)}
-        </Select>
-      </label> : null}
-      {selectedQuestion ? <label className={fieldLabel}>
-        {selectedQuestion.label}
-        <Select value={filters.answerValue ?? ""} onChange={event => onChange({ answerValue: event.currentTarget.value || undefined })}>
-          <option value="">Any answer</option>
-          {filters.answerValue && !selectedQuestion.options.some(option => option.value === filters.answerValue)
-            ? <option value={filters.answerValue}>{filters.answerValue}</option> : null}
-          {selectedQuestion.options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
-        </Select>
-      </label> : null}
+      <BookingChoiceFilter className={fieldLabel} eventType={eventTypes.find(eventType => eventType.id === filters.eventTypeId)} filters={filters} onChange={onChange} />
       <label className={fieldLabel}>
         External delivery
         <Select value={deliverySelection} onChange={(event) => onChange({ deliveryFailed: event.currentTarget.value === "any" ? undefined : event.currentTarget.value === "failed" ? "true" : "false" })}>

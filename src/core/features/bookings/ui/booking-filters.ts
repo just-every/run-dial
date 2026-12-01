@@ -12,8 +12,8 @@ export type BookingFilters = {
   deliveryFailed?: "true" | "false";
   rescheduleRequest?: "open" | "picked" | "expired" | "cancelled";
   query?: string;
-  questionKey?: string;
-  answerValue?: string;
+  choiceQuestion?: string;
+  choiceValue?: string;
   /** A drill-through from the scheduling report: the tile, its bucket and the report's period (REPORT-001). */
   report?: ReportTileKey;
   bucket?: string;
@@ -21,7 +21,7 @@ export type BookingFilters = {
   periodThrough?: string;
 };
 
-const filterKeys = ["attendance", "state", "time", "eventTypeId", "from", "to", "deliveryFailed", "rescheduleRequest", "query", "questionKey", "answerValue", "report", "bucket", "periodFrom", "periodThrough"] as const;
+const filterKeys = ["attendance", "state", "time", "eventTypeId", "from", "to", "deliveryFailed", "rescheduleRequest", "query", "choiceQuestion", "choiceValue", "report", "bucket", "periodFrom", "periodThrough"] as const;
 const bookingStates = ["confirmed", "rescheduled", "cancelled"] as const;
 export const bookingPageSize = 100;
 
@@ -47,13 +47,13 @@ export function readBookingFilters(search: string): BookingFilters {
   const attendance = params.get("attendance");
   const time = params.get("time");
   const eventTypeId = params.get("eventTypeId");
-  const questionKey = params.get("questionKey");
-  const answerValue = params.get("answerValue");
   const from = dateValue(params.get("from"));
   const to = dateValue(params.get("to"));
   const deliveryFailed = params.get("deliveryFailed");
   const rescheduleRequest = params.get("rescheduleRequest");
   const query = params.get("query")?.slice(0, 160) || undefined;
+  const choiceQuestion = params.get("choiceQuestion") ?? params.get("questionKey");
+  const choiceValue = params.get("choiceQuestion") ? params.get("choiceValue") : params.get("answerValue");
   const report = reportTileKeys.find(key => key === params.get("report"));
   const periodFrom = dateValue(params.get("periodFrom")), periodThrough = dateValue(params.get("periodThrough"));
   const bucket = params.get("bucket")?.slice(0, 200) || undefined;
@@ -63,13 +63,9 @@ export function readBookingFilters(search: string): BookingFilters {
     ...(["attended","no_show","unmarked"].includes(attendance??"") ? {attendance:attendance as BookingFilters["attendance"]} : {}),
     ...(bookingStates.includes(state as BookingRecord["state"]) ? { state: state as BookingRecord["state"] } : {}),
     ...(time === "future" || time === "past" ? { time } : {}),
-    ...(eventTypeId && eventTypeId.length === 26 ? {
-      eventTypeId,
-      ...(questionKey && bookingQuestionKey.test(questionKey) ? {
-        questionKey,
-        ...(answerValue && answerValue.length <= 120 ? { answerValue } : {}),
-      } : {}),
-    } : {}),
+    ...(eventTypeId && eventTypeId.length === 26 ? { eventTypeId } : {}),
+    ...(eventTypeId?.length === 26 && choiceQuestion && bookingQuestionKey.test(choiceQuestion)
+      ? { choiceQuestion, ...(choiceValue && choiceValue.length <= 120 ? { choiceValue } : {}) } : {}),
     ...(from ? { from } : {}),
     ...(to ? { to } : {}),
     ...(deliveryFailed === "true" || deliveryFailed === "false" ? { deliveryFailed } : {}),
@@ -84,13 +80,12 @@ export function bookingListQuery(filters: BookingFilters, page = 1) {
     ...(filters.attendance ? {attendance:filters.attendance} : {}),
     ...(filters.time ? { time: filters.time } : {}),
     ...(filters.eventTypeId ? { eventTypeId: filters.eventTypeId } : {}),
-    ...(filters.questionKey ? { questionKey: filters.questionKey } : {}),
-    ...(filters.answerValue ? { answerValue: filters.answerValue } : {}),
     ...(filters.from ? { fromDate: filters.from } : {}),
     ...(filters.to ? { throughDate: filters.to } : {}),
     ...(filters.deliveryFailed ? { deliveryFailed: filters.deliveryFailed } : {}),
     ...(filters.rescheduleRequest ? { rescheduleRequest: filters.rescheduleRequest } : {}),
     ...(filters.query?.trim() ? { query: filters.query.trim().slice(0, 160) } : {}),
+    ...(filters.eventTypeId && filters.choiceQuestion ? { choiceQuestion: filters.choiceQuestion, ...(filters.choiceValue ? { choiceValue: filters.choiceValue } : {}) } : {}),
     ...(filters.report && filters.periodFrom && filters.periodThrough ? { report: filters.report, periodFrom: filters.periodFrom, periodThrough: filters.periodThrough, ...(filters.bucket ? { bucket: filters.bucket } : {}) } : {}),
     limit: String(bookingPageSize),
     offset: String((Math.max(1, page) - 1) * bookingPageSize),

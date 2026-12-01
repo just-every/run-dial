@@ -52,7 +52,7 @@ One line installs the latest `rer`, clones Dial into `run-dial` and starts it. G
 curl -fsSL https://runeditrun.com/install.sh | sh -s -- dev just-every/run-dial
 ```
 
-Already have Node 22 or later? `npx -y @runeditrun/rer dev just-every/run-dial` does the same. To start it again later, run the same line from the same folder, or `cd run-dial && rer dev`. The default clone follows
+Already have Node 22 or later? `npx -y @runeditrun/rer@0.2.140 dev just-every/run-dial` does the same. To start it again later, run the same line from the same folder, or `cd run-dial && rer dev`. The default clone follows
 `main`. To start from the tagged **v0.5.0** release instead, clone it yourself and
 run `rer dev` in the checkout:
 
@@ -71,12 +71,26 @@ not need to select those versions or run `rer install` or `rer setup` first.
 Allow network access for the first launch. After health checks it prints
 `RER_READY`, `RER_SIGNED_IN EMAIL` and `RER_OPEN URL`. Open `RER_OPEN` on this
 computer to start signed in at the authenticated `/setup` workspace. The
-automatically created owner is local to this checkout. `RER_OPEN` carries this
-checkout's local dev key in its fragment, which the page trades for a cookie:
-treat the line as a credential and do not share it.
+automatically created owner is local to this checkout. The human sign-in
+message, `RER_OPEN` line and `--json` ready event can all contain the same
+private link. Its fragment carries the checkout's dev key, which the page
+trades for a cookie. Keep these outputs out of shared logs.
+
+From an existing Git checkout where `rer` is unavailable, run
+`npx --yes @runeditrun/rer@0.2.140 install`, then put this checkout's
+`rer` on PATH with `export PATH="$PWD/node_modules/.bin:$PATH"`. Run
+`rer dev` from the same checkout. If rer's runtime downloader fails but npm
+can reach its registry, put the pinned tools on PATH before retrying:
+
+```sh
+npm install --prefix "$HOME/.local/share/dial-runtime" --no-save node@22.20.0 pnpm@10.12.4
+export PATH="$HOME/.local/share/dial-runtime/node_modules/.bin:$PATH"
+npx --yes @runeditrun/rer@0.2.140 install
+export PATH="$PWD/node_modules/.bin:$PATH"
+```
 
 If your local workflow needs a chosen owner address, fetch the checkout without
-starting it and follow the steps below.
+starting it with `npx -y @runeditrun/rer@0.2.140 install just-every/run-dial`, then follow the checkout steps below.
 
 ### From an existing checkout
 
@@ -111,6 +125,8 @@ Setup builds and migrates the app, writes private settings, prepares the owner
 and exits. It keeps the saved owner, domain data and private settings on repeat
 runs, and refuses a conflicting owner or origin. The ordinary fresh-checkout
 `rer dev` path needs no separate setup command.
+In a container, see [setup cleanup](OPERATIONS.md#setup-cleanup-in-containers)
+if setup reports an error after claiming the owner.
 
 On a headless machine, setup can report an error at **Opening your application**
 after **First owner claimed**. If you reached that point, run `rer dev` in the
@@ -161,10 +177,11 @@ steps to an Auckland wholesale bakery.
 ## Local runtime and data
 
 Dev serves source edits through Vite HMR. Run `rer preview`
-to serve the fixed production Worker and assets. Both are managed foreground
+to serve the fixed production Worker and assets. Both use managed
 servers on loopback, share the same owner and durable data, and print readiness
-only after application health passes. Compatible repeat starts reuse the
-registered server. Use
+only after application health passes. The launcher can leave the server running
+in the background once ready. Use `--foreground` to keep it attached to your
+terminal. Compatible repeat starts reuse the registered server. Use
 `--idle-timeout SECONDS` to change its inactivity limit, and `--port PORT` to
 choose an available loopback port.
 
@@ -323,3 +340,8 @@ use `pnpm run SCRIPT -- FLAGS`; `pnpm deploy` is pnpm's built-in dependency
 command.
 
 Move an existing schedule with the [saved-data importing guide](docs/importing.md).
+
+For a new business, start with [Adapting Dial](docs/customizing.md). The
+[Saltmarsh Outdoor Co. example](examples/saltmarsh-outdoor/README.md) shows a
+branded warehouse appointment with a required gear category and 24 hours’
+notice.

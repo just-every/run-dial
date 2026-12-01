@@ -1,0 +1,13 @@
+{
+  "handle": "saltmarsh-outdoor",
+  "name": "Saltmarsh Outdoor Co.",
+  "title": "Warehouse fittings and order pickup in Rockland, Maine",
+  "biography": "Shop online, then meet our warehouse crew for a pack or PFD fitting and collect your order. We open the fitting bench Tuesday through Friday. Bring the gear you already use and have your order confirmation handy if you're picking something up.",
+  "timezone": "America/New_York",
+  "focusAreas": [
+    { "label": "Pack fitting" },
+    { "label": "PFD fitting" },
+    { "label": "Order pickup" }
+  ],
+  "socialProof": []
+}

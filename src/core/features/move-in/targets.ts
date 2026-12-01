@@ -24,6 +24,9 @@ function sourceRows(table:string,rows:Row[]){
   return source;
  });
  if(table==='bookings')return rows.map(row=>{const source={...row};delete source.invitee_name_folded;delete source.invitee_email_folded;if(source.invitee_language==='en')delete source.invitee_language;if(source.invitee_time_format==='12')delete source.invitee_time_format;return source;});
+ // Move-in never observes privacy at collection. Preserve the shape of reviewed
+ // and previously applied source rows while keeping explicit native values visible.
+ if(table==='booking_answers')return rows.map(row=>{if(row.private_at_collection!==null)return row;const source={...row};delete source.private_at_collection;return source;});
  // Saved source profiles have no avatar. Absent additive defaults are not an
  // authored change, while a later uploaded avatar remains visible to undo.
  if(table==='host_profiles')return rows.map(row=>{if(row.avatar_key!==null||row.avatar_content_type!==null)return row;const source={...row};delete source.avatar_key;delete source.avatar_content_type;return source;});
@@ -91,6 +94,7 @@ function exact(table:string,where:string,id:string,rows:Row[]):D1Sql{
   predicates.push("actual.blocks_time IS CASE WHEN json_type(wanted.value,'$.blocks_time') IS NULL THEN 1 ELSE json_extract(wanted.value,'$.blocks_time') END");
  }
  if(table==='event_questions'&&!columns.includes('private'))predicates.push('actual.private IS 0');
+ if(table==='booking_answers'&&!columns.includes('private_at_collection'))predicates.push('actual.private_at_collection IS NULL');
  if(table==='host_profiles')for(const key of ['avatar_key','avatar_content_type'])if(!columns.includes(key))predicates.push(`actual.${key} IS NULL`);
  return {sql:`(SELECT count(*) FROM ${table} WHERE ${where})=? AND NOT EXISTS(SELECT 1 FROM json_each(?) wanted WHERE NOT EXISTS(SELECT 1 FROM ${table} actual WHERE ${conjunction(predicates)}))`,params:[id,rows.length,JSON.stringify(rows)]};
 }

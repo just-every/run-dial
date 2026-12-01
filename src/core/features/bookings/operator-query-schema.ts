@@ -27,6 +27,8 @@ export const operatorListSchema = z.object({
   query: z.string().trim().min(1).max(160).optional(),
   questionKey: z.string().regex(bookingQuestionKey).optional(),
   answerValue: z.string().min(1).max(120).optional(),
+  choiceQuestion: z.string().regex(bookingQuestionKey).optional(),
+  choiceValue: z.string().min(1).max(120).optional(),
   // A drill-through from the scheduling report (REPORT-001): the tile, its bucket and the report's period in host dates.
   report: z.enum(reportTileKeys).optional(),
   bucket: z.string().max(200).optional(),
@@ -35,6 +37,10 @@ export const operatorListSchema = z.object({
 }).superRefine((input, context) => {
   if (input.questionKey && !input.eventTypeId) context.addIssue({ code: "custom", path: ["eventTypeId"], message: "Choose the event type for this booking question." });
   if (input.answerValue && !input.questionKey) context.addIssue({ code: "custom", path: ["questionKey"], message: "Choose the question for this booking answer." });
+  if ((input.choiceQuestion && !input.eventTypeId) || (input.choiceValue && !input.choiceQuestion)) context.addIssue({ code: "custom", path: ["choiceQuestion"], message: "Choose an event type and its booking question to filter by an answer." });
+  if ((input.questionKey || input.answerValue) && (input.choiceQuestion || input.choiceValue)) {
+    context.addIssue({ code: "custom", path: ["choiceQuestion"], message: "Choose one booking question filter." });
+  }
   if (input.report && !(input.periodFrom && input.periodThrough)) context.addIssue({ code: "custom", path: ["periodFrom"], message: "A report drill-through names its period." });
   if (!input.report && (input.bucket || input.periodFrom || input.periodThrough)) context.addIssue({ code: "custom", path: ["report"], message: "A period or bucket belongs to a report tile." });
   if (input.fromDate && input.throughDate && input.fromDate > input.throughDate) context.addIssue({ code: "custom", path: ["throughDate"], message: "The end of the date range must follow its start." });

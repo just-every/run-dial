@@ -11,7 +11,7 @@ export function genericFiles(calendar=false){
  if(calendar){
   const escaped=answers.replaceAll('\\','\\\\').replaceAll(';','\\;').replaceAll(',','\\,');
   files.push(file('bookings.ics',['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-Dial synthetic fixture-','BEGIN:VEVENT','UID:synthetic-dial-602','X-DIAL-EVENT-TYPE-ID:consultation','SUMMARY:Project with Ada','DTSTART:20270105T150000Z','DTEND:20270105T153000Z','CREATED:20261201T100000Z',`ATTENDEE;CN="Ada Example":mailto:${invitee}`,'X-DIAL-INVITEE-TIMEZONE:UTC','X-DIAL-LOCATION-TYPE:in_person','LOCATION:Main office','STATUS:CONFIRMED',`X-DIAL-ANSWERS:${escaped}`,'X-OLD-REMINDER:old-provider-only','END:VEVENT','END:VCALENDAR',''].join('\r\n')));
- }else files.push(file('bookings.csv',csv([['id','event_type_id','title','start','end','created_at','name','email','timezone','location_type','location_value','status','answers','sms_rule'],['synthetic-dial-602','consultation','Project with Ada','2027-01-05T15:00:00.000Z','2027-01-05T15:30:00.000Z','2026-12-01T10:00:00.000Z','Ada Example',invitee,'UTC','in_person','Main office','confirmed',answers,'old-provider-only']])));
+ }else files.push(file('bookings.csv',csv([['id','event_type_id','title','start','end','created_at','name','email','timezone','location_type','location_value','status','answers','sms_rule','choiceAnswer'],['synthetic-dial-602','consultation','Project with Ada','2027-01-05T15:00:00.000Z','2027-01-05T15:30:00.000Z','2026-12-01T10:00:00.000Z','Ada Example',invitee,'UTC','in_person','Main office','confirmed',answers,'old-provider-only','hiking_packs']])));
  return files;
 }
 export function calCapture(){
@@ -31,6 +31,6 @@ export const captureFiles=capture=>[file(`${capture.provider}-capture.json`,capt
 export const schedulerCases=()=>[
  {name:'Cal.com',files:captureFiles(calCapture()),losses:['theme.dark','availability[0].priority','color.darkThemeHex','payment.amount','attendees[0].phoneNumber','bookingFieldsResponses.privateExtra','sms.reminder']},
  {name:'SavvyCal',files:captureFiles(savvyCapture()),losses:['avatar.url','private_name','attendees[1].phone_number','payment.amount_total','url','availability','locations','hostTopology']},
- {name:'CSV',files:genericFiles(),losses:['legacy_brand','payment_rule','availability.priority','sms_rule','answers[0].legacy_rule.priority']},
+ {name:'CSV',files:genericFiles(),losses:['legacy_brand','payment_rule','availability.priority','sms_rule','choiceAnswer','answers[0].legacy_rule.priority']},
  {name:'calendar',files:genericFiles(true),losses:['legacy_brand','payment_rule','availability.priority','X-OLD-REMINDER','answers[0].legacy_rule.priority']},
 ];

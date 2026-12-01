@@ -29,6 +29,10 @@ providers, sample data, mock services or fallback application behaviour.
 
 ## Make it fit
 
+Use [Adapting Dial](docs/customizing.md) to find the booking-page brand,
+invitee questions, reporting filters, and per-event scheduling settings. The
+[Saltmarsh example](examples/saltmarsh-outdoor/README.md) applies them on a fresh local install.
+
 The owner may edit all source, including base code, family domain, modules,
 schema, application UI, framework, infrastructure, configuration and tests for
 new owner requirements. This is a

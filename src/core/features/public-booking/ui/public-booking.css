@@ -77,6 +77,11 @@
 .pb-picker-host-zone { margin: 0 0 8px; color: var(--soft); font-size: 13px; }
 .pb-theme .pb-slot-button { font-size: 13px; line-height: 1.25; }
 .pb-slot-button em { line-height: 1.2; }
+.pb-compact-event-copy { display: none; }
+@media (max-width: 1050px) {
+  .pb-picker-availability-copy { display: none; }
+  .pb-compact-event-copy { display: block; overflow-wrap: anywhere; }
+}
 @media (max-width: 839px) {
   .pb-event-page { padding-top: 10px; }
   .pb-mobile-session { margin-bottom: 8px; }
