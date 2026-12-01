@@ -7751,7 +7751,7 @@
       "executable": false
     },
     "src/core/features/public-booking/ui/public-forms.css": {
-      "sha256": "2310540d07a9f87e64985da3f21e4870bd0c8a50a2542f3cb4b0967f19fa037c",
+      "sha256": "33b46df5fff615b8c631ad8c70a06e484a8880058d4e5f15abf5f8c49251e40a",
       "executable": false
     },
     "src/core/features/public-booking/ui/public-question.tsx": {

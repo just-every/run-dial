@@ -96,3 +96,13 @@
   background: transparent;
   font: inherit;
 }
+
+@media (max-width: 839px) {
+  .pb-event-flow > .pb-booking-preferences {
+    margin-block: 0.75rem 0.5rem;
+  }
+
+  .pb-booking-preferences ~ .dial-timezone-control {
+    margin-block: 0.5rem 0.75rem;
+  }
+}
