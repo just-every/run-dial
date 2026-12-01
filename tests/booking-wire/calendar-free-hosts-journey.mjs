@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { recipient, textBody, wireMail } from "./mail-contracts.mjs";
 import { webhookReceiver } from "./webhook-receiver.mjs";
+import { pollInput, pollLinks } from "../polls/fixture.mjs";
 
 const everyDay = (startMinute, endMinute) => Array.from({ length: 7 }, (_, weekday) => ({ weekday, startMinute, endMinute }));
 
@@ -85,7 +86,7 @@ async function runCalendarFreeHosts({ call, data, future, state, deliver, checks
     reminderBody: "You are meeting {host name}.\n{manage link}",
   } }, 200, "PUT");
   const subscribe = (scope, scopeId) => data("/api/app/webhooks", {
-    endpoint: `https://receiver.synthetic.test/${scope}`, events: ["booking.created.v1"], scope, scopeId,
+    endpoint: `https://receiver.synthetic.test/${scope}`, events: ["booking.created.v1", "routing.submitted.v1", "poll.created.v1", "poll.voted.v1", "poll.closed.v1"], scope, scopeId,
   }, 201);
   const [workspaceWebhook, primaryWebhook] = await Promise.all([subscribe("workspace", null), subscribe("host", primaryProfile.id)]);
   const issueCredential = scope => data("/api/app/api-credentials", {
@@ -100,6 +101,21 @@ async function runCalendarFreeHosts({ call, data, future, state, deliver, checks
   assert.deepEqual(hours.yours.windows, host.windows);
   await call(`/api/app/event-types/${a.id}/hours`, { uses: hours.yours.id }, 404, "PUT");
   assert.ok(!(await data("/api/app/availability-schedules")).some(schedule => schedule.id === hours.yours.id));
+
+  const form = await data("/api/app/routing-forms", {
+    title: "Choose your host", questions: [{ key: "host", label: "Host", required: true }],
+    rules: [{ id: "west", questionKey: "host", equals: "west", eventTypeId: b.id }], defaultMessage: "Contact the workspace",
+  }, 201);
+  const routing = await data(`/api/public/routing/${form.id}`);
+  const routed = await data(`/api/public/routing/${form.id}/submit`, { nonce: routing.capability.nonce, answers: { host: "west" } }, 201);
+  assert.equal(routed.bookingPath, bPage);
+  const poll = await data("/api/app/polls", pollInput(b, bBefore.slots, [{ name: "Poll invitee", email: "poll-guest@example.test" }]), 201);
+  const pollDetails = await data(`/api/app/polls/${poll.id}`);
+  const [pollLink] = pollLinks((await state()).delivery_outbox, poll.id);
+  await data(`/api/public/polls/${poll.id}/votes`, {
+    token: pollLink.token, votes: pollDetails.candidates.map(candidate => ({ candidateId: candidate.id, choice: "yes" })),
+  });
+  await data(`/api/app/polls/${poll.id}/close`, {});
 
   const selection = page => data(`/api/public${page}/selection`, { startAt, inviteeTimezone: "UTC" }, 201);
   const payload = (selected, name) => ({ nonce: selected.nonce, startAt, inviteeTimezone: "UTC", name, email: `${name}@example.test`, answers: {} });
@@ -136,6 +152,14 @@ async function runCalendarFreeHosts({ call, data, future, state, deliver, checks
   const receivedFor = id => receiver.captures.filter(capture => JSON.parse(capture.body).data.bookingId === id).map(capture => capture.path).sort();
   assert.deepEqual(receivedFor(receipt.bookingReference), ["/workspace"]);
   assert.deepEqual(receivedFor(sameTime.bookingReference), ["/host", "/workspace"]);
+
+  const eventNotifications = receiver.captures.filter(capture => {
+    const fact = JSON.parse(capture.body);
+    return fact.data.submissionId === routed.submissionId || fact.data.pollId === poll.id;
+  });
+  assert.deepEqual(eventNotifications.map(capture => JSON.parse(capture.body).type).sort(),
+    ["poll.closed.v1", "poll.created.v1", "poll.voted.v1", "routing.submitted.v1"]);
+  assert.ok(eventNotifications.every(capture => capture.path === "/workspace"));
 
   const requestPath = `/api/public/events/${host.handle}/${b.slug}/request`;
   const request = { inviteeName: "Another guest", inviteeEmail: "request-guest@example.test", inviteeTimezone: "UTC",

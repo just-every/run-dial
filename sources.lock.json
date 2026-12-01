@@ -1703,7 +1703,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "43deb467787eb77fdf4845b3c9afa779cf798e65001312779e103ee1a9a1d8c1",
+      "sha256": "d30a8e5b543bebc6edad8b6ec43f9b3916530d674af922641fe418d9819ded39",
       "executable": false
     },
     "migrations/core/0001_configuration_spine.sql": {
@@ -2124,6 +2124,10 @@
     },
     "migrations/core/0106_calendar_free_host_authority.sql": {
       "sha256": "fba5dc20933f856f1d2aae1f1f230f16dc064374e35ce179c583520c6eb19563",
+      "executable": false
+    },
+    "migrations/core/0107_routed_webhook_host_authority.sql": {
+      "sha256": "784dfb0fb4989fb23b5170e291318636a7fb28ad2ce666a56e8e9a11a9de9d10",
       "executable": false
     },
     "modules/agent-door/admission.ts": {
@@ -4491,7 +4495,7 @@
       "executable": false
     },
     "scripts/archive/prior-schemas.mjs": {
-      "sha256": "c46989ce9178db657beacd2f07bc631dcd8d2072e2b3d767ef932d59cfcc3520",
+      "sha256": "602b505f024ecfd67f9e7b61c7a9d24ef26d21c6c93915ae323e857811d1a2fa",
       "executable": false
     },
     "scripts/archive/private-links.mjs": {
@@ -8194,12 +8198,12 @@
       "sha256": "68d38b96c33202616d07acf8c4eea41826118680cb168703a3d932182ad0c384",
       "executable": false
     },
-    "src/core/features/webhooks/booking-scope.ts": {
-      "sha256": "93a41efdee2b93aa2c809eb1b43af4c3692a32dc98f128502cb17b84fdaadde8",
+    "src/core/features/webhooks/delivery-scope.ts": {
+      "sha256": "345088a4f39b479884b10651ebff0ea0a4947c9445a3ef5bf48561b442d3b0eb",
       "executable": false
     },
     "src/core/features/webhooks/delivery.ts": {
-      "sha256": "8e4069013d64c96247a0e0d7e57f3ee9c7a6ff7c65cb5093999b25ce173202b8",
+      "sha256": "291687e5bb6a9bf6333e6f63a6aa69e9a83ab5567c3434b8912ea8be7f588903",
       "executable": false
     },
     "src/core/features/webhooks/endpoint.ts": {
@@ -8211,7 +8215,7 @@
       "executable": false
     },
     "src/core/features/webhooks/subscriptions.ts": {
-      "sha256": "a286e9a1449c6bcb7a6ba928a1c72bc699377c883408c13f37960eb056973926",
+      "sha256": "62dde792177e2623fbaa199e056bddb471a2a3b6d1fbb6e871620aebd7ad6ee4",
       "executable": false
     },
     "src/core/features/webhooks/ui/settings-card.tsx": {
@@ -9455,7 +9459,7 @@
       "executable": false
     },
     "tests/booking-wire/calendar-free-hosts-journey.mjs": {
-      "sha256": "a7b4512c67dbdbed66eb100249767e9f3769454f1e410b4c6e867606930edb0f",
+      "sha256": "45fa4800d00864d75749acf8540b45db54c94b653e607f42f42f8416018f475f",
       "executable": false
     },
     "tests/booking-wire/confirmation-locale-journey.mjs": {
