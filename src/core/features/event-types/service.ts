@@ -78,8 +78,8 @@ export class EventTypesService {
     return copyId ? this.repository.get(copyId) : undefined;
   }
 
-  updateEventType(id: string, input: EventTypeInput) {
-    return this.repository.update(id, input);
+  updateEventType(id: string, input: EventTypeInput, scoped = false) {
+    return this.repository.update(id, input, scoped);
   }
 
   updateEventDetails(id: string, input: EventDetailsInput) {

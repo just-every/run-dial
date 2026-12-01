@@ -1,3 +1,4 @@
+import { changedManagedEventFields, managedWriteConflict } from "../teams";
 import { apiHosts } from "../api-credentials";
 import { Hono } from "hono";
 import { eventTypeCreationSchema, eventTypeInputSchema } from "../event-types";
@@ -32,10 +33,24 @@ export const resourceRoutes=new Hono<ApiEnvironment>()
  })
  .put("/api/v1/event-types/:id",validate("json",eventTypeInputSchema),async c=>{
   const id=c.req.param("id"),body=c.req.valid("json"),services=c.get("services");
-  if(!await services.eventTypes.getEventType(id)||!await eventAllowed(c,c.get("apiCredential"),id))return refusal(c,404,"not_found","This event type does not exist.");
+  const credential=c.get("apiCredential"),event=await services.eventTypes.getEventType(id);
+  if(!event||!await eventAllowed(c,credential,id))return refusal(c,404,"not_found","This event type does not exist.");
+  const scoped=Boolean(credential.hostId||credential.teamId);
+  if(scoped&&(await services.managedTemplates.targets(id,changedManagedEventFields(event,body))).length) {
+    return refusal(c,403,"scope_forbidden","Use a workspace credential to update shared template settings.");
+  }
   const correspondence=await services.correspondence.read(id);
   if(correspondence&&!services.correspondence.validateQuestions(correspondence,body.questions).success)return refusal(c,409,"template_question_in_use","Update the correspondence templates before removing referenced questions.");
-  return idempotent(c,body,async()=>{const event=await services.eventTypes.updateEventType(id,body);return event?{status:200,body:{id:event.id,status:event.status,...toPublicEventType(event)}}:{status:404,body:fail("not_found")};});
+  return idempotent(c,body,async()=>{
+    try {
+      const event=await services.eventTypes.updateEventType(id,body,scoped);
+      return event?{status:200,body:{id:event.id,status:event.status,...toPublicEventType(event)}}:{status:404,body:fail("not_found")};
+    } catch (error) {
+      const conflict=managedWriteConflict(error);
+      if(!conflict)throw error;
+      return {status:409,body:{error:{code:conflict.code,message:conflict.message,request_id:createId()}}};
+    }
+  });
  })
  .post("/api/v1/event-types/:id/publish",async c=>{
   const id=c.req.param("id");if(!await eventAllowed(c,c.get("apiCredential"),id))return refusal(c,404,"not_found","This event type does not exist.");

@@ -5,7 +5,7 @@ import type { AppServices } from "../core/app/services";
 import { eventDetailsInputSchema,eventTypeCreationSchema,eventTypeInputSchema } from "../core/features/event-types/event-input";
 import { eventConfigurationTools } from "./event-configuration-tools";
 import { eventHoursTools } from "./event-hours-tools";
-import { eventIdInput,eventRecord,eventWrite,validateEventQuestions } from "./event-tool-support";
+import { eventIdInput,eventRecord,eventWrite,templateTargets,validateEventQuestions } from "./event-tool-support";
 import { arrayOutput,nativeTool,objectOutput,required,standard } from "./native-tool";
 
 export function eventTools(services: AppServices): ToolDefinition[] {
@@ -41,6 +41,7 @@ export function eventTools(services: AppServices): ToolDefinition[] {
     eventWrite(services, {
       name: "dial.event.update_details", title: "Update event details", description: "Replace native event details while preserving hours and alternative-request settings. Referenced template questions remain protected.",
       input: z.object({ id: eventIdInput.shape.id, details: eventDetailsInputSchema.strict() }).strict(), clauses: editClauses,
+      affected: args => templateTargets(services, args.id, args.details),
       items: args => ["Replace event details", `Details: ${JSON.stringify(args.details)}`],
       run: async args => {
         await validateEventQuestions(services, args.id, args.details.questions);
@@ -50,6 +51,7 @@ export function eventTools(services: AppServices): ToolDefinition[] {
     eventWrite(services, {
       name: "dial.event.update", title: "Replace event configuration", description: "Replace the full native event configuration, including weekly hours and alternative requests. Changed hours detach the event from a shared schedule.",
       input: z.object({ id: eventIdInput.shape.id, event: eventTypeInputSchema.strict() }).strict(), clauses: [...editClauses, "AVAIL-001", "AVAIL-011"],
+      affected: args => templateTargets(services, args.id, args.event),
       items: args => ["Replace complete event configuration", `Settings: ${JSON.stringify(args.event)}`],
       run: async args => {
         await validateEventQuestions(services, args.id, args.event.questions);

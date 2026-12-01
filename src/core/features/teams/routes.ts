@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { managedTemplateFields } from "./managed-template-fields";
+import { managedTemplateFields } from "../../shared/managed-template-fields";
 import { z } from "zod";
 import type { AppEnvironment } from "../../app/context";
 import { apiError } from "../../shared/http";

@@ -42,11 +42,10 @@ export function eventConfigurationTools(services: AppServices): ToolDefinition[]
       input: eventIdInput.extend({ correspondence: correspondenceInput }).strict(), clauses: ["NOTIFY-009", "NOTIFY-008", "REQUEST-004", "CAL-003"],
       items: args => [`Correspondence: ${JSON.stringify(args.correspondence)}`],
       run: async args => {
-        required(await services.correspondence.read(args.id));
-        const parsed = await services.correspondence.parse(args.id, args.correspondence);
+        const { result: parsed, revision } = required(await services.correspondence.parse(args.id, args.correspondence));
         if (!parsed.success) throw new ToolRefusal("invalid_template", parsed.error.issues.map(issue => issue.message).join(" "), { fields: parsed.error.issues.map(issue => issue.path.join(".")) });
         if (parsed.data.requestRouting && (await services.correspondence.unknownOperators(parsed.data.requestRouting.operatorIds)).length) throw new ToolRefusal("request_recipient_unknown", "Request email can go only to people who currently have access.");
-        if (!await services.correspondence.save(args.id, parsed.data, nowIso())) throw new ToolRefusal("not_found");
+        if (!await services.correspondence.save(args.id, parsed.data, nowIso(), revision)) throw new ToolRefusal("event_configuration_changed", "Reload the event and try again.");
         return { result: parsed.data };
       },
     }),

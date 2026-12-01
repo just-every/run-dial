@@ -4,7 +4,7 @@ import { credentialRoutes } from "../features/api-credentials/routes";
 import { credentialOAuthRoutes } from "../features/api-credentials/oauth";
 import { publicApiRoutes } from "../features/public-api/routes";
 import { webhookRoutes } from "../features/webhooks/routes";
-import { teamRoutes } from "../features/teams";
+import { managedWriteConflict, teamRoutes } from "../features/teams";
 import { routingRoutes } from "../features/routing";
 import { externalRoutingRoutes } from "../features/external-routing";
 import { analyticsRoutes } from "../features/analytics";
@@ -157,8 +157,8 @@ export function createApp(documents?: { fetch(request: Request): Promise<Respons
 
 /** Keep native error envelopes identical for HTTP and private document reads. */
 export const appError: ErrorHandler<AppEnvironment> = (error, context) => {
-    if (String(error).includes("managed_template_field_locked")) return apiError(context, 409, "managed_template_field_locked", "This field is locked by the managed event template.");
-  if (String(error).includes("managed_template_has_copies")) return apiError(context, 409, "managed_template_has_copies", "Remove the managed copies before deleting this template.");
+    const conflict = managedWriteConflict(error);
+  if (conflict) return apiError(context, 409, conflict.code, conflict.message, conflict.field ? [conflict.field] : undefined);
   if (error instanceof ArchiveMaintenance) return maintenanceResponse();
     if (error instanceof ErasureError) {
       if (error.code.startsWith("unclassified_table:") || error.code.startsWith("missing_table:")) return apiError(context, error.status as 409 | 503, "erasure_census_incomplete", "Some stored data has no erasure rule. Ask the person who maintains Dial to update this workspace.");

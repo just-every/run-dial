@@ -24,7 +24,7 @@ function useCloseSettings() {
 export function EventAdvancedRoute() {
   const page = useEventPage();
   const close = useCloseSettings();
-  return <Sheet title="Advanced settings" closeLabel="Close settings" returnFocusId="event-advanced-row" onClose={close}><AdvancedSettings event={page.event} details={page.details} onSaved={page.onSaved} hostName={page.hostName} hostTimezone={page.hostTimezone} /></Sheet>;
+  return <Sheet title="Advanced settings" closeLabel="Close settings" returnFocusId="event-advanced-row" onClose={close}><AdvancedSettings event={page.event} details={page.details} lockedFields={page.lockedFields} onSaved={page.onSaved} hostName={page.hostName} hostTimezone={page.hostTimezone} /></Sheet>;
 }
 export function EventHoursRoute({ children }: { children: ReactNode }) {
   const page = useEventPage();

@@ -3,7 +3,7 @@
   "previousVersion": "0.5.2",
   "rer": "0.2.140",
   "date": "2026-12-01",
-  "publicReleaseNotes": "Dial 0.5.3 stops sending a probe to the managed-mail relay every minute. It pins rer 0.2.140.\n\nDial used to send an empty `{}` message to the managed-mail relay once a minute to check the relay's health, and the relay refused each one. That probe is removed. With `MAIL_PROVIDER=rer`, the mail check now reads Dial's own settings (the key, the relay URL and the sender) and the last refusal a real send recorded, and calls nothing. Mail health comes from real sends: an accepted send, a 401, a 402 or 403, or a 5xx is recorded, and only a real accepted send clears a recorded refusal. The Resend and SendGrid checks are unchanged.\n\nThere are no migrations. Update in place: a redeploy keeps the Worker's held key and sender.",
+  "publicReleaseNotes": "Dial 0.5.3 stops sending a probe to the managed-mail relay every minute. It pins rer 0.2.140.\n\nDial used to send an empty `{}` message to the managed-mail relay once a minute to check the relay's health, and the relay refused each one. That probe is removed. With `MAIL_PROVIDER=rer`, the mail check now reads Dial's own settings (the key, the relay URL and the sender) and the last refusal a real send recorded, and calls nothing. Mail health comes from real sends: an accepted send, a 401, a 402 or 403, or a 5xx is recorded, and only a real accepted send clears a recorded refusal. The Resend and SendGrid checks are unchanged.\n\nOwners can distribute an event type as managed drafts from its editor. Copies can lock the name, duration, questions, location options and email workflows. Saved changes to locked settings reach future offers while current bookings keep their original details. Migration 0105 adds managed template assignments.",
   "screenshots": [
     {
       "path": ".github/assets/screenshots/bookings-1600.webp",
@@ -13,9 +13,13 @@
       "height": 1000
     }
   ],
-  "contractChanges": {},
+  "contractChanges": {
+    "TEAM-006": "Partial. Owners can distribute drafts to selected active owner-hosts and lock name, duration, questions, location options and email workflows."
+  },
   "extensionPointChanges": [],
-  "migrations": [],
+  "migrations": [
+    "migrations/core/0105_managed_event_templates.sql"
+  ],
   "breaking": false,
-  "agentUpdateInstructions": "Update Dial 0.5.2 in place with the pinned rer 0.2.140; there are no migrations. Redeploy as usual: the held MAIL_API_KEY and MAIL_FROM are kept, and no env-file or --set-secret change is needed. After the update Dial no longer sends a {} probe to the managed-mail relay each minute; mail health comes from real sends."
+  "agentUpdateInstructions": "Apply additive migration 0105 during an in-place update. Existing events and bookings keep their configuration. The held MAIL_API_KEY and MAIL_FROM are kept. With managed mail, health comes from real sends."
 }

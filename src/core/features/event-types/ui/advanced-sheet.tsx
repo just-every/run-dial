@@ -7,6 +7,7 @@ import type { EventPrice } from "../../../shared/event-price";
 import type { PaymentTerms } from "../../../shared/payment-terms";
 import type { EventBookingPolicy } from "../../../shared/booking-policy";
 import type { CorrespondenceConfig } from "../../../shared/correspondence";
+import type { ManagedTemplateField } from "../../../shared/managed-template-fields";
 import type { EventTypeRecord } from "../repository";
 import type { EventDetailsSave } from "./event-page-context";
 import { PriceAndPayment } from "./advanced-groups/price-and-payment";
@@ -21,7 +22,7 @@ import { readSetting, SettingReadState } from "../../../app/ui/autosave-setting"
 import "./advanced-sheet.css";
 
 type Data = { price: EventPrice; terms: PaymentTerms; guests: { guestLimit: number }; approval: { required: boolean; windowHours: number }; policy: EventBookingPolicy; correspondence: CorrespondenceConfig; operators: { operators: { id: string; email: string; status: string }[] }; fields: { id: string }[] };
-type Props = { event: EventTypeRecord; details: EventDetailsSave; onSaved(): void; hostName: string; hostTimezone: string };
+type Props = { event: EventTypeRecord; details: EventDetailsSave; lockedFields: ManagedTemplateField[]; onSaved(): void; hostName: string; hostTimezone: string };
 
 /** The event's existing reads run together. Folding a group keeps its form mounted. */
 export function AdvancedSettings(props: Props) {
@@ -48,7 +49,7 @@ export function AdvancedSettings(props: Props) {
   }, [prefix, props.event.id, initialPrice, initialTerms, initialGuests, initialApproval, initialPolicy, initialCorrespondence, initialOperators, attempt]);
   return data ? <AdvancedGroups {...props} data={data} /> : <SettingReadState error={error} retry={() => setAttempt(value => value + 1)} />;
 }
-function AdvancedGroups({ event, details, onSaved, hostName, hostTimezone, data }: Props & { data: Data }) {
+function AdvancedGroups({ event, details, lockedFields, onSaved, hostName, hostTimezone, data }: Props & { data: Data }) {
   const [open, setOpen] = useState<string>();
   const [visited, setVisited] = useState<Set<string>>(new Set());
   const [current, setCurrent] = useState(data);
@@ -109,7 +110,9 @@ function AdvancedGroups({ event, details, onSaved, hostName, hostTimezone, data 
   const changes = policy.rescheduleCutoffMinutes === null && policy.cancellationCutoffMinutes === null ? "Uses your usual reschedule and cancellation rules" : policy.rescheduleCutoffMinutes === 0 && policy.cancellationCutoffMinutes === 0 ? "Invitees can reschedule or cancel up to the start" : `Reschedule: ${cutoff(policy.rescheduleCutoffMinutes)} · cancel: ${cutoff(policy.cancellationCutoffMinutes)}`;
   const groups: { name: string; icon: IconName; summary: string; content: ReactNode }[] = [
     { name: "Price and payment", icon: "notice", summary: `${priceSummary(current.price)} · ${current.terms.deposit.kind === "none" ? "no deposit" : "deposit set"}${current.terms.lateCancelFeeCents || current.terms.noShowFeeCents ? " · fees set" : " or fees"}`, content: <PriceAndPayment event={eventValues} price={data.price} terms={data.terms} onSaved={updated} /> },
-    { name: "Questions", icon: "message", summary: details.savedValues.questions.length ? `${details.savedValues.questions.length} question${details.savedValues.questions.length === 1 ? "" : "s"}: ${details.savedValues.questions.map(question => question.label).join(", ")}` : "Name and email only", content: <Questions details={details} /> },
+    { name: "Questions", icon: "message", summary: details.savedValues.questions.length ? `${details.savedValues.questions.length} question${details.savedValues.questions.length === 1 ? "" : "s"}: ${details.savedValues.questions.map(question => question.label).join(", ")}` : "Name and email only", content: lockedFields.includes("questions")
+      ? <fieldset disabled className="grid gap-3 border-0 p-0"><p className="text-sm text-soft">Locked by the managed template.</p><Questions details={details} /></fieldset>
+      : <Questions details={details} /> },
     { name: "Guests and approval", icon: "people", summary: `${current.guests.guestLimit ? `Up to ${current.guests.guestLimit} guests` : "No guests"} · ${current.approval.required ? `approval within ${current.approval.windowHours} hours` : "bookings confirm without approval"}`, content: <GuestsAndApproval eventId={event.id} guests={data.guests} approval={data.approval} onSaved={updated} /> },
     { name: "Changes and cancellations", icon: "restore", summary: changes, content: <ChangesAndCancellations {...changed} policy={data.policy} /> },
     { name: "Emails and calendar invite", icon: "mail", summary: `${Object.values(current.correspondence.templates).some(value => value !== null) ? "Your wording" : "Dial’s wording"} · confirmation email ${current.correspondence.inviteeConfirmationEnabled ? "on" : "off"}`, content: <EmailsAndCalendarInvite event={eventValues} correspondence={data.correspondence} operators={data.operators.operators} hostName={hostName} onSaved={updated} /> },

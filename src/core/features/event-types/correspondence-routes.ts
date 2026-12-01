@@ -14,10 +14,11 @@ export const correspondenceRoutes = new Hono<AppEnvironment>()
   })
   .put("/api/app/event-types/:id/correspondence", validate("param", id), validate("json", body), async context => {
     const repository = context.get("services").correspondence, eventId = context.req.valid("param").id;
-    if (!await repository.read(eventId)) return apiError(context, 404, "event_not_found", "The event type does not exist.");
-    const parsed = await repository.parse(eventId, context.req.valid("json"));
+    const candidate = await repository.parse(eventId, context.req.valid("json"));
+    if (!candidate) return apiError(context, 404, "event_not_found", "The event type does not exist.");
+    const { result: parsed, revision } = candidate;
     if (!parsed.success) return apiError(context, 400, "invalid_template", parsed.error.issues.map(issue => issue.message).join(" "), parsed.error.issues.map(issue => issue.path.join(".")));
     if (parsed.data.requestRouting && (await repository.unknownOperators(parsed.data.requestRouting.operatorIds)).length) return apiError(context, 400, "request_recipient_unknown", "Request email can go only to people who currently have access.", ["requestRouting.operatorIds"]);
-    if (!await repository.save(eventId, parsed.data, nowIso())) return apiError(context, 404, "event_not_found", "The event type does not exist.");
+    if (!await repository.save(eventId, parsed.data, nowIso(), revision)) return apiError(context, 409, "event_configuration_changed", "The event changed while saving. Reload and try again.");
     return context.json(parsed.data);
   });

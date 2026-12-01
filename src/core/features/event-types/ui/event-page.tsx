@@ -14,13 +14,16 @@ import { EventActions, type EventReadiness } from "./event-actions";
 import { EventPageContext, type EventPaymentEditor } from "./event-page-context";
 import { hoursSummary } from "./hours-summary";
 import { eventDurationOptions } from "../../../shared/event-duration";
+import { ManagedTemplatePanel } from "./managed-template-panel";
+import { managedTemplateLabels, type ManagedEvent } from "../../../shared/managed-template-fields";
 import { publicLocations } from "../locations";
 
+type OperatorEvent = EventTypeRecord & { managedTemplate?: ManagedEvent };
 type EventPageProps = { eventId: string; workspace?: "/app" | "/setup"; paymentEditor: EventPaymentEditor; children?: ReactNode };
 export function EventPage(props: EventPageProps) { return <EventPageLoader key={props.eventId} {...props} />; }
 function EventPageLoader({ eventId, workspace = "/app", paymentEditor, children }: EventPageProps) {
-  const initial = useWorkspaceRead<EventTypeRecord>(`/api/app/event-types/${eventId}`);
-  const [event, setEvent] = useState<EventTypeRecord | undefined>(initial);
+  const initial = useWorkspaceRead<OperatorEvent>(`/api/app/event-types/${eventId}`);
+  const [event, setEvent] = useState<OperatorEvent | undefined>(initial);
   const [error, setError] = useState(""), [missing, setMissing] = useState(false);
   const load = useCallback(async () => {
     setError("");
@@ -36,12 +39,12 @@ function EventPageLoader({ eventId, workspace = "/app", paymentEditor, children 
   if (!event) return <WorkspaceLoadState label="Loading event…" error={error} onRetry={load} />;
   return <EventPageForm key={eventId} initial={event} workspace={workspace} paymentEditor={paymentEditor}>{children}</EventPageForm>;
 }
-function detailsOf(event: EventTypeRecord): EventDetailsInput {
-  const details: Partial<EventTypeRecord> = { ...event };
-  for (const key of ["availability", "alternativeRequestsEnabled", "status", "id", "createdAt", "updatedAt", "requestOnly", "bookingPolicy"] as const) delete details[key];
+function detailsOf(event: OperatorEvent): EventDetailsInput {
+  const details: Partial<OperatorEvent> = { ...event };
+  for (const key of ["availability", "alternativeRequestsEnabled", "status", "id", "createdAt", "updatedAt", "requestOnly", "bookingPolicy", "managedTemplate"] as const) delete details[key];
   return details as EventDetailsInput;
 }
-function EventPageForm({ initial, workspace, paymentEditor, children }: { initial: EventTypeRecord; workspace: "/app" | "/setup"; paymentEditor: EventPaymentEditor; children?: ReactNode }) {
+function EventPageForm({ initial, workspace, paymentEditor, children }: { initial: OperatorEvent; workspace: "/app" | "/setup"; paymentEditor: EventPaymentEditor; children?: ReactNode }) {
   const [record, setRecord] = useState(initial);
   const initialReadiness = useWorkspaceRead<EventReadiness>(`/api/app/event-types/${initial.id}/readiness`);
   const [readiness, setReadiness] = useState(initialReadiness), [checking, setChecking] = useState(!initialReadiness);
@@ -92,9 +95,9 @@ function EventPageForm({ initial, workspace, paymentEditor, children }: { initia
     return () => { active = false; window.removeEventListener("dial-host-setup-changed", loadHours); };
   }, [initial.id]);
   // Lifecycle actions flush details first; a changed lifecycle then gets the right address-confirm policy.
-  return <EventDetailsScope key={`${initial.id}:${record.status}`} initial={record} workspace={workspace} paymentEditor={paymentEditor} hostName={hostName} hostTimezone={hostTimezone} onSaved={onSaved} onHoursClosed={onHoursClosed} readiness={readiness} checking={checking} setRecord={setRecord} hours={hours} hasPrivateFields={hasPrivateFields}>{children}</EventDetailsScope>;
+  return <EventDetailsScope key={`${initial.id}:${record.status}`} initial={record} workspace={workspace} paymentEditor={paymentEditor} hostName={hostName} hostTimezone={hostTimezone} onSaved={onSaved} onHoursClosed={onHoursClosed} readiness={readiness} checking={checking} setRecord={event => setRecord(current => ({ ...event, managedTemplate: current.managedTemplate }))} hours={hours} hasPrivateFields={hasPrivateFields}>{children}</EventDetailsScope>;
 }
-type DetailsScopeProps = { initial: EventTypeRecord; workspace: "/app" | "/setup"; paymentEditor: EventPaymentEditor; hostName: string; hostTimezone: string; onSaved(): void; onHoursClosed(): void; readiness?: EventReadiness; checking: boolean; setRecord(event: EventTypeRecord): void; hours?: HoursRead | null; hasPrivateFields: boolean; children?: ReactNode };
+type DetailsScopeProps = { initial: OperatorEvent; workspace: "/app" | "/setup"; paymentEditor: EventPaymentEditor; hostName: string; hostTimezone: string; onSaved(): void; onHoursClosed(): void; readiness?: EventReadiness; checking: boolean; setRecord(event: EventTypeRecord): void; hours?: HoursRead | null; hasPrivateFields: boolean; children?: ReactNode };
 function EventDetailsScope({ initial, workspace, paymentEditor, hostName, hostTimezone, onSaved, onHoursClosed, readiness, checking, setRecord, hours, hasPrivateFields, children }: DetailsScopeProps) {
   const details = useDetailsDraft(`event:${initial.id}:details:${initial.status}`, detailsOf(initial), async (next, init) => {
     const response = await api.api.app["event-types"][":id"].details.$patch({ param: { id: initial.id }, json: next }, { init });
@@ -102,14 +105,21 @@ function EventDetailsScope({ initial, workspace, paymentEditor, hostName, hostTi
     onSaved();
   }, initial.status === "published" ? ["slug"] : []);
   const event = { ...initial, ...details.values };
-  return <EventPageContext.Provider value={{ event, details, workspace, hostName, hostTimezone, onSaved, onHoursClosed, paymentEditor }}>
+  const lockedFields = event.managedTemplate?.lockedFields ?? [];
+  return <EventPageContext.Provider value={{ event, details, lockedFields, workspace, hostName, hostTimezone, onSaved, onHoursClosed, paymentEditor }}>
     <div className="grid gap-5" data-event-page>
       <PlainLink to={`${workspace}/event-types`} className="inline-flex min-h-11 sm:min-h-6 w-fit items-center text-sm font-semibold underline-offset-4 hover:underline">‹ Event types</PlainLink>
       <EventActions event={event} workspace={workspace} readiness={readiness} checking={checking} onChange={setRecord} onSaved={onSaved} />
+      {event.managedTemplate ? <p className="text-sm text-soft">
+        {event.managedTemplate.hostName ? <>Assigned to {event.managedTemplate.hostName}. </> : null}
+        Locked by <PlainLink to="/app/event-types/$id" params={{ id: event.managedTemplate.sourceId }} className="underline">the managed template</PlainLink>
+        {" · "}{lockedFields.map(field => managedTemplateLabels[field]).join(", ")}
+      </p> : null}
       <div className="grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(280px,350px)]">
-        <Card className="min-w-0 p-5 sm:p-6"><EventFields mode="essentials" event={event} update={details.type} choose={details.choose} state={details.state} validation={details.validation} onLeave={details.leave} onFlush={details.leave} onRetry={details.retry} /></Card>
+        <Card className="min-w-0 p-5 sm:p-6"><EventFields mode="essentials" lockedFields={lockedFields} event={event} update={details.type} choose={details.choose} state={details.state} validation={details.validation} onLeave={details.leave} onFlush={details.leave} onRetry={details.retry} /></Card>
         <Card className="min-w-0 p-5 sm:p-6"><h2 className="text-[13px] font-bold uppercase tracking-[.1em] text-muted">As invitees see it</h2><div className="my-4 grid gap-3 rounded-2xl bg-gold-wash p-4"><h3 className="break-words text-[22px] font-bold leading-tight">{event.title}</h3><p className="whitespace-pre-wrap break-words text-sm leading-6 text-soft">{event.description}</p><div className="flex flex-wrap gap-2 text-[13px] font-semibold"><span className="rounded-full bg-card px-3 py-1.5">{eventDurationOptions(event).map(minutes => `${minutes} min`).join(" / ")}</span><span className="rounded-full bg-card px-3 py-1.5">{publicLocations(event).map(location => location.label).join(" / ")}</span></div></div><EventSharing eventId={event.id} workspace={workspace} /></Card>
         <Card className="min-w-0 p-2 xl:col-start-1"><SettingsRow id="event-hours-row" to={`${workspace}/event-types/${event.id}/hours`} icon="clock" title="Hours" summary={hoursSummary(event, hours)} /><SettingsRow id="event-advanced-row" to={`${workspace}/event-types/${event.id}/advanced`} icon="gear" title="Advanced settings" summary={`Price, questions, guests, emails and ${hasPrivateFields ? 5 : 4} more`} /></Card>
+        {workspace === "/app" && !event.managedTemplate ? <ManagedTemplatePanel eventId={event.id} /> : null}
       </div>
     </div>
     {children}

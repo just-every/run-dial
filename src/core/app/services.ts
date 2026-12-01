@@ -1,7 +1,6 @@
 import { EventConfirmationLanguages } from "../features/locales";
 import { MailBrandReader } from "../features/delivery/mail-brand";
-import { ManagedTemplatesRepository } from "../features/teams/managed-templates";
-import { TeamsRepository } from "../features/teams";
+import { ManagedTemplatesRepository, TeamsRepository } from "../features/teams";
 import { RoutingRepository } from "../features/routing";
 import { WebhookSubscriptions } from "../features/webhooks/subscriptions";
 import { WebhookDelivery } from "../features/webhooks/delivery";

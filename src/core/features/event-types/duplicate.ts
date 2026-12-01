@@ -1,4 +1,5 @@
 import { duplicateWorkflowStatements } from "../workflows";
+import type { ManagedTemplateField } from "../../shared/managed-template-fields";
 import { createId, nowIso } from "../../shared/ids";
 
 type Source = { slug: string; title: string; updated_at: string };
@@ -26,10 +27,10 @@ export async function prepareEventCopy(binding: D1Database, id: string) {
       JOIN availability_date_overrides o ON o.id = w.override_id WHERE o.event_type_id = ?
     UNION ALL SELECT 'custom', id, NULL FROM ext_custom_field_values WHERE event_type_id = ? AND entity = 'eventType'
   `).bind(id, id, id, id, id).all<Child>();
-  return async (managed = false) => {
+  return async (lockedFields?: ManagedTemplateField[]) => {
     const duplicateId = createId(), timestamp = nowIso();
     const slug = `${source.slug.slice(0, 48).replace(/-+$/, "")}-copy-${duplicateId.toLowerCase()}`;
-    const title = managed ? source.title : `${source.title.slice(0, 153).replace(/[\uD800-\uDBFF]$/, "")} (copy)`;
+    const title = lockedFields ? source.title : `${source.title.slice(0, 153).replace(/[\uD800-\uDBFF]$/, "")} (copy)`;
     const overrideIds = new Map(children.results.filter(child => child.kind === "override").map(child => [child.id, createId()]));
     const statements = [binding.prepare(`
       INSERT INTO event_types (id, status, slug, title, description, duration_minutes, duration_options_json,
@@ -83,7 +84,17 @@ export async function prepareEventCopy(binding: D1Database, id: string) {
         WHERE id = ? AND override_id = ? ${guard}
       `).bind(createId(), overrideId, timestamp, timestamp, child.id, child.parent_id, duplicateId));
     }
-    statements.push(...await duplicateWorkflowStatements(binding, id, duplicateId, timestamp));
+    if (lockedFields) statements.push(
+      binding.prepare(`INSERT INTO event_type_prices (event_type_id,duration_minutes,amount_cents,currency,created_at,updated_at)
+        SELECT ?,duration_minutes,amount_cents,currency,?,? FROM event_type_prices WHERE event_type_id=? ${guard}`)
+        .bind(duplicateId, timestamp, timestamp, id, duplicateId),
+      binding.prepare(`INSERT INTO event_type_payment_terms (event_type_id,deposit_kind,deposit_value,balance_due_hours,free_window_hours,
+        late_cancel_fee_cents,no_show_fee_cents,created_at,updated_at)
+        SELECT ?,deposit_kind,deposit_value,balance_due_hours,free_window_hours,late_cancel_fee_cents,no_show_fee_cents,?,?
+        FROM event_type_payment_terms WHERE event_type_id=? ${guard}`)
+        .bind(duplicateId, timestamp, timestamp, id, duplicateId),
+    );
+    statements.push(...await duplicateWorkflowStatements(binding, id, duplicateId, timestamp, lockedFields?.includes("workflows")));
     return { duplicateId, statements };
   };
 }
