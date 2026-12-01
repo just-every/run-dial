@@ -92,7 +92,7 @@ export function readAcuityAppointments(rows: CsvRow[]): ExternalSource {
     try {
       created = acuityInstant(row['date scheduled'] ?? '', zone);
     } catch {
-      loss('scheduled_events', uri, 'Date Scheduled', `Appointment ${appointmentId} has no unambiguous scheduling timestamp. Dial uses the review time if the booking is imported.`);
+      loss('scheduled_events', uri, 'Date Scheduled', `Appointment ${appointmentId} has no unambiguous creation time. Future bookings need the source timestamp to import.`);
     }
     const name = [row['first name'], row['last name']].filter(Boolean).join(' ');
     if (!name) issue ??= 'Missing Acuity client name.';

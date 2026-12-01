@@ -16,7 +16,8 @@ appointment types, the upcoming bookings it can import, the intake answers it
 can carry over, and fields that need attention.
 The answer text stays in the private preview and imported booking. A local appointment time needs a supported
 IANA zone in the CSV. A local time that falls in a daylight-saving gap or appears
-twice needs an explicit UTC offset. Dial flags rows it cannot place.
+twice needs an explicit UTC offset. Dial flags rows whose appointment times or
+**Date Scheduled** it cannot resolve.
 
 Appointments use this workspace's existing host. Review calendar assignment,
 availability, locations, intake form setup, prices, and payment or package

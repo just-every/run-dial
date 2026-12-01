@@ -987,7 +987,7 @@
       "executable": false
     },
     "docs/importing.md": {
-      "sha256": "efa4532709bb9dc4723eb79f41a7f377455da52a1c5a5845efe5652c972d39ad",
+      "sha256": "2f2149657f697d2afeb1160aea54284debc768b7492faa2e3ace3eab1f199442",
       "executable": false
     },
     "docs/install.md": {
@@ -7031,7 +7031,7 @@
       "executable": false
     },
     "src/core/features/move-in/map-bookings.ts": {
-      "sha256": "ed534e2c136db972bc13c10870fe536024755859433b4aef7199616723d40749",
+      "sha256": "167bcc94bc0440a95302662102b2fc23461b39e81c9a841a62873cde41e617b8",
       "executable": false
     },
     "src/core/features/move-in/map-events.ts": {
@@ -7063,7 +7063,7 @@
       "executable": false
     },
     "src/core/features/move-in/providers/acuity.ts": {
-      "sha256": "6ccd4210b37c3b3aafc0bba0eecd18e2e400e26d30444eb75c05d544e20996bc",
+      "sha256": "696164ebc406da1aa4a2de3c896cd094eebff573259d4f39def3d6539c78574f",
       "executable": false
     },
     "src/core/features/move-in/providers/api-calcom-bookings.ts": {
@@ -10227,7 +10227,7 @@
       "executable": false
     },
     "tests/move-in-acuity.test.mjs": {
-      "sha256": "c12d5505a3237ce362f905d37883c3f3af0a4dd11c7fcce703fd72499885c9b9",
+      "sha256": "e455fbc31f0f416017ccc53369cdb26d5a42fa942ce75c3864cc059f03d7b38b",
       "executable": false
     },
     "tests/move-in-booking-actions.test.mjs": {

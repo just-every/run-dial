@@ -137,6 +137,8 @@ contract('MIGRATE-002', 'Acuity CSV fields described in its export guide are map
       'Priority', 'Acuity user', '60101', '  Quiet waiting area, please.  ', 'x'.repeat(4001)],
     ['01/12/2027 10:15 AM', '01/12/2027 10:45 AM', 'CST', 'Su', 'Example',
       '', 'su@example.test', 'Consultation', '', '', '', '', '', '', '', '', '', '60102', 'Keep in source', ''],
+    ['01/15/2027 10:15 AM', '01/15/2027 10:45 AM', 'America/New_York', 'Kim', 'Example',
+      '', 'kim@example.test', 'Consultation', '', '', '', '', '', '', '', '', '', '60103', 'Keep in source', ''],
   ];
   const csv = [headers, ...rows].map(row => row.map(value => `"${value.replaceAll('"', '""')}"`).join(',')).join('\r\n');
   const files = [{ name: 'Appointments (1).CSV', bytes: Buffer.from(csv) }];
@@ -152,9 +154,10 @@ contract('MIGRATE-002', 'Acuity CSV fields described in its export guide are map
     const { report, acuityIntake } = await result(await rt.upload('preview', files));
     assertReport(report);
     assert.equal(report.bookingCounts.toImport, 1);
-    assert.equal(report.bookingCounts.invalid, 1);
-    assert.ok(report.items.some(item => item.name === 'Cancellation status' && /Rows without a cancellation status: 2.*export again/u.test(item.reason)));
+    assert.equal(report.bookingCounts.invalid, 2);
+    assert.ok(report.items.some(item => item.name === 'Cancellation status' && /Rows without a cancellation status: 3.*export again/u.test(item.reason)));
     assert.ok(report.items.some(item => item.bookingOutcome === 'invalid' && /valid Acuity time zone/u.test(item.reason)));
+    assert.ok(report.items.some(item => item.bookingOutcome === 'invalid' && /Recover the source Date Scheduled/u.test(item.reason)));
     for (const name of headers.slice(5, 17).filter(field => !['Email address', 'Appointment type', 'Date scheduled'].includes(field))) {
       assert.ok(report.items.some(item => item.name === name && item.outcome === 'skipped' && /60101/u.test(item.reason)), name);
     }
@@ -163,7 +166,9 @@ contract('MIGRATE-002', 'Acuity CSV fields described in its export guide are map
       startAt: '2027-01-09T15:15:00.000Z', answers: [{ question, answer: '  Quiet waiting area, please.  ' }],
     }]);
     await complete(rt, await result(await rt.upload('apply', files, { fingerprint: report.fingerprint, acknowledged: true })), 'completed');
-    const [booking] = await result(await rt.api('/api/app/bookings'));
+    const bookings = await result(await rt.api('/api/app/bookings'));
+    assert.equal(bookings.length, 1);
+    const [booking] = bookings;
     assert.deepEqual(booking.answers.map(({ label, value }) => ({ label, value })), [{ label: question, value: '  Quiet waiting area, please.  ' }]);
     assert.equal((await rt.db.prepare('SELECT created_at FROM bookings').first()).created_at, '2026-12-10T15:15:00.000Z');
     await assertSilent(rt);
