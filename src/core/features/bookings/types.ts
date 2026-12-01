@@ -161,6 +161,7 @@ export type BookingConfirmation = {
 
 export type BookingEmail = {
   confirmationLanguage?: ConfirmationLanguage;
+  timeFormat?: BookingPreferences["timeFormat"];
   guest?: true;
   changeReason?: string;
   messageKind?: "confirmation" | "reschedule" | "cancellation";

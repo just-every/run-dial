@@ -1,4 +1,5 @@
 import type { MailBrandReader } from "./mail-brand";
+import { spanishConfirmation } from "../locales";
 import type { AnalyticsDelivery } from "../analytics";
 import { templatedCalendar, templatedMail } from "./correspondence";
 import { reminderMessage } from "./reminders";
@@ -249,7 +250,7 @@ export class ProviderDeliveryService {
             return undefined;
           }
         }
-        const localizedBuiltIn = kind === "confirmation" && payload.confirmationLanguage === "es"
+        const localizedBuiltIn = kind === "confirmation" && (payload.confirmationLanguage === "es" || payload.timeFormat === "24")
           && !data?.config.templates.confirmationSubject && !data?.config.templates.confirmationBody;
         if (data && !localizedBuiltIn) payload = templatedMail(payload, kind, data, await this.currentInviteeManageUrl(record, now), kind === "confirmation" ? brand : undefined);
       }
@@ -392,13 +393,16 @@ function refreshInviteeManageLinks(payload: Record<string, unknown>, manageUrl: 
   } catch {
     throw new ProviderFailure("invalid_delivery_payload", false);
   }
+  const labels = payload.confirmationLanguage === "es" && payload.messageKind === "confirmation"
+    ? spanishConfirmation
+    : { manageText: "Manage this booking", manage: "Manage booking", calendar: "Add to calendar" };
   if (typeof payload.text === "string") {
-    const text = replaceLastActionLine(payload.text, "Manage this booking", manageUrl);
-    payload.text = replaceLastActionLine(text, "Add to calendar", calendarUrl);
+    const text = replaceLastActionLine(payload.text, labels.manageText, manageUrl);
+    payload.text = replaceLastActionLine(text, labels.calendar, calendarUrl);
   }
   if (typeof payload.html === "string") {
-    const html = refreshActionHref(payload.html, "Manage booking", manageUrl);
-    payload.html = refreshActionHref(html, "Add to calendar", calendarUrl);
+    const html = refreshActionHref(payload.html, labels.manage, manageUrl);
+    payload.html = refreshActionHref(html, labels.calendar, calendarUrl);
   }
 }
 

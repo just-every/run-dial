@@ -101,6 +101,8 @@ try {
   await expect(page.getByRole("heading", { name: "Confirm this time." })).toBeVisible();
   await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Robin Chen");
   await expect(page.getByLabel("Email", { exact: true })).toHaveValue(englishEmail);
+  await expect(page.getByLabel("Time format")).toHaveValue("12");
+  await page.getByLabel("Time format").selectOption("24");
   await page.getByRole("button", { name: "Confirm booking" }).click();
   await expect(page.getByRole("heading", { name: "Booking confirmed." })).toBeVisible();
 
@@ -109,9 +111,13 @@ try {
   const spanishBooking = pending.bookings.find(row => row.invitee_email === spanishEmail);
   const englishBooking = pending.bookings.find(row => row.invitee_email === englishEmail);
   assert.deepEqual([spanishBooking.invitee_language, spanishBooking.invitee_time_format], ["es", "24"]);
-  assert.deepEqual([englishBooking.invitee_language, englishBooking.invitee_time_format], ["en", "12"]);
+  assert.deepEqual([englishBooking.invitee_language, englishBooking.invitee_time_format], ["en", "24"]);
   assert.equal(pending.booking_occurrences.find(row => row.booking_id === spanishBooking.id).start_at, offered[0]);
   await call(eventPath + "/confirmation-language", "PUT", { confirmationLanguage: "en" });
+  const correspondencePath = eventPath + "/correspondence";
+  const correspondence = await (await call(correspondencePath)).json();
+  await call(correspondencePath, "PUT", { ...correspondence, invitationManageLinkEnabled: false });
+  const { manageUrl: replacementUrl } = await (await call(`/api/app/bookings/${spanishBooking.id}/manage-link/rotate`, "POST", {})).json();
 
   async function delivery(booking, email) {
     const commands = pending.delivery_outbox.filter(row => row.booking_id === booking.id && row.kind === "mail_send"
@@ -131,6 +137,12 @@ try {
   assert.doesNotMatch(spanish.text, /[ap]\.\s*m\./iu);
   const manageLink = spanish.text.match(/Gestionar esta reserva: (https?:\/\/[^\s]+)/u)?.[1];
   assert.ok(manageLink, "the delivered Spanish email has a manage link");
+  assert.ok(manageLink === replacementUrl, "the Spanish text uses the active replacement link");
+  const htmlManage = spanish.html.match(/<a href="([^"]+)"[^>]*>Gestionar reserva<\/a>/u)?.[1];
+  assert.ok(htmlManage === replacementUrl, "the Spanish HTML uses the active replacement link");
+  const calendarUrl = new URL(replacementUrl);
+  calendarUrl.pathname = `/api/public${calendarUrl.pathname}/calendar.ics`;
+  assert.ok(spanish.text.includes(`Añadir al calendario: ${calendarUrl.href}`), "the Spanish calendar action also uses the replacement link");
   const fresh = await browser.newContext({ locale: "en-US", timezoneId: "Australia/Brisbane" });
   const manage = await fresh.newPage();
   const manageDocument = await manage.goto(manageLink);
@@ -142,11 +154,13 @@ try {
   const english = await delivery(englishBooking, englishEmail);
   assert.equal(english.subject, `Confirmed: ${title}`);
   assert.match(english.html, /<html lang="en">/u);
+  assert.match(english.text, /13:(?:00|30)/u, "English confirmation keeps the 24-hour choice with an unrelated correspondence setting");
+  assert.doesNotMatch(english.text, /\b[AP]M\b/u);
   const englishLink = english.text.match(/Manage this booking: (https?:\/\/[^\s]+)/u)?.[1];
   assert.ok(englishLink, "the delivered English email has a manage link");
   await manage.goto(englishLink);
   await expect(manage.getByText("Manage booking", { exact: true })).toBeVisible();
-  await expect(manage.getByLabel("Time format")).toHaveValue("12");
+  await expect(manage.getByLabel("Time format")).toHaveValue("24");
 } finally {
   await browser.close();
 }

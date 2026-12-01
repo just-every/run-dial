@@ -923,7 +923,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "5f459168183e123cccb4f4291cd64d6fed96cc50ef30c8d3a1df9c4ab172c1bf",
+      "sha256": "ab537a39008185967db252fca675b263d3894adce73d7930a2cf566a2ab4a09f",
       "executable": false
     },
     "DEMO.md": {
@@ -971,7 +971,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "7a2b51df3b91dae74cd23d5cb8d50f0c02aa5a3b9696c3d96abd02b3eaeb94e9",
+      "sha256": "1f02112af8fdf6ccf90fe335903051cfba1fbe76b5e4b44a5d87ec274e560f79",
       "executable": false
     },
     "docs/getting-started.md": {
@@ -4379,7 +4379,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "17bf66998dbe68c1fc66670b6061328bf9a217e44c892dbdec70299520a579f9",
+      "sha256": "71994eea17fece4c1b9e867952b846e3366312ba1a51f785952a5c9f6bc9b2c1",
       "executable": false
     },
     "RELEASE.md": {
@@ -6115,11 +6115,11 @@
       "executable": false
     },
     "src/core/features/bookings/service.ts": {
-      "sha256": "42c4d7d4bf56b749b6e7f90ec47008cdc7aeffecba5dfab168a0b9b66f1ca15d",
+      "sha256": "08425b60ccb2bb46610d176852086d623895603604262d49c474ccf64a11483f",
       "executable": false
     },
     "src/core/features/bookings/types.ts": {
-      "sha256": "304f08317e3d8e2d34aa7a7d5aea110c65795b8ec26ab143dfc080a76fa795e2",
+      "sha256": "24057f88880c44e37e36de85a49959c4d3a93eefae8ef6eafbc6971edc5d4cf6",
       "executable": false
     },
     "src/core/features/bookings/ui/app-records.css": {
@@ -6447,7 +6447,7 @@
       "executable": false
     },
     "src/core/features/delivery/service.ts": {
-      "sha256": "8a65335a3f8993ac5eb88bd9925635d0c8c7db47519a133ccfad70e7b1c636e2",
+      "sha256": "46ca35eb0d3c921e9e30803f6a4673fdbbb0a761d6d00c7b924aa16c6f38ed19",
       "executable": false
     },
     "src/core/features/delivery/ui/mail-preferences.tsx": {
@@ -9271,7 +9271,7 @@
       "executable": false
     },
     "tests/booking-axe/booking-locales.mjs": {
-      "sha256": "5a9a68343b238a59e3f71660e737321ba4db6da54366337973df3844a62ddca2",
+      "sha256": "5b15c1bd66b9fd17d0a62d71cf417653bdeb8bd3b0b6de0b0e34e1e1f1409b9d",
       "executable": false
     },
     "tests/booking-axe/booking.mjs": {

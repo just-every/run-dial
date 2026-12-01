@@ -242,7 +242,7 @@ Gap: The cited paths cover part of the clause; the rest is still to build.  Conf
 
 LOCALE-001 is partial: Languages and time formats.
 
-Evidence: `tests/booking-axe.test.mjs` and `tests/booking-axe/booking-locales.mjs` cover the host editor, English and Spanish booking, 12-hour and 24-hour labels on the same offers, the receipt, and delivery and opening of the chosen-language manage link. `tests/booking-wire/confirmation-locale-journey.mjs` covers built-in mail, locked zones, replay, frozen retries and erasure. `tests/archive/locale-upgrade.mjs` covers populated upgrades and preservation in Base export and restore.
+Evidence: `tests/booking-axe.test.mjs` and `tests/booking-axe/booking-locales.mjs` cover the host editor, English and Spanish booking, 12-hour and 24-hour labels on the same offers, the receipt, the 24-hour confirmation with an unrelated correspondence setting, and delivery and opening of the chosen-language manage link after rotation. `tests/booking-wire/confirmation-locale-journey.mjs` covers built-in mail, locked zones, replay, frozen retries and erasure. `tests/archive/locale-upgrade.mjs` covers populated upgrades and preservation in Base export and restore.
 
 Gap: The ordinary single-host free booking and its built-in confirmation support English and Spanish. Remaining: browser language negotiation, French, German, Brazilian Portuguese, Italian and Dutch, complete invitee string coverage, routing forms, polls, embed qualification, other mail families and SMS, and paid, approval, guest, group and multi-host qualification. Locale-specific edited templates remain with NOTIFY-009.
 

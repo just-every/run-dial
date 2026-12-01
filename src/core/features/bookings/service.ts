@@ -709,7 +709,7 @@ export class BookingsService {
       ...(input.payment ? { payment: input.payment } : {}),
     };
     return [
-      { to: invitee.email, recipientRole: "invitee", messageKind: "confirmation", confirmationLanguage, manageUrl, subject: `${confirmationLanguage === "es" ? spanishConfirmation.subject : "Confirmed"}: ${event.title}`, ...bookingConfirmationMail({ ...details, confirmationLanguage, timeFormat: input.preferences?.timeFormat, recipientRole: "invitee", manageUrl }), ...calendarFile },
+      { to: invitee.email, recipientRole: "invitee", messageKind: "confirmation", confirmationLanguage, timeFormat: input.preferences?.timeFormat, manageUrl, subject: `${confirmationLanguage === "es" ? spanishConfirmation.subject : "Confirmed"}: ${event.title}`, ...bookingConfirmationMail({ ...details, confirmationLanguage, timeFormat: input.preferences?.timeFormat, recipientRole: "invitee", manageUrl }), ...calendarFile },
       ...(invitee.guests ?? []).map(to => guestNotice({ eventTitle: event.title, startAt, endAt, location: event.locationType === "google_meet" ? undefined : event.locationValue }, to, "confirmation")),
       ...operators.map(({ email: to, id, generation }) => ({ to, operatorAccess: { id, generation }, recipientRole: "operator" as const, subject: `New booking: ${event.title}`, ...bookingConfirmationMail({ ...details, recipientRole: "operator" }) })),
     ];
