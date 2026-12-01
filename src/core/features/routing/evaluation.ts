@@ -1,5 +1,7 @@
 import type { EventOutcome, RoutingCondition, RoutingForm, RoutingOutcome } from "./types";
 
+export const routingQuestionKeyPattern = String.raw`(?:[a-zA-Z][a-zA-Z0-9_]{0,63}|q_[a-zA-Z0-9_\-]{10,80})`;
+
 export function conditionalForm(form: RoutingForm) {
   if ("fallback" in form) return form;
   return {

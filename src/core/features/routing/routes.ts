@@ -26,6 +26,8 @@ export const routingRoutes = new Hono<AppEnvironment>()
     const { form, answers } = context.req.valid("json");
     const { invalid, ruleId, outcome } = routingAnswerDecision(form, answers);
     if (invalid.length) return invalidAnswers(context, invalid);
+    const problem = await checkDestinations(context, form);
+    if (problem) return problem;
     const destination = await resolveOutcome(context.get("services").routing, outcome);
     if (!destination) return apiError(context, 409, "routing_target_unavailable", "The selected booking destination is no longer available.");
     return context.json({ ruleId, ...destination });

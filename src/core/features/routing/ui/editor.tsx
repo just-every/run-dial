@@ -5,7 +5,7 @@ import { PageHeader, SectionHeading } from "../../../app/ui/page-header";
 import { Button, Card, Input, noticeClassName, Select, textLinkClassName } from "../../../app/ui/primitives";
 import { WorkspaceLoadState } from "../../../app/ui/route-load-error";
 import type { EventTypeRecord } from "../../event-types";
-import { conditionalForm } from "../evaluation";
+import { conditionalForm, routingQuestionKeyPattern } from "../evaluation";
 import type { ConditionalForm, ResolvedOutcome, SavedForm } from "../types";
 import { readRoutingFormAnswers } from "./answers";
 import { newRule, OutcomeFields, RuleFields, type EventChoice } from "./rule-fields";
@@ -111,6 +111,7 @@ function RoutingEditor({ initial, events }: { initial: SavedForm[]; events: Even
   }
 
   const previewRule = draft.rules.findIndex(rule => rule.id === preview?.ruleId);
+  const previewOutcome = draft.rules[previewRule]?.outcome ?? draft.fallback;
   return <>
     <Card className="flex flex-wrap items-end gap-4 p-5 sm:p-6">
       <div className="grid w-full max-w-md gap-1 text-sm font-semibold">
@@ -143,7 +144,7 @@ function RoutingEditor({ initial, events }: { initial: SavedForm[]; events: Even
                 <Input required maxLength={160} value={question.label} onChange={event => updateQuestion(index, { ...question, label: event.target.value })} />
               </label>
               <label className="grid gap-1 text-sm font-semibold">Question key
-                <Input required pattern="[a-zA-Z][a-zA-Z0-9_]{0,63}" maxLength={64} list="booking-question-keys" aria-describedby="routing-key-hint"
+                <Input required pattern={routingQuestionKeyPattern} maxLength={82} list="booking-question-keys" aria-describedby="routing-key-hint"
                   value={question.key} onChange={event => updateQuestion(index, { ...question, key: event.target.value })} />
               </label>
               <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={question.required}
@@ -186,6 +187,7 @@ function RoutingEditor({ initial, events }: { initial: SavedForm[]; events: Even
         <strong>{previewRule >= 0 ? `Matched rule ${previewRule + 1}` : "Fallback"}</strong>
         <div>{"eventTypeId" in preview ? events.find(event => event.id === preview.eventTypeId)?.title ?? preview.bookingPath
           : "message" in preview ? preview.message : preview.redirectUrl}</div>
+        {previewOutcome.kind === "event" && previewOutcome.postBookingRedirect ? <div>After booking, send invitees to {previewOutcome.postBookingRedirect.url}</div> : null}
       </div> : null}
     </Card>
     <div className="grid justify-items-start gap-3">

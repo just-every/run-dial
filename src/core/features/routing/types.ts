@@ -1,9 +1,10 @@
 import { z } from "zod";
 import { redirectConfigIssue, redirectUrlIssue } from "../event-types";
+import { routingQuestionKeyPattern } from "./evaluation";
 
 export const routingId = z.string().regex(/^[0-9A-Z]{26}$/);
 export const routingToken = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
-const key = z.string().regex(/^[a-zA-Z][a-zA-Z0-9_]{0,63}$/);
+const key = z.string().regex(new RegExp(`^${routingQuestionKeyPattern}$`, "u"));
 const text = z.string().max(2000);
 const message = text.trim().min(1);
 const number = z.number().finite();
@@ -66,7 +67,7 @@ export const formSchema = z.union([conditionalForm, legacyForm]).superRefine((va
   });
 });
 
-const answers = z.record(z.string().max(64), text).refine(value => Object.keys(value).length <= 30);
+const answers = z.record(z.string().max(82), text).refine(value => Object.keys(value).length <= 30);
 export const formParams = z.object({ id: routingId });
 export const submissionSchema = z.object({ nonce: routingToken, answers, bookingHandoff: z.literal(true).optional() }).strict();
 export const previewSchema = z.object({ form: formSchema, answers }).strict();

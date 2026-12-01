@@ -3,7 +3,7 @@ import { expect } from "@playwright/test";
 import { call, data, origin } from "./runtime.mjs";
 
 const forms = "/api/app/routing-forms";
-const publicKey = "q_routing_goal_2026", privateKey = "q_routing_note_2026";
+const publicKey = `q_routing-goal-${"a".repeat(64)}`, privateKey = "q_routing_note_2026";
 const thanks = "https://studio.example.test/booked";
 const resources = "https://studio.example.test/resources";
 const answers = { intent: "consult", size: "12", [publicKey]: "Plan a launch", [privateKey]: "Internal budget notes" };
@@ -61,8 +61,10 @@ export async function conditionalJourney(owner, browser, client) {
   await json(owner.request, `/api/app/event-types/${event.id}/publish`, { payload: {} });
   assert.equal((await publish({ ...form, fallback: { kind: "url", url: "http://studio.example.test" } }, 400)).error.code, "invalid_request");
   assert.equal((await publish({ ...form, fallback: { kind: "url", url: "https://user:pass@studio.example.test" } }, 400)).error.code, "invalid_request");
-  assert.equal((await publish({ ...form, fallback: { ...eventRoute, postBookingRedirect: { url: thanks, fields: [`answer.${privateKey}`] } } }, 400)).error.details[0],
-    "fallback.postBookingRedirect.fields.0", "private booking questions cannot be selected at save time");
+  const privateRedirect = { ...form, fallback: { ...eventRoute, postBookingRedirect: { url: thanks, fields: [`answer.${privateKey}`] } } };
+  for (const result of [await publish(privateRedirect, 400), await preview({ form: privateRedirect, answers }, 400)]) {
+    assert.deepEqual(result.error.details, ["fallback.postBookingRedirect.fields.0"], "preview and publish reject private redirect fields");
+  }
 
   const initial = await data("/__fixtures/external-routing/state");
   await preview({ form, answers: {} }, 400);
@@ -115,6 +117,7 @@ export async function conditionalJourney(owner, browser, client) {
   await previewCard.getByRole("button", { name: "Test answers" }).click();
   await expect(previewCard.getByRole("status")).toContainText("Matched rule 1");
   await expect(previewCard.getByRole("status")).toContainText(event.title);
+  await expect(previewCard.getByRole("status")).toContainText(thanks);
   await operator.getByRole("button", { name: "Move rule 2 up" }).click();
   await previewCard.getByRole("button", { name: "Test answers" }).click();
   await expect(previewCard.getByRole("status")).toContainText(form.rules[1].outcome.message);
