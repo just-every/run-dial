@@ -1,6 +1,7 @@
 import { useDocumentInstant } from "../../../app/document-data";
 import { useWorkspaceRead } from "../../../app/workspace-reads";
-import { CalendarFreeHostsCard, readProfile } from "../../host-profile";
+import { readProfile } from "../../host-profile";
+import { CalendarFreeHostsCard } from "../../host-profile/client";
 import { mailConnectionMessage } from "../../../platform/mail/connection-message";
 import { ExtensionContribution } from "../../../app/extensions";
 import { operatorTimestamp } from "../../../shared/operator-format";
