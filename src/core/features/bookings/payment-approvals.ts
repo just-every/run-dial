@@ -1,5 +1,5 @@
 import { approvalCardSetup } from "../payments";
-import { nowIso } from "../../shared/ids";
+import { createId, nowIso } from "../../shared/ids";
 import { approvalAuditIds, approvalPayment, type ApprovalPayment, type StripeEvent } from "../payments";
 import { StripeApiError, type CheckoutSession } from "../payments";
 import type { PaymentHold } from "../payments";
@@ -12,7 +12,7 @@ import { ApprovalPaymentCommands } from "./approval-payment-commands";
 
 type Dependencies = {
   repository: ApprovalsRepository; payments: PaymentsService;
-  notices(claim: BookingClaim, state: "pending" | "declined" | "expired", expiresAt?: string, reason?: string): Promise<BookingEmail[]>;
+  notices(id: string, claim: BookingClaim, state: "pending" | "declined" | "expired", expiresAt?: string, reason?: string): Promise<BookingEmail[]>;
   available(request: ApprovalRequest, claim: BookingClaim): Promise<boolean>;
   confirmationEmails(claim: BookingClaim, payment: ReturnType<typeof paymentMailFacts>): Promise<BookingEmail[]>;
 };
@@ -20,7 +20,7 @@ type Dependencies = {
 export class PaymentApprovals {
   private readonly commands: ApprovalPaymentCommands;
   constructor(private readonly deps: Dependencies) {
-    this.commands = new ApprovalPaymentCommands({repository:deps.repository,payments:deps.payments,notices:(request,state,reason)=>deps.notices(JSON.parse(request.claimJson!) as BookingClaim,state,undefined,reason)});
+    this.commands = new ApprovalPaymentCommands({repository:deps.repository,payments:deps.payments,notices:(request,state,reason)=>deps.notices(request.id,JSON.parse(request.claimJson!) as BookingClaim,state,undefined,reason)});
   }
   async receive(hold: PaymentHold, event: StripeEvent): Promise<WebhookResult> {
     if (!hold.claimJson || !["held","processing"].includes(hold.state)) return {kind:"processed"};
@@ -69,7 +69,8 @@ export class PaymentApprovals {
     }
     const late = hold.expiresAt<=nowIso();
     const expires = new Date(Math.min(Date.parse(claim.selection.startAt),Date.now()+claim.money.approval.windowHours*3600000)).toISOString();
-    const request = await this.deps.repository.holdPayment(claim,payment,late || payment.saveCard ? [] : await this.deps.notices(claim,"pending",expires));
+    const id = createId();
+    const request = await this.deps.repository.holdPayment(id,claim,payment,late || payment.saveCard ? [] : await this.deps.notices(id,claim,"pending",expires));
     if (!request) return {kind:"rejected"};
     if(payment.saveCard && !late) await this.prepareCard(request);
     if (late) await this.commands.beginVoid(request,approvalPayment(request.paymentJson)!,"expired",null,"The payment authorization window expired.");
@@ -90,7 +91,7 @@ export class PaymentApprovals {
       }
       const ready:ApprovalPayment={...next,state:"authorized",authorizedAt:nowIso()};
       const expires=new Date(Math.min(Date.parse(request.startAt),Date.parse(ready.authorizedAt)+JSON.parse(request.claimJson!).money.approval.windowHours*3600000)).toISOString();
-      await this.deps.repository.readyPayment(saved,ready,await this.deps.notices(JSON.parse(request.claimJson!) as BookingClaim,"pending",expires));
+      await this.deps.repository.readyPayment(saved,ready,await this.deps.notices(saved.id,JSON.parse(request.claimJson!) as BookingClaim,"pending",expires));
     } catch(error) {
       if(error instanceof StripeApiError && error.status>=400 && error.status<500 && ![409,429].includes(error.status)) await this.commands.beginVoid(request,{...payment,setupRefused:true},"expired",null,"Saved-card consent was refused.");
       // Unknown creation remains durable and unapprovable, and is resolved with the original key.

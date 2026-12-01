@@ -17,10 +17,10 @@ export const loadPrivateShell = createServerFn({ method: "GET" }).middleware([pa
 // Only public sign-in presentation leaves this server function. Bootstrap retains
 // its independent transactional first-owner guard.
 export const loadSigninOptions = createServerFn({ method: "GET" }).middleware([pageLoadTransport])
-  .inputValidator(z.object({ loginHint: z.string().optional() }))
+  .inputValidator(z.object({ loginHint: z.string().optional(), destination: z.string().optional() }))
   .handler(async ({ data }) => {
     const { readSigninOptions } = await import("./signin-options.server");
-    return readSigninOptions(data.loginHint);
+    return readSigninOptions(data.loginHint, data.destination);
   });
 
 export const loadSetupShell = createServerFn({ method: "GET" }).middleware([pageLoadTransport]).handler(async () => {

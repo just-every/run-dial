@@ -42,8 +42,8 @@ export class ApprovalsRepository {
         id: string;
         bookingId: string;
     }>()).results; }
-    async hold(claim: BookingClaim, tokenHash: string, windowHours: number, emails: BookingEmail[]) {
-        const id = createId(), now = nowIso(), expiresAt = new Date(Math.min(Date.parse(claim.selection.startAt), Date.now() + windowHours * 3600000)).toISOString();
+    async hold(id: string, claim: BookingClaim, tokenHash: string, expiresAt: string, emails: BookingEmail[]) {
+        const now = nowIso();
         const nonce = await this.db.prepare("SELECT link_id AS linkId FROM booking_nonces WHERE id=?").bind(claim.nonceId).first<{
             linkId: string | null;
         }>();
@@ -61,10 +61,10 @@ export class ApprovalsRepository {
         await this.db.batch([this.db.prepare("UPDATE booking_approval_requests SET state=?,decided_by=?,reason=?,claim_json=NULL,updated_at=? WHERE id=? AND state='pending'").bind(state, operatorId, reason, now, request.id), ...emails.map(email => this.mail(request.id, state, email, now))]);
     }
     approvedStatement(id: string, bookingId: string, operatorId: string, now: string) { return this.db.prepare("UPDATE booking_approval_requests SET state='approved',decided_by=?,payment_json=CASE WHEN payment_json IS NULL THEN NULL ELSE json_set(payment_json,'$.state','captured') END,updated_at=? WHERE id=? AND state='pending' AND EXISTS(SELECT 1 FROM bookings WHERE id=?)").bind(operatorId, now, id, bookingId); }
-    async holdPayment(claim: BookingClaim, payment: ApprovalPayment, emails: BookingEmail[]) {
+    async holdPayment(id: string, claim: BookingClaim, payment: ApprovalPayment, emails: BookingEmail[]) {
         const existing = await this.forNonce(claim.nonceId);
         if (existing) return existing;
-        const approval = claim.money!.approval!, id = createId(), now = nowIso();
+        const approval = claim.money!.approval!, now = nowIso();
         const expiresAt = payment.state==="setup_pending" ? payment.setupExpiresAt! : new Date(Math.min(Date.parse(claim.selection.startAt), Date.parse(payment.authorizedAt) + approval.windowHours * 3600000)).toISOString();
         await this.db.batch([
             ...[claim.invitee.email, ...claim.invitee.guests ?? []].map(email => this.db.prepare("SELECT CASE WHEN NOT EXISTS(SELECT 1 FROM person_erasure_locks WHERE email=?) THEN 1 ELSE abs(-9223372036854775808) END").bind(foldBookingSearch(email))),

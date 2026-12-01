@@ -18,7 +18,7 @@ export async function readPrivateShell(setup = false, path = "/app") {
   const services = privateRequestServices(bound) ?? createServices(bound.DB, runtime, bound.ASSETS, { files: bound.FILES });
   const request = getRequest();
   const nativeSession = await nativeRequestSession(request, services.operators.auth);
-  if (!nativeSession) throw redirect({ to: "/signin" });
+  if (!nativeSession) throw redirect({ to: "/signin", search: { next: setup ? "/setup" : path } });
   // Scoped workspace documents ship with OPER-001. Lower roles must not receive
   // direct service reads while their native import API permission is available.
   if(nativeSession.operator.role!=='owner')throw new Response(JSON.stringify({error:{code:'role_forbidden'}}),{status:403,headers:{'content-type':'application/json','cache-control':'no-store'}});

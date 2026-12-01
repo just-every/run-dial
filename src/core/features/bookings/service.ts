@@ -87,6 +87,7 @@ export class BookingsService {
   async approvalSettings(eventId:string){return this.approvals.settings(eventId);}
   async saveApprovalSettings(eventId:string,input:ApprovalSettings){return this.approvals.saveSettings(eventId,input);}
   async pendingApprovals(){return this.approvals.pending();}
+  async getApproval(id:string){return this.approvals.get(id);}
   async dueApprovals(){return this.approvals.due();}
   async expireApproval(id:string){return this.approvals.expire(id);}
   async decideApproval(id:string,operatorId:string,decision:"approve"|"decline",reason?:string){return this.approvals.decide(id,operatorId,decision,reason);}
@@ -284,10 +285,8 @@ export class BookingsService {
     };
     const approvalSettings=await this.repository.approvals.settings(event.id);
     if(approvalSettings.required){
-      const token=await this.approvals.token(input.nonce),url=new URL(`/manage/${token}`,this.runtime.APP_URL).toString();
-      const expiry=new Date(Math.min(Date.parse(selection.slot.startAt),Date.now()+approvalSettings.windowHours*3600000)).toISOString();
-      const pending=await this.repository.approvals.hold(claimInput,await hashToken(token,this.runtime.SESSION_SECRET),approvalSettings.windowHours,await this.approvals.emails({title:event.title,startAt:selection.slot.startAt,endAt:selection.slot.endAt,expiresAt:expiry,inviteeName:invitee.name,inviteeEmail:invitee.email,publicUrl:url},"pending"));
-      return pending?{kind:"approval_required",approval:{url,expiresAt:pending.expiresAt}}:{kind:"slot_taken"};
+      const approval = await this.approvals.hold(claimInput, input.nonce, approvalSettings.windowHours);
+      return approval ? { kind: "approval_required", approval } : { kind: "slot_taken" };
     }
     const claim = await this.repository.claim(claimInput);
     if (claim === "blocked" || claim === "slot_taken") {

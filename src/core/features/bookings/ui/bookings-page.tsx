@@ -27,7 +27,9 @@ import { timeRange } from "./operator-time";
 export function BookingsPage(): React.JSX.Element {
   const { view } = useBookingWorkspace();
   const selected = useRouterState({ select: state => (state.matches.at(-1)?.params as { id?: string } | undefined)?.id });
+  const approvalId = useRouterState({ select: state => new URLSearchParams(state.location.searchStr).get("approval") });
   const booking = useBookingRead(selected);
+  if (!selected && approvalId !== null) return <ApprovalRequests key={approvalId} requestId={approvalId} />;
   if (booking.missing) return <RecordNotFound kind="booking" back="/app/bookings" />;
   if (view === "calendar") return <CalendarWorkspace booking={booking} />;
   return view === "report" && !selected ? <ReportWorkspace /> : <BookingList booking={booking} />;

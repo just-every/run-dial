@@ -2,15 +2,17 @@ import { Hono } from "hono";
 import { z } from "zod";
 import type { AppEnvironment } from "../../app/context";
 import { validate } from "../../shared/validation";
+import { signinDestination } from "./signin-destination";
 import { anonymousMagicLinkRequest } from "./anonymous-signin";
 
-const requestMagicLinkSchema = z.object({ email: z.string().email().max(320) });
+const requestMagicLinkSchema = z.object({ email: z.string().email().max(320), returnTo: z.string().optional() });
 
 export const operatorRoutes = new Hono<AppEnvironment>()
     .post("/api/auth/magic-links", validate("json", requestMagicLinkSchema), async (context) => {
       const operators = context.get("services").operators;
+      const { email, returnTo } = context.req.valid("json");
       await anonymousMagicLinkRequest(
-        () => operators.requestMagicLink(context.req.raw, context.req.valid("json").email),
+        () => operators.requestMagicLink(context.req.raw, email, signinDestination(returnTo)),
         () => operators.signInMailConfigured,
       );
       return context.json({ status: "check_your_email" }, 202);
