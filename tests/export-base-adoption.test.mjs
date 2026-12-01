@@ -197,6 +197,10 @@ contract('DATA-001', 'the actual Base cancellation ledger survives the full popu
     assert.deepEqual(target.db.prepare('SELECT payment_json FROM booking_approval_requests').all(),source.db.prepare('SELECT payment_json FROM booking_approval_requests').all(),'PAY-007 processor history survives without its live claim, hold or capability');
     assert.throws(() => target.db.exec("UPDATE oa_operators SET status='active' WHERE id='zz-cancelled'"), /invitation_required/);
     assert.equal(target.db.prepare('SELECT count(*) AS n FROM rer_mail_development_outbox').get().n, 0);
+    const delayedCopy = await duplicateEvent(destination.binding, 'event_types-1', { type: 'operator', id: 'synthetic-removed-operator' });
+    const delayedRule = target.db.prepare('SELECT id FROM workflow_rules WHERE event_type_id=?').get(delayedCopy);
+    const delayedFact = target.db.prepare('SELECT actor_id, action FROM workspace_activity WHERE subject_id=?').get(delayedRule.id);
+    assert.deepEqual({ ...delayedFact }, { actor_id: null, action: 'workflow_created' }, 'a write finishing after operator removal cannot revive the erased actor reference');
     await groupSeatArchiveJourney();
     // Future clipboard storage must be classified from its eventual migration,
     // never pre-authorized through a wildcard or guessed table name.

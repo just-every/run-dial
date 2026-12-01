@@ -80,6 +80,9 @@ export async function eraseOperatorInviteeRecords(rt, context) {
     assert.equal(visible.filter(row => row.subjectKind === 'availability_request').length, outcomes.length + 1);
     const visibleCsv = await (await rt.api('/api/app/audit/erasures.csv')).text();
     assert.equal(containsPersonal([visible, visibleCsv], [subject.email, subject.name, subject.text, subject.operator.id, subject.bookingId, subject.requestId]), false, 'public audit projections cannot recover an erased operator-invitee bridge');
+    const activity = await rt.data('/api/app/audit/activity');
+    const activityCsv = await (await rt.api('/api/app/audit/activity.csv')).text();
+    assert.equal(containsPersonal([activity, activityCsv], [subject.email, subject.name, subject.text, subject.operator.id, subject.bookingId, subject.requestId]), false, 'workspace activity also removes the identity bridge');
     if (subject.kind === 'self-protected-setup-owner') assert.ok(visible.every(row => row.actorType === 'operator' && row.actorId === null), 'self-erasure remains visible with every matching actor anonymized');
     const deadManage = await rt.api(new URL(subject.booking.manageUrl).pathname.replace('/manage/', '/api/public/manage/'));
     assert.ok([404, 410].includes(deadManage.status)); await deadManage.arrayBuffer();
@@ -106,8 +109,27 @@ export async function eraseOperatorInviteeRecords(rt, context) {
   assert.equal(protectedFromOther.status, 409); assert.equal((await protectedFromOther.json()).error.code, 'setup_operator_erasure_hold');
   const selfRemove = await rt.api(`/api/app/operators/${ordinary.id}/remove`, { method: 'POST', headers: { cookie: ordinaryCookie } });
   assert.equal(selfRemove.status, 409); assert.equal((await selfRemove.json()).error.code, 'self_erasure');
+  const appId = 'synthetic-removed-operator-application';
+  const credentialId = 'synthetic-removed-application-credential';
+  const activityId = 'synthetic-removed-credential-activity';
+  const eventTime = '2026-10-07T00:00:00.000Z';
+  // The removed operator owns the application, but the durable credential
+  // came from a different operator's grant.
+  await rt.db.batch([
+    rt.db.prepare(`INSERT INTO api_oauth_applications(id,name,operator_id,scopes_json,expires_at,created_at,updated_at,grant_type)
+      VALUES(?,'Synthetic application',?,'[]',?,?,?,'authorization_code')`).bind(appId, ordinary.id, eventTime, eventTime, eventTime),
+    rt.db.prepare(`INSERT INTO api_credentials(id,name,operator_id,scopes_json,expires_at,created_at,updated_at,oauth_application_id)
+      VALUES(?,'Synthetic application credential',?,'[]',?,?,?,?)`).bind(credentialId, owner.id, eventTime, eventTime, eventTime, appId),
+    rt.db.prepare(`INSERT INTO workspace_activity(id,actor_type,actor_id,happened_at,action,subject_kind)
+      VALUES(?,'api_credential',?,?,'workflow_updated','workflow')`).bind(activityId, credentialId, eventTime),
+  ]);
   const removed = await rt.api(`/api/app/operators/${ordinary.id}/remove`, { method: 'POST' });
   assert.equal(removed.status, 204); await removed.arrayBuffer();
+  assert.equal(await rt.db.prepare('SELECT id FROM api_credentials WHERE id=?').bind(credentialId).first(), null);
+  assert.deepEqual((await rt.data('/api/app/audit/activity')).find(row => row.id === activityId), {
+    id: activityId, actorType: 'api_credential', actorId: null, happenedAt: eventTime,
+    action: 'workflow_updated', subjectKind: 'workflow', subjectId: null, actorLabel: null,
+  }, 'the activity survives while attribution to the erased credential is removed');
   const endedSession = await rt.api('/api/app/profile', { headers: { cookie: ordinaryCookie } });
   assert.equal(endedSession.status, 401); await endedSession.arrayBuffer();
   for (const path of ['/api/app/audit/erasures', '/api/app/audit/erasures.csv']) {

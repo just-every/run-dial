@@ -78,7 +78,9 @@ const workflow = await workflowChange(write("/api/v1/workflows", "create", "POST
   name: "Synthetic activity workflow", eventTypeId: fixture.eventId, subject: "Synthetic welcome", text: privateWorkflowText,
 }), 201);
 const workflowPath = `/api/v1/workflows/${workflow.id}`;
-await workflowChange(write(workflowPath, "enable", "PATCH", { enabled: true }), 200);
+const enabled = await workflowChange(write(workflowPath, "enable", "PATCH", { enabled: true }), 200);
+assert.deepEqual(await workflowChange(write(workflowPath, "already-enabled", "PATCH", { enabled: true }), 200), enabled,
+  "a separate request that leaves the workflow unchanged preserves its revision and adds no activity");
 await workflowChange(write(workflowPath, "remove", "DELETE"), 200);
 await json(workflowPath, { credential: credential.secret, key: "remove-again", method: "DELETE" });
 
@@ -160,7 +162,8 @@ try {
     try {
       await context.addCookies([{ name: cookie.slice(0, cookie.indexOf("=")), value: cookie.slice(cookie.indexOf("=") + 1), url: origin }]);
       const page = await context.newPage();
-      assert.equal((await page.goto(origin + settings)).status(), 200);
+      assert.equal((await page.goto(origin + (isAdmin ? "/setup" : settings))).status(), 200);
+      assert.equal(new URL(page.url()).pathname, settings);
       await page.locator('[data-operator-ready="true"]').waitFor();
       await page.getByRole("heading", { name: "Workspace activity", exact: true }).waitFor();
       const log = page.getByRole("table", { name: "Workspace activity entries" });

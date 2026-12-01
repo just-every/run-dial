@@ -92,6 +92,7 @@ contract('DATA-001', 'a backup made by the listed release restores through rer i
       }
       assert.deepEqual((await DB.prepare('PRAGMA foreign_key_check').all()).results, []);
       assert.deepEqual((await DB.prepare('SELECT * FROM calendar_connection_health_changes').all()).results, [], 'an older backup cannot invent past connection-health facts');
+      assert.deepEqual((await DB.prepare('SELECT * FROM workspace_activity').all()).results, [], 'an older backup cannot invent sign-ins or configuration changes');
       // Each runner stays the only migration authority of its installation: Wrangler never adds its ledger beside Platform's.
       const ledgers = (await DB.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('rer_migrations','d1_migrations','_rer_deploy_migrations')").all()).results.map(row => row.name);
       assert.deepEqual(ledgers, [platform ? 'rer_migrations' : 'd1_migrations'], `${label} ledger`);

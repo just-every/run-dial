@@ -5771,7 +5771,7 @@
       "executable": false
     },
     "src/core/features/audit/write.ts": {
-      "sha256": "34dc6ea7330d1772c942a2b7d3b1cfd81d1813070537a69c500fb923cb6ea9a1",
+      "sha256": "57e0eb4d7501ccffdfe37df7876033305b4b0ceca45b741a90a1da0c7fb6018f",
       "executable": false
     },
     "src/core/features/availability-requests/index.ts": {
@@ -6563,7 +6563,7 @@
       "executable": false
     },
     "src/core/features/erasure/operator.ts": {
-      "sha256": "ac02357432e4c34e4ef248f6332ce0ddf6448d515e7693329931d32949759378",
+      "sha256": "e9a866925c435b216e71376308cf488edd7a3eed293c3d37a1bfa154a75e8d7c",
       "executable": false
     },
     "src/core/features/erasure/pending-payments.ts": {
@@ -8235,7 +8235,7 @@
       "executable": false
     },
     "src/core/features/workflows/routes.ts": {
-      "sha256": "887e66a52231fa21b0696dcd19aeae1afd4d971827e8f9e4ef723abc7a564083",
+      "sha256": "b00c147992caa0c36763cdf28b799f49a9ad250890f0b16eefca6f7cfe8ed7dc",
       "executable": false
     },
     "src/core/features/workflows/types.ts": {
@@ -9087,7 +9087,7 @@
       "executable": false
     },
     "tests/archive-prior-release.test.mjs": {
-      "sha256": "9642c0623b06e1452c6fed8961047d45f8f886d46362c22c554b1df5f66a5c9e",
+      "sha256": "25d719ec7c2de972a16a4fbfdb4fdc235d9708c4fb42131ce09ec7b806237674",
       "executable": false
     },
     "tests/archive/agent-audit.mjs": {
@@ -9387,7 +9387,7 @@
       "executable": false
     },
     "tests/booking-axe/workspace-activity.mjs": {
-      "sha256": "523f152af36c3addda22e4af7bf9fd8373cfa3334ed30badf39abfe71ac5cb1a",
+      "sha256": "7a20daea3dfd31909da89673d031d93bff063f8d24f6cb2ccebd7d953989eccb",
       "executable": false
     },
     "tests/booking-http-worker.ts": {
@@ -9899,7 +9899,7 @@
       "executable": false
     },
     "tests/erasure/operator-overlap.mjs": {
-      "sha256": "339619e4886ea8e12e4dc937b95d9d02ddbee281b7a9ccb974e8b43910ff4164",
+      "sha256": "a549e19cb04afb3df731dde2a6304fb41b63190d3467983bb9aec550226ecdbf",
       "executable": false
     },
     "tests/erasure/personal-source.mjs": {
@@ -9927,7 +9927,7 @@
       "executable": false
     },
     "tests/export-base-adoption.test.mjs": {
-      "sha256": "d14be54fe56b14ba56c23da30c24e1ab3a1dcb0ecb30a8acca9d501bde25e864",
+      "sha256": "f1a213271c769d56d89adcc7759477fbd149d26136f421f6efae96d1670fd27b",
       "executable": false
     },
     "tests/export-creation-guards.test.mjs": {
