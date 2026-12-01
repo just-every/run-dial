@@ -35,6 +35,7 @@ const attendanceSchema = z.object({ status: z.enum(["attended", "no_show"]), not
 export const bookingOperatorRoutes = new Hono<AppEnvironment>()
   .get("/api/app/booking-approvals",async context=>context.json(await context.get("services").bookings.pendingApprovals()))
   .get("/api/app/booking-approvals/:id", validate("param", bookingIdSchema), async context => {
+    context.header("Cache-Control", "private, no-store");
     const request = await context.get("services").bookings.getApproval(context.req.valid("param").id);
     return request ? context.json(request) : apiError(context, 404, "not_found", "Approval request not found.");
   })

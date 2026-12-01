@@ -1,6 +1,6 @@
 import {combinedApprovals} from './paid-approval-combined.mjs';
 import assert from 'node:assert/strict';
-import {bookingMail,recipient,textBody,wireMail} from './mail-contracts.mjs';
+import {bookingMail,htmlBody,recipient,textBody,wireMail} from './mail-contracts.mjs';
 import {paidApprovalSupport,feeTerms,providerObject,providerCalls,noBooking,audit} from './paid-approval-support.mjs';
 import {approvalReleaseCases,approvalErasureCases} from './paid-approval-release.mjs';
 import {approvalDepositAndSetup} from './paid-approval-setup.mjs';
@@ -34,6 +34,14 @@ export async function paidApprovalJourney(context){
   await h.webhook(h.event('payment_intent.amount_capturable_updated',authorized.intent,'acct_other'),401);
   const afterBad=await state();for(const table of ['bookings','booking_approval_requests','payment_holds','anonymized_audit'])assert.deepEqual(afterBad[table],beforeBad[table],'invalid callbacks change no state');
   await call(`/api/public/payments/${authorized.returnToken}?session_id=${authorized.session.id}`,undefined,200);noBooking(await state(),authorized.request);
+  await deliver();
+  const hostMail = wireMail(await state()).find(mail => mail.subject === `Booking approval requested: ${priced.title}`
+    && recipient(mail).includes("operator@dial.test") && textBody(mail).includes(authorized.payload.email));
+  const hostLink = `${process.env.DIAL_REVIEW_ORIGIN}/app/bookings?approval=${authorized.request.id}`;
+  assert.ok(hostMail && textBody(hostMail).includes(hostLink) && htmlBody(hostMail).includes(hostLink), "the paid request mails its own operator link");
+  const linkedRequest = await data(`/api/app/booking-approvals/${new URL(hostLink).searchParams.get("approval")}`);
+  assert.equal(linkedRequest.id, authorized.request.id);
+  assert.equal(linkedRequest.payment.state, "authorized");
   const waiting=await data(`/api/app/booking-approvals/${authorized.request.id}/decision`,{decision:'approve',reason:'Consultation approved'});assert.equal(waiting.kind,'capture_pending');snap=await state();noBooking(snap,authorized.request);
   const captured=providerObject(snap,authorized.intent.id);assert.equal(captured.amount_received,6400);const complete=h.event('payment_intent.succeeded',captured);
   const beforeCaptureAdmission=await state();

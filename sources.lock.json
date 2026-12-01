@@ -887,7 +887,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "ddd47f5c0b9b46b527ae36703bc10bf92904ba2ec2d83318cd07a0480317848b",
+      "sha256": "5d2f0e19627d361a318cea4dd6534081693401c6909fff4aab4c01cb9e8b8f63",
       "executable": false
     },
     "ADAPTERS.md": {
@@ -923,7 +923,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "50773a4e180c0d29f205316fb91173fd52da7f5997a7c55141f2ecce26d5f654",
+      "sha256": "4be8f9ec4e5a9df43b24dc5c39f37cfdf98d9656f164fe0782b424cf6473fce4",
       "executable": false
     },
     "DEMO.md": {
@@ -971,7 +971,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "5009c361eb9f7cd2e76462f20786e71cca06623169f87caec15a679365d649e2",
+      "sha256": "3d7b2d51ab3a9548caba80bd8d66d0b0427b43e9a60433af854240db4fe70b37",
       "executable": false
     },
     "docs/getting-started.md": {
@@ -1695,7 +1695,7 @@
       "executable": false
     },
     "HANDOVER.md": {
-      "sha256": "7abe7868535ea74a523b2672eccca78987b81b2483d50a9f4e870456bf9cf20a",
+      "sha256": "6aa956a6edb73ec471d0d10a8c95bfda59e52573f37cca9bbd1d9f8b135042e4",
       "executable": false
     },
     "LICENSE": {
@@ -5051,7 +5051,7 @@
       "executable": false
     },
     "scripts/verify-approval-screens.mjs": {
-      "sha256": "f30c4cc8c5a66b129199fe4186c787bd8ac04f190ff8e03224d6214e56cdeebb",
+      "sha256": "98a6c71969940fe1174e36040bbe93237cf7369871384d47403b97c9916e67f8",
       "executable": false
     },
     "scripts/verify-availability-diagnostics.mjs": {
@@ -6099,7 +6099,7 @@
       "executable": false
     },
     "src/core/features/bookings/routes.ts": {
-      "sha256": "8f5a4f7c1e5f41a59e278952ba9e693d69ba1b335bae78826b24e09a8105dd7a",
+      "sha256": "c6eeb93be25cec4b57157e366f0c067b64673dd610eec29414d28d825a0ec386",
       "executable": false
     },
     "src/core/features/bookings/search/case-fold.d.mts": {
@@ -9247,7 +9247,7 @@
       "executable": false
     },
     "tests/booking-axe/approval-mail.mjs": {
-      "sha256": "daa9ef79ea8988d7ba23a692456ddb51731db1f486bf8e95ef6ec4650ade25d6",
+      "sha256": "eed6b9a6492a0aac421ec305b0823b7b6c808b7a43c0e591a66c7eaed370e7b2",
       "executable": false
     },
     "tests/booking-axe/audit.mjs": {
@@ -9539,7 +9539,7 @@
       "executable": false
     },
     "tests/booking-wire/paid-approval-journey.mjs": {
-      "sha256": "a61e8255c996cb766cfb36235b294b6166c479e2bc261790e246b283dc744ff1",
+      "sha256": "035b6bf8af828bcdeff2652820ac24d3778b78af3696b7aa91864cdaf5ef004c",
       "executable": false
     },
     "tests/booking-wire/paid-approval-movements.mjs": {

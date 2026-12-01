@@ -1,5 +1,10 @@
 # Dial handover
 
+## Approval from host email (1 Dec 2026)
+
+- EVENT-008 host emails open the exact request in Bookings. Native magic-link sign-in returns to the request, and the owner makes the decision with the existing booking approval command. The email has the request ID. The single-installation owner session supplies access.
+- The local browser journey follows captured host and sign-in mail, checks the anonymous document and API, and repeats approval to verify one booking and one invitee confirmation. The local wire journey checks the exact link for a Stripe-authorized request. Both use synthetic providers. EVENT-008 remains partial for tentative destination-calendar display and mobile approval.
+
 ## Release 0.5.0 (20 Oct 2026)
 
 - 0.5.0 carries AUTH-001, DATA-003, NOTIFY-008 and REQUEST-004 (per-event alternative-request routing) to done, with NOTIFY-001, NOTIFY-009's invitation manage link (migrations 0064 and 0065), PUBLIC-006, BOOK-009, BOOK-011, BOOK-012, REQUEST-003, OPER-002, CUSTOM-001 and EDITOR-001 landed since 0.4.2. Pins rer 0.2.68.

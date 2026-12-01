@@ -68,6 +68,8 @@ try {
   assert.equal(redirect.status(), 302);
   assert.ok(!(await redirect.text()).includes(invitee.name));
 
+  assert.equal((await status()).bookings.length, 0);
+
   const page = await anonymous.newPage();
   await page.goto(link.href);
   await expect(page).toHaveURL(url => url.pathname === "/signin" && url.searchParams.get("next") === destination);
@@ -81,12 +83,16 @@ try {
   await page.getByRole("button", { name: "Send magic link" }).click();
   await expect(page.getByRole("status")).toContainText("Check your email for a sign-in link");
 
-  const signInMail = await json(await owner.request.get(origin + "/__fixtures/signin-mail"));
-  const signInLink = signInMail.map(row => row.message.text.match(/https?:\/\/[^\s<>]+\/auth\/confirm\?token=[^\s<>]+/)?.[0]).find(Boolean);
-  assert.ok(signInLink, "native sign-in produced a captured magic link");
-  await page.goto(signInLink);
-  await page.locator('form[action="/auth/confirm"] button').click();
-  await expect(page).toHaveURL(link.href);
+  const signInLinks = async () => (await json(await owner.request.get(origin + "/__fixtures/signin-mail")))
+    .map(row => row.message.text.match(/https?:\/\/[^\s<>]+\/auth\/confirm\?token=[^\s<>]+/)?.[0]).filter(Boolean);
+  const confirm = async (browserPage, signInLink) => {
+    assert.ok(signInLink, "native sign-in produced a captured magic link");
+    await browserPage.goto(signInLink);
+    await browserPage.locator('form[action="/auth/confirm"] button').click();
+    await expect(browserPage).toHaveURL(link.href);
+  };
+  const [signInLink] = await signInLinks();
+  await confirm(page, signInLink);
   const request = page.getByRole("region", { name: "Booking approval request" });
   await expect(request.getByRole("heading", { name: invitee.name })).toBeVisible();
   await expect(page.getByText(other.email, { exact: false })).toHaveCount(0);
@@ -105,6 +111,13 @@ try {
   const final = await status();
   assert.deepEqual(final.bookings.map(row => [row.id, row.invitee_email, row.state]), [[target.bookingId, invitee.email, "confirmed"]]);
   assert.equal(mail(final).filter(message => message.to === invitee.email && /^Confirmed:/.test(message.subject)).length, 1);
+  const native = await browser.newContext({ javaScriptEnabled: false });
+  const nativePage = await native.newPage();
+  await nativePage.goto(link.href);
+  await nativePage.getByLabel("Email address").fill(operatorEmail);
+  await nativePage.getByRole("button", { name: "Send magic link" }).click();
+  await expect(nativePage).toHaveURL(url => url.pathname === "/signin" && url.searchParams.get("returnTo") === destination);
+  await confirm(nativePage, (await signInLinks()).find(value => value !== signInLink));
   console.log("EVENT-008: captured host mail opens only its own request after native sign-in, and replay confirms once.");
 } finally {
   await browser.close();
