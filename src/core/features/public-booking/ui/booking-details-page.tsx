@@ -14,7 +14,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useHydrated } from "../../../app/use-hydrated";
 import { useDocumentData } from "../../../app/document-data";
 import { errorMessage, publicApi } from "../../../api/client";
-import { bookingPath, manageToken } from "./navigation";
+import { bookingPath, manageToken, routedBookingPath } from "./navigation";
 import { PublicHeader, PublicTheme } from "./public-shell";
 import { PublicRecoveryPage } from "./recovery-page";
 import { FlowShell, formatRange } from "./flow-shell";
@@ -135,10 +135,10 @@ function BookingDetailsContent({ handle, slug, capability, embedded }: { handle:
           }
           forgetSelection(handle, slug, capability);
           const currentSearch = window.location.search;
-          window.location.assign(bookingPath(handle, slug, "", embedded, {
+          window.location.assign(routedBookingPath(bookingPath(handle, slug, "", embedded, {
             notice: "slot_changed", day: dateInZone(input.startAt, lockedTimezone ?? input.inviteeTimezone), timezone: lockedTimezone ?? input.inviteeTimezone,
             week: new URLSearchParams(currentSearch).get("week") || dateInZone(input.startAt, data!.profile.timezone),
-          }, currentSearch));
+          }, currentSearch)));
           return;
         }
         setNotice(message);

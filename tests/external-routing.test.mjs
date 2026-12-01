@@ -8,7 +8,8 @@ import { parentOrigin, startParent } from "./external-routing/parent-page.mjs";
 import { localMagicLink } from "./auth-client.mjs";
 
 const handoffPath = "/api/public/external-routing/handoff";
-const bookingPath = /\/book\/dial-host\/route-consult(\?|$)/;
+const bookingPath = /\/book\/dial-host\/route-consult(?:[?#]|$)/;
+const routedVisitFragment = /^#dial-routing=[0-9a-f-]{36}$/;
 const widths = [1440, 390];
 const fullMap = [
   { field: "full_name", prefill: "name" }, { field: "work_email", prefill: "email" },
@@ -296,7 +297,8 @@ contract("ROUTE-004", "the handoff leaks no capability or answer and cannot be s
     assert.equal(landed.origin, origin);
     assert.equal(landed.pathname, "/book/dial-host/route-consult");
     assert.deepEqual([...landed.searchParams.keys()].sort(), ["answer.q_goal", "name"]);
-    assert.equal(page.url().includes("#"), false);
+    assert.match(landed.hash, routedVisitFragment, "only the visit marker replaces the handoff fragment");
+    assert.ok(!tokenShape.test(landed.href), "the landing URL carries no capability or handoff payload");
   });
   assert.equal(steered.submissions, 1);
   const routingTraffic = requests.filter(request => request.url.includes("/api/public/routing/"));
@@ -322,7 +324,7 @@ contract("ROUTE-004", "the handoff leaks no capability or answer and cannot be s
   await context.close();
 });
 
-contract("ROUTE-005", "routed visitors book, are disqualified or abandon, and confirming again leaves the operator report unchanged", async () => {
+contract("ROUTE-005", "the operator report counts routed visits once, excludes direct visits, and retains anonymous conversions after erasure", async () => {
   const owner = await browser.newContext({ viewport: { width: 390, height: 844 } });
   try {
     await call("/api/auth/magic-links", { email: operatorEmail }, 202);
@@ -352,6 +354,12 @@ contract("ROUTE-005", "routed visitors book, are disqualified or abandon, and co
     await settle(qualified.popup);
     await keyboardActivate(qualified.popup, qualified.popup.locator(".pb-slot-button").first());
     await qualified.popup.getByLabel("Name", { exact: true }).waitFor();
+    await qualified.popup.goto(origin + "/book/dial-host/route-consult");
+    await settle(qualified.popup);
+    const directSelection = qualified.popup.waitForRequest(request => new URL(request.url()).pathname.endsWith("/route-consult/selection") && request.method() === "POST");
+    await keyboardActivate(qualified.popup, qualified.popup.locator(".pb-slot-button").first());
+    assert.equal((await directSelection).postDataJSON().routingConversion, undefined, "a direct visit in the same tab has no routing attribution");
+    await qualified.popup.getByLabel("Name", { exact: true }).waitFor();
     await qualified.context.close();
 
     const disqualified = await startVisitor(390, "other", "partner");
@@ -360,6 +368,8 @@ contract("ROUTE-005", "routed visitors book, are disqualified or abandon, and co
 
     const booked = await startVisitor(1440, "consult", "conference");
     try {
+      await settle(booked.popup);
+      await booked.popup.reload();
       await settle(booked.popup);
       await keyboardActivate(booked.popup, booked.popup.locator(".pb-slot-button").first());
       await booked.popup.getByLabel("Name", { exact: true }).waitFor();
@@ -371,8 +381,8 @@ contract("ROUTE-005", "routed visitors book, are disqualified or abandon, and co
 
       const reportPath = "/api/app/reports/scheduling";
       assert.equal((await booked.context.request.get(origin + reportPath)).status(), 401);
-      const report = async () => {
-        const response = await owner.request.get(origin + reportPath);
+      const report = async (query = "") => {
+        const response = await owner.request.get(origin + reportPath + query);
         assert.equal(response.status(), 200);
         return (await response.json()).routingConversions.filter(row => row.formId === form.id);
       };
@@ -382,10 +392,13 @@ contract("ROUTE-005", "routed visitors book, are disqualified or abandon, and co
         { formId: form.id, formTitle: form.title, route: "consultation", source: "conference", booked: 1, disqualified: 0, abandoned: 0 },
         { formId: form.id, formTitle: form.title, route: "trial", source: "newsletter", booked: 0, disqualified: 0, abandoned: 1 },
       ]);
+      assert.deepEqual(await report("?eventTypeId=" + eventId), beforeReplay.slice(1));
+      assert.deepEqual(await report("?fromDate=2000-01-01&throughDate=2000-01-31"), []);
 
       const replay = await booked.context.request.post(created.url(), { headers: { Origin: origin }, data: created.request().postDataJSON() });
       assert.equal(replay.status(), 200);
-      assert.ok((await replay.json()).bookingReference, "the replay returns a booking receipt");
+      const { bookingReference } = await replay.json();
+      assert.match(bookingReference, /^[0-9A-Z]{26}$/, "the replay returns a booking receipt");
       assert.deepEqual(await report(), beforeReplay);
 
       const page = await owner.newPage();
@@ -399,6 +412,13 @@ contract("ROUTE-005", "routed visitors book, are disqualified or abandon, and co
           row.route ?? "Default outcome", row.source, String(row.booked), String(row.disqualified), String(row.abandoned),
         ]);
       }
+      const erased = await owner.request.delete(origin + "/api/app/bookings/" + bookingReference, { headers: { Origin: origin } });
+      assert.equal(erased.status(), 202, "the native erasure door accepts the converted booking");
+      const erasedReport = [beforeReplay[0], { ...beforeReplay[1], source: null }, beforeReplay[2]];
+      assert.deepEqual(await report(), erasedReport);
+      const erasedReplay = await booked.context.request.post(created.url(), { headers: { Origin: origin }, data: created.request().postDataJSON() });
+      assert.equal(erasedReplay.status(), 404);
+      assert.deepEqual(await report(), erasedReport);
     } finally { await booked.context.close(); }
   } finally { await owner.close(); }
 });

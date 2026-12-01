@@ -25,8 +25,9 @@ export async function submitRoutingForm(context:Context<AppEnvironment>,formId:s
  if(!capability)return apiError(context,404,"routing_capability_invalid","This submission capability is not available.");
  if(capability.expiresAt<=new Date().toISOString())return apiError(context,410,"routing_capability_expired","Open the form again to submit your answers.");
  const bookingConversion = includeBookingConversion ? await deriveOpaqueToken(input.nonce, secret, "routing-booking-conversion") : undefined;
- const reply = (result: SubmissionResult, status: 200 | 201) =>
-  context.json(bookingConversion && "bookingPath" in result ? { ...result, bookingConversion } : result, status);
+ const conversionHash = bookingConversion ? await hashToken(bookingConversion, secret) : null;
+ const reply = (result: SubmissionResult, status: 200 | 201, storedHash: string | null) =>
+  context.json(bookingConversion && storedHash === conversionHash ? { ...result, bookingConversion } : result, status);
  const source = input.source || input.utm_source || null;
  const answers = Object.entries(input.answers).sort(([a],[b])=>a<b?-1:a>b?1:0);
  const payloadHash = await hashToken(JSON.stringify(source === null ? answers : { answers, source }), secret);
@@ -34,7 +35,7 @@ export async function submitRoutingForm(context:Context<AppEnvironment>,formId:s
   if(capability.payloadHash!==payloadHash)return apiError(context,409,"routing_payload_mismatch","This capability was already used with different answers.");
   const result=await repository.result(capability.submissionId);
   if(!result)throw new Error("routing_submission_missing");
-  return reply(result, 200);
+  return reply(result, 200, capability.conversionHash);
  }
  const config=JSON.parse(form.configJson) as RoutingForm;
  const {invalid,rule}=routingAnswerDecision(config,input.answers);
@@ -46,13 +47,13 @@ export async function submitRoutingForm(context:Context<AppEnvironment>,formId:s
   if(!target)return apiError(context,409,"routing_target_unavailable","The selected booking destination is no longer available.");
   result={submissionId,eventTypeId:rule.eventTypeId,bookingPath:`/book/${target.handle}/${target.slug}`};
  }
- const conversionHash = bookingConversion && rule ? await hashToken(bookingConversion, secret) : null;
- const stored=await repository.submit(form,capability.id,payloadHash,rule,result,source,conversionHash);
- if(stored)return reply(stored, 201);
+ const storedHash = rule ? conversionHash : null;
+ const stored=await repository.submit(form,capability.id,payloadHash,rule,result,source,storedHash);
+ if(stored)return reply(stored, 201, storedHash);
  const current=await repository.capability(form.id,hash);
  if(current?.submissionId&&current.payloadHash===payloadHash){
   const replay=await repository.result(current.submissionId);
-  if(replay)return reply(replay, 200);
+  if(replay)return reply(replay, 200, current.conversionHash);
  }
  return apiError(context,409,"routing_submission_conflict","The submission changed or its destination is no longer available.");
 }

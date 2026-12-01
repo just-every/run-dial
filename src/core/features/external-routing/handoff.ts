@@ -1,5 +1,5 @@
 import { mappingSource } from "./mapping";
-import { routingConversionStorageKey } from "../../shared/routing-handoff";
+import { routingConversionStorageKey, routingVisitFragmentPrefix } from "../../shared/routing-handoff";
 
 export const handoffPath = "/api/public/external-routing/handoff";
 
@@ -90,10 +90,12 @@ ${mappingSource}
     const body = await json(response);
     if (response.ok && typeof body.bookingPath === 'string' && BOOK.test(body.bookingPath)) {
       const query = dialBookingQuery(record.payload.prefill);
-      const target = body.bookingPath + (query ? '?' + query : '');
+      let fragment = '';
       if (typeof body.bookingConversion === 'string' && /^[A-Za-z0-9_-]{43}$/.test(body.bookingConversion)) {
-        sessionStorage.setItem(CONVERSION_STORE, JSON.stringify({ path: body.bookingPath, token: body.bookingConversion }));
+        fragment = '${routingVisitFragmentPrefix}' + crypto.randomUUID();
+        sessionStorage.setItem(CONVERSION_STORE, JSON.stringify({ path: body.bookingPath, fragment, token: body.bookingConversion }));
       }
+      const target = body.bookingPath + (query ? '?' + query : '') + fragment;
       write({ key: record.key, stage: 'done', target });
       return location.replace(target);
     }

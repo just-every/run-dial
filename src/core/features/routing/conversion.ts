@@ -12,6 +12,7 @@ export const routingSubmissionForSelection = `(
 export function routingConversionStatement(db: D1Database, bookingId: string, nonceId: string, now: string) {
   return db.prepare(`UPDATE routing_submissions SET booked_at = ?, booking_id = ?, updated_at = ?
     WHERE id = (SELECT routing_submission_id FROM booking_nonces WHERE id = ?)
-      AND booked_at IS NULL AND event_type_id = (SELECT event_type_id FROM bookings WHERE id = ?)`)
+      AND conversion_tracked = 1 AND state = 'matched' AND booked_at IS NULL
+      AND event_type_id = (SELECT event_type_id FROM bookings WHERE id = ?)`)
     .bind(now, bookingId, now, nonceId, bookingId);
 }

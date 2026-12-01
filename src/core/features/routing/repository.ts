@@ -25,7 +25,7 @@ export class RoutingRepository {
   await this.db.prepare("INSERT INTO routing_capabilities(id,form_id,nonce_hash,expires_at,created_at,updated_at) VALUES(?,?,?,?,?,?)").bind(createId(),formId,hash,expiresAt,now,now).run();
  }
  async capability(formId:string,hash:string) {
-  return this.db.prepare("SELECT id,expires_at AS expiresAt,submission_id AS submissionId,payload_hash AS payloadHash FROM routing_capabilities WHERE form_id=? AND nonce_hash=?").bind(formId,hash).first<{id:string;expiresAt:string;submissionId:string|null;payloadHash:string|null}>();
+  return this.db.prepare("SELECT id,expires_at AS expiresAt,submission_id AS submissionId,payload_hash AS payloadHash,booking_conversion_hash AS conversionHash FROM routing_capabilities WHERE form_id=? AND nonce_hash=?").bind(formId,hash).first<{id:string;expiresAt:string;submissionId:string|null;payloadHash:string|null;conversionHash:string|null}>();
  }
  async result(id:string) {
   const row=await this.db.prepare("SELECT result_json AS result FROM routing_submissions WHERE id=?").bind(id).first<{result:string}>();
