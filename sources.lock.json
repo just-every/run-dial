@@ -7667,7 +7667,7 @@
       "executable": false
     },
     "src/core/features/public-booking/ui/document-seeds.ts": {
-      "sha256": "7275ddd1e896326846dfb072e6d22d89dbcac6308a34808c9be9d7b34eb3c1de",
+      "sha256": "42bea882f1b5243cc16d51540c9b404920c09b16bfd58569756e19ddad07cd15",
       "executable": false
     },
     "src/core/features/public-booking/ui/duration-choice.tsx": {
@@ -9703,7 +9703,7 @@
       "executable": false
     },
     "tests/booking-wire/round-robin-journey.mjs": {
-      "sha256": "d816cc398f8fd0331aa00a887b1e261c46d612303d99b1fd283e83c8cd1929c2",
+      "sha256": "ace01c928d127407c1cb873bb7811fd46d15de6b59b88b0a9088cde9566e0817",
       "executable": false
     },
     "tests/booking-wire/stripe-approval-setup.ts": {

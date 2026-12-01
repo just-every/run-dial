@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { seedEvent } from "../../src/core/features/public-booking/ui/document-seeds.ts";
 
 const everyDay = (...ranges) => Array.from({ length: 7 }, (_, weekday) =>
   ranges.map(([startMinute, endMinute]) => ({ weekday, startMinute, endMinute }))).flat();
@@ -44,6 +45,7 @@ export async function roundRobinJourney({ call, data, future, state, checks }) {
   assert.equal((await fetch(origin + `/book/${second.handle}/${event.slug}`)).status, 404);
   const publicEvent = await publicRequest(`/api/public/events/${anchor.handle}/${event.slug}`);
   assert.equal(publicEvent.eventType.roundRobin, true);
+  assert.equal(seedEvent(publicEvent, anchor.handle, event.slug)?.eventType.roundRobin, true, "the public page retains the pool marker");
   assert.ok(!JSON.stringify(publicEvent).includes(second.id), "pool membership is private");
   const availability = durationMinutes => publicRequest(`${path}/availability?week=${future}&durationMinutes=${durationMinutes}`);
   const times = (response, date = future) => response.slots.filter(slot => slot.startAt.startsWith(date)).map(slot => slot.startAt);
