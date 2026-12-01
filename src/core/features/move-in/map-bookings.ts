@@ -1,6 +1,6 @@
 import type { SourceData } from './source';
 import { stableId, safeText, validZone, hostDate, type NativeValue, type Snapshot, type Accounting } from './model';
-import { attributionSchema } from '../bookings/link-context';
+import { attributionSchema } from '../bookings';
 export function mapBooking(raw:SourceData['scheduled_events'][number],data:SourceData,events:Map<string,NativeValue>,snapshot:Snapshot,zone:string,asOf:string,tokenHash:string,operatorId:string){
  const id=stableId(raw.uri),invitees=data.invitees.filter(i=>i.event===raw.uri&&i.status==='active'),invitee=invitees[0];
  const accounting:Accounting={kind:'bookings',sourceId:raw.uri,name:invitee?.name??raw.name??'Booking',...(Number.isFinite(Date.parse(raw.start_time))?{startAt:raw.start_time}:{}),outcome:'imported',bookingOutcome:'toImport',reason:'Confirmed; imported silently.'};
