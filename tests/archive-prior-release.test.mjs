@@ -103,7 +103,7 @@ contract('DATA-001', 'a backup made by the listed release restores through rer i
   }
 });
 
-for (const [shape, statements] of [
+const malformedLedgers = [
   ['missing a required column', ['ALTER TABLE rer_migrations DROP COLUMN applied_at']],
   ['with an extra column', ['ALTER TABLE rer_migrations ADD COLUMN unknown_note TEXT']],
   ['with a wrong-type nullable timestamp holding NULL', [
@@ -113,7 +113,16 @@ for (const [shape, statements] of [
     'DROP TABLE prior_ledger',
   ]],
   ['applied in an impossible order (rowid reversed)', ['UPDATE rer_migrations SET rowid = -rowid']],
-]) contract('DATA-001', `a Platform ledger ${shape} refuses export and import before any write, leaving storage unchanged`, async () => {
+];
+
+contract('DATA-001', 'malformed Platform ledgers refuse export and import before any write, leaving storage unchanged', async t => {
+  for (const [shape, statements] of malformedLedgers) {
+    t.diagnostic(`Platform ledger ${shape}`);
+    await refuseMalformedLedger(statements);
+  }
+});
+
+async function refuseMalformedLedger(statements) {
   const directory = await mkdtemp(join(tmpdir(), 'dial-malformed-ledger-'));
   const { getPlatformProxy } = await import('wrangler');
   try {
@@ -143,4 +152,4 @@ for (const [shape, statements] of [
       assert.deepEqual(await storageState(root), before, `${command}: no table, row or ledger changed`);
     }
   } finally { await rm(directory, { recursive: true, force: true }); }
-});
+}

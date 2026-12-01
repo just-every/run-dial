@@ -1,0 +1,8 @@
+{
+  "cap": 200,
+  "verify": 186,
+  "journeys": {
+    "installer": 2,
+    "cron": 1
+  }
+}

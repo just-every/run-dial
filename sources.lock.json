@@ -875,7 +875,7 @@
       "executable": false
     },
     ".github/workflows/verify.yml": {
-      "sha256": "cda4090545e66665dc8e7224dfd8e76c7519fdd01007b69e9e917d9b0ec5e7d8",
+      "sha256": "602b9398ac2adf2d47d718fb2c2d70758345fdc8582d3a6e961e924ae02967c6",
       "executable": false
     },
     ".gitignore": {
@@ -4575,15 +4575,19 @@
       "executable": false
     },
     "scripts/ci-verify.mjs": {
-      "sha256": "c10f74ffc53536da8f42ccff177f5ca7f4efa3b7dbfe6494682de1d4e0b15296",
+      "sha256": "03b63ad6749fe03b5864298a8b35f8bcbb3318a172659543a9fe1074fafb27a1",
       "executable": false
     },
     "scripts/ci/browser-needed.mjs": {
       "sha256": "e2ffe725db39d1d4ab983d356f2b4478d2d3d9ef34f3dbdb429588e1de03f982",
       "executable": false
     },
-    "scripts/ci/verify-plan.sh": {
-      "sha256": "a97119952fd7df95fce2db434147de1915b79f39da5b5b57bdc168c3027fa956",
+    "scripts/ci/test-budget.mjs": {
+      "sha256": "927fd5ac9d4a88e766ab809dfc73151bf30e19d8effdf39590ca9a060e8b14c2",
+      "executable": false
+    },
+    "scripts/ci/test-count-reporter.mjs": {
+      "sha256": "6e194eb7d8a6ec72f452da9e1722b5d1efd00690f63bf0ca9ff65e8c61269535",
       "executable": false
     },
     "scripts/client-chunks.ts": {
@@ -9030,6 +9034,10 @@
       "sha256": "ef1e5801d05a7c682ed6532c6bcc3acd19b0661875c4c9f81b6c266da6ea4514",
       "executable": false
     },
+    "test-budget.json": {
+      "sha256": "3c4fb859c4b8a1b67143ac4c760ebf4a550ee5382a3aad2822f9335e6c9425e7",
+      "executable": false
+    },
     "tests/agent-door/core-journey.mjs": {
       "sha256": "277ee8781a7994bf19be1d025ed733df0e1cf655b8219a4b816554d4c03107ce",
       "executable": false
@@ -9063,7 +9071,7 @@
       "executable": false
     },
     "tests/archive-prior-release.test.mjs": {
-      "sha256": "9642c0623b06e1452c6fed8961047d45f8f886d46362c22c554b1df5f66a5c9e",
+      "sha256": "0b8eb55deaa5f8e84c5a001e75c2bd2d14b4a1de8e2b76b03b1300a37effb084",
       "executable": false
     },
     "tests/archive/agent-audit.mjs": {
@@ -9967,7 +9975,7 @@
       "executable": false
     },
     "tests/host-setup-journey.test.mjs": {
-      "sha256": "63f6ee257a7963ac50789fadfef25b5e3c5873376791478b97a5342500fd5af5",
+      "sha256": "be97c6c203beb9c808bb93fb4d9399152bc68ed483a57445143db6006ce5859d",
       "executable": false
     },
     "tests/host-setup/activity.mjs": {
@@ -10027,7 +10035,7 @@
       "executable": false
     },
     "tests/lifecycle-journey.test.mjs": {
-      "sha256": "6db26ee28731ef43fb5d507a40da9df67a19e0e474ecf81da8f5bf2c8c615198",
+      "sha256": "16c0580e47f5c33d6b9f4ec0bf069f5451a99cd8c2fa948e203f699bdb851ca2",
       "executable": false
     },
     "tests/local-setup-journey.test.mjs": {
@@ -10635,7 +10643,7 @@
       "executable": false
     },
     "tests/operations-summary.test.mjs": {
-      "sha256": "774ed000f12669064579b6aa0a607fccf5214dcbfd05b49e29670fbd4fe9315f",
+      "sha256": "0c8a1e50f5c20d0b0a78a40995a95dc2681bdaf196b9e87eed467220db615835",
       "executable": false
     },
     "tests/operator-access-migration.test.mjs": {

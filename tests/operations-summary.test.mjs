@@ -27,15 +27,13 @@ contract('OPER-001', 'fresh operations check and describe use the maintained RER
   assert.ok(description.output.verbs.doctor);
 });
 
-contract('OPER-001', 'doctor distinguishes missing configuration from complete local prerequisites', () => {
+contract(['OPER-001', 'BASE-SECRET-001'], 'doctor distinguishes missing configuration from complete local prerequisites and keeps supplied secrets private', () => {
   const missing = checkDoctor({}, false, { omitLocal: ['APP_URL'] });
   assert.ok(missing.output.missingInputs.includes('APP_URL'));
   assert.ok(missing.output.sources.APP_URL);
   const completeResult = checkDoctor(complete, true);
   assert.equal(completeResult.output.missingInputs.length, 0);
-});
 
-contract('BASE-SECRET-001', 'doctor names missing origin without exposing supplied secrets', () => {
   const env = { ...complete };
   delete env.APP_URL;
   const result = checkDoctor(env, false, { omitLocal: ['APP_URL'] });

@@ -3,7 +3,9 @@ import { createHash } from "node:crypto";
 import { readFile, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { testPartitions } from "./ci-test-files.mjs";
+import { checkJourneyBudget } from "./ci/test-budget.mjs";
 
 // CI partitions the same checks as scripts/verify.mjs. Local pnpm verify keeps
 // the complete ordered command, including both slow journeys, unchanged.
@@ -42,7 +44,15 @@ let failure;
 try {
   if (selected) {
     console.log(`CI ${group} ${selection}: ${selected.join(", ")}`);
-    await run(process.execPath, ["--test", "--test-concurrency=2", ...selected]);
+    const countFile = process.env.DIAL_TEST_COUNT_FILE ?? evidencePath("test-count.txt");
+    const reporter = fileURLToPath(new URL("./ci/test-count-reporter.mjs", import.meta.url));
+    await run(process.execPath, [
+      "--test", "--test-concurrency=2",
+      "--test-reporter=tap", "--test-reporter-destination=stdout",
+      `--test-reporter=${reporter}`, `--test-reporter-destination=${countFile}`,
+      ...selected,
+    ]);
+    if (group === "journeys") await checkJourneyBudget(selection, countFile);
   } else {
     for (const step of groups[group]) await run("pnpm", ["run", step]);
     if (group === "build") {
