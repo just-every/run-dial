@@ -300,7 +300,10 @@ configuration.
 
 `rer verify` and `pnpm run verify` run the full local target, including lint, boundary and contract checks,
 typechecking, the test suite, migration validation, a production build, and
-Base copy verification. The browser suite includes a fresh local clone of the
+Base copy verification. Before the first browser test in a fresh checkout, run
+`pnpm exec playwright install --only-shell chromium`. The tests use the
+checkout's pinned Playwright browser, which can differ from the browser rer
+uses to check local sign-in. The browser suite includes a fresh local clone of the
 public CLI journey at 1440 and 390 pixel widths, with setup, pre-hydration
 sign-in, reset, export/import, and preview. Generated evidence goes outside the
 checkout by default, and the run checks that tracked inputs were not changed.
