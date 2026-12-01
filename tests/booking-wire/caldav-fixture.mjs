@@ -14,7 +14,7 @@ const multistatus = rows => `<?xml version="1.0"?><d:multistatus xmlns:d="DAV:" 
 export async function createCaldavFixture(port) {
   const events = new Map(), writes = [];
   const passwords = [randomUUID(), randomUUID()];
-  let validPassword = passwords[0], reportCount = 0;
+  let validPassword = passwords[0], reportCount = 0, losePutResponse = false;
   const add = (path, body) => {
     const event = { path, body, etag: `"${randomUUID()}"`, modified: new Date().toUTCString() };
     events.set(path, event);
@@ -35,6 +35,7 @@ export async function createCaldavFixture(port) {
     if (path === "/fixture") {
       if (method === "GET") return send(200, JSON.stringify({ managed: [...events.values()].filter(event => event.path.startsWith(collection("bookings"))), writes, reportCount }));
       const intervention = JSON.parse(body);
+      if (intervention.action === "lose-put") losePutResponse = true;
       if (intervention.action === "rotate") validPassword = passwords[1];
       if (intervention.action === "external-delete") events.delete(intervention.path);
       if (intervention.action === "external-event") add(collection("conflicts") + intervention.id + ".ics", intervention.ics);
@@ -46,6 +47,11 @@ export async function createCaldavFixture(port) {
       if (path === "/dav/entry") return send(301, "", { location: root });
       if (path === root) return dav([entry(root, "<d:current-user-principal><d:href>/dav/principal/</d:href></d:current-user-principal>")]);
       if (path === "/dav/principal/") return dav([entry(path, "<c:calendar-home-set><d:href>/dav/calendars/</d:href></c:calendar-home-set><c:calendar-user-address-set><d:href>mailto:host@example.test</d:href></c:calendar-user-address-set>")]);
+      if (path === collection("conflicts") && body.includes("calendar-timezone")) {
+        const zone = ["BEGIN:VCALENDAR", "VERSION:2.0", "BEGIN:VTIMEZONE", "TZID:Fixture/West", "BEGIN:STANDARD",
+          "DTSTART:19700101T000000", "TZOFFSETFROM:-0500", "TZOFFSETTO:-0500", "END:STANDARD", "END:VTIMEZONE", "END:VCALENDAR"].join("\r\n");
+        return dav([entry(path, property("c:calendar-timezone", xml(zone)))]);
+      }
       if (path === "/dav/calendars/" && headers.depth === "1") return dav(calendarNames.map(calendarEntry));
       return send(404);
     }
@@ -69,6 +75,10 @@ export async function createCaldavFixture(port) {
         if (existing ? headers["if-match"] !== existing.etag : headers["if-none-match"] !== "*") return send(412);
         writes.push({ method, path });
         const event = add(path, body);
+        if (losePutResponse) {
+          losePutResponse = false;
+          return send(503);
+        }
         return send(existing ? 204 : 201, "", { etag: event.etag, "last-modified": event.modified });
       }
       if (method === "DELETE") {
@@ -82,5 +92,5 @@ export async function createCaldavFixture(port) {
     return send(404);
   });
   await new Promise((done, reject) => { server.once("error", reject); server.listen(port, "127.0.0.1", done); });
-  return { origin: `http://127.0.0.1:${port}`, passwords, close: () => new Promise(done => { server.close(done); server.closeAllConnections(); }) };
+  return { origin: `http://127.0.0.1:${server.address().port}`, passwords, close: () => new Promise(done => { server.close(done); server.closeAllConnections(); }) };
 }

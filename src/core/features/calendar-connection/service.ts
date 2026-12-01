@@ -9,7 +9,7 @@ import { CalendarBusyReader, type CalendarAvailabilityReader } from "./busy-read
 import type { CalendarExternalChangeHandler } from "./external-sync";
 import { connectionHealth, failureCode, type ProviderHealth } from "./health";
 import { caldavAccountKey, payloadHash, sameSecret, signOAuthState, verifyOAuthState } from "./oauth-state";
-import { CalendarConnectionRepository } from "./repository";
+import { CalendarConnectionRepository, type CalendarConnectionRecord } from "./repository";
 import type { AdmitCallback } from "../../platform/public-admission";
 
 const caldavPollMinutes = 5;
@@ -47,13 +47,13 @@ export class CalendarConnectionService implements CalendarAvailabilityReader {
     this.busyReader = new CalendarBusyReader(
       repository,
       this.calendar,
-      () => this.credentials(),
+      connection => this.credentials(connection),
       async () => {
         if (!this.inlineRecoveryAllowed) return { kind: "unavailable" as const, code: "calendar_recovery_required" };
         const result = await this.checkConnection();
         return result.kind === "healthy" ? { kind: "healthy" as const } : { kind: "unavailable" as const, code: result.code };
       },
-      (error) => this.markFailure(error),
+      (error, connection) => this.markFailure(error, connection),
     );
   }
 
@@ -165,7 +165,7 @@ export class CalendarConnectionService implements CalendarAvailabilityReader {
     const destination = connection?.selection.find((entry) => entry.purpose === "destination");
     const conflicts = connection?.selection.filter((entry) => entry.purpose === "conflict") ?? [];
     if (!destination || conflicts.length === 0) {
-      await this.repository.markUnhealthy("selection_required");
+      await this.repository.markUnhealthy("selection_required", caldavCredential(connection));
       return { kind: "unavailable" as const, code: "selection_required" };
     }
     try {
@@ -181,11 +181,11 @@ export class CalendarConnectionService implements CalendarAvailabilityReader {
         }
       }
       await this.repository.recordConferenceCapability(destination.calendarId, descriptor.conferenceCapable);
-      await this.repository.markHealthy(new Date().toISOString());
+      await this.repository.markHealthy(new Date().toISOString(), false, caldavCredential(connection));
       if (this.watch) await this.tellWatch("checkedHealthy");
       return { kind: "healthy" as const, conferenceCapable: descriptor.conferenceCapable };
     } catch (error) {
-      await this.markFailure(error);
+      await this.markFailure(error, connection);
       return { kind: "unavailable" as const, code: failureCode(error) };
     }
   }
@@ -204,7 +204,7 @@ export class CalendarConnectionService implements CalendarAvailabilityReader {
       const credentials = await this.credentials(connection);
       await this.readHealth(credentials.accessToken, destination.calendarId, conflicts.map((entry) => entry.calendarId));
     } catch (error) {
-      await this.markFailure(error);
+      await this.markFailure(error, connection);
     }
   }
 
@@ -315,7 +315,7 @@ export class CalendarConnectionService implements CalendarAvailabilityReader {
         await this.repository.clearSyncCursor();
         await this.repository.invalidateBusyCache();
       }
-      await this.markFailure(error);
+      await this.markFailure(error, connection);
       return { kind: "unavailable" as const, code: failureCode(error) };
     }
   }
@@ -435,10 +435,12 @@ export class CalendarConnectionService implements CalendarAvailabilityReader {
     return true;
   }
 
-  private async markFailure(error: unknown) {
+  private async markFailure(error: unknown, observed?: CalendarConnectionRecord) {
     const connection = await this.repository.get();
     if (!connection || connection.status === "disconnected") return;
-    await this.repository.markUnhealthy(failureCode(error));
+    const credential = caldavCredential(observed);
+    if (credential && connection.accessTokenCiphertext !== credential) return;
+    await this.repository.markUnhealthy(failureCode(error), credential);
     // The failing request still answers fail-closed; the scheduled pass asks again if scheduling itself failed.
     if (connection.status === "healthy" && this.watch) await this.tellWatch("sighting");
   }
@@ -454,6 +456,10 @@ export class CalendarConnectionService implements CalendarAvailabilityReader {
       await this.watch[event]();
     } catch (watching) { console.error(`NOTIFY-007 connection watch was not told: ${event}`, watching); }
   }
+}
+
+function caldavCredential(connection?: CalendarConnectionRecord) {
+  return connection?.provider === "caldav" ? connection.accessTokenCiphertext ?? undefined : undefined;
 }
 
 function callbackUrl(runtime: RuntimeEnvironment) {

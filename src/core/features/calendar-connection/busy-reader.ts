@@ -1,6 +1,6 @@
 import type { CalendarAdapter, CalendarCredentials } from "../../platform/calendar";
 import { failureCode } from "./health";
-import type { CalendarConnectionRepository } from "./repository";
+import type { CalendarConnectionRecord, CalendarConnectionRepository } from "./repository";
 
 const cacheLifetimeMs = 5 * 60 * 1_000;
 
@@ -15,9 +15,9 @@ export class CalendarBusyReader implements CalendarAvailabilityReader {
   constructor(
     private readonly repository: CalendarConnectionRepository,
     private readonly calendar: CalendarAdapter,
-    private readonly credentials: () => Promise<Pick<CalendarCredentials, "accessToken">>,
+    private readonly credentials: (connection?: CalendarConnectionRecord) => Promise<Pick<CalendarCredentials, "accessToken">>,
     private readonly recoverConnection: () => Promise<{ kind: "healthy" } | { kind: "unavailable"; code: string }>,
-    private readonly onFailure: (error: unknown) => Promise<void>,
+    private readonly onFailure: (error: unknown, connection?: CalendarConnectionRecord) => Promise<void>,
   ) {}
 
   async readBusy(input: { startAt: string; endAt: string; freshness: "cached" | "fresh" }) {
@@ -46,14 +46,22 @@ export class CalendarBusyReader implements CalendarAvailabilityReader {
       if (cached) return { kind: "ok" as const, observedAt: cached.observedAt, intervals: cached.intervals.map((interval) => ({ startAt: interval.startsAt, endAt: interval.endsAt })) };
     }
     try {
-      const busy = await this.calendar.readBusy((await this.credentials()).accessToken, {
+      const busy = await this.calendar.readBusy((await this.credentials(connection.provider === "caldav" ? connection : undefined)).accessToken, {
         calendarIds,
         startsAt: input.startAt,
         endsAt: input.endAt,
         timeZone: "UTC",
       });
+      if (connection.provider === "caldav") {
+        const latest = await this.repository.get();
+        if (latest?.status !== "healthy" || latest.accessTokenCiphertext !== connection.accessTokenCiphertext
+          || latest.selection.length !== connection.selection.length
+          || latest.selection.some((entry, index) => entry.calendarId !== connection.selection[index].calendarId || entry.purpose !== connection.selection[index].purpose)) {
+          return { kind: "unavailable" as const, code: "calendar_recovery_required" };
+        }
+      }
       await this.repository.replaceBusyIntervals({ calendarIds, startsAt: input.startAt, endsAt: input.endAt, intervals: busy.intervals, observedAt: busy.observedAt });
-      await this.repository.markHealthy(busy.observedAt, true);
+      await this.repository.markHealthy(busy.observedAt, true, connection.provider === "caldav" ? connection.accessTokenCiphertext ?? undefined : undefined);
       return {
         kind: "ok" as const,
         observedAt: busy.observedAt,
@@ -62,7 +70,7 @@ export class CalendarBusyReader implements CalendarAvailabilityReader {
           .map((interval) => ({ startAt: interval.startsAt, endAt: interval.endsAt })),
       };
     } catch (error) {
-      await this.onFailure(error);
+      await this.onFailure(error, connection);
       return { kind: "unavailable" as const, code: failureCode(error) };
     }
   }

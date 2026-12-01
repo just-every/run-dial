@@ -4,7 +4,7 @@ import { ProviderFailure } from "./types";
 export const dav = "DAV:";
 export const caldav = "urn:ietf:params:xml:ns:caldav";
 
-type Element = { name: string; children: Element[]; text: string };
+type Element = { name: string; attributes: Record<string, string>; children: Element[]; text: string };
 
 export function invalidDav(): never {
   throw new ProviderFailure("invalid_provider_response", false);
@@ -32,14 +32,15 @@ function status(element: Element) {
 }
 
 export function readMultistatus(xml: string): DavEntry[] {
-  const root: Element = { name: "", children: [], text: "" };
+  const root: Element = { name: "", attributes: {}, children: [], text: "" };
   const stack = [root];
   const parser = new SaxesParser({ xmlns: true });
   parser.on("error", invalidDav);
   parser.on("doctype", invalidDav);
   parser.on("opentag", tag => {
     if (stack.length >= 32) invalidDav();
-    const element = { name: tag.uri + tag.local, children: [], text: "" };
+    const attributes = Object.fromEntries(Object.values(tag.attributes).map(attr => [attr.uri + attr.local, attr.value]));
+    const element = { name: tag.uri + tag.local, attributes, children: [], text: "" };
     stack.at(-1)!.children.push(element);
     stack.push(element);
   });

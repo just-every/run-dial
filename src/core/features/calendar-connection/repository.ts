@@ -214,14 +214,15 @@ export class CalendarConnectionRepository {
     await this.db.update(calendarConnections).set({ syncCursor: null, updatedAt: nowIso() }).where(eq(calendarConnections.singletonKey, "default"));
   }
 
-  async markHealthy(checkAt: string, successfulRead = false) {
+  async markHealthy(checkAt: string, successfulRead = false, caldavCredential?: string) {
     const timestamp = nowIso();
+    const guard = activeHealthGuard(caldavCredential);
     await this.binding.batch([
-      healthChangeStatement(this.binding, "healthy", "connection_restored", timestamp),
+      healthChangeStatement(this.binding, "healthy", "connection_restored", timestamp, healthChangeGuard(guard)),
       this.binding.prepare(`UPDATE calendar_connections SET status='healthy', last_checked_at=?,
         last_successful_read_at=CASE WHEN ? THEN ? ELSE last_successful_read_at END,
-        unhealthy_code=NULL, updated_at=? WHERE singleton_key='default'`)
-        .bind(checkAt, successfulRead ? 1 : 0, checkAt, timestamp),
+        unhealthy_code=NULL, updated_at=? WHERE singleton_key='default' AND ${guard.sql}`)
+        .bind(checkAt, successfulRead ? 1 : 0, checkAt, timestamp, ...guard.params),
     ]);
   }
 
@@ -231,12 +232,13 @@ export class CalendarConnectionRepository {
       .where(and(eq(calendarConnectionCalendars.purpose, "destination"), eq(calendarConnectionCalendars.calendarId, calendarId)));
   }
 
-  async markUnhealthy(code: string) {
+  async markUnhealthy(code: string, caldavCredential?: string) {
     const timestamp = nowIso();
+    const guard = activeHealthGuard(caldavCredential);
     await this.binding.batch([
-      healthChangeStatement(this.binding, "unhealthy", code, timestamp),
-      this.binding.prepare("UPDATE calendar_connections SET status='unhealthy', unhealthy_code=?, updated_at=? WHERE singleton_key='default'")
-        .bind(code, timestamp),
+      healthChangeStatement(this.binding, "unhealthy", code, timestamp, healthChangeGuard(guard)),
+      this.binding.prepare(`UPDATE calendar_connections SET status='unhealthy', unhealthy_code=?, updated_at=? WHERE singleton_key='default' AND ${guard.sql}`)
+        .bind(code, timestamp, ...guard.params),
     ]);
   }
 
@@ -353,4 +355,15 @@ export class CalendarConnectionRepository {
         .bind(timestamp, timestamp),
     ]);
   }
+}
+
+function activeHealthGuard(caldavCredential?: string) {
+  return {
+    sql: "status<>'disconnected'" + (caldavCredential ? " AND access_token_ciphertext=?" : ""),
+    params: caldavCredential ? [caldavCredential] : [],
+  };
+}
+
+function healthChangeGuard({ sql, params }: ReturnType<typeof activeHealthGuard>) {
+  return { sql: `EXISTS (SELECT 1 FROM calendar_connections WHERE singleton_key='default' AND ${sql})`, params };
 }

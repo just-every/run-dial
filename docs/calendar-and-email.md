@@ -1,13 +1,13 @@
 # Calendar and email
 
-SendGrid delivers sign-in links and booking emails on a deployed Dial. Google Calendar is optional for fixed-link, phone and in-person events. Choosing **Publish event type** enables automatic bookings using saved weekly availability and existing Dial bookings; without a connected calendar, Dial does not check external calendar conflicts. Connect Google Calendar in **Settings** to check busy time and put bookings on your calendar. Google Meet requires a healthy connected calendar that supports Meet.
+Your transactional mail provider delivers sign-in links and booking emails. A calendar connection is optional for fixed-link, phone and in-person events. Choosing **Publish event type** enables automatic bookings using saved weekly availability and existing Dial bookings; without a connected calendar, Dial does not check external calendar conflicts. Connect a calendar in **Settings** to check busy time and put bookings on your calendar. Google Meet requires a healthy connected calendar that supports Meet.
 
 > [!NOTE]
 > Connect a test calendar first and make a test booking before you rely on the connection for real appointments.
 
 ## Connect a self-hosted CalDAV server
 
-1. Set `CALDAV_SERVER_URL` to your server's HTTPS CalDAV entry point. Use an endpoint reachable by the Dial runtime, such as the Nextcloud `/remote.php/dav/` path. Use the server's final origin and leave credentials out of the URL. For local development, a loopback HTTP endpoint also works. Supplying this setting selects CalDAV for the installation.
+1. Set `CALDAV_SERVER_URL` to your server's HTTPS CalDAV entry point. Use an endpoint reachable by the Dial runtime, such as the Nextcloud `/remote.php/dav/` path. Use the server's final origin and leave credentials out of the URL. For local development, a loopback HTTP endpoint also works. Use the installation environment for this setting or set it as the optional Worker binding on a hosted install. Supplying it selects CalDAV for the installation.
 2. In **Settings → CalDAV**, enter the account username and its CalDAV app password. Dial verifies access and keeps the credentials encrypted. Use **Update CalDAV credentials** to rotate the password.
 3. Select one writable **Destination calendar** and the **Conflict calendars** that block slots. To use the destination for external conflicts too, select it in both places. Choose **Save calendar selection**, then **Check connection**.
 

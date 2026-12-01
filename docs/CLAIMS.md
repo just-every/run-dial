@@ -616,7 +616,7 @@ CAL-011 is partial: iCloud and CalDAV calendars.
 
 Evidence: `tests/booking-wire.test.mjs` — "CAL-011 CalDAV setup, live conflicts, stable event identity, cancellation and scheduled deletion"; `tests/booking-wire/caldav-journey.mjs`
 
-Gap: Owner-configured CalDAV discovery and calendar selection, private busy reads, live confirmation, templated managed events with stable UID and attendee, cancellation, five-minute deletion polling and credential reauthorization are exercised against a local CalDAV HTTP server. Dial sends invitee confirmation. Live iCloud and hosted-server interoperability, provider-sent invitations, and browser qualification are open.
+Gap: Owner-configured CalDAV discovery and calendar selection, private busy reads, live confirmation, templated managed events with stable UID and attendee, cancellation, five-minute deletion polling and credential reauthorization are exercised against a local CalDAV HTTP server. Dial sends invitee confirmation. A local Chromium smoke exercised the CalDAV Settings form and selection. Live iCloud and hosted-server interoperability and provider-sent invitations are open.
 
 CAL-012 is missing: Busy-time copies across calendars.
 

@@ -11,6 +11,8 @@ const href = (entry: DavEntry, namespace: string, tag: string) =>
 function descriptor(entry: DavEntry): GoogleCalendarDescriptor | undefined {
   const type = property(entry, dav, "resourcetype");
   if (!type || !child(type, caldav, "calendar")) return;
+  const supported = property(entry, caldav, "supported-calendar-component-set");
+  if (supported && !supported.children.some(component => component.name === caldav + "comp" && component.attributes.name === "VEVENT")) return;
   const role = property(entry, dav, "current-user-privilege-set")?.children
     .filter(node => node.name === dav + "privilege").flatMap(node => node.children.map(privilege => privilege.name)) ?? [];
   const writable = ["all", "write"].some(name => role.includes(dav + name))

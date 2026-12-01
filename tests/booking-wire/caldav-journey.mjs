@@ -75,13 +75,22 @@ await data(`/api/app/event-types/${event.id}/publish`, {});
 const base = "/api/public/book/caldav-host/caldav-meeting";
 const future = new Date(Date.now() + 10 * 86400000).toISOString().slice(0, 10);
 const available = path => data(`${path}/availability?week=${future}`);
-const [blocked, open] = (await available(base)).slots;
+const slots = (await available(base)).slots;
+const [blocked, open] = slots;
+const closedDay = slots.at(-1).startAt.slice(0, 10);
+const followingDay = new Date(Date.parse(closedDay) + 86400000).toISOString().slice(0, 10);
+await fixture({ action: "external-event", id: "all-day", ics: [
+  "BEGIN:VCALENDAR", "VERSION:2.0", "BEGIN:VEVENT", "UID:all-day@example.test", "DTSTAMP:20260101T000000Z",
+  `DTSTART;VALUE=DATE:${closedDay.replaceAll("-", "")}`, `DTEND;VALUE=DATE:${followingDay.replaceAll("-", "")}`, "END:VEVENT", "END:VCALENDAR", "",
+].join("\r\n") });
 await external("block", blocked);
+await external("same-bounds", blocked);
 await external("transparent", open, "TRANSP:TRANSPARENT");
 await call("/__fixtures/calendar-cache-expired", {}, 204);
 const filtered = await available(base);
 assert.ok(!filtered.slots.some(slot => slot.startAt === blocked.startAt));
 assert.ok(filtered.slots.some(slot => slot.startAt === open.startAt));
+assert.ok(!filtered.slots.some(slot => slot.startAt.startsWith(closedDay)));
 const snapshot = await state();
 assert.ok(!JSON.stringify([filtered, snapshot.calendar_busy_intervals, snapshot.calendar_busy_read_windows]).includes("Private fixture"));
 
@@ -101,7 +110,12 @@ const book = async slot => {
   return "/api/public" + new URL(receipt.manageUrl).pathname;
 };
 const free = filtered.slots.filter(slot => slot.startAt !== open.startAt);
+await fixture({ action: "lose-put" });
 const manage = await book(free[0]);
+await deliver();
+const retry = (await state()).delivery_outbox.find(row => row.kind === "calendar_upsert" && row.state === "pending");
+assert.ok(retry, "a transient response after the write leaves the calendar command pending");
+await call("/__fixtures/due", { id: retry.id }, 204);
 await deliver();
 const parse = raw => new ICAL.Component(ICAL.parse(raw)).getFirstSubcomponent("vevent");
 let wire = await fixture();

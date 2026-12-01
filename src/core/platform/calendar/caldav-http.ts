@@ -56,7 +56,10 @@ export class CaldavHttp {
           await response.body?.cancel();
           continue;
         }
-        if (options?.missing && [404, 410].includes(response.status)) return { status: response.status, body: "", headers: response.headers, url: current };
+        if (options?.missing && [404, 410].includes(response.status)) {
+          await response.body?.cancel();
+          return { status: response.status, body: "", headers: response.headers, url: current };
+        }
         if (!response.ok) {
           await response.body?.cancel();
           if (response.status === 401) throw new ProviderFailure("reauthorization_required", false);

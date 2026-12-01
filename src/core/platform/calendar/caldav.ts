@@ -3,11 +3,14 @@ import { CaldavHttp } from "./caldav-http";
 import { calendarTimezone, events, eventTimes, managedChange, managedFile, managedIdentity, usesFloatingTime } from "./caldav-ical";
 import { caldav, dav, invalidDav, property, xmlText, type DavEntry } from "./caldav-xml";
 import { calendarInstant } from "./ical-text";
-import { ProviderFailure, type CalendarAdapter, type KnownManagedCalendarEvent, type ManagedCalendarEvent, type ManagedCalendarChange, type ManagedEventInspection } from "./types";
+import { ProviderFailure, type BusyInterval, type CalendarAdapter, type KnownManagedCalendarEvent, type ManagedCalendarEvent, type ManagedCalendarChange, type ManagedEventInspection } from "./types";
 
 const dataProperty = (inside = "") => `<d:prop><d:getlastmodified/><c:calendar-data>${inside}</c:calendar-data></d:prop>`;
 const eventFilter = (inside: string) => `<c:filter><c:comp-filter name="VCALENDAR"><c:comp-filter name="VEVENT">${inside}</c:comp-filter></c:comp-filter></c:filter>`;
 const eventPrefix = "caldav:";
+const busyFields = ["UID", "DTSTART", "DTEND", "DURATION", "STATUS", "TRANSP", "RRULE", "RDATE", "EXRULE", "EXDATE", "RECURRENCE-ID"];
+const busyProjection = `<c:comp name="VCALENDAR"><c:prop name="VERSION"/><c:comp name="VTIMEZONE"/><c:comp name="VEVENT">
+  ${busyFields.map(name => `<c:prop name="${name}"/>`).join("")}</c:comp></c:comp>`;
 const data = (entry: DavEntry) => property(entry, caldav, "calendar-data")?.text || invalidDav();
 
 export class CaldavCalendarAdapter implements CalendarAdapter {
@@ -40,19 +43,21 @@ export class CaldavCalendarAdapter implements CalendarAdapter {
     const range = `start="${calendarInstant(input.startsAt)}" end="${calendarInstant(input.endsAt)}"`;
     const intervals = await Promise.all(input.calendarIds.map(async calendarId => {
       const url = http.url(calendarId);
-      const rows = await http.xml(url, "REPORT", "c:calendar-query", dataProperty(`<c:expand ${range}/>`) + eventFilter(`<c:time-range ${range}/>`), "1");
+      const rows = await http.xml(url, "REPORT", "c:calendar-query", dataProperty(`${busyProjection}<c:expand ${range}/>`) + eventFilter(`<c:time-range ${range}/>`), "1");
       const busy = rows.flatMap(entry => {
         if (entry.status && entry.status !== 200) invalidDav();
-        return events(data(entry)).filter(event => event.getFirstPropertyValue("status") !== "CANCELLED" && event.getFirstPropertyValue("transp") !== "TRANSPARENT");
+        return events(data(entry)).filter(event => String(event.getFirstPropertyValue("status")).toUpperCase() !== "CANCELLED" && String(event.getFirstPropertyValue("transp")).toUpperCase() !== "TRANSPARENT");
       });
       const zone = busy.some(usesFloatingTime)
         ? calendarTimezone(property((await http.xml(url, "PROPFIND", "d:propfind", "<d:prop><c:calendar-timezone/></d:prop>", "0"))[0] ?? invalidDav(), caldav, "calendar-timezone")?.text)
         : undefined;
-      return busy.flatMap(event => {
+      const unique = new Map<string, BusyInterval>();
+      for (const event of busy) {
         const { startAt, endAt } = eventTimes(event, zone);
-        if (startAt >= input.endsAt || endAt <= input.startsAt || startAt === endAt) return [];
-        return [{ calendarId, startsAt: startAt, endsAt: endAt, transparency: "opaque" as const, deleted: false }];
-      });
+        if (startAt >= input.endsAt || endAt <= input.startsAt || startAt === endAt) continue;
+        unique.set(`${startAt}/${endAt}`, { calendarId, startsAt: startAt, endsAt: endAt, transparency: "opaque", deleted: false });
+      }
+      return [...unique.values()];
     }));
     return { intervals: intervals.flat(), observedAt };
   }

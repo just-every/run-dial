@@ -923,7 +923,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "09ef1ea894daed926eb503bde28f40a93c3faf7394ea88ec20b2790b049e5510",
+      "sha256": "a4d37c211a8cfc9052f35068af80a061a8d2a70a7f1db92f97d514bf82540ee5",
       "executable": false
     },
     "DEMO.md": {
@@ -967,11 +967,11 @@
       "executable": false
     },
     "docs/calendar-and-email.md": {
-      "sha256": "ad365b049ac128954562f5e2938b61b5332624f4a97d86461d76b201126fca66",
+      "sha256": "585b20fc4f48d9ec25d617f1aaf062b3510db08aba72ba0e8b7f284861290c85",
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "ad47df94e66ae96e3ee6e286516110c97cc9f80a063f52c9335be36e68595e68",
+      "sha256": "5d877df86c7c233c32e6aba55cf8b65ef4ff9e237e5fe58a4788ff57fab67467",
       "executable": false
     },
     "docs/getting-started.md": {
@@ -6255,7 +6255,7 @@
       "executable": false
     },
     "src/core/features/calendar-connection/busy-reader.ts": {
-      "sha256": "3c48d8121645d40a8c912fcfe03fdd2c8acdeb39e4dd8b6f8dba8b4e0622b119",
+      "sha256": "42764cc872d3da08332a64eebd03fd68a8fd9f1aacc6684814bc5c5e94a99ebc",
       "executable": false
     },
     "src/core/features/calendar-connection/external-sync.ts": {
@@ -6279,7 +6279,7 @@
       "executable": false
     },
     "src/core/features/calendar-connection/repository.ts": {
-      "sha256": "aa6f139da10afb639b4d7ca76b9a2226d0d77e532d5597dfd7e17edff30c5ff7",
+      "sha256": "6bc3b05ac338e6fc83f9b3a35b3af3025822854a77ef975f68a2f6d040fdc5d3",
       "executable": false
     },
     "src/core/features/calendar-connection/routes.ts": {
@@ -6287,7 +6287,7 @@
       "executable": false
     },
     "src/core/features/calendar-connection/service.ts": {
-      "sha256": "94bfe940f656d993a2783b5625ecdd7be5b8d98446369d754a7cff14bee84d2c",
+      "sha256": "14578a8bea1c2428f5d16a1188a487ed8f5ddb08c6adc13f29bd6ce28dcd4fb5",
       "executable": false
     },
     "src/core/features/clients/client.ts": {
@@ -6931,7 +6931,7 @@
       "executable": false
     },
     "src/core/features/host-setup/steps.ts": {
-      "sha256": "fef6638ab920d47513cfb1e1140de03609f5baa27240655ffd2c1ec38f7f45bb",
+      "sha256": "56069c7ff8be278b8be1aee483b01899e0f4a58ad5e97997499bd64857f25654",
       "executable": false
     },
     "src/core/features/host-setup/ui/copy-booking-link.tsx": {
@@ -6943,11 +6943,11 @@
       "executable": false
     },
     "src/core/features/host-setup/ui/first-run-page.tsx": {
-      "sha256": "5050c1661d8cc0e2676f052bb72d02d78873db7a39db858cd5065f1bf07e1cea",
+      "sha256": "a9f6be329be9a43e42be5803b8f4df5165e22d104cbb59cf3c344a43defefcf9",
       "executable": false
     },
     "src/core/features/host-setup/ui/health-status.tsx": {
-      "sha256": "9dbd0b3c4f8b07b9632da319009e1d7ccdc1548c622a869d12a2aa7a69ded96a",
+      "sha256": "7fe505b3a34b4c13daa0a0b04717ac4912728add48058bbdcfbd5a0bfaad6f3b",
       "executable": false
     },
     "src/core/features/host-setup/ui/platform-health.tsx": {
@@ -8283,11 +8283,11 @@
       "executable": false
     },
     "src/core/platform/calendar/caldav-discovery.ts": {
-      "sha256": "9442381b6d74b43876b06e159539c79769d7f33ad93321cef88d8fa8b864efee",
+      "sha256": "418968c24496df114b14d79ee9a54d9865f47e30403bc9d379cae9479d1b2591",
       "executable": false
     },
     "src/core/platform/calendar/caldav-http.ts": {
-      "sha256": "2976941b78524a79617b24b46bb466d423116a8530da834954da38fe89840176",
+      "sha256": "fd8a2340ad8bb3362454a3f759eaf256914607027aba617e9200679dfbd5cab2",
       "executable": false
     },
     "src/core/platform/calendar/caldav-ical.ts": {
@@ -8295,11 +8295,11 @@
       "executable": false
     },
     "src/core/platform/calendar/caldav-xml.ts": {
-      "sha256": "cc7068b2ac3e285e297321e8c89b61f808b0a7f556265fcecf984bdfa4c8d8b9",
+      "sha256": "e80edac5f699f2eea98ead90137255cb7e635ebb082138682339b6024a25892d",
       "executable": false
     },
     "src/core/platform/calendar/caldav.ts": {
-      "sha256": "244ae9f61f11e9268fbc38130acebf9948527ed6fdecacdadafcc849efee0b49",
+      "sha256": "68f6a9e3df9e9d60fa0f72ca8b22853358a5de5a610e8bf955e7600f53076bd7",
       "executable": false
     },
     "src/core/platform/calendar/google-busy.ts": {
@@ -9455,11 +9455,11 @@
       "executable": false
     },
     "tests/booking-wire/caldav-fixture.mjs": {
-      "sha256": "d1ff016e0b5e156b3e651a0619ce6365b7a1758e723052dac597dd1f80278153",
+      "sha256": "f5436ed22e3a909c45f3456bfb9f4f6df80d14c5547dac34958344d46aa287a6",
       "executable": false
     },
     "tests/booking-wire/caldav-journey.mjs": {
-      "sha256": "89c87cc130b5ce272ef78244429f2cdc28c49e03423d9b221efb13d3c744faf4",
+      "sha256": "1d284172090bc2d32e1055c6d85783bbf42fed20c0943f69493a4301d0194846",
       "executable": false
     },
     "tests/booking-wire/calendar-correspondence-journey.mjs": {
