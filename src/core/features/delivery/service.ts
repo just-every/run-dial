@@ -324,6 +324,7 @@ export class ProviderDeliveryService {
       if (!this.operatorNotification) throw new ProviderFailure("operator_notification_coordination_missing", false);
       return this.operatorNotification<string | null>("send", { outboxId: record.id, attempt: record.attempts });
     }
+    if (!await this.repository.offerMailAuthorized(record, payload, now.toISOString())) throw new ProviderFailure("booking_offer_inactive", false);
     if (typeof payload.requestOfferId === "string" && !await this.repository.requestOfferAuthorized(payload.requestOfferId, record.requestId, now.toISOString())) {
       throw new ProviderFailure("request_offer_inactive", false);
     }

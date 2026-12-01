@@ -1,4 +1,5 @@
 import { defineErasure, rateEdges, type Edge } from "../../../modules/erasure/index.mjs";
+import { offerCapabilityEdge } from "./graphs";
 
 /** A retained native author is reached through a short-lived semantic root. Its
  * deletion uses the maintained journal to advance the old-archive epoch without
@@ -32,10 +33,12 @@ export function operatorGraph(retainNative: boolean) {
     { table: "base_mail_dispatch", from: "oa_tokens", on: { delivery_id: "id" } },
     { table: "base_mail_dispatch", from: "oa_step_up_challenges", on: { delivery_id: "id" } },
     { table: "rer_mail_development_outbox", from: "oa_step_up_challenges", where: "json_extract(message,'$.deliveryId')=?", params: ["id"] },
-    { table: "delivery_outbox", from: root, where: `json_extract(payload_json,'$.to')=${email}`, params: [recipient] },
+    { table: "delivery_outbox", from: root, where: `json_extract(payload_json,'$.to')=${email} OR json_extract(payload_json,'$.offerHostId')=?`, params: [recipient, "id"] },
+    offerCapabilityEdge,
     { table: "delivery_attempts", from: "delivery_outbox", on: { outbox_id: "id" } },
     { table: "operator_mail_invocations", from: "delivery_outbox", on: { outbox_id: "id" } },
     { table: "base_mail_dispatch", from: "delivery_outbox", where: "delivery_id=COALESCE(json_extract(?,'$.providerIdempotencyKey'),?)", params: ["payload_json", "idempotency_key"] },
+    { table: "rer_mail_development_outbox", from: "delivery_outbox", where: "json_extract(message,'$.deliveryId')=COALESCE(json_extract(?,'$.providerIdempotencyKey'),?)", params: ["payload_json", "idempotency_key"] },
     { table: "provider_webhook_events", from: "base_mail_dispatch", on: { delivery_id: "delivery_id" } },
     { table: "rer_mail_development_outbox", from: root, where: `EXISTS(SELECT 1 FROM json_each(message,'$.to') WHERE value=${email})`, params: [recipient] },
     { table: "rer_mail_development_outbox", from: "oa_tokens", where: "json_extract(message,'$.deliveryId')=?", params: ["id"] },

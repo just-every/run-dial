@@ -2,7 +2,7 @@
 
 # Implemented contract claims
 
-The contract census is 90 done / 47 partial / 52 missing (189 clauses).
+The contract census is 90 done / 48 partial / 51 missing (189 clauses).
 
 Read each claim with its full requirement and acceptance in [CONTRACT.md](../CONTRACT.md). A partial or missing claim keeps its remaining work explicit.
 
@@ -1008,11 +1008,11 @@ Evidence: `tests/booking-wire.test.mjs` — "hosts approve and email only select
 
 Gap: The single-host Requests inbox suggests up to three options in the invitee’s windows for free, automatic one-on-one events, flags published-hours exceptions, and emails only approved options on a private link held for up to 24 hours. Reply and urgent-routing triggers, movable holds and travel-aware decisions, delegated agent grants and multi-host negotiation remain open.
 
-AGENT-003 is missing: Unanswered-thread follow-up.
+AGENT-003 is partial: Unanswered-thread follow-up.
 
-Evidence: None.
+Evidence: `tests/booking-wire.test.mjs` (`[AGENT-003]`), `tests/offered-times.test.mjs`, `tests/export-base-adoption.test.mjs`
 
-Gap: No implementing code yet.
+Gap: The standalone offered-times panel can email an offer and opt into follow-ups after two and five days while the offer is open and still has future times. Late sends preserve the spacing, and a failed delivery stops later follow-ups. Booking stops later sends. Declining releases holds and queues one notice for the sending host. Recipient erasure removes the offer capability and queued mail. Archives preserve offer history with no live capabilities or pending sends. Other thread types, custom grants, inbound replies and host notices for other stop reasons remain outstanding.
 
 AGENT-004 is partial: Calendar drift reconciler.
 

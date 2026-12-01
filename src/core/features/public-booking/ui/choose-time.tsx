@@ -20,6 +20,8 @@ import { errorMessage, publicApi } from "../../../api/client";
 import { TimezoneControl } from "./timezone-control";
 import { deviceTimezone } from "../../../shared/timezone-choices";
 import { useDocumentInstant } from "../../../app/document-data";
+import { OfferDecline } from "./offer-decline";
+import { PublicHeader, PublicTheme } from "./public-shell";
 import { FlowShell } from "./flow-shell";
 import type { PublicEventPayload } from "./types";
 import type { PublicSelection } from "./selection-types";
@@ -38,6 +40,7 @@ export function ChooseTime({ data, embedded = false, preview = false }: { data: 
   const search = useRouterState({ select: (state) => state.location.searchStr });
   const link = new URLSearchParams(search).get("link") ?? undefined;
   const [availability, setAvailability] = useState<Availability>();
+  const [declined, setDeclined] = useState(false);
   const [checking, setChecking] = useState(false);
   const [notice, setNotice] = useState("");
   const [waitlist, setWaitlist] = useState<Slot>();
@@ -128,6 +131,9 @@ export function ChooseTime({ data, embedded = false, preview = false }: { data: 
 
   const shownWeek = week ?? (availability?.state === "available" ? availability.week : undefined);
   const changeWeek = (days: number) => { if (shownWeek) { setWaitlist(undefined); const next = days < 0 && shiftHostDate(shownWeek, days) < today ? today : shiftHostDate(shownWeek, days); setWeek(next); setSelectedDay(undefined); if (!lockedTimezone) setInviteeTimezone(displayTimezone); remember({ week: next, timezone: displayTimezone, day: "" }); } };
+  if (declined) return <PublicTheme><PublicHeader embedded={embedded} /><main className="pb-recovery">
+    <section role="status"><h1>Offer declined.</h1><p>The host will be notified and any held times have been released.</p></section>
+  </main></PublicTheme>;
   return <BookingPresentation preferences={preferences} documentLanguage={!preview}><FlowShell data={{ ...data, eventType: { ...data.eventType, durationMinutes } }} embedded={embedded} step={1}>
     {preview ? <p className="pb-preview-banner">Operator preview — providers are not used from preview.</p> : null}
     <div className="pb-event-heading"><div>
@@ -145,6 +151,7 @@ export function ChooseTime({ data, embedded = false, preview = false }: { data: 
     {waitlist ? <WaitlistSignup key={waitlist.startAt} event={eventParams} slot={waitlist} timezone={displayTimezone} refresh={() => void refreshAvailability()} onClose={() => setWaitlist(undefined)} /> : null}
     {!preview ? <AppointmentProducts handle={data.profile.handle} slug={data.eventType.slug} /> : null}
     <BookingChangeTerms policy={data.eventType.bookingPolicy} />
+    {!preview && !embedded && data.offerDeclinable && link ? <OfferDecline handle={data.profile.handle} slug={data.eventType.slug} link={link} onDeclined={() => setDeclined(true)} /> : null}
     {data.eventType.alternativeRequestsEnabled ? <a className="pb-quiet-link" href={bookingPath(data.profile.handle, data.eventType.slug, "/request", embedded, {}, search)}>{t("None of these work?")}</a> : null}
     {notice ? <p className="pb-request-notice" role="status">{translateBookingNotice(preferences.language, notice)} <button type="button" className="pb-quiet-button" disabled={Boolean(selecting)} onClick={() => void refreshAvailability()}>{t("Reload times")}</button></p> : null}
   </FlowShell></BookingPresentation>;

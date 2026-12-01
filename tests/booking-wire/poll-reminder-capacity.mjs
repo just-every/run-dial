@@ -11,7 +11,7 @@ export async function pollReminderCapacity({data,state,future,checks}) {
  await data(`/api/app/polls/${poll.id}/reminders`,{offsetsMinutes:[1]});
  const links=pollLinks((await state()).delivery_outbox,poll.id);
  assert.equal(links.length,people.length);
- const cron=now=>data('/__fixtures/poll-cron',{now});
+ const cron=now=>data('/__fixtures/delivery-cron',{now});
  const invitations=snapshot=>snapshot.delivery_outbox.filter(row=>links.some(link=>link.row.id===row.id));
  // Invitations also use Cron -> Queue -> production delivery, with no fixture drain limit.
  for(let pass=0;pass<people.length;pass++) {

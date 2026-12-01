@@ -1,4 +1,5 @@
 import { build } from 'esbuild';
+import { randomBytes } from 'node:crypto';
 import { agentUse } from './archive/agent-audit.mjs';
 import { groupSeatArchiveJourney } from './archive/group-upgrade.mjs';
 import { pollUpgrade } from './archive/poll-upgrade.mjs';
@@ -82,6 +83,54 @@ contract('DATA-005', 'the conditional routing archive round trips form and submi
     assert.equal(target.db.prepare('SELECT count(*) AS n FROM routing_capabilities').get().n, 0);
     assert.deepEqual(await createArchive(destination), archive);
   } finally { source.db.close(); target.db.close(); }
+  } finally { source.db.close(); target.db.close(); }
+});
+
+async function createEmailedOffer(db) {
+  const compiled = await build({ entryPoints: ['src/core/features/booking-links/repository.ts'], bundle: true, write: false, platform: 'node', format: 'esm' });
+  const { BookingLinksRepository } = await import(`data:text/javascript;base64,${Buffer.from(compiled.outputFiles[0].text).toString('base64')}`);
+  const capability = randomBytes(32).toString('base64url');
+  const hash = randomBytes(32).toString('base64url');
+  const startAt = '2030-01-08T12:00:00.000Z', endAt = '2030-01-08T12:30:00.000Z';
+  const { kind, id: offerId } = await new BookingLinksRepository(sqliteBinding(db)).create({
+    kind: 'single_use', eventTypeId: 'event_types-1', expiresAt: endAt, offeredStarts: [startAt], holdHours: 48,
+  }, hash, [{ startAt, endAt, occupiedStartAt: startAt, occupiedEndAt: endAt }], {
+    recipient: 'archive-offer@example.test', host: { id: 'owner', email: 'owner@example.test' },
+    hostName: 'Owner', eventTitle: 'Planning call', url: `https://dial.example.test/book/host/planning?link=${capability}`,
+  });
+  assert.equal(kind, 'created');
+  return { offerId, capability, hash };
+}
+
+contract(['DATA-001', 'AGENT-003'], 'the emailed offer round-trips as history without mail or link authority', async () => {
+  const source = await fixture();
+  const target = await schemaModel();
+  try {
+    const { offerId, capability, hash } = await createEmailedOffer(source.db);
+    const archive = await createArchive(testPlatform(source.db));
+    assert.equal(JSON.stringify(archive).includes(capability), false, 'the offer URL never travels in queued mail');
+    assert.equal(JSON.stringify(archive).includes(hash), false, 'the offer lookup hash never travels');
+    const destination = testPlatform(target.db);
+    await restoreArchive(destination, archive);
+    const offerQuery = "SELECT * FROM booking_links WHERE id=?";
+    assert.deepEqual(target.db.prepare(offerQuery).get(offerId), source.db.prepare(offerQuery).get(offerId));
+    assert.equal(target.db.prepare("SELECT 1 FROM booking_link_tokens WHERE link_id=?").get(offerId), undefined);
+    const offerMailQuery = "SELECT * FROM delivery_outbox WHERE json_extract(payload_json,'$.bookingOfferId')=? ORDER BY next_attempt_at";
+    const sourceOfferMail = source.db.prepare(offerMailQuery).all(offerId);
+    const restoredOfferMail = target.db.prepare(offerMailQuery).all(offerId);
+    assert.equal(restoredOfferMail.length, 3);
+    for (const [index, restored] of restoredOfferMail.entries()) {
+      const original = sourceOfferMail[index];
+      const { text, ...retained } = JSON.parse(original.payload_json);
+      assert.ok(text.includes(capability));
+      assert.deepEqual(JSON.parse(restored.payload_json), { ...retained, archiveHistorical: true });
+      assert.deepEqual({ ...restored }, { ...original, payload_json: restored.payload_json, state: 'failed', last_error_code: 'restored_historical_command' });
+    }
+    assert.deepEqual(await createArchive(destination), archive);
+  } finally {
+    source.db.close();
+    target.db.close();
+  }
 });
 
 contract('DATA-001', 'the actual Base cancellation ledger survives the full populated census and unknown future schema remains refused', async () => {

@@ -2,6 +2,7 @@ export type ProviderFailureCode =
   | "push_channel_unrenewable"
   | "meeting_creation_failed"
   | "superseded_occurrence"
+  | "booking_offer_inactive"
   | "poll_reminder_inactive"
   | "group_waitlist_offer_inactive"
   | "report_schedule_inactive"

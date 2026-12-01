@@ -6,7 +6,7 @@ import type { PublicProfileRecord } from "../../host-profile";
 export type PublicProfile = PublicProfileRecord;
 export type PublicBookingPolicy = { lockedTimezone: string | null; rescheduleCutoffMinutes: number | null; cancellationCutoffMinutes: number | null; maxInviteeReschedules: number | null };
 export type PublicEvent = PublicEventTypeRecord & { bookingPolicy?: PublicBookingPolicy; price?: import("../../../shared/event-price").EventPrice };
-export type PublicEventPayload = { profile: PublicProfile; eventType: PublicEvent };
+export type PublicEventPayload = { profile: PublicProfile; eventType: PublicEvent; offerDeclinable?: boolean };
 
 /** PAY-001 and PAY-003: what the booking step shows before anything is held. */
 export type SelectionPayment = { amountCents: number; currency: "usd"; mode: "payment" | "setup"; priceCents: number; depositCents: number; balanceCents: number; balanceDueAt: string | null; freeWindowEndsAt: string | null; policy: string[]; taxRequired?: boolean; consent?: { version: string; text: string; lateCancelFeeCents: number; noShowFeeCents: number } };

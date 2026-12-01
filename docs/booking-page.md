@@ -52,6 +52,16 @@ A time is offered only if it fits your saved schedule, respects your scheduling 
 
 **Suggested times.** Each day lists up to five first, each with its reason. Times inside 09:00 to 17:00 for both of you come first, then those with the most free time around them. The rest appear under **Other times**.
 
+## Offer specific times
+
+Open **Event types** and use **Offer specific times** to choose up to 12 times for one recipient. Set when the offer expires and choose whether to hold the times. You can copy the offer link and email text to share yourself.
+
+To have Dial send the offer, select **Email the offer and follow up**, enter the recipient's address and choose **Send offer**. Dial follows up after two and five days if the offer is still open and has a future time. Choose an expiry beyond five days and offer times far enough ahead if you want both reminders to be eligible.
+
+If a delivery runs late, Dial waits the same interval before sending the next message. A failed delivery stops the remaining reminders.
+
+When the recipient books, Dial stops following up and releases the unused holds. The recipient can also decline on the offer page. Dial then closes the offer, releases the holds and emails you once.
+
 ## What your client sees
 
 1. **Choose a day and time.**

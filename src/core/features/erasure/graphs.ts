@@ -1,6 +1,9 @@
 import { defineErasure, type Declaration, type Edge } from "../../../modules/erasure/index.mjs";
 
 const child = (table: string, from: string, column: string): Edge => ({ table, from, on: { [column]: "id" } });
+export const offerCapabilityEdge: Edge = {
+  table: "booking_link_tokens", from: "delivery_outbox", where: "link_id=json_extract(?, '$.bookingOfferId')", params: ["payload_json"],
+};
 const mailEdges: Edge[] = [
   child("delivery_attempts", "delivery_outbox", "outbox_id"),
   child("operator_mail_invocations", "delivery_outbox", "outbox_id"),
@@ -41,4 +44,4 @@ export function requestGraph(statements?: Declaration["statements"]) {
   });
 }
 
-export const mailGraph = () => defineErasure({entity:"mail",root:{table:"delivery_outbox"},edges:mailEdges});
+export const mailGraph = () => defineErasure({entity:"mail",root:{table:"delivery_outbox"},edges:[...mailEdges, offerCapabilityEdge]});

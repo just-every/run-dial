@@ -32,7 +32,7 @@ contract('LINK-002','host offers held times and recipient books one at desktop a
     try {
       const page=await host.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
       await page.goto(origin+'/app/event-types');
-      const form=page.locator('form').filter({has:page.getByRole('button',{name:'Create offered-times link',exact:true})});
+      const form=page.locator('form').filter({has:page.getByLabel('Week starting',{exact:true})});
       await expect(form.getByRole('checkbox').first()).toBeEnabled({timeout:45000});
       await form.getByLabel('Week starting',{exact:true}).fill(new Date(Date.now()+10*86400000).toISOString().slice(0,10));
       await expect(form.getByRole('checkbox').first()).toBeEnabled({timeout:45000});
@@ -62,6 +62,7 @@ contract('LINK-002','host offers held times and recipient books one at desktop a
       const after=await (await host.request.get(origin+`/api/public/book/dial-host/intro/availability?week=${starts[0].slice(0,10)}`,{maxRetries:2})).json();
       assert.equal(starts.filter(start=>after.slots.some(s=>s.startAt===start)).length,2);
       await guest.goto(url);await expect(guest.getByRole('heading',{name:'This link has already been used.',exact:true})).toBeVisible();await snapshot(guest,width,'used');
+      if (width === 390) await declineFromEmailedOffer({ page, form, guest });
       assert.deepEqual(errors,[]);
     }finally{await host.close();await invitee.close();}
   }
@@ -70,4 +71,27 @@ async function snapshot(page,width,state) {
   assert.equal(await page.evaluate(()=>globalThis.document.documentElement.scrollWidth>globalThis.innerWidth),false,`${state} overflow at ${width}`);
   const axe=await new AxeBuilder({page}).analyze();assert.deepEqual(axe.violations.filter(v=>['serious','critical'].includes(v.impact)).map(v=>v.id),[],state);
   await page.screenshot({path:evidencePath(`offered-times-${width}-${state}.png`),fullPage:true});
+}
+
+async function declineFromEmailedOffer({ page, form, guest }) {
+  await form.getByRole('button', { name: 'Refresh times' }).click();
+  await form.getByRole('checkbox', { name: /, 10-/ }).filter({ visible: true }).first().check();
+  const followUp = form.getByRole('checkbox', { name: 'Email the offer and follow up' });
+  await expect(followUp).not.toBeChecked();
+  await followUp.check();
+  await form.getByLabel('Recipient email').fill('mobile-offer@example.test');
+  await form.getByLabel('Link expires (your device timezone)').fill(new Date(Date.now() + 8 * 86400000).toISOString().slice(0, 16));
+  const created = page.waitForResponse(response => new URL(response.url()).pathname === '/api/app/booking-links' && response.request().method() === 'POST');
+  await form.getByRole('button', { name: 'Send offer', exact: true }).click();
+  const response = await created;
+  assert.equal(response.status(), 201);
+  await expect(page.getByText('Offer email queued. Dial will follow up if the offer stays open.')).toBeVisible();
+  const { url } = await response.json();
+  await guest.goto(url);
+  await guest.getByRole('button', { name: 'Decline offer', exact: true }).click();
+  await guest.getByRole('button', { name: 'Keep offer open', exact: true }).click();
+  await guest.getByRole('button', { name: 'Decline offer', exact: true }).click();
+  await guest.getByRole('button', { name: 'Confirm decline', exact: true }).click();
+  await expect(guest.getByRole('heading', { name: 'Offer declined.', exact: true })).toBeVisible();
+  await snapshot(guest, 390, 'declined');
 }

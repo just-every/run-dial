@@ -9,7 +9,7 @@ import { dateInZone, shiftHostDate, type PickerAvailability, type PickerSlot } f
 import { OfferedTimeChoices } from "./offered-time-choices";
 
 type Host = Pick<ProfileRecord, "handle" | "timezone">;
-type CreatedOffer = { url: string; email: string };
+type CreatedOffer = { url: string; email: string; queued: boolean };
 const fieldLabel = "grid gap-2 text-sm font-[650] text-ink";
 
 export function OfferedTimesPanel({ events }: { events: EventTypeRecord[] }) {
@@ -55,11 +55,11 @@ export function OfferedTimesPanel({ events }: { events: EventTypeRecord[] }) {
       {profileError ? <div className="mt-4"><p role="alert" className="text-sm text-danger">{profileError}</p><Button type="button" variant="quiet" onClick={() => setRetry(value => value + 1)}>Retry profile</Button></div> : !host ? <p role="status" className="mt-4 text-sm text-soft">Loading host timezone…</p> : selectedEvent ? <OfferForm key={`${selectedEvent.id}:${host.handle}:${host.timezone}`} event={selectedEvent} host={host} onCreated={offer => { setCreated(offer); setCopyNotice(""); }} /> : null}
     </>}
     {created ? <div className="mt-6 grid gap-3 border-t border-line pt-5">
-      <p role="status" className="font-semibold">Your offered-times link is ready. Copy it before leaving this page.</p>
+      <p role="status" className="font-semibold">{created.queued ? "Offer email queued. Dial will follow up if the offer stays open." : "Your offered-times link is ready. Copy it before leaving this page."}</p>
       <label className={fieldLabel}>Offer link<Input readOnly value={created.url} onFocus={event => event.target.select()} /></label>
       <div><Button type="button" variant="secondary" onClick={() => void copy(created.url)}>Copy offer link</Button></div>
-      <label className={fieldLabel}>Email text<Textarea readOnly rows={8} value={created.email} onFocus={event => event.target.select()} /></label>
-      <div><Button type="button" variant="secondary" onClick={() => void copy(created.email)}>Copy email text</Button></div>
+      {!created.queued ? <><label className={fieldLabel}>Email text<Textarea readOnly rows={8} value={created.email} onFocus={event => event.target.select()} /></label>
+      <div><Button type="button" variant="secondary" onClick={() => void copy(created.email)}>Copy email text</Button></div></> : null}
       {copyNotice ? <p role="status" className="text-sm text-soft">{copyNotice}</p> : null}
     </div> : null}
   </Card>;
@@ -77,6 +77,8 @@ function OfferForm({ event, host, onCreated }: { event: EventTypeRecord; host: H
   const [selected, setSelected] = useState<PickerSlot[]>([]);
   const [hold, setHold] = useState("held");
   const [holdHours, setHoldHours] = useState("48");
+  const [followUp, setFollowUp] = useState(false);
+  const [recipient, setRecipient] = useState("");
   const [expiry, setExpiry] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -118,7 +120,7 @@ function OfferForm({ event, host, onCreated }: { event: EventTypeRecord; host: H
     try {
       const response = await fetch("/api/app/booking-links", {
         method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ kind: "single_use", eventTypeId: event.id, expiresAt: expiresAt.toISOString(), offeredStarts: selected.map(slot => slot.startAt), holdHours: hours }),
+        body: JSON.stringify({ kind: "single_use", eventTypeId: event.id, expiresAt: expiresAt.toISOString(), offeredStarts: selected.map(slot => slot.startAt), holdHours: hours, ...(followUp ? { followUpEmail: recipient.trim() } : {}) }),
       });
       if (!response.ok) throw new Error(await errorMessage(response));
       const result = await response.json() as { id: string; url: string };
@@ -127,7 +129,8 @@ function OfferForm({ event, host, onCreated }: { event: EventTypeRecord; host: H
         ...selected.map(slot => `${offeredLabel(slot, host.timezone)} — ${result.url}`), "",
         `Choose one time using the link above. The link expires ${operatorDateTime(expiresAt.toISOString(), host.timezone)}.`,
       ].join("\n");
-      onCreated({ url: result.url, email });
+      onCreated({ url: result.url, email, queued: followUp });
+      setFollowUp(false); setRecipient("");
       setSelected([]); setRefresh(value => value + 1);
     } catch (error) {
       setError(error instanceof Error ? error.message : "Creation could not be checked. Review your booking links before trying again.");
@@ -149,7 +152,15 @@ function OfferForm({ event, host, onCreated }: { event: EventTypeRecord; host: H
         <label className={fieldLabel}>Link expires (your device timezone)<Input type="datetime-local" value={expiry} required onChange={entry => setExpiry(entry.target.value)} /></label>
       </div>
       <p className="text-sm text-soft">{hold === "held" ? "Held times leave public availability until the hold ends, the link expires, or one time is booked." : "Times stay available to others and may be booked before your recipient chooses."}</p>
-      <div><Button disabled={!selected.length || loading || Boolean(availabilityError)}>{saving ? "Creating offer…" : "Create offered-times link"}</Button></div>
+      <label className="flex items-center gap-2 text-sm font-[650] text-ink">
+        <input type="checkbox" checked={followUp} onChange={entry => setFollowUp(entry.target.checked)} />
+        Email the offer and follow up
+      </label>
+      {followUp ? <div className="grid gap-2">
+        <label className={fieldLabel}>Recipient email<Input type="email" value={recipient} maxLength={320} required onChange={entry => setRecipient(entry.target.value)} /></label>
+        <p className="text-sm text-soft">Dial sends reminders after 2 and 5 days while the offer is open and there are future times to choose from.</p>
+      </div> : null}
+      <div><Button disabled={!selected.length || loading || Boolean(availabilityError)}>{saving ? "Creating offer…" : followUp ? "Send offer" : "Create offered-times link"}</Button></div>
     </fieldset>
     {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
   </form>;

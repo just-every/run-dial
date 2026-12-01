@@ -1,6 +1,7 @@
 import { waitlistMail } from "../group-events";
 import { requestOfferEventSupported } from "../booking-links";
 import type { ManagedCalendarCommandAdmission, ManagedCalendarRecoveryPair } from "../../platform/calendar/types";
+import { offerMailAuthorized, offerMailDue } from "./offer-mail/repository";
 import { duePollReminderIds, pollReminderAuthorized } from "./poll-reminders";
 import { customReminderAuthorized } from "../workflows";
 import { ConfirmationDeliveryRepository } from "./confirmation-repository";
@@ -63,6 +64,7 @@ export class DeliveryRepository {
         AND ${requestOfferEventSupported}`).bind(linkId, requestId, now).first());
   }
   pollReminderAuthorized(record: DeliveryOutboxRecord, now: string, secret: string) { return pollReminderAuthorized(this.binding,record,now,secret); }
+  offerMailAuthorized(record: DeliveryOutboxRecord, payload: Record<string, unknown>, now: string) { return offerMailAuthorized(this.binding, record, payload, now); }
   duePollReminderIds(now: string) { return duePollReminderIds(this.binding,now); }
 
   async recoverProcessing(now: string) {
@@ -94,7 +96,7 @@ export class DeliveryRepository {
     const records = await this.db
       .select({ id: deliveryOutbox.id })
       .from(deliveryOutbox)
-      .where(and(eq(deliveryOutbox.state, "pending"), sql`CASE WHEN json_valid(${deliveryOutbox.payloadJson}) THEN json_extract(${deliveryOutbox.payloadJson}, '$.archiveHistorical') END IS NOT 1`, lte(deliveryOutbox.nextAttemptAt, now), workflowMailSelectable(now)))
+      .where(and(eq(deliveryOutbox.state, "pending"), sql`CASE WHEN json_valid(${deliveryOutbox.payloadJson}) THEN json_extract(${deliveryOutbox.payloadJson}, '$.archiveHistorical') END IS NOT 1`, lte(deliveryOutbox.nextAttemptAt, now), workflowMailSelectable(now), offerMailDue(now)))
       .orderBy(asc(deliveryOutbox.nextAttemptAt), asc(deliveryOutbox.createdAt))
       .limit(limit);
     return records.map((record) => record.id);
@@ -104,7 +106,7 @@ export class DeliveryRepository {
     const updated = await this.db
       .update(deliveryOutbox)
       .set({ state: "processing", attempts: sql`${deliveryOutbox.attempts} + 1`, updatedAt: now })
-      .where(and(eq(deliveryOutbox.id, id), eq(deliveryOutbox.state, "pending"), sql`CASE WHEN json_valid(${deliveryOutbox.payloadJson}) THEN json_extract(${deliveryOutbox.payloadJson}, '$.archiveHistorical') END IS NOT 1`, lte(deliveryOutbox.nextAttemptAt, now), workflowMailSelectable(now)))
+      .where(and(eq(deliveryOutbox.id, id), eq(deliveryOutbox.state, "pending"), sql`CASE WHEN json_valid(${deliveryOutbox.payloadJson}) THEN json_extract(${deliveryOutbox.payloadJson}, '$.archiveHistorical') END IS NOT 1`, lte(deliveryOutbox.nextAttemptAt, now), workflowMailSelectable(now), offerMailDue(now)))
       .run();
     if (updated.meta.changes !== 1) return undefined;
     const [record] = await this.db

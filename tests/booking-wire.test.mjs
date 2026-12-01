@@ -32,8 +32,8 @@ async function wireJourney(t, feature) {
     cleaned = true;
     if (server?.exitCode === null) { const stopped = new Promise(done => server.once("exit", done)); try { process.kill(-server.pid, "SIGTERM"); } catch { server.kill("SIGTERM"); } await stopped; }
     await nativeRuntime?.dispose();
-    // C.1 keeps captured Worker evidence free of generated manage capability URLs.
-    await writeFile(evidencePath("booking-wire-worker.log"), output.replace(/\/manage\/(?:invite\/)?[^/?\s"'<>]+/gu, "/manage/[redacted]")); await rm(state, { recursive: true, force: true });
+    const evidence = output.replace(/\/manage\/(?:invite\/)?[^/?\s"'<>]+/gu, "/manage/[redacted]").replace(/([?&](?:link|token)=)[^&\s"'<>]+/gu, "$1[redacted]");
+    await writeFile(evidencePath("booking-wire-worker.log"), evidence); await rm(state, { recursive: true, force: true });
   };
   t.after(cleanup);
   const run = args => new Promise((done, reject) => {
@@ -97,3 +97,4 @@ test("Spanish built-in confirmation preserves saved language, local times, autho
 test("Google owned outage duplicates recover only for a current authorized booking and verified provider pair", t => wireJourney(t, "google-duplicate-recovery"));
 
 contract("AGENT-002", "hosts approve and email only selected request times and the booked link releases unused holds", t => wireJourney(t, "request-offer"));
+contract("AGENT-003", "time offers follow up twice and stop after booking, decline or expiry", t => wireJourney(t, "offer-follow-up"));
