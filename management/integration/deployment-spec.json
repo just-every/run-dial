@@ -636,6 +636,12 @@
       "name": "0104_confirmation_language.sql",
       "sha256": "519d02ef06ca59680a388d21b0422d9b138e8b251dbe75b5965501a6cc1616e9",
       "sql": "-- Existing event types retain the English built-in confirmation until explicitly changed.\nALTER TABLE event_types ADD COLUMN confirmation_language TEXT NOT NULL DEFAULT 'en'\n CHECK(confirmation_language IN ('en', 'es'));\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0105_booking_preferences.sql",
+      "sha256": "eec8dad177236b97d303556658dbeb7af807e1bc16680e1ac7be6f0c85a7164a",
+      "sql": "-- Existing bookings retain the English, 12-hour presentation they had before.\nALTER TABLE bookings ADD COLUMN invitee_language TEXT NOT NULL DEFAULT 'en'\n CHECK(invitee_language IN ('en', 'es'));\n\nALTER TABLE bookings ADD COLUMN invitee_time_format TEXT NOT NULL DEFAULT '12'\n CHECK(invitee_time_format IN ('12', '24'));\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

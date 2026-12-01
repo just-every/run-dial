@@ -260,30 +260,7 @@ export class BookingsService {
     const manageToken = await this.managedTokenFromNonce(input.nonce);
     const manageTokenHash = await hashToken(manageToken, this.runtime.SESSION_SECRET);
     const emails = await this.confirmationEmails({ profile, event, invitee, preferences, startAt: selection.slot.startAt, endAt: selection.slot.endAt, inviteeTimezone: input.inviteeTimezone, manageToken, bookingId, calendarRequired: selection.calendarRequired });
-    const claimInput: BookingClaim = {
-      clickIds, embedded: input.embedded ?? false,
-      entitlement,
-      attribution,
-      postBookingRedirectUrl: bookingRedirect({ event, selection: { startAt: selection.slot.startAt, endAt: selection.slot.endAt, inviteeTimezone: input.inviteeTimezone }, invitee, hostName: profile.name, bookingId, attribution }),
-      bookingId,
-      occurrenceId,
-      nonceId: nonce.id,
-      nonceHash,
-      payloadHash,
-      manageTokenId,
-      manageTokenHash,
-      manageTokenExpiresAt: expiresAt,
-      event,
-      invitee,
-      selection: { startAt: selection.slot.startAt, endAt: selection.slot.endAt, inviteeTimezone: input.inviteeTimezone },
-      hostTimezone: profile.timezone,
-      hostDate,
-      occupiedStartAt: new Date(Date.parse(selection.slot.startAt) - event.beforeBufferMinutes * 60_000).toISOString(),
-      occupiedEndAt: new Date(Date.parse(selection.slot.endAt) + event.afterBufferMinutes * 60_000).toISOString(),
-      now,
-      calendarPayload: selection.calendarRequired !== false ? { bookingId, occurrenceId, icalUid: `dial-${bookingId}@dial`, eventTitle: event.title, startAt: selection.slot.startAt, endAt: selection.slot.endAt, hostTimezone: profile.timezone, lockedTimezone: event.bookingPolicy?.lockedTimezone, invitee: { name: invitee.name, email: invitee.email }, location: event.locationValue, locationType: event.locationType } : undefined,
-      emails,
-    };
+    const claimInput: BookingClaim = { ...claimBase, entitlement, manageTokenHash, emails };
     const approvalSettings=await this.repository.approvals.settings(event.id);
     if(approvalSettings.required){
       const token=await this.approvals.token(input.nonce),url=new URL(`/manage/${token}`,this.runtime.APP_URL).toString();

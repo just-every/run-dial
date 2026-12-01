@@ -79,8 +79,9 @@ export class BookingsRepository {
   async claim(input: BookingClaim, payment?: { holdId: string; statements: D1PreparedStatement[] }, approval?: {id:string;operatorId:string}): Promise<"claimed" | "slot_taken" | "blocked"> {
     const event = input.event;
     // Claims held before the preference migration can already carry a localized confirmation.
-    const confirmation = input.emails.find(email => email.recipientRole === "invitee" && email.messageKind === "confirmation");
-    const language = input.preferences?.language ?? event.confirmationLanguage ?? confirmation?.confirmationLanguage ?? "en";
+    const language = input.preferences?.language ?? event.confirmationLanguage
+      ?? input.emails.find(email => email.recipientRole === "invitee" && email.messageKind === "confirmation")?.confirmationLanguage
+      ?? "en";
     const meetingState = event.locationType === "google_meet" ? "pending" : "not_required";
     const nonce = await this.getNonce(input.nonceHash);
     const approvalAdmission = approval && payment ? {sql:"EXISTS(SELECT 1 FROM booking_approval_requests WHERE id=? AND state='pending' AND claim_json IS NOT NULL AND json_extract(payment_json,'$.holdId')=? AND ((json_extract(payment_json,'$.mode')='payment' AND json_extract(payment_json,'$.state')='capture_pending') OR (json_extract(payment_json,'$.mode')='setup' AND json_extract(payment_json,'$.state')='authorized' AND expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now')))) AND EXISTS(SELECT 1 FROM payment_holds WHERE id=? AND state IN ('held','processing') AND claim_json IS NOT NULL)",params:[approval.id,payment.holdId,payment.holdId]} : undefined;

@@ -92,12 +92,15 @@ try {
   // A second visitor can explicitly override the Spanish event default. The
   // first confirmation retains its own choices even after changes to the event.
   await page.goto(picker);
-  await page.getByLabel("Idioma").selectOption("en");
   await page.locator(".pb-slot-button:enabled").first().click();
-  await expect(page.getByRole("heading", { name: "Confirm this time." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Confirma este horario." })).toBeVisible();
   const englishEmail = "english-visitor@example.test";
-  await page.getByLabel("Name", { exact: true }).fill("Robin Chen");
-  await page.getByLabel("Email", { exact: true }).fill(englishEmail);
+  await page.getByLabel("Nombre", { exact: true }).fill("Robin Chen");
+  await page.getByLabel("Correo electrónico", { exact: true }).fill(englishEmail);
+  await page.getByLabel("Idioma").selectOption("en");
+  await expect(page.getByRole("heading", { name: "Confirm this time." })).toBeVisible();
+  await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Robin Chen");
+  await expect(page.getByLabel("Email", { exact: true })).toHaveValue(englishEmail);
   await page.getByRole("button", { name: "Confirm booking" }).click();
   await expect(page.getByRole("heading", { name: "Booking confirmed." })).toBeVisible();
 
