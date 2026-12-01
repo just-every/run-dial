@@ -1,6 +1,6 @@
 # Backups and export
 
-Dial can write the durable data of a local or hosted install to one private archive file, and restore that file into a fresh, empty local install. Use it for backups and before every update. The data is yours, and it leaves in a plain, documented format.
+Dial can write the durable data of a local or hosted install to one private archive file, and restore that file into a fresh, empty local install. Use the full archive for backups and before every update. The Bookings CSV is a reporting extract with fewer columns and is not a restore input.
 
 > [!NOTE]
 > Hosted export runs from Settings while you are signed in as an owner. Hosted restore is not offered: restore a backup into an empty local Dial to check that it works.
@@ -8,10 +8,8 @@ Dial can write the durable data of a local or hosted install to one private arch
 ## Two commands
 
 ```bash
-pnpm run export -- \
-  --output exports/dial.rer
-pnpm run import -- \
-  --input exports/dial.rer --yes
+rer export --output exports/dial.rer --json
+rer import --input exports/dial.rer --yes
 ```
 
 Use `pnpm run import`, not `pnpm import`. Plain `pnpm import` is a different built-in pnpm command that converts another package manager's lockfile. The extra `run` selects Dial's restore command.
@@ -45,7 +43,7 @@ Everything durable:
 - Alternative requests, delivery attempts, settings and the audit trail.
 - Calendar connection details and sync state, without the credentials.
 
-Each part of the archive is checked before restore. Restore with the same version of Dial that made the archive, or a later one: a later version fills in anything new with its default. Restore refuses an archive from a different or modified version, or one that has been changed since it was written, and says why before it changes anything. A local install that Run Edit Run manages keeps managing its own database upgrades, so export and import work with it as they are.
+Each part of the archive is checked before restore. Restore with the exact source revision that wrote it, including your fork's migrations. Some older archive schemas have an explicit upgrade path, but a later version can reject a schema it does not recognize. For an update rehearsal, restore on the original revision first, then apply the new source and let setup migrate the restored installation. Restore refuses an altered archive or an unrecognized schema before applying archived data.
 
 ## What it leaves out
 
@@ -68,33 +66,26 @@ A hosted install keeps its `SESSION_SECRET` in `.rer/deploy/<environment>.secret
 Restore only works into an install that has no data at all: no owner, no rows and no files.
 
 1. Stop `pnpm run dev` or `pnpm run preview`.
-2. Empty the destination. In an existing checkout, reset it:
+2. Create a separate checkout at the revision that made the archive. Install dependencies there without starting Dial or running setup, since those commands can create an owner:
 
    ```bash
-   pnpm run reset -- --yes
+   rer install
    ```
 
-   In a fresh checkout, install the dependencies instead, and do not run setup, because setup creates an owner:
-
-   ```bash
-   pnpm run deps
-   ```
-
-3. Put your original `.dev.vars` back in the checkout root, readable only by you.
-4. Put the archive in `exports/`, readable only by you, and run the import command above. Import applies the migrations itself, checks the whole archive, then restores it.
+3. Restore the private settings from your secret store to `.dev.vars` in the destination root with mode `0600`. Keep the original `SESSION_SECRET`. For a hosted archive, configure the destination's own local origin and mail/provider settings separately from the hosted deployment.
+4. Put the archive in the destination's `exports/` with mode `0600`, or give import the absolute path to the private archive outside the checkout. Run the import command above. Import applies the migrations itself, checks the whole archive, then restores it.
 5. Run setup with the original owner's email and start Dial; `rer dev` prints the `RER_OPEN` link that signs you in as that owner:
 
    ```bash
-   pnpm run setup -- \
-     --owner-email you@example.com
-   pnpm run dev
+   rer setup --owner-email you@example.com
+   rer dev
    ```
 
-To prove the round trip, export again with `--json` and compare the new `contentHash` with the first one. They match when the data is the same.
+For a same-revision backup rehearsal, export the imported destination again to a **new** filename with `--json` immediately after import, before starting Dial or editing settings. Compare its `contentHash` with the original export. Verify the original owner, event settings, bookings and retained assets after startup. For an upgrade, separately check those records and behavior after migration, since an intentional schema or data change can change the hash.
 
-If a restore fails, keep the archive, do not use that destination, and start again from step 2.
+If restore fails or is interrupted, keep the archive and start again in another empty destination. If you intentionally reuse an existing local destination, first stop it, back up any data and settings you need from it, then use `rer reset --yes` there before step 3.
 
-An archive in the older format that earlier versions of Dial wrote cannot be imported here. Restore it with the version of Dial that wrote it, update that install, then export again.
+The current importer rejects the old unverified version 1 format. If you still have the original installation, update it in place and export again. If you only have the old archive, use the revision that wrote it in an isolated checkout, then update and re-export. See [Operations](../OPERATIONS.md#export-and-local-restore).
 
 ## After you restore
 
