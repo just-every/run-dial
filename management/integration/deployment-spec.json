@@ -636,6 +636,12 @@
       "name": "0104_confirmation_language.sql",
       "sha256": "519d02ef06ca59680a388d21b0422d9b138e8b251dbe75b5965501a6cc1616e9",
       "sql": "-- Existing event types retain the English built-in confirmation until explicitly changed.\nALTER TABLE event_types ADD COLUMN confirmation_language TEXT NOT NULL DEFAULT 'en'\n CHECK(confirmation_language IN ('en', 'es'));\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0105_routing_booking_handoff.sql",
+      "sha256": "3410bfe2efaa1b42642216ebb8a252167edb9d11b817a33617fd85c57ce0b683",
+      "sql": "-- Keep route booking authority and its redirect snapshot with the\n-- installation-local submission capability, outside portable history.\nALTER TABLE routing_capabilities ADD COLUMN booking_handoff_hash TEXT;\nALTER TABLE routing_capabilities ADD COLUMN booking_handoff_expires_at TEXT;\nALTER TABLE routing_capabilities ADD COLUMN booking_redirect_json TEXT;\nCREATE UNIQUE INDEX routing_booking_handoff_idx ON routing_capabilities(booking_handoff_hash)\n WHERE booking_handoff_hash IS NOT NULL;\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

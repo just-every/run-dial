@@ -1703,7 +1703,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "bd7bf84ad31835bc94464f5e412d0a65feadd05a8c04bbeea81985a56ec61fdc",
+      "sha256": "26bc066aa4191775eef82915e0b76205a6e6dc5933ea3128f6ca5ea84940b7e1",
       "executable": false
     },
     "migrations/core/0001_configuration_spine.sql": {
@@ -4487,7 +4487,7 @@
       "executable": false
     },
     "scripts/archive/prior-schemas.mjs": {
-      "sha256": "de7288e72ce39aca1818f225a53cfdd3f11659910a3746994afdd5eed571d3d4",
+      "sha256": "27952ea3a0bed32160d01738cac1e16ebc4a3ac7719714f780f7d3aa06ad9055",
       "executable": false
     },
     "scripts/archive/private-links.mjs": {
