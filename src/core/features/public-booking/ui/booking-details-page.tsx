@@ -150,7 +150,7 @@ function BookingDetailsContent({ handle, slug, capability, embedded }: { handle:
       if (!token) throw new Error("Weekly confirmation did not return a manage link");
       forgetRecoveryDraft(handle, slug);
       forgetSelection(handle, slug, capability);
-      if (await completeBooking(confirmation, false, search)) return;
+      if (await completeBooking(confirmation, false)) return;
       window.location.assign(bookingPath(handle, slug, "/confirmed", false, { token }, window.location.search));
     } catch {
       if (currentSubmission()) {
@@ -232,7 +232,7 @@ function BookingDetailsContent({ handle, slug, capability, embedded }: { handle:
       const confirmation = await response.json() as CommittedConfirmation;
       if (!currentSubmission()) return;
       forgetRecoveryDraft(handle, slug, intake);
-      if (await completeBooking(confirmation, embedded, search)) return;
+      if (await completeBooking(confirmation, embedded)) return;
       const token = manageToken(confirmation.manageUrl);
       if (!token) { setNotice("Your booking was recorded, but its receipt could not be opened. Check your confirmation email."); return; }
       window.location.assign(bookingPath(handle, slug, "/confirmed", embedded, { token }, window.location.search));

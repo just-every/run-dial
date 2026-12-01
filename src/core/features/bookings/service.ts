@@ -735,7 +735,7 @@ export class BookingsService {
       ...(booking.changePolicy ? { changePolicy: booking.changePolicy } : {}),
       event: { eventTitle: booking.eventTitle, durationMinutes: booking.durationMinutes },
       host: { name: profile.name, timezone: booking.hostTimezone, avatarKey: profile.avatarKey },
-      occurrence: { startAt: booking.occurrence.startAt, endAt: booking.occurrence.endAt },
+      occurrence: { startAt: booking.occurrence.startAt, endAt: booking.occurrence.endAt, sequence: booking.occurrence.sequence },
       inviteeTimezone: booking.inviteeTimezone,
       location: { label: booking.locationLabel, state: locationState, ...(locationValue ? { value: locationValue } : {}) },
       calendarState: booking.calendarState,

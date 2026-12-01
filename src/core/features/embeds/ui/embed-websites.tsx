@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button, Input } from "../../../app/ui/primitives";
-
-export type EmbedMode = "inline" | "modal";
+import type { EmbedMode } from "../snippet";
 
 type Props = {
   origins: string[];

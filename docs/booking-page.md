@@ -76,6 +76,13 @@ Under **Alternative request email** in the event type's email settings, choose w
 
 ## Embed it on your site
 
-In **Settings**, under **Embed**, choose the event, then **Copy inline code** or **Copy popup code** and paste it where you want the flow. The first copy asks for your site's address and allows it. Popup adds a button that opens the flow in a window.
+In **Settings**, under **Embed**, choose a published event. The first copy asks for your site's address so Dial can allow that site to display the booking flow. Paste the copied HTML where you want it to appear.
+
+- **Copy inline code** places the booking flow directly on the page.
+- **Copy popup code** places a button that opens the booking dialog.
+- **Copy floating widget** adds a fixed **Book a time** button at the bottom right of the page.
+- **Copy popup text link** places a text link that opens the same dialog. Keep the link and its script together when you paste the snippet. You can edit the visible link text.
+
+Listen for `dial:date-selected`, `dial:booked`, `dial:rescheduled` and `dial:canceled` on the parent page's `window`. Date selection supplies `event.detail.date` in `YYYY-MM-DD` form. Booking, rescheduling and cancellation supply `event.detail.bookingReference`. If the event type has a thank-you page, the parent navigates there after it receives `dial:booked`.
 
 Next, set up mail and optional calendar integration in [Calendar and email](calendar-and-email.md).

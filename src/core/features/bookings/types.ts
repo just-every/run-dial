@@ -155,7 +155,7 @@ export type BookingConfirmation = {
   bookingReference?: string;
   event: Pick<BookingRecord, "eventTitle" | "durationMinutes">;
   host: { name: string; timezone: string; avatarKey?: string | null };
-  occurrence: Pick<BookingOccurrence, "startAt" | "endAt">;
+  occurrence: Pick<BookingOccurrence, "startAt" | "endAt"> & Partial<Pick<BookingOccurrence, "sequence">>;
   inviteeTimezone: string;
   location: { label: string; value?: string; state: "ready" | "pending" };
   calendarState: DeliveryState | "not_required";

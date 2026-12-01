@@ -4,17 +4,16 @@
  * up to 25 keys / 50 values per key / 4000 chars per value), and utm_source,
  * utm_medium, utm_campaign, utm_term, utm_content or source (500 chars each).
  * Only these bounded fields are copied to the iframe; data attributes retain their
- * existing handle, event slug and inline/modal meanings. Values never verify identity.
+ * existing handle and event slug. Values never verify identity.
  */
 export const embedBootstrap = String.raw`(() => {
   const current = document.currentScript;
-  const booked = new Set();
   const boot = () => {
     const scripts = current ? [current] : Array.from(document.querySelectorAll('script[data-dial-embed][src*="/embed/dial.js"]'));
     scripts.forEach(script => {
       if (script.dataset.dialMounted) return;
       const handle = script.dataset.dialHandle, slug = script.dataset.dialEmbed, mode = script.dataset.dialMode || 'inline';
-      if (!handle || !slug || !['inline', 'modal'].includes(mode)) return;
+      if (!handle || !slug || !['inline', 'modal', 'floating', 'text'].includes(mode)) return;
       script.dataset.dialMounted = 'true';
       const scriptUrl = new URL(script.src, window.location.href), source = scriptUrl.origin;
       const query = new URLSearchParams(), answerKeys = new Map();
@@ -27,32 +26,48 @@ export const embedBootstrap = String.raw`(() => {
         if (values.size < 50 && !values.has(value)) { values.add(value); query.append(key, value); }
         answerKeys.set(key, values);
       }
-      const frames = new Set();
+      const delivered = new Set();
+      let activeFrame, lastDate;
       window.addEventListener('message', message => {
-        if (message.origin !== source || !Array.from(frames).some(f => f.contentWindow === message.source)) return;
+        if (message.origin !== source || !activeFrame?.contentWindow || activeFrame.contentWindow !== message.source) return;
         const data = message.data;
-        if (!data || typeof data !== 'object' || data.type !== 'dial:booked' || typeof data.bookingReference !== 'string' || !/^[A-Za-z0-9_-]{1,160}$/.test(data.bookingReference) || booked.has(data.bookingReference)) return;
-        let redirectUrl;
-        if (typeof data.redirectUrl === 'string') {
-          try { const url = new URL(data.redirectUrl); if (url.protocol === 'https:' && !url.username && !url.password) redirectUrl = url.href; } catch { /* Invalid redirects never navigate. */ }
+        if (!data || typeof data !== 'object') return;
+        if (data.type === 'dial:date-selected') {
+          if (typeof data.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(data.date) || data.date === lastDate) return;
+          lastDate = data.date;
+          window.dispatchEvent(new CustomEvent(data.type, { detail: { date: data.date } }));
+          return;
         }
-        booked.add(data.bookingReference);
-        window.dispatchEvent(new CustomEvent('dial:booked', { detail: { bookingReference: data.bookingReference } }));
-        if (redirectUrl) window.location.assign(redirectUrl);
+        if (!['dial:booked', 'dial:rescheduled', 'dial:canceled'].includes(data.type) || typeof data.bookingReference !== 'string' || !/^[A-Za-z0-9_-]{1,160}$/.test(data.bookingReference)) return;
+        const rescheduled = data.type === 'dial:rescheduled';
+        if (rescheduled && (!Number.isSafeInteger(data.sequence) || data.sequence < 1)) return;
+        const key = data.type + ':' + data.bookingReference + (rescheduled ? ':' + data.sequence : '');
+        if (delivered.has(key)) return;
+        delivered.add(key);
+        if (data.type === 'dial:booked') lastDate = undefined;
+        window.dispatchEvent(new CustomEvent(data.type, { detail: { bookingReference: data.bookingReference } }));
+        if (data.type === 'dial:booked' && typeof data.redirectUrl === 'string') {
+          try { const url = new URL(data.redirectUrl); if (url.protocol === 'https:' && !url.username && !url.password) window.location.assign(url.href); } catch { /* Invalid redirects never navigate. */ }
+        }
       });
       const frame = () => {
         const f = document.createElement('iframe'), parent = window.location.origin;
         const url = new URL('/embed/' + encodeURIComponent(handle) + '/' + encodeURIComponent(slug), source);
         url.search = query.toString(); url.searchParams.set('parent', parent); url.hash = 'dial-parent=' + encodeURIComponent(parent);
-        f.src = url.href; f.referrerPolicy = 'no-referrer'; f.title = 'Book ' + slug; f.loading = 'lazy';
-        f.style.cssText = 'width:100%;min-height:680px;border:0;background:transparent';
-        frames.add(f); return f;
+        f.src = url.href; f.referrerPolicy = 'no-referrer'; f.title = 'Book ' + slug; f.loading = mode === 'inline' ? 'lazy' : 'eager';
+        f.style.cssText = 'display:block;width:100%;border:0;background:transparent;' + (mode === 'inline' ? 'min-height:680px' : 'height:min(680px,calc(100dvh - 48px))');
+        lastDate = undefined;
+        activeFrame = f;
+        return f;
       };
       if (mode === 'inline') { script.insertAdjacentElement('afterend', frame()); return; }
-      Array.from(document.querySelectorAll('[data-dial-embed]')).filter(trigger => trigger !== script && trigger.getAttribute('data-dial-embed') === slug).forEach(trigger => {
+      const bind = trigger => {
+        trigger.setAttribute('aria-haspopup', 'dialog');
         const open = event => {
+          if (trigger instanceof HTMLAnchorElement && (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)) return;
           event.preventDefault();
-          const shell = document.createElement('div'), card = document.createElement('div'), close = document.createElement('button'), origin = document.activeElement, f = frame();
+          if (activeFrame) return;
+          const shell = document.createElement('div'), card = document.createElement('div'), close = document.createElement('button'), f = frame();
           let dismiss;
           const keydown = e => {
             if (e.key === 'Escape') { e.preventDefault(); dismiss(); return; }
@@ -64,7 +79,7 @@ export const embedBootstrap = String.raw`(() => {
               else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
             }
           };
-          dismiss = () => { document.removeEventListener('keydown', keydown); frames.delete(f); shell.remove(); if (origin instanceof HTMLElement) origin.focus(); };
+          dismiss = () => { document.removeEventListener('keydown', keydown); activeFrame = undefined; shell.remove(); trigger.focus(); };
           shell.setAttribute('role', 'dialog'); shell.setAttribute('aria-modal', 'true'); shell.setAttribute('aria-label', 'Schedule a time');
           shell.style.cssText = 'position:fixed;z-index:2147483647;inset:0;padding:24px;display:grid;place-items:center;background:rgba(8,36,31,.48)';
           card.style.cssText = 'position:relative;width:min(760px,100%);max-height:100%;overflow:auto;background:#fffefa;border-radius:18px';
@@ -78,6 +93,22 @@ export const embedBootstrap = String.raw`(() => {
           trigger.setAttribute('role', 'button'); trigger.tabIndex = 0;
           trigger.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); trigger.click(); } });
         }
+      };
+      if (mode === 'floating') {
+        const trigger = document.createElement('button');
+        trigger.type = 'button'; trigger.textContent = 'Book a time';
+        trigger.style.cssText = 'position:fixed;z-index:2147483646;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));min-height:44px;padding:0 18px;border:0;border-radius:999px;background:#153d34;color:#fff;font:600 16px system-ui;cursor:pointer';
+        bind(trigger);
+        document.body.append(trigger);
+        return;
+      }
+      if (mode === 'text') {
+        const link = script.previousElementSibling;
+        if (link instanceof HTMLAnchorElement && link.dataset.dialText === handle + '/' + slug && link.origin === source) bind(link);
+        return;
+      }
+      document.querySelectorAll('[data-dial-embed]:not(script)').forEach(trigger => {
+        if (trigger.getAttribute('data-dial-embed') === slug) bind(trigger);
       });
     });
   };

@@ -16,6 +16,9 @@ Owners can configure one follow-up email per event type under **Advanced setting
 ## Winning-time poll booking
 
 `tests/booking-wire.test.mjs` exercises host confirmation on local workerd with native D1 and synthetic calendar and mail providers. It checks a fresh provider conflict, concurrent duplicate requests, invitation delivery, release of the other holds and the closed outcome after erasure. The first participant receives their manage link in a private confirmation even when the event normally uses calendar-only confirmation. `tests/booking-record.test.mjs` exercises private voting and host booking details in Chromium at 1440 and 390 pixels. Migration 0105 adds nullable outcome fields, and `tests/export-base-adoption.test.mjs` checks the populated upgrade and archive relationship.
+## Website booking embeds
+
+- EMBED-001 covers the new floating widget and popup text link in Settings. The two-origin Chromium journey uses a fixture publisher and a local Dial Worker to exercise both snippets and inline booking, including the cookie-free lifecycle and the BOOK-013 redirect. Builder-specific installers, appearance controls and paid or approval handoffs are outside this browser coverage.
 
 ## Release 0.5.0 (20 Oct 2026)
 

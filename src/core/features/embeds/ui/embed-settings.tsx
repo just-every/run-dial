@@ -4,10 +4,14 @@ import { api, errorMessage } from "../../../api/client";
 import { Button, Card, Select, noticeClassName } from "../../../app/ui/primitives";
 import { SectionHeading } from "../../../app/ui/page-header";
 import { readProfile } from "../../host-profile";
-import { embedSnippet } from "../snippet";
-import { EmbedWebsites, type EmbedMode } from "./embed-websites";
+import { embedSnippet, type EmbedMode } from "../snippet";
+import { EmbedWebsites } from "./embed-websites";
 
 type EventSummary = { id: string; slug: string; title: string; status: string };
+const copyLabels: Record<EmbedMode, string> = {
+  inline: "Inline embed copied.", modal: "Popup embed copied.",
+  floating: "Floating widget copied.", text: "Popup text link copied.",
+};
 
 export function EmbedSettingsCard({ publicOrigin }: { publicOrigin: string }) {
   const [origins, setOrigins] = useState<string[]>([]);
@@ -45,7 +49,7 @@ export function EmbedSettingsCard({ publicOrigin }: { publicOrigin: string }) {
   async function writeCode(mode: EmbedMode) {
     try {
       await navigator.clipboard.writeText(embedSnippet(publicOrigin, handle, slug, mode));
-      setNotice(`${mode === "inline" ? "Inline" : "Popup"} embed copied.`);
+      setNotice(copyLabels[mode]);
     } catch { setError("The embed could not be copied. Allow clipboard access and try Copy again."); }
   }
 
@@ -91,6 +95,8 @@ export function EmbedSettingsCard({ publicOrigin }: { publicOrigin: string }) {
       <div className="flex flex-wrap gap-3">
         <Button type="button" variant="secondary" onClick={() => void copy("inline")} disabled={copyDisabled}>Copy inline code</Button>
         <Button type="button" onClick={() => void copy("modal")} disabled={copyDisabled}>Copy popup code</Button>
+        <Button type="button" variant="secondary" onClick={() => void copy("floating")} disabled={copyDisabled}>Copy floating widget</Button>
+        <Button type="button" variant="secondary" onClick={() => void copy("text")} disabled={copyDisabled}>Copy popup text link</Button>
       </div>
     </div>
     <EmbedWebsites origins={origins} disabled={saving || !events} copyMode={copyMode} onCancelCopy={() => setCopyMode(undefined)} onSave={saveOrigins} />
