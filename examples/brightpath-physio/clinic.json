@@ -1,0 +1,52 @@
+{
+  "profile": {
+    "name": "Brightpath Physio",
+    "handle": "brightpath-physio",
+    "title": "Physiotherapy appointments in Leeds",
+    "biography": "Our 30 practitioners work across Headingley, Chapel Allerton, Leeds city centre and Horsforth. Online booking here is for our Headingley clinic. Please arrive 10 minutes early in clothing you can move comfortably in.",
+    "timezone": "Europe/London",
+    "focusAreas": [
+      { "label": "Sports injuries" },
+      { "label": "Back and joint pain" },
+      { "label": "Post-operative rehabilitation" }
+    ],
+    "socialProof": []
+  },
+  "settings": {
+    "color": "#14594D",
+    "locationType": "in_person",
+    "locationLabel": "Brightpath Physio, Headingley",
+    "locationValue": "Brightpath Physio, 14 Example Lane, Headingley, Leeds (fictional reception)",
+    "listed": true,
+    "alternativeRequestsEnabled": false,
+    "slotIncrementMinutes": 15,
+    "bookingHorizonDays": 60,
+    "beforeBufferMinutes": 0,
+    "afterBufferMinutes": 0,
+    "hostDayBookingLimit": null,
+    "questions": [],
+    "availability": [
+      { "weekday": 1, "startMinute": 540, "endMinute": 1020 },
+      { "weekday": 2, "startMinute": 540, "endMinute": 1020 },
+      { "weekday": 3, "startMinute": 540, "endMinute": 1020 },
+      { "weekday": 4, "startMinute": 540, "endMinute": 1020 },
+      { "weekday": 5, "startMinute": 540, "endMinute": 1020 }
+    ]
+  },
+  "eventTypes": [
+    {
+      "slug": "initial-assessment",
+      "title": "Initial physiotherapy assessment",
+      "description": "Choose this if you are new to Brightpath or have a new concern. Bring any relevant referral letters with you.",
+      "durationMinutes": 45,
+      "minimumNoticeMinutes": 1440
+    },
+    {
+      "slug": "follow-up",
+      "title": "Follow-up physiotherapy",
+      "description": "Choose this if your Brightpath physiotherapist has asked you to book a follow-up. Bring your current exercise plan if you have one.",
+      "durationMinutes": 30,
+      "minimumNoticeMinutes": 240
+    }
+  ]
+}

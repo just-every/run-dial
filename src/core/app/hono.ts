@@ -1,6 +1,7 @@
 import { confirmationLanguageRoutes } from "../features/locales";
 import { consentRoutes } from "../features/api-credentials/consent";
 import { credentialRoutes } from "../features/api-credentials/routes";
+import { apiAccessPage, isApiAccessPage } from "../features/api-credentials/access-page";
 import { credentialOAuthRoutes } from "../features/api-credentials/oauth";
 import { publicApiRoutes } from "../features/public-api/routes";
 import { webhookRoutes } from "../features/webhooks/routes";
@@ -190,11 +191,17 @@ async function requireSession(context: Context<AppEnvironment>, next: Next) {
   const importing=context.req.path.startsWith('/api/app/move-in/');
   const apiAdministration=/^\/api\/app\/(api-credentials|oauth-applications|api-hosts)(\/|$)/.test(context.req.path);
   const consent=/^\/api\/app\/oauth\//.test(context.req.path);
-  if(authority?.role!=='owner'&&!(authority?.role==='admin'&&(importing||apiAdministration||consent))){
+  const path = context.req.path.replace(/\/$/, "");
+  const admin = authority?.role === "admin";
+  if (admin && (path === "/app" || path === "/setup")) {
+    return context.redirect(apiAccessPage, 302);
+  }
+  const credentialDocument = isApiAccessPage(context.req.path);
+  if(authority?.role!=='owner'&&!(admin&&(importing||apiAdministration||consent||credentialDocument))){
     await discardRequestBody(context.req.raw);
     return apiError(context,403,'role_forbidden',`This role cannot perform ${importing?'move-in':context.req.path}.`);
   }
-  if (document) {
+  if (document && !credentialDocument) {
     const completed = await context.get("services").hostSetup.completion();
     const setup = /^\/setup(\/|$)/.test(context.req.path);
     if (!completed && !setup) return context.redirect("/setup", 302);

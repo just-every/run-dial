@@ -90,6 +90,40 @@ test(contractTitle("OPER-005", "local dev identity signs in as the owner and a p
   const invited = await fetch(origin + "/api/app/operators", { method: "POST", headers: { cookie: persona.header, origin, "content-type": "application/json" }, body: JSON.stringify({ email: "invited@dial.test" }) });
   assert.equal(invited.status, 201, "a dev session can change data through the booking coordinator");
 
+  await context.test(contractTitle("AUTH-008", "an invited API administrator reaches credentials without owner workspace or archive access"), async () => {
+    const adminEmail = "integration-admin@dial.test";
+    const adminInvitation = await fetch(origin + "/api/app/api-administrators", {
+      method: "POST", headers: { cookie: owner.header, origin, "content-type": "application/json" }, body: JSON.stringify({ email: adminEmail }),
+    });
+    assert.equal(adminInvitation.status, 201);
+    const admin = await signInAs({ origin, key: TEST_DEV_KEY, as: adminEmail, returnTo: "/setup" });
+    const adminGet = path => fetch(origin + path, { redirect: "manual", headers: { cookie: admin.header } });
+    for (const path of ["/setup", "/app"]) {
+      const response = await adminGet(path);
+      assert.equal(response.status, 302);
+      assert.equal(response.headers.get("location"), "/app/api-access");
+    }
+    const accessPage = await adminGet("/app/api-access");
+    assert.equal(accessPage.status, 200);
+    assert.match(accessPage.headers.get("cache-control"), /no-store/);
+    assert.match(await accessPage.text(), /API credentials and connected apps/);
+    for (const path of ["/app/settings", "/app/bookings", "/app/api-access/extra", "/api/app/bookings", "/api/app/reports/bookings.csv", "/api/app/operators"]) {
+      assert.equal((await adminGet(path)).status, 403, path);
+    }
+    assert.equal((await adminGet("/api/portability/status")).status, 401);
+    const anonymousAccess = await fetch(origin + "/app/api-access", { redirect: "manual" });
+    assert.equal(anonymousAccess.status, 302);
+    assert.match(anonymousAccess.headers.get("location"), /^\/signin\?/);
+    const issued = await fetch(origin + "/api/app/api-credentials", {
+      method: "POST", headers: { cookie: admin.header, origin, "content-type": "application/json" },
+      body: JSON.stringify({ name: "Local integration", scopes: ["bookings:read"], expiresAt: new Date(Date.now() + 86400000).toISOString() }),
+    });
+    assert.equal(issued.status, 201);
+    await issued.body?.cancel();
+    const credentials = await (await adminGet("/api/app/api-credentials")).json();
+    assert.equal(credentials.credentials[0].name, "Local integration");
+  });
+
   const left = await fetch(origin + "/auth/dev/enter?as=signed-out", { redirect: "manual", headers: { cookie: persona.header } });
   assert.equal(left.status, 303);
   assert.equal((await session(persona.header)).status, 401, "signing out revokes the dev session");

@@ -70,6 +70,16 @@ Under **Alternative request email** in the event type's email settings, choose w
 
 **Open requests** lets you start before your calendar is ready. On an unpublished event type it shows only the request form, with no times. It needs a saved profile, alternative requests turned on and a passing mail check.
 
+## Categorise bookings by event type
+
+Use a separate event type when a category has its own duration, booking
+instructions or scheduling rules. A booking stores its event type identity and
+title at confirmation. In **Bookings**, use **Event type** to select the category
+and combine it with the invitee search or date filters. **Download bookings CSV**
+contains all booking rows matching those filters, including their `eventTypeId`
+and `eventTitle`. The CSV excludes answers and private annotations. Use the full
+[backup](backups.md) to retain those records.
+
 ## Embed it on your site
 
 In **Settings**, under **Embed**, choose the event, then **Copy inline code** or **Copy popup code** and paste it where you want the flow. The first copy asks for your site's address and allows it. Popup adds a button that opens the flow in a window.

@@ -1,0 +1,9 @@
+import { publicDeploymentConfigSchema } from "../core/shared/config";
+
+export const publicDeploymentConfig = publicDeploymentConfigSchema.parse({
+  owner: { name: "Brightpath Physio" },
+  description: "Book a physiotherapy assessment or follow-up at our Headingley clinic.",
+  privacyNoticeUrl: "/privacy",
+  theme: { primary: "#14594D", accent: "#EDF7F4", radius: "999px" },
+  showPoweredBy: false,
+});

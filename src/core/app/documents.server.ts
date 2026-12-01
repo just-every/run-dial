@@ -9,8 +9,21 @@ import { createServices } from "./services";
 import type { AppBindings } from "./bindings";
 import { parseRuntimeEnvironment } from "../shared/runtime-env";
 import { canReadEmbedDocument } from "./embed-document-policy";
+import { credentialAdministrator } from "../features/api-credentials/authority";
 
 const bindings = () => env as unknown as AppBindings;
+
+/** The credentials workspace gets no owner shell, profile or workspace reads. */
+export async function requireApiAccessPage() {
+  const bound = bindings();
+  const runtime = parseRuntimeEnvironment(bound);
+  const services = privateRequestServices(bound) ?? createServices(bound.DB, runtime, bound.ASSETS, { files: bound.FILES });
+  const session = await nativeRequestSession(getRequest(), services.operators.auth);
+  if (!session) throw redirect({ to: "/signin" });
+  if (!await credentialAdministrator(bound.DB, session.operator.id)) {
+    throw new Response(null, { status: 403, headers: { "cache-control": "no-store" } });
+  }
+}
 
 export async function readPrivateShell(setup = false, path = "/app") {
   const bound = bindings();

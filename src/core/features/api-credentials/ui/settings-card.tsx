@@ -11,7 +11,7 @@ export async function credentialRequest<T=unknown>(path:string,body?:unknown):Pr
  if(!response.ok){const data=await response.json() as {error?:{message?:string}};throw new Error(data.error?.message??"This credential action could not be completed.");}
  return response.status===204?undefined as T:response.json() as Promise<T>;
 }
-export function ApiCredentialsCard(){
+export function ApiCredentialsCard({ showConsent = true }: { showConsent?: boolean }){
  const [loaded,setLoaded]=useState(false);
  const [tokens,setTokens]=useState<Item[]>([]),[apps,setApps]=useState<Item[]>([]),[hosts,setHosts]=useState<{id:string;name:string}[]>([]);
  const [name,setName]=useState(""),[kind,setKind]=useState("token"),[hostId,setHostId]=useState(""),[expiry,setExpiry]=useState(""),[redirectUri,setRedirectUri]=useState("");
@@ -25,8 +25,8 @@ export function ApiCredentialsCard(){
  const scopeName=(scope:string)=>labels[scope as CredentialScope]??scope;
  return <Card id="api-credentials" className="min-w-0 p-5 sm:p-6 xl:col-span-2">
   <SectionHeading icon="code" title="API credentials and connected apps" />
-  <p className="mt-3 text-sm leading-6 text-soft">Grant only the access an integration needs. A credential cannot open operator pages, export data, erase people or change roles. Revoking access stops its next API request.</p>
-  <ConsentReview request={credentialRequest} />
+  <p className="mt-3 text-sm leading-6 text-soft">Grant only the access an integration needs. A credential cannot open operator pages, download workspace backups, erase people or change roles. Revoking access stops its next API request.</p>
+  {showConsent ? <ConsentReview request={credentialRequest} /> : null}
   {error?<p role="alert" className={noticeClassName("error","mt-3")}>{error}</p>:null}
   {notice?<p role="status" className={noticeClassName("success","mt-3")}>{notice}</p>:null}
   {secret?<section aria-label="One-time API secret" className="mt-5 rounded-xl border border-line bg-row p-4"><h3 className="font-semibold">Store this secret now</h3><p className="mt-2 text-sm">It is shown once. Keep it in your application's private secret store.</p><code className="mt-3 block break-all text-sm" data-api-secret>{secret}</code><Button className="mt-3" type="button" variant="secondary" onClick={()=>setSecret(undefined)}>I stored the secret</Button></section>:null}
