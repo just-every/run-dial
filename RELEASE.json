@@ -15,6 +15,7 @@
   ],
   "contractChanges": {
     "AUTH-008": "Unreleased: a native API administrator signs in to the existing credential controls on a dedicated private page. Credential scopes, owner-only workspace and archive access are unchanged.",
+    "BRAND-001": "Unreleased: the booking header uses the owner name from the public deployment configuration when set.",
     "REPORT-003": "Unreleased: the owner can download the existing booking CSV with the Bookings list's active filters. Other reporting exports and scheduled reports are outside this change."
   },
   "extensionPointChanges": [],

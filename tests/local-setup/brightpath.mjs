@@ -1,16 +1,19 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { chromium } from "@playwright/test";
+import { build } from "esbuild";
 import { csvRecords } from "../../src/core/features/move-in/providers/csv.ts";
 import { openGate } from "../dev-key.mjs";
 import { nativeSignIn } from "./native-signin.mjs";
 
 export async function brightpathCsvJourney(origin) {
   const clinic = JSON.parse(await readFile(new URL("../../examples/brightpath-physio/clinic.json", import.meta.url), "utf8"));
+  const config = await build({ entryPoints: ["src/ext/public-config.ts"], bundle: true, write: false, platform: "node", format: "esm" });
+  const { publicDeploymentConfig } = await import(`data:text/javascript;base64,${Buffer.from(config.outputFiles[0].text).toString("base64")}`);
   const browser = await chromium.launch({ headless: true });
   try {
     const owner = await browser.newContext({ acceptDownloads: true });
-    const invitee = await browser.newContext();
+    const invitee = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const page = await owner.newPage();
     await openGate(owner, origin);
     await nativeSignIn(page, { origin });
@@ -44,6 +47,15 @@ export async function brightpathCsvJourney(origin) {
     assert.ok(link);
     await call(`/api/app/event-types/${assessment.id}/copy-report`, { method: "POST", data: { url: link.url }, headers: { "X-Dial-Copy-Report": "1" } });
     assert.equal((await call("/api/app/host-setup/complete", { method: "POST" })).kind, "completed");
+
+    const bookingPage = await invitee.newPage();
+    assert.equal((await bookingPage.goto(link.url)).status(), 200);
+    const ownerName = publicDeploymentConfig.owner?.name;
+    const brand = bookingPage.getByRole("link", { name: `${ownerName ?? "Dial"} home`, exact: true });
+    await brand.waitFor();
+    if (ownerName) assert.equal((await brand.innerText()).trim(), ownerName);
+    assert.equal(await bookingPage.locator(".pb-theme").evaluate(node => node.style.getPropertyValue("--dial-primary").trim()), publicDeploymentConfig.theme.primary);
+    assert.equal(await bookingPage.evaluate(() => globalThis.document.documentElement.scrollWidth > globalThis.innerWidth), false);
 
     assert.equal((await page.goto(origin + "/app/bookings")).status(), 200);
     await page.getByRole("heading", { name: "Bookings", exact: true }).waitFor();

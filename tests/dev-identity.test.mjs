@@ -154,7 +154,7 @@ test(contractTitle("OPER-005", "local dev identity signs in as the owner and a p
     } finally { await browser.close(); }
   });
 
-  await context.test(contractTitle("REPORT-003", "the Brightpath booking list downloads exactly the matching appointment category"), async () => {
+  await context.test(contractTitle(["REPORT-003", "BRAND-001"], "Brightpath publishes two branded appointment categories and downloads exactly the filtered booking"), async () => {
     await brightpathCsvJourney(origin);
   });
 

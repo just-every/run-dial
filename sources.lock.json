@@ -887,7 +887,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "0b5f9a01d808f367c3b3c0c547913dc4e51b895c680816974078218f0a75f99a",
+      "sha256": "801bc834aac8f161ed574f571f0f6252b8706cd2f56642edf619df8108c1d41f",
       "executable": false
     },
     "ADAPTERS.md": {
@@ -915,7 +915,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "4d37a7e98defc4f9600a801d14589714c4ab4f09947d47324015d72b4fff4429",
+      "sha256": "a9713f33b5f5ad5fb081de70f9ae3fa675c35321aad9f1b2bd9bf5665722894a",
       "executable": false
     },
     "CLAUDE.md": {
@@ -923,7 +923,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "2d70db5116363fa925e20e747a64c7eb03cc1d513ab04224b823582d771be3e6",
+      "sha256": "48c3b4718b5a394dfbf2556881f4bc6859247b897de9bcd7021dce442bb52ee0",
       "executable": false
     },
     "DEMO.md": {
@@ -971,7 +971,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "a8093da6e54b8ba397905902fab983be50a1258c470992893a6520e03d27b876",
+      "sha256": "7917ccc78d272bac82c4b9f384f1b5c1f7ee1d781004bcb15bdbc317ce65e2b1",
       "executable": false
     },
     "docs/getting-started.md": {
@@ -1699,7 +1699,7 @@
       "executable": false
     },
     "examples/brightpath-physio/README.md": {
-      "sha256": "1b5c3463f51f0b9a44e380b07d045868f7863438f261a71f41a733478b717cad",
+      "sha256": "72f5bccb2f5b77005879a7878d479370540ae64eb57cbc5b1f9ee66e9bfda9a5",
       "executable": false
     },
     "foundation/runtime/icon-head.ts": {
@@ -4391,7 +4391,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "50f3e2f6fed9983556f82bbab3707575294b0a56bf89a19c81aec1e9f4da3c18",
+      "sha256": "6b84bfb9e540fd90286c6d2b0cc077d984b0cb73d8f00cbd9d3f0445414dfc89",
       "executable": false
     },
     "RELEASE.md": {
@@ -7743,7 +7743,7 @@
       "executable": false
     },
     "src/core/features/public-booking/ui/public-booking.css": {
-      "sha256": "c4fe66a9e3fc8b932585fa31baf2ad2878c8c6d954e9bf6d61d38b598aac6d71",
+      "sha256": "27e785c3dd8979ccab92f6f07253c80d090a1a77b418b36766a83db9366e6a7f",
       "executable": false
     },
     "src/core/features/public-booking/ui/public-forms.css": {
@@ -7755,7 +7755,7 @@
       "executable": false
     },
     "src/core/features/public-booking/ui/public-shell.tsx": {
-      "sha256": "61743799a4f4a0def341eed0d8170cdd622d4ed153321041f7db6bbb9a4850f9",
+      "sha256": "8d9472a371f06a7e448534dd21ab35a95449ae3331e17dbbd25e8b918bfde1f8",
       "executable": false
     },
     "src/core/features/public-booking/ui/recovery-page.tsx": {
@@ -8547,7 +8547,7 @@
       "executable": false
     },
     "src/core/shared/config.ts": {
-      "sha256": "5147f9f559946060bed72f849922f3db019e5bdd15d1558ee3f61ac371edce50",
+      "sha256": "11b38c2da190126abe42c59f72e9ea533607ef6a4ec9a7cf5d9dcd458f355801",
       "executable": false
     },
     "src/core/shared/correspondence.ts": {
@@ -9827,7 +9827,7 @@
       "executable": false
     },
     "tests/dev-identity.test.mjs": {
-      "sha256": "fdac1b527c0f78b57744b23d32fe5973629523f59ecd654f0f3a10a3301103aa",
+      "sha256": "5c4cc1c1cc2bba5c5670b616e653f2653b200b02d608480505deb1269ab3f2bd",
       "executable": false
     },
     "tests/dev-key.mjs": {
@@ -10059,7 +10059,7 @@
       "executable": false
     },
     "tests/local-setup/brightpath.mjs": {
-      "sha256": "e0771d698e337bd4f8ead20c6ef86831e1806aece2c47efab4b8bc7ff2aa0976",
+      "sha256": "761e604b6e505f6a92ac2e42bf40a8665154a4fec3cb571670526889130c1a25",
       "executable": false
     },
     "tests/local-setup/browser-diagnostics.mjs": {

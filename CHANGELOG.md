@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-API administrators sign in to a dedicated credentials page. Owners can download a CSV of the bookings matching their active list filters. The update and backup guides now include a restore-first rehearsal and a worked business example. There are no new migrations.
+API administrators sign in to a dedicated credentials page. Owners can download a CSV of the bookings matching their active list filters. The booking header shows the configured owner name. The update and backup guides now include a restore-first rehearsal and a worked business example. There are no new migrations.
 
 ## 0.5.3 — 2026-12-01
 
