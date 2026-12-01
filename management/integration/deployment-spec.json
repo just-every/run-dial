@@ -636,6 +636,12 @@
       "name": "0104_confirmation_language.sql",
       "sha256": "519d02ef06ca59680a388d21b0422d9b138e8b251dbe75b5965501a6cc1616e9",
       "sql": "-- Existing event types retain the English built-in confirmation until explicitly changed.\nALTER TABLE event_types ADD COLUMN confirmation_language TEXT NOT NULL DEFAULT 'en'\n CHECK(confirmation_language IN ('en', 'es'));\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0105_booking_invitee_history.sql",
+      "sha256": "9a2134e3a938bfeeaba80a01d8ec8d13b44d40cd3d7be3d1fd0a09d0853ae34c",
+      "sql": "-- Keep per-invitee brief reads independent of the total workspace booking count.\nCREATE INDEX booking_invitee_history_idx ON bookings(invitee_email_folded);\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

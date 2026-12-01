@@ -1703,7 +1703,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "bd7bf84ad31835bc94464f5e412d0a65feadd05a8c04bbeea81985a56ec61fdc",
+      "sha256": "3772a6284fb7ebcdf7268ceaaf4906dfb349d81ee4c7aa63b1b2c375fa45f471",
       "executable": false
     },
     "migrations/core/0001_configuration_spine.sql": {
