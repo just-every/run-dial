@@ -356,9 +356,9 @@ Gap: Role refusals carried by `OPER-001`.
 
 EMBED-001 is partial: Website embeds and builder plugins.
 
-Evidence: `src/core/features/embeds/snippet.ts`, `src/core/features/embeds/service.ts`, `tests/embed-document-authorization.test.mjs`
+Evidence: `tests/embed-document-authorization.test.mjs`, `tests/embed-document-authorization/browser.mjs`, `src/core/features/embeds/snippet.ts`, `src/core/features/embeds/embed-bootstrap.ts`
 
-Gap: The cited paths cover part of the clause; the rest is still to build.
+Gap: Copyable floating and text-link popups, native booking changes, parent events, prefill and attribution, and the popup redirect ship. Builder-specific installation, height, colors and host-detail controls remain.
 
 EMBED-002 is missing: Browser extension.
 
@@ -538,7 +538,7 @@ BOOK-013 is done: Redirect after booking.
 
 Evidence: `tests/booking-wire/link-context-journey.mjs`, `src/core/features/bookings/link-context.ts`, `src/core/features/embeds/embed-bootstrap.ts`, `tests/embed-document-authorization.test.mjs`; `evidence/contract/2026-10-17/BOOK-013/`
 
-Gap: Per-routing-route configuration and the popup widget are carried by `ROUTE-002` and `EMBED-001`, which each name this clause.
+Gap: The popup widget is exercised under `EMBED-001`. Per-routing-route configuration remains under `ROUTE-002`.
 
 BOOK-014 is partial: Ask the invitee to pick a new time.
 

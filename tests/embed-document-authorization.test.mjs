@@ -5,9 +5,11 @@ import { stripComments } from "./html-text.mjs";
 import { call, data, origin, read, start, stop } from "./embed-document-authorization/runtime.mjs";
 import { parentFrame } from "./embed-document-authorization/parent-frame.mjs";
 
+import { embedBrowserJourney } from "./embed-document-authorization/browser.mjs";
+
 const parent = "https://allowed.example.test";
 const eventPath = "/embed/dial-host/intro";
-let selection, receipt, token, week;
+let selection, receipt, token, week, eventId;
 const withParent = (path, value = parent) => `${path}${path.includes("?") ? "&" : "?"}${new URLSearchParams({ parent: value })}`;
 const detailsPath = () => `${eventPath}/details?${new URLSearchParams({ nonce: selection.nonce, startAt: selection.selection.startAt, inviteeTimezone: "UTC" })}`;
 const confirmedPath = () => `${eventPath}/confirmed?${new URLSearchParams({ token })}`;
@@ -46,7 +48,7 @@ async function allowed(path, expectedText) {
 
 before(async () => {
   await start();
-  await data("/__fixtures/setup", {});
+  ({ eventId } = await data("/__fixtures/setup", {}));
   await state({ allowedOrigins: [parent] });
   const event = await data("/api/public/events/dial-host/intro");
   week = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
@@ -141,3 +143,5 @@ contract("PUBLIC-004", "authorized embed manage keeps native reschedule, token e
   assert.equal((await allowed(confirmedPath(), "This booking is cancelled.")).state, "cancelled");
   assert.ok(new URL(receipt.manageUrl).origin === origin, "native capability belongs to the isolated install");
 });
+
+contract(["EMBED-001", "BOOK-013"], "two origins exercise copied floating, text and inline embeds with cookie-free lifecycle events and post-booking navigation", () => embedBrowserJourney(eventId));

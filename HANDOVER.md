@@ -1,5 +1,9 @@
 # Dial handover
 
+## Website booking embeds
+
+- EMBED-001 covers the new floating widget and popup text link in Settings. The two-origin Chromium journey uses a fixture publisher and a local Dial Worker to exercise both snippets and inline booking, including the cookie-free lifecycle and the BOOK-013 redirect. Builder-specific installers, appearance controls and paid or approval handoffs are outside this browser coverage.
+
 ## Release 0.5.0 (20 Oct 2026)
 
 - 0.5.0 carries AUTH-001, DATA-003, NOTIFY-008 and REQUEST-004 (per-event alternative-request routing) to done, with NOTIFY-001, NOTIFY-009's invitation manage link (migrations 0064 and 0065), PUBLIC-006, BOOK-009, BOOK-011, BOOK-012, REQUEST-003, OPER-002, CUSTOM-001 and EDITOR-001 landed since 0.4.2. Pins rer 0.2.68.
