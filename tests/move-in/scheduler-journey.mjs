@@ -33,6 +33,8 @@ export async function schedulerImports(){
    assert.equal(booking.occurrence.startAt,'2027-01-05T15:00:00.000Z');assert.equal(booking.occurrence.endAt,'2027-01-05T15:30:00.000Z');
    assert.equal(booking.locationValue,'Main office');
    assert.ok(booking.answers.some(answer=>answer.label==='Project goal'&&answer.value==='A new, useful\nworkspace'));
+   assert.deepEqual((await rt.db.prepare('SELECT private_at_collection FROM booking_answers WHERE booking_id=?').bind(booking.id).all()).results,
+    [{private_at_collection:null}], 'Move-in preserves the answer without assuming it was public at collection');
    const events=(await result(await rt.api('/api/app/event-types')));assert.equal(events.length,1);assert.equal(events[0].status,'draft');
    if(source.name!=='SavvyCal')assert.equal((await rt.db.prepare('SELECT count(*) AS n FROM recurring_availability_windows WHERE weekday=2 AND start_minute=540 AND end_minute=1020').first()).n,1);
    await noEffects(rt);

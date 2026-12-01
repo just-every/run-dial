@@ -7147,7 +7147,7 @@
       "executable": false
     },
     "src/core/features/move-in/targets.ts": {
-      "sha256": "06e7b45bd14fb9b8ad206b19568fb3ac19315ad4d95dddc5d7a067c1e4d22933",
+      "sha256": "ac1e634a4df717c633d52e792d9fab270a0c99d3662ad9f7aa9163c9cef40888",
       "executable": false
     },
     "src/core/features/move-in/ui/differences-list.tsx": {
@@ -9131,7 +9131,7 @@
       "executable": false
     },
     "tests/archive/fixture.mjs": {
-      "sha256": "5896f0c76557c2a477c39e1e5fb7eb799b54d9878332f050102e65b44fc4c40d",
+      "sha256": "d48356aaffebdc683957c307064264e7a360e1bd02583d81ab90decfcd602c34",
       "executable": false
     },
     "tests/archive/group-upgrade.mjs": {
@@ -10635,7 +10635,7 @@
       "executable": false
     },
     "tests/move-in/scheduler-journey.mjs": {
-      "sha256": "ecfe7da285347edc324bddd3ff8ea34b8db35e47b095dd00e897335b2e18f399",
+      "sha256": "88570ba16f80c04b752973558d8b29500feafc956c17a6c9bd3d88b806e3b7a2",
       "executable": false
     },
     "tests/move-in/upload.mjs": {
