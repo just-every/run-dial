@@ -21,6 +21,7 @@ export const applicationTables = [
 
   "analytics_settings", "analytics_connections", "analytics_deliveries",
   "dial_portability_admission",
+  "round_robin_pools", "round_robin_pool_hosts", "round_robin_assignments", "workspace_audit",
   "teams", "team_event_types", "routing_forms", "routing_submissions", "routing_capabilities",
   "webhook_subscriptions", "webhook_deliveries",
   "anonymized_audit",

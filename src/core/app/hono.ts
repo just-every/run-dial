@@ -54,6 +54,8 @@ import { publicAbuseRoutes } from "../features/public-abuse";
 import { accountingRoutes } from "../features/payments/accounting-routes";
 import { paymentRoutes } from "../features/payments";
 import { reportRoutes } from "../features/reports";
+import { fairnessRoutes } from "../features/reports/fairness-routes";
+import { isFairnessDocument } from "../features/reports/fairness-contract";
 import { auditRoutes } from "../features/audit/routes";
 
 /** Compose typed sub-apps so AppType retains the complete Hono RPC schema. */
@@ -135,6 +137,7 @@ export function createApp(documents?: { fetch(request: Request): Promise<Respons
     .route("/", externalRoutingRoutes)
     .route("/", noticeRoutes)
     .route("/", reportRoutes())
+    .route("/", fairnessRoutes)
     .route("/", auditRoutes)
     .route("/", recurringPreviewRoutes)
     .route("/", publicBookingRoutes)
@@ -190,11 +193,14 @@ async function requireSession(context: Context<AppEnvironment>, next: Next) {
   const importing=context.req.path.startsWith('/api/app/move-in/');
   const apiAdministration=/^\/api\/app\/(api-credentials|oauth-applications|api-hosts)(\/|$)/.test(context.req.path);
   const consent=/^\/api\/app\/oauth\//.test(context.req.path);
-  if(authority?.role!=='owner'&&!(authority?.role==='admin'&&(importing||apiAdministration||consent))){
+  const fairness=/^\/api\/app\/reports\/round-robin(\/|$)/.test(context.req.path)
+    || context.req.path === "/api/app/audit/round-robin" || isFairnessDocument(context.req.path);
+  const reportAdmin = authority?.role === "admin" && fairness;
+  if(authority?.role!=='owner'&&!(authority?.role==='admin'&&(importing||apiAdministration||consent||fairness))){
     await discardRequestBody(context.req.raw);
     return apiError(context,403,'role_forbidden',`This role cannot perform ${importing?'move-in':context.req.path}.`);
   }
-  if (document) {
+  if (document && !reportAdmin) {
     const completed = await context.get("services").hostSetup.completion();
     const setup = /^\/setup(\/|$)/.test(context.req.path);
     if (!completed && !setup) return context.redirect("/setup", 302);

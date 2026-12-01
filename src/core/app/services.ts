@@ -1,6 +1,7 @@
 import { EventConfirmationLanguages } from "../features/locales";
 import { MailBrandReader } from "../features/delivery/mail-brand";
-import { TeamsRepository } from "../features/teams";
+import { RoundRobinRepository, TeamsRepository } from "../features/teams";
+import { FairnessReport } from "../features/reports/fairness";
 import { RoutingRepository } from "../features/routing";
 import { WebhookSubscriptions } from "../features/webhooks/subscriptions";
 import { WebhookDelivery } from "../features/webhooks/delivery";
@@ -61,6 +62,7 @@ export function createServices(binding: D1Database, runtime: RuntimeEnvironment,
   const noticeTransport=adapters.paymentsTransport??fetch;
   const analytics={settings:new AnalyticsSettings(binding,runtime.SESSION_SECRET),delivery:new AnalyticsDelivery(binding,runtime.SESSION_SECRET,adapters.paymentsTransport??fetch)};
   const notices={destinations:new NoticeDestinations(binding,runtime,noticeTransport),delivery:new NoticeDelivery(binding,runtime,noticeTransport),erasure:new NoticeErasure(binding,runtime,noticeTransport)};
+  const roundRobin = new RoundRobinRepository(binding);
   const hostProfile = new HostProfileService(new HostProfileRepository(binding));
   const calendar = new CalendarConnectionService(new CalendarConnectionRepository(binding), runtime, adapters.calendar);
   const mailConfig = mailConfiguration(runtime);
@@ -91,6 +93,8 @@ export function createServices(binding: D1Database, runtime: RuntimeEnvironment,
     rememberedDetails: new RememberedDetails(binding,runtime.SESSION_SECRET,runtime.APP_URL,bookings),
     notices,
     teams: new TeamsRepository(binding),
+    roundRobin,
+    fairness: new FairnessReport(roundRobin),
     routing: new RoutingRepository(binding),
     webhooks: { subscriptions: new WebhookSubscriptions(binding, runtime.SESSION_SECRET, webhookTransport), delivery: new WebhookDelivery(binding, runtime.SESSION_SECRET, webhookTransport) },
     analytics,

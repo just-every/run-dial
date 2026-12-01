@@ -44,6 +44,7 @@ export async function eraseRemovedOperator(db:D1Database,target:{id:string;email
     // longer an identity, and its public account label need not carry that email.
     {sql:`UPDATE calendar_connections SET account_email=NULL WHERE ${emailFoldSql("account_email") }=?`,params:[email]},
     {sql:"UPDATE anonymized_audit SET actor_id=NULL WHERE actor_id=?",params:[target.id]},
+    {sql:"UPDATE workspace_audit SET actor_id=NULL WHERE actor_id=?",params:[target.id]},
     ...await deleteRows(db,fence,"person_erasure_locks","email=? AND receipt_id IS NULL",[email]),
     {sql:"DELETE FROM rer_erasure_guard",params:[]}, erasureAuthority(actor),
   ];

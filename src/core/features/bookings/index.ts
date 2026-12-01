@@ -14,5 +14,5 @@ export { attributionSchema } from "./link-context";
 
 export { invitationManageUrl } from "./invitation-capability";
 
-export { operatorListSchema, resolveOperatorBookingQuery } from "./operator-query";
+export { instantSchema, operatorListSchema, resolveOperatorBookingQuery } from "./operator-query";
 export type { BookingExportRow } from "./operator-export";

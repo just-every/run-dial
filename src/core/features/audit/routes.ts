@@ -10,11 +10,19 @@ const page = z.object({
   offset: z.coerce.number().int().min(0).max(Number.MAX_SAFE_INTEGER).default(0),
 }).strict();
 
-// Mounted behind the native owner-session boundary in createApp.
+// Mounted behind the native session and audit authorization in createApp.
 export const auditRoutes = new Hono<AppEnvironment>()
   .use("/api/app/audit/*", async (context, next) => {
     context.header("Cache-Control", "private, no-store");
     await next();
+  })
+  .get("/api/app/audit/round-robin", validate("query", page), async context => {
+    const { limit, offset } = context.req.valid("query");
+    const entries = await context.get("apiDatabase").prepare(`SELECT id, action, subject_id AS poolId,
+        actor_id AS actorId, created_at AS at FROM workspace_audit
+        WHERE action = 'round_robin_window_reset' ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`)
+      .bind(limit, offset).all<{ id: string; action: string; poolId: string; actorId: string | null; at: string }>();
+    return context.json({ entries: entries.results });
   })
   .get("/api/app/audit/erasures", validate("query", page), async context => {
     const { limit, offset } = context.req.valid("query");
