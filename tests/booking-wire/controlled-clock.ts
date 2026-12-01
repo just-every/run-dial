@@ -2,7 +2,7 @@ const WallDate = Date;
 let wireTime: number | undefined;
 
 class WireDate extends WallDate {
-  constructor(value?: string | number) { super(value ?? WireDate.now()); }
+  constructor(value?: string | number) { super(value === undefined ? WireDate.now() : value); }
   static now() { return wireTime ?? WallDate.now(); }
 }
 

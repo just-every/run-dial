@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Button, Input, Textarea } from "../../../app/ui/primitives";
 import { SettingReadState, useSettingRead, writeSetting } from "../../../app/ui/autosave-setting";
-import { maxFollowUpDelayMinutes, type FollowUpSettings } from "../types";
+import { maxFollowUpDelayMinutes, type FollowUpSettings } from "../../../shared/follow-up-settings";
 
 export function FollowUpEditor({ eventId }: { eventId: string }) {
   const path = `/api/app/event-types/${eventId}/follow-up`;

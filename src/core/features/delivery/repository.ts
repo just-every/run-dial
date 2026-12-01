@@ -12,7 +12,7 @@ import { connectionAlertMail } from "./connection-mails";
 import { pendingMeetFollowUp } from "./pending-meet";
 import { operatorMailRevoked, operatorRecipientAdmission } from "./operator-mail";
 import { calendarErasureRepair, calendarCleanupOutcome } from "../erasure";
-import { workflowDue } from "../workflows/eligibility";
+import { workflowDue } from "../workflows";
 
 export type DeliveryKind = "calendar_upsert" | "calendar_cancel" | "mail_send" | "reminder";
 export type DeliveryOutboxRecord = {
@@ -256,8 +256,10 @@ export class DeliveryRepository {
     const values: unknown[] = [wire, wire, wire];
     if (hasHtml) values.push(wire);
     if (manageUrl !== undefined) values.push(manageUrl);
-    values.push(record.id);
-    await this.binding.prepare(`UPDATE delivery_outbox SET payload_json = ${frozenPayload} WHERE id = ? AND state = 'processing'`).bind(...values).run();
+    values.push(record.id, record.attempts);
+    const result = await this.binding.prepare(`UPDATE delivery_outbox SET payload_json = ${frozenPayload}
+      WHERE id = ? AND state = 'processing' AND attempts = ?`).bind(...values).run();
+    return result.meta.changes === 1;
   }
 
   async bookingMailMuted(email: string) {

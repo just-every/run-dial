@@ -1,5 +1,13 @@
 # Dial handover
 
+## Post-meeting follow-ups
+
+Owners can configure one follow-up email per event type under **Advanced settings → Emails and calendar invite**. It starts off with a 60-minute delay and no attendance requirement. Enabling the follow-up applies to bookings made from that point. The message can include links the owner supplies. Automatic outstanding-balance links under PAY-003 remain open.
+
+`tests/workflow-follow-up.test.mjs` drives the owner settings, public booking, operator changes and real Cron in local Workerd with a controlled clock. The synthetic SendGrid edge receives one message at the replacement time and one after an attendance mark, and receives none for a cancellation or a no-show in an attendance-gated event. The test also checks that editing a delay moves an unsent email. Migration 0105 keeps the triggers of existing workflow rules. These checks use the local runtime and synthetic provider.
+
+`tests/booking-record.test.mjs` saved and reloaded the settings at 1440 and 390 pixels. Production build, D1 migration replay, a populated workflow upgrade and the prior archive row upgrade passed locally. Full `rer verify` reached the ten-minute limit. The archive CLI hit its import deadline, and the approval browser fixture encountered a bootstrap conflict while sharing a port with the booking-record test.
+
 ## Release 0.5.0 (20 Oct 2026)
 
 - 0.5.0 carries AUTH-001, DATA-003, NOTIFY-008 and REQUEST-004 (per-event alternative-request routing) to done, with NOTIFY-001, NOTIFY-009's invitation manage link (migrations 0064 and 0065), PUBLIC-006, BOOK-009, BOOK-011, BOOK-012, REQUEST-003, OPER-002, CUSTOM-001 and EDITOR-001 landed since 0.4.2. Pins rer 0.2.68.

@@ -75,6 +75,7 @@ contract("FLOW-003", "post-meeting mail follows the replacement time, skips canc
   const cancelled = await book(source, slots[3], "cancelled");
   const attended = await book(copy, slots[12], "attended");
   const noShow = await book(copy, slots[15], "no-show");
+  const edited = await book(source, slots[19], "edited");
   const mark = (booking, status) => json(`/api/app/bookings/${booking.id}/attendance`, { body: { status, note: "" } });
   const advance = time => json("/wire/control", { body: { name: "test-clock", value: time } });
   const deliver = () => json("/__fixtures/deliver", { body: {} });
@@ -134,4 +135,23 @@ contract("FLOW-003", "post-meeting mail follows the replacement time, skips canc
   assert.deepEqual(messages.map(mail => [mail.subject, mail.personalizations[0].to[0].email]), [
     [settings.subject, moved.email], [attendedOnly.subject, attended.email],
   ]);
+
+  await advance(edited.endAt + settings.delayMinutes * minute);
+  await cron();
+  assert.equal((await pendingFollowUp(edited.id)).state, "pending");
+  const updatedSettings = { ...settings, delayMinutes: 75, text: "Here are the updated resources." };
+  assert.deepEqual(await saveSettings(eventId, updatedSettings), updatedSettings);
+  await deliver();
+  assert.equal((await pendingFollowUp(edited.id)).last_error_code, "workflow_authority_revoked");
+  const editedDue = edited.endAt + updatedSettings.delayMinutes * minute;
+  await tick(editedDue - 1);
+  assert.equal((await sent()).length, 2, "editing the delay postpones an unsent follow-up");
+  await advance(editedDue);
+  await cron();
+  assert.deepEqual(await saveSettings(eventId, updatedSettings), updatedSettings);
+  await deliver();
+  const finalMessages = await sent();
+  assert.equal(finalMessages.length, 3, "saving the same settings keeps the queued message valid");
+  assert.equal(finalMessages[2].personalizations[0].to[0].email, edited.email);
+  assert.deepEqual(finalMessages[2].content, [{ type: "text/plain", value: updatedSettings.text }]);
 });

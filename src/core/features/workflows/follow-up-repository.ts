@@ -1,5 +1,13 @@
 import { createId, nowIso } from "../../shared/ids";
-import { defaultFollowUpSettings, type FollowUpSettings } from "./types";
+import type { FollowUpSettings } from "../../shared/follow-up-settings";
+
+const defaultFollowUpSettings: FollowUpSettings = {
+  enabled: false,
+  delayMinutes: 60,
+  requiresAttendance: false,
+  subject: "Thanks for meeting with me",
+  text: "Thanks for taking the time to meet with me.",
+};
 
 type SettingsRow = Omit<FollowUpSettings, "enabled" | "requiresAttendance"> & {
   enabled: number | null;

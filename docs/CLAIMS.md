@@ -2,7 +2,7 @@
 
 # Implemented contract claims
 
-The contract census is 90 done / 36 partial / 63 missing (189 clauses).
+The contract census is 90 done / 37 partial / 62 missing (189 clauses).
 
 Read each claim with its full requirement and acceptance in [CONTRACT.md](../CONTRACT.md). A partial or missing claim keeps its remaining work explicit.
 
@@ -792,11 +792,11 @@ Evidence: None.
 
 Gap: No implementing code yet.
 
-FLOW-003 is missing: Post-meeting follow-ups.
+FLOW-003 is partial: Post-meeting follow-ups.
 
-Evidence: None.
+Evidence: `src/core/features/event-types/ui/follow-up-editor.tsx`, `src/core/features/workflows/engine.ts`, `tests/workflow-follow-up.test.mjs`
 
-Gap: No implementing code yet.
+Gap: The owner can schedule one custom email per event type, include links in its message and require attendance. Automatic per-booking balance links remain to build under PAY-003.
 
 FLOW-004 is missing: No-show handling.
 

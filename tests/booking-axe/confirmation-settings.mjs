@@ -63,6 +63,33 @@ export async function confirmationSettingsJourney(browser, owner, origin, eventI
       await page.reload(); await openEmails(page); await expect(checkbox).toBeEnabled(); await expect(checkbox).toBeChecked();
       await checkbox.evaluate(element => element.scrollIntoView({ block: 'center' }));
       await page.screenshot({ caret: 'initial', path: evidencePath(`NOTIFY-001-settings-on-${width}.png`) });
+
+      const followUp = page.getByRole('form', { name: 'Post-meeting follow-up' });
+      const enabled = followUp.getByRole('checkbox', { name: 'Email invitees after the meeting' });
+      const delay = followUp.getByRole('spinbutton', { name: 'Minutes after the meeting ends' });
+      const attendance = followUp.getByRole('checkbox', { name: 'Wait until the booking is marked attended' });
+      const subject = followUp.getByRole('textbox', { name: 'Follow-up subject' });
+      const message = followUp.getByRole('textbox', { name: 'Follow-up message' });
+      const saveFollowUp = async () => {
+        await followUp.getByRole('button', { name: 'Save follow-up' }).click();
+        await expect(followUp.getByRole('status')).toHaveText('Follow-up settings saved.');
+      };
+      await expect(enabled).not.toBeChecked();
+      await enabled.check();
+      await delay.fill('90');
+      await attendance.check();
+      await subject.fill('Next steps');
+      await message.fill('Thanks for meeting. Here are the next steps.');
+      await saveFollowUp();
+      await page.reload(); await openEmails(page);
+      await expect(enabled).toBeChecked();
+      await expect(delay).toHaveValue('90');
+      await expect(attendance).toBeChecked();
+      await expect(subject).toHaveValue('Next steps');
+      await expect(message).toHaveValue('Thanks for meeting. Here are the next steps.');
+      await auditor(page, width, scans)('FLOW-003-follow-up-settings');
+      await enabled.uncheck();
+      await saveFollowUp();
     } finally { await context.close(); }
   }
 }

@@ -17,12 +17,14 @@ const eligibleBookings = `
     AND NOT EXISTS (
       SELECT 1 FROM workflow_dispatches d LEFT JOIN delivery_outbox prior ON prior.id=d.outbox_id
       WHERE d.workflow_id=r.id AND d.booking_id=b.id
-        AND NOT COALESCE(r.delay_minutes IS NOT NULL AND prior.occurrence_id<>o.id
-          AND (prior.state='pending' OR (prior.state='failed' AND prior.last_error_code='superseded_occurrence'))
+        AND NOT COALESCE(r.delay_minutes IS NOT NULL
+          AND (prior.occurrence_id<>o.id OR d.workflow_version<>r.version)
+          AND (prior.state='pending' OR (prior.state='failed'
+            AND prior.last_error_code IN ('superseded_occurrence','workflow_authority_revoked')))
           AND json_type(prior.payload_json,'$.wireMail') IS NULL, 0)
     )`;
 
-/** A new occurrence may replace an unsent command. Frozen mail may already have reached the provider. */
+/** A new occurrence or rule version may replace an unsent command. Frozen mail may have reached the provider. */
 export async function runWorkflows(db: D1Database, now = new Date()) {
   const timestamp = now.toISOString();
   const candidates = (await db.prepare(`SELECT r.id AS workflowId,r.version,r.operator_id AS operatorId,r.subject,r.text,
@@ -33,7 +35,7 @@ export async function runWorkflows(db: D1Database, now = new Date()) {
   for (const candidate of candidates) {
     const id = createId(), outboxId = createId();
     const bookingKey = `workflow:${candidate.workflowId}:${candidate.bookingId}`;
-    const key = candidate.delayMinutes === null ? bookingKey : `${bookingKey}:${candidate.occurrenceId}`;
+    const key = candidate.delayMinutes === null ? bookingKey : `${bookingKey}:${candidate.occurrenceId}:${candidate.version}`;
     const payload = JSON.stringify({
       to: candidate.inviteeEmail, subject: candidate.subject, text: candidate.text,
       recipientRole: "invitee", messageKind: "workflow", workflowId: candidate.workflowId,

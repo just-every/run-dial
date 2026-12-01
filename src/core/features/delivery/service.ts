@@ -263,7 +263,9 @@ export class ProviderDeliveryService {
     }
     if (await this.repository.operatorMailRevoked(record)) throw new ProviderFailure("operator_removed", false);
     if (isOperatorBookingMail(record, payload) && await this.repository.bookingMailMuted(message.to)) return undefined;
-    if (!frozen) await this.repository.freezeMail(record, message, payload.recipientRole === "invitee" && typeof payload.manageUrl === "string" ? payload.manageUrl : undefined);
+    if (!frozen && !await this.repository.freezeMail(record, message, payload.recipientRole === "invitee" && typeof payload.manageUrl === "string" ? payload.manageUrl : undefined)) {
+      throw new Error("Delivery claim was lost before freezing mail.");
+    }
     if (isOperatorNotification(record, payload)) {
       if (!this.operatorNotification) throw new ProviderFailure("operator_notification_coordination_missing", false);
       return this.operatorNotification<string | null>("send", { outboxId: record.id, attempt: record.attempts });
