@@ -8,7 +8,7 @@ import { createApp } from "./hono";
 import { createServices } from "./services";
 import type { AppBindings } from "./bindings";
 import { parseRuntimeEnvironment } from "../shared/runtime-env";
-import { fairnessSignInTarget, isFairnessDocument } from "../features/reports/fairness-contract";
+import { fairnessDocumentPath, fairnessSignInTarget, isFairnessDocument } from "../features/reports/fairness-contract";
 import { canReadEmbedDocument } from "./embed-document-policy";
 
 const bindings = () => env as unknown as AppBindings;
@@ -25,8 +25,11 @@ export async function readPrivateShell(setup = false, path = "/app") {
   }
   const session = { id: nativeSession.operator.id, email: nativeSession.operator.email, sessionId: nativeSession.id, expiresAt: new Date(nativeSession.expiresAt).toISOString() };
   if (nativeSession.operator.role !== "owner") {
-    if (!setup && nativeSession.operator.role === "admin" && isFairnessDocument(new URL(path, runtime.APP_URL).pathname)) {
-      return { reads: {}, profile: null, operator: session, canInspectArchive: false, editorConfigured: false,
+    if (nativeSession.operator.role === "admin" && (setup || isFairnessDocument(new URL(path, runtime.APP_URL).pathname))) {
+      const completed = await services.hostSetup.completion();
+      if (setup && completed) throw redirect({ to: fairnessDocumentPath });
+      if (!setup && !completed) throw redirect({ to: "/setup" });
+      if (!setup) return { reads: {}, profile: null, operator: session, canInspectArchive: false, editorConfigured: false,
         publicOrigin: installPublicOrigin(runtime.APP_URL), reportOnly: true };
     }
     throw new Response(JSON.stringify({error:{code:'role_forbidden'}}),{status:403,headers:{'content-type':'application/json','cache-control':'no-store'}});

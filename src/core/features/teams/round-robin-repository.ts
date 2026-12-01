@@ -7,7 +7,7 @@ const resetOrder = "ORDER BY created_at DESC, id DESC LIMIT 1";
 const bookingProjection = `b.id, b.invitee_name AS inviteeName, b.event_title AS eventTitle,
   b.state, a.assigned_at AS assignedAt, o.start_at AS startAt, b.host_timezone AS timezone`;
 const bookingJoin = `FROM round_robin_pool_hosts h JOIN round_robin_assignments a ON a.pool_host_id = h.id
-  JOIN bookings b ON b.id = a.booking_id JOIN booking_occurrences o ON o.id = b.current_occurrence_id`;
+  JOIN bookings b ON b.id = a.booking_id LEFT JOIN booking_occurrences o ON o.id = b.current_occurrence_id AND o.booking_id = b.id`;
 const inWindow = "a.assigned_at >= ?2 AND a.assigned_at <= ?3 AND a.created_at <= ?3 AND (?4 IS NULL OR a.assigned_at > ?4)";
 
 export class RoundRobinRepository {
@@ -20,11 +20,18 @@ export class RoundRobinRepository {
   }
 
   async options() {
-    const [hosts, events] = await Promise.all([
+    const [hosts, events, people] = await Promise.all([
       apiHosts(this.db),
       this.db.prepare("SELECT id, title FROM event_types ORDER BY title, id").all<{ id: string; title: string }>(),
+      this.db.prepare("SELECT id, display_name AS name FROM oa_operators WHERE status = 'active' ORDER BY display_name, id")
+        .all<{ id: string; name: string }>(),
     ]);
-    return { hosts: hosts.map(({ id, name }) => ({ id, name })), events: events.results };
+    const registered = new Set(hosts.map(host => host.operatorId));
+    return {
+      hosts: hosts.map(({ id, name }) => ({ id, name })),
+      events: events.results,
+      unregistered: people.results.filter(person => !registered.has(person.id)),
+    };
   }
 
   async createPool(eventTypeId: string, hosts: Array<{ hostId: string; weight: number }>) {
@@ -107,6 +114,6 @@ type CountedBooking = {
   eventTitle: string;
   state: "confirmed" | "rescheduled" | "cancelled";
   assignedAt: string;
-  startAt: string;
+  startAt: string | null;
   timezone: string;
 };

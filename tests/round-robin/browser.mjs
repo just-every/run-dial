@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { chromium, expect } from "@playwright/test";
 import { confirmAuthLink, readTestMail } from "../auth-client.mjs";
-import { completeEmptyWorkspace } from "../booking-axe/first-run-fixture.mjs";
 
 const origin = process.env.DIAL_REVIEW_ORIGIN ?? "http://127.0.0.1:15752";
 const headers = { Origin: origin };
@@ -18,7 +17,6 @@ try {
   assert.equal((await owner.request.post(origin + "/auth/bootstrap", {
     headers, data: { token: "dial-test-only-setup-token-at-least-32", displayName: "Report owner", returnTo: "/setup" }, maxRedirects: 0,
   })).status(), 303);
-  await completeEmptyWorkspace(owner, origin);
   const { eventId } = await request("/__fixtures/setup", {}, 200);
   const event = await request(`/api/app/event-types/${eventId}`);
   const profile = await request("/api/app/profile");
@@ -32,8 +30,20 @@ try {
     assert.equal(signed.status, 303);
     return signed;
   };
-  await signInAdmin();
-  const detached = await request("/api/app/api-hosts", { operatorId: operator.id });
+  const invitation = await signInAdmin();
+  const adminHeaders = { ...headers, cookie: invitation.headers.get("set-cookie").split(";")[0] };
+  const beforeSetup = await owner.request.get(origin + "/app/round-robin", { headers: adminHeaders, maxRedirects: 0 });
+  assert.equal(beforeSetup.status(), 302);
+  assert.equal(beforeSetup.headers().location, "/setup");
+  const copy = await owner.request.post(origin + `/api/app/event-types/${eventId}/copy-report`, {
+    headers: { ...headers, "X-Dial-Copy-Report": "1" }, data: { url: `${origin}/book/${profile.handle}/${event.slug}` },
+  });
+  assert.equal(copy.status(), 200);
+  assert.equal((await request("/api/app/host-setup/complete", {}, 200)).kind, "completed");
+  const entry = await owner.request.get(origin + invitation.headers.get("location"), { headers: adminHeaders, maxRedirects: 0 });
+  assert.equal(entry.headers().location, "/app/round-robin", "an admin accepting an ordinary invitation reaches the report");
+  const home = await owner.request.get(origin, { headers: adminHeaders, maxRedirects: 0 });
+  assert.equal(home.headers().location, "/app/round-robin");
   const admin = await browser.newContext({ viewport: { width: 390, height: 844 } });
 
   const day = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
@@ -49,10 +59,12 @@ try {
   await ownerPage.getByRole("link", { name: "Round-robin fairness" }).click();
   await expect(ownerPage.getByRole("heading", { name: "No reporting pools yet" })).toBeVisible();
   await ownerPage.getByRole("button", { name: "Add reporting pool" }).click();
+  await ownerPage.getByLabel("Workspace operator").selectOption(operator.id);
+  await ownerPage.getByRole("button", { name: "Register host" }).click();
   await ownerPage.getByLabel("Event type").selectOption(event.id);
   await ownerPage.getByRole("checkbox", { name: profile.name, exact: true }).check();
-  await ownerPage.getByRole("checkbox", { name: detached.name, exact: true }).check();
-  await ownerPage.getByRole("spinbutton", { name: `Weight for ${detached.name}` }).fill("3");
+  await ownerPage.getByRole("checkbox", { name: email, exact: true }).check();
+  await ownerPage.getByRole("spinbutton", { name: `Weight for ${email}` }).fill("3");
   await ownerPage.getByRole("button", { name: "Create pool" }).click();
   await expect(ownerPage.getByRole("heading", { name: "Assignment distribution" })).toBeVisible();
   await ownerPage.getByText("Record an assignment", { exact: true }).click();
@@ -62,20 +74,25 @@ try {
   await expect(ownerPage.getByRole("button", { name: `View 1 counted bookings for ${profile.name}` })).toBeVisible();
 
   const adminPage = await admin.newPage();
-  await adminPage.goto(origin + "/app/round-robin");
+  await ownerPage.getByLabel("Period").selectOption("90");
+  await expect(ownerPage).toHaveURL(/days=90/);
+  const shared = new URL(ownerPage.url());
+  assert.equal(shared.searchParams.get("pool"), (await request(reportPath)).pools[0].id);
+  await adminPage.goto(shared.href);
   await expect(adminPage.getByRole("heading", { name: "Sign in with a magic link." })).toBeVisible();
   await expect(adminPage.locator('[data-signin-ready="true"]')).toBeVisible();
   await adminPage.getByLabel("Email address").fill(email);
   await adminPage.getByRole("button", { name: "Send magic link" }).click();
   await expect(adminPage.getByRole("status")).toContainText("Check your email");
   const signed = await signInAdmin();
-  assert.equal(signed.headers.get("location"), "/app/round-robin");
+  assert.equal(signed.headers.get("location"), shared.pathname + shared.search);
   const cookie = signed.headers.get("set-cookie").split(";")[0];
   const separator = cookie.indexOf("=");
   await admin.addCookies([{ url: origin, name: cookie.slice(0, separator), value: cookie.slice(separator + 1) }]);
   assert.equal((await adminPage.goto(origin + signed.headers.get("location"))).status(), 200);
+  await expect(adminPage.getByLabel("Period")).toHaveValue("90");
   await adminPage.getByLabel("Period").selectOption("7");
-  const hostRow = adminPage.getByRole("row").filter({ hasText: detached.name });
+  const hostRow = adminPage.getByRole("row").filter({ hasText: email });
   await expect(hostRow.getByRole("cell")).toHaveText(["0", "75%", "0.75", "0.75"]);
   await adminPage.getByRole("button", { name: `View 1 counted bookings for ${profile.name}` }).click();
   await adminPage.getByRole("link", { name: "Fairness guest" }).click();
@@ -90,6 +107,9 @@ try {
   assert.equal((await request("/api/app/audit/round-robin")).entries[0].actorId, operator.id);
   assert.equal((await request(`/api/app/bookings/${booking.id}`)).inviteeName, "Fairness guest");
   assert.equal((await request(reportPath)).pools.length, 1);
+  await adminPage.goto(origin + "/app/round-robin?pool=removed");
+  await expect(adminPage.getByRole("alert")).toContainText("selected reporting pool is unavailable");
+  await expect(adminPage.getByRole("button", { name: "Reset balancing window" })).toHaveCount(0);
   console.log("Round-robin fairness browser journey passed for owner and admin.");
 } finally {
   await browser.close();

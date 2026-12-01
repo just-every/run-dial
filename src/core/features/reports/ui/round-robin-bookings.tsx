@@ -11,6 +11,10 @@ import { fairnessDocumentPath, type FairnessDays } from "../fairness-contract";
 type Booking = NonNullable<Awaited<ReturnType<RoundRobinRepository["booking"]>>>;
 const pageSize = 25;
 
+function bookingTime(booking: Booking) {
+  return booking.startAt ? `${operatorTimestamp(booking.startAt, booking.timezone)} · ${booking.timezone}` : "Start time unavailable";
+}
+
 export function CountedBookings({ poolId, days, asOf, host, reportOnly }: { poolId: string; days: FairnessDays; asOf: string;
   host: { hostId: string; name: string; assignedCount: number }; reportOnly: boolean }) {
   const [offset, setOffset] = useState(0);
@@ -23,9 +27,9 @@ export function CountedBookings({ poolId, days, asOf, host, reportOnly }: { pool
     {read.data?.bookings.length === 0 ? <p className="text-sm text-soft">No counted bookings on this page.</p> : null}
     {read.data?.bookings.length ? <ul className="divide-y divide-line">
       {read.data.bookings.map(booking => <li key={booking.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
-        {reportOnly ? <PlainLink className={textLinkClassName} to={fairnessDocumentPath} search={() => ({ booking: booking.id, pool: poolId, days })}>{booking.inviteeName}</PlainLink>
+        {reportOnly || !booking.startAt ? <PlainLink className={textLinkClassName} to={fairnessDocumentPath} search={() => ({ booking: booking.id, pool: poolId, days })}>{booking.inviteeName}</PlainLink>
           : <PlainLink className={textLinkClassName} to="/app/bookings/$id" params={{ id: booking.id }}>{booking.inviteeName}</PlainLink>}
-        <p className="text-sm text-soft">{operatorTimestamp(booking.startAt, booking.timezone)} · {booking.timezone}</p>
+        <p className="text-sm text-soft">{bookingTime(booking)}</p>
         <Badge>{booking.state}</Badge>
       </li>)}
     </ul> : null}
@@ -48,7 +52,7 @@ export function CountedBookingRecord({ bookingId, pool, days }: { bookingId?: st
         : <Card className="grid gap-2 p-5">
           <h2 className="font-bold">{booking.eventTitle}</h2>
           <p><Badge>{booking.state}</Badge></p>
-          <p className="text-sm">Starts {operatorTimestamp(booking.startAt, booking.timezone)} · {booking.timezone}</p>
+          <p className="text-sm">{bookingTime(booking)}</p>
           <p className="text-sm">Assigned {operatorTimestamp(booking.assignedAt)} UTC</p>
         </Card>}
   </div>;

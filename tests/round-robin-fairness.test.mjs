@@ -90,6 +90,11 @@ contract(["TEAM-004", "REPORT-001"], "an admin sees weighted round-robin reports
     const otherBooking = await seedBooking(runtime.db, duplicate, "Other", new Date(now - day).toISOString());
     await record(unassigned, profile.id, 404, otherPool.id);
     await record(otherBooking, profile.id, 201, otherPool.id);
+    await runtime.db.prepare("UPDATE bookings SET current_occurrence_id = NULL WHERE id = ?").bind(otherBooking).run();
+    const otherReport = await json(`${reportPath}/${otherPool.id}?days=7`);
+    const otherDetail = await json(`${reportPath}/${otherPool.id}/hosts/${profile.id}/bookings?days=7&asOf=${otherReport.asOf}`);
+    assert.equal(otherReport.total, 1);
+    assert.deepEqual(otherDetail.bookings.map(row => [row.id, row.startAt]), [[otherBooking, null]], "every assignment drills through even when its booking has no current occurrence");
     await record(ada, profile.id);
     await record(beau, profile.id);
     await record(cy, detachedHost.id);
@@ -147,6 +152,17 @@ contract(["TEAM-004", "REPORT-001"], "an admin sees weighted round-robin reports
     assert.deepEqual((await json(auditPath)).entries, [{
       id: reset.id, action: "round_robin_window_reset", poolId: pool.id, actorId: admin.id, at: reset.at,
     }]);
+    const separateInstall = await bookingRuntime();
+    try {
+      assert.equal((await separateInstall.api(reportPath, { headers: { cookie: admin.cookie } })).status, 401);
+      assert.deepEqual(await separateInstall.data(reportPath), { pools: [] });
+      await separateInstall.data(`${reportPath}/${pool.id}?days=7`, undefined, 404);
+      await separateInstall.data(`${reportPath}/bookings/${ada}`, undefined, 404);
+      await separateInstall.data(resetPath, { previousResetId: null }, 409);
+      assert.deepEqual(await separateInstall.data(auditPath), { entries: [] });
+    } finally {
+      await separateInstall.close();
+    }
     for (const days of [7, 30, 90]) {
       const fresh = await report(days);
       assert.deepEqual(fresh.reset, reset);

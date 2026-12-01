@@ -4,6 +4,7 @@ import { useRecordRead } from "../../../app/use-record-read";
 import { Button, Card, Input, Select, noticeClassName } from "../../../app/ui/primitives";
 import { WorkspaceLoadState } from "../../../app/ui/route-load-error";
 import type { RoundRobinRepository } from "../../teams";
+import { RegisterPoolHost } from "./register-pool-host";
 
 type Options = Awaited<ReturnType<RoundRobinRepository["options"]>>;
 
@@ -15,7 +16,7 @@ export function RoundRobinPoolForm({ used, onCreated }: { used: string[]; onCrea
   const [working, setWorking] = useState(false);
   const [error, setError] = useState("");
   if (!options.data) return <WorkspaceLoadState error={options.error} label="Loading pool options…" onRetry={async () => setRevision(revision + 1)} />;
-  const { hosts, events } = options.data;
+  const { hosts, events, unregistered } = options.data;
   const available = events.filter(event => !used.includes(event.id));
 
   async function create(event: FormEvent<HTMLFormElement>) {
@@ -37,8 +38,10 @@ export function RoundRobinPoolForm({ used, onCreated }: { used: string[]; onCrea
 
   return <Card className="grid gap-4 p-5">
     <h2 className="text-lg font-bold">Add reporting pool</h2>
+    {available.length && unregistered.length ? <RegisterPoolHost people={unregistered} onRegistered={() => setRevision(current => current + 1)} /> : null}
     {!available.length || hosts.length < 2
-      ? <p className="text-sm text-soft">A pool needs an event type without a reporting pool and at least two registered workspace hosts.</p>
+      ? <p className="text-sm text-soft">{!available.length ? "Create an event type without a reporting pool first." : unregistered.length
+        ? "Register a second host to create this pool." : "A pool needs two hosts. Ask the owner to invite another operator in Settings. Once they sign in, register them here."}</p>
       : <form onSubmit={create}>
         <fieldset disabled={working} className="grid gap-4">
           <label className="grid gap-2 text-sm font-semibold">Event type<Select required value={eventTypeId} onChange={event => setEventTypeId(event.currentTarget.value)}>

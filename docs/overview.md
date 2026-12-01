@@ -35,7 +35,7 @@ Read [Your booking page](booking-page.md) for every setting, and [Calendar and e
 
 ### Round-robin reporting
 
-Open **Bookings → Scheduling report → Round-robin fairness**. Owners can share the private `/app/round-robin` link with workspace admins. Use **Add reporting pool** to choose one event type and at least two registered workspace hosts, then set their weights. The workspace host picker uses the same registry as API credentials. Owners and admins can register an active workspace operator as a host with `POST /api/app/api-hosts` and the operator’s `operatorId`.
+Open **Bookings → Scheduling report → Round-robin fairness**. Admins arrive at the report after signing in to a workspace that has completed setup. Share the report URL to open the same pool and period. Use **Add reporting pool** to choose one event type and at least two registered workspace hosts, then set their weights. To add a host, select an active workspace operator and choose **Register host**. Owners can invite new operators in Settings. They appear in the picker once they accept.
 
 Use **Record an assignment** to enter the Dial booking ID and the host who received it. A workspace integration acting through an owner or admin session can also record the assignment with `POST /api/app/reports/round-robin/{poolId}/assignments` and the booking’s `bookingId` and `hostId`. Recording adds a reporting fact. Calendar ownership and booking notifications still follow the booking.
 

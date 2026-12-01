@@ -55,7 +55,7 @@ import { accountingRoutes } from "../features/payments/accounting-routes";
 import { paymentRoutes } from "../features/payments";
 import { reportRoutes } from "../features/reports";
 import { fairnessRoutes } from "../features/reports/fairness-routes";
-import { isFairnessDocument } from "../features/reports/fairness-contract";
+import { fairnessDocumentPath, isFairnessDocument } from "../features/reports/fairness-contract";
 import { auditRoutes } from "../features/audit/routes";
 
 /** Compose typed sub-apps so AppType retains the complete Hono RPC schema. */
@@ -195,12 +195,15 @@ async function requireSession(context: Context<AppEnvironment>, next: Next) {
   const consent=/^\/api\/app\/oauth\//.test(context.req.path);
   const fairness=/^\/api\/app\/reports\/round-robin(\/|$)/.test(context.req.path)
     || context.req.path === "/api/app/audit/round-robin" || isFairnessDocument(context.req.path);
-  const reportAdmin = authority?.role === "admin" && fairness;
+  // Ordinary sign-in and invitations return to setup. A completed installation
+  // sends admins to their report without granting access to the owner shell.
+  if (authority?.role === "admin" && context.req.method === "GET" && context.req.path === "/setup"
+      && await context.get("services").hostSetup.completion()) return context.redirect(fairnessDocumentPath, 302);
   if(authority?.role!=='owner'&&!(authority?.role==='admin'&&(importing||apiAdministration||consent||fairness))){
     await discardRequestBody(context.req.raw);
     return apiError(context,403,'role_forbidden',`This role cannot perform ${importing?'move-in':context.req.path}.`);
   }
-  if (document && !reportAdmin) {
+  if (document) {
     const completed = await context.get("services").hostSetup.completion();
     const setup = /^\/setup(\/|$)/.test(context.req.path);
     if (!completed && !setup) return context.redirect("/setup", 302);
