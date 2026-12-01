@@ -1,5 +1,5 @@
 import type { ManagedCalendarCommandAdmission, ManagedCalendarRecoveryPair } from "../../platform/calendar/types";
-import { offerMailAuthorized } from "./offer-mail";
+import { offerMailAuthorized, offerMailDue } from "./offer-mail";
 import { duePollReminderIds, pollReminderAuthorized } from "./poll-reminders";
 import { ConfirmationDeliveryRepository } from "./confirmation-repository";
 import { BookingCorrespondenceRepository } from "./correspondence-repository";
@@ -63,7 +63,7 @@ export class DeliveryRepository {
     const records = await this.db
       .select({ id: deliveryOutbox.id })
       .from(deliveryOutbox)
-      .where(and(eq(deliveryOutbox.state, "pending"), sql`CASE WHEN json_valid(${deliveryOutbox.payloadJson}) THEN json_extract(${deliveryOutbox.payloadJson}, '$.archiveHistorical') END IS NOT 1`, lte(deliveryOutbox.nextAttemptAt, now)))
+      .where(and(eq(deliveryOutbox.state, "pending"), sql`CASE WHEN json_valid(${deliveryOutbox.payloadJson}) THEN json_extract(${deliveryOutbox.payloadJson}, '$.archiveHistorical') END IS NOT 1`, lte(deliveryOutbox.nextAttemptAt, now), offerMailDue(now)))
       .orderBy(asc(deliveryOutbox.nextAttemptAt), asc(deliveryOutbox.createdAt))
       .limit(limit);
     return records.map((record) => record.id);
@@ -73,7 +73,7 @@ export class DeliveryRepository {
     const updated = await this.db
       .update(deliveryOutbox)
       .set({ state: "processing", attempts: sql`${deliveryOutbox.attempts} + 1`, updatedAt: now })
-      .where(and(eq(deliveryOutbox.id, id), eq(deliveryOutbox.state, "pending"), sql`CASE WHEN json_valid(${deliveryOutbox.payloadJson}) THEN json_extract(${deliveryOutbox.payloadJson}, '$.archiveHistorical') END IS NOT 1`, lte(deliveryOutbox.nextAttemptAt, now)))
+      .where(and(eq(deliveryOutbox.id, id), eq(deliveryOutbox.state, "pending"), sql`CASE WHEN json_valid(${deliveryOutbox.payloadJson}) THEN json_extract(${deliveryOutbox.payloadJson}, '$.archiveHistorical') END IS NOT 1`, lte(deliveryOutbox.nextAttemptAt, now), offerMailDue(now)))
       .run();
     if (updated.meta.changes !== 1) return undefined;
     const [record] = await this.db

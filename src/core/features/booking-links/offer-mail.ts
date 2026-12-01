@@ -1,5 +1,6 @@
 import { createId } from "../../shared/ids";
 import type { SessionRecord } from "../operators";
+import { blockedAddressSql, blockedAddressValues } from "../public-abuse";
 
 export type OfferMail = {
   recipient: string;
@@ -10,6 +11,17 @@ export type OfferMail = {
 };
 
 const offerDayMs = 86_400_000;
+
+export function offerMailAdmission(offer: OfferMail) {
+  const address = blockedAddressValues(offer.recipient);
+  return {
+    sql: `EXISTS(SELECT 1 FROM operators host JOIN oa_operators authority ON authority.id=host.id
+      WHERE host.id=? AND host.normalized_email=? AND host.removed_at IS NULL AND host.erased_at IS NULL
+        AND authority.status='active' AND authority.role='owner')
+      AND NOT EXISTS(SELECT 1 FROM person_erasure_locks WHERE email=?) AND NOT ${blockedAddressSql}`,
+    params: [offer.host.id, offer.host.email.trim().toLowerCase(), address[0], ...address],
+  };
+}
 
 export function queueOfferMail(db: D1Database, linkId: string, offer: OfferMail, now: string) {
   return [0, 2, 5].map(day => {

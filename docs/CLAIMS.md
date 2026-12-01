@@ -1010,9 +1010,9 @@ Gap: No agent constraint solver, exception proposals or approval-to-offered-time
 
 AGENT-003 is partial: Unanswered-thread follow-up.
 
-Evidence: `tests/booking-wire.test.mjs` (`[AGENT-003]`), `tests/offered-times.test.mjs`
+Evidence: `tests/booking-wire.test.mjs` (`[AGENT-003]`), `tests/offered-times.test.mjs`, `tests/export-base-adoption.test.mjs`
 
-Gap: The standalone offered-times panel can email an offer and opt into follow-ups after two and five days while the offer is open and still has future times. Booking stops later sends. The recipient can decline from the offer page, releasing holds and queuing one notice for the sending host. Other thread types, custom grants, inbound replies and host notices for other stop reasons remain outstanding.
+Gap: The standalone offered-times panel can email an offer and opt into follow-ups after two and five days while the offer is open and still has future times. Late sends preserve the spacing, and a failed delivery stops later follow-ups. Booking stops later sends. Declining releases holds and queues one notice for the sending host. Recipient erasure removes the offer capability and queued mail. Archives preserve offer history with no live capabilities or pending sends. Other thread types, custom grants, inbound replies and host notices for other stop reasons remain outstanding.
 
 AGENT-004 is partial: Calendar drift reconciler.
 

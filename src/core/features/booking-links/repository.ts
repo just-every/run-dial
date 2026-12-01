@@ -1,7 +1,7 @@
 import { offeredHoldPredicate, type OfferedSlot } from "./holds";
 import { createId, nowIso } from "../../shared/ids";
 import type { BookingLinkInput, BookingLinkRecord } from "./types";
-import { declineOffer, queueOfferMail, type OfferMail } from "./offer-mail";
+import { declineOffer, offerMailAdmission, queueOfferMail, type OfferMail } from "./offer-mail";
 const fields = "l.offered_slots_json AS offeredSlotsJson,l.hold_until AS holdUntil,l.id,l.event_type_id AS eventTypeId,l.kind,l.overrides_json AS overridesJson,l.expires_at AS expiresAt,l.consumed_at AS consumedAt,l.consumed_booking_id AS consumedBookingId,l.revoked_at AS revokedAt,l.created_at AS createdAt,l.updated_at AS updatedAt,t.token_hash AS tokenHash";
 export class BookingLinksRepository {
   constructor(private readonly db: D1Database) {}
@@ -11,16 +11,20 @@ export class BookingLinksRepository {
   async create(input: BookingLinkInput, tokenHash: string, slots?: OfferedSlot[], offer?: OfferMail) {
     const id = createId(), now = nowIso();
     const holdUntil = input.holdHours ? new Date(Math.min(Date.parse(input.expiresAt),Date.parse(now)+input.holdHours*3600000)).toISOString() : null;
+    const admission = offer ? offerMailAdmission(offer) : undefined;
     const guards = (slots ?? []).map(slot=> {
       const hold=offeredHoldPredicate(slot.occupiedStartAt,slot.occupiedEndAt);
       return {sql:`NOT EXISTS(SELECT 1 FROM booking_occurrences o JOIN bookings b ON b.id=o.booking_id WHERE o.is_current=1 AND o.blocks_time=1 AND b.state IN ('confirmed','rescheduled') AND o.occupied_start_at<? AND o.occupied_end_at>?) AND ${hold.sql}`,params:[slot.occupiedEndAt,slot.occupiedStartAt,...hold.params]};
     });
+    if (admission) guards.push(admission);
     const results = await this.db.batch([
       this.db.prepare(`INSERT INTO booking_links(id,event_type_id,kind,overrides_json,expires_at,created_at,updated_at,offered_slots_json,hold_until) SELECT ?,?,?,?,?,?,?,?,? WHERE ${guards.map(g=>`(${g.sql})`).join(" AND ") || "1"}`).bind(id,input.eventTypeId,input.kind,input.overrides ? JSON.stringify(input.overrides) : null,input.expiresAt,now,now,slots ? JSON.stringify(slots) : null,holdUntil,...guards.flatMap(g=>g.params)),
       this.db.prepare("INSERT INTO booking_link_tokens(id,link_id,token_hash,created_at,updated_at) SELECT ?,?,?,?,? WHERE EXISTS(SELECT 1 FROM booking_links WHERE id=?)").bind(createId(),id,tokenHash,now,now,id),
       ...(offer ? queueOfferMail(this.db, id, offer, now) : []),
+      ...(admission ? [this.db.prepare(`SELECT 1 WHERE ${admission.sql}`).bind(...admission.params)] : []),
     ]);
-    return results[0].meta.changes ? id : undefined;
+    if (admission && !results.at(-1)?.results.length) return { kind: "offer_unavailable" as const };
+    return results[0].meta.changes ? { kind: "created" as const, id } : { kind: "slot_taken" as const };
   }
   async decline(tokenHash: string, slug: string) {
     const [, , result] = await declineOffer(this.db, tokenHash, slug, nowIso());

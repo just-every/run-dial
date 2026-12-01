@@ -7,9 +7,10 @@ const dayMs = 86_400_000;
 export async function offerFollowUpJourney({ data, call, state, future, checks }) {
   const event = await pollEvent(data, "offer-follow-up");
   const base = `/api/public/book/dial-host/${event.slug}`;
-  const availability = () => data(`${base}/availability?week=${future}`);
-  const slots = (await availability()).slots.slice(0, 6);
-  assert.equal(slots.length, 6);
+  const week = new Date(Date.parse(future) + 7 * dayMs).toISOString().slice(0, 10);
+  const availability = () => data(`${base}/availability?week=${week}`);
+  const slots = (await availability()).slots.slice(0, 9);
+  assert.equal(slots.length, 9);
   const create = async (indexes, email, expiresIn = 8) => {
     const offeredStarts = indexes.map(index => slots[index].startAt);
     const offer = await data("/api/app/booking-links", {
@@ -25,6 +26,9 @@ export async function offerFollowUpJourney({ data, call, state, future, checks }
   const declined = await create([2, 3], "declined-offer@example.test");
   const silent = await create([4]);
   const expires = await create([5], "expiring-offer@example.test", 3);
+  const blocked = await create([7], "blocked-offer@example.test");
+  const erased = await create([6], "erased-offer@example.test");
+  await call(`${base.replace(event.slug, "different-event")}/decline`, { link: open.link }, 404);
   const eventView = `/api/public/events/dial-host/${event.slug}`;
   assert.equal((await data(`${eventView}?link=${open.link}`)).offerDeclinable, true);
   assert.equal((await data(`${eventView}?link=${silent.link}`)).offerDeclinable, undefined);
@@ -32,7 +36,7 @@ export async function offerFollowUpJourney({ data, call, state, future, checks }
   const held = slotsByStart(await availability());
   assert.ok(declined.offeredStarts.every(start => !held.has(start)));
 
-  const clock = (offer, days, adjustment = 0) => new Date(Date.parse(offer.createdAt) + days * dayMs + adjustment).toISOString();
+  const clock = (instant, days, adjustment = 0) => new Date(Date.parse(instant) + days * dayMs + adjustment).toISOString();
   const cron = async instant => {
     const result = await data("/__fixtures/delivery-cron", { now: instant });
     assert.equal(result.acknowledged, result.enqueued);
@@ -48,16 +52,26 @@ export async function offerFollowUpJourney({ data, call, state, future, checks }
     ].slice(0, count).sort());
   };
 
-  await cron(clock(open, 2, -1));
+  const sentAt = erased.createdAt;
+  await cron(sentAt);
+  await cron(clock(sentAt, 2, -1));
   let snapshot = await state();
-  for (const offer of [open, booked, declined, expires]) expectOfferMail(snapshot, offer, 1);
+  for (const offer of [open, booked, declined, expires, blocked, erased]) expectOfferMail(snapshot, offer, 1);
   assert.equal(snapshot.delivery_outbox.some(row => row.idempotency_key.startsWith(`booking-offer:${silent.id}:`)), false);
 
-  await cron(clock(open, 2));
-  await cron(clock(expires, 2));
-  await cron(clock(expires, 2));
+  const preview = await data("/api/app/privacy/preview", { email: erased.email.toUpperCase() });
+  const receipt = await data("/api/app/privacy/erase", { email: erased.email.toUpperCase(), confirmation: preview.confirmation, expiresAt: preview.expiresAt });
+  assert.equal(receipt.localComplete, true);
+  await call(`${eventView}?link=${erased.link}`, undefined, 404);
+  assert.ok(slotsByStart(await availability()).has(erased.offeredStarts[0]));
+
+  const rule = await data("/api/app/blocked-addresses", { kind: "email", value: blocked.email }, 201);
+  await cron(clock(sentAt, 2));
+  await cron(clock(sentAt, 2));
+  await call(`/api/app/blocked-addresses/${rule.id}`, undefined, 204, "DELETE");
   snapshot = await state();
   for (const offer of [open, booked, declined, expires]) expectOfferMail(snapshot, offer, 2);
+  assert.equal(snapshot.delivery_outbox.some(row => row.idempotency_key.startsWith(`booking-offer:${erased.id}:`)), false);
 
   const startAt = booked.offeredStarts[0];
   const selection = await data(`${base}/selection`, { link: booked.link, startAt, inviteeTimezone: "UTC" }, 201);
@@ -83,18 +97,33 @@ export async function offerFollowUpJourney({ data, call, state, future, checks }
   assert.ok(declined.offeredStarts.every(start => released.has(start)));
   await call(`${eventView}?link=${declined.link}`, undefined, 404);
 
-  await cron(clock(open, 5, -1));
+  await cron(clock(sentAt, 5, -1));
   expectOfferMail(await state(), open, 2);
-  await cron(clock(open, 5));
-  await cron(clock(expires, 5));
-  await cron(clock(expires, 6));
+  await cron(clock(sentAt, 5));
+  await cron(clock(sentAt, 6));
   snapshot = await state();
   expectOfferMail(snapshot, open, 3);
   for (const offer of [booked, declined, expires]) expectOfferMail(snapshot, offer, 2);
+  expectOfferMail(snapshot, blocked, 1);
   const notices = wireMail(snapshot).filter(message => message.subject === `Time offer declined: ${event.title}`);
   assert.equal(notices.length, 1);
   assert.deepEqual(recipient(notices[0]), ["operator@dial.test"]);
   assert.ok(textBody(notices[0]).includes("held times have been released"));
+
+  // Enqueue in isolation so a real Cron/Queue replay can exercise an outage.
+  const late = await create([8], "late-offer@example.test", 15);
+  const lateSentAt = clock(late.createdAt, 6);
+  await cron(lateSentAt);
+  await cron(lateSentAt);
+  expectOfferMail(await state(), late, 1);
+  await cron(clock(lateSentAt, 2, -1));
+  expectOfferMail(await state(), late, 1);
+  await cron(clock(lateSentAt, 2));
+  expectOfferMail(await state(), late, 2);
+  await cron(clock(lateSentAt, 5, -1));
+  expectOfferMail(await state(), late, 2);
+  await cron(clock(lateSentAt, 5));
+  expectOfferMail(await state(), late, 3);
   checks.push("AGENT-003 sends one offer and at most two follow-ups at the granted offsets. Booking, decline and expiry stop later mail, and declining releases all held times and notifies the host once.");
 }
 

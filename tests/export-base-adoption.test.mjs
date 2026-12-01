@@ -1,4 +1,5 @@
 import { build } from 'esbuild';
+import { randomBytes } from 'node:crypto';
 import { agentUse } from './archive/agent-audit.mjs';
 import { groupSeatArchiveJourney } from './archive/group-upgrade.mjs';
 import { pollUpgrade } from './archive/poll-upgrade.mjs';
@@ -14,6 +15,22 @@ import { restoreArchive } from './archive/artifact.mjs';
 import { assertCoverage, exported, excluded } from '../scripts/archive/policy.mjs';
 import { paymentErasureUpgrade, paidApprovalUpgrade, processorErasureUpgrade, reconciliationUpgrade, noticeUpgrade, entitlementUpgrade } from './archive/payment-erasure-upgrade.mjs';
 import { clientUpgrade, clientProjectionRestored } from './archive/client-upgrade.mjs';
+
+async function createEmailedOffer(db) {
+  const compiled = await build({ entryPoints: ['src/core/features/booking-links/repository.ts'], bundle: true, write: false, platform: 'node', format: 'esm' });
+  const { BookingLinksRepository } = await import(`data:text/javascript;base64,${Buffer.from(compiled.outputFiles[0].text).toString('base64')}`);
+  const capability = randomBytes(32).toString('base64url');
+  const hash = randomBytes(32).toString('base64url');
+  const startAt = '2030-01-08T12:00:00.000Z', endAt = '2030-01-08T12:30:00.000Z';
+  const { kind, id: offerId } = await new BookingLinksRepository(sqliteBinding(db)).create({
+    kind: 'single_use', eventTypeId: 'event_types-1', expiresAt: endAt, offeredStarts: [startAt], holdHours: 48,
+  }, hash, [{ startAt, endAt, occupiedStartAt: startAt, occupiedEndAt: endAt }], {
+    recipient: 'archive-offer@example.test', host: { id: 'owner', email: 'owner@example.test' },
+    hostName: 'Owner', eventTitle: 'Planning call', url: `https://dial.example.test/book/host/planning?link=${capability}`,
+  });
+  assert.equal(kind, 'created');
+  return { offerId, capability, hash };
+}
 
 contract('DATA-001', 'the actual Base cancellation ledger survives the full populated census and unknown future schema remains refused', async () => {
   const source = await fixture(); const target = await schemaModel();
@@ -77,7 +94,10 @@ contract('DATA-001', 'the actual Base cancellation ledger survives the full popu
     assert.ok(copiedWorkflow, 'the actual event duplication creates an attached workflow');
     assert.equal(copiedWorkflow.enabled, 1, 'local duplication preserves explicit enablement');
     assert.notEqual(copiedWorkflow.id, source.db.prepare("SELECT id FROM workflow_rules WHERE event_type_id='event_types-1'").get().id);
+    const { offerId, capability, hash } = await createEmailedOffer(source.db);
     const archive = await createArchive(testPlatform(source.db));
+    assert.equal(JSON.stringify(archive).includes(capability), false, 'the offer URL never travels in queued mail');
+    assert.equal(JSON.stringify(archive).includes(hash), false, 'the offer lookup hash never travels');
     const archivedCopy = archive.tables.find(table => table.name === 'workflow_rules').rows.find(row => row.id === copiedWorkflow.id);
     assert.deepEqual({ ...archivedCopy, enabled: copiedWorkflow.enabled, enabled_at: copiedWorkflow.enabled_at }, { ...copiedWorkflow }, 'archive preserves the complete copied configuration with only outbound authority disabled');
     assert.equal(archivedCopy.enabled, 0); assert.equal(archivedCopy.enabled_at, null);
@@ -163,6 +183,20 @@ contract('DATA-001', 'the actual Base cancellation ledger survives the full popu
     assert.equal(restoredReminder.state,'failed','a reminder queued at export never resumes delivery');
     assert.equal(restoredReminder.last_error_code,'restored_historical_command');
     assert.equal(JSON.parse(restoredReminder.payload_json).archiveHistorical,true);
+    const offerQuery = "SELECT * FROM booking_links WHERE id=?";
+    assert.deepEqual(target.db.prepare(offerQuery).get(offerId), source.db.prepare(offerQuery).get(offerId));
+    assert.equal(target.db.prepare("SELECT 1 FROM booking_link_tokens WHERE link_id=?").get(offerId), undefined);
+    const offerMailQuery = "SELECT * FROM delivery_outbox WHERE json_extract(payload_json,'$.bookingOfferId')=? ORDER BY next_attempt_at";
+    const sourceOfferMail = source.db.prepare(offerMailQuery).all(offerId);
+    const restoredOfferMail = target.db.prepare(offerMailQuery).all(offerId);
+    assert.equal(restoredOfferMail.length, 3);
+    for (const [index, restored] of restoredOfferMail.entries()) {
+      const original = sourceOfferMail[index];
+      const { text, ...retained } = JSON.parse(original.payload_json);
+      assert.ok(text.includes(capability));
+      assert.deepEqual(JSON.parse(restored.payload_json), { ...retained, archiveHistorical: true });
+      assert.deepEqual({ ...restored }, { ...original, payload_json: restored.payload_json, state: 'failed', last_error_code: 'restored_historical_command' });
+    }
     assert.deepEqual(target.db.prepare('SELECT * FROM oa_invitation_cancellations').all(), ledger);
     assert.deepEqual(target.db.prepare('SELECT * FROM oa_domain_rules').all(), source.db.prepare('SELECT * FROM oa_domain_rules').all());
     assert.equal(target.db.prepare('SELECT count(*) AS n FROM oa_step_up_challenges').get().n, 0);

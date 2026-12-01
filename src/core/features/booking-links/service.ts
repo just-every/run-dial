@@ -36,9 +36,8 @@ export class BookingLinksService {
         url: bookingLinkUrl(context.appUrl, context.profile.handle, event.slug, token),
       };
     }
-    const id = await this.repository.create(input, await hashToken(token, this.secret), slots, offer);
-    if (!id) return {kind:"slot_taken" as const};
-    return { kind: "created" as const, id, token, slug: event.slug };
+    const result = await this.repository.create(input, await hashToken(token, this.secret), slots, offer);
+    return result.kind === "created" ? { ...result, token, slug: event.slug } : result;
   }
   async decline(slug: string, token: string) {
     if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return false;

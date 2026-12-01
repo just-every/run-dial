@@ -56,6 +56,8 @@ Open **Event types** and use **Offer specific times** to choose up to 12 times f
 
 To have Dial send the offer, select **Email the offer and follow up**, enter the recipient's address and choose **Send offer**. Dial follows up after two and five days if the offer is still open and has a future time. Choose an expiry beyond five days and offer times far enough ahead if you want both reminders to be eligible.
 
+If a delivery runs late, Dial waits the same interval before sending the next message. A failed delivery stops the remaining reminders.
+
 When the recipient books, Dial stops following up and releases the unused holds. The recipient can also decline on the offer page. Dial then closes the offer, releases the holds and emails you once.
 
 ## What your client sees

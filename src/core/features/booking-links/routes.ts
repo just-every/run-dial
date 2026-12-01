@@ -11,8 +11,9 @@ export const bookingLinkRoutes = new Hono<AppEnvironment>()
     const services = context.get("services"), profile = await services.hostProfile.getProfile();
     if (!profile) return apiError(context,409,"profile_required","Configure your host profile first.");
     const input=context.req.valid("json"), slots=[];
-    if (input.followUpEmail && await services.publicAbuse.isBlocked(input.followUpEmail)) {
-      return apiError(context,409,"recipient_blocked","This address cannot receive offered times.");
+    if (input.followUpEmail) {
+      if (context.get("runtime").MAIL_PROVIDER === "none") return apiError(context,409,"offer_mail_disabled","Configure a mail sender before emailing offers.");
+      if (await services.publicAbuse.isBlocked(input.followUpEmail)) return apiError(context,409,"recipient_blocked","This address cannot receive offered times.");
     }
     for (const start of input.offeredStarts ?? []) {
       const startAt=new Date(start).toISOString();
@@ -23,6 +24,7 @@ export const bookingLinkRoutes = new Hono<AppEnvironment>()
     const result = await services.bookingLinks.create(input, input.offeredStarts ? slots : undefined, {
       appUrl: context.get("runtime").APP_URL, profile, host: context.get("session"),
     });
+    if (result.kind === "offer_unavailable") return apiError(context,409,"offer_unavailable","The host or recipient is no longer available for this offer.");
     if (result.kind === "slot_taken") return apiError(context,409,"slot_unavailable","An offered time was just taken. Refresh and choose again.");
     if (result.kind === "invalid_expiry") return apiError(context,400,"invalid_expiry","Choose a future expiry date.");
     if (result.kind === "not_found") return apiError(context,404,"event_not_available","Choose an available event type.");
