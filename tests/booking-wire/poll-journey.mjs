@@ -22,8 +22,9 @@ export async function pollJourney({data,call,state,deliver,future,checks}){
    body: JSON.stringify({ candidateId: winner.id }),
  });
  assert.equal(anonymous.status, 401);
- const other = await data('/api/app/polls', pollInput(event, slots.slice(4), [people[0]]), 201);
- const foreignCandidate = (await data(`/api/app/polls/${other.id}`)).candidates[0];
+ const other = await data('/api/app/polls', pollInput(event, slots.slice(4), [people[0]], true), 201);
+ const otherPoll = await data(`/api/app/polls/${other.id}`);
+ const foreignCandidate = otherPoll.candidates[0];
  await call(path, { candidateId: foreignCandidate.id }, 404);
 
  const busyEventId = 'synthetic-dial-poll-newly-busy';
@@ -39,6 +40,10 @@ export async function pollJourney({data,call,state,deliver,future,checks}){
    assert.deepEqual(afterRefusal[table], beforeRefusal[table], `the conflicting candidate changes no ${table}`);
  }
  await data('/wire/event', { id: busyEventId, remove: true });
+ // An ordinary booking can rely on calendar-only confirmation. A poll's shared event has no manage link.
+ const correspondencePath = `/api/app/event-types/${event.id}/correspondence`;
+ const correspondence = await data(correspondencePath);
+ await data(correspondencePath, { ...correspondence, inviteeConfirmationEnabled: false }, 200, 'PUT');
  const confirmation = { candidateId: winner.id };
  const attempts = await Promise.all([call(path, confirmation, [200, 201]), call(path, confirmation, [200, 201])]);
  assert.deepEqual(attempts.map(response => response.status).sort(), [200, 201]);
@@ -61,6 +66,11 @@ export async function pollJourney({data,call,state,deliver,future,checks}){
  const released = await data(`${base}/availability?week=${future}`);
  assert.ok(released.slots.some(s => s.startAt === busy.startAt), 'losing hold releases before delivery');
  assert.ok(!released.slots.some(s => s.startAt === winner.startAt), 'the booking still occupies the winner');
+ assert.ok(otherPoll.candidates.every(candidate => !released.slots.some(slot => slot.startAt === candidate.startAt)), 'the other poll keeps its holds');
+ await data(`/api/app/polls/${other.id}/close`, {});
+ const manuallyReleased = await data(`${base}/availability?week=${future}`);
+ assert.ok(otherPoll.candidates.every(candidate => manuallyReleased.slots.some(slot => slot.startAt === candidate.startAt)), 'closing a poll without booking releases all its holds');
+ assert.equal((await data(`/api/app/polls/${other.id}`)).bookingId, null);
 
  await deliver(); await deliver();
  const delivered = await state();
@@ -77,7 +87,7 @@ export async function pollJourney({data,call,state,deliver,future,checks}){
    const notices = bookingNotices.filter(row => recipient(row).includes(person.email));
    assert.equal(notices.length, 1, 'each participant gets one booking email');
    assert.deepEqual(recipient(notices[0]), [person.email]);
-   if (index > 0) assert.ok(!textBody(notices[0]).includes('/manage/'), 'guest mail grants no booking authority');
+   assert.equal(textBody(notices[0]).includes('/manage/'), index === 0, 'only the first participant gets the private manage link');
  }
  const fullRoster = Array.from({ length: 50 }, (_, index) => ({
    name: `Planning attendee ${index + 1}`, email: `synthetic-dial-poll-attendee-${index + 1}@example.test`,

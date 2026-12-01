@@ -23,7 +23,9 @@ try {
   await bookingRecordDeliveryJourney(browser, owner, origin, booking, scans, errors);
   await requestRecordJourney(browser, owner, origin, requestId, scans, errors);
   await clientRecordsJourney(browser, owner, origin, fixture, scans, errors);
+  const priorScanCount = scans.filter(scan => "violations" in scan).length;
   await pollScreens(browser, owner, origin, scans, errors);
+  assert.equal(scans.filter(scan => "violations" in scan).length - priorScanCount, 10, "POLL-001: five screens at each viewport");
   await confirmationSettingsJourney(browser, owner, origin, fixture.eventId, scans, errors);
   await noticeSettingsJourney(browser,owner,origin);
   await calendarScreens(browser, owner, origin, fixture, booking, scans, errors);

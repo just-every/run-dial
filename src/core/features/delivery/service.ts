@@ -242,7 +242,9 @@ export class ProviderDeliveryService {
       const kind = record.kind === "reminder" ? "reminder" : payload.messageKind;
       if (kind === "confirmation" || kind === "reschedule" || kind === "cancellation" || kind === "reminder" || kind === "rescheduleRequest" || kind === "rescheduleRequestReminder") {
         const data = await this.repository.correspondence(record.bookingId, record.occurrenceId);
-        if (kind === "confirmation" && data?.config.inviteeConfirmationEnabled === false) {
+        // The shared poll event carries no manage link, so the lead participant still needs their private confirmation.
+        if (kind === "confirmation" && data?.config.inviteeConfirmationEnabled === false
+          && !(await this.repository.calendarGuestPolicy(record.bookingId))?.poll) {
           // Queue order is not authority. Under the booking coordinator, attempt
           // the pending calendar write first; any failure still sends Dial mail.
           const calendar = await this.repository.confirmations.calendar(record);

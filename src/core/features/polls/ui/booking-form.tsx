@@ -59,6 +59,7 @@ export function PollBookingForm({ poll, event, zone, disabled, onBook }: {
       </fieldset> : null}
       <div className="grid justify-items-start gap-2">
         <p className="text-sm text-muted">Confirming invites {poll.participants.length} {poll.participants.length === 1 ? "participant" : "participants"} and releases any other held times.</p>
+        <p className="break-words text-sm text-muted">{primary.name} receives the private link to manage the booking.</p>
         <button type="submit" className={buttonClassName()} disabled={disabled || !candidateId}>Confirm booking</button>
       </div>
     </> : null}

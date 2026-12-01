@@ -2,7 +2,7 @@
 
 ## Winning-time poll booking
 
-`tests/booking-wire.test.mjs` exercises the host confirmation on local workerd with native D1 and synthetic calendar and mail providers. It checks a fresh provider conflict, concurrent duplicate requests, invitation delivery, release of the other holds and the closed outcome after erasure. Its Chromium journey exercises private voting and host booking details at 1440 and 390 pixels. Migration 0105 adds nullable outcome fields, and `tests/export-base-adoption.test.mjs` checks the populated upgrade and archive relationship.
+`tests/booking-wire.test.mjs` exercises host confirmation on local workerd with native D1 and synthetic calendar and mail providers. It checks a fresh provider conflict, concurrent duplicate requests, invitation delivery, release of the other holds and the closed outcome after erasure. The first participant receives their manage link in a private confirmation even when the event normally uses calendar-only confirmation. `tests/booking-record.test.mjs` exercises private voting and host booking details in Chromium at 1440 and 390 pixels. Migration 0105 adds nullable outcome fields, and `tests/export-base-adoption.test.mjs` checks the populated upgrade and archive relationship.
 
 ## Release 0.5.0 (20 Oct 2026)
 

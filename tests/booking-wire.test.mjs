@@ -81,7 +81,6 @@ test("saved calendar correspondence follows reschedules and the invitation-link 
   await wireJourney(t, "calendar-correspondence-microsoft");
 });
 contract(["EVENT-009", "POLL-001"], "poll confirmation rechecks availability, releases holds and invites each participant once", t => wireJourney(t, "guests"));
-contract("POLL-001", "four browsers vote privately and the host books a winning time from the poll detail page at desktop and mobile widths", t => runAxe(t, "tests/booking-axe/polls.mjs"));
 test("host reschedule requests preserve stored answers and guests through released and held invitee picks", t => wireJourney(t, "reschedule-request-context"));
 test("EVENT-008/PAY-007 approval requests authorize shown terms and confirm only after host approval and signed capture", t => wireJourney(t, "approval"));
 test("approval creates one Google Meet conference only after the owner decides and never on decline or expiry", t => wireJourney(t, "approval-meet"));
