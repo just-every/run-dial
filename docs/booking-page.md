@@ -77,7 +77,7 @@ In **Settings**, under **Embed**, choose a published event. The first copy asks 
 - **Copy inline code** places the booking flow directly on the page.
 - **Copy popup code** places a button that opens the booking dialog.
 - **Copy floating widget** adds a fixed **Book a time** button at the bottom right of the page.
-- **Copy popup text link** places a text link that opens the same dialog. You can edit the visible link text.
+- **Copy popup text link** places a text link that opens the same dialog. Keep the link and its script together when you paste the snippet. You can edit the visible link text.
 
 Listen for `dial:date-selected`, `dial:booked`, `dial:rescheduled` and `dial:canceled` on the parent page's `window`. Date selection supplies `event.detail.date` in `YYYY-MM-DD` form. Booking, rescheduling and cancellation supply `event.detail.bookingReference`. If the event type has a thank-you page, the parent navigates there after it receives `dial:booked`.
 

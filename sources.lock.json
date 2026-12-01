@@ -887,7 +887,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "8464e16f4349b5ebaaa40b82bc29cb19147847c3226e322b46c51facab82a9c7",
+      "sha256": "b63859e24310cbb73af41a003dba129ca2374606901bf77f23fc4b5cfff022ed",
       "executable": false
     },
     "ADAPTERS.md": {
@@ -923,7 +923,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "786dda34ede75491ca1cc64a35faf61e11dd11cb813830c91caa9b83a9c216e9",
+      "sha256": "7b5f0013f9b4bc906b9970ae8cab90faf42f344e3775594f4723092f1dca7713",
       "executable": false
     },
     "DEMO.md": {
@@ -963,7 +963,7 @@
       "executable": false
     },
     "docs/booking-page.md": {
-      "sha256": "61075f05a99188124136bec57090d61449dd1d9f934fb3adae7962c3eae2ee92",
+      "sha256": "10006261f968b88851b9ebb73e75f7a8f479dd5f1f6a6eefa6014b2c01321709",
       "executable": false
     },
     "docs/calendar-and-email.md": {
@@ -6467,7 +6467,7 @@
       "executable": false
     },
     "src/core/features/embeds/embed-bootstrap.ts": {
-      "sha256": "7ebae3e49ac4985e5a280f0ca5f7bef59b1a3511a67cba2c42416d9226403f53",
+      "sha256": "3f630d3436084ad9f17740b6199240845d7a622eabc27eb8e9792420491d6d23",
       "executable": false
     },
     "src/core/features/embeds/index.ts": {
@@ -9839,7 +9839,7 @@
       "executable": false
     },
     "tests/embed-document-authorization/browser.mjs": {
-      "sha256": "40e8dcca25ae52436a9a03a4f4f457b10d024c2e6b047fcae80629c6479d578c",
+      "sha256": "1c85981e25acfc8b761fbddd124971232bb975c9390feb9261c26540446d756d",
       "executable": false
     },
     "tests/embed-document-authorization/parent-frame.mjs": {
@@ -9848,6 +9848,10 @@
     },
     "tests/embed-document-authorization/runtime.mjs": {
       "sha256": "4e1245764159fda2199145e7f32967ace4190ec514cf71576839a754be3f60bd",
+      "executable": false
+    },
+    "tests/embed-document-authorization/text-link-isolation.mjs": {
+      "sha256": "82c4f399bca93231da819a6d0ccbbe7d10aea9e6f47f21e20e35df62e9511ad3",
       "executable": false
     },
     "tests/embed-document-authorization/worker.ts": {

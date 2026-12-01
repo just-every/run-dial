@@ -102,10 +102,13 @@ export const embedBootstrap = String.raw`(() => {
         document.body.append(trigger);
         return;
       }
-      const attribute = mode === 'text' ? 'data-dial-text' : 'data-dial-embed';
-      const value = mode === 'text' ? handle + '/' + slug : slug;
-      document.querySelectorAll('[' + attribute + ']:not(script)').forEach(trigger => {
-        if (trigger.getAttribute(attribute) === value) bind(trigger);
+      if (mode === 'text') {
+        const link = script.previousElementSibling;
+        if (link instanceof HTMLAnchorElement && link.dataset.dialText === handle + '/' + slug && link.origin === source) bind(link);
+        return;
+      }
+      document.querySelectorAll('[data-dial-embed]:not(script)').forEach(trigger => {
+        if (trigger.getAttribute('data-dial-embed') === slug) bind(trigger);
       });
     });
   };

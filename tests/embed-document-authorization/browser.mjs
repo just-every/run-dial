@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { chromium, expect } from "@playwright/test";
 import { localMagicLink } from "../auth-client.mjs";
+import { checkTextLinkIsolation } from "./text-link-isolation.mjs";
 import { origin } from "./runtime.mjs";
 
 const parent = "https://studio.example.test";
@@ -165,6 +166,7 @@ export async function embedBrowserJourney(eventId) {
   try {
     const owner = await browser.newContext();
     const snippets = await copySnippets(owner);
+    await checkTextLinkIsolation(browser, parent, snippets.get("text"));
     for (const mode of modes) await lifecycle(browser, mode, snippets.get(mode.key));
 
     const endpoint = `${origin}/api/app/event-types/${eventId}`;
