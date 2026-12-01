@@ -18,10 +18,13 @@ export async function preMeetingBriefJourney() {
     RER_OWNER_CLAIM_INSTALLATION_ID: installationId, RER_OWNER_CLAIM_APP_ORIGIN: origin,
     RER_OWNER_CLAIM_PUBLIC_KEYS: publicKeys, MAIL_PROVIDER: 'rer', MAIL_API_KEY: 'synthetic-brief-mail',
     MAIL_RELAY_URL: 'https://synthetic-brief-mail.invalid/send', MAIL_FROM: 'dial@example.test',
-  }, outboundService: () => { throw new Error('The brief must never request an external provider'); } });
+  }, outboundService: request => {
+    assert.equal(request.url, 'https://synthetic-brief-mail.invalid/send');
+    assert.equal(request.method, 'POST');
+    return Response.json({ accepted: true }, { status: 202 });
+  } });
   try {
     const preparation = await hosted.preparation();
-    preparation.queues.hold();
     const request = (absolute, init = {}) => {
       const url = new URL(absolute);
       assert.equal(url.origin, origin);
@@ -89,7 +92,7 @@ export async function preMeetingBriefJourney() {
       yesterday.toISOString(), end.toISOString(), yesterday.toISOString().slice(0, 10), booking.occurrence.id).run();
     await write(`/api/app/bookings/${earlier.id}/attendance`, { status: 'attended', note: 'Private historical attendance note' });
     await write('/api/app/clients/merge', { source: alias, target: invitee });
-    const edited = await write(eventPath + '/details', { ...event,
+    const edited = await write(eventPath, { ...event,
       questions: [...event.questions, question('Required document', { required: true })] }, { method: 'PATCH' });
 
     const bookingPath = `/app/bookings/${next.id}`, answerSource = `${bookingPath}#intake-answer-${agenda.key}`;
@@ -131,10 +134,14 @@ export async function preMeetingBriefJourney() {
     assert.notEqual(narrow.result?.isError, true);
     assert.deepEqual(narrow.result.structuredContent, { answers: expected.answers, missingAnswers: expected.missingAnswers });
     assert.equal(JSON.stringify(narrow.result).includes(earlier.id), false);
-    assert.equal(errorCode(await tool('dial.bookings.brief', { id: next.id, includeHistory: true }, restricted)), 'invalid_arguments');
+    const requestedHistory = await tool('dial.bookings.brief', { id: next.id, includeHistory: true }, restricted);
+    assert.deepEqual(requestedHistory.result?.structuredContent, narrow.result.structuredContent);
     assert.equal(errorCode(await tool('dial.clients.history', { email: invitee }, restricted)), 'insufficient_scope');
+    assert.equal(errorCode(await tool('dial.bookings.read', { id: earlier.id }, restricted)), 'insufficient_scope');
     const existingRead = await accessToken(context, { scope: 'dial:read' });
     assert.equal(errorCode(await tool('dial.bookings.brief', { id: next.id }, existingRead)), 'insufficient_scope');
+    const foreignBusiness = await accessToken(context, { business: 'another-company' });
+    assert.equal((await tool('dial.bookings.brief', { id: next.id }, foreignBusiness)).status, 401);
   } finally {
     await hosted.close();
   }

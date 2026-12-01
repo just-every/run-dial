@@ -9059,7 +9059,7 @@
       "executable": false
     },
     "tests/agent-door/pre-meeting-brief-journey.mjs": {
-      "sha256": "43acec6c3124aea73159e7f7ee41bd0c5935434fa79a7c67ba647caf57893034",
+      "sha256": "99963afd6ba8dc1cba6dd2f9569d9a9aa4d15a85ae52d999fe221030389d8c25",
       "executable": false
     },
     "tests/agent-door/provider-edge.mjs": {
