@@ -126,6 +126,13 @@ export const bookings = sqliteTable("bookings", {
   ...timestamps,
 });
 
+export const bookingSeriesMembers = sqliteTable("booking_series_members", {
+  bookingId: text("booking_id").notNull().primaryKey().references(() => bookings.id, { onDelete: "cascade" }),
+  seriesId: text("series_id").notNull(),
+  position: integer("position").notNull(),
+  ...timestamps,
+}, (table) => [uniqueIndex("booking_series_position_unique").on(table.seriesId, table.position)]);
+
 export const recurringAvailabilityWindows = sqliteTable("recurring_availability_windows", {
   id: text("id").primaryKey(),
   eventTypeId: text("event_type_id").notNull(),

@@ -16,6 +16,7 @@ const input = {
 const inviteeTimezone = ['America', 'New_York'].join('/');
 const proposal = { startAt: '2030-02-25T15:00:00.000Z', inviteeTimezone, count: 6 };
 const starts = ['2030-02-25T15:00:00.000Z', '2030-03-04T15:00:00.000Z', '2030-03-11T14:00:00.000Z', '2030-03-18T14:00:00.000Z', '2030-03-25T14:00:00.000Z', '2030-04-01T14:00:00.000Z'];
+const managePath = booking => '/api/public' + new URL(booking.manageUrl).pathname;
 const baseOf = event => `/api/public/book/dial-host/${event.slug}`;
 
 async function runtime(context) {
@@ -28,7 +29,7 @@ async function runtime(context) {
       constructor(...values) { super(...(values.length ? values : [fixed])); }
       static now() { return fixed; }
     };
-    export { default, BookingCoordinator } from ${JSON.stringify(new URL('./move-in/booking-worker.ts', import.meta.url).pathname)};
+    export { default, BookingCoordinator } from ${JSON.stringify(new URL('./move-in/weekly-series-worker.ts', import.meta.url).pathname)};
   `);
   context.after(() => rm(directory, { recursive: true, force: true }));
   const rt = await bookingRuntime({ workerEntry });
@@ -175,4 +176,94 @@ contract('EVENT-010', 'weekly preview bounds proposals and refuses hidden events
   assert.equal(await snapshot(rt), connected, 'connected calendars refuse without contacting a provider');
   context.diagnostic('PROBE EVENT-010 bounds and privacy: sessionless native GET -> counts 2 and 24 accepted; invalid counts, malformed times, restricted links and unsupported modes refused; hidden events return identical 404.');
   context.diagnostic('PROBE EVENT-010 supported scope: native group, variable duration or location, invitee phone, approval, guests, price, fee, team and connected-calendar fixtures -> explicit 409 and no database, queue or provider change.');
+});
+
+contract('EVENT-010', 'six weekly bookings commit together with an alternate, reminders and two private cancellation scopes', async context => {
+  const rt = await runtime(context), event = await rt.create();
+  const blocker = await rt.book(event, starts[2], 910);
+  const preview = await rt.preview(event);
+  const chosen = preview.occurrences.map(week => week.available ? week.proposed.startAt : week.alternatives[0].startAt);
+  assert.notEqual(chosen[2], starts[2]);
+  const selection = await rt.public(`${baseOf(event)}/selection`, { startAt: starts[0], inviteeTimezone }, 201);
+  const lookup = await rt.public(`${baseOf(event)}/selection?${new URLSearchParams({ nonce: selection.nonce, startAt: starts[0], inviteeTimezone })}`);
+  assert.equal(lookup.weeklySeriesAvailable, true, 'the public details door offers weekly booking');
+  const email = 'synthetic-dial-series@example.test';
+  const payload = { ...proposal, nonce: selection.nonce, starts: chosen, name: 'Synthetic weekly invitee', email, answers: {} };
+  const confirmPath = `${baseOf(event)}/recurring-confirm`;
+  const forged = await rt.public(confirmPath, { ...payload, nonce: 'invalid-selection' }, 404);
+  assert.equal(forged.error.code, 'booking_nonce_not_found');
+  const invalidAlternate = await rt.public(confirmPath, { ...payload, starts: chosen.map((start, index) => index === 2 ? starts[2] : start) }, 409);
+  assert.equal(invalidAlternate.error.code, 'series_times_changed');
+
+  const inFlight = rt.api(confirmPath, {
+    method: 'POST', headers: { cookie: '', 'content-type': 'application/json', 'x-test-hold-claim': '1' }, body: JSON.stringify(payload),
+  });
+  const reachedBatch = async () => {
+    for (let check = 0; check < 200; check++) {
+      if ((await rt.data('/__weekly-claim-status')).waiting) return;
+      await new Promise(resolve => setTimeout(resolve, 20));
+    }
+    assert.fail('Native series did not reach the D1 batch');
+  };
+  let racingBooking;
+  try {
+    await Promise.race([reachedBatch(), inFlight.then(response => assert.fail(`Series returned ${response.status} before its claim gate`))]);
+    racingBooking = await rt.book(event, starts[5], 911);
+  } finally {
+    await rt.data('/__weekly-claim-release', {});
+  }
+  const lost = await inFlight;
+  assert.equal(lost.status, 409);
+  assert.equal((await lost.json()).error.code, 'series_times_changed');
+  const seriesRows = () => rt.db.prepare(`SELECT m.position, b.id, b.state, o.start_at AS startAt, o.id AS occurrenceId
+    FROM booking_series_members m JOIN bookings b ON b.id=m.booking_id JOIN booking_occurrences o ON o.id=b.current_occurrence_id
+    ORDER BY m.position`).all().then(result => result.results);
+  assert.deepEqual(await seriesRows(), [], 'a concurrent last-slot claim rolls back membership for all six');
+  assert.equal((await rt.db.prepare('SELECT count(*) AS count FROM bookings WHERE invitee_email=?').bind(email).first()).count, 0, 'no partially admitted booking');
+  assert.equal((await rt.db.prepare("SELECT count(*) AS count FROM delivery_outbox WHERE json_extract(payload_json, '$.to')=?").bind(email).first()).count, 0, 'no partial reminder or mail outbox');
+  assert.equal((await rt.db.prepare('SELECT count(*) AS count FROM bookings').first()).count, 2, 'both independent claims remain');
+  await rt.public(`${managePath(racingBooking)}/cancel`, {});
+
+  const receipt = await rt.public(confirmPath, payload, 201);
+  assert.equal(receipt.calendarState, 'not_required');
+  assert.equal(receipt.series.position, 1);
+  assert.deepEqual(receipt.series.members.map(member => member.startAt), chosen);
+  assert.equal(receipt.series.members.length, 6);
+  const rows = await seriesRows();
+  assert.deepEqual(rows.map(row => row.startAt), chosen);
+  assert.equal(new Set(rows.map(row => row.occurrenceId)).size, 6);
+  const jobs = await rt.db.prepare(`SELECT m.position, d.kind, d.state, d.next_attempt_at AS due, d.occurrence_id AS occurrenceId
+    FROM booking_series_members m JOIN delivery_outbox d USING(booking_id)
+    WHERE d.kind='reminder' AND json_extract(d.payload_json, '$.recipientRole')='invitee' ORDER BY m.position, d.next_attempt_at`).all();
+  assert.deepEqual(jobs.results, rows.flatMap(row => [1440, 60].map(minutes => ({
+    position: row.position, kind: 'reminder', state: 'pending', occurrenceId: row.occurrenceId,
+    due: new Date(Date.parse(row.startAt) - minutes * 60_000).toISOString(),
+  }))));
+  const replay = await rt.public(confirmPath, payload);
+  assert.equal(replay.bookingReference, receipt.bookingReference);
+  assert.equal(replay.manageUrl === receipt.manageUrl, true, 'replay retrieves the original private link');
+  assert.equal((await rt.public(confirmPath, { ...payload, name: 'Different invitee' }, 409)).error.code, 'booking_replay_mismatch');
+  assert.deepEqual(await seriesRows(), rows);
+
+  const manage = managePath(receipt);
+  const cancel = (position, scope) => rt.public(`${manage}/series/cancel`, { position, scope });
+  const states = booking => booking.series.members.map(member => member.state);
+  assert.deepEqual(states(await rt.public(manage)), Array(6).fill('confirmed'));
+  await rt.public('/api/public/manage/invalid-token/series/cancel', { position: 3, scope: 'one' }, 404);
+  await rt.public(`${managePath(blocker)}/series/cancel`, { position: 3, scope: 'one' }, 404);
+  await rt.public(`${manage}/series/cancel`, { position: 7, scope: 'one' }, 404);
+  assert.deepEqual(states(await cancel(3, 'one')), ['confirmed', 'confirmed', 'cancelled', 'confirmed', 'confirmed', 'confirmed']);
+  assert.ok((await rt.public(`${baseOf(event)}/availability?week=2030-03-11`)).slots.some(slot => slot.startAt === chosen[2]), 'a cancelled alternate becomes bookable again');
+  const finalStates = ['confirmed', 'confirmed', 'cancelled', 'cancelled', 'cancelled', 'cancelled'];
+  assert.deepEqual(states(await cancel(4, 'following')), finalStates);
+  assert.deepEqual(states(await cancel(4, 'following')), finalStates);
+  assert.deepEqual(states(await rt.public(manage)), finalStates);
+  assert.equal((await rt.public(managePath(blocker))).state, 'confirmed');
+  const reminders = await rt.db.prepare(`SELECT m.position, d.state, count(*) AS count
+    FROM booking_series_members m JOIN delivery_outbox d USING (booking_id) WHERE d.kind='reminder'
+    GROUP BY m.position,d.state ORDER BY m.position`).all();
+  assert.deepEqual(reminders.results, finalStates.map((state, index) => ({ position: index + 1, state: state === 'confirmed' ? 'pending' : 'failed', count: 4 })));
+  const history = await rt.db.prepare(`SELECT m.position, count(*) AS count FROM booking_series_members m JOIN booking_history h USING (booking_id)
+    WHERE h.action='cancelled' GROUP BY m.position ORDER BY m.position`).all();
+  assert.deepEqual(history.results, [3, 4, 5, 6].map(position => ({ position, count: 1 })));
 });
