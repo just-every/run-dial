@@ -21,6 +21,7 @@ export function PublicHeader({ profilePath, embedded = false, step }: { profileP
   const { t } = useBookingPresentation();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
+  const ownerName = clientMount.deploymentConfig.owner?.name;
   useEffect(() => {
     if (!menuOpen) return;
     const close = (event: KeyboardEvent) => { if (event.key === "Escape") { setMenuOpen(false); menuButton.current?.focus(); } };
@@ -28,17 +29,23 @@ export function PublicHeader({ profilePath, embedded = false, step }: { profileP
     return () => document.removeEventListener("keydown", close);
   }, [menuOpen]);
   return <header className={`pb-header ${step ? "" : "pb-header-simple"}`}>
-    <Link className="pb-brand min-h-11" to="/" reloadDocument aria-label={t("Dial home")}><BrandMark /><span data-rer-name>Dial</span></Link>
+    {ownerName
+      ? profilePath ? <a className="pb-brand min-h-11" href={profilePath}>{ownerName}</a> : <span className="pb-brand min-h-11">{ownerName}</span>
+      : <Link className="pb-brand min-h-11" to="/" reloadDocument aria-label={t("Dial home")}><BrandMark /><span data-rer-name>Dial</span></Link>}
     {step ? <nav className="pb-progress" aria-label={t("Booking progress")}>{([ "Choose time", "Your details", "Confirmed" ] as const).map((label, index) => <span key={label} aria-current={step === index + 1 ? "step" : undefined}><b>{index + 1}</b>{t(label)}</span>)}</nav> : null}
-    <div className="pb-header-links"><a href={clientMount.deploymentConfig.privacyNoticeUrl} target={embedded ? "_blank" : undefined} rel={embedded ? "noreferrer" : undefined}>{t("Privacy notice")}</a>{profilePath ? <a href={profilePath}>{t("View event types")}</a> : null}</div>
+    <div className="pb-header-links"><PublicPrivacyLink embedded={embedded}>{t("Privacy notice")}</PublicPrivacyLink>{profilePath ? <a href={profilePath}>{t("View event types")}</a> : null}</div>
     <button ref={menuButton} type="button" className="pb-menu-button" aria-expanded={menuOpen} aria-controls="public-navigation" onClick={() => setMenuOpen((open) => !open)}><span aria-hidden="true">☰</span> {t("Menu")}</button>
-    {menuOpen ? <nav className="pb-mobile-menu" id="public-navigation" aria-label={t("Public navigation")}><a href={clientMount.deploymentConfig.privacyNoticeUrl} target={embedded ? "_blank" : undefined} rel={embedded ? "noreferrer" : undefined}>{t("Privacy notice")}</a>{profilePath ? <a href={profilePath}>{t("View event types")}</a> : null}</nav> : null}
+    {menuOpen ? <nav className="pb-mobile-menu" id="public-navigation" aria-label={t("Public navigation")}><PublicPrivacyLink embedded={embedded}>{t("Privacy notice")}</PublicPrivacyLink>{profilePath ? <a href={profilePath}>{t("View event types")}</a> : null}</nav> : null}
   </header>;
 }
 
 export function PublicFooter({ embedded = false }: { embedded?: boolean }) {
   const { t } = useBookingPresentation();
-  return <footer className="pb-footer"><a href={clientMount.deploymentConfig.privacyNoticeUrl} target={embedded ? "_blank" : undefined} rel={embedded ? "noreferrer" : undefined}>{t("Your information is private")}</a>{clientMount.deploymentConfig.showPoweredBy ? <a href="https://runeditrun.com">{t("Powered by Dial · runeditrun.com")}</a> : null}</footer>;
+  return <footer className="pb-footer"><PublicPrivacyLink embedded={embedded}>{t("Your information is private")}</PublicPrivacyLink>{clientMount.deploymentConfig.showPoweredBy ? <a href="https://runeditrun.com">Powered by Dial · runeditrun.com</a> : null}</footer>;
+}
+
+export function PublicPrivacyLink({ children, embedded }: PropsWithChildren<{ embedded?: boolean }>) {
+  return <a href={clientMount.deploymentConfig.privacyNoticeUrl} target={embedded ? "_blank" : undefined} rel={embedded ? "noreferrer" : undefined}>{children}</a>;
 }
 
 export function SessionSidebar({ profile, eventType, compact = false }: { profile: PublicProfile; eventType: PublicEvent; compact?: boolean }) {

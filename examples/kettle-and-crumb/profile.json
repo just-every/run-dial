@@ -1,0 +1,9 @@
+{
+  "name": "Kettle & Crumb",
+  "handle": "kettle-and-crumb",
+  "title": "Auckland wholesale bakery",
+  "biography": "We bake sourdough, buns and pastries in Morningside for 40 Auckland cafés. Book a bakery visit to discuss your standing order or taste the next seasonal range.",
+  "timezone": "Pacific/Auckland",
+  "focusAreas": [{ "label": "Wholesale standing orders" }, { "label": "Seasonal tastings" }],
+  "socialProof": []
+}

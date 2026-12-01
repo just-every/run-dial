@@ -17,6 +17,8 @@ export type OperatorBookingFilters = {
   offset?: number;
   deliveryFailed?: boolean;
   query?: string;
+  questionKey?: string;
+  answerValue?: string;
   /** A drill-through from the scheduling report: exactly the bookings one figure counts. */
   ids?: string[];
 };
@@ -43,8 +45,21 @@ export function operatorBookingWhere(filters: OperatorBookingFilters, now: strin
     const folded = foldBookingSearch(filters.query);
     values.push(folded, folded);
   }
+  if (filters.questionKey && filters.answerValue !== undefined) {
+    clauses.push(`(${bookingChoiceAnswerSql}) = ?`);
+    values.push(filters.questionKey, filters.answerValue);
+  }
   return { clause: clauses.join(" AND "), values };
 }
+
+/** Read the saved value only while the event still permits reporting on this question. */
+export const bookingChoiceAnswerSql = `SELECT json_extract(a.value_json, '$')
+  FROM booking_answers a
+  JOIN event_questions q ON q.event_type_id = b.event_type_id
+    AND COALESCE(q.public_key, 'q_' || q.id) = a.question_key
+  WHERE a.booking_id = b.id AND a.question_key = ?
+    AND a.question_kind IN ('single_choice', 'dropdown') AND q.kind IN ('single_choice', 'dropdown')
+    AND q.private = 0`;
 
 /** Keep ordering identical across the list and export, including ties. */
 export function operatorBookingOrder(filters: OperatorBookingFilters) {

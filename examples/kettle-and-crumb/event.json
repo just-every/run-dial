@@ -1,0 +1,38 @@
+{
+  "slug": "wholesale-visit",
+  "title": "Wholesale bakery visit",
+  "description": "Meet the wholesale team at our Morningside bakehouse. Choose what you’d like to discuss so we can have samples and the right person ready.",
+  "durationMinutes": 30,
+  "color": "#88421f",
+  "locationType": "in_person",
+  "locationLabel": "Morningside bakehouse",
+  "locationValue": "Kettle & Crumb test bakehouse, Morningside, Auckland",
+  "listed": true,
+  "alternativeRequestsEnabled": false,
+  "slotIncrementMinutes": 30,
+  "minimumNoticeMinutes": 1440,
+  "bookingHorizonDays": 30,
+  "beforeBufferMinutes": 0,
+  "afterBufferMinutes": 0,
+  "hostDayBookingLimit": null,
+  "hours": {
+    "uses": "own",
+    "windows": [
+      { "weekday": 2, "startMinute": 780, "endMinute": 900 },
+      { "weekday": 4, "startMinute": 780, "endMinute": 900 }
+    ]
+  },
+  "questions": [
+    {
+      "key": "q_wholesale_visit_purpose",
+      "kind": "dropdown",
+      "label": "What are we meeting about?",
+      "required": true,
+      "options": [
+        { "value": "new-account", "label": "Open a wholesale account" },
+        { "value": "standing-order", "label": "Change a standing order" },
+        { "value": "seasonal-tasting", "label": "Taste the seasonal range" }
+      ]
+    }
+  ]
+}

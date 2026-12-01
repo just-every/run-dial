@@ -1,0 +1,7 @@
+{
+  "owner": { "name": "Kettle & Crumb" },
+  "description": "Wholesale bakery appointments for Auckland cafés.",
+  "privacyNoticeUrl": "/privacy",
+  "theme": { "primary": "#88421f", "accent": "#faf0e2", "radius": "999px" },
+  "showPoweredBy": false
+}

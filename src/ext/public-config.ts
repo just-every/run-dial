@@ -3,10 +3,6 @@
  * theme, and privacy settings; the booking link is derived from the persisted profile.
  */
 import { publicDeploymentConfigSchema } from "../core/shared/config";
+import deploymentBrand from "./deployment-brand.json";
 
-export const publicDeploymentConfig = publicDeploymentConfigSchema.parse({
-  description: "Scheduling you run yourself.",
-  privacyNoticeUrl: "/privacy",
-  theme: { primary: "#1d1c1a", accent: "#f4f1ea", radius: "999px" },
-  showPoweredBy: true,
-});
+export const publicDeploymentConfig = publicDeploymentConfigSchema.parse(deploymentBrand);

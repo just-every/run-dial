@@ -10,6 +10,11 @@ function cell(value: string | number | null) {
 }
 
 /** UTF-8 CSV with CRLF records and explicit columns; object keys never define the export. */
-export function bookingCsv(rows: BookingExportRow[]) {
-  return [columns.map(cell).join(","), ...rows.map(row => columns.map(column => cell(row[column])).join(","))].join("\r\n") + "\r\n";
+export function bookingCsv(rows: BookingExportRow[], questionKey?: string) {
+  const encodedHeader = [...columns.map(cell), ...(questionKey ? [cell(`answer:${questionKey}`)] : [])];
+  const records = rows.map(row => [
+    ...columns.map(column => cell(row[column])),
+    ...(questionKey ? [cell(row.choiceAnswer)] : []),
+  ].join(","));
+  return [encodedHeader.join(","), ...records].join("\r\n") + "\r\n";
 }

@@ -41,7 +41,7 @@ book available time, manage a booking through its private link, or ask the host
 for another window. Operators manage event types, availability, bookings,
 requests, and calendar connections.
 
-Public source: [just-every/run-dial](https://github.com/just-every/run-dial), release 0.2.0.
+Public source: [just-every/run-dial](https://github.com/just-every/run-dial).
 Licensed under the [MIT License](LICENSE).
 
 ## Run it on your computer
@@ -76,8 +76,31 @@ checkout's local dev key in its fragment, which the page trades for a cookie:
 treat the line as a credential and do not share it.
 
 If your local workflow needs a chosen owner address, fetch the checkout without
-starting it (`npx -y @runeditrun/rer install just-every/run-dial`), run explicit
-setup in `run-dial` before its first dev launch, then start dev:
+starting it and follow the steps below.
+
+### From an existing checkout
+
+If `rer` is on PATH, run `rer dev` from the checkout. If it is missing and
+Node 22 or later with npm is available, run the pinned CLI in place:
+
+```sh
+npx -y @runeditrun/rer@0.2.140 dev
+```
+
+If rer's automatic tool download reports `fetch failed` but your npm registry
+works, install the pinned tools into a temporary directory and put them on PATH
+for this shell. This keeps those tools out of the checkout and its lockfile.
+
+```sh
+dial_tools=$(mktemp -d)
+npm install --prefix "$dial_tools" --no-save node@22.20.0 pnpm@10.12.4 @runeditrun/rer@0.2.140
+export PATH="$dial_tools/node_modules/.bin:$PATH"
+rer install
+rer dev
+```
+
+To choose an owner address, run these before the first `rer dev`, in place of
+the last command above:
 
 ```sh
 rer setup --owner-email you@example.com
@@ -88,6 +111,11 @@ Setup builds and migrates the app, writes private settings, prepares the owner
 and exits. It keeps the saved owner, domain data and private settings on repeat
 runs, and refuses a conflicting owner or origin. The ordinary fresh-checkout
 `rer dev` path needs no separate setup command.
+
+On a headless machine, setup can report an error at **Opening your application**
+after **First owner claimed**. If you reached that point, run `rer dev` in the
+same checkout and check for `RER_READY`. It reuses the saved owner. Errors before
+the owner claim still need diagnosis.
 
 To look around with sample data, run `rer demo` after setup: a throwaway Dial
 signed in as the owner, with a week of bookings and simulated external sends, that is
@@ -103,17 +131,32 @@ building, verifying, resetting, or moving data.
 
 ## First-run workspace setup
 
-In `/setup`, save the real host profile, check the configured mail sender, and
-publish an eligible event or choose Open requests. Open requests requires a
+In `/setup`, save **Profile**, then open **Settings → Transactional mail →
+Check sender**. Local dev uses its own development sender and suppresses
+delivery, so this check needs no provider account. For a bookable event without
+Google Calendar, create an event with an in-person, phone, or fixed-link
+location, then give it weekly windows under **Hours** and publish it. Copy the
+link from the setup checklist and select **Finish setup**.
+
+You can also choose **Open requests** on an eligible event. Open requests requires a
 working mail sender but does not require Google Calendar or availability
-windows. Copy the canonical booking link, then select **Finish setup**; Dial
-rechecks the relevant current connections and opens `/app`. Unfinished `/app`
+windows. On completion Dial rechecks the relevant current connections and opens
+`/app`. Unfinished `/app`
 documents return to `/setup`, while completed owners are sent to `/app`.
 Connection-health changes, profile/event edits or deletion, and operator removal
 or reinvitation do not reopen completed setup. Current archives preserve its
 completion marker; confirmed reset and fresh setup leave the new owner pending.
 Upgraded existing owners retain their prior creation time as compatibility
 metadata, not as evidence that historical setup actions occurred.
+
+## Adapt Dial to your business
+
+Set the public name and theme in [the deployment brand file](src/ext/deployment-brand.json).
+Set host copy, appointment rules, and invitee questions in the operator workspace.
+The [adaptation guide](docs/adapting-dial.md) shows which settings to use, including
+how a choice question carries through booking, filtering, and CSV export. The
+[Kettle & Crumb example](examples/kettle-and-crumb/README.md) applies those
+steps to an Auckland wholesale bakery.
 
 ## Local runtime and data
 
@@ -255,9 +298,12 @@ outside the checkout; the CLI refuses any other location (see the
 `pnpm run review` runtime is isolated from the real local owner and provider
 configuration.
 
-The full `verify` target runs lint, boundary and contract checks,
+`rer verify` and `pnpm run verify` run the full local target, including lint, boundary and contract checks,
 typechecking, the test suite, migration validation, a production build, and
-Base copy verification. The browser suite includes a fresh local clone of the
+Base copy verification. Before the first browser test in a fresh checkout, run
+`pnpm exec playwright install --only-shell chromium`. The tests use the
+checkout's pinned Playwright browser, which can differ from the browser rer
+uses to check local sign-in. The browser suite includes a fresh local clone of the
 public CLI journey at 1440 and 390 pixel widths, with setup, pre-hydration
 sign-in, reset, export/import, and preview. Generated evidence goes outside the
 checkout by default, and the run checks that tracked inputs were not changed.
@@ -270,6 +316,8 @@ commands, flags, aliases, pins, and effects. Check validates the declared
 contract; doctor inspects local tools and configuration. Neither proves app
 acceptance, remote deployment, or live provider health.
 
+For a short check after an adaptation, run `pnpm run validate`,
+`pnpm run boundaries`, and the affected test files before `rer build`.
 Use the `rer` verbs directly for supported Dial commands. For package scripts,
 use `pnpm run SCRIPT -- FLAGS`; `pnpm deploy` is pnpm's built-in dependency
 command.

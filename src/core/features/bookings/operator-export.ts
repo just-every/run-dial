@@ -1,4 +1,4 @@
-import { operatorBookingWhere, operatorBookingOrder, type OperatorBookingFilters } from "./operator-filters";
+import { bookingChoiceAnswerSql, operatorBookingWhere, operatorBookingOrder, type OperatorBookingFilters } from "./operator-filters";
 
 export type BookingExportRow = {
   bookingId: string;
@@ -13,10 +13,12 @@ export type BookingExportRow = {
   endAt: string;
   durationMinutes: number;
   createdAt: string;
+  choiceAnswer: string | null;
 };
 
 /** A read-only reporting projection, never a hydrated record or the install archive.
- * Deliberately omit capabilities, answers, delivery payloads, links and provider credentials.
+ * Deliberately omit capabilities, delivery payloads, links and provider credentials.
+ * An explicit question key projects just that choice answer.
  * Display pagination is ignored: every row matching the shared predicate is selected.
  */
 export async function bookingExportRows(db: D1Database, filters: OperatorBookingFilters, now: string) {
@@ -24,8 +26,9 @@ export async function bookingExportRows(db: D1Database, filters: OperatorBooking
   const result = await db.prepare(`SELECT b.id AS bookingId, b.event_type_id AS eventTypeId, b.event_title AS eventTitle,
       b.state, b.invitee_name AS inviteeName, b.invitee_email AS inviteeEmail,
       b.host_timezone AS hostTimezone, b.invitee_timezone AS inviteeTimezone,
-      o.start_at AS startAt, o.end_at AS endAt, b.duration_minutes AS durationMinutes, b.created_at AS createdAt
+      o.start_at AS startAt, o.end_at AS endAt, b.duration_minutes AS durationMinutes, b.created_at AS createdAt,
+      ${filters.questionKey ? `(${bookingChoiceAnswerSql})` : "NULL"} AS choiceAnswer
     FROM bookings b JOIN booking_occurrences o ON ${clause}
-    ORDER BY ${operatorBookingOrder(filters)}`).bind(...values).all<BookingExportRow>();
+    ORDER BY ${operatorBookingOrder(filters)}`).bind(...(filters.questionKey ? [filters.questionKey] : []), ...values).all<BookingExportRow>();
   return result.results;
 }

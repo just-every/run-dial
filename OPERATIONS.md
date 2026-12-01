@@ -112,7 +112,10 @@ data. Preview does not use Vite HMR or rebuild automatically.
 
 For a fresh owner, ordinary sign-in first opens authenticated `/setup`; after
 completion, sign-in returns the owner to `/app`. Save the real host profile,
-check the configured mail sender, then publish an eligible event or use Open
+then use **Settings → Transactional mail → Check sender**. The local sender
+passes without external mail credentials and local delivery is suppressed.
+For a calendar-free event, choose a fixed link, phone or in-person location
+and add weekly windows under **Hours** before publishing. You can also use Open
 requests. This option needs a working mail sender and enabled alternative
 requests, but no Google Calendar connection or availability windows; it offers
 requests rather than bookable times. Copy the canonical booking link and select
@@ -184,7 +187,9 @@ its own incident.
 ## Verification
 
 Run the product's complete local check with
-rer verify after stopping dev and preview. It executes the
+rer verify after stopping dev and preview. For a short check, run
+`pnpm run validate`, `pnpm run boundaries` and the affected test files.
+`rer verify` executes the
 declared Dial verification target, including its contract, type, build,
 schema, migration, product, and browser checks. The browser suite includes a
 fresh local clone of the public CLI journey at 1440 and 390 pixels. Generated
@@ -193,6 +198,13 @@ that tracked inputs were not changed. A green local run describes only the
 checkout and provider fixtures it exercised; it is not remote health, email
 delivery, production installation, or complete accessibility and capacity
 acceptance. Record remaining evidence separately in [HANDOVER.md](HANDOVER.md).
+
+If a forcibly stopped check reports an active local operation on Linux,
+inspect its reported PID with `ps -p PID -o stat,comm`. A state starting with
+`Z` means that process has exited and is awaiting cleanup by the system.
+When the reported holder is a zombie and no other Dial command is running in
+this checkout, remove the abandoned `.wrangler/local-operation/active.json`
+lock and retry. It is local operation metadata.
 
 rer build creates the production Worker and assets. Private
 settings are excluded from build output and restored after the build. Use
@@ -361,7 +373,8 @@ Native `rer deploy` claims the hosted owner after a healthy deploy and removes
 the one-time setup token. The owner then opens `/signin` and requests an email
 link. There is no browser first-operator step after that claim. Working SendGrid
 mail, a verified sender and an OWNER_EMAIL mailbox the owner can read are needed
-before deploying. Dial pins rer 0.2.20. For owner access without mail, run
+before deploying. See the [README](README.md#run-it-on-your-computer) for the
+current rer pin. For owner access without mail, run
 `rer signin --environment NAME` from the deploying checkout with its receipt and
 Cloudflare credentials (`production` is the default). Open the private, one-use
 link and confirm within 15 minutes; never copy it into logs or messages.

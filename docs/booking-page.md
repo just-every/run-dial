@@ -1,6 +1,6 @@
 # Your booking page
 
-Your booking page is what clients see: your profile, your event types, and a three-step flow for picking a time. Your profile lives at `/book/your-handle` and each event type at `/book/your-handle/your-slug`. The address `/` on your install is Dial's front page, with a link to your booking profile once you have set one up.
+Your booking page is what clients see: your profile, your event types, and a three-step flow for picking a time. Share `/book/your-handle` for the profile or `/book/your-handle/your-slug` for one event type. The address `/` on your install is the front door for operator sign-in.
 
 ## Your host profile
 
@@ -20,13 +20,13 @@ Open **Event types** and choose **New event type**. Each has an **Event name**, 
 
 **Location.** Pick **Google Meet**, **Meeting link**, **Host phone number** or **In-person address**. Clients see only the label until they book, then the link, number or address appears in the receipt, email and any connected calendar event. Google Meet requires a connected Google Calendar; the other locations can work without one.
 
-**Questions.** Name and email are always asked. Add your own, up to 25, as text, textarea, single choice, multiple choice or checkbox, each required or optional. New event types start with an optional Agenda question.
+**Questions.** Name and email are always asked. Add up to 25 questions as short answer, long answer, phone number, Pick one, Dropdown, Pick several, or checkbox, each required or optional. New event types start with an optional Agenda question. Choose a non-private Pick one or Dropdown question in **Bookings** to show its answers, filter by a choice, and include the answer in **Download CSV**. See [Adapt Dial](adapting-dial.md#collect-and-report-a-booking-category).
 
-**Scheduling rules.** Also under **More options**:
+**Scheduling rules.** Set these under **More options** when creating an event or **Advanced → Scheduling limits** when editing it:
 
 | Setting | Range | New event type |
 |---|---|--:|
-| Start increment | 5, 10, 15, 30 or 60 minutes | 15 minutes |
+| Start increment | 5, 10, 15, 30, 45 or 60 minutes | 15 minutes |
 | Minimum notice | 0 minutes to 7 days, entered in minutes | 240 minutes |
 | Booking horizon | 1 to 365 days | 60 days |
 | Before and after buffers | 0 to 120 minutes each | none |
@@ -44,7 +44,7 @@ A buffer keeps free time around a booking without changing the times clients see
 
 ## Availability
 
-Availability belongs to each event type. Open **Availability**, choose an event type, and add **Weekly windows** in your host timezone. An end of 00:00 means midnight at the end of that date. **Add date override** replaces the weekly windows for one date, closing the day or opening different hours. Changes never move a confirmed booking.
+New event types use **Your hours** by default. Open an event type and choose **Hours** to use shared hours or give it **Its own hours** in the host timezone. An end of 00:00 means midnight at the end of that date. Date changes replace the weekly windows for one date, closing the day or opening different hours. Changes never move a confirmed booking.
 
 A time is offered only if it fits your saved schedule, respects your scheduling rules, and clashes with no existing Dial booking. When a calendar is connected, Dial also checks its busy times; if that check fails, no times are offered.
 
