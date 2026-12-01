@@ -4,7 +4,7 @@ import { operatorTimestamp } from "../../../shared/operator-format";
 import { RequestOffer } from "./request-offer";
 
 export type RequestState = "submitted" | "handled" | "closed";
-export type AvailabilityRequest = { id: string; eventTitle: string; inviteeName: string; inviteeEmail: string; inviteeTimezone: string; note: string | null; state: RequestState; bookingId: string | null; submittedAt: string; windows: Array<{ inviteeLabel: string; hostLabel: string }> };
+export type AvailabilityRequest = { id: string; eventTitle: string; inviteeName: string; inviteeEmail: string; inviteeTimezone: string; hostTimezone: string; note: string | null; state: RequestState; bookingId: string | null; submittedAt: string; windows: Array<{ inviteeLabel: string; hostLabel: string }> };
 
 export function RequestDetail({ request, onTransition, onErase, working, hostTimezone }: { hostTimezone?: string; working: boolean; request: AvailabilityRequest; onTransition: (id: string, state: "handled" | "closed") => Promise<void>; onErase: (id: string) => Promise<void> }) {
   const differentTimezone = hostTimezone && request.inviteeTimezone !== hostTimezone;

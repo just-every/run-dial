@@ -30,7 +30,7 @@ export const emptyBookingLimits: BookingLimitsConfig = {
 
 export type BookingLimitPredicate = { sql: string; params: (string | number | null)[] };
 
-/** Limits are scoped to the native single host or one of that host's event types. */
+/** The primary host has a shared policy. Every event can also have its own policy. */
 export class BookingLimits {
   constructor(private readonly binding: D1Database) {}
 
@@ -91,7 +91,11 @@ export class BookingLimits {
     excludedBookingId?: string,
     inviteeEmail?: string,
   ): Promise<(startAt: string, endAt: string) => BookingLimitExclusion[]> {
-    const [host, event] = await Promise.all([this.get("host"), this.get(eventId)]);
+    const [owner, event] = await Promise.all([
+      this.binding.prepare("SELECT calendar_free_host_id AS hostId FROM event_types WHERE id=?").bind(eventId).first<{ hostId: string | null }>(),
+      this.get(eventId),
+    ]);
+    const host = owner?.hostId ? emptyBookingLimits : await this.get("host");
     return bookingLimitsForRange(this.binding, {
       host,
       event,

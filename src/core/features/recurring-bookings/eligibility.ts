@@ -6,7 +6,7 @@ const fixedLocations = new Set(["fixed_link", "phone", "in_person", "custom"]);
 export function weeklyEventRestrictions(eventId: string) {
   return {
     sql: `NOT EXISTS (SELECT 1 FROM calendar_connections WHERE status<>'disconnected')
-      AND NOT EXISTS (SELECT 1 FROM event_types WHERE id=? AND (approval_required=1 OR guest_limit>0))
+      AND NOT EXISTS (SELECT 1 FROM event_types WHERE id=? AND (calendar_free_host_id IS NOT NULL OR approval_required=1 OR guest_limit>0))
       AND NOT EXISTS (SELECT 1 FROM event_type_prices WHERE event_type_id=?)
       AND NOT EXISTS (SELECT 1 FROM event_type_payment_terms WHERE event_type_id=? AND (deposit_kind<>'none' OR late_cancel_fee_cents>0 OR no_show_fee_cents>0))
       AND NOT EXISTS (SELECT 1 FROM team_event_types WHERE event_type_id=?)`,

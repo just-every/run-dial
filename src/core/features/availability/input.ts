@@ -23,14 +23,14 @@ export async function loadAvailabilityInput(
   const busyStart = new Date(rangeStart.getTime() - event.beforeBufferMinutes * 60_000).toISOString();
   const busyEnd = new Date(rangeEnd.getTime() + event.afterBufferMinutes * 60_000).toISOString();
   const [busy, internalClaims, overrides, limitExclusions, waitlistClaims] = await Promise.all([
-    dependencies.calendar.readBusy({ startAt: busyStart, endAt: busyEnd, freshness }),
-    dependencies.repository.listInternalClaims(busyStart, busyEnd, excludedBookingId, event.hostDayBookingLimit === null ? [] : Array.from({ length: days }, (_, day) => datePlus(firstDate, day)), event.bookingLink?.id),
+    event.calendarFreeHostId ? { kind: "ok" as const, calendarRequired: false, intervals: [], observedAt: now.toISOString() } : dependencies.calendar.readBusy({ startAt: busyStart, endAt: busyEnd, freshness }),
+    dependencies.repository.listInternalClaims(busyStart, busyEnd, excludedBookingId, event.hostDayBookingLimit === null ? [] : Array.from({ length: days }, (_, day) => datePlus(firstDate, day)), event.bookingLink?.id, event.calendarFreeHostId),
     event.bookingLink?.dates ? Promise.resolve(event.bookingLink.dates.map(date => ({ hostDate: date.hostDate, mode: "open" as const, windows: date.windows }))) : dependencies.eventTypes.effectiveDateOverrides(event.id, firstDate, days),
     dependencies.repository.limitsForRange(event.id, hostTimeZone, firstDate, days, excludedBookingId, operatorOverride.inviteeEmail),
     dependencies.repository.listWaitlistClaims(busyStart, busyEnd, operatorOverride.waitlistStart ? { eventId: event.id, startAt: operatorOverride.waitlistStart } : undefined),
   ]);
   if (busy.kind !== "ok" || !overrides || (event.locationType === "google_meet" && busy.calendarRequired === false)) return undefined;
-  const ownEvents = await dependencies.repository.listOwnCalendarEvents(busyStart, busyEnd, busy.observedAt);
+  const ownEvents = busy.calendarRequired === false ? [] : await dependencies.repository.listOwnCalendarEvents(busyStart, busyEnd, busy.observedAt);
   const input: SlotEngineInput = {
     additionalExclusions: limitExclusions,
     hostTimeZone,

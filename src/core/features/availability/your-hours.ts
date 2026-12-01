@@ -32,15 +32,18 @@ export class YourHours {
   constructor(private readonly binding: D1Database) {}
 
   /** One read for Settings › Hours, an event's choice of hours and the event list's lines. */
-  async read(): Promise<HoursRead> {
+  async read(eventId?: string): Promise<HoursRead> {
+    const host = eventId ? await this.eventHost(eventId) : undefined;
+    const hostId = host?.hostId ?? null;
+    const scheduleId = host?.scheduleId ?? null;
     const [schedules, bindings, events, limits] = await this.binding.batch([
-      this.binding.prepare("SELECT id,name,windows_json,block_us_holidays,reopened_holidays_json,time_off_json,is_default FROM availability_schedules ORDER BY name,id"),
-      this.binding.prepare("SELECT b.event_type_id AS eventId,b.schedule_id AS scheduleId FROM event_schedule_bindings b JOIN event_types e ON e.id=b.event_type_id ORDER BY e.created_at,e.id"),
-      this.binding.prepare("SELECT id,title FROM event_types ORDER BY created_at,id"),
-      this.binding.prepare("SELECT limits_json AS limitsJson FROM booking_limit_policies WHERE scope='host'"),
+      this.binding.prepare("SELECT id,name,windows_json,block_us_holidays,reopened_holidays_json,time_off_json,is_default FROM availability_schedules WHERE id IS ? OR (? IS NULL AND id NOT IN (SELECT schedule_id FROM calendar_free_hosts)) ORDER BY name,id").bind(scheduleId, hostId),
+      this.binding.prepare("SELECT b.event_type_id AS eventId,b.schedule_id AS scheduleId FROM event_schedule_bindings b JOIN event_types e ON e.id=b.event_type_id WHERE e.calendar_free_host_id IS ? ORDER BY e.created_at,e.id").bind(hostId),
+      this.binding.prepare("SELECT id,title FROM event_types WHERE calendar_free_host_id IS ? ORDER BY created_at,id").bind(hostId),
+      this.binding.prepare("SELECT limits_json AS limitsJson FROM booking_limit_policies WHERE scope='host' AND ? IS NULL").bind(hostId),
     ]);
     const rows = schedules.results as ScheduleRow[], bound = bindings.results as { eventId: string; scheduleId: string }[];
-    const yours = rows.find(row => row.is_default === 1), limit = (limits.results as { limitsJson: string }[])[0];
+    const yours = rows.find(row => scheduleId ? row.id === scheduleId : row.is_default === 1), limit = (limits.results as { limitsJson: string }[])[0];
     return {
       yours: yours ? { id: yours.id, windows: JSON.parse(yours.windows_json), blockUsHolidays: Boolean(yours.block_us_holidays), reopenedHolidays: JSON.parse(yours.reopened_holidays_json), timeOff: JSON.parse(yours.time_off_json) } : null,
       others: rows.filter(row => row !== yours).map(row => ({ id: row.id, name: row.name, windows: JSON.parse(row.windows_json), eventIds: bound.filter(item => item.scheduleId === row.id).map(item => item.eventId) })),
@@ -54,19 +57,20 @@ export class YourHours {
 
   /** Which hours one event uses, changed in one atomic batch. Own hours keep the event's windows unless started from yours or another event's. */
   async choose(eventId: string, choice: HoursChoice): Promise<"saved" | "event_not_found" | "schedule_not_found" | "start_not_found"> {
-    if (!await this.exists("event_types", eventId)) return "event_not_found";
+    const host = await this.eventHost(eventId);
+    if (!host) return "event_not_found";
     const now = nowIso();
     const touch = this.binding.prepare(`UPDATE event_types SET updated_at=${nextEventTimestampSql} WHERE id=?`).bind(now, eventId);
     if (choice.uses !== "own") {
-      const scheduleId = choice.uses === "yours" ? await yoursId(this.binding) : choice.uses;
-      if (!await this.exists("availability_schedules", scheduleId)) return "schedule_not_found";
+      const scheduleId = choice.uses === "yours" ? host.scheduleId ?? await yoursId(this.binding) : choice.uses;
+      if (!await this.binding.prepare("SELECT 1 FROM availability_schedules s LEFT JOIN calendar_free_hosts h ON h.schedule_id=s.id WHERE s.id=? AND h.id IS ?").bind(scheduleId, host.hostId).first()) return "schedule_not_found";
       await this.binding.batch([touch, ...bindEvent(this.binding, eventId, scheduleId, now)]);
       return "saved";
     }
     const own = [touch, this.binding.prepare("DELETE FROM event_schedule_bindings WHERE event_type_id=?").bind(eventId)];
     if (!choice.startFrom || choice.startFrom === eventId) await this.binding.batch(own);
-    else if (choice.startFrom === "yours") await this.binding.batch([...own, ...replaceEventWindows(this.binding, eventId, scheduleWindowsSql, [await yoursId(this.binding)], now)]);
-    else if (!await this.exists("event_types", choice.startFrom)) return "start_not_found";
+    else if (choice.startFrom === "yours") await this.binding.batch([...own, ...replaceEventWindows(this.binding, eventId, scheduleWindowsSql, [host.scheduleId ?? await yoursId(this.binding)], now)]);
+    else if ((await this.eventHost(choice.startFrom))?.hostId !== host.hostId) return "start_not_found";
     else await this.binding.batch([...own, ...replaceEventWindows(this.binding, eventId, "SELECT weekday,start_minute,end_minute FROM recurring_availability_windows WHERE event_type_id=?", [choice.startFrom], now)]);
     return "saved";
   }
@@ -79,7 +83,8 @@ export class YourHours {
     return (await new NamedSchedules(this.binding).get(id))!;
   }
 
-  private async exists(table: "event_types" | "availability_schedules", id: string) {
-    return Boolean(await this.binding.prepare(`SELECT 1 FROM ${table} WHERE id=?`).bind(id).first());
+  private eventHost(eventId: string) {
+    return this.binding.prepare("SELECT e.calendar_free_host_id AS hostId, h.schedule_id AS scheduleId FROM event_types e LEFT JOIN calendar_free_hosts h ON h.id=e.calendar_free_host_id WHERE e.id=?")
+      .bind(eventId).first<{ hostId: string | null; scheduleId: string | null }>();
   }
 }

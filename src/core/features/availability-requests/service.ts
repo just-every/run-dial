@@ -1,3 +1,4 @@
+import type { SchedulingHost } from "../../shared/scheduling-host";
 import { operatorTimeRange } from "../../shared/operator-format";
 import { wallClockInstants } from "../availability";
 import { hashToken, createOpaqueToken } from "../../platform/auth/tokens";
@@ -17,11 +18,12 @@ import {
 const reviewNonceLifetimeMs = 30 * 60 * 1000;
 
 export type PublicRequestEventResolver = {
-  resolvePublishedEventForPublicRequest(slug: string): Promise<EventTypeRecord | undefined>;
+  getEventType(id: string): Promise<EventTypeRecord | undefined>;
+  resolvePublishedEventForPublicRequest(slug: string, host?: SchedulingHost): Promise<EventTypeRecord | undefined>;
 };
 export type RequestProfileReader = {
-  getPublicProfile(handle: string): Promise<PublicProfileRecord | undefined>;
-  getProfile(): Promise<PublicProfileRecord | undefined>;
+  getPublicProfile(handle: string): Promise<(PublicProfileRecord & SchedulingHost) | undefined>;
+  getForHost(host: SchedulingHost): Promise<PublicProfileRecord | undefined>;
 };
 export type PublicRequestReview = {
   nonce: string;
@@ -29,7 +31,7 @@ export type PublicRequestReview = {
   request: PublicRequestComposition;
 };
 export type PublicRequestComposition = RequestComposition & { eventTitle: string; hostName: string };
-export type OperatorRequest = Omit<RequestRecord, "compositionHash" | "windows"> & { windows: OperatorRequestedWindow[] };
+export type OperatorRequest = Omit<RequestRecord, "compositionHash" | "windows"> & { hostTimezone: string; windows: OperatorRequestedWindow[] };
 export type OperatorRequestedWindow = RequestedWindow & { inviteeLabel: string; hostLabel: string };
 
 export class AvailabilityRequestsService {
@@ -95,8 +97,9 @@ export class AvailabilityRequestsService {
 
   async listForOperator(state?: RequestState) {
     const records = await this.repository.list(state);
-    const profile = await this.hostProfiles.getProfile();
-    return Promise.all(records.map((record) => toOperatorRequest(record, profile?.timezone ?? "UTC")));
+    const eventIds = [...new Set(records.map(record => record.eventTypeId))];
+    const profiles = new Map(await Promise.all(eventIds.map(async id => [id, await this.profileForOperator(id)] as const)));
+    return records.map(record => toOperatorRequest(record, profiles.get(record.eventTypeId)?.timezone ?? "UTC"));
   }
 
   async getReceipt(handle: string, slug: string, nonce: string): Promise<
@@ -125,7 +128,7 @@ export class AvailabilityRequestsService {
   async getForOperator(id: string) {
     const record = await this.repository.get(id);
     if (!record) return undefined;
-    const profile = await this.profileForOperator();
+    const profile = await this.profileForOperator(record.eventTypeId);
     return toOperatorRequest(record, profile?.timezone ?? "UTC");
   }
 
@@ -133,7 +136,7 @@ export class AvailabilityRequestsService {
     const existing = await this.repository.get(id);
     if (!existing) return "not_found";
     if (existing.state !== "submitted") return "already_resolved";
-    const profile = await this.profileForOperator();
+    const profile = await this.profileForOperator(existing.eventTypeId);
     if (!profile) throw new Error("Host profile is required to notify an alternative request update");
     const result = await this.repository.transition(id, state, operatorId, profile.name);
     if (typeof result === "string") return result;
@@ -144,16 +147,14 @@ export class AvailabilityRequestsService {
     const existing = await this.repository.get(requestId);
     if (!existing) return "not_found";
     if (existing.state !== "submitted") return existing.bookingId === bookingId ? existing : "already_resolved";
-    const profile = await this.profileForOperator();
+    const profile = await this.profileForOperator(existing.eventTypeId);
     if (!profile) throw new Error("Host profile is required to notify a linked alternative request");
     return this.repository.linkBooking(requestId, bookingId, operatorId, profile.name);
   }
 
   private async resolvePublicEvent(handle: string, slug: string) {
-    const [profile, event] = await Promise.all([
-      this.hostProfiles.getPublicProfile(handle),
-      this.eventTypes.resolvePublishedEventForPublicRequest(slug),
-    ]);
+    const profile = await this.hostProfiles.getPublicProfile(handle);
+    const event = profile && await this.eventTypes.resolvePublishedEventForPublicRequest(slug, profile);
     return profile && event?.alternativeRequestsEnabled ? { profile, event } : undefined;
   }
 
@@ -161,8 +162,9 @@ export class AvailabilityRequestsService {
     return hashToken(nonce, this.runtime.SESSION_SECRET);
   }
 
-  private async profileForOperator() {
-    return this.hostProfiles.getProfile();
+  private async profileForOperator(eventId: string) {
+    const event = await this.eventTypes.getEventType(eventId);
+    return event && this.hostProfiles.getForHost(event);
   }
 }
 
@@ -203,6 +205,7 @@ function toOperatorRequest(record: RequestRecord, hostTimezone: string): Operato
     id: record.id,
     eventTypeId: record.eventTypeId,
     eventTitle: record.eventTitle,
+    hostTimezone,
     inviteeName: record.inviteeName,
     inviteeEmail: record.inviteeEmail,
     inviteeTimezone: record.inviteeTimezone,

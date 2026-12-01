@@ -12,6 +12,10 @@ const json = new DatabaseSync(':memory:');
 const confirmation = json.prepare("SELECT CASE WHEN json_type(?1, '$.inviteeConfirmationEnabled') IS NULL THEN json_set(?1, '$.inviteeConfirmationEnabled', json('true')) ELSE ?1 END AS templates_json");
 const invitation = json.prepare("SELECT CASE WHEN json_type(?1, '$.invitationManageLinkEnabled') IS NULL THEN json_set(?1, '$.invitationManageLinkEnabled', json('true')) ELSE ?1 END AS templates_json");
 export const rowUpgrades = {
+  'core/0122_routed_webhook_host_authority.sql': (_table, row) => row,
+  // Ownership views and webhook guards preserve existing archive rows.
+  'core/0121_calendar_free_host_authority.sql': (_table, row) => row,
+  'core/0120_calendar_free_hosts.sql': (table, row) => ['event_types', 'bookings'].includes(table) ? { ...row, calendar_free_host_id: null } : row,
   'core/0119_booking_answer_privacy.sql': (table, row) => table === 'booking_answers' ? { ...row, private_at_collection: null } : row,
   // An old matched submission has no reliable conversion outcome or source.
   'core/0118_routing_conversion.sql': (table, row) => table === 'routing_submissions'

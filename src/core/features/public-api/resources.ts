@@ -34,9 +34,10 @@ export const resourceRoutes=new Hono<ApiEnvironment>()
   return event&&await eventAllowed(c,c.get("apiCredential"),id)?c.json({id:event.id,status:event.status,...toPublicEventType(event)}):refusal(c,404,"not_found","This event type does not exist.");
  })
  .post("/api/v1/event-types",validate("json",eventTypeCreationSchema),async c=>{
-  if(c.get("apiCredential").teamId)return refusal(c,403,"scope_forbidden","A team credential cannot create workspace event types.");
-  const body=c.req.valid("json");return idempotent(c,body,async()=>{const event=await c.get("services").eventTypes.createEventType(body);
-    const credential=c.get("apiCredential");
+  const credential=c.get("apiCredential"),body=c.req.valid("json"),services=c.get("services");
+  if(credential.teamId||credential.hostId&&body.calendarFreeHostId)return refusal(c,403,"scope_forbidden","Only a workspace credential can create an event for a calendar-free host.");
+  if(body.calendarFreeHostId&&!await services.hostProfile.getForHost(body))return refusal(c,404,"not_found","This host does not exist.");
+  return idempotent(c,body,async()=>{const event=await services.eventTypes.createEventType(body);
     if(credential.hostId&&await c.get("apiDatabase").prepare("SELECT id FROM api_hosts WHERE id=?").bind(credential.hostId).first())await c.get("apiDatabase").prepare("INSERT INTO api_event_hosts(event_type_id,host_id) VALUES(?,?)").bind(event.id,credential.hostId).run();
     return {status:201,body:{id:event.id,status:event.status,...toPublicEventType(event)}};});
  })
@@ -70,7 +71,7 @@ export const resourceRoutes=new Hono<ApiEnvironment>()
  .get("/api/v1/hosts",async c=>{
   const host=await hostAllowed(c,c.get("apiCredential"));
   const credential=c.get("apiCredential");
-  const teamHosts=credential.teamId?(await c.get("apiDatabase").prepare("SELECT DISTINCT COALESCE(a.host_id,(SELECT id FROM host_profiles WHERE singleton_key='default')) AS id FROM team_event_types t LEFT JOIN api_event_hosts a ON a.event_type_id=t.event_type_id WHERE t.team_id=?").bind(credential.teamId).all<{id:string}>()).results.map(row=>row.id):null;
+  const teamHosts=credential.teamId?(await c.get("apiDatabase").prepare("SELECT DISTINCT a.host_id AS id FROM team_event_types t JOIN event_api_host_ownership a ON a.id=t.event_type_id WHERE t.team_id=?").bind(credential.teamId).all<{id:string}>()).results.map(row=>row.id):null;
   return page(c,host?(await apiHosts(c.get("apiDatabase"))).filter(row=>(!credential.hostId||row.id===credential.hostId)&&(!teamHosts||teamHosts.includes(row.id))).map(({id,name})=>({id,name})):[]);
  })
  .get("/api/v1/teams",async c=>{
@@ -88,7 +89,10 @@ export const resourceRoutes=new Hono<ApiEnvironment>()
  .get("/api/v1/routing-forms",async c=>{
   const credential=c.get("apiCredential"),host=await hostAllowed(c,credential);
   const rows=host ? (await c.get("services").routing.list(host.id)).filter(form=>!credential.teamId||teamFormAllowed(form,credential.teamId)) : [];
-  return page(c,rows);
+  const visible=await Promise.all(rows.map(async form=>!credential.hostId||(
+    await Promise.all(form.rules.map(rule=>eventAllowed(c,credential,rule.eventTypeId)))
+  ).every(Boolean)));
+  return page(c,rows.filter((_,index)=>visible[index]));
  })
  .post("/api/v1/routing-forms",validate("json",formSchema),async c=>{
   const credential=c.get("apiCredential"),host=await hostAllowed(c,credential),body=c.req.valid("json"),routing=c.get("services").routing;
@@ -118,14 +122,15 @@ export const resourceRoutes=new Hono<ApiEnvironment>()
  .get("/api/v1/routing-submissions",async c=>{
   const credential=c.get("apiCredential"),host=await hostAllowed(c,credential);
   const bounds=parsePage(c);if(bounds instanceof Response)return bounds;
-  const rows=(await c.get("apiDatabase").prepare("SELECT id,form_id AS formId,event_type_id AS eventTypeId,team_id AS teamId,rule_id AS ruleId,state,result_json AS resultJson,created_at AS createdAt FROM routing_submissions WHERE host_id=? AND (? IS NULL OR team_id=?) AND id>? ORDER BY id LIMIT ?")
-    .bind(host?.id??"",credential.teamId,credential.teamId,bounds.after,bounds.limit+1).all<{id:string;formId:string;eventTypeId:string|null;teamId:string|null;ruleId:string|null;state:string;resultJson:string;createdAt:string}>()).results;
+  const rows=(await c.get("apiDatabase").prepare(`SELECT id,form_id AS formId,event_type_id AS eventTypeId,team_id AS teamId,rule_id AS ruleId,state,result_json AS resultJson,created_at AS createdAt FROM routing_submissions WHERE host_id=? AND (? IS NULL OR team_id=?) AND (? IS NULL OR event_type_id IS NULL OR
+    (SELECT host_id FROM event_api_host_ownership WHERE id=event_type_id)=?) AND id>? ORDER BY id LIMIT ?`)
+    .bind(host?.id??"",credential.teamId,credential.teamId,credential.hostId,credential.hostId,bounds.after,bounds.limit+1).all<{id:string;formId:string;eventTypeId:string|null;teamId:string|null;ruleId:string|null;state:string;resultJson:string;createdAt:string}>()).results;
   return pageResult(c,rows.map(({resultJson,...row})=>({...row,result:JSON.parse(resultJson)})),bounds.limit);
  })
  .get("/api/v1/polls",async c=>{
   const credential=c.get("apiCredential"),bounds=parsePage(c);if(bounds instanceof Response)return bounds;
   const rows=(await c.get("apiDatabase").prepare(`SELECT id,event_type_id AS eventTypeId,title,closes_at AS closesAt,state,show_tally AS showTally,hold_link_id AS holdLinkId FROM meeting_polls p
-    WHERE id>? AND (? IS NULL OR COALESCE((SELECT host_id FROM api_event_hosts a WHERE a.event_type_id=p.event_type_id),(SELECT id FROM host_profiles WHERE singleton_key='default'))=?) AND (? IS NULL OR EXISTS(SELECT 1 FROM team_event_types t WHERE t.team_id=? AND t.event_type_id=p.event_type_id)) ORDER BY id LIMIT ?`)
+    WHERE id>? AND (? IS NULL OR (SELECT host_id FROM event_api_host_ownership a WHERE a.id=p.event_type_id)=?) AND (? IS NULL OR EXISTS(SELECT 1 FROM team_event_types t WHERE t.team_id=? AND t.event_type_id=p.event_type_id)) ORDER BY id LIMIT ?`)
     .bind(bounds.after,credential.hostId,credential.hostId,credential.teamId,credential.teamId,bounds.limit+1).all<{id:string;eventTypeId:string;title:string;closesAt:string;state:string;showTally:number;holdLinkId:string|null}>()).results;
   return pageResult(c,rows,bounds.limit);
  })

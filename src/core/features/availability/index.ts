@@ -7,12 +7,12 @@ export type { AvailabilityResult, CalendarBusyRead, CalendarBusyReader } from ".
 export { datePlus, firstInstantOfHostDate, wallClockInstants, zonedParts, zonedOffsetLabel } from "./timezone";
 export type { RecommendationContext } from "./recommendations";
 export { unavailableTimeMessage } from "./diagnostics";
-export { NamedSchedules, bindEvent } from "./named-schedules";
+export { NamedSchedules, bindEvent, materializeSchedule } from "./named-schedules";
 export { YourHours, startingHours, yoursId } from "./your-hours";
 export type { Closures, HoursChoice, HoursRead } from "./your-hours";
 export { BookingLimits, bookingLimitsSchema, emptyBookingLimits } from "./booking-limits";
 export type { BookingLimitsConfig, BookingLimitExclusion } from "./booking-limits";
-export { closureFields, scheduleInputSchema } from "./schedule-input";
+export { closureFields, scheduleInputSchema, scheduleWindowsSchema } from "./schedule-input";
 export type { NamedSchedule, ScheduleInput } from "./schedule-input";
 export { usFederalHolidays } from "./us-holidays";
 export type { RequestSlot } from "./request-slots";

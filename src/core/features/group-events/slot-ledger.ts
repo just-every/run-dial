@@ -3,6 +3,7 @@ import { waitlistOfferOverlapPredicate, waitlistSeatPredicate, type WaitlistPrio
 /** Confirmed current occurrences are the durable seat ledger. Cancelling or erasing one
  * booking releases only that booking's seat, in the existing booking transaction. */
 export type Placement = {
+  hostId?: string | null;
   eventId: string;
   startAt: string;
   endAt: string;
@@ -20,7 +21,7 @@ export function slotLedgerPredicate(input: Placement, priority: WaitlistPriority
       SELECT 1 FROM booking_occurrences occurrence
       JOIN bookings existing ON existing.id = occurrence.booking_id
       WHERE occurrence.is_current = 1 AND occurrence.blocks_time = 1
-        AND existing.state IN ('confirmed', 'rescheduled')
+        AND existing.state IN ('confirmed', 'rescheduled') AND existing.calendar_free_host_id IS ?
         AND (? IS NULL OR existing.id <> ?)
         AND occurrence.occupied_start_at < ? AND occurrence.occupied_end_at > ?
         AND NOT (
@@ -35,7 +36,7 @@ export function slotLedgerPredicate(input: Placement, priority: WaitlistPriority
         AND (? IS NULL OR b.id <> ?)
     ) + ${waitlist.sql} ${capacity === "full" ? ">=" : "<"} COALESCE((SELECT group_capacity FROM event_types WHERE id = ?), 1)
     AND ${waitlistOverlap.sql}`,
-    params: [excluded, excluded, input.occupiedEndAt, input.occupiedStartAt,
+    params: [input.hostId ?? null, excluded, excluded, input.occupiedEndAt, input.occupiedStartAt,
       input.eventId, input.startAt, input.endAt, input.occupiedStartAt, input.occupiedEndAt, input.eventId,
       input.eventId, input.startAt, input.endAt, excluded, excluded, ...waitlist.params, input.eventId, ...waitlistOverlap.params],
   };

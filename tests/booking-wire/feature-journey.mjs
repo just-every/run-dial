@@ -1,5 +1,6 @@
 import { requestOfferJourney } from "./request-offer-journey.mjs";
 import { offerFollowUpJourney } from "./offer-follow-up-journey.mjs";
+import { calendarFreeHostsJourney } from "./calendar-free-hosts-journey.mjs";
 import { confirmationLocaleJourney } from "./confirmation-locale-journey.mjs";
 import { pollReminderJourney } from "./poll-reminder-journey.mjs";
 import { webhookJourney } from "./webhook-journey.mjs";
@@ -16,7 +17,7 @@ import { rescheduleRequestContextJourney } from "./reschedule-request-context-jo
 
 // Each feature gets a fresh production Worker and an independent registration; only providers are synthetic.
 const origin = process.env.DIAL_REVIEW_ORIGIN, feature = process.argv[2], checks = [];
-const journeys = { "offer-follow-up": offerFollowUpJourney, "request-offer": requestOfferJourney, "confirmation-locale": confirmationLocaleJourney, "poll-reminders": pollReminderJourney, analytics: analyticsJourney, webhooks: webhookJourney, guests: guestJourney, approval: approvalJourney, "approval-meet": approvalMeetJourney, "approval-access": approvalAccessJourney, "reschedule-request-context": rescheduleRequestContextJourney };
+const journeys = { "calendar-free-hosts": calendarFreeHostsJourney, "offer-follow-up": offerFollowUpJourney, "request-offer": requestOfferJourney, "confirmation-locale": confirmationLocaleJourney, "poll-reminders": pollReminderJourney, analytics: analyticsJourney, webhooks: webhookJourney, guests: guestJourney, approval: approvalJourney, "approval-meet": approvalMeetJourney, "approval-access": approvalAccessJourney, "reschedule-request-context": rescheduleRequestContextJourney };
 assert.ok(Object.hasOwn(journeys, feature));
 let cookie;
 const phase=process.env.DIAL_POLL_PHASE;

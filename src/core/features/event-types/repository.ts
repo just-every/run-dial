@@ -10,6 +10,7 @@ import { readDateOverrides } from "./date-overrides/repository";
 import type { ProfileRecord } from "../host-profile";
 import { replaceEventDetails } from "./details-writes";
 import { replaceRecurringWindows } from "./recurring-writes";
+import type { SchedulingHost } from "../../shared/scheduling-host";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { createDatabase } from "../../platform/db/client";
 import {
@@ -80,7 +81,7 @@ export type EventTypeInput = {
 };
 export type EventDetailsInput = Omit<EventTypeInput, "availability" | "alternativeRequestsEnabled">;
 
-export type EventTypeRecord = EventTypeInput & { confirmationLanguage: import("../locales/client").ConfirmationLanguage; bookingPolicy?: EventBookingPolicy; id: string; requestOnly?: boolean; status: EventStatus; createdAt: string; updatedAt: string };
+export type EventTypeRecord = EventTypeInput & SchedulingHost & { confirmationLanguage: import("../locales/client").ConfirmationLanguage; bookingPolicy?: EventBookingPolicy; id: string; requestOnly?: boolean; status: EventStatus; createdAt: string; updatedAt: string };
 export type { PublicEventTypeRecord } from "./public";
 
 const nextEventTimestamp = (timestamp: string) => sql`max(${timestamp}, ${sql.raw(afterPersistedTimestampSql)})`;
@@ -103,11 +104,11 @@ export class EventTypesRepository {
     return hydrateEventTypes(this.db, records);
   }
 
-  async listPublishedListed(): Promise<PublicEventTypeRecord[]> {
+  async listPublishedListed(host: SchedulingHost): Promise<PublicEventTypeRecord[]> {
     const records = await this.db
       .select()
       .from(eventTypes)
-      .where(and(eq(eventTypes.status, "published"), eq(eventTypes.listed, true)))
+      .where(and(eq(eventTypes.status, "published"), eq(eventTypes.listed, true), this.hostFilter(host)))
       .orderBy(asc(eventTypes.createdAt));
     return (await hydrateEventTypes(this.db, records)).map(toPublicEventType);
   }
@@ -121,11 +122,11 @@ export class EventTypesRepository {
     return record ? this.hydrate(record) : undefined;
   }
 
-  async getPublishedRecordBySlug(slug: string): Promise<EventTypeRecord | undefined> {
+  async getPublishedRecordBySlug(slug: string, host: SchedulingHost): Promise<EventTypeRecord | undefined> {
     const [record] = await this.db
       .select()
       .from(eventTypes)
-      .where(and(eq(eventTypes.slug, slug), eq(eventTypes.status, "published")));
+      .where(and(eq(eventTypes.slug, slug), eq(eventTypes.status, "published"), this.hostFilter(host)));
     return record ? this.hydrate(record) : undefined;
   }
 
@@ -139,7 +140,9 @@ export class EventTypesRepository {
   }
 
   async effectiveDateOverrides(eventTypeId: string, firstDate: string, days: number) {
-    return new NamedSchedules(this.binding).applyClosures(await this.listDateAvailabilityOverrides(eventTypeId), firstDate, days);
+    const overrides = await this.listDateAvailabilityOverrides(eventTypeId);
+    const event = await this.binding.prepare("SELECT calendar_free_host_id AS hostId FROM event_types WHERE id=?").bind(eventTypeId).first<{ hostId: string | null }>();
+    return event?.hostId ? overrides : new NamedSchedules(this.binding).applyClosures(overrides, firstDate, days);
   }
 
   async replaceDateAvailabilityOverride(eventTypeId: string, input: DateAvailabilityOverrideInput): Promise<DateAvailabilityOverrideRecord> {
@@ -153,21 +156,18 @@ export class EventTypesRepository {
     return deleteDateOverride(this.binding, eventTypeId, hostDate);
   }
 
-  async getPublishedBySlug(slug: string): Promise<PublicEventTypeRecord | undefined> {
-    const [record] = await this.db
-      .select()
-      .from(eventTypes)
-      .where(and(eq(eventTypes.slug, slug), eq(eventTypes.status, "published")));
-    return record ? toPublicEventType(await this.hydrate(record)) : undefined;
+  private hostFilter(host: SchedulingHost) {
+    return sql`${eventTypes.calendarFreeHostId} IS ${host.calendarFreeHostId ?? null}`;
   }
 
-  /** On your hours, the event is bound to them and takes their windows in the same batch (made first when the install has none). */
-  async create(input: EventTypeInput, hours: "own" | "yours" = "own"): Promise<EventTypeRecord> {
+  /** Shared hours are bound and materialized in the same batch as the event. */
+  async create(input: EventTypeInput, hours: "own" | "yours" = "own", hostId?: string): Promise<EventTypeRecord> {
     const id = createId();
     const timestamp = nowIso();
-    const scheduleId = hours === "yours" ? await yoursId(this.binding) : undefined;
+    const host = hostId ? await this.binding.prepare("SELECT schedule_id AS scheduleId FROM calendar_free_hosts WHERE id = ?").bind(hostId).first<{ scheduleId: string }>() : undefined;
+    const scheduleId = hours === "yours" ? host?.scheduleId ?? await yoursId(this.binding) : undefined;
     const writes = [
-      this.db.insert(eventTypes).values({ id, status: "draft", ...eventColumns(input), createdAt: timestamp, updatedAt: timestamp }),
+      this.db.insert(eventTypes).values({ id, calendarFreeHostId: hostId, status: "draft", ...eventColumns(input), createdAt: timestamp, updatedAt: timestamp }),
       ...childWrites(this.db, id, scheduleId ? { ...input, availability: [] } : input, timestamp),
     ].map(write => write.toSQL()).map(({ sql: text, params }) => this.binding.prepare(text).bind(...params));
     await this.binding.batch([...writes, ...scheduleId ? bindEvent(this.binding, id, scheduleId, timestamp) : []]);
@@ -211,13 +211,13 @@ export class EventTypesRepository {
 
   /** Provider checks may await network reads; recheck their local prerequisites at commit. */
   async publishChecked(event: EventTypeRecord, profile: ProfileRecord): Promise<EventTypeRecord | undefined> {
-    const result = await this.binding.prepare(`UPDATE event_types SET status = 'published', request_only = 0, updated_at = ${nextEventTimestampSql} WHERE id = ? AND status = ? AND location_type = ? AND updated_at = ? AND EXISTS (SELECT 1 FROM host_profiles WHERE id = ? AND updated_at = ? AND handle = ? AND name = ? AND timezone = ?) AND EXISTS (SELECT 1 FROM recurring_availability_windows WHERE event_type_id = event_types.id) RETURNING id`)
+    const result = await this.binding.prepare(`UPDATE event_types SET status = 'published', request_only = 0, updated_at = ${nextEventTimestampSql} WHERE id = ? AND status = ? AND location_type = ? AND updated_at = ? AND EXISTS (SELECT 1 FROM scheduling_host_profiles WHERE calendar_free_host_id IS event_types.calendar_free_host_id AND id = ? AND updated_at = ? AND handle = ? AND name = ? AND timezone = ?) AND EXISTS (SELECT 1 FROM recurring_availability_windows WHERE event_type_id = event_types.id) RETURNING id`)
       .bind(nowIso(), event.id, event.status, event.locationType, event.updatedAt, profile.id, profile.updatedAt, profile.handle, profile.name, profile.timezone).all();
     return result.results.length === 1 ? this.get(event.id) : undefined;
   }
 
   async openRequestsChecked(event: EventTypeRecord, profile: ProfileRecord): Promise<EventTypeRecord | undefined> {
-    const result = await this.binding.prepare(`UPDATE event_types SET status='published', request_only=1, updated_at=${nextEventTimestampSql} WHERE id=? AND status=? AND updated_at=? AND alternative_requests_enabled=1 AND EXISTS(SELECT 1 FROM host_profiles WHERE id=? AND updated_at=? AND handle=? AND name=? AND timezone=?) RETURNING id`)
+    const result = await this.binding.prepare(`UPDATE event_types SET status='published', request_only=1, updated_at=${nextEventTimestampSql} WHERE id=? AND status=? AND updated_at=? AND alternative_requests_enabled=1 AND EXISTS(SELECT 1 FROM scheduling_host_profiles WHERE calendar_free_host_id IS event_types.calendar_free_host_id AND id=? AND updated_at=? AND handle=? AND name=? AND timezone=?) RETURNING id`)
       .bind(nowIso(), event.id, event.status, event.updatedAt, profile.id, profile.updatedAt, profile.handle, profile.name, profile.timezone).all();
     return result.results.length === 1 ? this.get(event.id) : undefined;
   }

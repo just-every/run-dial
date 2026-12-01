@@ -4,7 +4,7 @@ Your booking page is what clients see: your profile, your event types, and a thr
 
 ## Your host profile
 
-Open **Profile** in the operator app. Dial has one host and one profile. Fill in:
+Open **Profile** in the operator app. This is the primary host profile. Fill in:
 
 - **Name**, **Title** and **Biography**.
 - **Public handle.** This is the address of your booking page: lowercase letters, digits and hyphens, up to 80 characters. If you change it, the old address stops working.
@@ -13,6 +13,10 @@ Open **Profile** in the operator app. Dial has one host and one profile. Fill in
 - **Social proof.** Up to three quotes with attributions, typed by you. Dial never collects reviews.
 
 **Avatar.** In Profile, choose an image within the size and file-type limits to add or replace your picture. Choose **Remove avatar** there to clear it. The current picture appears on your public profile and event pages.
+
+## Additional booking hosts
+
+In **Settings**, under **Booking hosts**, choose **Add booking host**. Give the host a unique handle, select their timezone, and set their weekly hours. In **Event types → New event type**, choose that host and give the event a unique slug. Use a meeting link, phone number, or in-person address, then publish and copy the booking link. The event uses that host’s weekly hours by default. Each confirmed booking takes time off that host’s other event types, and other hosts can still take bookings for the same time.
 
 ## Event types
 

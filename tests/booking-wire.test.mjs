@@ -1,6 +1,7 @@
 import { contract } from "./contract.mjs";
 import { runAxe } from "./booking-axe/run-axe.mjs";
 import test from "node:test";
+import { contract } from "./contract.mjs";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -22,7 +23,7 @@ async function webhookPorts() {
 
 async function wireJourney(t, feature) {
   const state = await mkdtemp(resolve(tmpdir(), "dial-booking-wire-"));
-  const [port, inspector, receiver] = feature === "webhooks" ? await webhookPorts() : [15754, 15755, 15756];
+  const [port, inspector, receiver] = ["webhooks", "calendar-free-hosts"].includes(feature) ? await webhookPorts() : [15754, 15755, 15756];
   const origin = `http://127.0.0.1:${port}`, config = "tests/booking-wire/worker.wrangler.toml";
   const env = { ...process.env, CI: "1", DIAL_REVIEW_ORIGIN: origin, DIAL_WEBHOOK_RECEIVER_PORT: String(receiver), ...(feature==="poll-reminders"?{DIAL_POLL_PHASE:"before-restart",DIAL_POLL_RESTART_STATE:resolve(state,"poll-restart.json")}: {}) };
   let server, nativeRuntime, output = "";
@@ -41,7 +42,7 @@ async function wireJourney(t, feature) {
     child.stdout.on("data", chunk => { log += chunk; }); child.stderr.on("data", chunk => { log += chunk; });
     child.on("error", reject); child.on("exit", code => code === 0 ? done(log) : reject(new Error(log)));
   });
-  const native = ["webhooks", "confirmation-locale", "google-duplicate-recovery", "request-offer"].includes(feature);
+  const native = ["webhooks", "confirmation-locale", "google-duplicate-recovery", "request-offer", "calendar-free-hosts"].includes(feature);
   if (!native) await run(["pnpm", "exec", "wrangler", "d1", "migrations", "apply", "dial-booking-wire-test", "--local", "--persist-to", state, "--config", config]);
   const microsoft = ["microsoft", "calendar-correspondence-microsoft"].includes(feature) ? ["--var", "CALENDAR_PROVIDER:microsoft", "--var", "MICROSOFT_OAUTH_CLIENT_ID:synthetic-dial-801-client", "--var", "MICROSOFT_OAUTH_CLIENT_SECRET:synthetic-dial-802-secret"] : [];
   if (native) {
@@ -98,3 +99,5 @@ test("Google owned outage duplicates recover only for a current authorized booki
 
 contract("AGENT-002", "hosts approve and email only selected request times and the booked link releases unused holds", t => wireJourney(t, "request-offer"));
 contract("AGENT-003", "time offers follow up twice and stop after booking, decline or expiry", t => wireJourney(t, "offer-follow-up"));
+
+contract("TEAM-001", "independent calendar-free hosts publish in their own zone and only block their own offers", t => wireJourney(t, "calendar-free-hosts"));

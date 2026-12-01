@@ -1,4 +1,5 @@
 import { liveRequestOffer, requestOfferEventSupported, requestOfferGuards, requestOfferMailCommand, type RequestOfferWrite } from "./request-offer-write";
+import { eventHostSql } from "../../shared/scheduling-host";
 import { offeredHoldPredicate, type OfferedSlot } from "./holds";
 import { createId, nowIso } from "../../shared/ids";
 import type { BookingLinkInput, BookingLinkRecord } from "./types";
@@ -22,16 +23,18 @@ export class BookingLinksRepository {
     const id = createId(), now = nowIso();
     const holdUntil = input.holdHours ? new Date(Math.min(Date.parse(input.expiresAt),Date.parse(now)+input.holdHours*3600000)).toISOString() : null;
     const offeredSlots = slots ? JSON.stringify(slots) : null;
+    const host = slots?.length ? await this.db.prepare("SELECT calendar_free_host_id AS id FROM event_types WHERE id=?").bind(input.eventTypeId).first<{ id: string | null }>() : undefined;
     const guards: Array<{ sql: string; params: Array<string | number | null> }> = (slots ?? []).map(slot => {
-      const hold=offeredHoldPredicate(slot.occupiedStartAt,slot.occupiedEndAt);
-      return {sql:`NOT EXISTS(SELECT 1 FROM booking_occurrences o JOIN bookings b ON b.id=o.booking_id WHERE o.is_current=1 AND o.blocks_time=1 AND b.state IN ('confirmed','rescheduled') AND o.occupied_start_at<? AND o.occupied_end_at>?) AND ${hold.sql}`,params:[slot.occupiedEndAt,slot.occupiedStartAt,...hold.params]};
+      const hold=offeredHoldPredicate(slot.occupiedStartAt,slot.occupiedEndAt,undefined,host?.id);
+      return {sql:`NOT EXISTS(SELECT 1 FROM booking_occurrences o JOIN bookings b ON b.id=o.booking_id WHERE o.is_current=1 AND o.blocks_time=1 AND b.state IN ('confirmed','rescheduled') AND b.calendar_free_host_id IS ${eventHostSql('?')} AND o.occupied_start_at<? AND o.occupied_end_at>?) AND ${hold.sql}`,params:[input.eventTypeId,slot.occupiedEndAt,slot.occupiedStartAt,...hold.params]};
     });
     // Bind the slot list once so twelve offered times stay within D1's parameter limit.
     if (offeredSlots) guards.push({ sql: `NOT EXISTS (
       SELECT 1 FROM active_group_waitlist w, json_each(?) s WHERE w.state='offered'
+        AND ${eventHostSql('w.event_type_id')} IS ?
         AND w.occupied_start_at<json_extract(s.value,'$.occupiedEndAt')
         AND w.occupied_end_at>json_extract(s.value,'$.occupiedStartAt')
-    )`, params: [offeredSlots] });
+    )`, params: [offeredSlots, host?.id ?? null] });
     if (requestOffer && slots) guards.push(...await requestOfferGuards(this.db, input.eventTypeId, slots, requestOffer));
     const admission = offer ? offerMailAdmission(offer) : undefined;
     if (admission) guards.push(admission);

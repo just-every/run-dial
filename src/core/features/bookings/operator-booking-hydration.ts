@@ -5,6 +5,7 @@ import type { BookingCalendarConflict, BookingDelivery, BookingHistoryEntry, Boo
 
 export type OperatorBookingRow = {
   choiceAnswer?: string | null;
+  calendarFreeHostId?: string | null;
   imported: number;
   attributionJson: string;
   postBookingRedirectUrl: string | null;
@@ -110,6 +111,7 @@ function toBookingRecord(row: OperatorBookingRow, data: BookingHydrationData): B
   return {
     preferences: { language: row.inviteeLanguage, timeFormat: row.inviteeTimeFormat },
     attribution: JSON.parse(row.attributionJson), postBookingRedirectUrl: row.postBookingRedirectUrl,
+    ...(row.calendarFreeHostId ? { calendarFreeHostId: row.calendarFreeHostId } : {}),
     imported: row.imported, id: row.id, eventTypeId: row.eventTypeId, eventSlug: row.eventSlug, eventTitle: row.eventTitle, durationMinutes: (Date.parse(row.occurrenceEndAt) - Date.parse(row.occurrenceStartAt)) / 60_000, locationType: row.locationType, locationLabel: row.locationLabel, locationValue: row.locationValue,
     inviteeName: row.inviteeName, inviteeEmail: row.inviteeEmail, hostTimezone: row.hostTimezone, inviteeTimezone: row.inviteeTimezone, state: row.state, icalUid: row.icalUid, calendarState: row.calendarState, meetingState: row.meetingState, meetingUrl: row.meetingUrl, calendarProviderEventId: row.calendarProviderEventId, calendarProviderUpdatedAt: row.calendarProviderUpdatedAt,
     createdAt: row.createdAt, updatedAt: row.updatedAt, cancelledAt: row.cancelledAt, cancelledReason: row.cancelledReason,

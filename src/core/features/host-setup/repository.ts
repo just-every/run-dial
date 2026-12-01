@@ -16,7 +16,7 @@ export class HostSetupRepository {
     // Completion and the current copy/report snapshot are checked in one write.
     const result = await this.binding.prepare(`UPDATE operator_setup_identity SET onboarding_completed_at=?
       WHERE singleton_key='default' AND onboarding_completed_at IS NULL AND EXISTS (
-        SELECT 1 FROM event_types e JOIN host_profiles p ON p.singleton_key='default'
+        SELECT 1 FROM event_types e JOIN scheduling_host_profiles p ON p.calendar_free_host_id IS e.calendar_free_host_id
         JOIN host_link_copy_reports r ON r.event_type_id=e.id AND r.canonical_url=?
         WHERE e.id=? AND e.status='published' AND e.slug=? AND e.updated_at=?
         AND e.request_only=? AND e.alternative_requests_enabled=?
@@ -43,7 +43,7 @@ export class HostSetupRepository {
     // Snapshot guards close the await-to-write race. Triggers invalidate later writes.
     const result = await this.binding.prepare(`INSERT INTO host_link_copy_reports
       (id,event_type_id,canonical_url,accepted_at,created_at,updated_at)
-      SELECT ?,e.id,?,?,?,? FROM event_types e JOIN host_profiles p ON p.singleton_key='default'
+      SELECT ?,e.id,?,?,?,? FROM event_types e JOIN scheduling_host_profiles p ON p.calendar_free_host_id IS e.calendar_free_host_id
       WHERE e.id=? AND e.status='published' AND e.slug=? AND e.updated_at=?
       AND e.request_only=? AND e.alternative_requests_enabled=?
       AND p.id=? AND p.handle=? AND p.name=? AND p.timezone=? AND p.updated_at=?

@@ -39,7 +39,7 @@ export const eventTypeRoutes = new Hono<AppEnvironment>()
       const { handle, slug } = context.req.valid("param");
       const profile = await context.get("services").hostProfile.getPublicProfile(handle);
       if (!profile) return apiError(context, 404, "profile_not_found", "The requested public profile does not exist.");
-      const offer = await context.get("services").bookingLinks.resolve(slug,context.req.valid("query")?.link);
+      const offer = await context.get("services").bookingLinks.resolve(slug,context.req.valid("query")?.link,profile);
       if (offer?.kind === "used") return context.json({linkState:"used" as const});
       if (offer?.kind === "expired") return apiError(context,offer.event.bookingLink?.kind === "one_off" ? 404 : 410,"link_expired","This booking link has expired.");
       const eventType = offer ? toPublicEventType(offer.event) : undefined;
@@ -55,6 +55,7 @@ export const eventTypeRoutes = new Hono<AppEnvironment>()
     .get("/api/app/event-types", async (context) => context.json(await context.get("services").eventTypes.listEventTypes()))
     .post("/api/app/event-types", validate("json", eventTypeCreationSchema), async (context) => {
       const input = context.req.valid("json");
+      if (input.calendarFreeHostId && !await context.get("services").hostProfile.getForHost(input)) return apiError(context, 404, "host_not_found", "This host does not exist.");
       const issue = await context.get("services").eventTypes.groupConfigurationIssue(input);
       if (issue) return apiError(context, 409, issue, groupConfigurationMessages[issue]);
       return context.json(await context.get("services").eventTypes.createEventType(input), 201);
@@ -95,10 +96,8 @@ export const eventTypeRoutes = new Hono<AppEnvironment>()
       return event ? context.json(event) : apiError(context, 404, "event_not_found", "The event type does not exist.");
     })
     .get("/api/app/event-types/:id/preview", validate("param", idSchema), async (context) => {
-      const eventType = await context.get("services").eventTypes.getEventTypePreview(context.req.valid("param").id);
-      const profile = await context.get("services").hostProfile.getProfile();
-      if (!eventType || !profile) return apiError(context, 404, "event_not_found", "The event type does not exist.");
-      return context.json({ profile, eventType });
+      const preview = await context.get("services").eventTypes.getEventTypePreview(context.req.valid("param").id);
+      return preview ? context.json(preview) : apiError(context, 404, "event_not_found", "The event type does not exist.");
     })
     .get("/api/app/event-types/:id/availability-overrides", validate("param", idSchema), async (context) => {
       const overrides = await context.get("services").eventTypes.listDateAvailabilityOverrides(context.req.valid("param").id);

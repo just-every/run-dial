@@ -8,9 +8,11 @@ import { createBookingLinkSchema } from "./types";
 export const bookingLinkRoutes = new Hono<AppEnvironment>()
   .get("/api/app/booking-links", async context => context.json(await context.get("services").bookingLinks.list()))
   .post("/api/app/booking-links", validate("json", createBookingLinkSchema), async context => {
-    const services = context.get("services"), profile = await services.hostProfile.getProfile();
-    if (!profile) return apiError(context,409,"profile_required","Configure your host profile first.");
-    const input=context.req.valid("json"), slots=[];
+    const services = context.get("services"), input = context.req.valid("json"), slots = [];
+    const event = await services.eventTypes.getEventType(input.eventTypeId);
+    if (!event) return apiError(context,404,"event_not_available","Choose an available event type.");
+    const profile = await services.hostProfile.getForHost(event);
+    if (!profile) return apiError(context,409,"profile_required","Configure the event’s host profile first.");
     if (input.followUpEmail) {
       if (context.get("runtime").MAIL_PROVIDER === "none") return apiError(context,409,"offer_mail_disabled","Configure a mail sender before emailing offers.");
       if (await services.publicAbuse.isBlocked(input.followUpEmail)) return apiError(context,409,"recipient_blocked","This address cannot receive offered times.");

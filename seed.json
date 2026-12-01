@@ -366,7 +366,7 @@
     }
   ],
   "nonGoals": [
-    "Multiple hosts or workspaces",
+    "Multiple workspaces or independent host sign-ins",
     "Roles and permissions",
     "Team round-robin or collective scheduling",
     "Shared group calendar events, class memberships, or resource capacity",

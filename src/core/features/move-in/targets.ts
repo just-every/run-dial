@@ -15,15 +15,16 @@ function scope(kind:string,table:string){const key=groups[kind]?.[table];if(!key
 // Search columns are a deterministic projection, not source-owned content.
 // Keep old applied snapshots and undo guards comparable after the additive upgrade.
 function sourceRows(table:string,rows:Row[]){
- // The source never configures confirmation language or group waitlists.
+ // The source never configures confirmation language, host assignments or group waitlists.
  // Preserve authored changes and compare absent fields at their defaults.
  if(table==='event_types')return rows.map(row=>{
   const source={...row};
+  if(source.calendar_free_host_id===null)delete source.calendar_free_host_id;
   if(source.confirmation_language==='en')delete source.confirmation_language;
   if(source.group_waitlist_enabled===0)delete source.group_waitlist_enabled;
   return source;
  });
- if(table==='bookings')return rows.map(row=>{const source={...row};delete source.invitee_name_folded;delete source.invitee_email_folded;if(source.invitee_language==='en')delete source.invitee_language;if(source.invitee_time_format==='12')delete source.invitee_time_format;return source;});
+ if(table==='bookings')return rows.map(row=>{const source={...row};if(source.calendar_free_host_id===null)delete source.calendar_free_host_id;delete source.invitee_name_folded;delete source.invitee_email_folded;if(source.invitee_language==='en')delete source.invitee_language;if(source.invitee_time_format==='12')delete source.invitee_time_format;return source;});
  // Move-in never observes privacy at collection. Preserve the shape of reviewed
  // and previously applied source rows while keeping explicit native values visible.
  if(table==='booking_answers')return rows.map(row=>{if(row.private_at_collection!==null)return row;const source={...row};delete source.private_at_collection;return source;});
@@ -71,6 +72,7 @@ function exact(table:string,where:string,id:string,rows:Row[]):D1Sql{
  const predicates=columns.map(key=>`actual.${key} IS json_extract(wanted.value,'$.${key}')`);
  // Missing means the historical default, never an unguarded column. Keep the
  // predicate per row so mixed old and explicit snapshots have exact semantics.
+ if((table==='bookings'||table==='event_types')&&!columns.includes('calendar_free_host_id'))predicates.push('actual.calendar_free_host_id IS NULL');
  if(table==='bookings'){
   const index=columns.indexOf('calendar_required');if(index!==-1)predicates.splice(index,1);
   predicates.push(`actual.calendar_required IS CASE WHEN json_type(wanted.value,'$.calendar_required') IS NULL THEN 1 ELSE json_extract(wanted.value,'$.calendar_required') END`);
@@ -128,9 +130,9 @@ export const importTargets:D1TargetAdapter={
    // Fail the complete atomic kit batch if another native confirmation won after preview.
    statements.unshift({sql:`INSERT INTO move_in_guard(ok) SELECT CASE WHEN NOT EXISTS(
     SELECT 1 FROM booking_occurrences o JOIN bookings b ON b.id=o.booking_id
-    WHERE o.is_current=1 AND o.blocks_time=1 AND b.state IN ('confirmed','rescheduled') AND o.occupied_start_at<? AND o.occupied_end_at>?
+    WHERE o.is_current=1 AND o.blocks_time=1 AND b.state IN ('confirmed','rescheduled') AND b.calendar_free_host_id IS NULL AND o.occupied_start_at<? AND o.occupied_end_at>?
     UNION ALL SELECT 1 FROM active_group_waitlist WHERE state='offered' AND occupied_start_at<? AND occupied_end_at>?
-   ) AND EXISTS(SELECT 1 FROM event_types WHERE id=?) AND ${approvalGuard.sql} THEN 1 ELSE 0 END`,
+   ) AND EXISTS(SELECT 1 FROM event_types WHERE id=? AND calendar_free_host_id IS NULL) AND ${approvalGuard.sql} THEN 1 ELSE 0 END`,
     params:[occurrence.occupied_end_at,occurrence.occupied_start_at,occurrence.occupied_end_at,occurrence.occupied_start_at,booking.event_type_id,...approvalGuard.params]});
    statements.push({sql:'DELETE FROM move_in_guard'});
   }

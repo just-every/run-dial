@@ -47,8 +47,8 @@ export function bindEvent(binding: D1Database, eventId: string, scheduleId: stri
 /** Shared windows are materialized atomically so all existing booking paths see the same hours. */
 export class NamedSchedules {
   constructor(private readonly binding: D1Database) {}
-  async list() { return (await this.binding.prepare(`${readSql} ORDER BY s.name, s.id`).all<Row>()).results.map(projection); }
-  async get(id: string) { const row = await this.binding.prepare(`${readSql} WHERE s.id = ?`).bind(id).first<Row>(); return row ? projection(row) : undefined; }
+  async list() { return (await this.binding.prepare(`${readSql} WHERE s.id NOT IN (SELECT schedule_id FROM calendar_free_hosts) ORDER BY s.name, s.id`).all<Row>()).results.map(projection); }
+  async get(id: string) { const row = await this.binding.prepare(`${readSql} WHERE s.id = ? AND s.id NOT IN (SELECT schedule_id FROM calendar_free_hosts)`).bind(id).first<Row>(); return row ? projection(row) : undefined; }
   /** Your hours: the one schedule every event uses unless it names another or keeps its own. */
   async yours() { const row = await this.binding.prepare(`${readSql} WHERE s.is_default = 1`).first<Row>(); return row ? projection(row) : undefined; }
   async forEvent(eventId: string) { const row = await this.binding.prepare(`${readSql} WHERE s.id = (SELECT schedule_id FROM event_schedule_bindings WHERE event_type_id = ?)`).bind(eventId).first<Row>(); return row ? projection(row) : undefined; }

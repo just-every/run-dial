@@ -1,3 +1,4 @@
+import { sameSchedulingHost, type SchedulingHost } from "../../shared/scheduling-host";
 import type { RequestOfferWrite } from "./request-offer-write";
 import type { OfferedSlot, RequestOfferSlot } from "./holds";
 import type { OfferMail } from "./offer-mail";
@@ -60,16 +61,16 @@ export class BookingLinksService {
     const base=await this.events.getEventType(link.eventTypeId);
     return base ? this.effectiveEvent(base,{...link,offeredSlotsJson:null}) : undefined;
   }
-  async resolve(slug: string, token?: string): Promise<{ kind: "active" | "used" | "expired"; event: LinkEvent; inviteeEmail?: string } | undefined> {
+  async resolve(slug: string, token?: string, host: SchedulingHost = {}): Promise<{ kind: "active" | "used" | "expired"; event: LinkEvent; inviteeEmail?: string } | undefined> {
     if (!token) {
-      const event = await this.events.resolvePublishedEventForPublicRequest(slug);
+      const event = await this.events.resolvePublishedEventForPublicRequest(slug, host);
       return event ? { kind: "active", event } : undefined;
     }
     if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return undefined;
     const link = await this.repository.byToken(await hashToken(token, this.secret));
     if (!link || link.revokedAt) return undefined;
     const base = await this.events.getEventType(link.eventTypeId);
-    if (!base || base.slug !== slug || base.status === "disabled" || (link.requestId && !link.consumedAt && !link.requestOfferSupported)) return undefined;
+    if (!base || !sameSchedulingHost(base, host) || base.slug !== slug || base.status === "disabled" || (link.requestId && !link.consumedAt && !link.requestOfferSupported)) return undefined;
     const event=this.effectiveEvent(base,link);
     return { kind: link.consumedAt ? "used" : link.expiresAt <= nowIso() ? "expired" : "active", event, inviteeEmail: link.inviteeEmail ?? undefined };
   }

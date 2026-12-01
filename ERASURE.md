@@ -71,6 +71,7 @@ Every table is listed below. Native B/Q/O children are explicitly discovered and
 | `calendar_connection_health_changes` | No personal data: opaque fact IDs, fixed event type, state transitions, sanitized reason codes and timestamps; retained. No account, actor, calendar identifier or provider response body. | E | `migrations/core/0066_calendar_connection_health_changes.sql` |
 | `calendar_connections` | Host credentials and calendar/account labels: H. O clears matching account_email only; real shared calendar authority remains. | E | `migrations/core/0004_provider_delivery.sql` |
 | `calendar_deletion_probes` | Yes: B explicitly fences and deletes linked answers/notes/times/history or capabilities; safe history facts are copied to A first. | E | `migrations/core/0009_calendar_deletion_probes.sql` |
+| `calendar_free_hosts` | Public host profiles and their schedule references: H. Retained during invitee erasure. | E | `migrations/core/0120_calendar_free_hosts.sql` |
 | `calendar_oauth_states` | Yes: O deletes session/operator-bound OAuth state. | X | `migrations/core/0004_provider_delivery.sql` |
 | `calendar_push_channels` | Host callback authority: H; retained for the real shared calendar. | X | `migrations/core/0004_provider_delivery.sql` |
 | `delivery_attempts` | Yes: B/Q/P/O delete every attempt attached to removed delivery rows. | E | `migrations/core/0004_provider_delivery.sql` |

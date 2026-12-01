@@ -180,8 +180,8 @@ export const publicBookingRoutes = new Hono<AppEnvironment>()
   })
   .get("/book/:handle/:slug", validate("param", eventSchema), async (context) => {
     const { handle, slug } = context.req.valid("param");
-    const offer = await context.get("services").bookingLinks.resolve(slug,context.req.query("link"));
     const profile = await context.get("services").hostProfile.getPublicProfile(handle);
+    const offer = profile && await context.get("services").bookingLinks.resolve(slug,context.req.query("link"),profile);
     return profile && offer ? offer.kind === "expired" ? recoverySurface(context,undefined,offer.event.bookingLink?.kind === "one_off" ? 404 : 410) : publicSurface(context) : recoverySurface(context);
   })
   .get("/book/:handle", validate("param", handleSchema), async (context) => {
@@ -200,7 +200,7 @@ export const publicBookingRoutes = new Hono<AppEnvironment>()
 
 async function knownAlternativeRequestEvent(context: Context<AppEnvironment>, handle: string, slug: string) {
   const profile = await context.get("services").hostProfile.getPublicProfile(handle);
-  const eventType = await context.get("services").eventTypes.getPublicEvent(slug);
+  const eventType = profile && await context.get("services").eventTypes.getPublicEvent(slug, profile);
   return Boolean(profile && eventType?.alternativeRequestsEnabled);
 }
 

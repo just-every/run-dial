@@ -1,3 +1,4 @@
+import { sameSchedulingHost, type SchedulingHost } from "../../shared/scheduling-host";
 import type { BookingLinksService } from "../booking-links";
 import type { LinkEvent } from "../booking-links";
 import { resolveEventDuration } from "../../shared/event-duration";
@@ -34,10 +35,8 @@ export class AvailabilityService {
   ) {}
 
   async listPublicWeek(handle: string, slug: string, week: string | undefined, inviteeTimeZone?: string, now = new Date(), durationMinutes?: number, link?: string): Promise<AvailabilityResult | { kind: "invalid_duration" | "link_used" | "link_expired" } | undefined> {
-    const [profile, event] = await Promise.all([
-      this.profiles.getPublicProfile(handle),
-      this.resolvePublicEvent(slug, link),
-    ]);
+    const profile = await this.profiles.getPublicProfile(handle);
+    const event = profile && await this.resolvePublicEvent(slug, profile, link);
     if (!profile || !event) return undefined;
     if ("kind" in event) return event;
     const selectedDuration = resolveEventDuration(event, durationMinutes);
@@ -55,18 +54,16 @@ export class AvailabilityService {
   }
 
   async verifyPublicSelection(handle: string, slug: string, startAt: string, now = new Date(), excludedBookingId?: string, durationMinutes?: number, retainedDurationMinutes?: number, link?: string, waitlistStart?: string) {
-    const [profile, event] = await Promise.all([
-      this.profiles.getPublicProfile(handle),
-      this.resolvePublicEvent(slug, link),
-    ]);
+    const profile = await this.profiles.getPublicProfile(handle);
+    const event = profile && await this.resolvePublicEvent(slug, profile, link);
     if (!profile || !event) return { kind: "not_found" as const };
     if ("kind" in event) return { kind: "not_found" as const };
     return this.verifyResolvedPublicSelection(profile, event, startAt, now, excludedBookingId, durationMinutes, retainedDurationMinutes, waitlistStart);
   }
 
-  private async resolvePublicEvent(slug: string, token?: string): Promise<LinkEvent | { kind: "link_used" | "link_expired" } | undefined> {
-    if (!this.links) return token ? undefined : this.eventTypes.resolvePublishedEventForPublicRequest(slug);
-    const result = await this.links.resolve(slug, token);
+  private async resolvePublicEvent(slug: string, host: SchedulingHost, token?: string): Promise<LinkEvent | { kind: "link_used" | "link_expired" } | undefined> {
+    if (!this.links) return token ? undefined : this.eventTypes.resolvePublishedEventForPublicRequest(slug, host);
+    const result = await this.links.resolve(slug, token, host);
     return !result || result.kind === "expired" && result.event.bookingLink?.kind === "one_off" ? undefined : result.kind === "active" ? result.event : { kind: result.kind === "used" ? "link_used" : "link_expired" };
   }
 
@@ -78,6 +75,7 @@ export class AvailabilityService {
   }
 
   async verifyResolvedPublicSelection(profile: NonNullable<Awaited<ReturnType<HostProfileService["getPublicProfile"]>>>, event: LinkEvent, startAt: string, now = new Date(), excludedBookingId?: string, durationMinutes?: number, retainedDurationMinutes?: number, waitlistStart?: string) {
+    if (!sameSchedulingHost(profile, event)) return { kind: "not_found" as const };
     const selectedDuration = resolveEventDuration(event, durationMinutes ?? retainedDurationMinutes, retainedDurationMinutes);
     if (selectedDuration === undefined) return { kind: "invalid_duration" as const };
     const effectiveEvent = { ...event, durationMinutes: selectedDuration };
@@ -90,7 +88,8 @@ export class AvailabilityService {
 
   /** The booking service resolves both IDs from a validated manage capability. */
   async listRescheduleWeek(eventTypeId: string, excludedBookingId: string, week?: string, inviteeTimeZone?: string, now = new Date(), durationMinutes?: number, retainedDurationMinutes?: number): Promise<AvailabilityResult | { kind: "invalid_duration" } | undefined> {
-    const [profile, event] = await Promise.all([this.profiles.getProfile(), this.resolveManagedEvent(eventTypeId,excludedBookingId)]);
+    const event = await this.resolveManagedEvent(eventTypeId, excludedBookingId);
+    const profile = event && await this.profiles.getForHost(event);
     if (!profile || !event || event.status !== "published") return undefined;
     const selectedDuration = resolveEventDuration(event, durationMinutes ?? retainedDurationMinutes, retainedDurationMinutes);
     if (selectedDuration === undefined) return { kind: "invalid_duration" };
@@ -101,7 +100,8 @@ export class AvailabilityService {
     return await this.links?.resolveForBooking(bookingId) ?? this.eventTypes.getEventType(eventTypeId);
   }
   async verifyManagedSelection(eventTypeId:string,bookingId:string,startAt:string,now = new Date(),durationMinutes?:number,retainedDurationMinutes?:number) {
-    const [profile,event]=await Promise.all([this.profiles.getProfile(),this.resolveManagedEvent(eventTypeId,bookingId)]);
+    const event = await this.resolveManagedEvent(eventTypeId, bookingId);
+    const profile = event && await this.profiles.getForHost(event);
     if (!profile || !event || event.status!=="published") return {kind:"not_found" as const};
     return this.verifyResolvedPublicSelection(profile,event,startAt,now,bookingId,durationMinutes,retainedDurationMinutes);
   }
@@ -114,10 +114,8 @@ export class AvailabilityService {
    */
   async verifyOperatorSelection(eventTypeId: string, startAt: string, options: { overrideNoticeAndHorizon: boolean; overridePublishedAvailability?: boolean }, now = new Date(), excludedBookingId?: string, durationMinutes?: number, retainedDurationMinutes?: number, excludedLinkId?: string) {
     if (!hasSupportedInstantPrecision(startAt)) return { kind: "slot_invalid" as const, exclusions: ["start_increment" as const] };
-    const [profile, event] = await Promise.all([
-      this.profiles.getProfile(),
-      this.eventTypes.getEventType(eventTypeId),
-    ]);
+    const event = await this.eventTypes.getEventType(eventTypeId);
+    const profile = event && await this.profiles.getForHost(event);
     if (!profile || !event) return { kind: "not_found" as const };
     const selectedDuration = resolveEventDuration(event, durationMinutes ?? retainedDurationMinutes, retainedDurationMinutes);
     if (selectedDuration === undefined) return { kind: "invalid_duration" as const };
@@ -146,7 +144,8 @@ export class AvailabilityService {
 
   async diagnoseOperatorTime(eventTypeId: string, startAt: string, options: { overrideNoticeAndHorizon: boolean } = { overrideNoticeAndHorizon: false }, now = new Date(), durationMinutes?: number) {
     if (!hasSupportedInstantPrecision(startAt) || !Number.isFinite(Date.parse(startAt))) return { kind: "invalid_time" as const };
-    const [profile, event] = await Promise.all([this.profiles.getProfile(), this.eventTypes.getEventType(eventTypeId)]);
+    const event = await this.eventTypes.getEventType(eventTypeId);
+    const profile = event && await this.profiles.getForHost(event);
     if (!profile || !event) return { kind: "not_found" as const };
     const selectedDuration = resolveEventDuration(event, durationMinutes);
     if (selectedDuration === undefined) return { kind: "invalid_duration" as const };

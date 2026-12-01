@@ -9,11 +9,11 @@ type PreviewDependencies = { eventTypes: EventTypesService; hostProfile: HostPro
 
 /** Advisory only: no booking command, provider capability or persistent state is used. */
 export async function previewWeeklySeries(db: D1Database, services: PreviewDependencies, handle: string, slug: string, proposal: RecurringPreviewInput, now = new Date()) {
-  const [profile, event, closureRevision] = await Promise.all([
+  const [profile, closureRevision] = await Promise.all([
     services.hostProfile.getPublicProfile(handle),
-    services.eventTypes.resolvePublishedEventForPublicRequest(slug),
     db.prepare("SELECT updated_at FROM availability_schedules WHERE is_default=1").first<string>("updated_at"),
   ]);
+  const event = profile && await services.eventTypes.resolvePublishedEventForPublicRequest(slug, profile);
   if (!profile || !event) return { kind: "not_found" as const };
   if (!await supportsWeeklySeries(db, event)) return { kind: "unsupported" as const };
 

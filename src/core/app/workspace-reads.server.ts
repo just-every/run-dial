@@ -93,12 +93,13 @@ export async function readWorkspaceReads(path: string, request: Request, bound: 
   if (pollRecord) routes.push(`/api/app/polls/${pollRecord}`);
   const eventId = /^\/app\/event-types\/([0-9A-Z]{26})$/.exec(name)?.[1];
   if (eventId) {
-    routes.push(`/api/app/event-types/${eventId}`, `/api/app/custom-fields/eventType/${eventId}`);
+    routes.push(`/api/app/event-types/${eventId}`, `/api/app/event-types/${eventId}/preview`, `/api/app/custom-fields/eventType/${eventId}`);
     const endpoint = `/api/app/event-types/${eventId}/readiness`;
     // Start streams this result beside the event form, which renders without it.
     // Readiness reads recorded provider health; it never holds the form for a provider.
     reads[endpoint] = deferPrivateRead(Promise.resolve(fetchRead(endpoint)).then(async response => ({ body: await response.text(), status: response.status, headers: Object.fromEntries(response.headers) } satisfies WorkspaceRead)));
   }
+  if (name === "/app/event-types/new" || name === "/app/settings") routes.push("/api/app/calendar-free-hosts");
   if (name === "/app/settings") routes.push(...["session", "calendar/connection", "calendar/setup", "mail/connection", "mail/preferences", "operators", "embed-settings", "site-look", "blocked-addresses", "custom-fields", "move-in/jobs", "move-in/switch-over"].map(p => "/api/app/" + p));
   const work = routes.map(read);
   if (name === "/app/settings" && canInspectArchive) work.push(archiveStatus(bound.DB).then(status => { reads["/api/portability/status"] = { status: 200, body: JSON.stringify(status), headers: { "cache-control": "no-store", "content-type": "application/json" } }; }));
