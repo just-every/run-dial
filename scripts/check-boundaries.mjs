@@ -75,7 +75,9 @@ function checkFeatureBoundary(sourcePath, targetPath) {
   // would couple repositories and portable archive tooling to Worker bindings.
   const publicMailIndex = targetFeature === "delivery" && targetPath === "src/core/features/delivery/mail/index.ts";
   const publicClientIndex = ["availability", "event-types", "host-profile", "booking-links", "reports", "bookings", "clients", "polls", "teams", "locales", "routing"].includes(targetFeature) && targetPath === `src/core/features/${targetFeature}/client.ts`;
-  if (targetPath !== `src/core/features/${targetFeature}/index.ts` && !publicMailIndex && !publicClientIndex) {
+  // UI entry points keep CSS and browser components out of server feature imports.
+  const publicUiIndex = ["availability", "host-profile", "teams"].includes(targetFeature) && targetPath === `src/core/features/${targetFeature}/ui/index.ts`;
+  if (targetPath !== `src/core/features/${targetFeature}/index.ts` && !publicMailIndex && !publicClientIndex && !publicUiIndex) {
     failures.push(`${sourcePath}: feature ${sourceFeature} must import ${targetFeature} through its public index`);
   }
 }

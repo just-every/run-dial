@@ -1,4 +1,5 @@
 export const readinessFixes = {
+  round_robin_configuration: { label: "Set up at least two calendar-free hosts and add working hours for the pool.", href: "event" },
   host_profile: { label: "Save a host name, handle and valid timezone.", href: "/app/profile" },
   private_location: { label: "Choose and save a supported event location.", href: "event" },
   open_availability: { label: "Add at least one open availability window.", href: "availability" },

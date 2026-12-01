@@ -33,6 +33,7 @@ export class BookingLinksService {
     if (input.expiresAt <= nowIso()) return { kind: "invalid_expiry" as const };
     const event = await this.events.getEventType(input.eventTypeId);
     if (!event || event.status === "disabled" || (event.requestOnly && !requestOffer)) return { kind: "not_found" as const };
+    if (event.roundRobin) return { kind: "not_ready" as const, missing: ["round_robin_configuration"] };
     const readiness = await this.events.publishReadiness(applyOverrides(event,input.overrides));
     // One-off dated windows supply availability directly; no recurring event schedule is required.
     const missing = readiness.missing.filter(reason=>reason!=="open_availability" || !(requestOffer || input.overrides?.dates.some(date=>date.windows.length)));

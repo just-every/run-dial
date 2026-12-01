@@ -90,7 +90,7 @@ export const resourceRoutes=new Hono<ApiEnvironment>()
   const credential=c.get("apiCredential"),host=await hostAllowed(c,credential);
   const rows=host ? (await c.get("services").routing.list(host.id)).filter(form=>!credential.teamId||teamFormAllowed(form,credential.teamId)) : [];
   const visible=await Promise.all(rows.map(async form=>!credential.hostId||(
-    await Promise.all(form.rules.map(rule=>eventAllowed(c,credential,rule.eventTypeId)))
+    await Promise.all(configuredOutcomes(form).map(({outcome})=>routingOutcomeAllowed(c,outcome)))
   ).every(Boolean)));
   return page(c,rows.filter((_,index)=>visible[index]));
  })

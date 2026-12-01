@@ -32,13 +32,13 @@ export function slotLedgerPredicate(input: Placement, priority: WaitlistPriority
     ) AND (
       SELECT count(*) FROM booking_occurrences o JOIN bookings b ON b.id = o.booking_id
       WHERE o.is_current = 1 AND o.blocks_time = 1 AND b.state IN ('confirmed', 'rescheduled')
-        AND b.event_type_id = ? AND o.start_at = ? AND o.end_at = ?
+        AND b.event_type_id = ? AND b.calendar_free_host_id IS ? AND o.start_at = ? AND o.end_at = ?
         AND (? IS NULL OR b.id <> ?)
     ) + ${waitlist.sql} ${capacity === "full" ? ">=" : "<"} COALESCE((SELECT group_capacity FROM event_types WHERE id = ?), 1)
     AND ${waitlistOverlap.sql}`,
     params: [input.hostId ?? null, excluded, excluded, input.occupiedEndAt, input.occupiedStartAt,
       input.eventId, input.startAt, input.endAt, input.occupiedStartAt, input.occupiedEndAt, input.eventId,
-      input.eventId, input.startAt, input.endAt, excluded, excluded, ...waitlist.params, input.eventId, ...waitlistOverlap.params],
+      input.eventId, input.hostId ?? null, input.startAt, input.endAt, excluded, excluded, ...waitlist.params, input.eventId, ...waitlistOverlap.params],
   };
 }
 

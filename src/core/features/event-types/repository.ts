@@ -1,3 +1,4 @@
+import type { RoundRobinSettings } from "../teams";
 import { groupConfigurationIssue } from "../group-events";
 import type { EventBookingPolicy } from "../../shared/booking-policy";
 import { duplicateEvent } from "./duplicate";
@@ -81,7 +82,7 @@ export type EventTypeInput = {
 };
 export type EventDetailsInput = Omit<EventTypeInput, "availability" | "alternativeRequestsEnabled">;
 
-export type EventTypeRecord = EventTypeInput & SchedulingHost & { confirmationLanguage: import("../locales/client").ConfirmationLanguage; bookingPolicy?: EventBookingPolicy; id: string; requestOnly?: boolean; status: EventStatus; createdAt: string; updatedAt: string };
+export type EventTypeRecord = EventTypeInput & SchedulingHost & { roundRobin?: RoundRobinSettings; confirmationLanguage: import("../locales/client").ConfirmationLanguage; bookingPolicy?: EventBookingPolicy; id: string; requestOnly?: boolean; status: EventStatus; createdAt: string; updatedAt: string };
 export type { PublicEventTypeRecord } from "./public";
 
 const nextEventTimestamp = (timestamp: string) => sql`max(${timestamp}, ${sql.raw(afterPersistedTimestampSql)})`;
@@ -211,7 +212,7 @@ export class EventTypesRepository {
 
   /** Provider checks may await network reads; recheck their local prerequisites at commit. */
   async publishChecked(event: EventTypeRecord, profile: ProfileRecord): Promise<EventTypeRecord | undefined> {
-    const result = await this.binding.prepare(`UPDATE event_types SET status = 'published', request_only = 0, updated_at = ${nextEventTimestampSql} WHERE id = ? AND status = ? AND location_type = ? AND updated_at = ? AND EXISTS (SELECT 1 FROM scheduling_host_profiles WHERE calendar_free_host_id IS event_types.calendar_free_host_id AND id = ? AND updated_at = ? AND handle = ? AND name = ? AND timezone = ?) AND EXISTS (SELECT 1 FROM recurring_availability_windows WHERE event_type_id = event_types.id) RETURNING id`)
+    const result = await this.binding.prepare(`UPDATE event_types SET status = 'published', request_only = 0, updated_at = ${nextEventTimestampSql} WHERE id = ? AND status = ? AND location_type = ? AND updated_at = ? AND EXISTS (SELECT 1 FROM scheduling_host_profiles WHERE calendar_free_host_id IS event_types.calendar_free_host_id AND id = ? AND updated_at = ? AND handle = ? AND name = ? AND timezone = ?) AND (round_robin_json IS NOT NULL OR EXISTS (SELECT 1 FROM recurring_availability_windows WHERE event_type_id = event_types.id)) RETURNING id`)
       .bind(nowIso(), event.id, event.status, event.locationType, event.updatedAt, profile.id, profile.updatedAt, profile.handle, profile.name, profile.timezone).all();
     return result.results.length === 1 ? this.get(event.id) : undefined;
   }

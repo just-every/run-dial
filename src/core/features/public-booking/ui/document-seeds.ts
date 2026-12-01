@@ -14,6 +14,7 @@ function isEvent(value: unknown): value is PublicEvent {
     && (value.locations === undefined || (Array.isArray(value.locations) && value.locations.every(location => record(location) && strings(location, ["key", "label"]) && (location.input === undefined || ["phone", "place"].includes(String(location.input))) && (location.prompt === undefined || typeof location.prompt === "string"))))
     && typeof value.bookingHorizonDays === "number" && Number.isInteger(value.bookingHorizonDays) && value.bookingHorizonDays > 0
     && typeof value.durationMinutes === "number" && Number.isFinite(value.durationMinutes)
+    && (value.roundRobin === undefined || value.roundRobin === true)
     && (value.requestOnly === undefined || typeof value.requestOnly === "boolean")
     && typeof value.alternativeRequestsEnabled === "boolean" && Array.isArray(value.questions)
     && value.questions.every((question) => record(question) && strings(question, ["key", "label", "kind"])
@@ -26,7 +27,7 @@ function profile(value: PublicProfile): PublicProfile {
     focusAreas: value.focusAreas.map(({ label }) => ({ label })), socialProof: value.socialProof.map(({ quote, attribution }) => ({ quote, attribution })) };
 }
 function event(value: PublicEvent): PublicEvent {
-  return { confirmationLanguage: bookingLanguage(value.confirmationLanguage) ?? defaultBookingPreferences.language, bookingPolicy: value.bookingPolicy, requestOnly: value.requestOnly, slug: value.slug, title: value.title, description: value.description, bookingHorizonDays: value.bookingHorizonDays, bookingHorizonMode: value.bookingHorizonMode, bookingStartDate: value.bookingStartDate, bookingEndDate: value.bookingEndDate, durationMinutes: value.durationMinutes, durationOptionsMinutes: value.durationOptionsMinutes, color: value.color,
+  return { ...(value.roundRobin ? { roundRobin: true as const } : {}), confirmationLanguage: bookingLanguage(value.confirmationLanguage) ?? defaultBookingPreferences.language, bookingPolicy: value.bookingPolicy, requestOnly: value.requestOnly, slug: value.slug, title: value.title, description: value.description, bookingHorizonDays: value.bookingHorizonDays, bookingHorizonMode: value.bookingHorizonMode, bookingStartDate: value.bookingStartDate, bookingEndDate: value.bookingEndDate, durationMinutes: value.durationMinutes, durationOptionsMinutes: value.durationOptionsMinutes, color: value.color,
     locations: value.locations?.map(({ key, label, input, prompt }) => ({ key, label, input, prompt })),
     locationLabel: value.locationLabel, alternativeRequestsEnabled: value.alternativeRequestsEnabled,
     questions: value.questions.map(({ key, kind, label, required, options }) => ({ key, kind, label, required, options: options.map(({ value, label }) => ({ value, label })) })) };

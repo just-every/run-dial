@@ -2,6 +2,7 @@ import type { RecurringConfirmationInput, SeriesCancellationScope, WeeklyPreview
 import { confirmWeeklySeries } from "./weekly-confirmation";
 import { hashConfirmationPayload } from "./confirmation-payload";
 import { GroupWaitlists } from "../group-events";
+import { confirmRoundRobin } from "./round-robin-confirmation";
 import { sameSchedulingHost } from "../../shared/scheduling-host";
 import { spanishConfirmation, type EventConfirmationLanguages } from "../locales";
 import { defaultBookingPreferences, type BookingPreferences } from "../locales/client";
@@ -204,7 +205,7 @@ export class BookingsService {
       const booking = await this.repository.getByConsumedNonce(nonce);
       if (!booking) { const approval=await this.repository.approvals.forNonce(nonce.id); if(approval)return {kind:"approval_required",approval:{url:new URL(`/manage/${await this.approvals.token(input.nonce)}`,this.runtime.APP_URL).toString(),expiresAt:approval.expiresAt}}; }
       if (!booking) return (this.payments ? await paidReplay(this.payments, this.runtime, nonce.id, input.nonce, input.handle, input.slug) : undefined) ?? { kind: "invalid_nonce" };
-      return { kind: "replayed", booking: await this.toInitialConfirmation(booking, profile, await this.replayManageToken(nonce.id, input.nonce)) };
+      return { kind: "replayed", booking: await this.toInitialConfirmation(booking, await this.profiles.getForHost(booking) ?? profile, await this.replayManageToken(nonce.id, input.nonce)) };
     }
     if (nonce.purpose !== "confirm" || nonce.selectionStartAt !== input.startAt || nonce.inviteeTimezone !== input.inviteeTimezone) return { kind: "invalid_nonce" };
     if (offer && offer.kind !== "active") return {kind:"expired_nonce"};
@@ -227,6 +228,21 @@ export class BookingsService {
     if (!guests || (event.groupCapacity != null && guests.length > 0)) return { kind: "invalid_answers" };
     invitee.guests = guests;
     if (await this.repository.isBlocked(invitee.email)) return await this.confirmationReplay(nonceHash, payloadHash, profile, input.nonce) ?? { kind: "blocked" };
+    if (event.roundRobin) {
+      if (input.redemption) return { kind: "entitlement_refused", reason: "credit_payment_terms_unsupported", balance: 0 };
+      const manageToken = await this.managedTokenFromNonce(input.nonce);
+      const selection = { startAt: nonce.selectionStartAt, endAt: nonce.selectionEndAt, inviteeTimezone: input.inviteeTimezone };
+      const result = await confirmRoundRobin(this.repository, this.availability, {
+        event: { ...event, durationMinutes: selectedDuration }, invitee, selection, nonceId: nonce.id, nonceHash, payloadHash,
+        manageTokenId: createId(), manageTokenHash: await hashToken(manageToken, this.runtime.SESSION_SECRET),
+        manageTokenExpiresAt: new Date(Date.parse(selection.startAt) + manageTokenLifetimeMs).toISOString(),
+        attribution, clickIds, embedded: input.embedded ?? false,
+      }, (assigned, bookingId) => this.confirmationEmails({
+        profile: assigned, event, invitee, ...selection, manageToken, bookingId, calendarRequired: false,
+      }), async (booking, assigned) => ({ kind: "created", booking: await this.toInitialConfirmation(booking, assigned, manageToken) }));
+      return result.kind === "slot_taken" || result.kind === "blocked"
+        ? await this.confirmationReplay(nonceHash, payloadHash, profile, input.nonce) ?? result : result;
+    }
     const selection = await this.availability.verifyResolvedPublicSelection(profile, { ...event, ...(offer?.event.bookingLink ? {bookingLink:offer.event.bookingLink} : {}) }, input.startAt, new Date(), undefined, selectedDuration, undefined, waitlist?.startAt);
     if (selection.kind !== "valid") {
       const replay = await this.confirmationReplay(nonceHash, payloadHash, profile, input.nonce);
@@ -408,9 +424,12 @@ export class BookingsService {
     const result = await this.repository.findManageToken(await hashToken(input.token, this.runtime.SESSION_SECRET), nowIso());
     if (!result) return { kind: "not_found" as const };
     if (result.status !== "active") return { kind: "expired" as const };
-    const profile = await this.profiles.getPublicProfile(input.handle);
-    if (!profile || !sameSchedulingHost(profile, result.booking) || result.booking.eventSlug !== input.slug) return { kind: "not_found" as const };
-    return { kind: "found" as const, booking: await this.toConfirmation(result.booking, profile, input.token) };
+    const { booking } = result;
+    const routeProfile = await this.profiles.getPublicProfile(input.handle);
+    const routeHost = { calendarFreeHostId: booking.roundRobinPublicHostId ?? booking.calendarFreeHostId };
+    if (!routeProfile || !sameSchedulingHost(routeProfile, routeHost) || booking.eventSlug !== input.slug) return { kind: "not_found" as const };
+    const profile = booking.roundRobinPublicHostId ? await this.profiles.getForHost(booking) : routeProfile;
+    return profile ? { kind: "found" as const, booking: await this.toConfirmation(booking, profile, input.token) } : { kind: "not_found" as const };
   }
 
   recoverOperatorCreation(input: OperatorCreationPayload) {
@@ -441,8 +460,12 @@ export class BookingsService {
   /** The operator record adds PAY-003's terms, consent and money movements to the booking. */
   async getForOperator(id: string) {
     const booking = await this.repository.getById(id);
-    const money = booking && this.payments ? await this.payments.money.bookingMoney(id, booking.payment) : undefined;
-    return booking && money ? { ...booking, money } : booking;
+    if (!booking) return undefined;
+    const [money, host] = await Promise.all([
+      this.payments?.money.bookingMoney(id, booking.payment),
+      booking.roundRobinPublicHostId ? this.profiles.getForHost(booking) : undefined,
+    ]);
+    return { ...booking, ...(money ? { money } : {}), ...(host ? { assignedHostName: host.name } : {}) };
   }
 
   async requestReschedule(id: string, operatorId: string, input: RescheduleRequestInput) {
@@ -729,7 +752,7 @@ export class BookingsService {
     const consumed = await this.repository.getNonce(nonceHash);
     if (!consumed?.consumedAt || consumed.payloadHash !== payloadHash) return undefined;
     const stored = await this.repository.getByConsumedNonce(consumed);
-    return stored ? { kind: "replayed" as const, booking: await this.toInitialConfirmation(stored, profile, await this.replayManageToken(consumed.id, nonce)) } : undefined;
+    return stored ? { kind: "replayed" as const, booking: await this.toInitialConfirmation(stored, await this.profiles.getForHost(stored) ?? profile, await this.replayManageToken(consumed.id, nonce)) } : undefined;
   }
 
   private async toInitialConfirmation(booking: BookingRecord, profile: ProfileRecord, token: string): Promise<BookingConfirmation> {
@@ -782,7 +805,9 @@ export class BookingsService {
     // Managed mail carries the private Add to calendar link in both mail parts;
     // its relay does not accept attachments. Direct providers also carry the file.
     const calendarFile = this.runtime.MAIL_PROVIDER === "rer" ? {} : { attachments: [{ filename: "booking.ics", contentBase64: base64(initialBookingIcs({ bookingId, lockedTimezone: event.bookingPolicy?.lockedTimezone ?? undefined, eventTitle: event.title, startAt, endAt, location, createdAt: nowIso() })), contentType: "text/calendar" }] };
-    const operators = await this.repository.listOperatorRecipients();
+    // Calendar-free pools have no host mailbox configured. Keep the existing
+    // single-host mail preferences out of pooled bookings.
+    const operators = event.roundRobin ? [] : await this.repository.listOperatorRecipients();
     const details = {
       hostName: profile.name, eventTitle: event.title, startAt, endAt, durationMinutes: (Date.parse(endAt) - Date.parse(startAt)) / 60_000,
       lockedTimezone: event.bookingPolicy?.lockedTimezone ?? undefined, browserTimezone: input.browserTimezone === undefined ? inviteeTimezone : input.browserTimezone,
@@ -799,6 +824,7 @@ export class BookingsService {
   }
 
   private async changeEmails(profile: ProfileRecord, booking: BookingRecord, template: "booking_changed" | "booking_cancelled", reason?: string, change: { actor: string; newStartAt?: string; newEndAt?: string; newInviteeTimezone?: string; manageUrl?: string; calendarRequired?: boolean; money?: { amount: string; reference: string; kind: "payment" | "deposit" | "setup"; notes: string[] } } = { actor: "the invitee" }): Promise<BookingEmail[]> {
+    const operators = booking.roundRobinPublicHostId ? [] : await this.repository.listOperatorRecipients();
     const changed = template === "booking_cancelled";
     const normalizedReason = reason?.trim() || undefined;
     const inviteeManageUrl = changed ? undefined : change.manageUrl ?? await this.repository.storedManageUrl(booking.id);
@@ -834,7 +860,7 @@ export class BookingsService {
       return [
         { to: booking.inviteeEmail, recipientRole: "invitee" as const, messageKind: "cancellation", subject: inviteeMail.subject, text: inviteeMail.text, html: inviteeMail.html, mailTemplate: template },
         ...(await this.repository.guests.list(booking.id)).map(to => guestNotice({ eventTitle: booking.eventTitle, startAt, endAt, location: booking.meetingUrl ?? booking.locationValue }, to, "cancellation")),
-      ...(await this.repository.listOperatorRecipients()).map(({ email: to, id, generation }) => {
+        ...operators.map(({ email: to, id, generation }) => {
           const operatorMail = bookingCancellationMail({ ...mailDetails, calendarState: (change.calendarRequired ?? (booking.calendarState !== "not_required")) ? "pending" : "not_required", actor: template.actor, reason: template.reason, recipientRole: "operator", inviteeName: booking.inviteeName, inviteeEmail: booking.inviteeEmail });
           return { to, operatorAccess: { id, generation }, recipientRole: "operator" as const, subject: operatorMail.subject, text: operatorMail.text, html: operatorMail.html, mailTemplate: template };
         }),
@@ -844,7 +870,7 @@ export class BookingsService {
     return [
       { to: booking.inviteeEmail, recipientRole: "invitee", messageKind: "reschedule", changeReason: normalizedReason, subject: `Rescheduled: ${booking.eventTitle}`, text: inviteeMail.text, ...(inviteeManageUrl ? { manageUrl: inviteeManageUrl } : {}), html: inviteeMail.html },
       ...(await this.repository.guests.list(booking.id)).map(to => guestNotice({ eventTitle: booking.eventTitle, startAt, endAt, location: booking.meetingUrl ?? booking.locationValue }, to, "reschedule")),
-      ...(await this.repository.listOperatorRecipients()).map(({ email: to, id, generation }) => {
+      ...operators.map(({ email: to, id, generation }) => {
         const operatorMail = bookingChangeHtml({ ...mailDetails, recipientRole: "operator" });
         return { to, operatorAccess: { id, generation }, recipientRole: "operator" as const, subject: `Rescheduled: ${booking.eventTitle}`, text: operatorMail.text, html: operatorMail.html };
       }),

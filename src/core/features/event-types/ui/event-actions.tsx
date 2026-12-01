@@ -78,7 +78,7 @@ export function EventActions({ event, workspace, readiness, checking, onChange, 
         }}>
           <button role="menuitem" type="button" onClick={() => void act("duplicate")}>Duplicate</button>
           <button role="menuitem" type="button" onClick={() => event.status === "disabled" ? void act("resume") : choose("pause")}>{event.status === "disabled" ? "Resume" : "Pause"}</button>
-          <button role="menuitem" type="button" onClick={() => choose("requests")}>{event.alternativeRequestsEnabled ? "Turn off alternative requests" : "Allow alternative requests"}</button>
+          {event.roundRobin ? null : <button role="menuitem" type="button" onClick={() => choose("requests")}>{event.alternativeRequestsEnabled ? "Turn off alternative requests" : "Allow alternative requests"}</button>}
           <button role="menuitem" type="button" className="text-danger" onClick={() => choose("delete")}>Delete</button>
         </div> : null}
       </div>

@@ -6,7 +6,7 @@ export function CheckedForYou() {
     <WeekScene />
     <div className="split-copy">
       <h2 id="host-title" className="stacked"><span>For you:</span> <span>Checked at the moment it counts.</span></h2>
-      <p className="section-lede">When someone confirms, Dial reads your calendar again and books the time only if it is still free, and each time can be booked only once. If your calendar can’t be read, Dial offers no times rather than guess. Weekly windows, date overrides, buffers, minimum notice, a daily limit and daylight saving are all handled for you.</p>
+      <p className="section-lede">Dial rechecks availability at confirmation. If you connect a calendar, Dial checks its live busy times and pauses booking when it can’t read them. For calendar-free team bookings, Dial offers times from the host pool and assigns one available host using your round-robin settings.</p>
     </div>
   </section>;
 }

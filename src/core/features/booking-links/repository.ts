@@ -1,6 +1,5 @@
 import { liveRequestOffer, requestOfferEventSupported, requestOfferGuards, requestOfferMailCommand, type RequestOfferWrite } from "./request-offer-write";
-import { eventHostSql } from "../../shared/scheduling-host";
-import { offeredHoldPredicate, type OfferedSlot } from "./holds";
+import { offeredTimeGuard, type OfferedSlot } from "./holds";
 import { createId, nowIso } from "../../shared/ids";
 import type { BookingLinkInput, BookingLinkRecord } from "./types";
 import { declineOffer, offerMailAdmission, queueOfferMail, type OfferMail } from "./offer-mail";
@@ -23,23 +22,13 @@ export class BookingLinksRepository {
     const id = createId(), now = nowIso();
     const holdUntil = input.holdHours ? new Date(Math.min(Date.parse(input.expiresAt),Date.parse(now)+input.holdHours*3600000)).toISOString() : null;
     const offeredSlots = slots ? JSON.stringify(slots) : null;
-    const host = slots?.length ? await this.db.prepare("SELECT calendar_free_host_id AS id FROM event_types WHERE id=?").bind(input.eventTypeId).first<{ id: string | null }>() : undefined;
-    const guards: Array<{ sql: string; params: Array<string | number | null> }> = (slots ?? []).map(slot => {
-      const hold=offeredHoldPredicate(slot.occupiedStartAt,slot.occupiedEndAt,undefined,host?.id);
-      return {sql:`NOT EXISTS(SELECT 1 FROM booking_occurrences o JOIN bookings b ON b.id=o.booking_id WHERE o.is_current=1 AND o.blocks_time=1 AND b.state IN ('confirmed','rescheduled') AND b.calendar_free_host_id IS ${eventHostSql('?')} AND o.occupied_start_at<? AND o.occupied_end_at>?) AND ${hold.sql}`,params:[input.eventTypeId,slot.occupiedEndAt,slot.occupiedStartAt,...hold.params]};
-    });
-    // Bind the slot list once so twelve offered times stay within D1's parameter limit.
-    if (offeredSlots) guards.push({ sql: `NOT EXISTS (
-      SELECT 1 FROM active_group_waitlist w, json_each(?) s WHERE w.state='offered'
-        AND ${eventHostSql('w.event_type_id')} IS ?
-        AND w.occupied_start_at<json_extract(s.value,'$.occupiedEndAt')
-        AND w.occupied_end_at>json_extract(s.value,'$.occupiedStartAt')
-    )`, params: [offeredSlots, host?.id ?? null] });
+    const guards: Array<{ sql: string; params: Array<string | number | null> }> = [];
+    if (offeredSlots) guards.push(offeredTimeGuard(input.eventTypeId, offeredSlots));
     if (requestOffer && slots) guards.push(...await requestOfferGuards(this.db, input.eventTypeId, slots, requestOffer));
     const admission = offer ? offerMailAdmission(offer) : undefined;
     if (admission) guards.push(admission);
     const results = await this.db.batch([
-      this.db.prepare(`INSERT INTO booking_links(id,event_type_id,kind,overrides_json,expires_at,created_at,updated_at,offered_slots_json,hold_until,availability_request_id) SELECT ?,?,?,?,?,?,?,?,?,? WHERE ${guards.map(g=>`(${g.sql})`).join(" AND ") || "1"}`).bind(id,input.eventTypeId,input.kind,input.overrides ? JSON.stringify(input.overrides) : null,input.expiresAt,now,now,offeredSlots,holdUntil,requestOffer?.requestId ?? null,...guards.flatMap(g=>g.params)),
+      this.db.prepare(`INSERT INTO booking_links(id,event_type_id,kind,overrides_json,expires_at,created_at,updated_at,offered_slots_json,hold_until,availability_request_id) SELECT ?,?,?,?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM event_types WHERE id=? AND round_robin_json IS NULL) AND (${guards.map(g=>`(${g.sql})`).join(" AND ") || "1"})`).bind(id,input.eventTypeId,input.kind,input.overrides ? JSON.stringify(input.overrides) : null,input.expiresAt,now,now,offeredSlots,holdUntil,requestOffer?.requestId ?? null,input.eventTypeId,...guards.flatMap(g=>g.params)),
       this.db.prepare("INSERT INTO booking_link_tokens(id,link_id,token_hash,created_at,updated_at) SELECT ?,?,?,?,? WHERE EXISTS(SELECT 1 FROM booking_links WHERE id=?)").bind(createId(),id,tokenHash,now,now,id),
       ...(requestOffer ? [requestOfferMailCommand(this.db, requestOffer, id, now)] : []),
       ...(offer ? queueOfferMail(this.db, id, offer, now) : []),

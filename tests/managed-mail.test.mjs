@@ -4,6 +4,7 @@ import { contract } from './contract.mjs';
 import { documentationJourney } from './agent-door/core-journey.mjs';
 import { buildDocumentationWorker } from './agent-door/documentation-journey.mjs';
 import { preMeetingBriefJourney } from './agent-door/pre-meeting-brief-journey.mjs';
+import { existsSync } from 'node:fs';
 import { mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { chromium } from '@playwright/test';
@@ -13,7 +14,20 @@ import { senderHealthJourney } from './mail-connection/health-journey.mjs';
 import { bookingRelayJourney, bookingStatusScreens } from './mail-connection/booking-journey.mjs';
 import { editorReadinessJourney } from './mail-connection/editor-readiness-journey.mjs';
 
+const browserOptions = { headless: true, args: ['--use-mock-keychain', '--password-store=basic'] };
+let browserSkip;
+if (!process.env.CI) {
+  try {
+    const browser = await chromium.launch(browserOptions);
+    await browser.close();
+  } catch (error) {
+    if (!error.message.startsWith("browserType.launch: Executable doesn't exist at ")) throw error;
+    browserSkip = 'Playwright Chromium is not installed. Run pnpm exec playwright install chromium.';
+  }
+}
+
 test('NOTIFY-005: the emitted Worker sends Managed sign-in mail, refuses redirects, queues throttled mail and shows a retired credential to its owner', async t => {
+  if (browserSkip) return t.skip(browserSkip);
   let browser, context;
   // After hooks run in registration order. Drain browser requests while their
   // Worker is still alive, then close the browser before the fixture disposes it.
@@ -138,7 +152,7 @@ test('NOTIFY-005: the emitted Worker sends Managed sign-in mail, refuses redirec
   assert.equal(missing.calls, 0);
   await missing.close();
 
-  browser = await chromium.launch({ headless: true, args: ['--use-mock-keychain', '--password-store=basic'] });
+  browser = await chromium.launch(browserOptions);
   context = await browser.newContext();
   let browserIp;
   await context.route('**/*', async route => {
@@ -233,7 +247,9 @@ test('NOTIFY-005: the emitted Worker sends Managed sign-in mail, refuses redirec
 let agentWorkerBuild;
 const buildAgentWorker = () => agentWorkerBuild ??= buildDocumentationWorker();
 
-contract('BASE-AGENT-013', 'production agent documentation matches the current MCP inventory without effects', async () => {
+contract('BASE-AGENT-013', 'production agent documentation matches the current MCP inventory without effects', async t => {
+  // The documentation journey also supports system Chromium.
+  if (browserSkip && !existsSync('/usr/bin/chromium')) return t.skip(browserSkip);
   await buildAgentWorker();
   await documentationJourney();
 });

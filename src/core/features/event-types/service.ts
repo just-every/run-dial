@@ -1,3 +1,4 @@
+import type { RoundRobinRepository } from "../teams";
 import { publicationRequirements, requestRequirements } from "./publication-readiness.server";
 import { validHostProfile } from "../host-setup";
 import type { SchedulingHost } from "../../shared/scheduling-host";
@@ -36,6 +37,7 @@ export class EventTypesService {
     private readonly repository: EventTypesRepository,
     private readonly hostTimezone: HostTimezoneReader,
     private readonly publication?: EventPublicationReadiness,
+    private readonly roundRobin?: RoundRobinRepository,
   ) {}
 
   groupConfigurationIssue(input: EventTypeInput | EventDetailsInput, id?: string) {
@@ -142,7 +144,7 @@ export class EventTypesService {
 
   async publishReadiness(eventType: EventTypeRecord) {
     const [profile, providers] = await Promise.all([this.profileForEvent(eventType), this.providerReadiness(eventType)]);
-    return publicationRequirements(eventType, profile, providers);
+    return this.readinessWithPool(eventType, profile, providers);
   }
 
   /** The calendar and sending-address checks publication runs; one pass serves several event types. */
@@ -156,7 +158,7 @@ export class EventTypesService {
   }
 
   async eventReadiness(eventType: EventTypeRecord, providers: Awaited<ReturnType<EventTypesService["providerReadiness"]>>) {
-    return publicationRequirements(eventType, await this.profileForEvent(eventType), providers);
+    return this.readinessWithPool(eventType, await this.profileForEvent(eventType), providers);
   }
 
   /** The last recorded provider health, read without a provider round trip. */
@@ -183,7 +185,16 @@ export class EventTypesService {
     const [profile, recorded] = await Promise.all([this.profileForEvent(event), this.recordedProviderReadiness()]);
     const providers = recorded?.providers ?? null;
     const requests = this.requestOpeningReadiness(event, requestRequirements(event, profile, providers?.mail.kind === "healthy"));
-    return { ...publicationRequirements(event, profile, providers), requests, checkedAt: recorded?.checkedAt ?? null, recorded: recorded?.state ?? "current" as const };
+    return { ...await this.readinessWithPool(event, profile, providers), requests, checkedAt: recorded?.checkedAt ?? null, recorded: recorded?.state ?? "current" as const };
+  }
+
+  private async readinessWithPool(event: EventTypeRecord, profile: ProfileRecord | undefined, providers: Awaited<ReturnType<EventTypesService["providerReadiness"]>>) {
+    const readiness = publicationRequirements(event, profile, providers);
+    if (!event.roundRobin) return readiness;
+    const pool = await this.roundRobin?.snapshot(event, new Date());
+    const missing = readiness.missing.filter(code => code !== "open_availability");
+    if (!pool?.hosts.some(host => (JSON.parse(host.windowsJson) as unknown[]).length > 0)) missing.push("round_robin_configuration");
+    return { ready: missing.length === 0, missing };
   }
 
   completionReadiness(event: EventTypeRecord) {
@@ -195,7 +206,7 @@ export class EventTypesService {
   }
 
   private requestOpeningReadiness(event: EventTypeRecord, readiness: { ready: boolean; missing: string[] }) {
-    const missing = [...readiness.missing, ...(event.status === "published" ? ["event_already_published"] : [])];
+    const missing = [...readiness.missing, ...(event.roundRobin ? ["round_robin_configuration"] : []), ...(event.status === "published" ? ["event_already_published"] : [])];
     return { ready: missing.length === 0, missing };
   }
 

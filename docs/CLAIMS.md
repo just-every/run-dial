@@ -2,7 +2,7 @@
 
 # Implemented contract claims
 
-The contract census is 90 done / 50 partial / 49 missing (189 clauses).
+The contract census is 90 done / 51 partial / 48 missing (189 clauses).
 
 Read each claim with its full requirement and acceptance in [CONTRACT.md](../CONTRACT.md). A partial or missing claim keeps its remaining work explicit.
 
@@ -246,11 +246,11 @@ Evidence: `tests/booking-axe.test.mjs` and `tests/booking-axe/booking-locales.mj
 
 Gap: The ordinary single-host free booking and its built-in confirmation support English and Spanish. Remaining: browser language negotiation, French, German, Brazilian Portuguese, Italian and Dutch, complete invitee string coverage, routing forms, polls, embed qualification, other mail families and SMS, and paid, approval, guest, group and multi-host qualification. Locale-specific edited templates remain with NOTIFY-009.
 
-TEAM-003 is missing: Round-robin events.
+TEAM-003 is partial: Round-robin events.
 
-Evidence: None.
+Evidence: `tests/booking-wire.test.mjs`, `tests/booking-wire/round-robin-journey.mjs`, and `tests/export-base-adoption.test.mjs`
 
-Gap: No implementing code yet.
+Gap: Owners publish calendar-free pools with host priorities and weighted distribution. Sessionless availability checks each host for the selected duration. Ten concurrent claims commit at most one overlapping booking per host. Event caps count across the pool. The receipt uses the assigned host's zone, rescheduling keeps that host, and the booking history records the mode, priority, weight and measured count used for assignment. Pool settings and assignments round-trip in the archive. Pool bookings send invitee mail and omit automatic operator copies. Remaining acceptance includes provider-backed host calendars, assigned-host mail and calendar delivery, the 300-booking share simulation, 50 simultaneous claims, and capacity-fixture timings.
 
 TEAM-004 is missing: Fairness reporting and rebalancing.
 

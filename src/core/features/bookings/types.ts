@@ -69,6 +69,8 @@ export type BookingCalendarConflict = {
 };
 export type BookingRecord = SchedulingHost & {
   preferences?: BookingPreferences;
+  roundRobinPublicHostId?: string;
+  assignedHostName?: string;
   rescheduleRequest?: import("./reschedule-requests").RescheduleRequest;
   changePolicy?: import("../../shared/change-policy").ChangePolicyDecision;
   lockedTimezone?: string;
@@ -189,6 +191,7 @@ export type BookingEmail = {
 
 export type BookingClaim = {
   preferences?: BookingPreferences;
+  poolAssignment?: import("../teams").RoundRobinAssignment;
   clickIds?: ClickIds;
   embedded?: boolean;
   entitlement?: import("../payments/entitlement-repository").Redemption;

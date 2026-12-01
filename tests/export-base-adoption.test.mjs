@@ -15,6 +15,7 @@ import { restoreArchive } from './archive/artifact.mjs';
 import { assertCoverage, exported, excluded } from '../scripts/archive/policy.mjs';
 import { paymentErasureUpgrade, paidApprovalUpgrade, processorErasureUpgrade, reconciliationUpgrade, noticeUpgrade, entitlementUpgrade } from './archive/payment-erasure-upgrade.mjs';
 import { clientUpgrade, clientProjectionRestored } from './archive/client-upgrade.mjs';
+import { addRoundRobinBooking, poolEventId } from './archive/round-robin.mjs';
 
 contract('DATA-001', 'held request offers round-trip as history without private link authority', async () => {
   const source = await fixture();
@@ -81,7 +82,6 @@ contract('DATA-005', 'the conditional routing archive round trips form and submi
     }
     assert.equal(target.db.prepare('SELECT count(*) AS n FROM routing_capabilities').get().n, 0);
     assert.deepEqual(await createArchive(destination), archive);
-  } finally { source.db.close(); target.db.close(); }
   } finally { source.db.close(); target.db.close(); }
 });
 
@@ -197,6 +197,7 @@ contract('DATA-001', 'the actual Base cancellation ledger survives the full popu
     assert.equal(copiedWorkflow.enabled, 1, 'local duplication preserves explicit enablement');
     assert.equal(copiedWorkflow.trigger_kind, 'booking-created', 'pre-existing workflows keep their original trigger');
     assert.notEqual(copiedWorkflow.id, source.db.prepare("SELECT id FROM workflow_rules WHERE event_type_id='event_types-1'").get().id);
+    addRoundRobinBooking(source.db);
     const bookingMappings = [{ questionKey: 'goal', bookingKey: 'q_goal' }];
     const intakeConfig = {
       title: 'Planning route',
@@ -326,6 +327,14 @@ contract('DATA-001', 'the actual Base cancellation ledger survives the full popu
     }
     const ledger = source.db.prepare('SELECT * FROM oa_invitation_cancellations').all();
     const destination = testPlatform(target.db);
+    const orphanedPool = await createArchive(sourcePlatform, undefined, { transformRow: (name, row) => {
+      if (name !== 'event_types' || row.id !== poolEventId) return row;
+      const pool = JSON.parse(row.round_robin_json);
+      pool.hosts[0].hostId = '0'.repeat(26);
+      return { ...row, round_robin_json: JSON.stringify(pool) };
+    } });
+    await assert.rejects(restoreArchive(destination, orphanedPool), /archive-invalid-round-robin/);
+    assert.equal(target.db.prepare('SELECT count(*) AS n FROM calendar_free_hosts').get().n, 0, 'invalid pool references leave the destination empty');
     const activeSchedule = await createArchive(sourcePlatform, undefined, {
       transformRow: (name, row) => name === 'report_schedules' ? { ...row, disabled_at: null } : row,
     });

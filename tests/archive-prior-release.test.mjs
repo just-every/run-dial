@@ -74,7 +74,7 @@ contract('DATA-001', 'a backup made by the listed release restores through rer i
         // your hours (0081) then runs over the restore: the published event's schedule becomes yours.
         for (const column of columns.filter(name => !archived.includes(name))) {
           const defaultValue = ['event_types', 'bookings'].includes(table.name) && column === 'guest_limit' ? 0
-            : table.name === 'event_types' && ['approval_required', 'group_waitlist_enabled'].includes(column) ? 0
+            : table.name === 'event_types' && ['approval_required', 'group_waitlist_enabled', 'round_robin_sequence'].includes(column) ? 0
               : table.name === 'event_types' && column === 'approval_window_hours' ? 24
                 : table.name === 'event_types' && column === 'confirmation_language' ? 'en'
                   : table.name === 'bookings' && column === 'invitee_language' ? 'en'

@@ -20,6 +20,6 @@ export { EventBookingPolicyRepository, inviteeChangePolicyPredicate } from "./bo
 export { offeredLocations, resolveBookingLocation } from "./locations";
 export type { EventLocationOption, PublicLocationOption } from "./locations";
 
-export { eventTypeCreationSchema, eventTypeInputSchema } from "./event-input";
+export { eventTypeCreationSchema, eventTypeInputSchema, recurringAvailabilitySchema } from "./event-input";
 
 export { redirectConfigIssue, redirectUrlIssue } from "./redirect-policy.mjs";

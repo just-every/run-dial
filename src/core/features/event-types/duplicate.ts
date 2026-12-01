@@ -25,12 +25,12 @@ export async function duplicateEvent(binding: D1Database, id: string): Promise<s
       color, location_type, location_label, location_value, locations_json, confirmation_language, group_capacity, group_waitlist_enabled, listed, request_only, alternative_requests_enabled,
       slot_increment_minutes, minimum_notice_minutes, booking_horizon_days, booking_horizon_mode,
       booking_start_date, booking_end_date, before_buffer_minutes, after_buffer_minutes, host_day_booking_limit, post_booking_redirect_json,
-      calendar_free_host_id, created_at, updated_at)
+      calendar_free_host_id, round_robin_json, created_at, updated_at)
     SELECT ?, 'draft', ?, ?, description, duration_minutes, duration_options_json,
       color, location_type, location_label, location_value, locations_json, confirmation_language, group_capacity, group_waitlist_enabled, listed, 0, alternative_requests_enabled,
       slot_increment_minutes, minimum_notice_minutes, booking_horizon_days, booking_horizon_mode,
       booking_start_date, booking_end_date, before_buffer_minutes, after_buffer_minutes, host_day_booking_limit, post_booking_redirect_json,
-      calendar_free_host_id, ?, ? FROM event_types WHERE id = ? AND updated_at = ? RETURNING id
+      calendar_free_host_id, round_robin_json, ?, ? FROM event_types WHERE id = ? AND updated_at = ? RETURNING id
   `).bind(duplicateId, slug, title, timestamp, timestamp, id, source.updated_at)];
   statements.push(binding.prepare("UPDATE event_types SET approval_required=(SELECT approval_required FROM event_types WHERE id=?),approval_window_hours=(SELECT approval_window_hours FROM event_types WHERE id=?) WHERE id=?").bind(id,id,duplicateId));
   statements.push(binding.prepare("UPDATE event_types SET guest_limit=(SELECT guest_limit FROM event_types WHERE id=?) WHERE id=?").bind(id,duplicateId));

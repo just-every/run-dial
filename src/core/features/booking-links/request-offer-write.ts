@@ -9,6 +9,7 @@ export type RequestOfferWrite = {
   inviteeEmail: string;
   eventRevision: string;
   hostTimezone: string;
+  hostId: string | null;
   hostDates: string[];
   message: { subject: string; text: string; html: string };
 };
@@ -31,15 +32,15 @@ export async function requestOfferGuards(db: D1Database, eventId: string, slots:
       params: [offer.requestId, offer.inviteeEmail, eventId, offer.eventRevision, offer.requestId, ...blockedAddressValues(offer.inviteeEmail)],
     },
     ...await Promise.all(slots.map(async (slot, index) => {
-      const paid = paymentHoldPredicate(slot.occupiedStartAt, slot.occupiedEndAt);
-      const approval = approvalHoldPredicate(slot.occupiedStartAt, slot.occupiedEndAt);
+      const paid = paymentHoldPredicate(slot.occupiedStartAt, slot.occupiedEndAt, undefined, offer.hostId);
+      const approval = approvalHoldPredicate(slot.occupiedStartAt, slot.occupiedEndAt, undefined, offer.hostId);
       const limit = await limits.predicate(eventId, offer.hostTimezone, slot.startAt, slot.endAt, offer.inviteeEmail);
       return {
         sql: `${paid.sql} AND ${approval.sql} AND ${limit.sql}
           AND EXISTS (SELECT 1 FROM event_types e WHERE e.id = ? AND (e.host_day_booking_limit IS NULL OR e.host_day_booking_limit >
             (SELECT count(*) FROM booking_occurrences o JOIN bookings b ON b.id = o.booking_id
-            WHERE o.is_current = 1 AND o.blocks_time = 1 AND b.state IN ('confirmed','rescheduled') AND o.host_date = ?)))`,
-        params: [...paid.params, ...approval.params, ...limit.params, eventId, offer.hostDates[index]],
+            WHERE o.is_current = 1 AND o.blocks_time = 1 AND b.state IN ('confirmed','rescheduled') AND b.calendar_free_host_id IS ? AND o.host_date = ?)))`,
+        params: [...paid.params, ...approval.params, ...limit.params, eventId, offer.hostId, offer.hostDates[index]],
       };
     })),
   ];

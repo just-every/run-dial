@@ -750,6 +750,12 @@
       "name": "0123_booking_invitee_history.sql",
       "sha256": "9a2134e3a938bfeeaba80a01d8ec8d13b44d40cd3d7be3d1fd0a09d0853ae34c",
       "sql": "-- Keep per-invitee brief reads independent of the total workspace booking count.\nCREATE INDEX booking_invitee_history_idx ON bookings(invitee_email_folded);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0124_round_robin.sql",
+      "sha256": "e65a3b0992236a9f80f9286608d3229e3960fe2944de077eafd3d88cbd94e81e",
+      "sql": "-- Existing events keep their single-host scheduling and existing receipts keep their URL.\nALTER TABLE event_types ADD COLUMN round_robin_json TEXT CHECK (round_robin_json IS NULL OR json_valid(round_robin_json));\nALTER TABLE event_types ADD COLUMN round_robin_sequence INTEGER NOT NULL DEFAULT 0;\nALTER TABLE bookings ADD COLUMN round_robin_public_host_id TEXT;\n\nCREATE INDEX bookings_round_robin_window_idx ON bookings(event_type_id, calendar_free_host_id, created_at);\n\n-- The earlier host migration already guards each event's and booking's assigned host.\nCREATE TRIGGER booking_round_robin_host_insert BEFORE INSERT ON bookings\nWHEN NEW.round_robin_public_host_id IS NOT NULL AND NOT EXISTS (\n  SELECT 1 FROM calendar_free_hosts WHERE id=NEW.round_robin_public_host_id)\nBEGIN SELECT RAISE(ABORT, 'scheduling_host_missing'); END;\n\nCREATE TRIGGER booking_round_robin_host_update BEFORE UPDATE OF round_robin_public_host_id ON bookings\nWHEN NEW.round_robin_public_host_id IS NOT NULL AND NOT EXISTS (\n  SELECT 1 FROM calendar_free_hosts WHERE id=NEW.round_robin_public_host_id)\nBEGIN SELECT RAISE(ABORT, 'scheduling_host_missing'); END;\n\nCREATE TRIGGER calendar_free_host_round_robin_in_use BEFORE DELETE ON calendar_free_hosts\nWHEN EXISTS (SELECT 1 FROM bookings WHERE round_robin_public_host_id=OLD.id)\n  OR EXISTS (SELECT 1 FROM event_types e, json_each(e.round_robin_json, '$.hosts') member WHERE json_extract(member.value, '$.hostId')=OLD.id)\nBEGIN SELECT RAISE(ABORT, 'scheduling_host_in_use'); END;\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

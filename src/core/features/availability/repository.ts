@@ -11,17 +11,18 @@ export class AvailabilityRepository {
   constructor(private readonly binding: D1Database) {}
   async groupConfigurationIssue(event: EventTypeRecord) { return groupConfigurationIssue(this.binding, event, event.id); }
 
-  async limitsForRange(eventId: string, zone: string, date: string, days: number, excludedBookingId?: string, inviteeEmail?: string) {
+  async limitsForRange(eventId: string, zone: string, date: string, days: number, excludedBookingId?: string, inviteeEmail?: string, hostId?: string | null) {
     if (excludedBookingId && !inviteeEmail) inviteeEmail = (await this.binding.prepare("SELECT invitee_email AS email FROM bookings WHERE id=?").bind(excludedBookingId).first<{ email: string }>())?.email;
-    return new BookingLimits(this.binding).forRange(eventId, zone, date, days, excludedBookingId, inviteeEmail);
+    return new BookingLimits(this.binding).forRange(eventId, zone, date, days, excludedBookingId, inviteeEmail, hostId);
   }
 
-  async listWaitlistClaims(startAt: string, endAt: string, omit?: { eventId: string; startAt: string }): Promise<WaitlistClaim[]> {
+  async listWaitlistClaims(startAt: string, endAt: string, omit?: { eventId: string; startAt: string }, hostId?: string | null): Promise<WaitlistClaim[]> {
     return (await this.binding.prepare(`SELECT occupied_start_at AS startAt,occupied_end_at AS endAt,'' AS hostDate,
       start_at AS bookingStartAt,end_at AS bookingEndAt,event_type_id AS eventTypeId,state
       FROM active_group_waitlist WHERE occupied_start_at<? AND occupied_end_at>?
+        AND ${eventHostSql("event_type_id")} IS ?
         AND NOT (event_type_id IS ? AND start_at IS ?)`)
-      .bind(endAt,startAt,omit?.eventId ?? null,omit?.startAt ?? null).all<WaitlistClaim>()).results;
+      .bind(endAt,startAt,hostId ?? null,omit?.eventId ?? null,omit?.startAt ?? null).all<WaitlistClaim>()).results;
   }
 
   async listInternalClaims(startAt: string, endAt: string, excludedBookingId?: string, capHostDates: string[] = [], excludedLinkId?: string, hostId?: string | null): Promise<InternalClaim[]> {

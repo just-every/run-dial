@@ -61,8 +61,9 @@ export class BookingLimits {
     endAt: string,
     inviteeEmail?: string,
     excludedBookingId?: string,
+    hostId?: string | null,
   ): Promise<BookingLimitExclusion[]> {
-    const candidate = JSON.stringify(bookingLimitCandidate(eventId, zone, startAt, endAt, inviteeEmail, excludedBookingId));
+    const candidate = JSON.stringify(bookingLimitCandidate(eventId, zone, startAt, endAt, inviteeEmail, excludedBookingId, hostId));
     const rows = await this.binding.prepare(bookingLimitViolationsSql)
       .bind(candidate).all<{ reason: BookingLimitExclusion }>();
     return rows.results.map(({ reason }) => reason);
@@ -76,10 +77,11 @@ export class BookingLimits {
     endAt: string,
     inviteeEmail?: string,
     excludedBookingId?: string,
+    hostId?: string | null,
   ): Promise<BookingLimitPredicate> {
     return {
       sql: `NOT EXISTS (${bookingLimitViolationsSql})`,
-      params: [JSON.stringify(bookingLimitCandidate(eventId, zone, startAt, endAt, inviteeEmail, excludedBookingId))],
+      params: [JSON.stringify(bookingLimitCandidate(eventId, zone, startAt, endAt, inviteeEmail, excludedBookingId, hostId))],
     };
   }
 
@@ -90,6 +92,7 @@ export class BookingLimits {
     days: number,
     excludedBookingId?: string,
     inviteeEmail?: string,
+    hostId?: string | null,
   ): Promise<(startAt: string, endAt: string) => BookingLimitExclusion[]> {
     const [owner, event] = await Promise.all([
       this.binding.prepare("SELECT calendar_free_host_id AS hostId FROM event_types WHERE id=?").bind(eventId).first<{ hostId: string | null }>(),
@@ -99,6 +102,6 @@ export class BookingLimits {
     return bookingLimitsForRange(this.binding, {
       host,
       event,
-    }, eventId, zone, firstDate, days, excludedBookingId, inviteeEmail);
+    }, eventId, zone, firstDate, days, excludedBookingId, inviteeEmail, hostId);
   }
 }

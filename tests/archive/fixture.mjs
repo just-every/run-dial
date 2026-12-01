@@ -14,6 +14,8 @@ export const copyReport = {
   accepted_at: '2026-10-07T00:01:02.003Z', created_at: '2026-10-06T23:58:59.001Z', updated_at: '2026-10-07T00:01:02.003Z',
 };
 const end = '2026-10-07T01:00:00.000Z';
+export const calendarFreeHostId = '01K6Z21FDK9C9E2RVFQDBCGD54';
+const calendarFreeHoursId = '01K6Z21FDK9C9E2RVFQDBCGD55';
 const correspondence = JSON.stringify({ inviteeConfirmationEnabled: false, invitationManageLinkEnabled: false, templates: {
   calendarTitle: '{event name} with {invitee full name}',
   calendarDescription: '{date and time}\n{duration}\n{location}',
@@ -77,6 +79,7 @@ const overrides = {
   oc_owner_claims: { email: 'owner@example.test', operator_id: 'owner', issued_at: 1791331200000, consumed_at: 1791331201000, expires_at: 1791331500000, completed: 1 },
   operator_setup_identity: { operator_id: 'owner', onboarding_completed_at: instant },
   host_profiles: { singleton_key: 'default', handle: 'host', timezone: 'UTC' },
+  calendar_free_hosts: { id: calendarFreeHostId, handle: 'calendar-free', timezone: 'UTC', schedule_id: calendarFreeHoursId },
   host_link_copy_reports: copyReport,
   event_types: { calendar_free_host_id: null, status: 'published', duration_minutes: 30, location_type: 'google_meet', slot_increment_minutes: 15, minimum_notice_minutes: 0, booking_horizon_days: 60, duration_options_json: '[30,60]', post_booking_redirect_json: JSON.stringify({ url: 'https://studio.example.test/thank-you', fields: ['event', 'utm_source'] }) },
   event_questions: { kind: 'text', options_json: '[]' },
@@ -143,9 +146,12 @@ export async function fixture() {
     }));
     for (const foreign of db.prepare(`PRAGMA foreign_key_list(${quote(name)})`).all()) row[foreign.from] = foreign.table === 'operators' || foreign.table === 'oa_operators' ? 'owner' : `${foreign.table}-1`;
     Object.assign(row, overrides[name]);
+    if (name === 'event_types' || name === 'bookings') row.calendar_free_host_id = null;
+    if (name === 'bookings') row.round_robin_public_host_id = null;
     if (name === 'bookings') { row.invitee_name_folded = foldBookingSearch(row.invitee_name); row.invitee_email_folded = foldBookingSearch(row.invitee_email); }
     db.prepare(`INSERT INTO ${quote(name)} (${Object.keys(row).map(quote)}) VALUES (${Object.keys(row).map(() => '?')})`).run(...Object.values(row));
   }
+  db.prepare("INSERT INTO availability_schedules(id,name,windows_json,created_at,updated_at) VALUES (?,'Calendar-free hours','[]',?,?)").run(calendarFreeHoursId, instant, instant);
   for (const row of healthChanges.slice(1)) db.prepare(`INSERT INTO calendar_connection_health_changes (${Object.keys(row).map(quote)}) VALUES (${Object.keys(row).map(() => '?')})`).run(...Object.values(row));
   for (const trigger of triggers) db.exec(trigger.sql);
   db.exec("INSERT INTO oa_operators VALUES ('zz-cancelled','cancelled@example.test','Cancelled invite','owner','inactive',2,1791331200000)");

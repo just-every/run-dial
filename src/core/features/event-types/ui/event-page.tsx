@@ -1,3 +1,4 @@
+import { RoundRobinEditor } from "../../teams/ui";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouteContext } from "@tanstack/react-router";
 import { api, errorMessage } from "../../../api/client";
@@ -121,7 +122,11 @@ function EventDetailsScope({ initial, workspace, paymentEditor, hostName, hostTi
       <div className="grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(280px,350px)]">
         <Card className="min-w-0 p-5 sm:p-6"><EventFields mode="essentials" event={event} update={details.type} choose={details.choose} state={details.state} validation={details.validation} onLeave={details.leave} onFlush={details.leave} onRetry={details.retry} /></Card>
         <Card className="min-w-0 p-5 sm:p-6"><h2 className="text-[13px] font-bold uppercase tracking-[.1em] text-muted">As invitees see it</h2><div className="my-4 grid gap-3 rounded-2xl bg-gold-wash p-4">{event.calendarFreeHostId && hostName ? <p className="text-sm text-soft">{hostName}</p> : null}<h3 className="break-words text-[22px] font-bold leading-tight">{event.title}</h3><p className="whitespace-pre-wrap break-words text-sm leading-6 text-soft">{event.description}</p><div className="flex flex-wrap gap-2 text-[13px] font-semibold"><span className="rounded-full bg-card px-3 py-1.5">{eventDurationOptions(event).map(minutes => `${minutes} min`).join(" / ")}</span><span className="rounded-full bg-card px-3 py-1.5">{publicLocations(event).map(location => location.label).join(" / ")}</span></div></div><EventSharing eventId={event.id} workspace={workspace} /></Card>
-        <Card className="min-w-0 p-2 xl:col-start-1"><SettingsRow id="event-hours-row" to={`${workspace}/event-types/${event.id}/hours`} icon="clock" title="Hours" summary={hoursSummary(event, hours)} /><SettingsRow id="event-advanced-row" to={`${workspace}/event-types/${event.id}/advanced`} icon="gear" title="Advanced settings" summary={`Price, questions, guests, emails and ${hasPrivateFields ? 5 : 4} more`} /></Card>
+        {workspace === "/app" && event.calendarFreeHostId && (event.status === "draft" || event.roundRobin) ? <RoundRobinEditor event={event} onSaved={settings => {
+          setRecord({ ...initial, roundRobin: settings ?? undefined, alternativeRequestsEnabled: settings ? false : initial.alternativeRequestsEnabled });
+          onSaved();
+        }} /> : null}
+        <Card className="min-w-0 p-2 xl:col-start-1"><SettingsRow id="event-hours-row" to={`${workspace}/event-types/${event.id}/hours`} icon="clock" title="Hours" summary={event.roundRobin ? "Host pool hours and event date overrides" : hoursSummary(event, hours)} /><SettingsRow id="event-advanced-row" to={`${workspace}/event-types/${event.id}/advanced`} icon="gear" title="Advanced settings" summary={`Price, questions, guests, emails and ${hasPrivateFields ? 5 : 4} more`} /></Card>
       </div>
     </div>
     {children}

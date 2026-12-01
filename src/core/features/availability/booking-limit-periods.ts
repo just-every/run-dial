@@ -43,6 +43,7 @@ export function bookingLimitCandidate(
   endAt: string,
   inviteeEmail?: string,
   excludedBookingId?: string,
+  hostId?: string | null,
 ) {
   z.string().min(1).parse(eventId);
   const start = new Date(startAt);
@@ -52,6 +53,7 @@ export function bookingLimitCandidate(
   }
   return {
     eventId,
+    hostId,
     startMs: start.getTime(),
     endMs: end.getTime(),
     durationMs: end.getTime() - start.getTime(),

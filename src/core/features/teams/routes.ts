@@ -1,3 +1,5 @@
+import { roundRobinConfigMessage } from "./round-robin-repository";
+import { roundRobinSchema } from "./round-robin-settings";
 import { Hono, type Context } from "hono";
 import { z } from "zod";
 import type { AppEnvironment } from "../../app/context";
@@ -14,6 +16,14 @@ const inputSchema = z.object({
 }).strict();
 
 export const teamRoutes = new Hono<AppEnvironment>()
+ .put("/api/app/event-types/:id/round-robin", validate("param", z.object({ id: z.string().length(26) })), validate("json", z.object({ settings: roundRobinSchema.nullable() }).strict()), async context => {
+  const services = context.get("services");
+  const { id } = context.req.valid("param");
+  if (!await services.eventTypes.getEventType(id)) return apiError(context, 404, "event_not_found", "The event type does not exist.");
+  const { settings } = context.req.valid("json");
+  if (!await services.roundRobin.save(id, settings)) return apiError(context, 409, "round_robin_configuration", roundRobinConfigMessage);
+  return context.json({ settings });
+ })
   .get("/api/app/teams", async context => {
     const { hostProfile, teams } = context.get("services");
     const profile = await hostProfile.getProfile();

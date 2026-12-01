@@ -83,6 +83,8 @@ export const applicationTables = [
   "ext_custom_field_values",
   "host_link_copy_reports",
   "host_profiles",
+  // Owner-authored scheduling profiles and hours remain after invitee erasure.
+  "calendar_free_hosts",
   "ik_batches",
   "ik_d1_assertions",
   "ik_d1_creation_plans",

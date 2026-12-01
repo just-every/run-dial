@@ -53,7 +53,7 @@ export class AvailabilityRequestOffers {
     const created = await this.links.createRequestOffer(
       { eventTypeId: event.id, expiresAt }, slots, profile.handle, this.origin,
       { requestId: id, inviteeEmail: request.inviteeEmail, eventRevision: event.updatedAt,
-        hostTimezone: profile.timezone, hostDates: result.slots.map(slot => slot.hostDate) },
+        hostTimezone: profile.timezone, hostId: event.calendarFreeHostId ?? null, hostDates: result.slots.map(slot => slot.hostDate) },
       url => requestOfferMail({
         eventTitle: event.title, hostName: profile.name, timezone: request.inviteeTimezone, expiresAt, url,
         times: slots.map(slot => operatorTimeRange(slot.startAt, slot.endAt, request.inviteeTimezone)),
@@ -65,12 +65,13 @@ export class AvailabilityRequestOffers {
   }
 
   private async open(id: string) {
-    const [request, status, profile] = await Promise.all([this.requests.get(id), this.links.requestOfferStatus(id), this.profiles.getProfile()]);
+    const [request, status] = await Promise.all([this.requests.get(id), this.links.requestOfferStatus(id)]);
     if (!request) return { kind: "not_found" as const };
     if (request.state !== "submitted") return { kind: "resolved" as const };
-    if (!profile || !status?.supported) return { kind: "unsupported" as const };
+    if (!status?.supported) return { kind: "unsupported" as const };
     if (status.activeUntil) return { kind: "active" as const, activeUntil: status.activeUntil };
     const event = await this.events.getEventType(request.eventTypeId);
-    return event ? { kind: "open" as const, request, event, profile } : { kind: "unsupported" as const };
+    const profile = event && await this.profiles.getForHost(event);
+    return event && profile ? { kind: "open" as const, request, event, profile } : { kind: "unsupported" as const };
   }
 }

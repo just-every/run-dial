@@ -1,3 +1,4 @@
+import { roundRobinSchema } from "../../teams";
 import { eventBookingPolicies } from "../../../platform/db/booking-policy-schema";
 import type { EventBookingPolicy } from "../../../shared/booking-policy";
 import { redirectConfigIssue, type PostBookingRedirect } from "../redirect-policy.mjs";
@@ -49,6 +50,7 @@ function groupByEvent<T extends { eventTypeId: string }>(records: T[]) {
 function eventRecord(record: typeof eventTypes.$inferSelect, questions: (typeof eventQuestions.$inferSelect)[], availability: (typeof recurringAvailabilityWindows.$inferSelect)[], policy?: EventBookingPolicy): EventTypeRecord {
   return {
     ...(policy ? { bookingPolicy: { lockedTimezone: policy.lockedTimezone, rescheduleCutoffMinutes: policy.rescheduleCutoffMinutes, cancellationCutoffMinutes: policy.cancellationCutoffMinutes, maxInviteeReschedules: policy.maxInviteeReschedules } } : {}),
+    ...(record.roundRobinJson ? { roundRobin: roundRobinSchema.parse(JSON.parse(record.roundRobinJson)) } : {}),
     id: record.id,
     ...(record.calendarFreeHostId ? { calendarFreeHostId: record.calendarFreeHostId } : {}),
     status: record.status,
