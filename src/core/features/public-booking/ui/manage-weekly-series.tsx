@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { errorMessage, publicApi } from "../../../api/client";
-import type { SeriesCancellationScope } from "../../recurring-bookings/types";
+import type { SeriesCancellationScope } from "../../recurring-bookings";
 import { formatRange } from "./invitee-time";
 import type { Confirmation } from "./types";
 

@@ -22,7 +22,7 @@ import { hydrateOperatorBooking, hydrateOperatorBookings, type OperatorBookingRo
 import { createId } from "../../shared/ids";
 import { blockedProbe, holdAdmission, nonceAdmission, slotClaimGuard } from "./claim-guard";
 import { activeHoldIntervals, paymentHoldPredicate, PaymentsRepository } from "../payments";
-import { supportsWeeklySeries } from "../recurring-bookings/eligibility";
+import { supportsWeeklySeries } from "../recurring-bookings";
 import { seriesAdmission, seriesMembers, seriesMembershipStatement, seriesCancellationAdmission } from "./series-statements";
 import type { BookingClaim, BookingEmail, BookingRecord, BookingSelection } from "./types";
 

@@ -35,16 +35,22 @@ export async function previewWeeklySeries(db: D1Database, services: PreviewDepen
       : { kind: "ok", calendarRequired: false, observedAt: now.toISOString(), intervals: [] },
   });
   const occurrences: WeeklyOccurrence[] = [];
+  const availableStarts: Array<Set<string>> = [];
   for (const startAt of starts) {
     const week = hostDateForInstant(startAt, profile.timezone);
     const result = await availability.listPublicWeek(handle, slug, week, zone, now);
     if (!result || "kind" in result || result.state !== "available") return { kind: "unavailable" as const };
-    const available = result.slots.some(slot => slot.startAt === startAt);
-    const alternatives = available ? [] : result.slots.filter(slot => !starts.includes(slot.startAt))
+    const candidates = result.slots.filter(slot => slot.startAt === startAt || !starts.includes(slot.startAt));
+    const candidateStarts = new Set(candidates.map(slot => slot.startAt));
+    availableStarts.push(candidateStarts);
+    const available = candidateStarts.has(startAt);
+    const alternatives = available ? [] : candidates
       .sort((left, right) => Math.abs(Date.parse(left.startAt) - Date.parse(startAt)) - Math.abs(Date.parse(right.startAt) - Date.parse(startAt))
         || left.startAt.localeCompare(right.startAt))
       .slice(0, 3).map(({ startAt, endAt }) => ({ startAt, endAt }));
     occurrences.push({ proposed: { startAt, endAt: new Date(Date.parse(startAt) + event.durationMinutes * 60_000).toISOString() }, available, alternatives });
   }
-  return { kind: "preview" as const, occurrences, event, profile };
+  return { kind: "preview" as const, occurrences, availableStarts, event, profile };
 }
+
+export type WeeklyPreviewResult = Awaited<ReturnType<typeof previewWeeklySeries>>;

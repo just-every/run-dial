@@ -1,6 +1,4 @@
-import type { RecurringConfirmationInput } from "../recurring-bookings/input";
-import type { previewWeeklySeries } from "../recurring-bookings/preview";
-import type { SeriesCancellationScope } from "../recurring-bookings/types";
+import type { RecurringConfirmationInput, SeriesCancellationScope, WeeklyPreviewResult } from "../recurring-bookings";
 import { confirmWeeklySeries } from "./weekly-confirmation";
 import { hashConfirmationPayload } from "./confirmation-payload";
 import { spanishConfirmation, type EventConfirmationLanguages } from "../locales";
@@ -308,7 +306,7 @@ export class BookingsService {
     return booking ? { kind: "created", booking: await this.toInitialConfirmation(booking, profile, manageToken) } : { kind: "slot_taken" };
   }
 
-  async confirmWeekly(input: RecurringConfirmationInput & { handle: string; slug: string }, preview: (now: Date) => ReturnType<typeof previewWeeklySeries>) {
+  async confirmWeekly(input: RecurringConfirmationInput & { handle: string; slug: string }, preview: (now: Date) => Promise<WeeklyPreviewResult>) {
     const profile = await this.profiles.getPublicProfile(input.handle);
     if (!profile) return { kind: "not_found" as const };
     return confirmWeeklySeries({

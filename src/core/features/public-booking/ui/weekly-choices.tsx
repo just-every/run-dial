@@ -1,20 +1,23 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { errorMessage, publicApi } from "../../../api/client";
-import type { WeeklyOccurrence } from "../../recurring-bookings/types";
+import type { WeeklyOccurrence } from "../../recurring-bookings";
+import { RequestOrder } from "./request-order";
 import { formatRange } from "./invitee-time";
 
 export type WeeklyChoicesValue = { count: number; starts: string[] };
 
-export function WeeklyChoices({ handle, slug, startAt, timezone, disabled, onChange }: {
-  handle: string; slug: string; startAt: string; timezone: string; disabled: boolean;
+export function WeeklyChoices({ handle, slug, startAt, timezone, proposalTimezone, count, onCount, disabled, onChange }: {
+  handle: string; slug: string; startAt: string; timezone: string; proposalTimezone: string; count: string; disabled: boolean;
+  onCount(count: string): void;
   onChange(value: WeeklyChoicesValue | undefined): void;
 }) {
-  const [count, setCount] = useState("6");
   const [occurrences, setOccurrences] = useState<WeeklyOccurrence[]>([]);
   const [starts, setStarts] = useState<string[]>([]);
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(false);
   const checking = useRef(false);
+  const reads = useRef(new RequestOrder());
+  useEffect(() => { const order = reads.current; return () => order.invalidate(); }, []);
   const weeks = Number(count);
 
   function choose(values: string[]) {
@@ -24,6 +27,7 @@ export function WeeklyChoices({ handle, slug, startAt, timezone, disabled, onCha
 
   async function preview() {
     if (checking.current) return;
+    const current = reads.current.begin();
     checking.current = true;
     setLoading(true);
     setNotice("");
@@ -31,17 +35,18 @@ export function WeeklyChoices({ handle, slug, startAt, timezone, disabled, onCha
     onChange(undefined);
     try {
       const response = await publicApi.api.public.book[":handle"][":slug"]["recurring-preview"].$get({
-        param: { handle, slug }, query: { startAt, inviteeTimezone: timezone, count },
+        param: { handle, slug }, query: { startAt, inviteeTimezone: proposalTimezone, count },
       });
-      if (!response.ok) { setNotice(await errorMessage(response)); return; }
+      if (!response.ok) { const message = await errorMessage(response); if (current()) setNotice(message); return; }
       const result = await response.json() as { occurrences: WeeklyOccurrence[] };
+      if (!current()) return;
       setOccurrences(result.occurrences);
       choose(result.occurrences.map(occurrence => occurrence.available ? occurrence.proposed.startAt : ""));
     } catch {
-      setNotice("Weekly times could not be checked. Try again.");
+      if (current()) setNotice("Weekly times could not be checked. Try again.");
     } finally {
       checking.current = false;
-      setLoading(false);
+      if (current()) setLoading(false);
     }
   }
 
@@ -49,7 +54,7 @@ export function WeeklyChoices({ handle, slug, startAt, timezone, disabled, onCha
     <legend>Weekly series</legend>
     <label><span className="pb-label-text">Number of weeks</span>
       <input type="number" min={2} max={24} step={1} value={count} onChange={event => {
-        setCount(event.target.value);
+        onCount(event.target.value);
         setOccurrences([]);
         setNotice("");
         onChange(undefined);
@@ -59,7 +64,7 @@ export function WeeklyChoices({ handle, slug, startAt, timezone, disabled, onCha
       {loading ? "Checking weekly times…" : "Check weekly times"}
     </button>
     {notice ? <p role="status">{notice}</p> : null}
-    {occurrences.length ? <ol className="grid gap-3" aria-label="Weekly times">
+    {occurrences.length ? <ol className="col-span-full grid gap-3" aria-label="Weekly times">
       {occurrences.map((occurrence, index) => <li key={occurrence.proposed.startAt}>
         <p><strong>Week {index + 1}</strong> · {formatRange(occurrence.proposed.startAt, occurrence.proposed.endAt, timezone)}</p>
         {!occurrence.available && (occurrence.alternatives.length ? <label>

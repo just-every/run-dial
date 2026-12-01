@@ -1,6 +1,6 @@
 import { inviteeChangePolicyPredicate } from "../event-types";
-import { weeklyEventRestrictions } from "../recurring-bookings/eligibility";
-import type { SeriesMember } from "../recurring-bookings/types";
+import { weeklyEventRestrictions } from "../recurring-bookings";
+import type { SeriesMember } from "../recurring-bookings";
 import { nonceAdmission } from "./claim-guard";
 import type { BookingClaim, BookingRecord } from "./types";
 

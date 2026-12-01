@@ -2,7 +2,7 @@
 
 # Implemented contract claims
 
-The contract census is 90 done / 36 partial / 63 missing (189 clauses).
+The contract census is 90 done / 37 partial / 62 missing (189 clauses).
 
 Read each claim with its full requirement and acceptance in [CONTRACT.md](../CONTRACT.md). A partial or missing claim keeps its remaining work explicit.
 
@@ -198,11 +198,11 @@ Evidence: `tests/booking-wire/guest-journey.mjs` (guestJourney, registered in `t
 
 Gap: Guest access defaults off; the host configures a maximum. The invitee adds two guests, each gets the destination calendar invitation and one capability-free Dial confirmation, removing a guest sends one cancellation and patches attendees once on replay, and an email address grants no manage access. Guest erasure removes guest rows and notices while preserving the invitee booking and controls. Calendar descriptions stay capability-free even after the last guest is removed. Current archives and populated prior-schema upgrades include the new record kind; settings, booking and manage screens pass at 1440 and 390. Providers are synthetic at the HTTP edge.
 
-EVENT-010 is missing: Recurring bookings.
+EVENT-010 is partial: Recurring bookings.
 
-Evidence: `tests/recurring-preview.test.mjs` — "weekly public preview offers fresh alternates without booking authority or side effects" and "weekly preview bounds proposals and refuses hidden events and unsupported configurations without writes".
+Evidence: `tests/recurring-preview.test.mjs`, `tests/booking-axe.test.mjs` (EVENT-010 browser journey), `tests/export-base-adoption.test.mjs`, `migrations/core/0105_weekly_booking_series.sql`
 
-Gap: Main’s current missing judgment is retained pending clause review; the added read-only preview is advisory evidence, not series-booking acceptance. Native sessionless advisory weekly preview supports 2 to 24 proposed occurrences for an ordinary published single-host, free, unapproved event with one fixed duration and location, without a connected calendar, additional guests, group capacity or restricted booking link. The six-week journey identifies the blocked third week and offers current ordinary-public-availability alternates; repeated previews issue no authority, change no event configuration or stored data and contact no provider. Held remainder: recurrence controls and browser qualification in the held UI, stored event-type recurrence settings, every-two-weeks and monthly modes, confirmation-time AVAIL-002 validation and atomic series admission, booking available occurrences or committed alternates, occurrence rescheduling and individual or this-and-following cancellation, one recurring calendar event with exceptions, per-occurrence reminders, future series archive and erasure carriers, and payment, approval, guest, group or multi-host combinations. The full EVENT-010 acceptance journey remains required; EVENT-007 precedes EVENT-010, then OPER-001 and TEAM-001. CAL-010 and CAL-011 custody, MEET-002 and CAL-012 prerequisites, existing API, payment and calendar custody, DATA-002 NO, DATA-004 hold, sd-dial-c-f26 gate and landing, every existing queue entry, note, hold and release prerequisite remain unchanged.
+Gap: Invitees on eligible public links can confirm 2 to 24 weekly occurrences for a free, unapproved single-host event with a fixed duration and location, no connected calendar and no additional guests or group capacity. Each chosen time is revalidated and the whole series commits atomically. The native six-week journey chooses an alternate for week three and proves a competing slot claim rolls back the series and its delivery jobs. The private manage page cancels a single occurrence or this-and-following. Each occurrence has its own reminders, and canceled occurrences release their slot and retire their pending reminders. Series membership is part of native archive and booking erasure custody. Remaining target scope includes operator recurrence settings, every-two-weeks and monthly series, booking only the available weeks, series-wide rescheduling, one recurring provider calendar event with exceptions, and combinations with payment, approval, guests, groups or multiple hosts. CAL-010 and CAL-011 custody, MEET-002 and CAL-012 prerequisites, existing API, payment and calendar custody, DATA-002 NO, DATA-004 hold and other release prerequisites apply to the remaining target.
 
 EVENT-011 is done: Invitee-selectable durations.
 

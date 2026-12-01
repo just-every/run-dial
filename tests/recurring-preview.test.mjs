@@ -266,4 +266,29 @@ contract('EVENT-010', 'six weekly bookings commit together with an alternate, re
   const history = await rt.db.prepare(`SELECT m.position, count(*) AS count FROM booking_series_members m JOIN booking_history h USING (booking_id)
     WHERE h.action='cancelled' GROUP BY m.position ORDER BY m.position`).all();
   assert.deepEqual(history.results, [3, 4, 5, 6].map(position => ({ position, count: 1 })));
+  const erasure = await rt.data('/api/app/privacy/preview', { email });
+  await rt.data('/api/app/privacy/erase', { email, confirmation: erasure.confirmation, expiresAt: erasure.expiresAt });
+  assert.deepEqual(await seriesRows(), [], 'person erasure removes the series membership along with its bookings');
+  await rt.public(manage, undefined, 404);
+  assert.equal((await rt.public(managePath(blocker))).state, 'confirmed');
+
+});
+
+contract('EVENT-010', 'weekly admission enforces shared booking limits and supports the 24-week bound', async context => {
+  const rt = await runtime(context), event = await rt.create();
+  const request = { ...proposal, count: 24 };
+  const limitsPath = `/api/app/booking-limits/${event.id}`;
+  const limits = await rt.data(limitsPath);
+  await rt.data(limitsPath, { ...limits, monthCount: 1 }, 200, 'PUT');
+  const preview = await rt.preview(event, request);
+  assert.ok(preview.occurrences.every(week => week.available), 'each week fits on its own before any slot is claimed');
+  const selection = await rt.public(`${baseOf(event)}/selection`, { startAt: starts[0], inviteeTimezone }, 201);
+  const payload = { ...request, nonce: selection.nonce, starts: preview.occurrences.map(week => week.proposed.startAt), name: 'Synthetic extended series', email: 'synthetic-extended-series@example.test', answers: {} };
+  const confirmPath = `${baseOf(event)}/recurring-confirm`;
+  assert.equal((await rt.public(confirmPath, payload, 409)).error.code, 'series_times_changed');
+  assert.equal((await rt.db.prepare('SELECT count(*) AS count FROM bookings').first()).count, 0, 'shared month cap rolls back the entire claim');
+  await rt.data(limitsPath, limits, 200, 'PUT');
+  const receipt = await rt.public(confirmPath, payload, 201);
+  assert.equal(receipt.series.members.length, 24);
+  assert.deepEqual(receipt.series.members.map(member => member.startAt), payload.starts);
 });

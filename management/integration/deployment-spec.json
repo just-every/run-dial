@@ -636,6 +636,12 @@
       "name": "0104_confirmation_language.sql",
       "sha256": "519d02ef06ca59680a388d21b0422d9b138e8b251dbe75b5965501a6cc1616e9",
       "sql": "-- Existing event types retain the English built-in confirmation until explicitly changed.\nALTER TABLE event_types ADD COLUMN confirmation_language TEXT NOT NULL DEFAULT 'en'\n CHECK(confirmation_language IN ('en', 'es'));\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0105_weekly_booking_series.sql",
+      "sha256": "1dcb5a0ce0a4bb7b13550fa7022d19e023e08722608ae6da74fdbbb79ff6b65a",
+      "sql": "CREATE TABLE booking_series_members (\n  booking_id TEXT NOT NULL PRIMARY KEY REFERENCES bookings(id) ON DELETE CASCADE,\n  series_id TEXT NOT NULL,\n  position INTEGER NOT NULL CHECK (position BETWEEN 1 AND 24),\n  created_at TEXT NOT NULL,\n  updated_at TEXT NOT NULL,\n  UNIQUE (series_id, position)\n);\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

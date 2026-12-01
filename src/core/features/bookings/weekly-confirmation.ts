@@ -3,8 +3,7 @@ import { createId } from "../../shared/ids";
 import { hostDateForInstant } from "../availability";
 import { resolveBookingLocation } from "../event-types";
 import type { ProfileRecord } from "../host-profile";
-import type { RecurringConfirmationInput } from "../recurring-bookings/input";
-import type { previewWeeklySeries } from "../recurring-bookings/preview";
+import type { RecurringConfirmationInput, WeeklyPreviewResult } from "../recurring-bookings";
 import { hashConfirmationPayload } from "./confirmation-payload";
 import type { BookingsRepository } from "./repository";
 import { validateInvitee, type BookingClaim, type BookingConfirmation, type BookingRecord } from "./types";
@@ -14,7 +13,7 @@ type Dependencies = {
   secret: string;
   manageLifetimeMs: number;
   profile: ProfileRecord;
-  preview: (now: Date) => ReturnType<typeof previewWeeklySeries>;
+  preview: (now: Date) => Promise<WeeklyPreviewResult>;
   emails: (claim: Omit<BookingClaim, "emails">, token: string) => Promise<BookingClaim["emails"]>;
   receipt: (booking: BookingRecord, token: string) => Promise<BookingConfirmation>;
 };
@@ -32,17 +31,16 @@ export async function confirmWeeklySeries(deps: Dependencies, input: RecurringCo
     name: input.name.trim(), email: input.email.trim().toLowerCase(), answers: input.answers,
   });
   const manageToken = (index: number) => deriveOpaqueToken(input.nonce, secret, `weekly-booking-manage.v1:${index}`);
-  async function replay(current = nonce) {
+  async function replay(current: Awaited<ReturnType<BookingsRepository["getNonce"]>>) {
     if (!current?.consumedAt) return;
     if (current.payloadHash !== payloadHash) return { kind: "payload_mismatch" as const };
-    const booking = await repository.getByConsumedNonce(current);
-    if (!booking || booking.eventSlug !== input.slug || !await repository.getActiveManageTokenId(booking.id)) return { kind: "invalid_nonce" as const };
     // A consumed selection must never restore a rotated manage capability.
     const token = await manageToken(0);
     const access = await repository.findManageToken(await hashToken(token, secret), new Date().toISOString());
-    return access?.status === "active" ? { kind: "replayed" as const, booking: await deps.receipt(booking, token) } : { kind: "invalid_nonce" as const };
+    if (!access || access.status !== "active" || access.booking.id !== current.resultBookingId || access.booking.eventSlug !== input.slug) return { kind: "invalid_nonce" as const };
+    return { kind: "replayed" as const, booking: await deps.receipt(access.booking, token) };
   }
-  if (nonce.consumedAt) return (await replay()) ?? { kind: "invalid_nonce" as const };
+  if (nonce.consumedAt) return (await replay(nonce)) ?? { kind: "invalid_nonce" as const };
   const now = new Date();
   const timestamp = now.toISOString();
   if (nonce.expiresAt <= timestamp) return { kind: "expired_nonce" as const };
@@ -53,14 +51,12 @@ export async function confirmWeeklySeries(deps: Dependencies, input: RecurringCo
   const invitee = event && validateInvitee(event, input);
   if (!event || !invitee) return { kind: "invalid_answers" as const };
 
-  const chosen = preview.occurrences.map((occurrence, index) =>
-    (occurrence.available ? [occurrence.proposed] : occurrence.alternatives)
-      .find(time => time.startAt === new Date(input.starts[index]).toISOString()));
-  if (chosen.some((time, index) => !time || (index > 0 && time.startAt <= (chosen[index - 1]?.startAt ?? "")))) {
+  const starts = input.starts.map(value => new Date(value).toISOString());
+  if (starts.some((start, index) => !preview.availableStarts[index].has(start) || (index > 0 && start <= starts[index - 1]))) {
     return (await replay(await repository.getNonce(nonceHash))) ?? { kind: "slot_taken" as const };
   }
   if (await repository.isBlocked(invitee.email)) return { kind: "blocked" as const };
-  const times = chosen.filter(time => time !== undefined);
+  const times = starts.map(startAt => ({ startAt, endAt: new Date(Date.parse(startAt) + event.durationMinutes * 60_000).toISOString() }));
   const manageTokenExpiresAt = new Date(Date.parse(times.at(-1)!.startAt) + deps.manageLifetimeMs).toISOString();
   const claims = await Promise.all(times.map(async (time, index): Promise<BookingClaim> => {
     const token = await manageToken(index);
