@@ -223,7 +223,7 @@ contract('EVENT-010', 'six weekly bookings commit together with an alternate, re
   assert.equal(invalidAlternate.error.code, 'series_times_changed');
 
   const racingBooking = await raceSeriesClaim(rt, confirmPath, payload, () => rt.book(event, starts[5], 911));
-  const seriesRows = () => rt.db.prepare(`SELECT m.position, b.id, b.state, o.start_at AS startAt, o.id AS occurrenceId
+  const seriesRows = () => rt.db.prepare(`SELECT m.position, m.series_id AS seriesId, b.id, b.state, o.start_at AS startAt, o.id AS occurrenceId
     FROM booking_series_members m JOIN bookings b ON b.id=m.booking_id JOIN booking_occurrences o ON o.id=b.current_occurrence_id
     ORDER BY m.position`).all().then(result => result.results);
   assert.deepEqual(await seriesRows(), [], 'a concurrent last-slot claim rolls back membership for all six');
@@ -240,6 +240,8 @@ contract('EVENT-010', 'six weekly bookings commit together with an alternate, re
   assert.deepEqual([...new URL(receipt.postBookingRedirectUrl).searchParams], [['name', payload.name], ['utm_source', attribution.utm_source]]);
   const rows = await seriesRows();
   assert.deepEqual(rows.map(row => row.startAt), chosen);
+  assert.equal(new Set(rows.map(row => row.seriesId)).size, 1);
+  assert.ok(rows.every(row => row.id !== row.seriesId), 'the series identifier belongs to no individual booking record');
   assert.equal(new Set(rows.map(row => row.occurrenceId)).size, 6);
   for (const row of rows) assert.deepEqual((await rt.data(`/api/app/bookings/${row.id}`)).attribution, attribution);
   const jobs = await rt.db.prepare(`SELECT m.position, d.kind, d.state, d.next_attempt_at AS due, d.occurrence_id AS occurrenceId
@@ -281,10 +283,14 @@ contract('EVENT-010', 'six weekly bookings commit together with an alternate, re
   await rt.public(confirmPath, payload, 404);
   await rt.public(`${manage}/series/cancel`, { position: 2, scope: 'one' }, 410);
   assert.deepEqual(states(await rt.public(managePath(rotated))), finalStates);
+  await rt.data(`/api/app/bookings/${rows[0].id}`, undefined, 202, 'DELETE');
+  await rt.public(managePath(rotated), undefined, 404);
+  const surviving = await rt.data(`/api/app/bookings/${rows[1].id}/manage-link/rotate`, {});
+  assert.deepEqual(states(await rt.public(managePath(surviving))), finalStates.slice(1));
   const erasure = await rt.data('/api/app/privacy/preview', { email });
   await rt.data('/api/app/privacy/erase', { email, confirmation: erasure.confirmation, expiresAt: erasure.expiresAt });
   assert.deepEqual(await seriesRows(), [], 'person erasure removes the series membership along with its bookings');
-  await rt.public(managePath(rotated), undefined, 404);
+  await rt.public(managePath(surviving), undefined, 404);
   assert.equal((await rt.public(managePath(blocker))).state, 'confirmed');
 
 });

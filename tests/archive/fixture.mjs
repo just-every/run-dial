@@ -89,7 +89,7 @@ const overrides = {
   delivery_attempts: { attempt_number: 1, outcome: 'retrying' },
   provider_webhook_events: { provider: 'google_calendar', state: 'processed' },
   bookings: { attribution_json: JSON.stringify({ utm_source: 'archive-campaign', source: 'studio-site' }), post_booking_redirect_url: 'https://studio.example.test/thank-you?event=Planning&utm_source=archive-campaign', duration_minutes: 30, state: 'confirmed', calendar_state: 'pending', meeting_state: 'pending', current_occurrence_id: 'booking_occurrences-1', event_type_id: 'event_types-1', host_timezone: 'UTC', invitee_timezone: 'UTC', invitee_email: 'invitee@example.test' },
-  booking_series_members: { booking_id: 'bookings-1', series_id: 'bookings-1', position: 1 },
+  booking_series_members: { booking_id: 'bookings-1', series_id: 'series-1', position: 1 },
   booking_occurrences: { sequence: 0, start_at: instant, end_at: end, occupied_start_at: instant, occupied_end_at: end, host_date: '2026-10-07', state: 'current', is_current: 1 },
   booking_answers: { value_json: JSON.stringify(JSON.stringify({ answer: 'Preserve this answer', text: 'Preserve structured answer text', nested: { refresh_token: secret + '_ANSWER' } })) },
   booking_history: { action: 'created', actor_type: 'operator', actor_id: 'owner' },

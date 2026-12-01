@@ -1,6 +1,7 @@
 import { inviteeChangePolicyPredicate } from "../event-types";
 import { weeklyEventRestrictions } from "../recurring-bookings";
 import type { SeriesMember } from "../recurring-bookings";
+import { createId } from "../../shared/ids";
 import { nonceAdmission } from "./claim-guard";
 import type { BookingClaim, BookingRecord } from "./types";
 
@@ -22,7 +23,7 @@ export function seriesMembershipStatement(db: D1Database, claims: BookingClaim[]
   return db.prepare(`INSERT INTO booking_series_members (booking_id, series_id, position, created_at, updated_at)
     SELECT b.id, ?, requested.key + 1, ?, ? FROM json_each(?) requested
     LEFT JOIN bookings b ON b.id=requested.value`)
-    .bind(claims[0].bookingId, claims[0].now, claims[0].now, JSON.stringify(claims.map(claim => claim.bookingId)));
+    .bind(createId(), claims[0].now, claims[0].now, JSON.stringify(claims.map(claim => claim.bookingId)));
 }
 
 export async function seriesMembers(db: D1Database, bookingId: string, now: string) {

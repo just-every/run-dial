@@ -39,8 +39,8 @@ export async function previewWeeklySeries(db: D1Database, services: PreviewDepen
   const availableStarts: Array<Set<string>> = [];
   for (const startAt of starts) {
     const week = hostDateForInstant(startAt, profile.timezone);
-    const result = await availability.listPublicWeek(handle, slug, week, zone, now);
-    if (!result || "kind" in result || result.state !== "available") return { kind: "unavailable" as const };
+    const result = await availability.listResolvedPublicWeek(event, profile.timezone, week, now);
+    if (result.state !== "available") return { kind: "unavailable" as const };
     const candidates = result.slots.filter(slot => slot.startAt === startAt || !starts.includes(slot.startAt));
     const candidateStarts = new Set(candidates.map(slot => slot.startAt));
     availableStarts.push(candidateStarts);
