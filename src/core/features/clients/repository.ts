@@ -1,6 +1,15 @@
 import { foldEmail } from "../erasure";
 import { ClientRecords } from "./records";
 import { clientParticipationSql } from "./participation";
+import type { BookingRecord } from "../bookings";
+
+type PreviousAppointment = {
+  id: string;
+  title: string;
+  startAt: string;
+  state: BookingRecord["state"];
+  attendance: NonNullable<BookingRecord["attendance"]>["status"] | null;
+};
 
 /** Scheduling history is a projection of booking custody, so erasure and archive
  * restore cannot leave behind a second copy of an invitee's personal details.
@@ -35,5 +44,16 @@ export class ClientsRepository {
     const latest = await this.db.prepare("SELECT invitee_name AS name FROM bookings WHERE invitee_email_folded IN(SELECT value FROM json_each(?)) ORDER BY created_at DESC,id DESC LIMIT 1").bind(addresses).first<{ name: string }>();
     const clientEmail = (await this.records.profile(folded))?.email ?? folded;
     return { email: clientEmail, name: latest?.name ?? (total?.n ? clientEmail : ""), ids: ids.results.map(row => row.id), totalCount: total?.n ?? 0 };
+  }
+
+  /** A brief uses the primary invitee's own appointments, including merged aliases. */
+  async previousAppointments(email: string, bookingId: string, through: string, limit: number) {
+    const addresses = JSON.stringify(await this.records.addresses(email));
+    const { results } = await this.db.prepare(`SELECT b.id,b.event_title AS title,o.start_at AS startAt,b.state,a.status AS attendance
+      FROM bookings b JOIN booking_occurrences o ON o.id=b.current_occurrence_id
+      LEFT JOIN booking_attendance a ON a.booking_id=b.id
+      WHERE b.invitee_email_folded IN(SELECT value FROM json_each(?)) AND b.id<>? AND o.end_at<=?
+      ORDER BY o.start_at DESC,b.id DESC LIMIT ?`).bind(addresses, bookingId, through, limit).all<PreviousAppointment>();
+    return results;
   }
 }

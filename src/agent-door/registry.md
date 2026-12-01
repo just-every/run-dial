@@ -52,6 +52,7 @@ Tools that prepare queued work, administer providers or require a native human a
 | `dial.calendar.disconnect` | `dial:write` | write | access, live, destructive | `CAL-001`, `CAL-006`, `AVAIL-004` |
 | `dial.bookings.list` | `dial:read` | read | sensitive | `BOOK-004`, `REPORT-002` |
 | `dial.bookings.read` | `dial:read` | read | sensitive | `BOOK-004`, `BOOK-010`, `BOOK-011`, `PAY-003` |
+| `dial.bookings.brief` | `dial:brief:read` | read | sensitive | `AGENT-008` |
 | `dial.bookings.approvals_list` | `dial:read` | read | sensitive | `BOOK-002`, `PAY-007` |
 | `dial.bookings.calendar_deletion_status` | `dial:read` | read | sensitive | `CAL-008`, `CAL-005`, `AGENT-004` |
 | `dial.requests.list` | `dial:read` | read | sensitive | `REQUEST-003` |

@@ -527,8 +527,8 @@ Done means implemented with a test exercising the clause through its public or o
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 70 | 6 | 0 | 76 |
-| Target and push further | 20 | 30 | 63 | 113 |
-| All | 90 | 36 | 63 | 189 |
+| Target and push further | 20 | 31 | 62 | 113 |
+| All | 90 | 37 | 62 | 189 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -704,7 +704,7 @@ Done means implemented with a test exercising the clause through its public or o
 | `AGENT-005` | Meeting happened check | push-further | missing |  | No agent evidence assembly, attendance proposals or host-confirmation flow ships; BOOK-011 supports manual attendance marks only. |
 | `AGENT-006` | No-show recovery | push-further | missing |  | No implementing code yet. |
 | `AGENT-007` | Meeting follow-through | push-further | missing |  | No implementing code yet. |
-| `AGENT-008` | Pre-meeting brief | push-further | missing |  | No implementing code yet. |
+| `AGENT-008` | Pre-meeting brief | push-further | partial | `src/core/features/bookings/pre-meeting-brief.ts`, `src/agent-door/booking-tools.ts`, `tests/agent-door/pre-meeting-brief-journey.mjs` | The booking record and agent tool cite permitted intake, missing answers and recent primary-invitee Dial appointments. A brief-only grant omits previous appointments. Follow-through, routing and CRM sources and approved requests for missing materials remain open. |
 | `AGENT-009` | Scheduling assistant in email threads | push-further | missing |  | No implementing code yet. |
 | `AGENT-010` | Flexible holds and availability tuning | push-further | missing |  | No implementing code yet. |
 | `AGENT-011` | Voice booking through a contracted provider | push-further | missing |  | No implementing code yet. |

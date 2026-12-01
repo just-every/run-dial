@@ -95,8 +95,13 @@ The following families remain undeclared (core subset, 2026-10-29):
   have not been declared or proven. No fake authority or receipt is substituted.
 
 OAuth, installation, import, avatar/file upload and other person-only operations
-are explicit clause-backed `notTools`. Target-only agent solvers and follow-up
-jobs from AGENT-002 onward are not claimed as existing native tools.
+are explicit clause-backed `notTools`.
+
+`dial.bookings.brief` returns permitted intake and missing answers with private
+operator-page citations. Grant `dial:brief:read` for intake, and include
+`dial:read` to include up to five past appointments booked by the same primary
+invitee or their merged aliases. Question privacy and missing answers use the
+current event configuration. The brief is read-only and uses Dial records.
 
 `tests/agent-door/native-owner.mjs` drives signed owner claim, rejects raw setup
 and replay, completes native session-bound OAuth, and creates native fixture

@@ -3,6 +3,7 @@ import test from 'node:test';
 import { contract } from './contract.mjs';
 import { documentationJourney } from './agent-door/core-journey.mjs';
 import { buildDocumentationWorker } from './agent-door/documentation-journey.mjs';
+import { preMeetingBriefJourney } from './agent-door/pre-meeting-brief-journey.mjs';
 import { mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { chromium } from '@playwright/test';
@@ -229,7 +230,15 @@ test('NOTIFY-005: the emitted Worker sends Managed sign-in mail, refuses redirec
 
 // Both emitted-Worker journeys own a build. Keep their registrations in this
 // file so Node runs them sequentially, including each journey's cleanup.
+let agentWorkerBuild;
+const buildAgentWorker = () => agentWorkerBuild ??= buildDocumentationWorker();
+
 contract('BASE-AGENT-013', 'production agent documentation matches the current MCP inventory without effects', async () => {
-  await buildDocumentationWorker();
+  await buildAgentWorker();
   await documentationJourney();
+});
+
+contract('AGENT-008', 'booking page and MCP briefs cite their sources and a narrow grant omits prior appointments', async () => {
+  await buildAgentWorker();
+  await preMeetingBriefJourney();
 });

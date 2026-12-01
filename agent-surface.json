@@ -628,6 +628,17 @@
       ]
     },
     {
+      "name": "dial.bookings.brief",
+      "scope": "dial:brief:read",
+      "readOnly": true,
+      "classes": [
+        "sensitive"
+      ],
+      "clauses": [
+        "AGENT-008"
+      ]
+    },
+    {
       "name": "dial.bookings.approvals_list",
       "scope": "dial:read",
       "readOnly": true,
@@ -1792,6 +1803,21 @@
     {
       "id": "bookings_read",
       "tool": "dial.bookings.read",
+      "args": {
+        "id": {
+          "$from": "bookings",
+          "pointer": "/bookings/0/id"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "bookings_brief",
+      "tool": "dial.bookings.brief",
       "args": {
         "id": {
           "$from": "bookings",
