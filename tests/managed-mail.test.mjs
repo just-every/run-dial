@@ -3,6 +3,7 @@ import test from 'node:test';
 import { contract } from './contract.mjs';
 import { documentationJourney } from './agent-door/core-journey.mjs';
 import { buildDocumentationWorker } from './agent-door/documentation-journey.mjs';
+import { existsSync } from 'node:fs';
 import { mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { chromium } from '@playwright/test';
@@ -243,7 +244,8 @@ test('NOTIFY-005: the emitted Worker sends Managed sign-in mail, refuses redirec
 // Both emitted-Worker journeys own a build. Keep their registrations in this
 // file so Node runs them sequentially, including each journey's cleanup.
 contract('BASE-AGENT-013', 'production agent documentation matches the current MCP inventory without effects', async t => {
-  if (browserSkip) return t.skip(browserSkip);
+  // The documentation journey also supports system Chromium.
+  if (browserSkip && !existsSync('/usr/bin/chromium')) return t.skip(browserSkip);
   await buildDocumentationWorker();
   await documentationJourney();
 });
