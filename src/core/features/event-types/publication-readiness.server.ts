@@ -11,7 +11,8 @@ export function publicationRequirements(eventType: EventTypeRecord, profile: Pro
     ...(offeredLocations(eventType).some(location => locationIssue(location)) ? ["private_location"] : []),
   ];
   if (!providers) return { ready: false, missing: [...missing, "transactional_mail", "destination_calendar", ...(offeredLocations(eventType).some(location => location.type === "google_meet") ? ["google_meet_capability"] : [])] };
-  const { calendar, mail } = providers;
+  const { mail } = providers;
+  const calendar = eventType.calendarFreeHostId ? { kind: "unavailable" as const, code: "not_connected" } : providers.calendar;
   if (calendar.kind !== "healthy" && calendar.code !== "not_connected") missing.push("destination_calendar");
   if (mail.kind !== "healthy") missing.push("transactional_mail");
   if (offeredLocations(eventType).some(location => location.type === "google_meet") && (calendar.kind !== "healthy" || !calendar.conferenceCapable)) missing.push("google_meet_capability");

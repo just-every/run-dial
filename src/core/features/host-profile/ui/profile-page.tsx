@@ -61,7 +61,7 @@ export function ProfilePage() {
 
   return (
     <form className="grid gap-7" onSubmit={save}>
-      <PageHeader title="Profile" description="This is the single host identity shown across your public scheduling pages." actions={<Button type="submit" disabled={!hydrated || saving}>{saving ? "Saving…" : "Save profile"}</Button>} />
+      <PageHeader title="Profile" description="Manage the primary host’s public profile. Additional calendar-free hosts are in Settings." actions={<Button type="submit" disabled={!hydrated || saving}>{saving ? "Saving…" : "Save profile"}</Button>} />
       {error ? <p role="alert" className="rounded-[14px] bg-danger-wash p-3 text-sm leading-6 text-danger">{error}</p> : null}
       {saved ? <p role="status" className={noticeClassName("success")}>Profile saved.</p> : null}
       <fieldset disabled={!hydrated || saving} className="grid gap-6 border-0 p-0 xl:grid-cols-[minmax(0,1fr)_22rem]">

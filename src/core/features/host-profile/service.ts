@@ -1,3 +1,4 @@
+import type { SchedulingHost } from "../../shared/scheduling-host";
 import type { HostProfileRepository, ProfileInput } from "./repository";
 
 export class HostProfileService {
@@ -5,6 +6,10 @@ export class HostProfileService {
 
   getProfile() {
     return this.repository.get();
+  }
+
+  getForHost(host: SchedulingHost) {
+    return this.repository.getForHost(host.calendarFreeHostId);
   }
 
   getPublicProfile(handle: string) {

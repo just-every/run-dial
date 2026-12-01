@@ -36,14 +36,14 @@ export const entitlementRoutes=new Hono<AppEnvironment>()
  .get('/api/public/book/:handle/:slug/products',validate('param',publicEvent),async c=>{
   const {handle,slug}=c.req.valid('param'),services=c.get('services');
   const profile=await services.hostProfile.getPublicProfile(handle);
-  const event=profile?await services.eventTypes.resolvePublishedEventForPublicRequest(slug):undefined;
+  const event=profile?await services.eventTypes.resolvePublishedEventForPublicRequest(slug, profile):undefined;
   if(!event||event.status!=='published')return apiError(c,404,'event_not_available','This event type is not available.');
   return c.json(await services.payments.entitlements.offered(event.id));
  })
  .post('/api/public/book/:handle/:slug/credit',validate('param',publicEvent),validate('json',z.object({email:z.string().trim().email().max(320),code:z.string().min(1).max(200).optional(),durationMinutes:z.number().int().min(5).max(480).optional()}).strict()),async c=>{
   const {handle,slug}=c.req.valid('param'),services=c.get('services'),input=c.req.valid('json');
   const profile=await services.hostProfile.getPublicProfile(handle);
-  const event=profile?await services.eventTypes.resolvePublishedEventForPublicRequest(slug):undefined;
+  const event=profile?await services.eventTypes.resolvePublishedEventForPublicRequest(slug, profile):undefined;
   if(!event||event.status!=='published')return apiError(c,404,'event_not_available','This event type is not available.');
   const quote=await services.payments.quote(event.id,input.durationMinutes??event.durationMinutes);
   const approval=await services.bookings.approvalSettings(event.id);
@@ -55,7 +55,7 @@ export const entitlementRoutes=new Hono<AppEnvironment>()
  .post('/api/public/book/:handle/:slug/products/:product/purchase',validate('param',publicProduct),validate('json',z.object({email:z.string().trim().email().max(320),idempotencyKey:z.string().uuid()}).strict()),async c=>{
   const {handle,slug,product}=c.req.valid('param'),services=c.get('services');
   const profile=await services.hostProfile.getPublicProfile(handle);
-  const event=profile?await services.eventTypes.resolvePublishedEventForPublicRequest(slug):undefined;
+  const event=profile?await services.eventTypes.resolvePublishedEventForPublicRequest(slug, profile):undefined;
   if(!event||event.status!=='published')return apiError(c,404,'event_not_available','This event type is not available.');
   const input=c.req.valid('json'),result=await services.payments.entitlements.purchase(event.id,product,input.email,input.idempotencyKey,`/book/${handle}/${slug}`);
   if(result.kind==='not_found')return apiError(c,404,'product_not_found','This appointment product is not available.');

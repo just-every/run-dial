@@ -28,16 +28,20 @@ export class HostSetupService {
 
   async read() {
     const [profile, events, reports, completedAt, moveInStarted] = await Promise.all([this.profiles.getProfile(), this.events.listEventTypes(), this.repository.reports(), this.completion(), this.repository.moveInStarted()]);
+    const hostIds = [...new Set(events.flatMap(event => event.calendarFreeHostId ? [event.calendarFreeHostId] : []))];
+    const profiles = new Map(await Promise.all(hostIds.map(async id => [id, await this.profiles.getForHost({ calendarFreeHostId: id })] as const)));
     const links = events.flatMap((event) => {
-      const url = eligibleBookingUrl(this.publicOrigin, profile, event);
+      const host = event.calendarFreeHostId ? profiles.get(event.calendarFreeHostId) : profile;
+      const url = eligibleBookingUrl(this.publicOrigin, host, event);
       return url ? [{ eventTypeId: event.id, title: event.title, url, requestOnly: Boolean(event.requestOnly), copiedAt: reports.find((report) => report.eventTypeId === event.id && report.canonicalUrl === url)?.acceptedAt ?? null }] : [];
     });
     return { completedAt, publicOrigin: this.publicOrigin, hostTimezone: profile?.timezone || null, profileReady: validHostProfile(profile), availabilityReady: events.some((event) => event.availability.length > 0), eventTypeId: events[0]?.id ?? null, links, moveInStarted };
   }
 
   async reportCopy(eventId: string, submittedUrl: string) {
-    const [profile, event] = await Promise.all([this.profiles.getProfile(), this.events.getEventType(eventId)]);
+    const event = await this.events.getEventType(eventId);
     if (!event) return { kind: "event_not_found" as const };
+    const profile = await this.profiles.getForHost(event);
     const url = eligibleBookingUrl(this.publicOrigin, profile, event);
     if (!url || !profile) return { kind: "link_not_eligible" as const };
     if (submittedUrl !== url) return { kind: "booking_link_changed" as const };

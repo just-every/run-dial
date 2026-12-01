@@ -14,6 +14,7 @@ import { EventActions, type EventReadiness } from "./event-actions";
 import { EventPageContext, type EventPaymentEditor } from "./event-page-context";
 import { hoursSummary } from "./hours-summary";
 import { eventDurationOptions } from "../../../shared/event-duration";
+import type { ProfileRecord } from "../../host-profile";
 import { publicLocations } from "../locations";
 
 type EventPageProps = { eventId: string; workspace?: "/app" | "/setup"; paymentEditor: EventPaymentEditor; children?: ReactNode };
@@ -38,7 +39,7 @@ function EventPageLoader({ eventId, workspace = "/app", paymentEditor, children 
 }
 function detailsOf(event: EventTypeRecord): EventDetailsInput {
   const details: Partial<EventTypeRecord> = { ...event };
-  for (const key of ["availability", "alternativeRequestsEnabled", "status", "id", "createdAt", "updatedAt", "requestOnly", "bookingPolicy"] as const) delete details[key];
+  for (const key of ["availability", "alternativeRequestsEnabled", "status", "id", "createdAt", "updatedAt", "requestOnly", "bookingPolicy", "calendarFreeHostId"] as const) delete details[key];
   return details as EventDetailsInput;
 }
 function EventPageForm({ initial, workspace, paymentEditor, children }: { initial: EventTypeRecord; workspace: "/app" | "/setup"; paymentEditor: EventPaymentEditor; children?: ReactNode }) {
@@ -51,8 +52,11 @@ function EventPageForm({ initial, workspace, paymentEditor, children }: { initia
   const readinessEpoch = useRef(0);
   const hoursReadEpoch = useRef(0);
   const shell = useRouteContext({ strict: false }).shell;
-  const hostName = shell?.profile?.name ?? "";
-  const hostTimezone = shell?.profile?.timezone ?? "UTC";
+  const initialHost = useWorkspaceRead<{ profile: ProfileRecord }>(`/api/app/event-types/${initial.id}/preview`)?.profile;
+  const [assignedHost, setAssignedHost] = useState(initialHost);
+  const host = initial.calendarFreeHostId ? assignedHost : shell?.profile;
+  const hostName = host?.name ?? "";
+  const hostTimezone = host?.timezone ?? "UTC";
   const checkReadiness = useCallback(async () => {
     const epoch = ++readinessEpoch.current;
     setChecking(true);
@@ -81,7 +85,15 @@ function EventPageForm({ initial, workspace, paymentEditor, children }: { initia
     const loadHours = async () => {
       const epoch = ++readEpoch;
       try {
-        const [hoursRead, fieldsRead] = await Promise.allSettled([api.api.app.hours.$get(), fetch(`/api/app/custom-fields/eventType/${initial.id}`)]);
+        const [hoursRead, fieldsRead, hostRead] = await Promise.allSettled([
+          api.api.app.hours.$get({ query: { eventId: initial.id } }),
+          fetch(`/api/app/custom-fields/eventType/${initial.id}`),
+          initial.calendarFreeHostId ? api.api.app["event-types"][":id"].preview.$get({ param: { id: initial.id } }) : undefined,
+        ]);
+        if (hostRead.status === "fulfilled" && hostRead.value?.ok) {
+          const current = await hostRead.value.json();
+          if (active && epoch === readEpoch) setAssignedHost(current.profile);
+        }
         if (hoursRead.status === "fulfilled" && hoursRead.value.ok) { const current = await hoursRead.value.json(); if (active && epoch === readEpoch) setHours(current); }
         else if (active && epoch === readEpoch) setHours(current => current ?? null);
         if (fieldsRead.status === "fulfilled" && fieldsRead.value.ok) { const fields = await fieldsRead.value.json() as { id: string }[]; if (active && epoch === readEpoch) setHasPrivateFields(fields.length > 0); }
@@ -90,7 +102,7 @@ function EventPageForm({ initial, workspace, paymentEditor, children }: { initia
     void loadHours();
     window.addEventListener("dial-host-setup-changed", loadHours);
     return () => { active = false; window.removeEventListener("dial-host-setup-changed", loadHours); };
-  }, [initial.id]);
+  }, [initial.id, initial.calendarFreeHostId]);
   // Lifecycle actions flush details first; a changed lifecycle then gets the right address-confirm policy.
   return <EventDetailsScope key={`${initial.id}:${record.status}`} initial={record} workspace={workspace} paymentEditor={paymentEditor} hostName={hostName} hostTimezone={hostTimezone} onSaved={onSaved} onHoursClosed={onHoursClosed} readiness={readiness} checking={checking} setRecord={setRecord} hours={hours} hasPrivateFields={hasPrivateFields}>{children}</EventDetailsScope>;
 }
@@ -108,7 +120,7 @@ function EventDetailsScope({ initial, workspace, paymentEditor, hostName, hostTi
       <EventActions event={event} workspace={workspace} readiness={readiness} checking={checking} onChange={setRecord} onSaved={onSaved} />
       <div className="grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(280px,350px)]">
         <Card className="min-w-0 p-5 sm:p-6"><EventFields mode="essentials" event={event} update={details.type} choose={details.choose} state={details.state} validation={details.validation} onLeave={details.leave} onFlush={details.leave} onRetry={details.retry} /></Card>
-        <Card className="min-w-0 p-5 sm:p-6"><h2 className="text-[13px] font-bold uppercase tracking-[.1em] text-muted">As invitees see it</h2><div className="my-4 grid gap-3 rounded-2xl bg-gold-wash p-4"><h3 className="break-words text-[22px] font-bold leading-tight">{event.title}</h3><p className="whitespace-pre-wrap break-words text-sm leading-6 text-soft">{event.description}</p><div className="flex flex-wrap gap-2 text-[13px] font-semibold"><span className="rounded-full bg-card px-3 py-1.5">{eventDurationOptions(event).map(minutes => `${minutes} min`).join(" / ")}</span><span className="rounded-full bg-card px-3 py-1.5">{publicLocations(event).map(location => location.label).join(" / ")}</span></div></div><EventSharing eventId={event.id} workspace={workspace} /></Card>
+        <Card className="min-w-0 p-5 sm:p-6"><h2 className="text-[13px] font-bold uppercase tracking-[.1em] text-muted">As invitees see it</h2><div className="my-4 grid gap-3 rounded-2xl bg-gold-wash p-4">{event.calendarFreeHostId && hostName ? <p className="text-sm text-soft">{hostName}</p> : null}<h3 className="break-words text-[22px] font-bold leading-tight">{event.title}</h3><p className="whitespace-pre-wrap break-words text-sm leading-6 text-soft">{event.description}</p><div className="flex flex-wrap gap-2 text-[13px] font-semibold"><span className="rounded-full bg-card px-3 py-1.5">{eventDurationOptions(event).map(minutes => `${minutes} min`).join(" / ")}</span><span className="rounded-full bg-card px-3 py-1.5">{publicLocations(event).map(location => location.label).join(" / ")}</span></div></div><EventSharing eventId={event.id} workspace={workspace} /></Card>
         <Card className="min-w-0 p-2 xl:col-start-1"><SettingsRow id="event-hours-row" to={`${workspace}/event-types/${event.id}/hours`} icon="clock" title="Hours" summary={hoursSummary(event, hours)} /><SettingsRow id="event-advanced-row" to={`${workspace}/event-types/${event.id}/advanced`} icon="gear" title="Advanced settings" summary={`Price, questions, guests, emails and ${hasPrivateFields ? 5 : 4} more`} /></Card>
       </div>
     </div>

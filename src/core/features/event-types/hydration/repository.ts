@@ -50,6 +50,7 @@ function eventRecord(record: typeof eventTypes.$inferSelect, questions: (typeof 
   return {
     ...(policy ? { bookingPolicy: { lockedTimezone: policy.lockedTimezone, rescheduleCutoffMinutes: policy.rescheduleCutoffMinutes, cancellationCutoffMinutes: policy.cancellationCutoffMinutes, maxInviteeReschedules: policy.maxInviteeReschedules } } : {}),
     id: record.id,
+    ...(record.calendarFreeHostId ? { calendarFreeHostId: record.calendarFreeHostId } : {}),
     status: record.status,
     requestOnly: record.requestOnly,
     slug: record.slug,

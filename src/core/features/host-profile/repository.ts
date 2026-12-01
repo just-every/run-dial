@@ -1,4 +1,5 @@
 import { ulid } from "ulid";
+import type { SchedulingHost } from "../../shared/scheduling-host";
 import { upsertProfile } from "./profile-writes";
 
 export type FocusAreaInput = { label: string };
@@ -13,7 +14,7 @@ export type ProfileInput = {
   socialProof: SocialProofInput[];
 };
 
-export type ProfileRecord = ProfileInput & { id: string; createdAt: string; updatedAt: string; avatarKey?: string | null; avatarContentType?: string | null };
+export type ProfileRecord = ProfileInput & SchedulingHost & { id: string; createdAt: string; updatedAt: string; avatarKey?: string | null; avatarContentType?: string | null };
 
 export class HostProfileRepository {
   private readonly binding: D1Database;
@@ -22,16 +23,25 @@ export class HostProfileRepository {
     this.binding = binding;
   }
 
-  async get(): Promise<ProfileRecord | undefined> {
+  get(): Promise<ProfileRecord | undefined> { return this.read("calendar_free_host_id IS ?", null); }
+
+  getForHost(id?: string | null) { return this.read("calendar_free_host_id IS ?", id ?? null); }
+
+  getByHandle(handle: string) { return this.read("handle = ?", handle); }
+
+  private async read(filter: string, value: string | null): Promise<ProfileRecord | undefined> {
+    const parentId = `SELECT id FROM scheduling_host_profiles WHERE ${filter}`;
     const [parent, areas, proof] = await this.binding.batch([
-      this.binding.prepare("SELECT id, handle, name, title, biography, timezone, created_at AS createdAt, updated_at AS updatedAt, avatar_key AS avatarKey, avatar_content_type AS avatarContentType FROM host_profiles WHERE singleton_key = 'default'"),
-      this.binding.prepare("SELECT label FROM profile_focus_areas WHERE profile_id = (SELECT id FROM host_profiles WHERE singleton_key = 'default') ORDER BY position"),
-      this.binding.prepare("SELECT quote, attribution FROM social_proof_entries WHERE profile_id = (SELECT id FROM host_profiles WHERE singleton_key = 'default') ORDER BY position"),
+      this.binding.prepare(`SELECT id, handle, name, title, biography, timezone, created_at AS createdAt, updated_at AS updatedAt, avatar_key AS avatarKey, avatar_content_type AS avatarContentType, calendar_free_host_id AS calendarFreeHostId FROM scheduling_host_profiles WHERE ${filter}`).bind(value),
+      this.binding.prepare(`SELECT label FROM profile_focus_areas WHERE profile_id = (${parentId}) ORDER BY position`).bind(value),
+      this.binding.prepare(`SELECT quote, attribution FROM social_proof_entries WHERE profile_id = (${parentId}) ORDER BY position`).bind(value),
     ]);
     const profile = parent.results[0] as Omit<ProfileRecord, "focusAreas" | "socialProof"> | undefined;
     if (!profile) return undefined;
+    const { calendarFreeHostId, ...details } = profile;
     return {
-      ...profile,
+      ...details,
+      ...(calendarFreeHostId ? { calendarFreeHostId } : {}),
       focusAreas: areas.results as FocusAreaInput[],
       socialProof: proof.results as SocialProofInput[],
     };
@@ -69,11 +79,6 @@ export class HostProfileRepository {
 
   async finishAvatarDeletion(key: string, id: string) {
     await this.binding.prepare("DELETE FROM avatar_object_deletions WHERE object_key = ? AND id = ?").bind(key, id).run();
-  }
-
-  async getByHandle(handle: string) {
-    const profile = await this.get();
-    return profile?.handle === handle ? profile : undefined;
   }
 
   async upsert(input: ProfileInput): Promise<ProfileRecord> {

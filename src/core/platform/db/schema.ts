@@ -51,6 +51,7 @@ export const socialProofEntries = sqliteTable("social_proof_entries", {
 });
 
 export const eventTypes = sqliteTable("event_types", {
+  calendarFreeHostId: text("calendar_free_host_id"),
   id: text("id").primaryKey(),
   status: text("status", { enum: ["draft", "published", "disabled"] }).notNull(),
   slug: text("slug").notNull().unique(),
@@ -95,6 +96,7 @@ export const eventQuestions = sqliteTable("event_questions", {
 });
 
 export const bookings = sqliteTable("bookings", {
+  calendarFreeHostId: text("calendar_free_host_id"),
   id: text("id").primaryKey(),
   eventTypeId: text("event_type_id"),
   eventSlug: text("event_slug").notNull(),

@@ -1,3 +1,4 @@
+import type { SchedulingHost } from "../../shared/scheduling-host";
 import { operatorTimeRange } from "../../shared/operator-format";
 import { wallClockInstants } from "../availability";
 import { hashToken, createOpaqueToken } from "../../platform/auth/tokens";
@@ -17,10 +18,10 @@ import {
 const reviewNonceLifetimeMs = 30 * 60 * 1000;
 
 export type PublicRequestEventResolver = {
-  resolvePublishedEventForPublicRequest(slug: string): Promise<EventTypeRecord | undefined>;
+  resolvePublishedEventForPublicRequest(slug: string, host?: SchedulingHost): Promise<EventTypeRecord | undefined>;
 };
 export type RequestProfileReader = {
-  getPublicProfile(handle: string): Promise<PublicProfileRecord | undefined>;
+  getPublicProfile(handle: string): Promise<(PublicProfileRecord & SchedulingHost) | undefined>;
   getProfile(): Promise<PublicProfileRecord | undefined>;
 };
 export type PublicRequestReview = {
@@ -150,10 +151,8 @@ export class AvailabilityRequestsService {
   }
 
   private async resolvePublicEvent(handle: string, slug: string) {
-    const [profile, event] = await Promise.all([
-      this.hostProfiles.getPublicProfile(handle),
-      this.eventTypes.resolvePublishedEventForPublicRequest(slug),
-    ]);
+    const profile = await this.hostProfiles.getPublicProfile(handle);
+    const event = profile && await this.eventTypes.resolvePublishedEventForPublicRequest(slug, profile);
     return profile && event?.alternativeRequestsEnabled ? { profile, event } : undefined;
   }
 

@@ -4,6 +4,8 @@ import type { AppEnvironment } from "../../app/context";
 import { apiError } from "../../shared/http";
 import { ianaTimeZoneSchema } from "../../shared/scheduling";
 import { validate } from "../../shared/validation";
+import { CalendarFreeHosts } from "./calendar-free-hosts";
+import { recurringAvailabilitySchema } from "../event-types/event-input";
 import { toPublicProfile } from "./public";
 
 const handleSchema = z.object({ handle: z.string().regex(/^[a-z0-9-]+$/).max(80) });
@@ -17,11 +19,14 @@ const profileSchema = z.object({
   socialProof: z.array(z.object({ quote: z.string().min(1).max(280), attribution: z.string().min(1).max(120) })).max(3),
 });
 
+const calendarFreeHostSchema = profileSchema.omit({ focusAreas: true, socialProof: true }).extend({ windows: recurringAvailabilitySchema }).strict();
+const hostIdSchema = z.object({ id: z.string().length(26) });
+
 export const hostProfileRoutes = new Hono<AppEnvironment>()
     .get("/api/public/profiles/:handle", validate("param", handleSchema), async (context) => {
       const profile = await context.get("services").hostProfile.getPublicProfile(context.req.valid("param").handle);
       if (!profile) return apiError(context, 404, "profile_not_found", "The requested public profile does not exist.");
-      return context.json({ profile: toPublicProfile(profile), eventTypes: await context.get("services").eventTypes.listPublicListedEventTypes() });
+      return context.json({ profile: toPublicProfile(profile), eventTypes: await context.get("services").eventTypes.listPublicListedEventTypes(profile) });
     })
     .get("/api/public/home/profile", async (context) => {
       const profile = await context.get("services").hostProfile.getProfile();
@@ -33,4 +38,21 @@ export const hostProfileRoutes = new Hono<AppEnvironment>()
       const profile = await context.get("services").hostProfile.getProfile();
       return context.json(profile ?? null);
     })
-    .patch("/api/app/profile", validate("json", profileSchema), async (context) => context.json(await context.get("services").hostProfile.saveProfile(context.req.valid("json"))));
+    .patch("/api/app/profile", validate("json", profileSchema), async (context) => {
+      try {
+        return context.json(await context.get("services").hostProfile.saveProfile(context.req.valid("json")));
+      } catch (error) {
+        if (error instanceof Error && error.message.includes("host_handle_taken")) return apiError(context, 409, "host_handle_taken", "This booking handle is already in use.");
+        throw error;
+      }
+    })
+    .get("/api/app/calendar-free-hosts", async context => context.json(await new CalendarFreeHosts(context.env.DB).list()))
+    .post("/api/app/calendar-free-hosts", validate("json", calendarFreeHostSchema), async context => {
+      const result = await new CalendarFreeHosts(context.env.DB).save(context.req.valid("json"));
+      return result.kind === "saved" ? context.json(result.host, 201) : apiError(context, 409, "host_handle_taken", "This booking handle is already in use.");
+    })
+    .put("/api/app/calendar-free-hosts/:id", validate("param", hostIdSchema), validate("json", calendarFreeHostSchema), async context => {
+      const result = await new CalendarFreeHosts(context.env.DB).save(context.req.valid("json"), context.req.valid("param").id);
+      if (result.kind === "saved") return context.json(result.host);
+      return result.kind === "not_found" ? apiError(context, 404, "host_not_found", "This host does not exist.") : apiError(context, 409, "host_handle_taken", "This booking handle is already in use.");
+    });
