@@ -20,7 +20,7 @@ export type CalendarBusyReader = {
 };
 
 export type AvailabilityResult =
-  | { state: "available"; calendarRequired: boolean; week: string; slots: AvailableSlot[]; recommendations: Array<AvailableSlot & { reason: string }>; rankedSlots: Array<AvailableSlot & { reason: string }> }
+  | { state: "available"; calendarRequired: boolean; week: string; slots: AvailableSlot[]; waitlistSlots?: AvailableSlot[]; recommendations: Array<AvailableSlot & { reason: string }>; rankedSlots: Array<AvailableSlot & { reason: string }> }
   | { state: "temporarily_unavailable"; provider: "calendar_provider_unavailable"; slots: [] };
 
 export class AvailabilityService {
@@ -43,17 +43,17 @@ export class AvailabilityService {
     if (selectedDuration === undefined) return { kind: "invalid_duration" };
     const today = hostDateAt(now, profile.timezone);
     const firstDate = week ?? event.bookingLink?.offeredStarts?.map(start=>hostDateForInstant(start,profile.timezone)).sort().find(date=>date>=today) ?? event.bookingLink?.dates?.map(date=>date.hostDate).sort().find(date=>date>=today) ?? today;
-    return this.listEventWeek({ ...event, durationMinutes: selectedDuration }, profile.timezone, firstDate, inviteeTimeZone, now);
+    return this.listEventWeek({ ...event, durationMinutes: selectedDuration }, profile.timezone, firstDate, inviteeTimeZone, now, "cached", undefined, { overrideNoticeAndHorizon: false, includeWaitlist: !link });
   }
 
-  async verifyPublicSelection(handle: string, slug: string, startAt: string, now = new Date(), excludedBookingId?: string, durationMinutes?: number, retainedDurationMinutes?: number, link?: string) {
+  async verifyPublicSelection(handle: string, slug: string, startAt: string, now = new Date(), excludedBookingId?: string, durationMinutes?: number, retainedDurationMinutes?: number, link?: string, waitlistStart?: string) {
     const [profile, event] = await Promise.all([
       this.profiles.getPublicProfile(handle),
       this.resolvePublicEvent(slug, link),
     ]);
     if (!profile || !event) return { kind: "not_found" as const };
     if ("kind" in event) return { kind: "not_found" as const };
-    return this.verifyResolvedPublicSelection(profile, event, startAt, now, excludedBookingId, durationMinutes, retainedDurationMinutes);
+    return this.verifyResolvedPublicSelection(profile, event, startAt, now, excludedBookingId, durationMinutes, retainedDurationMinutes, waitlistStart);
   }
 
   private async resolvePublicEvent(slug: string, token?: string): Promise<LinkEvent | { kind: "link_used" | "link_expired" } | undefined> {
@@ -62,12 +62,12 @@ export class AvailabilityService {
     return !result || result.kind === "expired" && result.event.bookingLink?.kind === "one_off" ? undefined : result.kind === "active" ? result.event : { kind: result.kind === "used" ? "link_used" : "link_expired" };
   }
 
-  async verifyResolvedPublicSelection(profile: NonNullable<Awaited<ReturnType<HostProfileService["getPublicProfile"]>>>, event: LinkEvent, startAt: string, now = new Date(), excludedBookingId?: string, durationMinutes?: number, retainedDurationMinutes?: number) {
+  async verifyResolvedPublicSelection(profile: NonNullable<Awaited<ReturnType<HostProfileService["getPublicProfile"]>>>, event: LinkEvent, startAt: string, now = new Date(), excludedBookingId?: string, durationMinutes?: number, retainedDurationMinutes?: number, waitlistStart?: string) {
     const selectedDuration = resolveEventDuration(event, durationMinutes ?? retainedDurationMinutes, retainedDurationMinutes);
     if (selectedDuration === undefined) return { kind: "invalid_duration" as const };
     const effectiveEvent = { ...event, durationMinutes: selectedDuration };
     const hostDate = hostDateForInstant(startAt, profile.timezone);
-    const selected = await this.listEventWeek(effectiveEvent, profile.timezone, hostDate, undefined, now, "fresh", excludedBookingId, { overrideNoticeAndHorizon: false, includeRecommendations: false }, 1);
+    const selected = await this.listEventWeek(effectiveEvent, profile.timezone, hostDate, undefined, now, "fresh", excludedBookingId, { overrideNoticeAndHorizon: false, includeRecommendations: false, waitlistStart }, 1);
     if (selected.state === "temporarily_unavailable") return { kind: "calendar_unavailable" as const };
     const slot = selected.slots.find((candidate) => candidate.startAt === startAt);
     return slot ? { kind: "valid" as const, profile, event: effectiveEvent, slot, calendarRequired: selected.calendarRequired } : { kind: "slot_invalid" as const };
@@ -139,10 +139,11 @@ export class AvailabilityService {
     const loaded = await this.loadInput(event, hostTimeZone, firstDate, days, now, freshness, operatorOverride, excludedBookingId);
     if (!loaded) return { state: "temporarily_unavailable", provider: "calendar_provider_unavailable", slots: [] };
     const { input, range } = loaded;
-    const slots = listAvailableSlots(input).filter(slot=>!event.bookingLink?.offeredStarts || event.bookingLink.offeredStarts.includes(slot.startAt));
+    const waitlistSlots = operatorOverride.includeWaitlist && event.groupWaitlistEnabled ? [] as AvailableSlot[] : undefined;
+    const slots = listAvailableSlots(input, waitlistSlots).filter(slot=>!event.bookingLink?.offeredStarts || event.bookingLink.offeredStarts.includes(slot.startAt));
     const rankedSlots = slots.length && operatorOverride.includeRecommendations !== false
       ? rankSlots(slots, buildRecommendationContext(input, range, inviteeTimeZone), slots.length) : [];
-    return { state: "available", calendarRequired: loaded.calendarRequired, week: firstDate, slots, recommendations: rankedSlots.slice(0, 5), rankedSlots };
+    return { state: "available", calendarRequired: loaded.calendarRequired, week: firstDate, slots, ...(waitlistSlots ? { waitlistSlots: [...new Map(waitlistSlots.map(slot => [slot.startAt, slot])).values()].sort((a, b) => a.startAt.localeCompare(b.startAt)) } : {}), recommendations: rankedSlots.slice(0, 5), rankedSlots };
   }
   private loadInput(event: LinkEvent, zone: string, date: string, days: number, now: Date, freshness: "cached" | "fresh", options: OperatorAvailabilityOptions, excludedBookingId?: string) {
     return loadAvailabilityInput({ repository: this.repository, calendar: this.calendar, eventTypes: this.eventTypes }, event, zone, date, days, now, freshness, options, excludedBookingId);

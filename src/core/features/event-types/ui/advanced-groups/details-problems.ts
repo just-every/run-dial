@@ -11,6 +11,7 @@ const names: Partial<Record<Field, { noun: string; unit?: string }>> = {
   color: { noun: "the colour" },
   durationMinutes: { noun: "the length", unit: "minutes" },
   durationOptionsMinutes: { noun: "the lengths" },
+  groupCapacity: { noun: "the seat capacity", unit: "seats" },
   slotIncrementMinutes: { noun: "the start increment" },
   minimumNoticeMinutes: { noun: "the minimum notice", unit: "minutes" },
   bookingHorizonDays: { noun: "the booking horizon", unit: "days" },

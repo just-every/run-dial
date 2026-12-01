@@ -1,3 +1,4 @@
+import { waitlistMail } from "../group-events";
 import type { ManagedCalendarCommandAdmission, ManagedCalendarRecoveryPair } from "../../platform/calendar/types";
 import { duePollReminderIds, pollReminderAuthorized } from "./poll-reminders";
 import { ConfirmationDeliveryRepository } from "./confirmation-repository";
@@ -35,6 +36,10 @@ export class DeliveryRepository {
   constructor(private readonly binding: D1Database, readonly mailProvider: "resend" | "sendgrid" | "rer" | "development" | "none" = "resend", private readonly webhookConfigured = false) {
     this.db = createDatabase(binding);
     this.confirmations = new ConfirmationDeliveryRepository(binding);
+  }
+
+  waitlistMail(record: DeliveryOutboxRecord, entryId: string, now: string, secret: string, appUrl: string) {
+    return waitlistMail(this.binding, entryId, now, secret, appUrl, record.idempotencyKey);
   }
 
   pollReminderAuthorized(record: DeliveryOutboxRecord, now: string, secret: string) { return pollReminderAuthorized(this.binding,record,now,secret); }

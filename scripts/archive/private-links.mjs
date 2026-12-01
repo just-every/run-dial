@@ -18,14 +18,15 @@ export function privateLinks(text, { known = [], hashes = new Set(), trusted = f
       const bookingLink = /^\/(?:book\/|api\/public\/(?:book|events)\/)/.test(url.pathname) && url.searchParams.has('link');
       const poll = /^\/(?:api\/public\/)?polls?\//.test(url.pathname);
       const remembered = /^\/(?:embed\/)?book\//.test(url.pathname) && url.searchParams.has('remember');
-      const raw = manage?.[1] ?? (bookingLink ? url.searchParams.get('link') : remembered ? url.searchParams.get('remember') : url.searchParams.get('token'));
+      const groupOffer = /^\/book\//.test(url.pathname) ? new URLSearchParams(url.hash.slice(1)).get('offer') : null;
+      const raw = manage?.[1] ?? groupOffer ?? (bookingLink ? url.searchParams.get('link') : remembered ? url.searchParams.get('remember') : url.searchParams.get('token'));
       if (!raw) continue;
       const token = manage ? decodeURIComponent(raw) : raw;
-      if (!manage && !bookingLink && !remembered && !poll && !authentication && !url.pathname.endsWith('/confirmed')) continue;
+      if (!manage && !bookingLink && !remembered && !groupOffer && !poll && !authentication && !url.pathname.endsWith('/confirmed')) continue;
       // A supplied token parameter on an authentication route is explicit
       // credential material. Known/persisted manage tokens have no size cutoff.
       const persisted = manage && known.some(salt => hashes.has(tokenHash(`${salt}:${token}`)));
-      if (!trusted && !authentication && !opaque.test(token) && !known.includes(token) && !persisted) continue;
+      if (!trusted && !authentication && !opaque.test(token) && !/^[0-9A-Z]{26}\.[A-Za-z0-9_-]{43}$/.test(groupOffer ?? '') && !known.includes(token) && !persisted) continue;
       links.push({ link, token, index: match.index });
     } catch { /* malformed URLs carry no parsed capability; known bytes still scan */ }
   }

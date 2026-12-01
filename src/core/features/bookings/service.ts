@@ -1,3 +1,4 @@
+import { GroupWaitlists } from "../group-events";
 import { spanishConfirmation, type EventConfirmationLanguages } from "../locales";
 import { clickIdsSchema, type ClickIds } from "../analytics";
 import { ApprovalService } from "./approval-service";
@@ -42,7 +43,7 @@ const cancelledAt = (bookingId: string, now: string) => ({ sql: "EXISTS (SELECT 
 
 export type BookingSelectionResult =
   | { kind: "issued"; nonce: BookingNonce }
-  | { kind: "not_found" | "slot_invalid" | "calendar_unavailable" | "invalid_timezone" | "invalid_duration" }
+  | { kind: "not_found" | "slot_invalid" | "calendar_unavailable" | "invalid_timezone" | "invalid_duration" | "waitlist_expired" }
   | { kind: "policy_blocked"; reason?: string }
   | { kind: "payments_unavailable"; reason: string };
 export type BookingConfirmationResult =
@@ -72,6 +73,7 @@ export type PublicSelectionLookupResult =
 
 export class BookingsService {
   private readonly approvals:ApprovalService;
+  readonly waitlists: GroupWaitlists;
   constructor(
     private readonly repository: BookingsRepository,
     private readonly availability: AvailabilityService,
@@ -82,7 +84,9 @@ export class BookingsService {
     private readonly confirmationLanguages: EventConfirmationLanguages,
     private readonly bookingLinks?: BookingLinksService,
     private readonly payments?: PaymentsService,
-  ) { this.approvals=new ApprovalService({repository,availability,profiles,eventTypes,runtime,payments,confirmationEmails:input=>this.confirmationEmails(input),toConfirmation:(booking,profile,token)=>this.toConfirmation(booking,profile,token)}); }
+  ) {
+    this.waitlists = new GroupWaitlists(repository.waitlists, availability, profiles, eventTypes, runtime.SESSION_SECRET);
+    this.approvals=new ApprovalService({repository,availability,profiles,eventTypes,runtime,payments,confirmationEmails:input=>this.confirmationEmails(input),toConfirmation:(booking,profile,token)=>this.toConfirmation(booking,profile,token)}); }
 
   async approvalSettings(eventId:string){return this.approvals.settings(eventId);}
   async saveApprovalSettings(eventId:string,input:ApprovalSettings){return this.approvals.saveSettings(eventId,input);}
@@ -105,19 +109,25 @@ export class BookingsService {
     return this.getManageBooking(token);
   }
 
-  async issuePublicSelection(handle: string, slug: string, startAt: string, inviteeTimezone: string, durationMinutes?: number, link?: string): Promise<BookingSelectionResult> {
+  async issuePublicSelection(handle: string, slug: string, startAt: string, inviteeTimezone: string, durationMinutes?: number, link?: string, waitlistOffer?: string): Promise<BookingSelectionResult> {
     if (!isCanonicalIanaTimeZone(inviteeTimezone) || !isIsoInstant(startAt)) return { kind: "invalid_timezone" };
-    const verified = await this.availability.verifyPublicSelection(handle, slug, startAt, new Date(), undefined, durationMinutes, undefined, link);
+    if (waitlistOffer && link) return { kind: "not_found" };
+    const waitlist = waitlistOffer ? await this.waitlists.resolve(handle, slug, waitlistOffer) : undefined;
+    if (waitlist?.kind === "expired") return { kind: "waitlist_expired" };
+    if (waitlist?.kind === "not_found" || waitlist?.entry && waitlist.entry.startAt !== startAt) return { kind: "not_found" };
+    const verified = await this.availability.verifyPublicSelection(handle, slug, startAt, new Date(), undefined, durationMinutes, undefined, link, waitlist?.entry?.startAt);
+    if (waitlist?.entry && verified.kind === "valid" && (verified.event.id !== waitlist.entry.eventId || verified.slot.endAt !== waitlist.entry.endAt)) return { kind: "not_found" };
     if (verified.kind !== "valid") return verified;
     const quote = await this.payments?.quote(verified.event.id, intervalDuration(verified.slot.startAt, verified.slot.endAt) ?? 0);
     if (quote?.kind === "unavailable") return { kind: "payments_unavailable", reason: quote.reason };
     const rawNonce = createOpaqueToken();
     const now = nowIso();
-    const expiresAt = new Date(Date.now() + nonceLifetimeMs).toISOString();
+    const expiresAt = new Date(Math.min(Date.now() + nonceLifetimeMs, waitlist?.entry ? Date.parse(waitlist.entry.expiresAt) : Infinity)).toISOString();
     await this.repository.createNonce({
       nonceHash: await hashToken(rawNonce, this.runtime.SESSION_SECRET),
       purpose: "confirm",
       linkId: verified.event.bookingLink?.id,
+      waitlistEntryId: waitlist?.entry?.id,
       eventTypeId: verified.event.id,
       selection: { startAt: verified.slot.startAt, endAt: verified.slot.endAt, inviteeTimezone },
       expiresAt,
@@ -130,7 +140,7 @@ export class BookingsService {
     if (!isIsoInstant(input.startAt) || !isCanonicalIanaTimeZone(input.inviteeTimezone)) return { kind: "not_found" };
     const nonce = await this.repository.getNonce(await hashToken(input.nonce, this.runtime.SESSION_SECRET));
     if (!nonce || nonce.purpose !== "confirm") return { kind: "not_found" };
-    if (nonce.consumedAt || nonce.expiresAt <= nowIso()) return { kind: "expired" };
+    if (nonce.consumedAt || nonce.expiresAt <= nowIso() || nonce.waitlistEntryId && !await this.repository.waitlists.activeOffer(nonce.waitlistEntryId)) return { kind: "expired" };
     if (nonce.selectionStartAt !== input.startAt || nonce.inviteeTimezone !== input.inviteeTimezone) return { kind: "not_found" };
     const [profile, event] = await Promise.all([
       this.profiles.getPublicProfile(input.handle),
@@ -192,11 +202,14 @@ export class BookingsService {
     if (requestedDuration !== selectedDuration) return { kind: "invalid_nonce" };
     const invitee = validateInvitee(event, { name: input.name, email: input.email, answers: input.answers });
     if (!invitee) return { kind: "invalid_answers" };
+    const waitlist = nonce.waitlistEntryId ? await this.repository.waitlists.activeOffer(nonce.waitlistEntryId) : undefined;
+    if (nonce.waitlistEntryId && !waitlist) return await this.confirmationReplay(nonceHash, payloadHash, profile, input.nonce) ?? { kind: "expired_nonce" };
+    if (waitlist && waitlist.email !== invitee.email) return { kind: "invalid_answers" };
     const guests = normalizedGuests(input.guests, invitee.email, await this.repository.guests.limit(event.id));
     if (!guests || (event.groupCapacity != null && guests.length > 0)) return { kind: "invalid_answers" };
     invitee.guests = guests;
     if (await this.repository.isBlocked(invitee.email)) return await this.confirmationReplay(nonceHash, payloadHash, profile, input.nonce) ?? { kind: "blocked" };
-    const selection = await this.availability.verifyResolvedPublicSelection(profile, { ...event, ...(offer?.event.bookingLink ? {bookingLink:offer.event.bookingLink} : {}) }, input.startAt, new Date(), undefined, selectedDuration);
+    const selection = await this.availability.verifyResolvedPublicSelection(profile, { ...event, ...(offer?.event.bookingLink ? {bookingLink:offer.event.bookingLink} : {}) }, input.startAt, new Date(), undefined, selectedDuration, undefined, waitlist?.startAt);
     if (selection.kind !== "valid") {
       const replay = await this.confirmationReplay(nonceHash, payloadHash, profile, input.nonce);
       if (replay) return replay;
@@ -430,7 +443,10 @@ export class BookingsService {
     if (plan && "kind" in plan) return plan;
     const emails = await this.changeEmails(profile, booking, "booking_cancelled", input.reason, { actor: input.mailActor, money: await this.cancellationMoney(booking, plan) });
     const cancelled = await this.repository.cancel(booking, input.actor, input.reason, input.now, input.inviteeMailOnly ? emails.filter(email => email.recipientRole === "invitee") : emails, plan?.statements);
-    if (cancelled?.state === "cancelled") await this.payments?.money.afterCancellation(booking.id);
+    if (cancelled?.state === "cancelled") {
+      if (cancelled.eventTypeId) await this.waitlists.advance({ eventId: cancelled.eventTypeId, startAt: cancelled.occurrence.startAt });
+      await this.payments?.money.afterCancellation(booking.id);
+    }
     return cancelled ? { kind: "cancelled" as const, booking: cancelled } : { kind: "not_found" as const };
   }
 
@@ -588,6 +604,7 @@ export class BookingsService {
     const emails = await this.changeEmails(profile, result.booking, "booking_cancelled", reason, { actor: "the invitee", money: await this.cancellationMoney(result.booking, plan) });
     const booking = await this.repository.cancel(result.booking, { type: "invitee" }, reason?.trim() || undefined, now, emails, plan?.statements);
     if (booking && booking.state !== "cancelled") return { kind: "policy_blocked" as const, reason: booking.changePolicy?.cancellationReason ?? "cancellation_cutoff" };
+    if (booking?.eventTypeId) await this.waitlists.advance({ eventId: booking.eventTypeId, startAt: booking.occurrence.startAt });
     if (booking && plan?.statements.length) await this.payments?.money.afterCancellation(booking.id);
     return booking ? { kind: "cancelled" as const, booking: await this.toConfirmation(booking, profile, token) } : { kind: "not_found" as const };
   }

@@ -171,6 +171,13 @@ export class ProviderDeliveryService {
 
   private async execute(record: DeliveryOutboxRecord, now: Date) {
     let payload = parsePayload(record.payloadJson);
+    if (record.kind === "mail_send" && typeof payload.groupWaitlistEntryId === "string") {
+      const offer = await this.repository.waitlistMail(record, payload.groupWaitlistEntryId, now.toISOString(), this.sessionSecret, this.runtime.APP_URL);
+      if (!offer) throw new ProviderFailure("group_waitlist_offer_inactive", false);
+      const frozen = isRecord(payload.wireMail) ? toMailMessage(payload.wireMail, record.idempotencyKey) : undefined;
+      if (!frozen) await this.repository.freezeMail(record, offer);
+      return (await this.mail.send(frozen ?? offer)).providerMessageId;
+    }
     if (record.kind === "calendar_upsert") {
       if (await this.repository.calendarCommandState(record) !== "current") return undefined;
       if (record.bookingId) payload = { ...payload, lockedTimezone: await this.repository.calendarPresentationZone(record.bookingId) };

@@ -45,7 +45,7 @@ export type SlotExclusion =
   | "dial_booking"
   | "calendar_busy"
   | BookingLimitExclusion;
-export type SlotEvaluation = { valid: boolean; exclusions: SlotExclusion[] };
+export type SlotEvaluation = { valid: boolean; exclusions: SlotExclusion[]; waitlistable?: boolean };
 
 export type SlotEngineInput = {
   additionalExclusions?: (startAt: string, endAt: string) => BookingLimitExclusion[];
@@ -57,11 +57,12 @@ export type SlotEngineInput = {
   days: number;
   now?: Date;
   internalClaims: InternalClaim[];
+  waitlistClaims?: InternalClaim[];
   calendarBusy: BusyInterval[];
 };
 
 /** Pure, UTC-first schedule arithmetic. Provider I/O and persistence stay outside it. */
-export function listAvailableSlots(input: SlotEngineInput): AvailableSlot[] {
+export function listAvailableSlots(input: SlotEngineInput, waitlistSlots?: AvailableSlot[]): AvailableSlot[] {
   const now = input.now ?? new Date();
   const result: AvailableSlot[] = [];
   for (let day = 0; day < input.days; day += 1) {
@@ -76,7 +77,8 @@ export function listAvailableSlots(input: SlotEngineInput): AvailableSlot[] {
         const fits = fitsWindow(timeline.spans, start, end);
         // Starts were aligned to this original window during the UTC scan.
         const evaluation = evaluateCandidate(input, hostDate, start, end, now, window, fits, true);
-        if (evaluation.valid) result.push({ startAt: start.toISOString(), endAt: end.toISOString(), hostDate, hostOffset: zonedOffsetLabel(start, input.hostTimeZone) });
+        const slots = evaluation.valid ? result : evaluation.waitlistable ? waitlistSlots : undefined;
+        slots?.push({ startAt: start.toISOString(), endAt: end.toISOString(), hostDate, hostOffset: zonedOffsetLabel(start, input.hostTimeZone) });
       }
     }
   }
@@ -123,9 +125,11 @@ function evaluateCandidate(
   const occupiedStart = start.getTime() - input.constraints.beforeBufferMinutes * 60_000;
   const occupiedEnd = end.getTime() + input.constraints.afterBufferMinutes * 60_000;
   const placement = { eventId: input.constraints.eventTypeId ?? "", startAt: start.toISOString(), endAt: end.toISOString(), occupiedStartAt: new Date(occupiedStart).toISOString(), occupiedEndAt: new Date(occupiedEnd).toISOString() };
-  const ownSeats = input.constraints.groupCapacity == null ? [] : input.internalClaims.filter(claim => isSameGroupSlot(claim, placement));
-  const overlapsClaim = ownSeats.length >= (input.constraints.groupCapacity ?? 1)
-    || input.internalClaims.some(claim => !ownSeats.includes(claim) && overlaps(occupiedStart, occupiedEnd, Date.parse(claim.startAt), Date.parse(claim.endAt)));
+  const claims = [...input.internalClaims, ...input.waitlistClaims ?? []];
+  const ownSeats = input.constraints.groupCapacity == null ? [] : claims.filter(claim => isSameGroupSlot(claim, placement));
+  const full = ownSeats.length >= (input.constraints.groupCapacity ?? 1);
+  const otherClaim = claims.some(claim => !ownSeats.includes(claim) && overlaps(occupiedStart, occupiedEnd, Date.parse(claim.startAt), Date.parse(claim.endAt)));
+  const overlapsClaim = full || otherClaim;
   const overlapsBusy = input.calendarBusy.some((interval) => overlaps(occupiedStart, occupiedEnd, Date.parse(interval.startAt), Date.parse(interval.endAt)));
   if (overlapsClaim) exclusions.push("dial_booking");
   if (overlapsBusy) exclusions.push("calendar_busy");
@@ -134,7 +138,8 @@ function evaluateCandidate(
   if (bufferHitsClaim || bufferHitsBusy) exclusions.push("buffer");
   if (input.constraints.hostDayBookingLimit !== null && input.internalClaims.filter((claim) => claim.hostDate === hostDate).length >= input.constraints.hostDayBookingLimit) exclusions.push("host_day_limit");
 
-  return { valid: exclusions.length === 0, exclusions };
+  const waitlistable = full && !otherClaim && exclusions.every(reason => reason === "dial_booking" || reason === "host_day_limit");
+  return { valid: exclusions.length === 0, exclusions, ...(waitlistable ? { waitlistable } : {}) };
 }
 
 function overlaps(startOne: number, endOne: number, startTwo: number, endTwo: number) {

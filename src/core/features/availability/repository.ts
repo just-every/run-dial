@@ -15,6 +15,14 @@ export class AvailabilityRepository {
     return new BookingLimits(this.binding).forRange(eventId, zone, date, days, excludedBookingId, inviteeEmail);
   }
 
+  async listWaitlistClaims(startAt: string, endAt: string, omit?: { eventId: string; startAt: string }): Promise<InternalClaim[]> {
+    return (await this.binding.prepare(`SELECT occupied_start_at AS startAt,occupied_end_at AS endAt,'' AS hostDate,
+      start_at AS bookingStartAt,end_at AS bookingEndAt,event_type_id AS eventTypeId
+      FROM active_group_waitlist WHERE occupied_start_at<? AND occupied_end_at>?
+        AND NOT (event_type_id IS ? AND start_at IS ?)`)
+      .bind(endAt,startAt,omit?.eventId ?? null,omit?.startAt ?? null).all<InternalClaim>()).results;
+  }
+
   async listInternalClaims(startAt: string, endAt: string, excludedBookingId?: string, capHostDates: string[] = [], excludedLinkId?: string): Promise<InternalClaim[]> {
     // Persisted host dates also govern the atomic cap after profile-zone changes.
     const capDates = [...new Set(capHostDates)];

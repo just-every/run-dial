@@ -22,7 +22,7 @@ export const exported = [
   'delivery_outbox', 'delivery_attempts', 'provider_webhook_events', 'operator_delivery_preferences',
   'bookings', 'booking_approval_requests', 'booking_guests', 'booking_occurrences', 'booking_answers', 'booking_history', 'booking_request_history', 'booking_reschedule_requests', 'booking_attendance', 'booking_presentation', 'booking_correspondence',
   'blocked_address_rules', 'availability_requests', 'availability_request_windows', 'embed_allowed_origins',
-  'meeting_polls', 'poll_candidates', 'poll_participants', 'poll_votes',
+  'group_waitlist_entries', 'meeting_polls', 'poll_candidates', 'poll_participants', 'poll_votes',
   'client_profiles', 'client_aliases', 'client_notes', 'client_fields',
   'booking_calendar_conflicts', 'booking_links', 'anonymized_audit', 'erased_calendar_targets', 'calendar_deletion_probes',
   'oc_owner_claims', 'operator_setup_identity', 'operator_mail_invocations', 'oa_operators', 'oa_bootstrap', 'base_mail_dispatch',
@@ -65,6 +65,7 @@ export function canonicalRow(name, source, secrets = []) {
   if (name === 'webhook_deliveries') { row.state = 'failed'; row.last_error = 'restored_historical_command'; row.lease_id = null; row.lease_until = null; }
   if (name === 'analytics_connections') { row.credential_ciphertext=null; row.status='needs_reconnect'; row.reason='reauthorization_required'; }
   if (name === 'analytics_deliveries') { row.archive_historical=1; if (['pending','processing'].includes(row.state)) { row.state='failed'; row.reason='restored_historical_command'; } }
+  if (name === 'group_waitlist_entries' && ['waiting', 'offered'].includes(row.state)) row.state = 'closed';
   if (name === 'meeting_polls') row.state = 'closed';
   if (name === 'bookings') {
     row.invitee_name_folded = foldBookingSearch(row.invitee_name);
