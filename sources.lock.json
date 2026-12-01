@@ -955,7 +955,7 @@
       "executable": false
     },
     "docs/adapting-dial.md": {
-      "sha256": "c1a97fb3f8028e68d73b01c3d6e5b817dab4d51d798517f9e708028beba5841a",
+      "sha256": "d000e3db21de7e452134d7c3ce0af9421d5f1d3e81e65e08027a08e8e8cc35cd",
       "executable": false
     },
     "docs/API-CREDENTIALS.md": {
@@ -6083,7 +6083,7 @@
       "executable": false
     },
     "src/core/features/bookings/operator-filters.ts": {
-      "sha256": "3003c5e28cac1e15089f0726e368bda7d9e4ed958f40d31b4ba92a75b1122017",
+      "sha256": "a54f94d49c0459e3ec3fe72972cfeef3bf9977c04b3c851cbec563f7a211c146",
       "executable": false
     },
     "src/core/features/bookings/operator-query-schema.ts": {
@@ -7615,7 +7615,7 @@
       "executable": false
     },
     "src/core/features/public-booking/ui/booking-details-page.tsx": {
-      "sha256": "3c723abee12752707b2dd8e859e9d5268aebdc5c96b5e185d4c8a2dd3f262cb6",
+      "sha256": "64e5049dfb3317abd295cb9ee35411a44ef663811b243fe95d99633dc1f9fddd",
       "executable": false
     },
     "src/core/features/public-booking/ui/booking-location.tsx": {
@@ -7747,7 +7747,7 @@
       "executable": false
     },
     "src/core/features/public-booking/ui/public-booking.css": {
-      "sha256": "c4fe66a9e3fc8b932585fa31baf2ad2878c8c6d954e9bf6d61d38b598aac6d71",
+      "sha256": "9aabb4697b4119b101fad9bee1d4e520f8e8a62ddff159b6763c26b58ffcc5a1",
       "executable": false
     },
     "src/core/features/public-booking/ui/public-forms.css": {
@@ -7759,7 +7759,7 @@
       "executable": false
     },
     "src/core/features/public-booking/ui/public-shell.tsx": {
-      "sha256": "83f5b609a95b40c3560fd4b0fa13bb41bfaceee2988ea9a1158012d07a05c0ee",
+      "sha256": "5643b1f05b263ff93357acc42474fd3f9c58774b8d8468c880be26362ecaf8b8",
       "executable": false
     },
     "src/core/features/public-booking/ui/recovery-page.tsx": {
@@ -7779,7 +7779,7 @@
       "executable": false
     },
     "src/core/features/public-booking/ui/request-page.tsx": {
-      "sha256": "3b07c1def101f2417f6562839efc24e740987ad92a30816be77a2248260e2a67",
+      "sha256": "a1d1267e15f1618765f0fcc72ad114373506fca869b1819e259950d22182c4fb",
       "executable": false
     },
     "src/core/features/public-booking/ui/selection-storage.ts": {
@@ -10887,7 +10887,7 @@
       "executable": false
     },
     "tests/report-booking-question.test.mjs": {
-      "sha256": "a70816ecebe6adc8d071681739cec73e18dc12d88c29bfaf9685ebf01239e793",
+      "sha256": "620ea4222c0bbb56c7b72d29492f572f4cae55a634180ced3ff2ae74633ce9b2",
       "executable": false
     },
     "tests/request-json-boundary.test.mjs": {

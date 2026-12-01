@@ -42,9 +42,11 @@ owner session can pass `eventTypeId` and `questionKey` to
 `GET /api/app/bookings` or `GET /api/app/reports/bookings.csv`, with optional
 `answerValue` for an exact, case-sensitive match on the saved value. With a
 question selected, the CSV adds one `answer:<questionKey>` column containing
-the saved value. A standard CSV omits answers. Private, removed, non-choice,
-and other events' questions are refused. The [installation archive](backups.md)
-is a separate backup and restore format.
+the saved value. A standard CSV omits answers. Questions marked **Keep this
+answer out of links**, removed questions, other kinds, and questions from
+another event are unavailable for this report. Use the
+[installation archive](backups.md) to back up or restore the installation and
+all saved answers. The reporting CSV cannot be imported directly.
 
 ## Change a scheduling rule
 

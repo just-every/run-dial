@@ -23,7 +23,10 @@ contract("REPORT-003", "booking list and owner CSV share an opt-in event questio
     const publicApi = `/api/public/book/${profile.handle}/${event.slug}`;
     const zone = profile.timezone;
     const checkedAt = Date.now();
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(checkedAt);
     const week = new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(checkedAt + 7 * 86_400_000);
+    const thisWeek = await runtime.data(`${publicApi}/availability?${new URLSearchParams({ week: today, inviteeTimezone: zone })}`);
+    assert.ok(thisWeek.slots.every(slot => Date.parse(slot.startAt) >= checkedAt + 86_400_000), "the bakery offers at least a day of notice");
     const { slots } = await runtime.data(`${publicApi}/availability?${new URLSearchParams({ week, inviteeTimezone: zone })}`);
     assert.ok(slots.length >= 2);
     const { startAt } = slots[0];
@@ -74,6 +77,20 @@ contract("REPORT-003", "booking list and owner CSV share an opt-in event questio
       }
       assert.equal((await runtime.api(`${path}?${after}`, { headers: { cookie: "" } })).status, 401);
     }
+
+    const details = { ...definition, hours: undefined, alternativeRequestsEnabled: undefined };
+    const relabelled = { ...question, options: question.options.map(option => ({ ...option, label: `Updated: ${option.label}` })) };
+    await runtime.data(`/api/app/event-types/${event.id}/details`, { ...details, questions: [relabelled, privateQuestion] }, 200, "PATCH");
+    assert.deepEqual((await csv(filtered)).map(row => row[column]), ["standing-order"], "changing the public label preserves the saved answer");
+
+    await runtime.data(`/api/app/event-types/${event.id}/details`, { ...details, questions: [{ ...relabelled, private: true }, privateQuestion] }, 200, "PATCH");
+    for (const path of [listPath, reportPath]) {
+      const response = await runtime.api(`${path}?${filtered}`);
+      assert.equal(response.status, 400);
+      assert.equal((await response.json()).error.code, "booking_question_unavailable");
+    }
+    const record = await runtime.data(`${listPath}/${publicBooking.bookingReference}`);
+    assert.equal(record.answers.find(answer => answer.key === question.key).value, "standing-order", "reporting privacy preserves the owner record");
   } finally {
     await runtime.close();
   }
