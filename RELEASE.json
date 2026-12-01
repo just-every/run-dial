@@ -13,9 +13,16 @@
       "height": 1000
     }
   ],
-  "contractChanges": {},
+  "contractChanges": {
+    "FLOW-001": "Partial. Hosts can configure one custom pre-meeting invitee email per event type, preview it, and view delivery status. The occurrence-specific outbox follows reschedules, suppresses cancelled bookings and retains one provider identity across retries."
+  },
   "extensionPointChanges": [],
-  "migrations": [],
+  "migrations": [
+    {
+      "id": "0105_custom_booking_reminders.sql",
+      "buyerSteps": "Apply in order with the normal migration runner. Existing booking-created workflows keep a null offset and continue to run as before."
+    }
+  ],
   "breaking": false,
-  "agentUpdateInstructions": "Update Dial 0.5.2 in place with the pinned rer 0.2.140; there are no migrations. Redeploy as usual: the held MAIL_API_KEY and MAIL_FROM are kept, and no env-file or --set-secret change is needed. After the update Dial no longer sends a {} probe to the managed-mail relay each minute; mail health comes from real sends."
+  "agentUpdateInstructions": "Update Dial 0.5.2 in place with the pinned rer 0.2.140; there are no migrations. Redeploy as usual: the held MAIL_API_KEY and MAIL_FROM are kept, and no env-file or --set-secret change is needed. After the update Dial no longer sends a {} probe to the managed-mail relay each minute; mail health comes from real sends. For the custom reminder update, apply 0105_custom_booking_reminders.sql before running the updated Worker. Configure reminders in Event Types under Advanced settings."
 }

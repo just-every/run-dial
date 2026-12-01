@@ -32,7 +32,7 @@ export class BookingCoordinator extends ProductionCoordinator {
     const services = servicesFor(env);
     const process = services.delivery.processUnknown.bind(services.delivery);
     services.delivery.processUnknown = async job => {
-      const clock = await providerDb(env).prepare("SELECT value FROM wire_controls WHERE name='booking-delivery-clock'").first<{ value: string }>();
+      const clock = await providerDb(env).prepare("SELECT value FROM wire_controls WHERE name='booking-delivery-clock'").first<{ value: number }>();
       return process(job, clock ? new Date(clock.value) : undefined);
     };
     return services;
@@ -49,9 +49,10 @@ const worker = {
     if (url.pathname === "/wire/init") { await initializeWire(providerDb(env)); return Response.json({ ok: true }); }
     if (url.pathname === "/__fixtures/booking-delivery-clock" && request.method === "POST") {
       const { now } = await request.clone().json<{ now: string }>();
-      if (!Number.isFinite(Date.parse(now))) return new Response(null, { status: 400 });
+      const timestamp = Date.parse(now);
+      if (!Number.isFinite(timestamp)) return new Response(null, { status: 400 });
       const db = providerDb(env);
-      await db.prepare("INSERT INTO wire_controls VALUES('booking-delivery-clock', ?)").bind(now).run();
+      await db.prepare("INSERT INTO wire_controls VALUES('booking-delivery-clock', ?)").bind(timestamp).run();
       try { return await pollReminderCron(request, env, worker); }
       finally { await db.prepare("DELETE FROM wire_controls WHERE name='booking-delivery-clock'").run(); }
     }

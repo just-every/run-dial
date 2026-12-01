@@ -636,6 +636,12 @@
       "name": "0104_confirmation_language.sql",
       "sha256": "519d02ef06ca59680a388d21b0422d9b138e8b251dbe75b5965501a6cc1616e9",
       "sql": "-- Existing event types retain the English built-in confirmation until explicitly changed.\nALTER TABLE event_types ADD COLUMN confirmation_language TEXT NOT NULL DEFAULT 'en'\n CHECK(confirmation_language IN ('en', 'es'));\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0105_custom_booking_reminders.sql",
+      "sha256": "051614616278ef05aa1f79066883675662f74ea0b4a55f03ecf6093f1564565f",
+      "sql": "ALTER TABLE workflow_rules ADD COLUMN reminder_offset_minutes INTEGER\n  CHECK (reminder_offset_minutes BETWEEN 1 AND 10080);\nCREATE UNIQUE INDEX workflow_rules_custom_reminder_event ON workflow_rules(event_type_id)\n  WHERE reminder_offset_minutes IS NOT NULL AND removed_at IS NULL;\n\nCREATE INDEX delivery_outbox_custom_reminder ON delivery_outbox(\n  json_extract(payload_json, '$.customReminder.id'), created_at DESC, id DESC\n) WHERE kind = 'reminder' AND json_valid(payload_json);\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

@@ -7,8 +7,8 @@ export function customReminderStatement(db: D1Database, bookingId: string, occur
     SELECT ?, 'reminder', 'workflow:' || id || ':occurrence:' || occurrence_id, booking_id, occurrence_id,
       json_object('to', invitee_email, 'recipientRole', 'invitee', 'customReminder',
         json_object('id', id, 'enabledAt', enabled_at, 'subject', subject, 'text', text, 'scheduledAt', due_at)),
-      CASE WHEN due_at > ? THEN 'pending' ELSE 'failed' END, 0, due_at,
-      CASE WHEN due_at <= ? THEN 'reminder_offset_elapsed' END, ?, ?
+      CASE WHEN due_at >= ? THEN 'pending' ELSE 'failed' END, 0, due_at,
+      CASE WHEN due_at < ? THEN 'reminder_offset_elapsed' END, ?, ?
     FROM (
       SELECT rule.id, rule.enabled_at, rule.subject, rule.text, b.invitee_email, b.id AS booking_id,
         o.id AS occurrence_id, strftime('%Y-%m-%dT%H:%M:%fZ', o.start_at, '-' || rule.reminder_offset_minutes || ' minutes') AS due_at

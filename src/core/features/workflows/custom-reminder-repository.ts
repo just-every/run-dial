@@ -1,5 +1,6 @@
+import { BookingCorrespondenceRepository } from "../delivery";
 import { createId } from "../../shared/ids";
-import { customReminderDefault, type CustomReminderInput } from "./custom-reminder-template";
+import { customReminderDefault, type CustomReminderInput } from "../../shared/custom-reminder";
 
 type Rule = Omit<CustomReminderInput, "enabled"> & { id: string; enabled: number };
 type Command = {
@@ -11,7 +12,13 @@ type Command = {
   reason: string | null;
 };
 
-const skippedReasons = new Set(["superseded_occurrence", "reschedule_requested", "reminder_offset_elapsed",
+type DeliveryStatus = "sent" | "skipped" | "retrying" | "scheduled" | "processing" | "failed";
+export type CustomReminderView = {
+  settings: CustomReminderInput;
+  deliveries: (Omit<Command, "state"> & { status: DeliveryStatus })[];
+};
+
+const skippedReasons = new Set(["booking_cancelled", "superseded_occurrence", "reschedule_requested", "reminder_offset_elapsed",
   "workflow_reminder_disabled", "workflow_authority_revoked", "restored_historical_command"]);
 
 export class CustomReminderRepository {
@@ -21,7 +28,7 @@ export class CustomReminderRepository {
     return this.db.prepare("SELECT id FROM event_types WHERE id = ?").bind(eventId).first();
   }
 
-  async read(eventId: string) {
+  async read(eventId: string): Promise<CustomReminderView> {
     const rule = await this.db.prepare(`SELECT id, enabled, reminder_offset_minutes AS offsetMinutes, subject, text
       FROM workflow_rules WHERE event_type_id = ? AND reminder_offset_minutes IS NOT NULL AND removed_at IS NULL`)
       .bind(eventId).first<Rule>();
@@ -32,7 +39,7 @@ export class CustomReminderRepository {
       FROM delivery_outbox d JOIN booking_occurrences o ON o.id = d.occurrence_id AND o.booking_id = d.booking_id
       WHERE d.kind = 'reminder' AND json_valid(d.payload_json) AND json_extract(d.payload_json, '$.customReminder.id') = ?
       ORDER BY d.created_at DESC, d.id DESC LIMIT 25`).bind(id).all<Command>();
-    const deliveries = results.map(({ state, reason, ...command }) => ({
+    const deliveries: CustomReminderView["deliveries"] = results.map(({ state, reason, ...command }) => ({
       ...command, reason,
       status: state === "succeeded" ? "sent" : state === "failed" && reason && skippedReasons.has(reason) ? "skipped"
         : state === "pending" && reason ? "retrying" : state === "pending" ? "scheduled" : state,
@@ -62,10 +69,10 @@ export class CustomReminderRepository {
     return saved.meta.changes > 0;
   }
 
-  latestBooking(eventId: string) {
-    return this.db.prepare(`SELECT b.id, b.current_occurrence_id AS occurrenceId
+  async latestCorrespondence(eventId: string) {
+    const booking = await this.db.prepare(`SELECT b.id, b.current_occurrence_id AS occurrenceId
       FROM bookings b WHERE b.event_type_id = ? AND b.state IN ('confirmed', 'rescheduled') AND b.imported = 0
       ORDER BY b.created_at DESC, b.id DESC LIMIT 1`).bind(eventId).first<{ id: string; occurrenceId: string }>();
+    if (booking) return new BookingCorrespondenceRepository(this.db).read(booking.id, booking.occurrenceId, undefined, true);
   }
 }
-export type CustomReminderView = Awaited<ReturnType<CustomReminderRepository["read"]>>;

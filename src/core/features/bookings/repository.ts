@@ -334,7 +334,9 @@ export class BookingsRepository {
           AND EXISTS (SELECT 1 FROM bookings WHERE id = ? AND state = 'cancelled' AND cancelled_at = ?)`)
         .bind(now, booking.id, booking.id, now),
       this.binding.prepare(`UPDATE delivery_outbox
-        SET state = 'failed', last_error_code = 'superseded_occurrence', updated_at = ?
+        SET state = 'failed', last_error_code = CASE
+          WHEN kind = 'reminder' AND json_valid(payload_json) AND json_type(payload_json, '$.customReminder') = 'object'
+          THEN 'booking_cancelled' ELSE 'superseded_occurrence' END, updated_at = ?
         WHERE booking_id = ? AND kind IN ('calendar_upsert', 'reminder')
           AND state = 'pending'
           AND EXISTS (SELECT 1 FROM bookings WHERE id = ? AND state = 'cancelled' AND cancelled_at = ?)`)

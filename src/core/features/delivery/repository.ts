@@ -1,6 +1,6 @@
 import type { ManagedCalendarCommandAdmission, ManagedCalendarRecoveryPair } from "../../platform/calendar/types";
 import { duePollReminderIds, pollReminderAuthorized } from "./poll-reminders";
-import { customReminderAuthorized } from "../workflows/custom-reminder-commands";
+import { customReminderAuthorized } from "../workflows";
 import { ConfirmationDeliveryRepository } from "./confirmation-repository";
 import { BookingCorrespondenceRepository } from "./correspondence-repository";
 import { and, asc, eq, isNull, lte, sql } from "drizzle-orm";

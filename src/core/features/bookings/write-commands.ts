@@ -1,6 +1,6 @@
 import { noticeStatements } from '../workspace-notices';
 import { operatorRecipientAdmission } from "../delivery/mail";
-import { customReminderStatement } from "../workflows/custom-reminder-commands";
+import { customReminderStatement } from "../workflows";
 import { reminderStatements } from "./reminder-commands";
 import { createId } from "../../shared/ids";
 import type { BookingEmail } from "./types";

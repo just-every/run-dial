@@ -4,7 +4,7 @@ const essentials: Feature[] = [
   { icon: "calendar", title: "Google Calendar and Meet", text: "Busy times block availability, and each booking lands on your calendar, with a Meet link when you choose Meet." },
   { icon: "file", title: "Calendar files", text: "Every confirmation offers an .ics file, so invitees on any calendar can add the booking." },
   { icon: "mail", title: "Honest email", text: "Confirmations and changes say what actually happened. If the meeting link isn’t ready yet, the email says so, and one more email brings it." },
-  { icon: "bell", title: "24-hour and 1-hour reminders", text: "Invitees and your team hear from Dial a day before and an hour before." },
+  { icon: "bell", title: "24-hour and 1-hour reminders", text: "Invitees and your team hear from Dial a day before and an hour before. Add a custom email reminder for invitees." },
 ];
 
 /** The pieces around a booking that come built in. */

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { correspondenceVariables, invalidTemplateVariables, renderCorrespondenceTemplate, type CorrespondenceValues } from "../../shared/correspondence";
+import { correspondenceVariables, invalidTemplateVariables, renderCorrespondenceTemplate, type CorrespondenceValues } from "./correspondence";
 
 export const customReminderVariables = correspondenceVariables.filter(name => name !== "message");
 export const customReminderDefault = {
@@ -12,7 +12,7 @@ export const customReminderDefault = {
 function template(max: number, singleLine = false) {
   return z.string().trim().min(1).max(max).refine(value =>
     !invalidTemplateVariables(value).length && !value.includes("{message}") &&
-    (!singleLine || !Array.from(value).some(character => {
+    (!singleLine || !value.includes("{manage link}") && !Array.from(value).some(character => {
       const code = character.charCodeAt(0);
       return code < 32 || (code >= 127 && code <= 159);
     })), "Use the listed variables and keep the subject on one line.");

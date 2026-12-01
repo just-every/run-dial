@@ -2,6 +2,7 @@ import { EventConfirmationLanguages } from "../features/locales";
 import { MailBrandReader } from "../features/delivery/mail-brand";
 import { TeamsRepository } from "../features/teams";
 import { RoutingRepository } from "../features/routing";
+import { CustomReminderRepository } from "../features/workflows";
 import { WebhookSubscriptions } from "../features/webhooks/subscriptions";
 import { WebhookDelivery } from "../features/webhooks/delivery";
 import { AnalyticsSettings, AnalyticsDelivery } from "../features/analytics";
@@ -96,6 +97,7 @@ export function createServices(binding: D1Database, runtime: RuntimeEnvironment,
     analytics,
     invitationManage: new InvitationManageService(binding, runtime),
     correspondence: new EventCorrespondenceRepository(binding),
+    customReminders: new CustomReminderRepository(binding),
     bookingPolicies: new EventBookingPolicyRepository(binding),
     namedSchedules: new NamedSchedules(binding),
     yourHours: new YourHours(binding),

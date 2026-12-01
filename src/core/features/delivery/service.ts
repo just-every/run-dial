@@ -2,7 +2,7 @@ import type { MailBrandReader } from "./mail-brand";
 import type { AnalyticsDelivery } from "../analytics";
 import { templatedCalendar, templatedMail } from "./correspondence";
 import { reminderMessage } from "./reminders";
-import { customReminderSnapshot, renderCustomReminder } from "../workflows/custom-reminder-template";
+import { customReminderSnapshot, renderCustomReminder } from "../../shared/custom-reminder";
 import type { CalendarConnectionService } from "../calendar-connection";
 import { ProviderFailure } from "../../platform/calendar";
 import type { MailSender } from "../../platform/mail";
@@ -242,15 +242,14 @@ export class ProviderDeliveryService {
       refreshInviteeManageLinks(payload, manageUrl);
     }
     if (customReminder && record.bookingId && record.occurrenceId) {
-      if (!await this.repository.customReminderAuthorized(record.bookingId, customReminder.data)) {
-        throw new ProviderFailure("workflow_authority_revoked", false);
-      }
       if (!frozen) {
         const data = await this.repository.customReminderCorrespondence(record.bookingId, record.occurrenceId);
         if (!data) throw new ProviderFailure("invalid_delivery_payload", false);
         const manageUrl = await this.currentInviteeManageUrl(record, now);
         const message = renderCustomReminder(customReminder.data, { ...data.values, "manage link": manageUrl });
-        const html = renderBrandedMail({ businessName: data.values["host name"], heading: message.subject, paragraphs: [message.text] });
+        const html = renderBrandedMail({ businessName: data.values["host name"], heading: message.subject,
+          paragraphs: [message.text], actions: [{ label: "Manage booking", href: manageUrl }],
+        });
         payload = { ...payload, ...message, manageUrl, html };
       }
     } else if (!frozen && payload.recipientRole === "invitee" && record.bookingId && record.occurrenceId) {
@@ -287,6 +286,9 @@ export class ProviderDeliveryService {
       return this.operatorNotification<string | null>("send", { outboxId: record.id, attempt: record.attempts });
     }
     if (!await this.repository.pollReminderAuthorized(record,now.toISOString(),this.sessionSecret)) throw new ProviderFailure("poll_reminder_inactive",false);
+    if (customReminder && (!record.bookingId || !await this.repository.customReminderAuthorized(record.bookingId, customReminder.data))) {
+      throw new ProviderFailure("workflow_authority_revoked", false);
+    }
     return (await this.mail.send(message)).providerMessageId;
   }
 
