@@ -66,7 +66,9 @@ Dial rechecks your saved schedule and existing Dial bookings at confirmation, pl
 
 Switch alternative requests on with **Enable alternative requests** on the event type's page; the same button turns them off. With them on, clients see **None of these work?** under the times. They pick up to ten future dates and twenty time windows, add their details and an optional note, review, and send. A request never holds a time or makes a booking, and the client gets an acknowledgment email.
 
-Open **Requests** to see them as Submitted, Handled or Closed. **Create agreed booking** turns one into a booking, and **Mark handled** or **Close request** emails the client once.
+Open **Requests** to see them as Submitted, Handled or Closed. On a submitted request for a free, automatic one-on-one event, choose **Suggest times**. Dial checks current availability and shows up to three options in the client’s windows, with any exceptions to published hours marked. Select the times you approve, then choose **Approve and email selected times**. Dial emails the client a private booking link and holds the selected times for up to 24 hours. When the client books one or you close the request, the unused holds are released.
+
+**Create agreed booking** turns one into a booking, and **Mark handled** or **Close request** emails the client once.
 
 Under **Alternative request email** in the event type's email settings, choose who is emailed about each new request: **Every host** (everyone with access, the default), **Selected people**, or **No email**. Every request still appears in **Requests**, and the client still gets an acknowledgment. The choice applies to requests made after you save it.
 

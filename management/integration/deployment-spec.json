@@ -696,6 +696,12 @@
       "name": "0114_poll_booking.sql",
       "sha256": "266acd326bc705432f1d56a889d5c6810ff65083765c27bda7a62ed12015fadb",
       "sql": "-- A closed poll can keep its winning time even after the booking is erased.\nALTER TABLE meeting_polls ADD COLUMN booked_candidate_id TEXT REFERENCES poll_candidates(id) ON DELETE SET NULL;\nALTER TABLE meeting_polls ADD COLUMN booking_id TEXT REFERENCES bookings(id);\nCREATE UNIQUE INDEX meeting_polls_booking_idx ON meeting_polls(booking_id) WHERE booking_id IS NOT NULL;\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0115_availability_request_offers.sql",
+      "sha256": "668aa68de4ee6fdd4cec0905fbadd84bea699b1ab7a4978d9e02f70c3a21128f",
+      "sql": "ALTER TABLE booking_links ADD COLUMN availability_request_id TEXT REFERENCES availability_requests(id) ON DELETE CASCADE;\nCREATE INDEX booking_links_request_idx ON booking_links(availability_request_id) WHERE availability_request_id IS NOT NULL;\n\n-- Resolving a request revokes any unclaimed offer. A booking consumes its link before handling the request.\nCREATE TRIGGER availability_request_revoke_offers\nAFTER UPDATE OF state ON availability_requests\nWHEN NEW.state <> 'submitted' AND OLD.state = 'submitted'\nBEGIN\n  UPDATE booking_links SET revoked_at = NEW.updated_at, updated_at = NEW.updated_at\n  WHERE availability_request_id = NEW.id AND revoked_at IS NULL AND consumed_at IS NULL;\nEND;\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

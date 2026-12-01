@@ -1,6 +1,6 @@
 import { waitlistOfferAdmission } from "../group-events";
 import { groupClaimPredicate, slotLedgerPredicate } from "../group-events";
-import { offeredHoldPredicate } from "../booking-links";
+import { offeredHoldPredicate, requestOfferEventSupported } from "../booking-links";
 import { BookingLimits, approvalHoldPredicate } from "../availability";
 import { blockedAddressSql, blockedAddressValues } from "../public-abuse";
 import { paymentHoldPredicate } from "../payments";
@@ -32,7 +32,8 @@ export async function slotClaimGuard(binding: D1Database, input: GuardInput, adm
 export function nonceAdmission(nonceId: string, nonceHash: string, now: string): Admission {
   return {
     sql: `EXISTS (SELECT 1 FROM booking_nonces n WHERE n.id = ? AND n.nonce_hash = ? AND n.consumed_at IS NULL AND n.expires_at > ?
-      AND (n.link_id IS NULL OR EXISTS (SELECT 1 FROM booking_links l JOIN booking_link_tokens t ON t.link_id=l.id WHERE l.id=n.link_id AND l.event_type_id=n.event_type_id AND l.consumed_at IS NULL AND l.revoked_at IS NULL AND l.expires_at>n.created_at AND l.expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now'))))`,
+      AND (n.link_id IS NULL OR EXISTS (SELECT 1 FROM booking_links l JOIN booking_link_tokens t ON t.link_id=l.id WHERE l.id=n.link_id AND l.event_type_id=n.event_type_id AND l.consumed_at IS NULL AND l.revoked_at IS NULL AND l.expires_at>n.created_at AND l.expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now')
+        AND (l.availability_request_id IS NULL OR EXISTS (SELECT 1 FROM event_types e WHERE e.id = l.event_type_id AND ${requestOfferEventSupported})))))`,
     params: [nonceId, nonceHash, now],
   };
 }

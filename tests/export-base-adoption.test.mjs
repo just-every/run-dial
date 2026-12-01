@@ -4,9 +4,10 @@ import { groupSeatArchiveJourney } from './archive/group-upgrade.mjs';
 import { pollUpgrade } from './archive/poll-upgrade.mjs';
 import { localeUpgrade, localeProjectionRestored } from './archive/locale-upgrade.mjs';
 import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { contract } from './contract.mjs';
-import { fixture, testPlatform, sqliteBinding } from './archive/fixture.mjs';
+import { fixture, instant, testPlatform, sqliteBinding } from './archive/fixture.mjs';
 import { createArchive } from './archive/artifact.mjs';
 import { captures, operators, request, runtime, token } from './archive/auth.mjs';
 import { migrationFiles, schemaModel, tableQuery } from '../scripts/archive/schema.mjs';
@@ -14,6 +15,44 @@ import { restoreArchive } from './archive/artifact.mjs';
 import { assertCoverage, exported, excluded } from '../scripts/archive/policy.mjs';
 import { paymentErasureUpgrade, paidApprovalUpgrade, processorErasureUpgrade, reconciliationUpgrade, noticeUpgrade, entitlementUpgrade } from './archive/payment-erasure-upgrade.mjs';
 import { clientUpgrade, clientProjectionRestored } from './archive/client-upgrade.mjs';
+
+contract('DATA-001', 'held request offers round-trip as history without private link authority', async () => {
+  const source = await fixture();
+  const target = await schemaModel();
+  try {
+    const requestId = 'availability_requests-1';
+    const linkId = 'synthetic-request-offer';
+    const expires = '2026-10-08T00:00:00.000Z';
+    const startAt = '2026-10-08T14:00:00.000Z', endAt = '2026-10-08T14:30:00.000Z';
+    const slots = JSON.stringify([{ startAt, endAt, occupiedStartAt: startAt, occupiedEndAt: endAt, outsidePublishedHours: true }]);
+    const capability = randomBytes(32).toString('base64url');
+    const hash = randomBytes(32).toString('base64url');
+    const url = `https://dial.example.test/book/host/planning?link=${capability}`;
+    source.db.prepare(`INSERT INTO booking_links (id, event_type_id, kind, expires_at, offered_slots_json, hold_until, availability_request_id, created_at, updated_at)
+      VALUES (?, 'event_types-1', 'single_use', ?, ?, ?, ?, ?, ?)`).run(linkId, expires, slots, expires, requestId, instant, instant);
+    source.db.prepare('INSERT INTO booking_link_tokens VALUES (?, ?, ?, ?, ?)').run('synthetic-offer-credential', linkId, hash, instant, instant);
+    source.db.prepare(`INSERT INTO delivery_outbox (id, kind, idempotency_key, request_id, payload_json, state, next_attempt_at, created_at, updated_at)
+      VALUES (?, 'mail_send', ?, ?, ?, 'pending', ?, ?, ?)`).run(linkId, `offer:${linkId}`, requestId, JSON.stringify({
+      to: 'invitee@example.test', recipientRole: 'invitee', subject: 'Approved times', requestOfferId: linkId,
+      text: `Choose a time at ${url}`, html: `<a href="${url}">Choose a time</a>`,
+    }), instant, instant, instant);
+
+    const archive = await createArchive(testPlatform(source.db));
+    const serialized = JSON.stringify(archive);
+    assert.ok(!serialized.includes(capability) && !serialized.includes(hash), 'the archive carries no private offer capability');
+    const destination = testPlatform(target.db);
+    await restoreArchive(destination, archive);
+    const query = 'SELECT * FROM booking_links WHERE id = ?';
+    assert.deepEqual(target.db.prepare(query).get(linkId), source.db.prepare(query).get(linkId), 'every offer field, including its request and approved exception, survives');
+    assert.equal(target.db.prepare('SELECT count(*) AS n FROM booking_link_tokens').get().n, 0);
+    const delivery = target.db.prepare('SELECT state, last_error_code, request_id, payload_json FROM delivery_outbox WHERE id = ?').get(linkId);
+    assert.equal(delivery.state, 'failed');
+    assert.equal(delivery.last_error_code, 'restored_historical_command');
+    assert.equal(delivery.request_id, requestId);
+    assert.equal(JSON.parse(delivery.payload_json).requestOfferId, linkId);
+    assert.deepEqual(await createArchive(destination), archive);
+  } finally { source.db.close(); target.db.close(); }
+});
 
 contract('DATA-001', 'the actual Base cancellation ledger survives the full populated census and unknown future schema remains refused', async () => {
   const source = await fixture(); const target = await schemaModel();

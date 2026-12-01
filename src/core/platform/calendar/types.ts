@@ -5,6 +5,7 @@ export type ProviderFailureCode =
   | "poll_reminder_inactive"
   | "group_waitlist_offer_inactive"
   | "report_schedule_inactive"
+  | "request_offer_inactive"
   | "operator_removed"
   | "workflow_authority_revoked"
   | "operator_mail_outcome_unknown"

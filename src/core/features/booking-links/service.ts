@@ -1,9 +1,10 @@
-import type { OfferedSlot } from "./holds";
+import type { RequestOfferWrite } from "./request-offer-write";
+import type { OfferedSlot, RequestOfferSlot } from "./holds";
 import { createOpaqueToken, hashToken } from "../../platform/auth/tokens";
 import { nowIso } from "../../shared/ids";
 import type { EventTypesService } from "../event-types";
 import type { BookingLinkInput, BookingLinkRecord, LinkEvent } from "./types";
-import { oneOffOverridesSchema } from "./types";
+import { oneOffOverridesSchema, requestOfferHoldHours } from "./types";
 import { BookingLinksRepository } from "./repository";
 
 export class BookingLinksService {
@@ -11,17 +12,25 @@ export class BookingLinksService {
   async list() {
     return (await this.repository.list()).map(record => ({ id: record.id, eventTypeId: record.eventTypeId, kind: record.kind, offeredStarts: record.offeredSlotsJson ? (JSON.parse(record.offeredSlotsJson) as OfferedSlot[]).map(slot=>slot.startAt) : undefined, holdUntil: record.holdUntil, expiresAt: record.expiresAt, createdAt: record.createdAt, state: state(record) }));
   }
-  async create(input: BookingLinkInput, slots?: OfferedSlot[]) {
+  requestOfferStatus(id: string) { return this.repository.requestOfferStatus(id); }
+  async createRequestOffer(input: Omit<BookingLinkInput, "kind" | "holdHours">, slots: RequestOfferSlot[], hostHandle: string, origin: string, offer: Omit<RequestOfferWrite, "message">, message: (url: string) => RequestOfferWrite["message"]) {
+    return this.create({ ...input, kind: "single_use", holdHours: requestOfferHoldHours }, slots, { ...offer, compose: (slug, token) => {
+      const url = new URL(`/book/${hostHandle}/${slug}`, origin);
+      url.searchParams.set("link", token);
+      return message(url.href);
+    } });
+  }
+  async create(input: BookingLinkInput, slots?: OfferedSlot[], offer?: Omit<RequestOfferWrite, "message"> & { compose: (slug: string, token: string) => RequestOfferWrite["message"] }) {
     input = {...input,expiresAt:new Date(input.expiresAt).toISOString()};
     if (input.expiresAt <= nowIso()) return { kind: "invalid_expiry" as const };
     const event = await this.events.getEventType(input.eventTypeId);
-    if (!event || event.status === "disabled" || event.requestOnly) return { kind: "not_found" as const };
+    if (!event || event.status === "disabled" || (event.requestOnly && !offer)) return { kind: "not_found" as const };
     const readiness = await this.events.publishReadiness(applyOverrides(event,input.overrides));
     // One-off dated windows supply availability directly; no recurring event schedule is required.
-    const missing = readiness.missing.filter(reason=>reason!=="open_availability" || !input.overrides?.dates.some(date=>date.windows.length));
+    const missing = readiness.missing.filter(reason=>reason!=="open_availability" || !(offer || input.overrides?.dates.some(date=>date.windows.length)));
     if (missing.length) return {kind:"not_ready" as const,missing};
     const token = createOpaqueToken();
-    const id = await this.repository.create(input, await hashToken(token, this.secret), slots);
+    const id = await this.repository.create(input, await hashToken(token, this.secret), slots, offer && { ...offer, message: offer.compose(event.slug, token) });
     if (!id) return {kind:"slot_taken" as const};
     return { kind: "created" as const, id, token, slug: event.slug };
   }
@@ -33,7 +42,7 @@ export class BookingLinksService {
     const base=await this.events.getEventType(link.eventTypeId);
     return base ? this.effectiveEvent(base,{...link,offeredSlotsJson:null}) : undefined;
   }
-  async resolve(slug: string, token?: string): Promise<{ kind: "active" | "used" | "expired"; event: LinkEvent } | undefined> {
+  async resolve(slug: string, token?: string): Promise<{ kind: "active" | "used" | "expired"; event: LinkEvent; inviteeEmail?: string } | undefined> {
     if (!token) {
       const event = await this.events.resolvePublishedEventForPublicRequest(slug);
       return event ? { kind: "active", event } : undefined;
@@ -42,14 +51,19 @@ export class BookingLinksService {
     const link = await this.repository.byToken(await hashToken(token, this.secret));
     if (!link || link.revokedAt) return undefined;
     const base = await this.events.getEventType(link.eventTypeId);
-    if (!base || base.slug !== slug || base.status === "disabled") return undefined;
+    if (!base || base.slug !== slug || base.status === "disabled" || (link.requestId && !link.consumedAt && !link.requestOfferSupported)) return undefined;
     const event=this.effectiveEvent(base,link);
-    return { kind: link.consumedAt ? "used" : link.expiresAt <= nowIso() ? "expired" : "active", event };
+    return { kind: link.consumedAt ? "used" : link.expiresAt <= nowIso() ? "expired" : "active", event, inviteeEmail: link.inviteeEmail ?? undefined };
   }
   private effectiveEvent(base:LinkEvent,link:BookingLinkRecord):LinkEvent {
     const overrides = link.overridesJson ? oneOffOverridesSchema.parse(JSON.parse(link.overridesJson)) : undefined;
-    const event: LinkEvent = { ...applyOverrides(base,overrides), ...(link.offeredSlotsJson ? {durationOptionsMinutes:[base.durationMinutes]} : {}), status: "published", requestOnly: false, alternativeRequestsEnabled: false,
-      bookingLink: { id: link.id,kind:link.kind, offeredStarts: link.offeredSlotsJson ? (JSON.parse(link.offeredSlotsJson) as OfferedSlot[]).map(slot=>slot.startAt) : undefined, expiresAt: link.expiresAt, dates: overrides?.dates },
+    const offered = link.offeredSlotsJson ? JSON.parse(link.offeredSlotsJson) as OfferedSlot[] : undefined;
+    const requestSlots = link.requestId && offered ? offered.map(({ startAt, endAt, outsidePublishedHours }) => ({
+      startAt, endAt, outsidePublishedHours: outsidePublishedHours === true,
+    })) : undefined;
+    const duration = requestSlots?.[0] ? (Date.parse(requestSlots[0].endAt) - Date.parse(requestSlots[0].startAt)) / 60_000 : base.durationMinutes;
+    const event: LinkEvent = { ...applyOverrides(base,overrides), ...(offered ? { durationMinutes: duration, durationOptionsMinutes: [duration] } : {}), status: "published", requestOnly: false, alternativeRequestsEnabled: false,
+      bookingLink: { id: link.id, kind: link.kind, offeredStarts: offered?.map(slot => slot.startAt), requestSlots, expiresAt: link.expiresAt, dates: overrides?.dates },
     };
     return event;
   }

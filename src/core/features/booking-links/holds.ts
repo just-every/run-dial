@@ -6,4 +6,5 @@ export function offeredHoldPredicate(startAt: string, endAt: string, exceptLinkI
       AND json_extract(s.value,'$.occupiedStartAt')<? AND json_extract(s.value,'$.occupiedEndAt')>?
       AND (? IS NULL OR l.id<>?))`, params: [endAt,startAt,exceptLinkId ?? null,exceptLinkId ?? null] };
 }
-export type OfferedSlot = { startAt: string; endAt: string; occupiedStartAt: string; occupiedEndAt: string };
+export type OfferedSlot = { startAt: string; endAt: string; occupiedStartAt: string; occupiedEndAt: string; outsidePublishedHours?: boolean };
+export type RequestOfferSlot = OfferedSlot & { outsidePublishedHours: boolean };

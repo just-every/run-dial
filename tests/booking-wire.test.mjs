@@ -1,3 +1,4 @@
+import { contract } from "./contract.mjs";
 import { runAxe } from "./booking-axe/run-axe.mjs";
 import { contract } from "./contract.mjs";
 import test from "node:test";
@@ -41,7 +42,7 @@ async function wireJourney(t, feature) {
     child.stdout.on("data", chunk => { log += chunk; }); child.stderr.on("data", chunk => { log += chunk; });
     child.on("error", reject); child.on("exit", code => code === 0 ? done(log) : reject(new Error(log)));
   });
-  const native = ["webhooks", "confirmation-locale", "google-duplicate-recovery"].includes(feature);
+  const native = ["webhooks", "confirmation-locale", "google-duplicate-recovery", "request-offer"].includes(feature);
   if (!native) await run(["pnpm", "exec", "wrangler", "d1", "migrations", "apply", "dial-booking-wire-test", "--local", "--persist-to", state, "--config", config]);
   const microsoft = ["microsoft", "calendar-correspondence-microsoft"].includes(feature) ? ["--var", "CALENDAR_PROVIDER:microsoft", "--var", "MICROSOFT_OAUTH_CLIENT_ID:synthetic-dial-801-client", "--var", "MICROSOFT_OAUTH_CLIENT_SECRET:synthetic-dial-802-secret"] : [];
   if (native) {
@@ -95,3 +96,5 @@ test("unanswered poll reminders follow explicit durable offsets and stop at ever
 test("Spanish built-in confirmation preserves saved language, local times, authority and frozen retry content", t => wireJourney(t, "confirmation-locale"));
 
 test("Google owned outage duplicates recover only for a current authorized booking and verified provider pair", t => wireJourney(t, "google-duplicate-recovery"));
+
+contract("AGENT-002", "hosts approve and email only selected request times and the booked link releases unused holds", t => wireJourney(t, "request-offer"));

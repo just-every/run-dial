@@ -1,3 +1,4 @@
+import { requestOfferJourney } from "./request-offer-journey.mjs";
 import { confirmationLocaleJourney } from "./confirmation-locale-journey.mjs";
 import { pollReminderJourney } from "./poll-reminder-journey.mjs";
 import { webhookJourney } from "./webhook-journey.mjs";
@@ -14,14 +15,15 @@ import { rescheduleRequestContextJourney } from "./reschedule-request-context-jo
 
 // Each feature gets a fresh production Worker and an independent registration; only providers are synthetic.
 const origin = process.env.DIAL_REVIEW_ORIGIN, feature = process.argv[2], checks = [];
-const journeys = { "confirmation-locale": confirmationLocaleJourney, "poll-reminders": pollReminderJourney, analytics: analyticsJourney, webhooks: webhookJourney, guests: guestJourney, approval: approvalJourney, "approval-meet": approvalMeetJourney, "approval-access": approvalAccessJourney, "reschedule-request-context": rescheduleRequestContextJourney };
+const journeys = { "request-offer": requestOfferJourney, "confirmation-locale": confirmationLocaleJourney, "poll-reminders": pollReminderJourney, analytics: analyticsJourney, webhooks: webhookJourney, guests: guestJourney, approval: approvalJourney, "approval-meet": approvalMeetJourney, "approval-access": approvalAccessJourney, "reschedule-request-context": rescheduleRequestContextJourney };
 assert.ok(Object.hasOwn(journeys, feature));
 let cookie;
 const phase=process.env.DIAL_POLL_PHASE;
 const persisted=phase==="after-restart"?JSON.parse(await readFile(process.env.DIAL_POLL_RESTART_STATE,"utf8")):undefined;
 async function call(path, body, expected = 200, method = body === undefined ? "GET" : "POST") {
   const response = await fetch(origin + path, { method, headers: { origin, "content-type": "application/json", ...(cookie ? { cookie } : {}) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }), redirect: "manual" });
-  assert.ok((Array.isArray(expected) ? expected : [expected]).includes(response.status), `${method} ${path.replace(/\/manage\/[^/?]+/gu, "/manage/[redacted]")}: ${response.status}`);
+  const error = response.ok ? undefined : (await response.clone().json().catch(() => null))?.error?.code;
+  assert.ok((Array.isArray(expected) ? expected : [expected]).includes(response.status), `${method} ${path.replace(/\/manage\/[^/?]+/gu, "/manage/[redacted]").replace(/([?&](?:link|nonce)=)[^&]+/gu, "$1[redacted]")}: ${response.status}${error ? ` (${error})` : ""}`);
   return response;
 }
 const data = async (...args) => (await call(...args)).json();

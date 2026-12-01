@@ -1,4 +1,5 @@
 import { waitlistMail } from "../group-events";
+import { requestOfferEventSupported } from "../booking-links";
 import type { ManagedCalendarCommandAdmission, ManagedCalendarRecoveryPair } from "../../platform/calendar/types";
 import { duePollReminderIds, pollReminderAuthorized } from "./poll-reminders";
 import { customReminderAuthorized } from "../workflows";
@@ -54,6 +55,13 @@ export class DeliveryRepository {
     return waitlistMail(this.binding, entryId, now, secret, appUrl, record.idempotencyKey);
   }
 
+  async requestOfferAuthorized(linkId: string, requestId: string | null, now: string) {
+    return Boolean(await this.binding.prepare(`SELECT 1 FROM booking_links l
+      JOIN booking_link_tokens t ON t.link_id = l.id
+      JOIN event_types e ON e.id = l.event_type_id
+      WHERE l.id = ? AND l.availability_request_id = ? AND l.revoked_at IS NULL AND l.consumed_at IS NULL AND l.expires_at > ?
+        AND ${requestOfferEventSupported}`).bind(linkId, requestId, now).first());
+  }
   pollReminderAuthorized(record: DeliveryOutboxRecord, now: string, secret: string) { return pollReminderAuthorized(this.binding,record,now,secret); }
   duePollReminderIds(now: string) { return duePollReminderIds(this.binding,now); }
 
