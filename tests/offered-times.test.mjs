@@ -1,31 +1,13 @@
+import { startOffersRuntime } from "./offered-times/runtime.mjs";
+import { browserExtensionJourney } from "./offered-times/browser-extension.mjs";
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { resolve } from 'node:path';
-import { chromium, expect } from '@playwright/test';
+import { expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { contract } from './contract.mjs';
-import { fixtureVite } from './native-process/vite.mjs';
-import { spawnOwned } from './native-process/lifecycle.mjs';
-import { completeEmptyWorkspace } from './booking-axe/first-run-fixture.mjs';
 import { evidencePath } from '../scripts/evidence-path.mjs';
 
 contract('LINK-002','host offers held times and recipient books one at desktop and mobile widths',async t=>{
-  const state=await mkdtemp(resolve(tmpdir(),'dial-offers-browser-'));
-  const config=resolve('tests/offered-times/worker.wrangler.toml'),origin='http://127.0.0.1:15740';
-  const env={...process.env,CI:'1',DIAL_WRANGLER_CONFIG_PATH:config,DIAL_PERSIST_STATE_DIR:state,DIAL_INSPECTOR_PORT:'15741'};
-  let server,browser,log='';
-  t.after(async()=>{await browser?.close();await server?.stop();await rm(state,{recursive:true,force:true});});
-  const migration=spawnOwned('pnpm',['exec','wrangler','d1','migrations','apply','dial-booking-axe-test','--local','--persist-to',state,'--config',config],{env},{label:'offers migration',onOutput:chunk=>{log+=chunk;}});
-  try{await migration.waitForClose(120000);}finally{await migration.stop();}
-  server=spawnOwned('pnpm',[...fixtureVite,'--host','127.0.0.1','--port','15740','--strictPort'],{env},{label:'offers runtime',onOutput:chunk=>{log+=chunk;}});
-  for(let i=0;;i++) {server.assertRunning();try{if((await fetch(origin+'/health')).ok)break;}catch{ /* Native runtime is starting. */ }if(i>480)throw new Error(log.slice(-10000));await new Promise(r=>setTimeout(r,125));}
-  browser=await chromium.launch({headless:true,args:['--use-mock-keychain','--password-store=basic']});
-  const bootstrap=await browser.newContext();
-  assert.equal((await bootstrap.request.post(origin+'/auth/bootstrap',{headers:{Origin:origin},data:{token:'dial-test-only-setup-token-at-least-32',displayName:'Morgan Bell',returnTo:'/setup'},maxRedirects:0})).status(),303);
-  await completeEmptyWorkspace(bootstrap,origin);
-  assert.equal((await bootstrap.request.post(origin+'/__fixtures/setup')).status(),200);
-  const storageState=await bootstrap.storageState();await bootstrap.close();
+  const {browser,origin,storageState}=await startOffersRuntime(t);
   for(const width of [1440,390]) {
     const host=await browser.newContext({storageState,viewport:{width,height:900},timezoneId:'Australia/Brisbane'});
     const invitee=await browser.newContext({viewport:{width,height:900},timezoneId:'America/Los_Angeles'});
@@ -71,3 +53,7 @@ async function snapshot(page,width,state) {
   const axe=await new AxeBuilder({page}).analyze();assert.deepEqual(axe.violations.filter(v=>['serious','critical'].includes(v.impact)).map(v=>v.id),[],state);
   await page.screenshot({path:evidencePath(`offered-times-${width}-${state}.png`),fullPage:true});
 }
+
+contract("EMBED-002", "Chromium extension copies three held times and honors grant revocation", async t => {
+  await browserExtensionJourney(await startOffersRuntime(t));
+});

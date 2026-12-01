@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Offer times · Dial</title><link rel="stylesheet" href="offer.css">
+  <script type="module" src="offer.js"></script>
+</head>
+<body><main>
+  <header><strong>Dial</strong><h1>Offer three times</h1></header>
+  <form id="connect" hidden>
+    <label>Dial workspace URL<input id="workspace" type="url" placeholder="https://dial.example.com" required></label>
+    <label>Client ID<input id="client" required pattern="[0-9A-Z]{26}" maxlength="26" spellcheck="false"></label>
+    <details><summary>Connect this browser for the first time</summary>
+      <p>In Dial Settings, open API credentials and connected apps. Choose Dial browser extension, select your host and register this callback. Enter the resulting client ID above.</p>
+      <label>Registered HTTPS callback<input id="callback" readonly></label>
+    </details>
+    <button>Sign in to Dial</button>
+  </form>
+  <section id="offer" hidden>
+    <p>Choose three times to hold for up to 48 hours. When your recipient books one, the other two become available.</p>
+    <form id="picker">
+      <label>Event type<select id="event" required></select></label>
+      <label>Week starting<input type="date" id="week" required></label>
+      <button type="button" class="secondary" id="refresh">Refresh times</button>
+      <fieldset><legend>Available times</legend><div id="times"></div></fieldset>
+      <button id="create" disabled>Hold and copy three times</button>
+    </form>
+    <section id="result" hidden><h2>Your held times</h2><ul id="links"></ul>
+      <button id="copy">Copy again</button><button class="secondary" id="another">Create another offer</button>
+    </section>
+    <button id="switch" class="secondary">Switch workspace or sign in again</button>
+  </section>
+  <p id="status" role="status" aria-live="polite"></p>
+</main></body></html>

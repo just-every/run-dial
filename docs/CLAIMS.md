@@ -2,7 +2,7 @@
 
 # Implemented contract claims
 
-The contract census is 90 done / 36 partial / 63 missing (189 clauses).
+The contract census is 90 done / 37 partial / 62 missing (189 clauses).
 
 Read each claim with its full requirement and acceptance in [CONTRACT.md](../CONTRACT.md). A partial or missing claim keeps its remaining work explicit.
 
@@ -360,11 +360,11 @@ Evidence: `src/core/features/embeds/snippet.ts`, `src/core/features/embeds/servi
 
 Gap: The cited paths cover part of the clause; the rest is still to build.
 
-EMBED-002 is missing: Browser extension.
+EMBED-002 is partial: Browser extension.
 
-Evidence: None.
+Evidence: `tests/offered-times.test.mjs`, `tests/offered-times/browser-extension.mjs`, `browser-extension/`
 
-Gap: No implementing code yet.
+Gap: The unpacked Chrome and Edge extension offers three held times through host-scoped OAuth. Other link types, polls and upcoming meetings remain.
 
 EMBED-003 is missing: Outlook add-in.
 

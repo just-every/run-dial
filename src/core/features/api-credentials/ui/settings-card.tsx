@@ -27,6 +27,10 @@ export function ApiCredentialsCard(){
  return <Card id="api-credentials" className="min-w-0 p-5 sm:p-6 xl:col-span-2">
   <SectionHeading icon="code" title="API credentials and connected apps" />
   <p className="mt-3 text-sm leading-6 text-soft">Grant only the access an integration needs. A credential cannot open operator pages, export data, erase people or change roles. Revoking access stops its next API request.</p>
+  <details className="mt-4 text-sm"><summary className="cursor-pointer font-semibold">Install the Dial extension for Chrome or Edge</summary>
+    <p className="my-3">Download and unzip the extension. Open your browser’s Extensions page, turn on Developer mode and choose Load unpacked. Select the folder containing manifest.json. Open Dial from the toolbar to get its callback, then register it below.</p>
+    <Button type="button" variant="secondary" onClick={() => void import("./extension-download").then(module => module.downloadExtension()).catch(() => setError("The extension could not be downloaded. Try again."))}>Download browser extension</Button>
+  </details>
   <ConsentReview request={credentialRequest} />
   {error?<p role="alert" className={noticeClassName("error","mt-3")}>{error}</p>:null}
   {notice?<p role="status" className={noticeClassName("success","mt-3")}>{notice}</p>:null}

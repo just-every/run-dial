@@ -527,8 +527,8 @@ Done means implemented with a test exercising the clause through its public or o
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 70 | 6 | 0 | 76 |
-| Target and push further | 20 | 30 | 63 | 113 |
-| All | 90 | 36 | 63 | 189 |
+| Target and push further | 20 | 31 | 62 | 113 |
+| All | 90 | 37 | 62 | 189 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -591,7 +591,7 @@ Done means implemented with a test exercising the clause through its public or o
 | `PUBLIC-005` | Unavailable pages | published | done | `tests/embed-document-authorization.test.mjs` |  |
 | `PUBLIC-006` | Abuse | published | done | `tests/public-blocking.test.mjs`, `tests/public-admission.test.mjs` | Role refusals carried by `OPER-001`. |
 | `EMBED-001` | Website embeds and builder plugins | target | partial | `src/core/features/embeds/snippet.ts`, `src/core/features/embeds/service.ts`, `tests/embed-document-authorization.test.mjs` | The cited paths cover part of the clause; the rest is still to build. |
-| `EMBED-002` | Browser extension | target | missing |  | No implementing code yet. |
+| `EMBED-002` | Browser extension | target | partial | `tests/offered-times.test.mjs`, `tests/offered-times/browser-extension.mjs`, `browser-extension/` | The unpacked Chrome and Edge extension offers three held times through host-scoped OAuth. Other link types, polls and upcoming meetings remain. |
 | `EMBED-003` | Outlook add-in | target | missing |  | No implementing code yet. |
 | `EMBED-004` | Gmail add-on | target | missing |  | No implementing code yet. |
 | `MOBILE-001` | Mobile web booking and operation | target | partial | `tests/booking-axe.test.mjs` ("public booking, operator and public-site accessibility sweep at desktop and mobile"), `src/core/features/public-booking/ui/event-page.tsx` | Booking, request and operator interfaces ship with responsive 390-pixel journeys; routing and poll pages and their mobile paths remain absent, and the complete 320-to-430-pixel and touch-target guarantee is not established. |

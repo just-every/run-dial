@@ -1,0 +1,9 @@
+{
+  "manifest_version": 3,
+  "name": "Dial · Offer times",
+  "description": "Choose three available times and copy a booking invitation for your message.",
+  "version": "1.0.0",
+  "permissions": ["identity", "storage", "clipboardWrite"],
+  "action": { "default_title": "Offer times with Dial" },
+  "background": { "service_worker": "action.js" }
+}

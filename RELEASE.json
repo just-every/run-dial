@@ -13,7 +13,9 @@
       "height": 1000
     }
   ],
-  "contractChanges": {},
+  "contractChanges": {
+    "EMBED-002": "Partial. Settings supplies an unpacked Chrome and Edge extension. Its host-scoped PKCE grant can hold three available times for 48 hours and copy individual booking links into a message. Disconnecting the grant blocks the next offer."
+  },
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,

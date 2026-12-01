@@ -52,6 +52,12 @@ export async function delegatedCredentialJourney({origin,call,json,issue,week,db
  assert.deepEqual((await db.prepare("SELECT id,state,current_occurrence_id FROM bookings ORDER BY id").all()).results,before,"foreign native-host reads and cancellations change nothing");
  assert.ok(!(await json("/api/v1/event-types",{secret:primary.secret})).data.some(row=>row.id===event.id));
  assert.deepEqual((await json("/api/v1/hosts",{secret:foreign.secret})).data.map(row=>row.id),[host.id]);
+ const offerHost = await issue(["offered-times:write"], {hostId: profile.id});
+ const offerBody = {eventTypeId: event.id, offeredStarts: slots.slots.slice(1, 4).map(slot => slot.startAt)};
+ assert.ok(!(await json("/api/v1/offered-times/events", {secret: offerHost.secret})).data.some(row => row.id === event.id));
+ assert.equal((await call("/api/v1/offered-times", {secret: offerHost.secret, key: "other-host-offer", body: offerBody})).status, 404);
+ assert.equal((await call("/api/v1/offered-times", {secret: foreign.secret, key: "no-offer-scope-granted", body: offerBody})).status, 403);
+ assert.equal((await call("/api/v1/bookings", {secret: offerHost.secret})).status, 403);
  const registered=await json("/api/app/oauth-applications",{session:true,operatorCookie:admin.cookie,body:{name:"Synthetic Dial delegated app",grantType:"authorization_code",redirectUri:"https://client.example.test/callback",hostId:host.id,scopes:["bookings:read"],expiresAt}},201);
  const verifier="synthetic-dial-pkce-verifier-1704-abcdefghijklmnopqrstuvwxyz",challenge=createHash("sha256").update(verifier).digest("base64url");
  const request={client_id:registered.application.id,redirect_uri:"https://client.example.test/callback",response_type:"code",scope:"bookings:read",state:"synthetic-dial-state-1705",code_challenge:challenge,code_challenge_method:"S256"};

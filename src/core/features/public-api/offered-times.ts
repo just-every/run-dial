@@ -4,6 +4,10 @@ import { validate } from "../../shared/validation";
 import { eventAllowed, idempotent, page, refusal, type ApiEnvironment } from "./support";
 import { offeredTimesInput } from "./request-schemas";
 
+function minimumSpacing(event: { durationMinutes: number; beforeBufferMinutes: number; afterBufferMinutes: number }) {
+  return event.durationMinutes + event.beforeBufferMinutes + event.afterBufferMinutes;
+}
+
 export const offeredTimeRoutes = new Hono<ApiEnvironment>()
   .get("/api/v1/offered-times/events", async c => {
     const credential = c.get("apiCredential");
@@ -11,7 +15,7 @@ export const offeredTimeRoutes = new Hono<ApiEnvironment>()
     const events = [];
     for (const event of await c.get("services").eventTypes.listEventTypes()) {
       if (event.status === "published" && !event.requestOnly && await eventAllowed(c, credential, event.id)) {
-        events.push({ id: event.id, title: event.title, durationMinutes: event.durationMinutes });
+        events.push({ id: event.id, title: event.title, minimumSpacingMinutes: minimumSpacing(event) });
       }
     }
     return page(c, events);
@@ -23,6 +27,10 @@ export const offeredTimeRoutes = new Hono<ApiEnvironment>()
     const event = await c.get("services").eventTypes.getEventType(input.eventTypeId);
     if (event?.status !== "published" || event.requestOnly || !await eventAllowed(c, credential, event.id)) {
       return refusal(c, 404, "event_not_available", "Choose an available event type.");
+    }
+    const starts = input.offeredStarts.map(Date.parse).sort((a, b) => a - b);
+    if (starts.some((start, i) => i > 0 && start - starts[i - 1] < minimumSpacing(event) * 60000)) {
+      return refusal(c, 400, "overlapping_times", "Choose times that leave room for the meeting and its buffers.");
     }
     return idempotent(c, input, async () => {
       const holdHours = 48;

@@ -1,7 +1,8 @@
 import { initialClientChunk } from "./scripts/client-chunks";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { defineConfig } from "vite";
+import { defaultAllowedOrigins, defineConfig, type CorsOptions } from "vite";
+import { extensionOrigin } from "./src/core/features/api-credentials/browser-extension";
 import { cloudflare } from "@cloudflare/vite-plugin";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import tailwindcss from "@tailwindcss/vite";
@@ -87,7 +88,10 @@ export default defineConfig(async ({ command }) => {
     define: { __DIAL_SOURCE_URL__: JSON.stringify(readRepository(process.cwd()).url) },
     // Workerd requests SSR imports through Vite too; allow the imported shared modules
     // and the public capacity manifest without exposing the repository root.
-    server: { fs: { strict: true, allow: ["src", "public", "node_modules", "modules/d1-transport", "modules/dependencies", "modules/demo", "modules/editor", "modules/operator-auth", "modules/owner-claim", "modules/agent-door", "modules/business-settings", "foundation/runtime", "modules/mail", "modules/local-signin", "modules/import-kit", "seed.json", "deploy-site.json", "sample-data/dial-demo.ts", ...portabilityRuntimeFiles], deny: ["**/.rer/**", "**/.seed/**", "**/exports/**", "**/*.rer"] } },
+    // Pass extension preflights through to the Worker's route-specific policy.
+    server: { cors: { origin(origin, done) {
+      done(null!, origin && extensionOrigin.test(origin) ? false : defaultAllowedOrigins);
+    } } satisfies CorsOptions, fs: { strict: true, allow: ["src", "public", "node_modules", "modules/d1-transport", "modules/dependencies", "modules/demo", "modules/editor", "modules/operator-auth", "modules/owner-claim", "modules/agent-door", "modules/business-settings", "foundation/runtime", "modules/mail", "modules/local-signin", "modules/import-kit", "seed.json", "deploy-site.json", "sample-data/dial-demo.ts", ...portabilityRuntimeFiles], deny: ["**/.rer/**", "**/.seed/**", "**/exports/**", "**/*.rer"] } },
     plugins: [demoSockets(), cloudflare({ config: command === "serve" ? (config) => ({ ...(process.env.RER_DEV_ORIGIN ? { vars: { ...config.vars, RER_DEV_ORIGIN: process.env.RER_DEV_ORIGIN, ...devKey, ...demo } } : {}), ...(devKey ? { main: devEntry } : {}), assets: { ...config.assets, run_worker_first: ["/*", "!/@*", "!/src/*", "!/node_modules/*", "!/modules/editor/*"] } }) : undefined, configPath: wranglerConfig, persistState, inspectorPort, viteEnvironment: { name: "ssr" } }), docsSite(), tanstackStart({ prerender: { enabled: false } }), react(), tailwindcss(), archiveSchema(), buildAssets(), archiveOutputGuard()],
   };
 });
