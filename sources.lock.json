@@ -987,7 +987,7 @@
       "executable": false
     },
     "docs/importing.md": {
-      "sha256": "faf83b1826f63731dbf18cadabfb7cbaf706564e9ac7407244b3330903116818",
+      "sha256": "0dc4163a977d95509f0be32e41dacefc3e0221530ffb5d6a4c3122065ec7c378",
       "executable": false
     },
     "docs/install.md": {
@@ -7011,7 +7011,7 @@
       "executable": false
     },
     "src/core/features/move-in/external-source.ts": {
-      "sha256": "2b7cdc923ef12367d5a503d2331542a729ae2f967b9051ac49e5f68e06a5693a",
+      "sha256": "93f4e819069ceb15bbbccdb4062450a656da9fa542b4acce6f44df00102ffacc",
       "executable": false
     },
     "src/core/features/move-in/facts.ts": {
@@ -7023,7 +7023,7 @@
       "executable": false
     },
     "src/core/features/move-in/map-bookings.ts": {
-      "sha256": "8658684819dce915f6a4b85c40766cadaf9ecd9c4a67390711ae460d0de776c5",
+      "sha256": "ef7d827949ecf77c47218b0a52f08760cc150bd6a5ebb9721e0ec1e38548eb6d",
       "executable": false
     },
     "src/core/features/move-in/map-events.ts": {
@@ -7035,7 +7035,7 @@
       "executable": false
     },
     "src/core/features/move-in/model.ts": {
-      "sha256": "d664f825fe21c93f5fd44ea29ee9cd15f807cdf801d4bc4fd87590d1ece26a5a",
+      "sha256": "f766633907710c0deb8c44f430956fa7ff52d3303eb3d4065e78d5f6169bee8a",
       "executable": false
     },
     "src/core/features/move-in/native-predicates.ts": {
@@ -7047,7 +7047,7 @@
       "executable": false
     },
     "src/core/features/move-in/planning.ts": {
-      "sha256": "511d9f01e335349800cc3117b54957c226695287dde9a60c757160b9345cc4ed",
+      "sha256": "8ac6c9335a9240c4a34a517631d1e1431d4f5fa5be10d0e975d0089602e47b33",
       "executable": false
     },
     "src/core/features/move-in/providers/api-calcom-bookings.ts": {
@@ -7078,8 +7078,16 @@
       "sha256": "11db8c48e3ff36423a2daaee000350019698b1672503040f73771bf68cb48534",
       "executable": false
     },
+    "src/core/features/move-in/providers/calendly-csv-time.ts": {
+      "sha256": "1a1f109e8a895391775963a449e81308854f38adcaf0545c1608d42c3afa17b0",
+      "executable": false
+    },
+    "src/core/features/move-in/providers/calendly-csv.ts": {
+      "sha256": "892d410c5f9ae772d8872e97cf41e10d87f1fbbefa7bc5a5127287787f10146b",
+      "executable": false
+    },
     "src/core/features/move-in/providers/csv.ts": {
-      "sha256": "7ef6d626f7b45529bfe4834f247691b0d7e81f2e900ad4957e58dae856675568",
+      "sha256": "55752dbf253b680e45a92099867371a780e503b44d3923c5fbf47f2483727235",
       "executable": false
     },
     "src/core/features/move-in/providers/generic.ts": {
@@ -7095,11 +7103,11 @@
       "executable": false
     },
     "src/core/features/move-in/routes.ts": {
-      "sha256": "06c2febe5de3aff2938a39be0474529143306c55d32cd76585a7500c8956cd40",
+      "sha256": "4342b007a066004d062f520f2e3b5c33381d130281afb92ce2040bec4f6ce919",
       "executable": false
     },
     "src/core/features/move-in/service.ts": {
-      "sha256": "de6649625158b6195e5b9d3eb1097832d34661caa3e46531d8e8695e02f9c3e5",
+      "sha256": "df8e300d3aba96a0dfebc71371bb5a541c4653fa155cf31d89c58b5439fe6f96",
       "executable": false
     },
     "src/core/features/move-in/source-claims.ts": {
@@ -7107,7 +7115,7 @@
       "executable": false
     },
     "src/core/features/move-in/source.ts": {
-      "sha256": "3ed1d50991b5086100ddfad070492a08e2a5a5be8c76d2fa8e993b823d97e73e",
+      "sha256": "78c3392a8c2bc4ae8070c58392747c1670de4f06cbd45ceed6936188da91436c",
       "executable": false
     },
     "src/core/features/move-in/switch-over.ts": {
@@ -7127,7 +7135,7 @@
       "executable": false
     },
     "src/core/features/move-in/ui/move-in-card.tsx": {
-      "sha256": "b96823ed8aaa05b49c78e8155ef935e6fb8bf0c9f58270a66bc48aa884ac6b1a",
+      "sha256": "73afac24af2c8ec45d1a5c7c2bf33997240633ff6f8f41227aac418644e0eaf1",
       "executable": false
     },
     "src/core/features/move-in/ui/scheduler-source.tsx": {
@@ -7135,7 +7143,7 @@
       "executable": false
     },
     "src/core/features/move-in/ui/switch-over-card.tsx": {
-      "sha256": "5b64b7c6c02e72885053974f4fa76dc234fa1bb604233f7ef54330361dd8ca4a",
+      "sha256": "8e229d01bc7d7b3d8084755c55ab8edadefcfa6e9caa0db385bcafb167f2ff49",
       "executable": false
     },
     "src/core/features/move-in/upload-generation.ts": {
@@ -10219,7 +10227,7 @@
       "executable": false
     },
     "tests/move-in-download.test.mjs": {
-      "sha256": "2d76299ebc510d262b5cad1948ad69e5e946315349cba47b315e1e60edd31a59",
+      "sha256": "95307cf4080bbb148876a005e748e78ccead8136f495387e47fc641d6403cff7",
       "executable": false
     },
     "tests/move-in-portability.test.mjs": {
@@ -10260,6 +10268,10 @@
     },
     "tests/move-in/equal-operators.mjs": {
       "sha256": "1174a5350ac87e5b9ebbe4676f3ebba62305bbad3456c254a8c9594b3ef05bc2",
+      "executable": false
+    },
+    "tests/move-in/fixtures/calendly-meetings.csv": {
+      "sha256": "a3b8d2d03542b8b31d2c7ab2946052bf72a213663e8b019014a2f0ee03c51c5c",
       "executable": false
     },
     "tests/move-in/fixtures/capacity.expected.json": {
@@ -10571,7 +10583,7 @@
       "executable": false
     },
     "tests/move-in/fixtures/SOURCES.md": {
-      "sha256": "ab60b782e9e3614d12cc81fcb3cd6eda79dfe2e9365a21f0e2b58ef1be7d2d64",
+      "sha256": "1b8f512b7063ee9a2200fcb269678d9245b8827d2690af852730b54f3217bf17",
       "executable": false
     },
     "tests/move-in/history.mjs": {
@@ -10595,7 +10607,7 @@
       "executable": false
     },
     "tests/move-in/scheduler-journey.mjs": {
-      "sha256": "ecfe7da285347edc324bddd3ff8ea34b8db35e47b095dd00e897335b2e18f399",
+      "sha256": "326ffcd8c1e77c731a00ec777855f01b42135103aebd94bb7d01afc41627e277",
       "executable": false
     },
     "tests/move-in/upload.mjs": {

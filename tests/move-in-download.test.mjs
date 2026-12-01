@@ -6,8 +6,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { contract } from './contract.mjs';
 import { download } from '../scripts/move-in/download.mjs';
-import { schedulerImports, schedulerConnections } from './move-in/scheduler-journey.mjs';
-contract('MIGRATE-004','scheduler captures and CSV or calendar templates preview losses, import silently, undo and fence erased or revoked replays',schedulerImports);
+import { calendlyCsvImport, schedulerImports, schedulerConnections } from './move-in/scheduler-journey.mjs';
+contract(['DATA-003','MIGRATE-004'],'scheduler captures and CSV or calendar templates preview losses, import silently, undo and fence erased or revoked replays',async()=>{
+ await schedulerImports();
+ await calendlyCsvImport();
+});
 contract('MIGRATE-004','scheduler API connection uses native authority and refuses member captures and CSV previews without writes',schedulerConnections);
 const fixture=new URL('./move-in/fixtures/edges/',import.meta.url);
 contract('DATA-003','local GET-only downloader retains exact paged bytes and fails closed without disclosing credentials',async()=>{

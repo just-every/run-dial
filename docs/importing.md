@@ -3,6 +3,30 @@
 For Cal.com or SavvyCal, use the [scheduler API capture guide](importing-schedulers.md).
 For Doodle and other schedulers, use the [CSV and calendar templates](importing-templates.md).
 
+## Calendly meetings CSV
+
+In Calendly Calendar, filter to one host and the date range you want, then
+select **Export**. In **Settings → Move in**, select the downloaded CSV on its
+own. The file needs the meeting and invitee UUID columns.
+[Calendly export steps](https://calendly.com/help/tracking-and-reporting#export-meeting-data) ·
+[Calendly column reference](https://calendly.com/help/how-to-import-missing-data-from-calendly-into-salesforce)
+
+For times without offsets, choose the CSV's time zone and check the converted
+times in the preview. Use the saved API capture below for ambiguous local
+times. Validation uses synthetic data based on the public headers.
+
+Dial brings across future confirmed bookings with one invitee and no additional
+guests, including their times, creation date, location, invitee details,
+answers and UTM attribution. It creates private drafts from observed event type
+names and lengths. Review the drafts' settings and configure their availability
+and location before publishing. The preview names skipped bookings and omitted
+columns, including guest, cancellation, reminder, consent, payment, CRM and
+meeting-note data. The CSV has no event-type configuration, booking links or
+capture timestamp. Use the saved API capture from the start if you plan to
+catch up from newer snapshots.
+
+## Calendly saved API responses
+
 Dial reads saved Calendly API responses. **Synthetic-only validation:** examples
 written from public documentation have been checked; no real account export has
 been supplied. Dial's Worker never receives your source token.
@@ -29,8 +53,7 @@ catch-up can see cancellations and reschedules), and each event's `/invitees`,
 following every `pagination.next_page` including empty pages. Create
 manifest version 1 with capturedAt and files with name, resource, page, size,
 sha256 and capturedAt, matching the command's format. No token, request URL or
-cursor belongs in the manifest. CSV is not accepted because the reviewed public
-help does not specify a complete stable export column schema.
+cursor belongs in the manifest.
 
 Select manifest.json and all response files together in **Settings → Move in**.
 The Overview checklist also links there. Preview writes nothing. It shows the

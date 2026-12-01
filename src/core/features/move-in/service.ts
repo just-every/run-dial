@@ -31,7 +31,7 @@ export class MoveInService{
   const events=new Map((await this.db.prepare('SELECT * FROM event_types').all<Row>()).results.map(row=>[String(row.id),row]));return {profile,slugs,busy,existing,events};
  }
  async preview(files:SavedFile[],choices:Choices,asOf:string,session:SessionRecord,uploadIdentity?:string,applying=false){
-  const source=await readSavedFiles(files),context=importContext(this.db,session);
+  const source=await readSavedFiles(files,choices.csvZone),context=importContext(this.db,session);
   await guardErasedInvitees(context.destination,source.data.invitees.map(invitee=>invitee.uri),this.db);
   const previous=(await this.db.prepare("SELECT id,operation_key FROM ik_jobs WHERE principal_id=? AND destination='dial' ORDER BY rowid DESC").bind(session.id).all<{id:string;operation_key:string}>()).results;
   const identity=(artifacts:typeof source.bundle.artifacts)=>canonicalJson(artifacts.map(a=>({name:a.name,sha256:a.sha256,size:a.size})).sort((a,b)=>a.name.localeCompare(b.name)));
@@ -51,8 +51,9 @@ export class MoveInService{
   const upload=uploadIdentity?await verifyUploadIdentity(uploadIdentity,this.secret,binding):await issueUploadIdentity(this.secret,{...binding,asOf:existing?reportFromPlan(existing).asOf:asOf});
   if(existing){const report=reportFromPlan(existing,'already here');report.items=report.items.map(item=>({...item,reason:`Already here. ${item.reason}`}));return {plan:existing,report,uploadIdentity:upload.identity,generation,operationKey};}
   const mode=await captureMode(this.db,source.data);
+  if(mode.mode==='catch-up'&&source.capturedAt===null)throw new Error('Calendly CSV exports may be filtered and have no capture time. Use a saved API capture for a new move-in after undoing this CSV import. Nothing was saved.');
   const catchUp=mode.mode==='catch-up'?{known:mode.known,imported:await importedBookings(this.db)}:undefined;
-  const {plan}=await planMoveIn(files,choices,asOf,await this.snapshot(),context,this.secret,upload.nonces,catchUp);
+  const {plan}=await planMoveIn(source,choices,asOf,await this.snapshot(),context,this.secret,upload.nonces,catchUp);
   await guardErasedSources(plan,this.db);await reserveSourceContext(plan,context);
   return {plan,report:reportFromPlan(plan,'preview',await describeDifferences(this.db,captureFacts(plan).differences)),uploadIdentity:upload.identity,generation};
  }

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { confirmAuthLink } from '../auth-client.mjs';
 import { runtime, instant } from './runtime.mjs';
 import { savedUploader } from './upload.mjs';
@@ -53,6 +54,56 @@ export async function schedulerImports(){
    assert.equal((await rt.upload('preview',source.files)).status,401,'Revoked native session cannot issue a review');
   }finally{await rt.close();}
  }
+}
+
+export async function calendlyCsvImport(){
+ const rt=await runtime();
+ try{
+  const bytes=await readFile(new URL('./fixtures/calendly-meetings.csv',import.meta.url));
+  const files=[{name:'Calendly meetings (1).csv',bytes}];
+  const options={choices:{csvZone:'America/New_York'}};
+  const before=await snapshot(rt);
+  const wrong=await result(await rt.upload('preview',[{name:'bookings.csv',bytes:Buffer.from('Name,Email\nAda,ada@example.test\n')}]),400);
+  assert.match(wrong.error.message,/Calendly.*Export/u);
+  const noZone=await result(await rt.upload('preview',files),400);
+  assert.match(noZone.error.message,/CSV time zone/u);
+  const {report}=await result(await rt.upload('preview',files,options));
+  assertReport(report);
+  assert.equal(report.capturedAt,null);
+  assert.equal(report.bookingCounts.toImport,1);
+  assert.equal(report.bookingCounts.cancelled,1);
+  assert.equal(report.bookingCounts.severalInvitees,1);
+  assert.equal(report.sourceUser.name,'Maya Chen');
+  const omitted=new Set(report.items.filter(item=>item.outcome==='skipped').map(item=>item.name));
+  for(const field of ['Guest Email(s)','Cancellation reason','Text Reminder Number','Meeting Notes','Event Price','Salesforce UUID'])assert.ok(omitted.has(field),field);
+  const approval={fingerprint:report.fingerprint,acknowledged:true};
+  await result(await rt.upload('apply',files,{...approval,choices:{csvZone:'America/Los_Angeles'}}),400);
+  assert.deepEqual(await snapshot(rt),before,'Preview and mismatched Apply write nothing');
+  const applied=await complete(rt,await result(await rt.upload('apply',files,{...approval,...options})));
+  const bookings=await result(await rt.api('/api/app/bookings')),events=await result(await rt.api('/api/app/event-types'));
+  assert.equal(bookings.length,1);
+  const [booking]=bookings;
+  assert.equal(booking.imported,1);
+  assert.equal(booking.eventTitle,'Project kickoff');
+  assert.equal(booking.inviteeName,'Ada Example');
+  assert.equal(booking.inviteeEmail,'ada@example.test');
+  assert.equal(booking.inviteeTimezone,'America/Los_Angeles');
+  assert.equal(booking.occurrence.startAt,'2027-01-05T15:00:00.000Z');
+  assert.equal(booking.occurrence.endAt,'2027-01-05T15:30:00.000Z');
+  assert.equal(booking.createdAt,'2026-12-15T14:00:12.000Z');
+  assert.equal(booking.locationValue,'Main office, Suite 4');
+  assert.deepEqual(booking.attribution,{utm_campaign:'january',utm_medium:'email',utm_source:'newsletter'});
+  assert.ok(booking.answers.some(answer=>answer.label==='Project goal'&&answer.value==='A new, useful\nworkspace'));
+  assert.equal(events.length,1);assert.equal(events[0].status,'draft');assert.equal(events[0].listed,false);
+  assert.equal((await result(await rt.upload('preview',files,options))).report.state,'already here');
+  const custody=await result(await rt.api(`/__fixtures/import-custody/${applied.job.id}`));
+  assert.deepEqual(Buffer.from(custody.originals.find(item=>item.name===files[0].name).original.base64,'base64'),bytes);
+  await noEffects(rt);
+  await complete(rt,await result(await rt.api(`/api/app/move-in/jobs/${applied.job.id}/undo`,{method:'POST'})),'undone');
+  assert.deepEqual(await result(await rt.api('/api/app/bookings')),[]);
+  assert.deepEqual(await result(await rt.api('/api/app/event-types')),[]);
+  await noEffects(rt);
+ }finally{await rt.close();}
 }
 
 export async function schedulerConnections(){

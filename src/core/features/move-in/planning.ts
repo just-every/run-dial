@@ -1,7 +1,7 @@
 import { reportV2 } from './report-schema';
 import { planD1Import, canonicalJson, sha256, type D1ImportContext, type ImportPlan, type TargetEffect } from '../../../../modules/import-kit/src/d1/index.ts';
 import { deriveOpaqueToken, hashToken } from '../../platform/auth/tokens';
-import { readSavedFiles, namespace, importLimits, type SavedFile } from './source';
+import { type readSavedFiles, namespace, importLimits } from './source';
 import { readFileSource } from '../../../../modules/import-kit/src/readers/index.ts';
 import { stableId, json, validZone, safeText, type Choices, type NativeValue, type Snapshot, type Accounting } from './model';
 import { mapEvent } from './map-events';
@@ -16,9 +16,9 @@ import type { Difference } from './difference-report';
 export type CatchUp={known:Set<string>;imported:ImportedBooking[]};
 /** The capture's identity: its file names and digests, as the upload review binds them. */
 export const captureIdentity=(artifacts:Array<{name:string;sha256:string;size:number}>)=>sha256(canonicalJson(artifacts.map(a=>({name:a.name,sha256:a.sha256,size:a.size})).sort((a,b)=>a.name.localeCompare(b.name))));
-export async function planMoveIn(files:SavedFile[],choices:Choices,asOf:string,snapshot:Snapshot,context:D1ImportContext,secret:string,nonces:string[],catchUp?:CatchUp){
+export async function planMoveIn(source:Awaited<ReturnType<typeof readSavedFiles>>,choices:Choices,asOf:string,snapshot:Snapshot,context:D1ImportContext,secret:string,nonces:string[],catchUp?:CatchUp){
  if(!Number.isFinite(Date.parse(asOf)))throw new Error('Invalid as-of instant.');
- const {bundle,data,origins,capturedAt,losses}=await readSavedFiles(files);const user=data.user[0];
+ const {bundle,data,origins,capturedAt,losses}=source;const user=data.user[0];
  const zone=choices.zone??String(snapshot.profile?.timezone??user.timezone);if(!validZone(zone))throw new Error('Choose a valid IANA host timezone.');
  const effects=new Map<string,TargetEffect>();
  const artifact=bundle.artifacts[0],capture=captureIdentity(bundle.artifacts);
@@ -83,7 +83,7 @@ export async function planMoveIn(files:SavedFile[],choices:Choices,asOf:string,s
  const plan=await planD1Import(bundle,{version:'1',map:source=>({effects:effects.has(source.sourceId)?[effects.get(source.sourceId)!]:[],unmapped:(source.payload as {accounting:Accounting[]}).accounting.filter(a=>a.outcome!=='imported').map(a=>({field:a.kind,reason:a.reason}))})},context);
  return {plan};
 }
-type Metadata={raw?:{asOf?:string;zone?:string;mode?:'first'|'catch-up';capturedAt?:string;sourceUser?:{name:string;timezone:string;slug:string};alreadyHere?:{profile:number;eventTypes:number;bookings:number}}};
+type Metadata={raw?:{asOf?:string;zone?:string;mode?:'first'|'catch-up';capturedAt?:string|null;sourceUser?:{name:string;timezone:string;slug:string};alreadyHere?:{profile:number;eventTypes:number;bookings:number}}};
 export function reportFromPlan(plan:ImportPlan,state='preview',differences:Difference[]=[]){
  const metadata=plan.entries.find(e=>e.source.kind==='metadata')?.source.payload as Metadata|undefined;
  const items=plan.entries.flatMap(e=>e.erased?[]:((e.source.payload as {accounting?:Accounting[]}).accounting??[]));

@@ -47,7 +47,9 @@ export function SwitchOverCard({className=''}:{className?:string}){
    </ul>
   </Row>
   <section className="space-y-1 rounded-lg bg-[#f1f6f2] p-4 text-sm"><h3 className="font-semibold">Last capture</h3>
-   {state.lastCapture?<p>{state.lastCapture.capturedAt?`Captured ${instant(state.lastCapture.capturedAt,zone)}, ${state.lastCapture.ageDays} ${state.lastCapture.ageDays===1?'day':'days'} ago.`:`Reviewed ${instant(state.lastCapture.asOf,zone)}; this import predates recorded capture times.`} Bookings made at Calendly after it are not here yet: capture again and catch up before you switch.</p>:<p>No capture has been applied yet.</p>}
+   {state.lastCapture?<p>{state.lastCapture.capturedAt
+    ?`Captured ${instant(state.lastCapture.capturedAt,zone)}, ${state.lastCapture.ageDays} ${state.lastCapture.ageDays===1?'day':'days'} ago. Bookings made at Calendly after it are not here yet: capture again and catch up before you switch.`
+    :`Reviewed ${instant(state.lastCapture.asOf,zone)}. The capture time is unavailable. Check Calendly for bookings outside this import before you switch.`}</p>:<p>No capture has been applied yet.</p>}
   </section>
  </Card>;
 }

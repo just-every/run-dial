@@ -34,9 +34,11 @@ boolean secret visibility field; it uses string/text/single_select/multi_select
 question types. Existing scheduled-event duration comes from actual start/end
 instants, not the event-type's current duration.
 
-Public help establishes that CSV exports exist, but the reviewed help pages do
-not specify a complete stable column and value schema for a saved scheduled-event
-export. No CSV booking path is implemented. Save API responses instead.
+The synthetic `calendly-meetings.csv` uses the raw meeting export columns.
+The public guide does not specify the raw timestamp zone. This fixture uses
+offset-free values and supplies the export zone explicitly during review.
+[Calendly column reference](https://calendly.com/help/how-to-import-missing-data-from-calendly-into-salesforce) ·
+[Calendly Community export example](https://community.calendly.com/how-do-i-40/can-t-find-the-meeting-notes-on-the-past-meeting-excel-1315)
 
 Source URI identifiers use the documented API origin with synthetic identifiers.
 All invitee addresses, destination URLs and phone numbers are reserved examples.
