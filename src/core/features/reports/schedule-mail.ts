@@ -16,6 +16,6 @@ export function scheduledReportMail(appUrl: string, cadence: ReportCadence, even
   ]);
   return { subject, text: [
     subject, `${fromDate} through ${throughDate} (${timezone})`, `Event type: ${eventTitle}`, "",
-    ...totals, "", `Open the scheduling report: ${link.href}`,
+    ...totals, "", `Open the scheduling report (workspace owners): ${link.href}`,
   ].join("\n") };
 }

@@ -32,13 +32,19 @@ export class ReportSchedulesService {
     const profile = await this.profiles.getProfile();
     if (!profile) return;
     const instant = now.toISOString();
+    const failures: Error[] = [];
     for (const schedule of await this.repository.due(hostDateForInstant(instant, profile.timezone))) {
-      const period = previousReportPeriod(schedule.cadence, schedule.nextOn);
-      const result = await this.reports.report({ ...period, eventTypeId: schedule.eventTypeId ?? undefined }, now);
-      if (result.kind !== "report") throw new Error(`Could not build scheduled report: ${result.kind}`);
-      const eventTitle = schedule.eventTypeTitle ?? (schedule.eventTypeId ? "Deleted event type" : "All event types");
-      const message = scheduledReportMail(this.appUrl, schedule.cadence, eventTitle, result.report);
-      await this.repository.dispatch(schedule, nextReportBoundary(schedule.cadence, schedule.nextOn), instant, message);
+      try {
+        const period = previousReportPeriod(schedule.cadence, schedule.nextOn);
+        const result = await this.reports.report({ ...period, eventTypeId: schedule.eventTypeId ?? undefined }, now);
+        if (result.kind !== "report") throw new Error(result.kind);
+        const eventTitle = schedule.eventTypeTitle ?? (schedule.eventTypeId ? "Deleted event type" : "All event types");
+        const message = scheduledReportMail(this.appUrl, schedule.cadence, eventTitle, result.report);
+        await this.repository.dispatch(schedule, nextReportBoundary(schedule.cadence, schedule.nextOn), instant, message);
+      } catch (cause) {
+        failures.push(new Error(`Could not dispatch report schedule ${schedule.id} for ${schedule.nextOn}`, { cause }));
+      }
     }
+    if (failures.length) throw new AggregateError(failures, "Some scheduled reports could not be dispatched");
   }
 }

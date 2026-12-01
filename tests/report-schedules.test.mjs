@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { build } from "esbuild";
 import { confirmAuthLink } from "./auth-client.mjs";
 import { contract } from "./contract.mjs";
 import { bookingRuntime } from "./move-in/booking-runtime.mjs";
@@ -98,7 +99,7 @@ contract("REPORT-003", "owners schedule filtered weekly and monthly summaries to
       assert.match(text, /^Bookings rescheduled: 1$/m);
       assert.match(text, /^Bookings cancelled: 0$/m);
       assert.doesNotMatch(text, /@report\.test|\/manage\/|token=/);
-      const open = new URL(text.split("Open the scheduling report: ")[1]);
+      const open = new URL(text.split("Open the scheduling report (workspace owners): ")[1]);
       assert.equal(open.pathname, "/app/bookings");
       assert.deepEqual(Object.fromEntries(open.searchParams), { view: "report", from: "2026-03-02", to: "2026-03-08", eventTypeId: deep.id });
     }
@@ -142,7 +143,37 @@ contract("REPORT-003", "owners schedule filtered weekly and monthly summaries to
     assert.ok(afterRemoval.schedules.every(schedule => schedule.recipients.every(recipient => recipient.id !== memberId)));
     const removedSelections = await runtime.db.prepare("SELECT id FROM report_schedule_recipients WHERE operator_id = ?").bind(memberId).all();
     assert.deepEqual(removedSelections.results, [], "erasing a member also erases their recipient selections");
+
+    // An older schedule whose cursor write fails must not starve a later one.
+    await setClock("2026-05-04T12:00:00.000Z");
+    const invalid = await runtime.data(schedules, { cadence: "weekly", recipientIds: [operator.id] }, 201);
+    await setClock("2026-05-11T12:00:00.000Z");
+    const healthy = await runtime.data(schedules, { cadence: "weekly", recipientIds: [operator.id] }, 201);
+    await runtime.db.prepare(`CREATE TRIGGER fixture_report_cursor_failure BEFORE UPDATE OF next_on ON report_schedules
+      WHEN OLD.id = '${invalid.id}' BEGIN SELECT RAISE(ABORT, 'fixture_report_cursor_failure'); END`).run();
+    const failedTick = await runtime.api("/__fixtures/report-cron", {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ now: "2026-05-18T04:00:00.000Z" }),
+    });
+    assert.equal(failedTick.status, 500, "Cron reports the failed dispatch");
+    const due = (await runtime.data(schedules)).schedules;
+    assert.equal(due.find(schedule => schedule.id === invalid.id).nextOn, "2026-05-11");
+    assert.equal(due.find(schedule => schedule.id === healthy.id).nextOn, "2026-05-25");
+    const dispatches = await runtime.db.prepare("SELECT idempotency_key AS key FROM delivery_outbox WHERE idempotency_key LIKE ? OR idempotency_key LIKE ?")
+      .bind(`report:${invalid.id}:%`, `report:${healthy.id}:%`).all();
+    assert.deepEqual(dispatches.results, [{ key: `report:${healthy.id}:2026-05-18:${operator.id}` }], "the failed period rolls back its mail while the other dispatch commits");
   } finally {
     await runtime.close();
   }
+});
+
+contract("REPORT-003", "report disable paths with encoded segments use the operator notification gate", async () => {
+  const compiled = await build({ entryPoints: ["src/core/platform/operator-notification-boundary.ts"], bundle: true, write: false, platform: "node", format: "esm" });
+  const { isOperatorNotificationMutation } = await import(`data:text/javascript;base64,${Buffer.from(compiled.outputFiles[0].text).toString("base64")}`);
+  const app = "https://dial.test";
+  const disable = `${app}${schedules}/${memberId}/disable`;
+  for (const url of [disable, disable.replace("/disable", "/%64isable"), disable.replace("/reports/", "/%72eports/")]) {
+    assert.equal(isOperatorNotificationMutation(new Request(url, { method: "POST" })), true);
+  }
+  assert.equal(isOperatorNotificationMutation(new Request(disable)), false);
+  assert.equal(isOperatorNotificationMutation(new Request(`${app}${schedules}`, { method: "POST" })), false);
 });

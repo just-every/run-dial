@@ -44,7 +44,7 @@ const worker = {
     const runtime = parseRuntimeEnvironment(env);
     if (url.pathname === "/auth/owner-claim") return (await ownerClaim(env.DB, runtime, request)) ?? new Response("Not found", { status: 404 });
     // Preserve the actual request method, cookies, Host and Origin inside the shared gate.
-    if (isOperatorNotificationMutation(url.pathname, request.method)) {
+    if (isOperatorNotificationMutation(request)) {
       return forwardBookingRequest(env, operatorNotificationBoundary, request);
     }
     const bookingId = await bookingMutationTarget(request, env);

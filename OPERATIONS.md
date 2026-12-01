@@ -333,6 +333,11 @@ watch scheduling. The source erasure journal continues invalidating snapshots;
 a pending erasure refuses export and restore. Local hosted-stand-in proof does
 not claim live Cloudflare deployment or provider recovery.
 
+Report schedules keep their frequency, event filter, recipients, and send date
+in the archive. The archive records all schedules as disabled. To resume
+scheduled email after restoring, create a new schedule on the scheduling
+report screen.
+
 Legacy dial-export.v2 archives are not read by the current transfer path.
 Restore one with its original revision into an isolated installation, then
 export it in the current format. Never restore an archive over existing owner

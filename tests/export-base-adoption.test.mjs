@@ -85,10 +85,11 @@ contract('DATA-001', 'the actual Base cancellation ledger survives the full popu
     assert.deepEqual(archivedAudit, audit, 'owner export retains every agent audit field in sequence order');
     assert.equal(archive.tables.some(table => table.name === 'routing_capabilities'), false, 'routing replay authority stays local');
     const archivedSchedule = archive.tables.find(table => table.name === 'report_schedules').rows[0];
-    assert.equal(archivedSchedule.disabled_at, archivedSchedule.updated_at, 'export retires active scheduled reports');
+    const sourceSchedule = source.db.prepare('SELECT * FROM report_schedules').get();
+    assert.equal(sourceSchedule.disabled_at, null, 'export leaves the original schedule active');
+    assert.deepEqual(archivedSchedule, { ...sourceSchedule, disabled_at: sourceSchedule.updated_at });
     const archivedRecipient = archive.tables.find(table => table.name === 'report_schedule_recipients').rows[0];
-    assert.equal(archivedRecipient.schedule_id, archivedSchedule.id);
-    assert.equal(archivedRecipient.operator_id, 'owner', 'the recipient selection survives the archive');
+    assert.deepEqual(archivedRecipient, { ...source.db.prepare('SELECT * FROM report_schedule_recipients').get() });
     const archivedWorkflow = archive.tables.find(table => table.name === 'workflow_rules').rows[0];
     assert.equal(archivedWorkflow.enabled, 0, 'restored workflow configuration never carries live outbound authority');
     assert.equal(archivedWorkflow.enabled_at, null);
@@ -126,6 +127,11 @@ contract('DATA-001', 'the actual Base cancellation ledger survives the full popu
     }
     const ledger = source.db.prepare('SELECT * FROM oa_invitation_cancellations').all();
     const destination = testPlatform(target.db);
+    const activeSchedule = await createArchive(testPlatform(source.db), undefined, {
+      transformRow: (name, row) => name === 'report_schedules' ? { ...row, disabled_at: null } : row,
+    });
+    await assert.rejects(restoreArchive(destination, activeSchedule), /archive-unsafe-state/);
+    assert.equal(target.db.prepare('SELECT count(*) AS n FROM report_schedules').get().n, 0);
     const forged = await createArchive(testPlatform(source.db), undefined, { transformRow: (name, row) => name === 'bookings' ? { ...row, invitee_name_folded: 'attacker supplied unrelated match' } : row });
     await assert.rejects(restoreArchive(destination, forged), /archive-invalid-search-values/);
     assert.equal(target.db.prepare('SELECT count(*) AS n FROM bookings').get().n, 0, 'forged derived search data cannot cross the atomic restore boundary');

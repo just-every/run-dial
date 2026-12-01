@@ -118,7 +118,7 @@ const worker = {
       return Response.json({ id });
     }
     if (url.pathname.startsWith("/__fixtures/")) return handleFixtures(request, env, servicesFor);
-    if (isOperatorNotificationMutation(url.pathname, request.method)) return forwardBookingRequest(env, operatorNotificationBoundary, request);
+    if (isOperatorNotificationMutation(request)) return forwardBookingRequest(env, operatorNotificationBoundary, request);
     const target = await bookingMutationTarget(request, env);
     return target ? forwardBookingRequest(env, target, request) : app.fetch(request, env, context);
   },

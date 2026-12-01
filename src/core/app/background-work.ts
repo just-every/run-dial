@@ -37,10 +37,9 @@ export async function runScheduledWork(env: AppBindings, services: AppServices) 
   try {
     await services.reportSchedules.sweep();
   } finally {
-    // A report failure still leaves the existing delivery and webhook queues moving.
+    // Keep the existing Cron steps running if report generation fails.
     await services.delivery.enqueueDue(env.JOBS);
     await services.webhooks.delivery.enqueue(env.JOBS);
+    await new PublicAdmissionGate(env.DB, parseRuntimeEnvironment(env)).expire();
   }
-  // Admission-state cleanup cannot prevent the independent booking recovery work above.
-  await new PublicAdmissionGate(env.DB, parseRuntimeEnvironment(env)).expire();
 }
