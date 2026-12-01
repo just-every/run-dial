@@ -63,6 +63,7 @@ export const applicationTables = [
   "calendar_connection_health_changes",
   "calendar_connections",
   "calendar_deletion_probes",
+  "calendar_free_hosts",
   "calendar_oauth_states",
   "calendar_push_channels",
   "delivery_attempts",

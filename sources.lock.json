@@ -1015,7 +1015,7 @@
       "executable": false
     },
     "ERASURE.md": {
-      "sha256": "68e46413509d3a93fc6cffc5d349c059c5221f542cc0c04c1a64c5776c013606",
+      "sha256": "a295910b6a56361ebee5c5cf24f36232fc100c80b073c312ff49c80f269d4fca",
       "executable": false
     },
     "eslint.config.mjs": {
@@ -6523,7 +6523,7 @@
       "executable": false
     },
     "src/core/features/erasure/census.ts": {
-      "sha256": "46d7bf7059c3bd2703343b8052fd73273240ad4d29c1bba128540e021cac8bfc",
+      "sha256": "9b6ca96c1ea58938a794fd8272ef3c61528538fffa6a4edd83ce285406437fa0",
       "executable": false
     },
     "src/core/features/erasure/entitlements.ts": {
