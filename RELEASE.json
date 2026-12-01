@@ -14,7 +14,7 @@
     }
   ],
   "contractChanges": {
-    "FLOW-003": "PARTIAL. The owner can configure one custom follow-up per event type with a delay and optional attendance requirement. The native journey proves rescheduling, cancellation and one delivery after the attendance mark. Automatic outstanding-balance links remain to build."
+    "FLOW-003": "PARTIAL. The owner can configure one custom follow-up per event type with a delay and optional attendance requirement. The native journey proves rescheduling, cancellation and one delivery after an attendance correction. Automatic outstanding-balance links and assigned-host sender identity remain open."
   },
   "extensionPointChanges": [],
   "migrations": [
@@ -24,5 +24,5 @@
     }
   ],
   "breaking": false,
-  "agentUpdateInstructions": "Apply migration 0105 in place after a backup. Existing workflows keep their booking-created trigger and every event type starts with follow-up emails off. Configure follow-ups in the event type’s email settings. The existing mail relay keeps its held key and sender."
+  "agentUpdateInstructions": "Update Dial 0.5.2 in place with the pinned rer 0.2.140. Back up before applying migration 0105. Existing workflows keep their booking-created trigger and every event type starts with follow-up emails off. Configure follow-ups in the event type’s email settings. The deployment retains the existing mail relay configuration and reads relay health from real sends."
 }

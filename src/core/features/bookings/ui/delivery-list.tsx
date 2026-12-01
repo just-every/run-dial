@@ -18,7 +18,9 @@ function deliveryLabel(kind: string) {
 
 function deliveryStatus(delivery: Delivery, state = delivery.state) {
   switch (state) {
-    case "pending": return delivery.attempts > 0 ? "Retrying" : "Queued";
+    case "pending":
+      if (delivery.lastErrorCode === "workflow_waiting") return "Waiting for attendance";
+      return delivery.attempts > 0 ? "Retrying" : "Queued";
     case "processing": return "Processing";
     case "succeeded": return ["mail_send", "reminder"].includes(delivery.kind) ? "Sent" : "Completed";
     case "failed": return "Failed";
@@ -36,7 +38,7 @@ export function DeliveryList({ deliveries, working, onRetry }: { deliveries: Del
       {delivery.recipient ? <p className="mt-1 text-soft">To: {delivery.recipient}</p> : null}
       {delivery.subject ? <p className="mt-1 text-ink">{delivery.subject}</p> : null}
       {delivery.attempts > 0 ? <p className="mt-1 text-muted">Attempts: {delivery.attempts}</p> : null}
-      {delivery.lastErrorCode ? <p className="mt-1 text-danger">Last failure: {delivery.lastErrorCode.replaceAll("_", " ")}</p> : null}
+      {delivery.lastErrorCode && delivery.lastErrorCode !== "workflow_waiting" ? <p className="mt-1 text-danger">Last failure: {delivery.lastErrorCode.replaceAll("_", " ")}</p> : null}
       {delivery.retryState ? <p className="mt-2 text-soft">Retry: {deliveryStatus({ ...delivery, attempts: 0 }, delivery.retryState).toLowerCase()}</p> : null}
       {delivery.state === "failed" && !delivery.retryState ? delivery.lastErrorCode === "mail_outcome_unknown" || delivery.lastErrorCode === "operator_mail_outcome_unknown"
         ? <p className="mt-2 text-soft">Check this delivery with the mail provider before sending again. Its outcome is unknown.</p>

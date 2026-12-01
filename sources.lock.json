@@ -1695,7 +1695,7 @@
       "executable": false
     },
     "HANDOVER.md": {
-      "sha256": "ef55bf638a6f957f5f6f0a28f3e144332f91efd943bab1eecc64e906fc1b1a23",
+      "sha256": "7d07d680f8b04d06cd0eb99fbcb0f82659c7d3bdf068bfcb899d4ec690d4930b",
       "executable": false
     },
     "LICENSE": {
@@ -4379,7 +4379,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "eefd262546d6899d95d15d3c749f5dd129e358cbc7d50e0381652480333b37ad",
+      "sha256": "b56c6e8fad1a052add813ea166af4d27241a68322fcea3d9cbe72196e95632e9",
       "executable": false
     },
     "RELEASE.md": {
@@ -6187,7 +6187,7 @@
       "executable": false
     },
     "src/core/features/bookings/ui/delivery-list.tsx": {
-      "sha256": "e1c634151a03526ace0b0af59a3f95e6ed75fe9afb98a7ea9ee1409004a0941d",
+      "sha256": "45eddbbbb3bdbf727f430c409fc0c0a37ab5b3c27ca234ee6e8702f9d74769fe",
       "executable": false
     },
     "src/core/features/bookings/ui/operator-location.tsx": {

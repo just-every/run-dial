@@ -6,7 +6,7 @@ Owners can configure one follow-up email per event type under **Advanced setting
 
 `tests/workflow-follow-up.test.mjs` drives the owner settings, public booking, operator changes and real Cron in local workerd with a controlled clock. The synthetic SendGrid edge receives one message at the replacement time and one after attendance is reconfirmed. Cancellation, a released original time, an imported booking and a no-show in an attendance-gated event suppress delivery. Editing the delay moves an unsent email. Migration 0105 keeps existing workflow triggers. The native archive round trip preserves the follow-up delay, attendance requirement and message, with sending disabled until an owner enables it.
 
-`tests/booking-record.test.mjs` saved and reloaded the settings at 1440 and 390 pixels. Production build, D1 migration replay, a populated workflow upgrade and the prior archive row upgrade passed locally. Full `rer verify` reached the ten-minute limit. The archive CLI hit its import deadline, and the approval browser fixture encountered a bootstrap conflict while sharing a port with the booking-record test.
+`tests/booking-record.test.mjs` covers settings save and reload at 1440 and 390 pixels. The production build, D1 migration replay, populated workflow upgrade, prior archive row upgrade and standalone approval browser check passed locally. Full `rer verify` reached the ten-minute limit in the test phase. Its approval browser fixture tried to share a port with the running booking-record journey and received a bootstrap conflict. The legacy archive import CLI failed to complete on both the review branch and main.
 
 ## Release 0.5.0 (20 Oct 2026)
 
