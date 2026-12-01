@@ -13,6 +13,7 @@ import { clientRoutes, rememberRoutes } from "../features/clients";
 import { noticeRoutes } from '../features/workspace-notices';
 import { invitationManageRoutes } from "../features/public-booking/invitation-routes";
 import { bookingLinkRoutes } from "../features/booking-links/routes";
+import { customReminderRoutes } from "../features/workflows";
 import { correspondenceRoutes } from "../features/event-types/correspondence-routes";
 import { followUpRoutes } from "../features/workflows/follow-up-routes";
 import { noShowRebookingRoutes } from "../features/workflows/no-show-routes";
@@ -120,6 +121,7 @@ export function createApp(documents?: { fetch(request: Request): Promise<Respons
     .route("/", confirmationLanguageRoutes)
     .route("/", correspondenceRoutes)
     .route("/", followUpRoutes)
+    .route("/", customReminderRoutes)
     .route("/", hostSetupRoutes)
     .route("/", availabilityDiagnosticRoutes)
     .route("/", availabilityControlRoutes)

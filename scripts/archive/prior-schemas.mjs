@@ -12,6 +12,7 @@ const json = new DatabaseSync(':memory:');
 const confirmation = json.prepare("SELECT CASE WHEN json_type(?1, '$.inviteeConfirmationEnabled') IS NULL THEN json_set(?1, '$.inviteeConfirmationEnabled', json('true')) ELSE ?1 END AS templates_json");
 const invitation = json.prepare("SELECT CASE WHEN json_type(?1, '$.invitationManageLinkEnabled') IS NULL THEN json_set(?1, '$.invitationManageLinkEnabled', json('true')) ELSE ?1 END AS templates_json");
 export const rowUpgrades = {
+  "core/0113_custom_booking_reminders.sql": (table, row) => table === "workflow_rules" ? { ...row, reminder_offset_minutes: null } : row,
   // Report schedules and selections start empty in earlier archives.
   'core/0112_scheduled_reports.sql': (_table, row) => row,
   'core/0111_no_show_rebooking.sql': (table, row) => table === 'workflow_rules' ? { ...row, trigger_kind: 'booking-created' } : row,
@@ -96,7 +97,7 @@ export const rowUpgrades = {
     ? { ...row, templates_json: confirmation.get(row.templates_json).templates_json } : row,
 };
 
-/** Each earlier schema whose later migrations all declare their row upgrade: its
+/** The matching earlier schema whose later migrations all declare a row upgrade: its
  * Base schema identity under `policy`, the schema proofs that Dial's export of
  * each migration set with that schema carries (the same files and hashes, and the
  * catalog they create), and the composed row upgrade. Sets that differ only by
@@ -105,24 +106,38 @@ export const rowUpgrades = {
  * data-only migration's entry leaves a row it already migrated unchanged (as the
  * guarded json_set of 0063 and 0064 does). A set whose schema matches the current
  * one (later migrations changed only data) is left to Base's own migration placement. */
-export async function priorSchemas(policy) {
-  const files = await migrationFiles(), result = new Map();
-  const identity = names => migrationReplay(files.map(m => ({ name: m.file, statements: [m.sql], sha256: m.sha256 })), policy).schemaAfter(names);
-  const current = await identity(files.map(m => m.file));
-  for (let k = files.length - 1; k > 0 && Object.hasOwn(rowUpgrades, files[k].file); k--) {
-    const earlier = files.slice(0, k), later = files.slice(k).map(m => rowUpgrades[m.file]);
-    const db = new DatabaseSync(':memory:');
-    let catalog;
-    try { for (const { sql } of earlier) db.exec(sql); catalog = applicationCatalog(db.prepare(catalogQuery).all()); }
-    finally { db.close(); }
-    const schema = await identity(earlier.map(m => m.file));
-    if (schema === current) continue;
-    const proof = JSON.stringify({ migrations: earlier.map(({ file, sha256 }) => ({ file, sha256 })), catalog });
-    const emptyTables = exported.filter(name => !catalog.some(entry => entry.type === 'table' && entry.name === name));
-    const upgradeRow = (table, row) => later.reduce((value, upgrade) => upgrade(table, value), row);
-    const group = result.get(schema);
-    if (group) Object.assign(group, { proofs: [...group.proofs, proof], upgradeRow });
-    else result.set(schema, { identity: schema, proofs: [proof], upgradeRow, emptyTables });
-  }
-  return [...result.values()];
+export async function priorSchemas(policy, incoming) {
+  const files = await migrationFiles();
+  const replay = migrationReplay(files.map(m => ({ name: m.file, statements: [m.sql], sha256: m.sha256 })), policy);
+  const objectCount = Array.isArray(incoming.schemaObjects) ? incoming.schemaObjects.length : undefined;
+  let earliest = files.length;
+  while (earliest > 1 && Object.hasOwn(rowUpgrades, files[earliest - 1].file)) earliest--;
+  if (earliest === files.length) return [];
+  const db = new DatabaseSync(':memory:');
+  let matched;
+  try {
+    for (const { sql } of files.slice(0, earliest)) db.exec(sql);
+    for (let size = earliest; size < files.length; size++) {
+      if (size > earliest) db.exec(files[size - 1].sql);
+      // Base identities include every non-internal index, view and trigger.
+      // Only prefixes with the archive's inventory size need a full identity check.
+      if (objectCount !== undefined && db.prepare(`SELECT count(*) AS count FROM sqlite_master
+        WHERE sql IS NOT NULL AND type IN ('index','view','trigger')
+          AND substr(lower(name),1,7) <> 'sqlite_' AND substr(lower(name),1,4) <> '_cf_'`).get().count !== objectCount) continue;
+      const earlier = files.slice(0, size);
+      const schema = await replay.schemaAfter(earlier.map(m => m.file));
+      if (schema !== incoming.schema) continue;
+      const catalog = applicationCatalog(db.prepare(catalogQuery).all());
+      const proof = JSON.stringify({ migrations: earlier.map(({ file, sha256 }) => ({ file, sha256 })), catalog });
+      if (matched) {
+        matched.proofs.push(proof);
+        continue;
+      }
+      const later = files.slice(size).map(m => rowUpgrades[m.file]);
+      const emptyTables = exported.filter(name => !catalog.some(entry => entry.type === 'table' && entry.name === name));
+      const upgradeRow = (table, row) => later.reduce((value, upgrade) => upgrade(table, value), row);
+      matched = { identity: schema, proofs: [proof], upgradeRow, emptyTables };
+    }
+  } finally { db.close(); }
+  return matched ? [matched] : [];
 }

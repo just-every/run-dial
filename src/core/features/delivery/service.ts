@@ -2,6 +2,7 @@ import type { MailBrandReader } from "./mail-brand";
 import type { AnalyticsDelivery } from "../analytics";
 import { templatedCalendar, templatedMail } from "./correspondence";
 import { reminderMessage } from "./reminders";
+import { customReminderSnapshot, renderCustomReminder } from "../../shared/custom-reminder";
 import type { CalendarConnectionService } from "../calendar-connection";
 import { ProviderFailure } from "../../platform/calendar";
 import type { MailSender } from "../../platform/mail";
@@ -206,12 +207,17 @@ export class ProviderDeliveryService {
       await this.repository.markCalendarCancelled(record);
       return undefined;
     }
+    const customReminder = record.kind === "reminder" && payload.customReminder !== undefined
+      ? customReminderSnapshot.safeParse(payload.customReminder) : undefined;
+    if (customReminder && !customReminder.success) throw new ProviderFailure("invalid_delivery_payload", false);
     if (record.kind === "reminder") {
       const booking = await this.repository.reminderBooking(record, now.toISOString());
       if (!booking) throw new ProviderFailure("superseded_occurrence", false);
-      const reminder = reminderMessage(booking, payload);
-      if (!reminder) throw new ProviderFailure("invalid_delivery_payload", false);
-      payload = { ...payload, ...reminder };
+      if (!customReminder) {
+        const reminder = reminderMessage(booking, payload);
+        if (!reminder) throw new ProviderFailure("invalid_delivery_payload", false);
+        payload = { ...payload, ...reminder };
+      }
     }
     if (typeof payload.rescheduleRequestId === "string" && !await this.repository.activeRescheduleRequest(payload.rescheduleRequestId,now.toISOString())) throw new ProviderFailure("superseded_occurrence",false);
     // Direct messages, receipts and invoices (PAY-005) belong to the booking, not to one of its times.
@@ -248,7 +254,18 @@ export class ProviderDeliveryService {
       payload.manageUrl = manageUrl;
       refreshInviteeManageLinks(payload, manageUrl);
     }
-    if (!frozen && payload.recipientRole === "invitee" && record.bookingId && record.occurrenceId) {
+    if (customReminder && record.bookingId && record.occurrenceId) {
+      if (!frozen) {
+        const data = await this.repository.customReminderCorrespondence(record.bookingId, record.occurrenceId);
+        if (!data) throw new ProviderFailure("invalid_delivery_payload", false);
+        const manageUrl = await this.currentInviteeManageUrl(record, now);
+        const message = renderCustomReminder(customReminder.data, { ...data.values, "manage link": manageUrl });
+        const html = renderBrandedMail({ businessName: data.values["host name"], heading: message.subject,
+          paragraphs: [message.text], actions: [{ label: "Manage booking", href: manageUrl }],
+        });
+        payload = { ...payload, ...message, manageUrl, html };
+      }
+    } else if (!frozen && payload.recipientRole === "invitee" && record.bookingId && record.occurrenceId) {
       const kind = record.kind === "reminder" ? "reminder" : payload.messageKind;
       if (kind === "confirmation" || kind === "reschedule" || kind === "cancellation" || kind === "reminder" || kind === "rescheduleRequest" || kind === "rescheduleRequestReminder") {
         const data = await this.repository.correspondence(record.bookingId, record.occurrenceId);
@@ -302,6 +319,9 @@ export class ProviderDeliveryService {
       return this.operatorNotification<string | null>("send", { outboxId: record.id, attempt: record.attempts });
     }
     if (workflowTime === undefined && !await this.repository.pollReminderAuthorized(record,now.toISOString(),this.sessionSecret)) throw new ProviderFailure("poll_reminder_inactive",false);
+    if (customReminder && (!record.bookingId || !await this.repository.customReminderAuthorized(record.bookingId, customReminder.data))) {
+      throw new ProviderFailure("workflow_authority_revoked", false);
+    }
     return (await this.mail.send(message)).providerMessageId;
   }
 

@@ -1,5 +1,6 @@
 import { noticeStatements } from '../workspace-notices';
 import { operatorRecipientAdmission } from "../delivery/mail";
+import { customReminderStatement } from "../workflows";
 import { reminderStatements } from "./reminder-commands";
 import { createId } from "../../shared/ids";
 import type { BookingEmail } from "./types";
@@ -22,6 +23,7 @@ export function outboxStatements(binding: D1Database, bookingId: string, occurre
   return [
     ...noticeStatements(binding,bookingId,occurrenceId,now),
     ...reminderStatements(binding, bookingId, occurrenceId, emails, now),
+    customReminderStatement(binding, bookingId, occurrenceId, now),
     ...(calendarPayload ? [binding.prepare("INSERT INTO delivery_outbox (id, kind, idempotency_key, booking_id, occurrence_id, request_id, payload_json, state, attempts, next_attempt_at, created_at, updated_at) SELECT ?, 'calendar_upsert', ?, ?, ?, NULL, ?, 'pending', 0, ?, ?, ? WHERE EXISTS (SELECT 1 FROM bookings WHERE id = ? AND current_occurrence_id = ? AND state IN ('confirmed', 'rescheduled')) ON CONFLICT(idempotency_key) DO NOTHING").bind(createId(), `booking:${bookingId}:occurrence:${occurrenceId}:calendar`, bookingId, occurrenceId, JSON.stringify(calendarPayload), now, now, now, bookingId, occurrenceId)] : []),
     ...emails.map((email) => {
       const admission = operatorRecipientAdmission(email);

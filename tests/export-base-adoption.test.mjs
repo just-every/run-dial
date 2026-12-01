@@ -104,11 +104,37 @@ contract('DATA-001', 'the actual Base cancellation ledger survives the full popu
       SELECT 'workflow-no-show', 'No-show rebooking', event_type_id, operator_id, 'no-show-rebooking',
              1, enabled_at, 'Choose a new time', 'Book another time.', created_at, updated_at
       FROM workflow_rules WHERE id = ? RETURNING *`).get(copiedWorkflow.id);
+    const customReminderId = 'synthetic-dial-custom-reminder';
+    source.db.prepare(`INSERT INTO workflow_rules
+      (id,name,event_type_id,operator_id,enabled,enabled_at,subject,text,reminder_offset_minutes,created_at,updated_at)
+      SELECT ?,'Custom reminder','event_types-1',operator_id,enabled,enabled_at,subject,text,15,created_at,updated_at
+      FROM workflow_rules WHERE id=?`).run(customReminderId, copiedWorkflow.id);
+    const reminderRow = source.db.prepare(`SELECT r.id AS ruleId,r.enabled_at AS enabledAt,r.subject,r.text,
+      b.id AS bookingId,b.current_occurrence_id AS occurrenceId,b.invitee_email AS recipient
+      FROM workflow_rules r JOIN bookings b ON b.event_type_id=r.event_type_id WHERE r.id=?`).get(customReminderId);
+    assert.ok(reminderRow);
+    const customDeliveryId = 'synthetic-dial-custom-delivery';
+    const dueAt = '2026-10-07T14:45:00.000Z';
+    const snapshot = { id: reminderRow.ruleId, enabledAt: reminderRow.enabledAt, subject: reminderRow.subject,
+      text: 'Please prepare for {event name}. {manage link}', scheduledAt: dueAt };
+    source.db.prepare(`INSERT INTO delivery_outbox
+      (id,kind,idempotency_key,booking_id,occurrence_id,payload_json,state,attempts,next_attempt_at,created_at,updated_at)
+      VALUES (?,'reminder',?,?,?,?, 'pending',1,?,?,?)`).run(
+        customDeliveryId, customDeliveryId, reminderRow.bookingId, reminderRow.occurrenceId,
+        JSON.stringify({ to: reminderRow.recipient, recipientRole: 'invitee', customReminder: snapshot,
+          text: 'Rendered mail', wireMail: { text: 'Frozen mail' } }), dueAt, dueAt, dueAt,
+      );
     const archive = await createArchive(testPlatform(source.db));
     for (const table of ['teams', 'team_event_types']) {
       const rows = source.db.prepare(`SELECT * FROM ${table}`).all().map(row => ({ ...row }));
       assert.deepEqual(archive.tables.find(entry => entry.name === table).rows, rows, `${table}: the archive carries every team-page value`);
     }
+    const archivedDelivery = archive.tables.find(table => table.name === 'delivery_outbox').rows.find(row => row.id === customDeliveryId);
+    assert.equal(archivedDelivery.state, 'failed');
+    assert.equal(archivedDelivery.last_error_code, 'restored_historical_command');
+    assert.deepEqual(JSON.parse(archivedDelivery.payload_json), {
+      to: reminderRow.recipient, recipientRole: 'invitee', customReminder: snapshot, archiveHistorical: true,
+    }, 'archive keeps the historical template and strips rendered and frozen mail');
     const archivedCopy = archive.tables.find(table => table.name === 'workflow_rules').rows.find(row => row.id === copiedWorkflow.id);
     assert.deepEqual({ ...archivedCopy, enabled: copiedWorkflow.enabled, enabled_at: copiedWorkflow.enabled_at }, { ...copiedWorkflow }, 'archive preserves the complete copied configuration with only outbound authority disabled');
     assert.equal(archivedCopy.enabled, 0); assert.equal(archivedCopy.enabled_at, null);
@@ -119,7 +145,7 @@ contract('DATA-001', 'the actual Base cancellation ledger survives the full popu
     const archivedAudit = archive.tables.find(table => table.name === 'agent_door_audit')?.rows;
     assert.deepEqual(archivedAudit, audit, 'owner export retains every agent audit field in sequence order');
     assert.equal(archive.tables.some(table => table.name === 'routing_capabilities'), false, 'routing replay authority stays local');
-    const archivedWorkflow = archivedRules.find(row => row.event_type_id === 'event_types-1');
+    const archivedWorkflow = archive.tables.find(table => table.name === 'workflow_rules').rows.find(row => row.event_type_id === 'event_types-1');
     const archivedSchedule = archive.tables.find(table => table.name === 'report_schedules').rows[0];
     const sourceSchedule = source.db.prepare('SELECT * FROM report_schedules').get();
     assert.equal(sourceSchedule.disabled_at, null, 'export leaves the original schedule active');
@@ -215,6 +241,10 @@ contract('DATA-001', 'the actual Base cancellation ledger survives the full popu
     assert.deepEqual({ ...target.db.prepare('SELECT * FROM workflow_rules WHERE id=?').get(copiedWorkflow.id) }, archivedCopy, 'the copied rule restores disabled with its own identity and configuration');
     assert.deepEqual({ ...target.db.prepare('SELECT * FROM workflow_rules WHERE id=?').get(followUpId) }, archivedFollowUp, 'restore retains every archived follow-up field');
     assert.deepEqual({ ...target.db.prepare('SELECT * FROM workflow_rules WHERE id=?').get(noShow.id) }, archivedNoShow, 'every exported no-show workflow field restores');
+    assert.deepEqual({ ...target.db.prepare('SELECT reminder_offset_minutes, enabled, enabled_at FROM workflow_rules WHERE id=?').get(customReminderId) },
+      { reminder_offset_minutes: 15, enabled: 0, enabled_at: null }, 'the custom offset restores without outbound authority');
+    assert.deepEqual({ ...target.db.prepare('SELECT * FROM delivery_outbox WHERE id=?').get(customDeliveryId) }, archivedDelivery,
+      'restore retains every archived run field without replaying the reminder');
     assert.equal(target.db.prepare('SELECT status FROM event_types WHERE id=?').get(workflowCopyId).status, 'draft');
     console.log('PROBE FLOW-001 archive: actual copied workflow through Base export and restore -> independent draft and equivalent configuration, disabled outbound authority and zero execution receipts');
     assert.equal(target.db.prepare("SELECT count(*) AS n FROM webhook_subscriptions WHERE enabled=1 OR secret_ciphertext IS NOT NULL").get().n, 0, 'restore never enables outbound authority');

@@ -11,7 +11,7 @@ const eligibleBookings = `
   JOIN bookings b ON b.event_type_id=r.event_type_id
   JOIN booking_occurrences o ON o.id=b.current_occurrence_id
   CROSS JOIN (SELECT ? AS now) clock
-  WHERE r.trigger_kind='booking-created' AND r.enabled=1 AND r.removed_at IS NULL AND r.enabled_at IS NOT NULL
+  WHERE r.trigger_kind='booking-created' AND r.reminder_offset_minutes IS NULL AND r.enabled=1 AND r.removed_at IS NULL AND r.enabled_at IS NOT NULL
     AND owner.status='active' AND owner.role='owner'
     AND b.created_at<=clock.now AND ${workflowBookingEligible} AND ${workflowDue}
     AND NOT EXISTS (

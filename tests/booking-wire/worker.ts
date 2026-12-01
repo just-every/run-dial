@@ -20,7 +20,7 @@ import { captureAuthMail, captureMail, capturedMail } from "../mail-capture";
 import { paymentFixtures } from "./payment-fixtures";
 import { readControlledClock } from "./controlled-clock";
 // STRIPE_EDGE=live is the local-only PAY-001 test-mode proof: Stripe calls go to api.stripe.com.
-type WireBindings = AppBindings & { PROVIDER_DB?: D1Database; STRIPE_EDGE?: "live"; STRIPE_EDGE_RELAY?: string; WEBHOOK_RECEIVER_ORIGIN?: string; WEBHOOK_DEFAULT_TRANSPORT?: string; WIRE_CONTROLLED_CLOCK?: string };
+type WireBindings = AppBindings & { PROVIDER_DB?: D1Database; STRIPE_EDGE?: "live"; STRIPE_EDGE_RELAY?: string; WEBHOOK_RECEIVER_ORIGIN?: string; WEBHOOK_DEFAULT_TRANSPORT?: string; WIRE_CONTROLLED_CLOCK?: string; BOOKING_DELIVERY_TEST_CLOCK?: string };
 // A sandbox without direct egress relays the unchanged request bytes through a local forwarder to Stripe.
 const liveStripe = (relay?: string): typeof fetch => relay ? (input, init) => { const url = new URL(String(input)); return fetch(`${relay}/${url.hostname}${url.pathname}${url.search}`, init); } : fetch;
 const providerDb = (env: WireBindings) => env.PROVIDER_DB ?? env.DB;
@@ -33,7 +33,16 @@ const servicesFor = (env: WireBindings) => {
   return createServices(env.DB, runtime, env.ASSETS, { ...(env.WEBHOOK_DEFAULT_TRANSPORT ? {} : { webhookTransport: webhookWire(env.WEBHOOK_RECEIVER_ORIGIN) }), operatorNotifications: operatorNotificationCommand(env.BOOKING_COORDINATOR), files: env.FILES, calendar: runtime.CALENDAR_PROVIDER === "microsoft" ? new MicrosoftCalendarAdapter({ clientId: runtime.MICROSOFT_OAUTH_CLIENT_ID!, clientSecret: runtime.MICROSOFT_OAUTH_CLIENT_SECRET! }, wire) : new GoogleCalendarAdapter({ clientId: "wire-client", clientSecret: "wire-secret" }, wire), authMail: captureAuthMail(env.DB), mail: runtime.MAIL_PROVIDER === "development" ? captureMail(env.DB) : new BaseMailSender(env.DB, { ...runtime, ENVIRONMENT: "production" }, wire), calendarChanges: coordinatedCalendarChanges(env), connectionWatch: connectionWatchObservers(env), reportScheduleClock: () => reportScheduleClock(env), paymentsClock: async () => { const row = await providerDb(env).prepare("SELECT value FROM wire_controls WHERE name='entitlement-clock'").first<{ value: number }>(); return row?.value ? new Date(row.value) : new Date(); }, paymentsTransport: env.STRIPE_EDGE === "live" ? liveStripe(env.STRIPE_EDGE_RELAY) : wire });
 };
 export class BookingCoordinator extends ProductionCoordinator {
-  protected services(env: WireBindings) { return servicesFor(env); }
+  protected services(env: WireBindings) {
+    const services = servicesFor(env);
+    if (!env.BOOKING_DELIVERY_TEST_CLOCK) return services;
+    const process = services.delivery.processUnknown.bind(services.delivery);
+    services.delivery.processUnknown = async job => {
+      const clock = await providerDb(env).prepare("SELECT value FROM wire_controls WHERE name='booking-delivery-clock'").first<{ value: number }>();
+      return process(job, clock ? new Date(clock.value) : undefined);
+    };
+    return services;
+  }
   async fetch(request: Request) {
     const env = this.env as WireBindings;
     if (env.WIRE_CONTROLLED_CLOCK) await readControlledClock(providerDb(env));
@@ -51,6 +60,15 @@ const worker = {
     if (url.pathname === "/__test/mail") return capturedMail(env.DB);
     if (url.pathname === "/wire/init") { await initializeWire(providerDb(env)); return Response.json({ ok: true }); }
     if (["/__fixtures/poll-cron", "/__fixtures/report-cron"].includes(url.pathname) && request.method === "POST") return clockedCron(request,env,worker);
+    if (env.BOOKING_DELIVERY_TEST_CLOCK && url.pathname === "/__fixtures/booking-delivery-clock" && request.method === "POST") {
+      const { now } = await request.clone().json<{ now: string }>();
+      const timestamp = Date.parse(now);
+      if (!Number.isFinite(timestamp)) return new Response(null, { status: 400 });
+      const db = providerDb(env);
+      await db.prepare("INSERT INTO wire_controls VALUES('booking-delivery-clock', ?)").bind(timestamp).run();
+      try { return await clockedCron(request, env, worker); }
+      finally { await db.prepare("DELETE FROM wire_controls WHERE name='booking-delivery-clock'").run(); }
+    }
     if (url.pathname === "/__fixtures/poll-reminders" && request.method === "POST") return pollReminderFixture(request,env,servicesFor(env));
     if (url.pathname === "/wire/state") {
       const tables = ["event_types", "team_event_types", "webhook_deliveries", "webhook_subscriptions", "routing_submissions", "meeting_polls", "poll_candidates", "poll_participants", "poll_votes", "poll_vote_tokens", "calendar_connection_health_changes", "calendar_push_channels", "calendar_busy_read_windows", "calendar_busy_intervals", "wire_calls", "wire_events", "booking_reschedule_requests", "booking_request_history", "booking_links", "event_booking_policies", "booking_presentation", "event_correspondence", "booking_correspondence", "base_mail_dispatch", "calendar_connections", "bookings", "booking_guests", "booking_approval_requests", "booking_approval_tokens", "booking_occurrences", "booking_answers", "booking_manage_tokens", "booking_nonces", "booking_history", "booking_calendar_conflicts", "delivery_outbox", "delivery_attempts", "availability_requests", "availability_request_windows", "calendar_deletion_probes", "payment_processor_facts", "accounting_connections", "accounting_exports", "accounting_oauth_states", "payment_connections", "payment_oauth_states", "payment_holds", "booking_payments", "event_type_prices", "event_type_payment_terms", "booking_payment_terms", "booking_card_consents", "payment_link_tokens", "payment_movements", "payment_settings", "anonymized_audit", "person_erasure_receipts", "wire_stripe_sessions", "wire_stripe_objects"];

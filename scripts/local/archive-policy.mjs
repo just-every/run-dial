@@ -3,6 +3,7 @@ import { environmentSecrets } from '../archive/secrets.mjs';
 import { exportPolicy } from '../archive/export-policy.mjs';
 import { schemaModel, validateRows, assertSchema } from '../archive/schema.mjs';
 import { priorSchemas } from '../archive/prior-schemas.mjs';
+import { policy, schemaIdentity } from '@runeditrun/rer/modules/portability/catalogue';
 
 const quote = name => '"' + name.replaceAll('"', '""') + '"';
 export async function dialPolicy(db, vars, incoming) {
@@ -16,9 +17,11 @@ export async function dialPolicy(db, vars, incoming) {
  const result = await exportPolicy(db, vars, schemaProof);
  // A backup from an earlier migration set restores through its declared row
  // upgrades, and must carry exactly the schema proof of a set with its schema.
- // Only an import can select a prior schema. Export keeps the current proof and
- // validation without replaying every historical schema on each backup.
- const priors = incoming ? await priorSchemas(result.policy) : [], current = result.policy.extraPayloads['schema-proof'];
+ // The matching current schema needs no row upgrades. Base still checks the
+ // full incoming inventory and Dial checks the exact migration proof.
+ const currentSchema = incoming ? await schemaIdentity(db, policy(result.policy)) : undefined;
+ const priors = incoming && incoming.schema !== currentSchema ? await priorSchemas(result.policy, incoming) : [];
+ const current = result.policy.extraPayloads['schema-proof'];
  // Base's explicit row upgrades require the archived table inventory. Later
  // additive tables stay empty, rather than acquiring invented historical rows.
  const inherited = priors.find(entry => entry.identity === incoming?.schema);

@@ -15,6 +15,7 @@ import { GuestsAndApproval } from "./advanced-groups/guests-and-approval";
 import { ChangesAndCancellations } from "./advanced-groups/changes-and-cancellations";
 import { EmailsAndCalendarInvite } from "./advanced-groups/emails-and-calendar-invite";
 import { NoShowRebooking } from "./advanced-groups/no-show-rebooking";
+import { CustomReminderEditor } from "./custom-reminder-editor";
 import { TimeZone } from "./advanced-groups/time-zone";
 import { AfterBooking } from "./advanced-groups/after-booking";
 import { AddressAndListing } from "./advanced-groups/address-and-listing";
@@ -115,6 +116,7 @@ function AdvancedGroups({ event, details, onSaved, hostName, hostTimezone, data 
     { name: "Changes and cancellations", icon: "restore", summary: changes, content: <ChangesAndCancellations {...changed} policy={data.policy} /> },
     { name: "Emails and calendar invite", icon: "mail", summary: `${Object.values(current.correspondence.templates).some(value => value !== null) ? "Your wording" : "Dial’s wording"} · confirmation email ${current.correspondence.inviteeConfirmationEnabled ? "on" : "off"}`, content: <EmailsAndCalendarInvite event={eventValues} correspondence={data.correspondence} operators={data.operators.operators} hostName={hostName} onSaved={updated} /> },
     { name: "No-show rebooking", icon: "restore", summary: "Send a new booking link", content: <NoShowRebooking key={event.id} eventId={event.id} /> },
+    { name: "Custom invitee reminder", icon: "bell", summary: "Choose when to send and what to say", content: <CustomReminderEditor key={event.id} eventId={event.id} hostTimezone={hostTimezone} /> },
     { name: "Time zone", icon: "daylight", summary: policy.lockedTimezone ? `Times stay in ${policy.lockedTimezone}` : "Times show in each invitee’s own zone", content: <TimeZone {...changed} policy={data.policy} /> },
     { name: "After booking", icon: "link", summary: details.savedValues.postBookingRedirect ? "Open your thank-you page" : "Show the booking confirmation", content: <AfterBooking details={details} /> },
     { name: "Address and listing", icon: "file", summary: `${details.values.slug} · ${details.values.listed ? "on your public profile" : "link only"}`, content: <AddressAndListing details={details} live={event.status === "published"} /> },

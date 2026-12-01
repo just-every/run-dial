@@ -18,6 +18,7 @@ export function operatorGraph(retainNative: boolean) {
     { table: "report_schedule_recipients", from: "report_schedules", on: { schedule_id: "id" } },
     { table: "workflow_dispatches", from: "workflow_rules", on: { workflow_id: "id" } },
     { table: "delivery_outbox", from: "workflow_rules", where: "json_extract(payload_json,'$.workflowId')=?", params: ["id"] },
+    { table: "delivery_outbox", from: "workflow_rules", where: "kind='reminder' AND json_extract(payload_json,'$.customReminder.id')=?", params: ["id"] },
     { table: "api_request_keys", from: "api_credentials", on: { credential_id: "id" } },
     { table: "api_rate_windows", from: "api_credentials", on: { credential_id: "id" } },
     { table: "api_credentials", from: "api_oauth_applications", on: { oauth_application_id: "id" } },
