@@ -3,6 +3,30 @@
 For Cal.com or SavvyCal, use the [scheduler API capture guide](importing-schedulers.md).
 For Doodle and other schedulers, use the [CSV and calendar templates](importing-templates.md).
 
+## Acuity appointments CSV
+
+In Acuity Scheduling, open **Reports → Import/Export** and export appointments
+for the date range you want to move. Leave **Include canceled appointments**
+off. Select the intake forms whose answers you want to keep. Acuity limits that
+export to appointments with the selected forms attached. [Acuity export instructions](https://help.acuityscheduling.com/hc/en-us/articles/16676916553485-Exporting-Acuity-Scheduling-appointments-and-clients)
+
+In Dial, choose the single CSV under **Settings → Move in** and select **Preview
+saved data**. Dial shows the draft appointment types, the upcoming bookings it
+can import, the intake answer labels, and fields that need attention. The answer
+text appears on the imported booking. A local appointment time needs a supported
+IANA zone in the CSV. A local time that falls in a daylight-saving gap or appears
+twice needs an explicit UTC offset. Dial flags rows it cannot place.
+
+Appointments use this workspace's host. Review calendar assignment, availability,
+locations, intake form setup, prices, and payment or package records separately.
+If you already have a Dial profile, it stays in place. Without a profile, the
+import creates one for review before you publish. Dial sends no notifications and
+keeps the original calendar entries. The same CSV can be applied again without
+creating duplicates. Use **Undo import** to remove unchanged imported records.
+A different export needs a fresh import after undo.
+
+## Calendly saved responses
+
 Dial reads saved Calendly API responses. **Synthetic-only validation:** examples
 written from public documentation have been checked; no real account export has
 been supplied. Dial's Worker never receives your source token.
@@ -29,8 +53,8 @@ catch-up can see cancellations and reschedules), and each event's `/invitees`,
 following every `pagination.next_page` including empty pages. Create
 manifest version 1 with capturedAt and files with name, resource, page, size,
 sha256 and capturedAt, matching the command's format. No token, request URL or
-cursor belongs in the manifest. CSV is not accepted because the reviewed public
-help does not specify a complete stable export column schema.
+cursor belongs in the manifest. Calendly CSV exports are outside this saved
+response format.
 
 Select manifest.json and all response files together in **Settings → Move in**.
 The Overview checklist also links there. Preview writes nothing. It shows the

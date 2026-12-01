@@ -36,7 +36,9 @@ export class MoveInService{
   const previous=(await this.db.prepare("SELECT id,operation_key FROM ik_jobs WHERE principal_id=? AND destination='dial' ORDER BY rowid DESC").bind(session.id).all<{id:string;operation_key:string}>()).results;
   const identity=(artifacts:typeof source.bundle.artifacts)=>canonicalJson(artifacts.map(a=>({name:a.name,sha256:a.sha256,size:a.size})).sort((a,b)=>a.name.localeCompare(b.name)));
   let existing:ImportPlan|undefined,operationKey:string|undefined;
-  for(const row of previous){await readD1ImportJob(row.id,context);const {job,plan}=await stored(row.id,context);if(identity(plan.source.artifacts)!==identity(source.bundle.artifacts)&&captureFacts(plan).capture!==captureIdentity(source.bundle.artifacts))continue;
+  for(const row of previous){await readD1ImportJob(row.id,context);const {job,plan}=await stored(row.id,context);
+   const sameAcuityCsv=source.provider==='acuity'&&plan.source.artifacts.length===1&&plan.source.artifacts[0].sha256===source.bundle.artifacts[0].sha256;
+   if(!sameAcuityCsv&&identity(plan.source.artifacts)!==identity(source.bundle.artifacts)&&captureFacts(plan).capture!==captureIdentity(source.bundle.artifacts))continue;
    if(plan.entries.some(e=>e.erased))throw new Error('This saved source contains erased personal data and cannot be replayed.');
    if(job.state==='undone'||job.state==='rolled_back'){
     const undo=await readD1ImportUndoReport(job.id,context,{limit:1000});
@@ -51,6 +53,7 @@ export class MoveInService{
   const upload=uploadIdentity?await verifyUploadIdentity(uploadIdentity,this.secret,binding):await issueUploadIdentity(this.secret,{...binding,asOf:existing?reportFromPlan(existing).asOf:asOf});
   if(existing){const report=reportFromPlan(existing,'already here');report.items=report.items.map(item=>({...item,reason:`Already here. ${item.reason}`}));return {plan:existing,report,uploadIdentity:upload.identity,generation,operationKey};}
   const mode=await captureMode(this.db,source.data);
+  if(source.provider==='acuity'&&mode.mode==='catch-up')throw new Error('A different Acuity CSV cannot update a saved import. Review or undo the saved import before applying a different export.');
   const catchUp=mode.mode==='catch-up'?{known:mode.known,imported:await importedBookings(this.db)}:undefined;
   const {plan}=await planMoveIn(files,choices,asOf,await this.snapshot(),context,this.secret,upload.nonces,catchUp);
   await guardErasedSources(plan,this.db);await reserveSourceContext(plan,context);
