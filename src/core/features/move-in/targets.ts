@@ -15,9 +15,14 @@ function scope(kind:string,table:string){const key=groups[kind]?.[table];if(!key
 // Search columns are a deterministic projection, not source-owned content.
 // Keep old applied snapshots and undo guards comparable after the additive upgrade.
 function sourceRows(table:string,rows:Row[]){
- // English is the unchanged additive default. Spanish remains owner-authored
- // content, and exact custody below guards absent language as English only.
- if(table==='event_types')return rows.map(row=>{if(row.confirmation_language!=='en')return row;const source={...row};delete source.confirmation_language;return source;});
+ // The source never configures confirmation language or group waitlists.
+ // Preserve authored changes and compare absent fields at their defaults.
+ if(table==='event_types')return rows.map(row=>{
+  const source={...row};
+  if(source.confirmation_language==='en')delete source.confirmation_language;
+  if(source.group_waitlist_enabled===0)delete source.group_waitlist_enabled;
+  return source;
+ });
  if(table==='bookings')return rows.map(row=>{const source={...row};delete source.invitee_name_folded;delete source.invitee_email_folded;return source;});
  // Saved source profiles have no avatar. Absent additive defaults are not an
  // authored change, while a later uploaded avatar remains visible to undo.
@@ -76,7 +81,7 @@ function exact(table:string,where:string,id:string,rows:Row[]):D1Sql{
   if(!columns.includes('booking_horizon_mode'))predicates.push("actual.booking_horizon_mode IS 'calendar_days'");
   for(const key of ['booking_start_date','booking_end_date','group_capacity'])if(!columns.includes(key))predicates.push(`actual.${key} IS NULL`);
   if(!columns.includes('post_booking_redirect_json'))predicates.push('actual.post_booking_redirect_json IS NULL');
-  for(const [key,defaultValue] of [['guest_limit',0],['approval_required',0],['approval_window_hours',24]] as const)if(!columns.includes(key))predicates.push(`actual.${key} IS ${defaultValue}`);
+  for(const [key,defaultValue] of [['guest_limit',0],['approval_required',0],['approval_window_hours',24],['group_waitlist_enabled',0]] as const)if(!columns.includes(key))predicates.push(`actual.${key} IS ${defaultValue}`);
   if(!columns.includes('locations_json'))predicates.push('actual.locations_json IS NULL');
  }
  if(table==='booking_occurrences'){
@@ -115,7 +120,12 @@ export const importTargets:D1TargetAdapter={
    const booking=value(row).tables.bookings[0],occurrence=value(row).tables.booking_occurrences[0];
    const approvalGuard=approvalHoldPredicate(String(occurrence.occupied_start_at),String(occurrence.occupied_end_at));
    // Fail the complete atomic kit batch if another native confirmation won after preview.
-   statements.unshift({sql:`INSERT INTO move_in_guard(ok) SELECT CASE WHEN NOT EXISTS(SELECT 1 FROM booking_occurrences o JOIN bookings b ON b.id=o.booking_id WHERE o.is_current=1 AND o.blocks_time=1 AND b.state IN ('confirmed','rescheduled') AND o.occupied_start_at<? AND o.occupied_end_at>?) AND EXISTS(SELECT 1 FROM event_types WHERE id=?) AND ${approvalGuard.sql} THEN 1 ELSE 0 END`,params:[occurrence.occupied_end_at,occurrence.occupied_start_at,booking.event_type_id,...approvalGuard.params]});
+   statements.unshift({sql:`INSERT INTO move_in_guard(ok) SELECT CASE WHEN NOT EXISTS(
+    SELECT 1 FROM booking_occurrences o JOIN bookings b ON b.id=o.booking_id
+    WHERE o.is_current=1 AND o.blocks_time=1 AND b.state IN ('confirmed','rescheduled') AND o.occupied_start_at<? AND o.occupied_end_at>?
+    UNION ALL SELECT 1 FROM active_group_waitlist WHERE state='offered' AND occupied_start_at<? AND occupied_end_at>?
+   ) AND EXISTS(SELECT 1 FROM event_types WHERE id=?) AND ${approvalGuard.sql} THEN 1 ELSE 0 END`,
+    params:[occurrence.occupied_end_at,occurrence.occupied_start_at,occurrence.occupied_end_at,occurrence.occupied_start_at,booking.event_type_id,...approvalGuard.params]});
    statements.push({sql:'DELETE FROM move_in_guard'});
   }
   statements.push({sql:'INSERT INTO move_in_targets(kind,id,revision) VALUES(?,?,?)',params:[row.targetKind,row.targetId,row.revision]});return statements;
