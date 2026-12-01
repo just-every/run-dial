@@ -41,11 +41,12 @@ export async function submitRoutingForm(context: Context<AppEnvironment>, formId
   if (capability.expiresAt <= new Date().toISOString()) return apiError(context, 410, "routing_capability_expired", "Open the form again to submit your answers.");
   const orderedAnswers = Object.entries(input.answers).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
   const source = input.source || input.utm_source || null;
-  const bookingConversion = includeBookingAnswers ? await deriveOpaqueToken(input.nonce, secret, "routing-booking-conversion") : undefined;
+  const bookingConversion = includeBookingAnswers && input.trackConversion ? await deriveOpaqueToken(input.nonce, secret, "routing-booking-conversion") : undefined;
   const conversionHash = bookingConversion ? await hashToken(bookingConversion, secret) : null;
-  const fingerprint = input.bookingHandoff || source !== null ? {
+  const fingerprint = input.bookingHandoff || input.trackConversion || source !== null ? {
     answers: orderedAnswers,
     ...(input.bookingHandoff ? { bookingHandoff: true } : {}),
+    ...(input.trackConversion ? { trackConversion: true } : {}),
     ...(source === null ? {} : { source }),
   } : orderedAnswers;
   const payloadHash = await hashToken(JSON.stringify(fingerprint), secret);

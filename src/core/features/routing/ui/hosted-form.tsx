@@ -34,7 +34,7 @@ export function HostedRoutingForm({ id }: { id: string }) {
         pending.current = { serialized, nonce: (await preparation.json()).capability.nonce };
       }
       const { attribution, clickIds } = readLinkContext(window.location.search);
-      const response = await door.submit.$post({ param, json: { nonce: pending.current.nonce, answers, bookingHandoff: true, utm_source: attribution.utm_source } });
+      const response = await door.submit.$post({ param, json: { nonce: pending.current.nonce, answers, bookingHandoff: true, trackConversion: true, utm_source: attribution.utm_source } });
       if (!response.ok) {
         if (response.status === 410) pending.current = undefined;
         const failure = await response.json();

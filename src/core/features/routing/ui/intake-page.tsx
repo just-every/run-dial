@@ -51,7 +51,7 @@ function IntakeForm({ form, search }: { form: HostedForm; search: string }) {
           capability.current = opened.capability.nonce;
         }
         const source = form.carryUtm ? readLinkContext(search).attribution.utm_source : undefined;
-        const response = await door.submit.$post({ param, json: { nonce: capability.current, answers, utm_source: source } });
+        const response = await door.submit.$post({ param, json: { nonce: capability.current, answers, trackConversion: true, utm_source: source } });
         if (!response.ok) {
           if (response.status >= 500) throw new Error("intake_submission_unavailable");
           const failure = await response.json() as ApiError;

@@ -7015,7 +7015,7 @@
       "executable": false
     },
     "src/core/features/external-routing/handoff.ts": {
-      "sha256": "0524d569da6030d102c845dbfd9ea31f7c973d06f79329c8dfb6df1a0277d6c1",
+      "sha256": "ab2f5e16fcd3ae830608b45f41d61fdbff738120eb3854aa26f74dffec637411",
       "executable": false
     },
     "src/core/features/external-routing/index.ts": {
@@ -8431,11 +8431,11 @@
       "executable": false
     },
     "src/core/features/routing/submission.ts": {
-      "sha256": "fca559a5e3791671650fc80db1dc7071f7f24e9eb109efdece1a40f15087b927",
+      "sha256": "415481f89b5c2b3a0903e0ce75764932c8be348859371de0a9a6330390c8948a",
       "executable": false
     },
     "src/core/features/routing/types.ts": {
-      "sha256": "d07473e0c457a23056247f6ab3ddb92f5cdedd48c5efee0c36d362b88971d10c",
+      "sha256": "a216d199a707b65e232efd00fc9379ca1413c954873437a7f44d2644e2e70e19",
       "executable": false
     },
     "src/core/features/routing/ui/answers.ts": {
@@ -8451,7 +8451,7 @@
       "executable": false
     },
     "src/core/features/routing/ui/hosted-form.tsx": {
-      "sha256": "dcf69b2eb550d20ee0ad0f70104136a897d52d7da34c70d10c6bdc6b1a1b6183",
+      "sha256": "108910cd9bc283147928ede0d22e49fa0f4107d162d251facc76c1109b8dfe09",
       "executable": false
     },
     "src/core/features/routing/ui/intake-forms-page.tsx": {
@@ -8459,7 +8459,7 @@
       "executable": false
     },
     "src/core/features/routing/ui/intake-page.tsx": {
-      "sha256": "f22c8118b1f4a461b9b132c7298f8119522bb4f7a6548a6d1c5daa2b125d1cee",
+      "sha256": "fafed62d5624008f3e4ffbd6f05b1659fcdbf58950d596d7ddcf049b8b975e4c",
       "executable": false
     },
     "src/core/features/routing/ui/rule-editor.tsx": {
@@ -10427,7 +10427,7 @@
       "executable": false
     },
     "tests/external-routing/hosted-journey.mjs": {
-      "sha256": "1d1c2d606a2b583fa97469048eddcb1c5f480824ce84297753ebed1e0f66848c",
+      "sha256": "2878fe4a5858209035cc91388f96c552d1cb06e36bff2606150f426a23db404c",
       "executable": false
     },
     "tests/external-routing/parent-page.mjs": {

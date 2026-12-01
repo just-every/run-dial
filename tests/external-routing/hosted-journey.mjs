@@ -28,6 +28,7 @@ export async function hostedIntakeJourney(browser, client, eventId, foreignFormI
 
     const editor = await owner.newPage();
     await editor.goto(origin + "/app");
+    await expect(editor.locator('[data-operator-ready="true"]')).toBeVisible({ timeout: 90_000 });
     await editor.getByRole("link", { name: "Intake forms", exact: true }).click();
     await expect(editor).toHaveURL(origin + ownerPath);
     await editor.getByLabel("Form title", { exact: true }).fill(formTitle);

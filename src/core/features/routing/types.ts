@@ -94,7 +94,7 @@ export const formSchema = z.union([conditionalForm, legacyForm]).superRefine((va
 const sourceLabel = z.string().trim().max(500).optional();
 const answers = z.record(z.string().max(82), text).refine(value => Object.keys(value).length <= 30);
 export const formParams = z.object({ id: routingId });
-export const submissionSchema = z.object({ nonce: routingToken, answers, bookingHandoff: z.literal(true).optional(), source: sourceLabel, utm_source: sourceLabel }).strict();
+export const submissionSchema = z.object({ nonce: routingToken, answers, bookingHandoff: z.literal(true).optional(), trackConversion: z.literal(true).optional(), source: sourceLabel, utm_source: sourceLabel }).strict();
 export const previewSchema = z.object({ form: formSchema, answers }).strict();
 
 export const appFormSchema = z.union([formSchema, editorFormSchema]);

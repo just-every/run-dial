@@ -86,7 +86,7 @@ ${mappingSource}
     if (record.stage === 'message') return show('Thank you', record.message);
     if (record.stage === 'new') { record = await prepare(record); if (!record) return; }
     const { source, utm_source } = record.payload.prefill;
-    const response = await fetch('/api/public/routing/' + record.payload.form + '/submit', { method: 'POST', headers: { 'content-type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ nonce: record.nonce, answers: record.payload.answers, source, utm_source }), cache: 'no-store' });
+    const response = await fetch('/api/public/routing/' + record.payload.form + '/submit', { method: 'POST', headers: { 'content-type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ nonce: record.nonce, answers: record.payload.answers, trackConversion: true, source, utm_source }), cache: 'no-store' });
     const body = await json(response);
     if (response.ok && typeof body.bookingPath === 'string' && BOOK.test(body.bookingPath)) {
       const params = new URLSearchParams(dialBookingQuery(record.payload.prefill));
