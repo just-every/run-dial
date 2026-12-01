@@ -11,6 +11,7 @@ export type AvailabilityWindow = { weekday: number; startMinute: number; endMinu
 export type DateOverride = { hostDate: string; mode: "open" | "closed"; windows: Array<{ startMinute: number; endMinute: number }> };
 export type BusyInterval = { startAt: string; endAt: string };
 export type InternalClaim = BusyInterval & { eventTypeId?: string | null; hostDate: string; bookingStartAt?: string; bookingEndAt?: string };
+export type WaitlistClaim = InternalClaim & { state: "waiting" | "offered" };
 export type AvailabilityConstraints = {
   durationMinutes: number;
   slotIncrementMinutes: number;
@@ -57,7 +58,7 @@ export type SlotEngineInput = {
   days: number;
   now?: Date;
   internalClaims: InternalClaim[];
-  waitlistClaims?: InternalClaim[];
+  waitlistClaims?: WaitlistClaim[];
   calendarBusy: BusyInterval[];
 };
 
@@ -125,10 +126,11 @@ function evaluateCandidate(
   const occupiedStart = start.getTime() - input.constraints.beforeBufferMinutes * 60_000;
   const occupiedEnd = end.getTime() + input.constraints.afterBufferMinutes * 60_000;
   const placement = { eventId: input.constraints.eventTypeId ?? "", startAt: start.toISOString(), endAt: end.toISOString(), occupiedStartAt: new Date(occupiedStart).toISOString(), occupiedEndAt: new Date(occupiedEnd).toISOString() };
-  const claims = [...input.internalClaims, ...input.waitlistClaims ?? []];
-  const ownSeats = input.constraints.groupCapacity == null ? [] : claims.filter(claim => isSameGroupSlot(claim, placement));
-  const full = ownSeats.length >= (input.constraints.groupCapacity ?? 1);
-  const otherClaim = claims.some(claim => !ownSeats.includes(claim) && overlaps(occupiedStart, occupiedEnd, Date.parse(claim.startAt), Date.parse(claim.endAt)));
+  const waitlistClaims = input.waitlistClaims ?? [];
+  const sameSlot = (claim: InternalClaim) => input.constraints.groupCapacity != null && isSameGroupSlot(claim, placement);
+  const full = input.internalClaims.filter(sameSlot).length + waitlistClaims.filter(sameSlot).length >= (input.constraints.groupCapacity ?? 1);
+  const overlapping = (claim: InternalClaim) => !sameSlot(claim) && overlaps(occupiedStart, occupiedEnd, Date.parse(claim.startAt), Date.parse(claim.endAt));
+  const otherClaim = input.internalClaims.some(overlapping) || waitlistClaims.some(claim => claim.state === "offered" && overlapping(claim));
   const overlapsClaim = full || otherClaim;
   const overlapsBusy = input.calendarBusy.some((interval) => overlaps(occupiedStart, occupiedEnd, Date.parse(interval.startAt), Date.parse(interval.endAt)));
   if (overlapsClaim) exclusions.push("dial_booking");

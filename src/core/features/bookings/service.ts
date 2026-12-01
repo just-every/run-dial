@@ -123,7 +123,7 @@ export class BookingsService {
     const rawNonce = createOpaqueToken();
     const now = nowIso();
     const expiresAt = new Date(Math.min(Date.now() + nonceLifetimeMs, waitlist?.entry ? Date.parse(waitlist.entry.expiresAt) : Infinity)).toISOString();
-    await this.repository.createNonce({
+    const nonceId = await this.repository.createNonce({
       nonceHash: await hashToken(rawNonce, this.runtime.SESSION_SECRET),
       purpose: "confirm",
       linkId: verified.event.bookingLink?.id,
@@ -133,6 +133,7 @@ export class BookingsService {
       expiresAt,
       now,
     });
+    if (!nonceId) return { kind: "waitlist_expired" };
     return { kind: "issued", nonce: { nonce: rawNonce, expiresAt, selection: { startAt: verified.slot.startAt, endAt: verified.slot.endAt, inviteeTimezone } } };
   }
 

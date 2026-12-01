@@ -62,11 +62,14 @@ export class BookingsRepository {
     now: string;
   }) {
     const id = createId();
-    await this.binding
-      .prepare("INSERT INTO booking_nonces (id, nonce_hash, purpose, event_type_id, booking_id, selection_start_at, selection_end_at, invitee_timezone, expires_at, created_at, link_id, group_waitlist_entry_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
-      .bind(id, input.nonceHash, input.purpose, input.eventTypeId, input.bookingId ?? null, input.selection.startAt, input.selection.endAt, input.selection.inviteeTimezone, input.expiresAt, input.now, input.linkId ?? null, input.waitlistEntryId ?? null)
-      .run();
-    return id;
+    const waitlistEntryId = input.waitlistEntryId ?? null;
+    const result = await this.binding.prepare(`INSERT INTO booking_nonces
+      (id, nonce_hash, purpose, event_type_id, booking_id, selection_start_at, selection_end_at, invitee_timezone, expires_at, created_at, link_id, group_waitlist_entry_id)
+      SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+      WHERE ? IS NULL OR EXISTS (SELECT 1 FROM active_group_waitlist WHERE id=? AND state='offered')`)
+      .bind(id, input.nonceHash, input.purpose, input.eventTypeId, input.bookingId ?? null, input.selection.startAt, input.selection.endAt,
+        input.selection.inviteeTimezone, input.expiresAt, input.now, input.linkId ?? null, waitlistEntryId, waitlistEntryId, waitlistEntryId).run();
+    return result.meta.changes ? id : undefined;
   }
 
   async getNonce(nonceHash: string): Promise<NonceRecord | undefined> {

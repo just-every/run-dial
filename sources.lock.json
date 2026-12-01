@@ -2122,6 +2122,10 @@
       "sha256": "c06dc77101c2438de9d97cbcdc3347a2bb9f2e24388094ddcab15a0663427e62",
       "executable": false
     },
+    "migrations/core/0106_group_waitlist_reservations.sql": {
+      "sha256": "6108a952b45b4ed935e6261aa23de09d26bcabcbd5889258a5d5d4d3ce02ad28",
+      "executable": false
+    },
     "modules/agent-door/admission.ts": {
       "sha256": "c67ee28a1ae61b963619ffc64807baaa37b618aec41d6a2d90f1852f5beebf9e",
       "executable": false
@@ -4331,7 +4335,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "b309b1b6be81fa47c0c0d17cb3038cacb565d7cce65a7c5de88b45385e9923ca",
+      "sha256": "15d9e9ee3b183cdc74e88027f2663d23b7a42feb1e7c71b05dc4f62d5ac1483f",
       "executable": false
     },
     "operations/operations.mjs": {
@@ -4487,7 +4491,7 @@
       "executable": false
     },
     "scripts/archive/prior-schemas.mjs": {
-      "sha256": "70d8f0f09d3bcae2780eb6b95189532e8719ea6aed957b23190e18e23e738f65",
+      "sha256": "a5544ee9fce62f64c4ae823cf7e3f1204ec2499b1c021d844c2525dfd305ee35",
       "executable": false
     },
     "scripts/archive/private-links.mjs": {
@@ -5823,7 +5827,7 @@
       "executable": false
     },
     "src/core/features/availability/engine.ts": {
-      "sha256": "aee6d0fbe0108963365ca59b9f9c63107a4e0afef1ed4338fd694fd211badd14",
+      "sha256": "e7c1e8043a69c8f881670477aea9209c1cc0bf8ac57fe1d369f63f2a7f9971a5",
       "executable": false
     },
     "src/core/features/availability/index.ts": {
@@ -5847,7 +5851,7 @@
       "executable": false
     },
     "src/core/features/availability/repository.ts": {
-      "sha256": "73611424696127ec0c8b5974e8990f1b31a5aa033f45afe39d19670a550ebbdf",
+      "sha256": "abfeed9d0ca085d907645b8d7c53ad9ae9daa65e664260a1beb62a6ea2205227",
       "executable": false
     },
     "src/core/features/availability/routes.ts": {
@@ -6091,7 +6095,7 @@
       "executable": false
     },
     "src/core/features/bookings/repository.ts": {
-      "sha256": "1f8e1a1ac696080003965df19c1895eee3ed3ad65b8929252aa203d76068b253",
+      "sha256": "2eb536ea7f80ba274d9210838c55124a70d0124a01b34df7a57a499ee34b42f9",
       "executable": false
     },
     "src/core/features/bookings/reschedule-request-mail.ts": {
@@ -6115,7 +6119,7 @@
       "executable": false
     },
     "src/core/features/bookings/service.ts": {
-      "sha256": "95dc53c1d0ae12792479a1fe35461f502e05a408f566277da16001c3a7e8fc63",
+      "sha256": "f5312d54902f27d1b8e31722741d2207c738f98873e22449aa4fd41e407ce483",
       "executable": false
     },
     "src/core/features/bookings/types.ts": {
@@ -6623,7 +6627,7 @@
       "executable": false
     },
     "src/core/features/event-types/duplicate.ts": {
-      "sha256": "a5a1ad60050bd7c0a9343c70b9bd7b7f400bc8182686a1682cd3b90c64e56599",
+      "sha256": "cb998bd3c6a523b1eaa157e2da7089c75b356169e61eca240e850cfaecf79fb9",
       "executable": false
     },
     "src/core/features/event-types/event-input.ts": {
@@ -6847,7 +6851,7 @@
       "executable": false
     },
     "src/core/features/group-events/configuration.ts": {
-      "sha256": "464e7287669ecf5f1f7e9275718d8d00aa119f0ce1dab4212b30aaf54cd5fc4d",
+      "sha256": "1795cc9278b247326a15d1f9fee4e20afc8c2d464fc6615bb63c28c996bab30b",
       "executable": false
     },
     "src/core/features/group-events/index.ts": {
@@ -6859,7 +6863,7 @@
       "executable": false
     },
     "src/core/features/group-events/waitlist-ledger.ts": {
-      "sha256": "6f19ab73aa3363b74c6b5ad3ecd4a5bb31e72f56ce57cccb7b893430c2855e3e",
+      "sha256": "9319da8bd4b416ee8e766e9b4e1255e67e7ae8bc9e40667cf2efd11666081768",
       "executable": false
     },
     "src/core/features/group-events/waitlist-mail.ts": {
@@ -9123,7 +9127,7 @@
       "executable": false
     },
     "tests/archive/group-upgrade.mjs": {
-      "sha256": "9b92537a84a180b66669ff5749346e702b06f0ffa68390161c7f16f76ed29f53",
+      "sha256": "5781e9fbcc3d49b10ae731e04b93042770bad89cb3930a15d7e9fd03e18fdc22",
       "executable": false
     },
     "tests/archive/hosted-refusal.mjs": {
@@ -9479,7 +9483,7 @@
       "executable": false
     },
     "tests/booking-wire/group-seat-journey.mjs": {
-      "sha256": "2457b70c1e294e2c3fff772251f905e9399d7703952ba8c71c1a5eb1d5f0408d",
+      "sha256": "f3e631634d19f061743ec265a68d62e84f67aa30bb2cdfcdc762e37472c3912f",
       "executable": false
     },
     "tests/booking-wire/guest-journey.mjs": {

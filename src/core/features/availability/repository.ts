@@ -1,7 +1,7 @@
 import { groupConfigurationIssue } from "../group-events";
 import type { EventTypeRecord } from "../event-types";
 import { activeApprovalIntervals } from "./approval-holds";
-import type { BusyInterval, InternalClaim } from "./engine";
+import type { BusyInterval, InternalClaim, WaitlistClaim } from "./engine";
 import { BookingLimits } from "./booking-limits";
 import { activeHoldIntervals } from "../payments";
 
@@ -15,12 +15,12 @@ export class AvailabilityRepository {
     return new BookingLimits(this.binding).forRange(eventId, zone, date, days, excludedBookingId, inviteeEmail);
   }
 
-  async listWaitlistClaims(startAt: string, endAt: string, omit?: { eventId: string; startAt: string }): Promise<InternalClaim[]> {
+  async listWaitlistClaims(startAt: string, endAt: string, omit?: { eventId: string; startAt: string }): Promise<WaitlistClaim[]> {
     return (await this.binding.prepare(`SELECT occupied_start_at AS startAt,occupied_end_at AS endAt,'' AS hostDate,
-      start_at AS bookingStartAt,end_at AS bookingEndAt,event_type_id AS eventTypeId
+      start_at AS bookingStartAt,end_at AS bookingEndAt,event_type_id AS eventTypeId,state
       FROM active_group_waitlist WHERE occupied_start_at<? AND occupied_end_at>?
         AND NOT (event_type_id IS ? AND start_at IS ?)`)
-      .bind(endAt,startAt,omit?.eventId ?? null,omit?.startAt ?? null).all<InternalClaim>()).results;
+      .bind(endAt,startAt,omit?.eventId ?? null,omit?.startAt ?? null).all<WaitlistClaim>()).results;
   }
 
   async listInternalClaims(startAt: string, endAt: string, excludedBookingId?: string, capHostDates: string[] = [], excludedLinkId?: string): Promise<InternalClaim[]> {

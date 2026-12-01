@@ -26,7 +26,7 @@ export const groupConfigurationMessages = {
   group_payment_unsupported: "Group seats currently support free events without saved-card fees only.",
   group_approval_unsupported: "Group seats currently support immediate confirmation only.",
   group_guest_unsupported: "Each group seat must be booked by its own invitee. Additional guests are not available for group seats.",
-  group_capacity_conflict: "Keep the event's active seat configuration and a capacity large enough for every occupied slot.",
+  group_capacity_conflict: "Keep the event’s active seat configuration and enough capacity for booked seats and active offers.",
 } as const;
 export type GroupConfigurationIssue = keyof typeof groupConfigurationMessages;
 

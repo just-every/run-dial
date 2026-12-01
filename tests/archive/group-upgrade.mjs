@@ -15,7 +15,9 @@ async function populatedUpgrade(source) {
     assert.ok(added, 'the additive group migration is present');
     const waitlist = migrations.find(row => row.file === 'core/0105_group_waitlists.sql');
     assert.ok(waitlist, 'the additive group waitlist migration is present');
-    for (const migration of migrations.filter(row => row !== added && row !== waitlist)) prior.exec(migration.sql);
+    const reservations = migrations.find(row => row.file === 'core/0106_group_waitlist_reservations.sql');
+    assert.ok(reservations, 'the waitlist reservation migration is present');
+    for (const migration of migrations.filter(row => ![added, waitlist, reservations].includes(row))) prior.exec(migration.sql);
     prior.exec('PRAGMA foreign_keys=OFF');
     const triggers = prior.prepare("SELECT name,sql FROM sqlite_master WHERE type='trigger'").all();
     for (const trigger of triggers) prior.exec(`DROP TRIGGER ${quote(trigger.name)}`);
@@ -34,6 +36,7 @@ async function populatedUpgrade(source) {
     for (const [name, { selected, rows }] of before) assert.deepEqual(prior.prepare(`SELECT ${selected} FROM ${quote(name)}`).all(), rows, `${name}: capacity upgrade preserves every populated prior value`);
     assert.ok(prior.prepare('SELECT group_capacity FROM event_types').all().every(row => row.group_capacity === null), 'existing event types keep ordinary appointment admission');
     prior.exec(waitlist.sql);
+    prior.exec(reservations.sql);
     assert.ok(prior.prepare('SELECT group_waitlist_enabled FROM event_types').all().every(row => row.group_waitlist_enabled === 0), 'existing events keep waitlists off');
     assert.equal(prior.prepare('SELECT count(*) AS n FROM group_waitlist_entries').get().n, 0);
     assert.deepEqual(prior.prepare('PRAGMA foreign_key_check').all(), []);

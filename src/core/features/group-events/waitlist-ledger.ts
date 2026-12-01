@@ -10,7 +10,7 @@ export function waitlistSeatPredicate(input: Placement, priority: WaitlistPriori
     // An offer claimant bypasses the queue at its own placement. Its authority and
     // the actual seats are still checked in the same write as booking creation.
     overlaps: `NOT EXISTS (SELECT 1 FROM active_group_waitlist w
-      WHERE w.occupied_start_at<? AND w.occupied_end_at>? AND NOT (${exact}))`,
+      WHERE w.state='offered' AND w.occupied_start_at<? AND w.occupied_end_at>? AND NOT (${exact}))`,
     overlapParams: [input.occupiedEndAt, input.occupiedStartAt, ...slot],
     seats: `(SELECT count(*) FROM active_group_waitlist w WHERE ${exact} AND ${competing})`,
     seatParams: slot,
