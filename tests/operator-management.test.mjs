@@ -165,7 +165,7 @@ contract("AUTH-001", "clean native bootstrap installs only the setup-input ident
 });
 
 contract("OPER-002", "cancelling an unaccepted invitation returns success and permanently retires its link", async (context) => {
-  await startRuntime(context);
+  const { origin } = await startRuntime(context);
   const call = (path, body, cookie) => fetch(origin + path, { method: body === undefined ? "GET" : "POST", redirect: "manual", headers: { Origin: origin, "content-type": "application/json", ...(cookie ? { cookie } : {}) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
   await call("/__test/setup", {});
   const ownerLink = await (await call("/__test/signin", { email: "setup@example.test" })).json();
@@ -195,7 +195,7 @@ contract("OPER-002", "cancelling an unaccepted invitation returns success and pe
 });
 
 contract("PROFILE-001", "native empty bootstrap keeps profile setup actionable after desktop and mobile hydration", async (context) => {
-  await startRuntime(context, { legacy: false });
+  const { origin } = await startRuntime(context, { legacy: false });
   const { verifyEmptyWorkspace } = await import("./empty-workspace/journey.mjs");
   await verifyEmptyWorkspace(origin);
 });

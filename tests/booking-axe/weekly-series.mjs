@@ -82,7 +82,7 @@ try {
       await alternate.selectOption(chosen);
       const firstWeek = page.getByRole("list", { name: "Weekly times" }).getByRole("listitem").first();
       await expect(firstWeek).toContainText(/[AP]M/u);
-      await page.getByLabel("Time format", { exact: true }).selectOption("24");
+      await page.getByLabel("Time format").selectOption("24");
       await expect(firstWeek).toContainText(/\d{2}:\d{2}/u);
       await expect(firstWeek).not.toContainText(/[AP]M/u);
       await expect(alternate).toHaveValue(chosen);

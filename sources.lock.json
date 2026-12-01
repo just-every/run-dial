@@ -9827,7 +9827,7 @@
       "executable": false
     },
     "tests/booking-axe/weekly-series.mjs": {
-      "sha256": "52b66d973525f1f18fec76b8f633e0f929b3130fe57908faa3ae260df869a0f9",
+      "sha256": "0fbcb504a8aa68b434e6795741b63e3201b43ecf4181d9920f2a269a5312b531",
       "executable": false
     },
     "tests/booking-axe/worker.wrangler.toml": {
@@ -11219,7 +11219,7 @@
       "executable": false
     },
     "tests/operator-management.test.mjs": {
-      "sha256": "c658be57e8ff7c7d01a14ac7d4c547c182a2e2afac6fbcfcddd9e557c421413c",
+      "sha256": "132191169944758b54d6863d84d559b7b1929bb33d613b5e5e03c6a4ca45db0d",
       "executable": false
     },
     "tests/operator-management/clock.ts": {
