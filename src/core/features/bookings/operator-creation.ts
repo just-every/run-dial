@@ -55,6 +55,7 @@ export async function createOperatorBooking(dependencies: CreationDependencies, 
   const manageToken = createOpaqueToken();
   const now = nowIso();
   const claim = await dependencies.repository.claimForOperator({
+    collective: selection.collective,
     bookingId,
     creationIdentity,
     requestId: input.requestId,

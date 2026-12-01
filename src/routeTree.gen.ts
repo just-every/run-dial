@@ -23,6 +23,7 @@ import { Route as AppPollsRouteImport } from './routes/app.polls'
 import { Route as AppProfileRouteImport } from './routes/app.profile'
 import { Route as AppRequestsRouteImport } from './routes/app.requests'
 import { Route as AppSettingsRouteImport } from './routes/app.settings'
+import { Route as AppTeamsRouteImport } from './routes/app.teams'
 import { Route as BookHandleRouteImport } from './routes/book.$handle'
 import { Route as DocsIndexRouteImport } from './routes/docs.index'
 import { Route as DocsSlugRouteImport } from './routes/docs.$slug'
@@ -130,6 +131,11 @@ const AppRequestsRoute = AppRequestsRouteImport.update({
 const AppSettingsRoute = AppSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppTeamsRoute = AppTeamsRouteImport.update({
+  id: '/teams',
+  path: '/teams',
   getParentRoute: () => AppRoute,
 } as any)
 const BookHandleRoute = BookHandleRouteImport.update({
@@ -341,6 +347,7 @@ export interface FileRoutesByFullPath {
   '/app/profile': typeof AppProfileRoute
   '/app/requests': typeof AppRequestsRouteWithChildren
   '/app/settings': typeof AppSettingsRoute
+  '/app/teams': typeof AppTeamsRoute
   '/book/$handle': typeof BookHandleRoute
   '/docs/$slug': typeof DocsSlugRoute
   '/manage/$token': typeof ManageTokenRoute
@@ -393,6 +400,7 @@ export interface FileRoutesByTo {
   '/app/profile': typeof AppProfileRoute
   '/app/requests': typeof AppRequestsRouteWithChildren
   '/app/settings': typeof AppSettingsRoute
+  '/app/teams': typeof AppTeamsRoute
   '/book/$handle': typeof BookHandleRoute
   '/docs/$slug': typeof DocsSlugRoute
   '/manage/$token': typeof ManageTokenRoute
@@ -448,6 +456,7 @@ export interface FileRoutesById {
   '/app/profile': typeof AppProfileRoute
   '/app/requests': typeof AppRequestsRouteWithChildren
   '/app/settings': typeof AppSettingsRoute
+  '/app/teams': typeof AppTeamsRoute
   '/book/$handle': typeof BookHandleRoute
   '/docs/$slug': typeof DocsSlugRoute
   '/manage/$token': typeof ManageTokenRoute
@@ -504,6 +513,7 @@ export interface FileRouteTypes {
     | '/app/profile'
     | '/app/requests'
     | '/app/settings'
+    | '/app/teams'
     | '/book/$handle'
     | '/docs/$slug'
     | '/manage/$token'
@@ -556,6 +566,7 @@ export interface FileRouteTypes {
     | '/app/profile'
     | '/app/requests'
     | '/app/settings'
+    | '/app/teams'
     | '/book/$handle'
     | '/docs/$slug'
     | '/manage/$token'
@@ -610,6 +621,7 @@ export interface FileRouteTypes {
     | '/app/profile'
     | '/app/requests'
     | '/app/settings'
+    | '/app/teams'
     | '/book/$handle'
     | '/docs/$slug'
     | '/manage/$token'
@@ -774,6 +786,13 @@ declare module '@tanstack/react-router' {
       path: '/settings'
       fullPath: '/app/settings'
       preLoaderRoute: typeof AppSettingsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/teams': {
+      id: '/app/teams'
+      path: '/teams'
+      fullPath: '/app/teams'
+      preLoaderRoute: typeof AppTeamsRouteImport
       parentRoute: typeof AppRoute
     }
     '/book/$handle': {
@@ -1116,6 +1135,7 @@ interface AppRouteChildren {
   AppProfileRoute: typeof AppProfileRoute
   AppRequestsRoute: typeof AppRequestsRouteWithChildren
   AppSettingsRoute: typeof AppSettingsRoute
+  AppTeamsRoute: typeof AppTeamsRoute
   AppIndexRoute: typeof AppIndexRoute
   AppBookingsNewRoute: typeof AppBookingsNewRoute
   AppEventTypesIdRoute: typeof AppEventTypesIdRouteWithChildren
@@ -1134,6 +1154,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppProfileRoute: AppProfileRoute,
   AppRequestsRoute: AppRequestsRouteWithChildren,
   AppSettingsRoute: AppSettingsRoute,
+  AppTeamsRoute: AppTeamsRoute,
   AppIndexRoute: AppIndexRoute,
   AppBookingsNewRoute: AppBookingsNewRoute,
   AppEventTypesIdRoute: AppEventTypesIdRouteWithChildren,

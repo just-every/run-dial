@@ -1,3 +1,4 @@
+import type { CollectiveAssignment } from "../teams";
 import type { ClickIds } from "../analytics";
 import type { BookingAttribution } from "./link-context";
 import type { EventQuestionInput, EventTypeRecord } from "../event-types";
@@ -59,6 +60,7 @@ export type BookingCalendarConflict = {
   createdAt: string;
 };
 export type BookingRecord = {
+  collectiveHosts?: Array<{ id: string; name: string; timezone: string }>;
   rescheduleRequest?: import("./reschedule-requests").RescheduleRequest;
   changePolicy?: import("../../shared/change-policy").ChangePolicyDecision;
   lockedTimezone?: string;
@@ -174,6 +176,7 @@ export type BookingEmail = {
 };
 
 export type BookingClaim = {
+  collective?: CollectiveAssignment;
   clickIds?: ClickIds;
   embedded?: boolean;
   entitlement?: import("../payments/entitlement-repository").Redemption;

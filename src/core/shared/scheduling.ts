@@ -22,6 +22,10 @@ export const timeWindowSchema = z
   })
   .refine((window) => window.startMinute < window.endMinute, "A window must end after it starts.");
 
+export const scheduleWindowsSchema = z.array(timeWindowSchema.and(z.object({ weekday: z.number().int().min(0).max(6) }))).max(1000).superRefine((windows, context) => {
+  for (let day = 0; day < 7; day++) validateNonOverlappingWindows(windows.filter(window => window.weekday === day), context, ["windows"]);
+});
+
 type TimeWindow = z.infer<typeof timeWindowSchema>;
 
 export const dateAvailabilityOverrideInputSchema = z

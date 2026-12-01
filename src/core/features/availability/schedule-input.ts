@@ -1,9 +1,6 @@
 import { z } from "zod";
-import { hostDateSchema, timeWindowSchema, validateNonOverlappingWindows } from "../../shared/scheduling";
+import { hostDateSchema, scheduleWindowsSchema } from "../../shared/scheduling";
 
-export const scheduleWindowsSchema = z.array(timeWindowSchema.and(z.object({ weekday: z.number().int().min(0).max(6) }))).max(1000).superRefine((windows, context) => {
-  for (let day = 0; day < 7; day++) validateNonOverlappingWindows(windows.filter(window => window.weekday === day), context, ["windows"]);
-});
 export const scheduleInputSchema = z.object({
   name: z.string().trim().min(1).max(120),
   windows: scheduleWindowsSchema,

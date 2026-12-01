@@ -4,7 +4,7 @@ import { credentialRoutes } from "../features/api-credentials/routes";
 import { credentialOAuthRoutes } from "../features/api-credentials/oauth";
 import { publicApiRoutes } from "../features/public-api/routes";
 import { webhookRoutes } from "../features/webhooks/routes";
-import { teamRoutes } from "../features/teams";
+import { isCollectiveConfigurationConflict, teamRoutes } from "../features/teams";
 import { routingRoutes } from "../features/routing";
 import { externalRoutingRoutes } from "../features/external-routing";
 import { analyticsRoutes } from "../features/analytics";
@@ -157,6 +157,7 @@ export function createApp(documents?: { fetch(request: Request): Promise<Respons
 
 /** Keep native error envelopes identical for HTTP and private document reads. */
 export const appError: ErrorHandler<AppEnvironment> = (error, context) => {
+    if (isCollectiveConfigurationConflict(error)) return apiError(context, 409, "collective_configuration_unsupported", "Collective events require free, direct booking and calendar-free locations.");
     if (error instanceof ArchiveMaintenance) return maintenanceResponse();
     if (error instanceof ErasureError) {
       if (error.code.startsWith("unclassified_table:") || error.code.startsWith("missing_table:")) return apiError(context, error.status as 409 | 503, "erasure_census_incomplete", "Some stored data has no erasure rule. Ask the person who maintains Dial to update this workspace.");

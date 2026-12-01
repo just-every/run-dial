@@ -202,6 +202,7 @@ export class BookingsService {
       if (replay) return replay;
       if (selection.kind === "invalid_duration") return selection;
       if (selection.kind === "calendar_unavailable") return { kind: "calendar_unavailable" };
+      if (selection.kind === "slot_invalid" && selection.collectiveUnavailable) return { kind: "slot_taken" };
       const occupiedStart = new Date(Date.parse(input.startAt) - event.beforeBufferMinutes * 60_000).toISOString();
       const occupiedEnd = new Date(Date.parse(nonce.selectionEndAt) + event.afterBufferMinutes * 60_000).toISOString();
       if ((await this.repository.listInternalClaims(occupiedStart, occupiedEnd)).length) return { kind: "slot_taken" };
@@ -216,6 +217,7 @@ export class BookingsService {
     const expiresAt = new Date(Date.parse(selection.slot.startAt) + manageTokenLifetimeMs).toISOString();
     const claimBase = {
       clickIds, embedded: input.embedded ?? false,
+      collective: selection.collective,
       attribution,
       postBookingRedirectUrl: bookingRedirect({ event, selection: { startAt: selection.slot.startAt, endAt: selection.slot.endAt, inviteeTimezone: input.inviteeTimezone }, invitee, hostName: profile.name, bookingId, attribution }),
       bookingId, occurrenceId, nonceId: nonce.id, nonceHash, payloadHash, manageTokenId, manageTokenExpiresAt: expiresAt, event, invitee,
@@ -231,6 +233,7 @@ export class BookingsService {
     if (event.groupCapacity != null && quote) return { kind: "payments_unavailable", reason: "Group seats currently support free events without saved-card fees only." };
     if (quote?.kind === "unavailable") return { kind: "payments_unavailable", reason: quote.reason };
     const paymentApproval = await this.repository.approvals.settings(event.id);
+    if (selection.collective && (quote || paymentApproval.required)) return { kind: "slot_taken" };
     let entitlement: import("../payments/entitlement-repository").Redemption|undefined;
     if(input.redemption) {
       if(!this.payments || !quote || quote.saveCard || quote.taxRequired || paymentApproval.required)return {kind:"entitlement_refused",reason:"credit_payment_terms_unsupported",balance:0};
@@ -260,6 +263,7 @@ export class BookingsService {
     const emails = await this.confirmationEmails({ profile, event, invitee, startAt: selection.slot.startAt, endAt: selection.slot.endAt, inviteeTimezone: input.inviteeTimezone, manageToken, bookingId, calendarRequired: selection.calendarRequired });
     const claimInput: BookingClaim = {
       clickIds, embedded: input.embedded ?? false,
+      collective: selection.collective,
       entitlement,
       attribution,
       postBookingRedirectUrl: bookingRedirect({ event, selection: { startAt: selection.slot.startAt, endAt: selection.slot.endAt, inviteeTimezone: input.inviteeTimezone }, invitee, hostName: profile.name, bookingId, attribution }),
@@ -386,8 +390,9 @@ export class BookingsService {
   /** The operator record adds PAY-003's terms, consent and money movements to the booking. */
   async getForOperator(id: string) {
     const booking = await this.repository.getById(id);
-    const money = booking && this.payments ? await this.payments.money.bookingMoney(id, booking.payment) : undefined;
-    return booking && money ? { ...booking, money } : booking;
+    if (!booking) return undefined;
+    const [money, hosts] = await Promise.all([this.payments?.money.bookingMoney(id, booking.payment), this.repository.collective.assignedHosts(id)]);
+    return { ...booking, ...(money ? { money } : {}), ...(hosts.length ? { collectiveHosts: hosts } : {}) };
   }
 
   async requestReschedule(id: string, operatorId: string, input: RescheduleRequestInput) {
@@ -459,6 +464,7 @@ export class BookingsService {
     const outcome = await this.repository.rescheduleForOperator({
       manageCapability,
       booking,
+      collective: selection.collective,
       operatorId: input.operatorId,
       reason: input.reason?.trim() || undefined,
       selection: { startAt: selection.slot.startAt, endAt: selection.slot.endAt, inviteeTimezone: input.inviteeTimezone },
@@ -647,7 +653,7 @@ export class BookingsService {
     if (access.booking.calendarState !== "not_required" && verified.calendarRequired === false) return { kind: "calendar_unavailable" as const };
     const emails = await this.changeEmails(profile, access.booking, "booking_changed", input.reason, { actor: "the invitee", newStartAt: verified.slot.startAt, newEndAt: verified.slot.endAt, newInviteeTimezone: input.inviteeTimezone, manageUrl: new URL(`/manage/${input.token}`, this.runtime.APP_URL).toString(), calendarRequired: verified.calendarRequired });
     const outcome = await this.repository.reschedule({
-      booking: access.booking, nonceId: nonce.id, nonceHash, payloadHash, reason: input.reason?.trim() || undefined,
+      booking: access.booking, collective: verified.collective, nonceId: nonce.id, nonceHash, payloadHash, reason: input.reason?.trim() || undefined,
       selection: { startAt: verified.slot.startAt, endAt: verified.slot.endAt, inviteeTimezone: input.inviteeTimezone },
       hostDate: hostDateForInstant(verified.slot.startAt, profile.timezone),
       hostTimezone: profile.timezone,

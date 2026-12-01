@@ -17,6 +17,7 @@ export function slotLedgerPredicate(input: Placement) {
       JOIN bookings existing ON existing.id = occurrence.booking_id
       WHERE occurrence.is_current = 1 AND occurrence.blocks_time = 1
         AND existing.state IN ('confirmed', 'rescheduled')
+        AND NOT EXISTS (SELECT 1 FROM collective_booking_hosts assigned WHERE assigned.booking_id = existing.id)
         AND (? IS NULL OR existing.id <> ?)
         AND occurrence.occupied_start_at < ? AND occurrence.occupied_end_at > ?
         AND NOT (

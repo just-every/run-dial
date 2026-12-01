@@ -1,3 +1,4 @@
+import type { CollectiveRepository } from "../teams";
 import { publicationRequirements, requestRequirements } from "./publication-readiness.server";
 import { validHostProfile } from "../host-setup";
 import type { ProfileRecord } from "../host-profile";
@@ -35,6 +36,7 @@ export class EventTypesService {
     private readonly repository: EventTypesRepository,
     private readonly hostTimezone: HostTimezoneReader,
     private readonly publication?: EventPublicationReadiness,
+    private readonly collective?: CollectiveRepository,
   ) {}
 
   groupConfigurationIssue(input: EventTypeInput | EventDetailsInput, id?: string) {
@@ -132,8 +134,14 @@ export class EventTypesService {
   }
 
   async publishReadiness(eventType: EventTypeRecord) {
-    const [profile, providers] = await Promise.all([this.hostTimezone.getProfile(), this.providerReadiness()]);
-    return publicationRequirements(eventType, profile, providers);
+    const [profile, configuration] = await Promise.all([this.hostTimezone.getProfile(), this.collective?.getEvent(eventType.id)]);
+    if (!configuration) return publicationRequirements(eventType, profile, await this.providerReadiness());
+    const [supported, mail] = await Promise.all([
+      this.collective!.supportsEvent(eventType.id),
+      this.publication?.mail.checkConnection().then(() => ({ kind: "healthy" as const })).catch(() => ({ kind: "unavailable" as const })),
+    ]);
+    if (!supported) return { ready: false, missing: ["collective_configuration_unsupported"] };
+    return publicationRequirements(eventType, profile, { calendar: { kind: "unavailable", code: "not_connected" }, mail: mail ?? { kind: "unavailable" } });
   }
 
   /** The calendar and sending-address checks publication runs; one pass serves several event types. */

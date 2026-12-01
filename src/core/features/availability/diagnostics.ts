@@ -20,6 +20,7 @@ const labels: Partial<Record<SlotExclusion, string>> = {
   buffer: "overlaps required time buffers",
   host_day_limit: "the host-day booking limit is reached",
   dial_booking: "overlaps an existing Dial booking",
+  collective_hosts: "the participating team hosts are unavailable",
   calendar_busy: "overlaps conflict-calendar busy time",
 };
 export function unavailableTimeMessage(exclusions: SlotExclusion[]) {

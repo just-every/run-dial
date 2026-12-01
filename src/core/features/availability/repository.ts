@@ -1,3 +1,5 @@
+import { CollectiveRepository } from "../teams";
+import type { CollectiveBusy } from "./collective";
 import { groupConfigurationIssue } from "../group-events";
 import type { EventTypeRecord } from "../event-types";
 import { activeApprovalIntervals } from "./approval-holds";
@@ -7,7 +9,28 @@ import { activeHoldIntervals } from "../payments";
 
 /** Database reads required by availability; calendar reads stay in the adapter. */
 export class AvailabilityRepository {
-  constructor(private readonly binding: D1Database) {}
+  readonly collective: CollectiveRepository;
+  constructor(private readonly binding: D1Database) { this.collective = new CollectiveRepository(binding); }
+
+  async listCollectiveBusy(hostIds: string[], startAt: string, endAt: string, excludedBookingId?: string) {
+    const result = await this.binding.prepare(`SELECT assigned.host_id AS hostId, occurrence.occupied_start_at AS startAt, occurrence.occupied_end_at AS endAt
+      FROM json_each(?) selected JOIN collective_booking_hosts assigned ON assigned.host_id = selected.value
+      JOIN bookings booking ON booking.id = assigned.booking_id
+      JOIN booking_occurrences occurrence ON occurrence.id = booking.current_occurrence_id
+      WHERE occurrence.is_current = 1 AND occurrence.blocks_time = 1 AND booking.state IN ('confirmed', 'rescheduled')
+        AND occurrence.occupied_start_at < ? AND occurrence.occupied_end_at > ?
+        AND booking.id IS NOT ?`).bind(JSON.stringify(hostIds), endAt, startAt, excludedBookingId ?? null).all<CollectiveBusy>();
+    return result.results;
+  }
+
+  async collectiveDayCounts(eventId: string, from: string, through: string, excludedBookingId?: string) {
+    const result = await this.binding.prepare(`SELECT occurrence.host_date AS hostDate, count(*) AS count
+      FROM bookings booking JOIN booking_occurrences occurrence ON occurrence.id = booking.current_occurrence_id
+      WHERE booking.event_type_id = ? AND booking.id IS NOT ? AND booking.state IN ('confirmed', 'rescheduled')
+        AND occurrence.is_current = 1 AND occurrence.blocks_time = 1 AND occurrence.host_date BETWEEN ? AND ?
+      GROUP BY occurrence.host_date`).bind(eventId, excludedBookingId ?? null, from, through).all<{ hostDate: string; count: number }>();
+    return new Map(result.results.map(({ hostDate, count }) => [hostDate, count]));
+  }
   async groupConfigurationIssue(event: EventTypeRecord) { return groupConfigurationIssue(this.binding, event, event.id); }
 
   async limitsForRange(eventId: string, zone: string, date: string, days: number, excludedBookingId?: string, inviteeEmail?: string) {
@@ -27,6 +50,7 @@ export class AvailabilityRepository {
          JOIN bookings booking ON booking.id = occurrence.booking_id
          WHERE occurrence.is_current = 1 AND occurrence.blocks_time = 1
            AND booking.state IN ('confirmed', 'rescheduled')
+           AND NOT EXISTS (SELECT 1 FROM collective_booking_hosts assigned WHERE assigned.booking_id = booking.id)
            AND ((occurrence.occupied_start_at < ?
            AND occurrence.occupied_end_at > ?)${dateClause})
            AND (? IS NULL OR booking.id <> ?)`,

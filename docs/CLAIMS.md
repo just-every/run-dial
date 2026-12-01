@@ -2,7 +2,7 @@
 
 # Implemented contract claims
 
-The contract census is 90 done / 36 partial / 63 missing (189 clauses).
+The contract census is 90 done / 37 partial / 62 missing (189 clauses).
 
 Read each claim with its full requirement and acceptance in [CONTRACT.md](../CONTRACT.md). A partial or missing claim keeps its remaining work explicit.
 
@@ -258,11 +258,11 @@ Evidence: None.
 
 Gap: No implementing code yet.
 
-TEAM-005 is missing: Collective events.
+TEAM-005 is partial: Collective events.
 
-Evidence: None.
+Evidence: `tests/collective-events.test.mjs`, `tests/booking-wire/collective-journey.mjs`
 
-Gap: No implementing code yet.
+Gap: Calendar-free workspace hosts have weekly hours in their own zones. A free published event uses the selected duration, required hosts and an optional minimum. The booking transaction claims the assigned hosts and subsequent moves recheck the same hosts. Connected calendars and meeting delivery, participant mail and its location privacy are still open.
 
 TEAM-006 is missing: Managed event templates.
 

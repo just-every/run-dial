@@ -44,6 +44,7 @@ export type SlotExclusion =
   | "host_day_limit"
   | "dial_booking"
   | "calendar_busy"
+  | "collective_hosts"
   | BookingLimitExclusion;
 export type SlotEvaluation = { valid: boolean; exclusions: SlotExclusion[] };
 

@@ -21,7 +21,7 @@ export const applicationTables = [
 
   "analytics_settings", "analytics_connections", "analytics_deliveries",
   "dial_portability_admission",
-  "teams", "team_event_types", "routing_forms", "routing_submissions", "routing_capabilities",
+  "teams", "team_event_types", "collective_hosts", "collective_events", "collective_booking_hosts", "routing_forms", "routing_submissions", "routing_capabilities",
   "webhook_subscriptions", "webhook_deliveries",
   "anonymized_audit",
   "availability_date_override_windows",

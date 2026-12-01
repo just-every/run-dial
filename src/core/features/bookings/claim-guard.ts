@@ -1,3 +1,4 @@
+import { collectiveClaimPredicate } from "./collective-claims";
 import { groupClaimPredicate, slotLedgerPredicate } from "../group-events";
 import { offeredHoldPredicate } from "../booking-links";
 import { BookingLimits, approvalHoldPredicate } from "../availability";
@@ -6,24 +7,54 @@ import { paymentHoldPredicate } from "../payments";
 import type { BookingClaim } from "./types";
 
 type Admission = { sql: string; params: unknown[] };
-type GuardInput = Pick<BookingClaim, "event" | "hostTimezone" | "selection" | "invitee" | "occupiedStartAt" | "occupiedEndAt" | "hostDate">;
+type GuardInput = Pick<BookingClaim, "event" | "hostTimezone" | "selection" | "invitee" | "occupiedStartAt" | "occupiedEndAt" | "hostDate" | "collective">;
 
 /** The single atomic slot check (BOOK-002) shared by a free confirmation, a payment hold and a paid
  * conversion: no blocked address, an admitting capability, no overlapping booking or active payment hold,
  * the host-day cap, offered-time holds and booking limits. */
 export async function slotClaimGuard(binding: D1Database, input: GuardInput, admission: Admission, linkId?: string | null, exceptHoldId?: string, exceptApprovalId?: string) {
-  const holds = offeredHoldPredicate(input.occupiedStartAt, input.occupiedEndAt, linkId ?? undefined);
-  const limits = await new BookingLimits(binding).predicate(input.event.id, input.hostTimezone, input.selection.startAt, input.selection.endAt, input.invitee.email, undefined);
-  const approval = approvalHoldPredicate(input.occupiedStartAt,input.occupiedEndAt,exceptApprovalId);
-  const paid = paymentHoldPredicate(input.occupiedStartAt, input.occupiedEndAt, exceptHoldId);
-  const ledger = slotLedgerPredicate({ eventId: input.event.id, startAt: input.selection.startAt, endAt: input.selection.endAt, occupiedStartAt: input.occupiedStartAt, occupiedEndAt: input.occupiedEndAt });
-  const group = groupClaimPredicate(input.event.id, input.event.groupCapacity);
+  const placement = await placementGuard(binding, {
+    eventId: input.event.id, capacity: input.event.groupCapacity, collective: input.collective,
+    hostTimezone: input.hostTimezone, hostDate: input.hostDate, selection: input.selection,
+    inviteeEmail: input.invitee.email, occupiedStartAt: input.occupiedStartAt, occupiedEndAt: input.occupiedEndAt,
+    linkId: linkId ?? undefined, exceptHoldId, exceptApprovalId,
+  });
   return {
-    sql: `NOT ${blockedAddressSql}
-      AND ${admission.sql}
-      AND ${group.sql} AND ${ledger.sql} AND (? IS NULL OR (SELECT count(*) FROM booking_occurrences o JOIN bookings b ON b.id = o.booking_id WHERE o.is_current = 1 AND o.blocks_time = 1 AND b.state IN ('confirmed', 'rescheduled') AND o.host_date = ?) < ?) AND ${holds.sql} AND ${limits.sql} AND ${paid.sql} AND ${approval.sql}`,
-    params: [...blockedAddressValues(input.invitee.email), ...admission.params, ...group.params, ...ledger.params, input.event.hostDayBookingLimit, input.hostDate, input.event.hostDayBookingLimit, ...holds.params, ...limits.params, ...paid.params, ...approval.params],
+    sql: `NOT ${blockedAddressSql} AND ${admission.sql} AND ${placement.sql}`,
+    params: [...blockedAddressValues(input.invitee.email), ...admission.params, ...placement.params],
   };
+}
+
+type PlacementInput = Pick<GuardInput, "hostTimezone" | "selection" | "occupiedStartAt" | "occupiedEndAt" | "hostDate" | "collective"> & {
+  eventId: string;
+  capacity?: number | null;
+  inviteeEmail: string;
+  excludedBookingId?: string;
+  linkId?: string;
+  exceptHoldId?: string;
+  exceptApprovalId?: string;
+};
+
+export async function placementGuard(binding: D1Database, input: PlacementInput): Promise<Admission> {
+  const { eventId, hostTimezone, hostDate, selection, occupiedStartAt, occupiedEndAt, excludedBookingId } = input;
+  const limits = await new BookingLimits(binding).predicate(eventId, hostTimezone, selection.startAt, selection.endAt, input.inviteeEmail, excludedBookingId);
+  const hostDay = `NOT EXISTS (SELECT 1 FROM event_types event WHERE event.id = ? AND event.host_day_booking_limit IS NOT NULL AND (
+    SELECT count(*) FROM booking_occurrences o JOIN bookings b ON b.id = o.booking_id
+    WHERE o.is_current = 1 AND o.blocks_time = 1 AND b.state IN ('confirmed', 'rescheduled') AND b.id IS NOT ? AND o.host_date = ?
+      AND ${input.collective ? "b.event_type_id = event.id" : "NOT EXISTS (SELECT 1 FROM collective_booking_hosts assigned WHERE assigned.booking_id = b.id)"}
+  ) >= event.host_day_booking_limit)`;
+  const collective = collectiveClaimPredicate(input);
+  const checks = [limits, { sql: hostDay, params: [eventId, excludedBookingId ?? null, hostDate] }, collective];
+  if (!input.collective) {
+    checks.push(
+      groupClaimPredicate(eventId, input.capacity),
+      slotLedgerPredicate({ eventId, startAt: selection.startAt, endAt: selection.endAt, occupiedStartAt, occupiedEndAt, excludedBookingId }),
+      offeredHoldPredicate(occupiedStartAt, occupiedEndAt, input.linkId),
+      paymentHoldPredicate(occupiedStartAt, occupiedEndAt, input.exceptHoldId),
+      approvalHoldPredicate(occupiedStartAt, occupiedEndAt, input.exceptApprovalId),
+    );
+  }
+  return { sql: checks.map(check => `(${check.sql})`).join(" AND "), params: checks.flatMap(check => check.params) };
 }
 
 /** A public confirmation is admitted by its unconsumed, unexpired selection nonce and any still-valid link. */

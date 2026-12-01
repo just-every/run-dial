@@ -1,3 +1,4 @@
+import type { CollectiveRepository } from "../teams";
 import type { OfferedSlot } from "./holds";
 import { createOpaqueToken, hashToken } from "../../platform/auth/tokens";
 import { nowIso } from "../../shared/ids";
@@ -7,7 +8,7 @@ import { oneOffOverridesSchema } from "./types";
 import { BookingLinksRepository } from "./repository";
 
 export class BookingLinksService {
-  constructor(private readonly repository: BookingLinksRepository, private readonly events: EventTypesService, private readonly secret: string) {}
+  constructor(private readonly repository: BookingLinksRepository, private readonly events: EventTypesService, private readonly secret: string, private readonly collective?: CollectiveRepository) {}
   async list() {
     return (await this.repository.list()).map(record => ({ id: record.id, eventTypeId: record.eventTypeId, kind: record.kind, offeredStarts: record.offeredSlotsJson ? (JSON.parse(record.offeredSlotsJson) as OfferedSlot[]).map(slot=>slot.startAt) : undefined, holdUntil: record.holdUntil, expiresAt: record.expiresAt, createdAt: record.createdAt, state: state(record) }));
   }
@@ -15,7 +16,7 @@ export class BookingLinksService {
     input = {...input,expiresAt:new Date(input.expiresAt).toISOString()};
     if (input.expiresAt <= nowIso()) return { kind: "invalid_expiry" as const };
     const event = await this.events.getEventType(input.eventTypeId);
-    if (!event || event.status === "disabled" || event.requestOnly) return { kind: "not_found" as const };
+    if (!event || event.status === "disabled" || event.requestOnly || await this.collective?.getEvent(event.id)) return { kind: "not_found" as const };
     const readiness = await this.events.publishReadiness(applyOverrides(event,input.overrides));
     // One-off dated windows supply availability directly; no recurring event schedule is required.
     const missing = readiness.missing.filter(reason=>reason!=="open_availability" || !input.overrides?.dates.some(date=>date.windows.length));
@@ -42,7 +43,7 @@ export class BookingLinksService {
     const link = await this.repository.byToken(await hashToken(token, this.secret));
     if (!link || link.revokedAt) return undefined;
     const base = await this.events.getEventType(link.eventTypeId);
-    if (!base || base.slug !== slug || base.status === "disabled") return undefined;
+    if (!base || base.slug !== slug || base.status === "disabled" || await this.collective?.getEvent(base.id)) return undefined;
     const event=this.effectiveEvent(base,link);
     return { kind: link.consumedAt ? "used" : link.expiresAt <= nowIso() ? "expired" : "active", event };
   }

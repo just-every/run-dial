@@ -67,10 +67,14 @@ export class AvailabilityService {
     if (selectedDuration === undefined) return { kind: "invalid_duration" as const };
     const effectiveEvent = { ...event, durationMinutes: selectedDuration };
     const hostDate = hostDateForInstant(startAt, profile.timezone);
-    const selected = await this.listEventWeek(effectiveEvent, profile.timezone, hostDate, undefined, now, "fresh", excludedBookingId, { overrideNoticeAndHorizon: false, includeRecommendations: false }, 1);
-    if (selected.state === "temporarily_unavailable") return { kind: "calendar_unavailable" as const };
-    const slot = selected.slots.find((candidate) => candidate.startAt === startAt);
-    return slot ? { kind: "valid" as const, profile, event: effectiveEvent, slot, calendarRequired: selected.calendarRequired } : { kind: "slot_invalid" as const };
+    const loaded = await this.loadInput(effectiveEvent, profile.timezone, hostDate, 1, now, "fresh", { overrideNoticeAndHorizon: false }, excludedBookingId);
+    if (!loaded) return { kind: "calendar_unavailable" as const };
+    const slot = listAvailableSlots(loaded.input).find(candidate => candidate.startAt === startAt);
+    const collective = slot && loaded.matcher?.(slot);
+    if (!slot || (event.bookingLink?.offeredStarts && !event.bookingLink.offeredStarts.includes(startAt)) || (loaded.matcher && !collective)) {
+      return { kind: "slot_invalid" as const, collectiveUnavailable: Boolean(loaded.matcher) };
+    }
+    return { kind: "valid" as const, profile, event: effectiveEvent, slot, calendarRequired: loaded.calendarRequired, collective };
   }
 
   /** The booking service resolves both IDs from a validated manage capability. */
@@ -111,8 +115,9 @@ export class AvailabilityService {
     const loaded = await this.loadInput({ ...effectiveEvent, ...(excludedLinkId ? { bookingLink: {id:excludedLinkId,kind:"single_use" as const,expiresAt:new Date(now.getTime()+1).toISOString()} } : {}) }, profile.timezone, hostDate, 1, now, "fresh", options, excludedBookingId);
     if (!loaded) return { kind: "calendar_unavailable" as const };
     const slot = listAvailableSlots(loaded.input).find((candidate) => Date.parse(candidate.startAt) === Date.parse(startAt));
-    return slot ? { kind: "valid" as const, profile, event: effectiveEvent, slot, calendarRequired: loaded.calendarRequired }
-      : { kind: "slot_invalid" as const, exclusions: diagnoseAvailability(loaded.input, startAt, now).exclusions };
+    const collective = slot && loaded.matcher?.(slot);
+    if (slot && (!loaded.matcher || collective)) return { kind: "valid" as const, profile, event: effectiveEvent, slot, calendarRequired: loaded.calendarRequired, collective };
+    return { kind: "slot_invalid" as const, exclusions: slot ? ["collective_hosts" as const] : diagnoseAvailability(loaded.input, startAt, now).exclusions };
   }
 
   async diagnoseOperatorTime(eventTypeId: string, startAt: string, options: { overrideNoticeAndHorizon: boolean } = { overrideNoticeAndHorizon: false }, now = new Date(), durationMinutes?: number) {
@@ -122,7 +127,13 @@ export class AvailabilityService {
     const selectedDuration = resolveEventDuration(event, durationMinutes);
     if (selectedDuration === undefined) return { kind: "invalid_duration" as const };
     const loaded = await this.loadInput({ ...event, durationMinutes: selectedDuration }, profile.timezone, hostDateForInstant(startAt, profile.timezone), 1, now, "fresh", options);
-    return loaded ? { kind: "evaluated" as const, diagnosis: diagnoseAvailability(loaded.input, startAt, now) } : { kind: "calendar_unavailable" as const };
+    if (!loaded) return { kind: "calendar_unavailable" as const };
+    const diagnosis = diagnoseAvailability(loaded.input, startAt, now);
+    if (diagnosis.valid && loaded.matcher && !loaded.matcher({ ...diagnosis, hostOffset: "" })) {
+      diagnosis.valid = false;
+      diagnosis.exclusions.push("collective_hosts");
+    }
+    return { kind: "evaluated" as const, diagnosis };
   }
 
   private async listEventWeek(
@@ -139,7 +150,7 @@ export class AvailabilityService {
     const loaded = await this.loadInput(event, hostTimeZone, firstDate, days, now, freshness, operatorOverride, excludedBookingId);
     if (!loaded) return { state: "temporarily_unavailable", provider: "calendar_provider_unavailable", slots: [] };
     const { input, range } = loaded;
-    const slots = listAvailableSlots(input).filter(slot=>!event.bookingLink?.offeredStarts || event.bookingLink.offeredStarts.includes(slot.startAt));
+    const slots = listAvailableSlots(input).filter(slot => (!event.bookingLink?.offeredStarts || event.bookingLink.offeredStarts.includes(slot.startAt)) && (!loaded.matcher || loaded.matcher(slot)));
     const rankedSlots = slots.length && operatorOverride.includeRecommendations !== false
       ? rankSlots(slots, buildRecommendationContext(input, range, inviteeTimeZone), slots.length) : [];
     return { state: "available", calendarRequired: loaded.calendarRequired, week: firstDate, slots, recommendations: rankedSlots.slice(0, 5), rankedSlots };
