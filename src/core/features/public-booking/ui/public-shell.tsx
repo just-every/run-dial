@@ -2,21 +2,34 @@ import { HostAvatar } from "../../host-profile";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type CSSProperties, type PropsWithChildren } from "react";
 import { clientMount } from "../../../app/public-mount";
+import { useBookingLook } from "../../../app/document-data";
 import type { PublicEvent, PublicProfile } from "./types";
 import { BrandMark } from "./brand-mark";
 import { Icon } from "../../../shared/drawing/icons";
 
 export function PublicTheme({ children }: PropsWithChildren) {
   const { theme } = clientMount.deploymentConfig;
+  const look = useBookingLook();
+  const colours = look?.kind === "site" ? look.colours : undefined;
   const style = {
     "--dial-primary": theme.primary,
     "--dial-accent": theme.accent,
     "--dial-radius": theme.radius,
+    ...(colours && {
+      "--pb-brand-background": colours.background,
+      "--pb-brand-ink": colours.ink,
+      "--pb-brand-button": colours.accent,
+      "--pb-brand-button-ink": colours.buttonInk,
+    }),
+    ...(colours && look?.face && { "--pb-brand-font": look.face.family }),
   } as CSSProperties & Record<string, string>;
-  return <div className="pb-theme" style={style}>{children}</div>;
+  return <div className="pb-theme" data-workspace-brand={colours ? "" : undefined} style={style}>{children}</div>;
 }
 
 export function PublicHeader({ profilePath, embedded = false, step }: { profilePath?: string; embedded?: boolean; step?: 1 | 2 | 3 }) {
+  const look = useBookingLook();
+  const mark = look?.mark;
+  const name = look?.name;
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -26,7 +39,10 @@ export function PublicHeader({ profilePath, embedded = false, step }: { profileP
     return () => document.removeEventListener("keydown", close);
   }, [menuOpen]);
   return <header className={`pb-header ${step ? "" : "pb-header-simple"}`}>
-    <Link className="pb-brand min-h-11" to="/" reloadDocument aria-label="Dial home"><BrandMark /><span data-rer-name>Dial</span></Link>
+    <Link className="pb-brand min-h-11" to="/" reloadDocument aria-label={name ? `${name} booking home` : mark ? "Booking home" : "Dial home"}>
+      {mark ? <img className="pb-brand-logo" src={mark.url} alt={name ? "" : "Workspace logo"} /> : <BrandMark />}
+      {name ? <span>{name}</span> : mark ? null : <span data-rer-name>Dial</span>}
+    </Link>
     {step ? <nav className="pb-progress" aria-label="Booking progress">{["Choose time", "Your details", "Confirmed"].map((label, index) => <span key={label} aria-current={step === index + 1 ? "step" : undefined}><b>{index + 1}</b>{label}</span>)}</nav> : null}
     <div className="pb-header-links"><a href={clientMount.deploymentConfig.privacyNoticeUrl} target={embedded ? "_blank" : undefined} rel={embedded ? "noreferrer" : undefined}>Privacy notice</a>{profilePath ? <a href={profilePath}>View event types</a> : null}</div>
     <button ref={menuButton} type="button" className="pb-menu-button" aria-expanded={menuOpen} aria-controls="public-navigation" onClick={() => setMenuOpen((open) => !open)}><span aria-hidden="true">☰</span> Menu</button>

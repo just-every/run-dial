@@ -21,4 +21,12 @@ export const Route = createRootRoute({
   component: Root,
 });
 const DocumentRecovery = withEditorLeaf(() => <PublicRecoveryPage kind="booking" />);
-function Root() { const result = Route.useLoaderData(); const data = { renderInstant: result.renderInstant, status: result.status, payload: result.payloadJson ? JSON.parse(result.payloadJson) : null }; return <html lang="en"><head><HeadContent /></head><body><div id="root"><SiteDeploymentContext.Provider value={clientMount.deploymentConfig}><DocumentData.Provider value={data}>{data.status >= 400 ? <DocumentRecovery /> : <Outlet />}</DocumentData.Provider></SiteDeploymentContext.Provider></div><Scripts /></body></html>; }
+function Root() {
+  const result = Route.useLoaderData();
+  const data = {
+    renderInstant: result.renderInstant, status: result.status,
+    payload: result.payloadJson ? JSON.parse(result.payloadJson) : null,
+    bookingLook: "bookingLook" in result ? result.bookingLook : undefined,
+  };
+  return <html lang="en"><head><HeadContent /></head><body><div id="root"><SiteDeploymentContext.Provider value={clientMount.deploymentConfig}><DocumentData.Provider value={data}>{data.status >= 400 ? <DocumentRecovery /> : <Outlet />}</DocumentData.Provider></SiteDeploymentContext.Provider></div><Scripts /></body></html>;
+}
