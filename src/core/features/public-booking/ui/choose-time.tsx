@@ -2,6 +2,7 @@ import { WaitlistOffer, WaitlistSignup } from "./group-waitlist";
 import { translateBookingNotice } from "../../locales/client";
 import { BookingPreferenceControls, BookingPresentation, useBookingPreferences } from "./booking-preferences";
 import { AppointmentProducts } from "../../payments";
+import { routingConversionForBooking } from "../../../shared/routing-handoff";
 import { bookingAnalyticsEvent, useBookingAnalytics } from "./analytics";
 import { formatDay } from "./invitee-time";
 import { formatUsd, priceForDuration } from "../../../shared/event-price";
@@ -14,7 +15,7 @@ import { horizonLastDate } from "../../../shared/booking-horizon";
 import { useRouterState } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { RequestOrder } from "./request-order";
-import { bookingPath, intakeReference } from "./navigation";
+import { bookingPath, intakeReference, routedBookingPath } from "./navigation";
 import { errorMessage, publicApi } from "../../../api/client";
 import { TimezoneControl } from "./timezone-control";
 import { deviceTimezone } from "../../../shared/timezone-choices";
@@ -100,7 +101,9 @@ export function ChooseTime({ data, embedded = false, preview = false }: { data: 
     selectingNow.current = true;
     setSelecting(slot.startAt); setNotice("");
     try {
-      const response = await publicApi.api.public.book[":handle"][":slug"].selection.$post({ param: { handle: data.profile.handle, slug: data.eventType.slug }, json: { link, startAt: slot.startAt, inviteeTimezone: selectionTimezone, durationMinutes, offer } });
+      const { handle } = data.profile, { slug } = data.eventType;
+      const routingConversion = embedded || preview ? undefined : routingConversionForBooking(handle, slug, window.location.hash);
+      const response = await publicApi.api.public.book[":handle"][":slug"].selection.$post({ param: { handle, slug }, json: { link, routingConversion, startAt: slot.startAt, inviteeTimezone: selectionTimezone, durationMinutes, offer } });
       if (!currentSelection()) return;
       if (!response.ok) {
         if (response.status === 409 && !offer) { await refreshAvailability(); if (currentSelection()) setNotice("That time is no longer available. Choose from the current times."); return; }
@@ -112,7 +115,8 @@ export function ChooseTime({ data, embedded = false, preview = false }: { data: 
       if (!embedded && !preview) await bookingAnalyticsEvent("slot_selected", selected.nonce).catch(() => console.warn("Booking analytics could not be delivered."));
       const day = dateInZone(slot.startAt, displayTimezone);
       postEmbedEvent(embedded, { type: "dial:date-selected", date: day });
-      window.location.assign(bookingPath(data.profile.handle, data.eventType.slug, "/details", embedded, { nonce: selected.nonce, startAt: selected.selection.startAt, inviteeTimezone: selected.selection.inviteeTimezone, durationMinutes: String(durationMinutes), day, timezone: displayTimezone, ...(availability?.state === "available" ? { week: availability.week } : {}) }, window.location.search));
+      const details = bookingPath(handle, slug, "/details", embedded, { nonce: selected.nonce, startAt: selected.selection.startAt, inviteeTimezone: selected.selection.inviteeTimezone, durationMinutes: String(durationMinutes), day, timezone: displayTimezone, ...(availability?.state === "available" ? { week: availability.week } : {}) }, window.location.search);
+      window.location.assign(routingConversion ? routedBookingPath(details) : details);
     } catch { if (currentSelection()) setNotice("That time could not be checked. Please retry."); }
     finally { selectingNow.current = false; setSelecting(undefined); }
   }

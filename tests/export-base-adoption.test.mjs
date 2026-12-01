@@ -194,6 +194,8 @@ contract('DATA-001', 'the actual Base cancellation ledger survives the full popu
         JSON.stringify({ to: reminderRow.recipient, recipientRole: 'invitee', customReminder: snapshot,
           text: 'Rendered mail', wireMail: { text: 'Frozen mail' } }), dueAt, dueAt, dueAt,
       );
+    const conversion = source.db.prepare(`UPDATE routing_submissions SET conversion_tracked=1, source='conference',
+      booked_at='2026-10-07T00:00:00.000Z', booking_id='bookings-1' WHERE id='routing_submissions-1' RETURNING *`).get();
     const archive = await createArchive(testPlatform(source.db));
     for (const table of ['teams', 'team_event_types']) {
       const rows = source.db.prepare(`SELECT * FROM ${table}`).all().map(row => ({ ...row }));
@@ -205,6 +207,7 @@ contract('DATA-001', 'the actual Base cancellation ledger survives the full popu
     assert.deepEqual(JSON.parse(archivedDelivery.payload_json), {
       to: reminderRow.recipient, recipientRole: 'invitee', customReminder: snapshot, archiveHistorical: true,
     }, 'archive keeps the historical template and strips rendered and frozen mail');
+    assert.deepEqual(archive.tables.find(table => table.name === 'routing_submissions').rows[0], { ...conversion });
     const archivedCopy = archive.tables.find(table => table.name === 'workflow_rules').rows.find(row => row.id === copiedWorkflow.id);
     assert.deepEqual({ ...archivedCopy, enabled: copiedWorkflow.enabled, enabled_at: copiedWorkflow.enabled_at }, { ...copiedWorkflow }, 'archive preserves the complete copied configuration with only outbound authority disabled');
     assert.equal(archivedCopy.enabled, 0); assert.equal(archivedCopy.enabled_at, null);
@@ -295,6 +298,8 @@ contract('DATA-001', 'the actual Base cancellation ledger survives the full popu
     assert.equal(target.db.prepare('SELECT count(*) AS n FROM active_group_waitlist').get().n, 0, 'restored waitlists cannot reserve or send offers');
     assert.deepEqual({ ...target.db.prepare('SELECT * FROM report_schedules').get() }, archivedSchedule);
     assert.deepEqual({ ...target.db.prepare('SELECT * FROM report_schedule_recipients').get() }, archivedRecipient);
+    assert.deepEqual(target.db.prepare("SELECT * FROM routing_submissions WHERE id=?").get(conversion.id), conversion,
+      "restore preserves the full submission, source and booking association");
     await localeProjectionRestored(source.db, target.db, workflowCopyId);
     await clientProjectionRestored(source.db, target.db, remembered);
     assert.equal(target.db.prepare("SELECT role FROM oa_operators WHERE id='synthetic-dial-archive-admin'").get().role,'admin','native API administrators retain their role without inheriting owner authority');

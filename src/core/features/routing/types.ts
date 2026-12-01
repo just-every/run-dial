@@ -91,9 +91,10 @@ export const formSchema = z.union([conditionalForm, legacyForm]).superRefine((va
   });
 });
 
+const sourceLabel = z.string().trim().max(500).optional();
 const answers = z.record(z.string().max(82), text).refine(value => Object.keys(value).length <= 30);
 export const formParams = z.object({ id: routingId });
-export const submissionSchema = z.object({ nonce: routingToken, answers, bookingHandoff: z.literal(true).optional() }).strict();
+export const submissionSchema = z.object({ nonce: routingToken, answers, bookingHandoff: z.literal(true).optional(), source: sourceLabel, utm_source: sourceLabel }).strict();
 export const previewSchema = z.object({ form: formSchema, answers }).strict();
 
 export const appFormSchema = z.union([formSchema, editorFormSchema]);
@@ -116,4 +117,4 @@ export type ResolvedOutcome =
   | { message: string }
   | { redirectUrl: string };
 export type StoredSubmission = ResolvedOutcome & { submissionId: string; bookingMappings?: BookingMapping[] };
-export type SubmissionResult = ResolvedOutcome & { submissionId: string; routeToken?: string; bookingAnswers?: Record<string, string> };
+export type SubmissionResult = ResolvedOutcome & { submissionId: string; routeToken?: string; bookingConversion?: string; bookingAnswers?: Record<string, string> };

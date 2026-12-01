@@ -9,7 +9,7 @@ import type { AppBindings } from "../../src/core/app/bindings";
 import { fixtureProviders } from "../review/providers";
 import { handleFixtures } from "../review/fixture-routes";
 
-const servicesFor = (env: AppBindings) => createServices(env.DB, parseRuntimeEnvironment(env), { fetch: (request: Request) => start.fetch(request) } as Fetcher, { operatorNotifications: operatorNotificationCommand(env.BOOKING_COORDINATOR), ...fixtureProviders(env.DB), calendarChanges: coordinatedCalendarChanges(env) });
+const servicesFor = (env: AppBindings & { PROVIDER_DB?: D1Database }) => createServices(env.DB, parseRuntimeEnvironment(env), { fetch: (request: Request) => start.fetch(request) } as Fetcher, { operatorNotifications: operatorNotificationCommand(env.BOOKING_COORDINATOR), ...fixtureProviders(env.PROVIDER_DB ?? env.DB), calendarChanges: coordinatedCalendarChanges(env) });
 export class BookingCoordinator extends ProductionCoordinator { protected services(env: AppBindings) { return servicesFor(env); } }
 const production = createWorker(servicesFor);
 export default {

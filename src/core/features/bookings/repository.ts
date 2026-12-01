@@ -1,5 +1,6 @@
 import { GroupWaitlistRepository, groupClaimPredicate, slotLedgerPredicate } from "../group-events";
 import { conversionStatements } from "../analytics";
+import { routingConversionStatement, routingSubmissionForSelection } from "../routing";
 import { entitlementGuard, redeemStatements, restoreEntitlementStatements } from "../payments";
 import { ApprovalsRepository } from "./approvals";
 import { GuestsRepository } from "./guests";
@@ -58,6 +59,7 @@ export class BookingsRepository {
     nonceHash: string;
     linkId?: string;
     waitlistEntryId?: string;
+    routing?: { conversionHash: string; hostId: string };
     purpose: "confirm" | "reschedule";
     eventTypeId: string;
     bookingId?: string;
@@ -68,11 +70,13 @@ export class BookingsRepository {
     const id = createId();
     const waitlistEntryId = input.waitlistEntryId ?? null;
     const result = await this.binding.prepare(`INSERT INTO booking_nonces
-      (id, nonce_hash, purpose, event_type_id, booking_id, selection_start_at, selection_end_at, invitee_timezone, expires_at, created_at, link_id, group_waitlist_entry_id)
-      SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+      (id, nonce_hash, purpose, event_type_id, booking_id, selection_start_at, selection_end_at, invitee_timezone, expires_at, created_at, link_id, group_waitlist_entry_id, routing_submission_id)
+      SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ${routingSubmissionForSelection}
       WHERE ? IS NULL OR EXISTS (SELECT 1 FROM active_group_waitlist WHERE id=? AND state='offered')`)
       .bind(id, input.nonceHash, input.purpose, input.eventTypeId, input.bookingId ?? null, input.selection.startAt, input.selection.endAt,
-        input.selection.inviteeTimezone, input.expiresAt, input.now, input.linkId ?? null, waitlistEntryId, waitlistEntryId, waitlistEntryId).run();
+        input.selection.inviteeTimezone, input.expiresAt, input.now, input.linkId ?? null, waitlistEntryId,
+        input.routing?.conversionHash ?? null, input.now, input.eventTypeId, input.routing?.hostId ?? null,
+        waitlistEntryId, waitlistEntryId).run();
     return result.meta.changes ? id : undefined;
   }
 
@@ -174,6 +178,7 @@ export class BookingsRepository {
       ).bind(createId(), input.bookingId, input.occurrenceId, input.selection.startAt, input.now, input.bookingId),
       ...outboxStatements(this.binding, input.bookingId, input.occurrenceId, input.calendarPayload, input.emails, input.now),
       ...conversionStatements(this.binding, input),
+      routingConversionStatement(this.binding, input.bookingId, input.nonceId, input.now),
     ];
   }
 

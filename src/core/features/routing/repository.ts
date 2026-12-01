@@ -16,6 +16,7 @@ type Capability = {
   submissionId: string | null;
   payloadHash: string | null;
   bookingHandoffHash: string | null;
+  conversionHash: string | null;
 };
 type BookingHandoff = { hash: string; expiresAt: string; redirect?: PostBookingRedirect };
 
@@ -70,7 +71,7 @@ export class RoutingRepository {
 
   capability(formId: string, hash: string) {
     return this.db.prepare(`SELECT id,expires_at AS expiresAt,submission_id AS submissionId,payload_hash AS payloadHash,
-      booking_handoff_hash AS bookingHandoffHash FROM routing_capabilities WHERE form_id=? AND nonce_hash=?`).bind(formId, hash).first<Capability>();
+      booking_handoff_hash AS bookingHandoffHash, booking_conversion_hash AS conversionHash FROM routing_capabilities WHERE form_id=? AND nonce_hash=?`).bind(formId, hash).first<Capability>();
   }
 
   async result(id: string) {
@@ -86,23 +87,23 @@ export class RoutingRepository {
     return row && { redirect: row.redirect ? JSON.parse(row.redirect) as PostBookingRedirect : undefined };
   }
 
-  async submit(input: { form: FormRow; capabilityId: string; payloadHash: string; ruleId: string | null; event?: EventOutcome; result: StoredSubmission; bookable?: boolean; handoff?: BookingHandoff }) {
-    const { form, capabilityId, payloadHash, ruleId, event, result, bookable, handoff } = input;
+  async submit(input: { form: FormRow; capabilityId: string; payloadHash: string; ruleId: string | null; event?: EventOutcome; result: StoredSubmission; bookable?: boolean; handoff?: BookingHandoff; source: string | null; conversionHash: string | null }) {
+    const { form, capabilityId, payloadHash, ruleId, event, result, bookable, handoff, source, conversionHash } = input;
     const now = nowIso(), eventId = event?.eventTypeId ?? null, teamId = event?.teamId ?? null;
     // The submission, capability consumption and its handoff snapshot commit together.
     await this.db.batch([
-      this.db.prepare(`INSERT INTO routing_submissions(id,form_id,event_type_id,team_id,host_id,rule_id,state,result_json,created_at,updated_at)
-        SELECT ?,?,?,?,?,?,?,?,?,? FROM routing_capabilities c JOIN routing_forms f ON f.id=c.form_id
+      this.db.prepare(`INSERT INTO routing_submissions(id,form_id,event_type_id,team_id,host_id,rule_id,state,result_json,created_at,updated_at,conversion_tracked,source)
+        SELECT ?,?,?,?,?,?,?,?,?,?,?,? FROM routing_capabilities c JOIN routing_forms f ON f.id=c.form_id
         WHERE c.id=? AND f.id=? AND f.config_json=? AND f.updated_at=? AND c.consumed_at IS NULL AND c.expires_at>?
         AND (? IS NULL OR EXISTS(SELECT 1 FROM event_types e WHERE ${destinationAvailable}))
         AND (? IS NULL OR EXISTS(SELECT 1 FROM team_event_types m JOIN teams t ON t.id=m.team_id WHERE m.team_id=? AND m.event_type_id=? AND t.host_id=?))`)
         .bind(result.submissionId, form.id, eventId, teamId, form.hostId, ruleId, "message" in result ? "disqualified" : "matched",
-          JSON.stringify(result), now, now, capabilityId, form.id, form.configJson, form.updatedAt, now, eventId, eventId, bookable ? 1 : 0, JSON.stringify(result.bookingMappings ?? []), teamId, teamId, eventId, form.hostId),
+          JSON.stringify(result), now, now, conversionHash === null ? 0 : 1, source, capabilityId, form.id, form.configJson, form.updatedAt, now, eventId, eventId, bookable ? 1 : 0, JSON.stringify(result.bookingMappings ?? []), teamId, teamId, eventId, form.hostId),
       this.db.prepare(`UPDATE routing_capabilities SET consumed_at=?,submission_id=?,payload_hash=?,updated_at=?,
-        booking_handoff_hash=?,booking_handoff_expires_at=?,booking_redirect_json=?
+        booking_handoff_hash=?,booking_handoff_expires_at=?,booking_redirect_json=?,booking_conversion_hash=?
         WHERE id=? AND consumed_at IS NULL AND EXISTS(SELECT 1 FROM routing_submissions WHERE id=?)`)
         .bind(now, result.submissionId, payloadHash, now, handoff?.hash ?? null, handoff?.expiresAt ?? null,
-          handoff?.redirect ? JSON.stringify(handoff.redirect) : null, capabilityId, result.submissionId),
+          handoff?.redirect ? JSON.stringify(handoff.redirect) : null, conversionHash, capabilityId, result.submissionId),
     ]);
     return this.result(result.submissionId);
   }

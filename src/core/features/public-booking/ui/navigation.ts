@@ -1,5 +1,6 @@
 import { routingTokenFromSearch } from "../../routing/client";
 import { appendLinkContext } from "./link-context";
+import { routingVisitFragmentPrefix } from "../../../shared/routing-handoff";
 
 /** Embedded navigation retains the explicitly supplied parent without reading browser state during SSR. */
 export function bookingPath(handle: string, slug: string, suffix: "" | "/details" | "/confirmed" | "/request", embedded: boolean, params: Record<string, string> = {}, currentSearch = "") {
@@ -29,6 +30,12 @@ export function bookingPath(handle: string, slug: string, suffix: "" | "/details
   }
   const query = search.toString();
   return `/book/${handle}/${slug}${suffix}${query ? `?${query}` : ""}`;
+}
+
+/** Keep the same routed visit when choosing another time after a failed claim. */
+export function routedBookingPath(path: string) {
+  const fragment = window.location.hash;
+  return path.startsWith("/book/") && fragment.startsWith(routingVisitFragmentPrefix) ? path + fragment : path;
 }
 
 export function manageToken(url: string) {

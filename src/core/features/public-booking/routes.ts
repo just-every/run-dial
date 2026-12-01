@@ -3,6 +3,7 @@ import { routingToken } from "../routing";
 import { clickIdsSchema } from "../analytics";
 import { attributionSchema } from "../bookings";
 import { billingAddressSchema } from "../payments";
+import { routingNonceSchema } from "../routing";
 import { Hono, type Context } from "hono";
 import { z } from "zod";
 import type { AppEnvironment } from "../../app/context";
@@ -51,8 +52,10 @@ export const publicBookingRoutes = new Hono<AppEnvironment>()
     if ("kind" in result) return result.kind === "invalid_duration" ? invalidDuration(context) : apiError(context,410,result.kind,result.kind === "link_used" ? "This link has already been used." : "This booking link has expired.");
     return context.json(result);
   })
-  .post("/api/public/book/:handle/:slug/selection", validate("param", eventSchema), validate("json", selectionSchema.extend({ offer: waitlistOfferSchema.optional() })), async (context) => {
-    const result = await context.get("services").bookings.issuePublicSelection(context.req.valid("param").handle, context.req.valid("param").slug, context.req.valid("json").startAt, context.req.valid("json").inviteeTimezone, context.req.valid("json").durationMinutes, context.req.valid("json").link, context.req.valid("json").offer);
+  .post("/api/public/book/:handle/:slug/selection", validate("param", eventSchema), validate("json", selectionSchema.extend({ offer: waitlistOfferSchema.optional(), routingConversion: routingNonceSchema.optional() })), async (context) => {
+    const { handle, slug } = context.req.valid("param");
+    const { startAt, inviteeTimezone, durationMinutes, link, offer, routingConversion } = context.req.valid("json");
+    const result = await context.get("services").bookings.issuePublicSelection(handle, slug, startAt, inviteeTimezone, durationMinutes, link, offer, routingConversion);
     return selectionResult(context, result);
   })
   .post("/api/public/book/:handle/:slug/waitlist-selection", validate("param", eventSchema), validate("json", waitlistJoinSchema.pick({ startAt: true })), async (context) => {

@@ -1,4 +1,5 @@
 import { mappingSource } from "./mapping";
+import { routingConversionStorageKey, routingVisitFragmentPrefix } from "../../shared/routing-handoff";
 
 export const handoffPath = "/api/public/external-routing/handoff";
 
@@ -47,7 +48,8 @@ ul{margin:0 0 12px;padding-left:20px}
  */
 export const handoffScript = String.raw`(() => {
 ${mappingSource}
-  const STORE = 'dial-external-routing:v1', BOOK = /^\/book\/[a-z0-9-]{1,80}\/[a-z0-9-]{1,80}$/;
+  const STORE = 'dial-external-routing:v1', CONVERSION_STORE = '${routingConversionStorageKey}';
+  const BOOK = /^\/book\/[a-z0-9-]{1,80}\/[a-z0-9-]{1,80}$/;
   const title = document.getElementById('title'), detail = document.getElementById('detail'), actions = document.getElementById('actions');
   try { window.opener = null; } catch { /* Already detached. */ }
   const read = () => { try { return JSON.parse(sessionStorage.getItem(STORE) || 'null'); } catch { return null; } };
@@ -83,13 +85,19 @@ ${mappingSource}
     if (record.stage === 'done') return location.replace(record.target);
     if (record.stage === 'message') return show('Thank you', record.message);
     if (record.stage === 'new') { record = await prepare(record); if (!record) return; }
-    const response = await fetch('/api/public/routing/' + record.payload.form + '/submit', { method: 'POST', headers: { 'content-type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ nonce: record.nonce, answers: record.payload.answers }), cache: 'no-store' });
+    const { source, utm_source } = record.payload.prefill;
+    const response = await fetch('/api/public/routing/' + record.payload.form + '/submit', { method: 'POST', headers: { 'content-type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ nonce: record.nonce, answers: record.payload.answers, source, utm_source }), cache: 'no-store' });
     const body = await json(response);
     if (response.ok && typeof body.bookingPath === 'string' && BOOK.test(body.bookingPath)) {
       const params = new URLSearchParams(dialBookingQuery(record.payload.prefill));
       if (typeof body.routeToken === 'string' && /^[A-Za-z0-9_-]{43}$/.test(body.routeToken)) params.set('routing', body.routeToken);
       const query = params.toString();
-      const target = body.bookingPath + (query ? '?' + query : '');
+      let fragment = '';
+      if (typeof body.bookingConversion === 'string' && /^[A-Za-z0-9_-]{43}$/.test(body.bookingConversion)) {
+        fragment = '${routingVisitFragmentPrefix}' + crypto.randomUUID();
+        sessionStorage.setItem(CONVERSION_STORE, JSON.stringify({ path: body.bookingPath, fragment, token: body.bookingConversion }));
+      }
+      const target = body.bookingPath + (query ? '?' + query : '') + fragment;
       write({ key: record.key, stage: 'done', target });
       return location.replace(target);
     }
@@ -126,6 +134,7 @@ ${mappingSource}
       try { payload = dialDecode(fragment); } catch { return refusal('This link cannot be used', 'It does not hold a valid form submission. Return to the form and submit it again.'); }
       const key = await hex(fragment);
       if (!record || record.key !== key) {
+        sessionStorage.removeItem(CONVERSION_STORE);
         write({ key, stage: 'new', payload });
         // An edited form arriving while another attempt runs restarts cleanly on the new payload.
         if (starting) return location.reload();

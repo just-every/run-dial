@@ -7,16 +7,18 @@ import { completeEmptyWorkspace } from "./booking-axe/first-run-fixture.mjs";
 import { call, data, origin, start, stop } from "./external-routing/runtime.mjs";
 import { conditionalJourney } from "./external-routing/conditional-journey.mjs";
 import { parentOrigin, startParent } from "./external-routing/parent-page.mjs";
+import { localMagicLink } from "./auth-client.mjs";
 
 const handoffPath = "/api/public/external-routing/handoff";
-const bookingPath = /\/book\/dial-host\/route-consult(\?|$)/;
+const bookingPath = /\/book\/dial-host\/route-consult(?:[?#]|$)/;
+const routedVisitFragment = /^#dial-routing=[0-9a-f-]{36}$/;
 const widths = [1440, 390];
 const fullMap = [
   { field: "full_name", prefill: "name" }, { field: "work_email", prefill: "email" },
   { field: "topic", question: "purpose" }, { field: "company", question: "company" },
   { field: "goal", prefill: "answer.q_goal" },
 ];
-let browser, owner, parent, formId, eventId, scans = [];
+let browser, owner, parent, formId, eventId, operatorEmail, scans = [];
 const state = () => data("/__fixtures/external-routing/state");
 const inviteeEmail = ["synthetic-dial-1501", "example.test"].join("@");
 let visitors = 0;
@@ -33,17 +35,17 @@ before(async () => {
   });
   assert.equal(signIn.status(), 303);
   await completeEmptyWorkspace(owner, origin);
-  await data("/__fixtures/setup", {});
+  ({ operatorEmail } = await data("/__fixtures/setup", {}));
   ({ formId, eventId } = await data("/__fixtures/external-routing/seed", {}));
   parent = await startParent(origin);
 });
 after(async () => { await browser?.close(); await parent?.close(); await stop(); });
 
 /** A visitor on the website (a different origin from Dial) with the form filled in. */
-async function visitor(width, { map = fullMap, mounts = 2, routing = formId, topic = "consult", goal = "Launch plan", tag = "site", fill = true } = {}) {
+async function visitor(width, { map = fullMap, mounts = 2, routing = formId, topic = "consult", goal = "Launch plan", tag = "site", source = "", fill = true } = {}) {
   const context = await browser.newContext({ viewport: { width, height: width === 390 ? 844 : 900 }, extraHTTPHeaders: client() });
   const page = await context.newPage();
-  await page.goto(`${parentOrigin}/form?${new URLSearchParams({ routing, map: JSON.stringify(map), mounts: String(mounts), tag })}`);
+  await page.goto(`${parentOrigin}/form?${new URLSearchParams({ routing, map: JSON.stringify(map), mounts: String(mounts), tag, source })}`);
   if (fill) {
     await page.fill("[name=full_name]", "Alex Rivera");
     await page.fill("[name=work_email]", inviteeEmail);
@@ -303,7 +305,8 @@ contract("ROUTE-004", "the handoff leaks no capability or answer and cannot be s
     assert.equal(landed.origin, origin);
     assert.equal(landed.pathname, "/book/dial-host/route-consult");
     assert.deepEqual([...landed.searchParams.keys()].sort(), ["answer.q_goal", "name"]);
-    assert.equal(page.url().includes("#"), false);
+    assert.match(landed.hash, routedVisitFragment, "only the visit marker replaces the handoff fragment");
+    assert.ok(!tokenShape.test(landed.href), "the landing URL carries no capability or handoff payload");
   });
   assert.equal(steered.submissions, 1);
   const routingTraffic = requests.filter(request => request.url.includes("/api/public/routing/"));
@@ -334,3 +337,102 @@ contract(["ROUTE-001", "AUTH-001", "AUTH-007", "INTEG-006"], "an owner publishes
   await hostedIntakeJourney(browser, client, eventId, formId);
 });
 contract("ROUTE-002", "hosted preview and live conditional routes agree and committed bookings redirect with selected public fields", () => conditionalJourney(owner, browser, client));
+
+contract("ROUTE-005", "the operator report counts routed visits once, excludes direct visits, and retains anonymous conversions after erasure", async () => {
+  const owner = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  try {
+    await call("/api/auth/magic-links", { email: operatorEmail }, 202);
+    const link = new URL((await localMagicLink(origin)).developmentLink);
+    const admitted = await owner.request.post(origin + "/auth/confirm", {
+      headers: { Origin: origin }, form: { token: link.searchParams.get("token") }, maxRedirects: 0,
+    });
+    assert.equal(admitted.status(), 303);
+    const formResponse = await owner.request.post(origin + "/api/app/routing-forms", { headers: { Origin: origin }, data: {
+      title: "Conference enquiry",
+      questions: [{ key: "purpose", label: "Purpose", required: true }, { key: "company", label: "Company", required: false }],
+      rules: [
+        { id: "consultation", questionKey: "purpose", equals: "consult", eventTypeId: eventId },
+        { id: "trial", questionKey: "purpose", equals: "trial", eventTypeId: eventId },
+      ],
+      defaultMessage: "This enquiry does not qualify for a meeting.",
+    } });
+    assert.equal(formResponse.status(), 201);
+    const form = await formResponse.json();
+    const map = [...fullMap, { field: "campaign", prefill: "utm_source" }];
+    const startVisitor = async (width, topic, source) => {
+      const { context, page } = await visitor(width, { routing: form.id, topic, source, map });
+      return { context, popup: await submitWithEnter(page) };
+    };
+
+    const qualified = await startVisitor(390, "trial", "newsletter");
+    await settle(qualified.popup);
+    await keyboardActivate(qualified.popup, qualified.popup.locator(".pb-slot-button").first());
+    await qualified.popup.getByLabel("Name", { exact: true }).waitFor();
+    await qualified.popup.goto(origin + "/book/dial-host/route-consult");
+    await settle(qualified.popup);
+    const directSelection = qualified.popup.waitForRequest(request => new URL(request.url()).pathname.endsWith("/route-consult/selection") && request.method() === "POST");
+    await keyboardActivate(qualified.popup, qualified.popup.locator(".pb-slot-button").first());
+    assert.equal((await directSelection).postDataJSON().routingConversion, undefined, "a direct visit in the same tab has no routing attribution");
+    await qualified.popup.getByLabel("Name", { exact: true }).waitFor();
+    await qualified.context.close();
+
+    const disqualified = await startVisitor(390, "other", "partner");
+    await disqualified.popup.getByText("This enquiry does not qualify for a meeting.").waitFor();
+    await disqualified.context.close();
+
+    const booked = await startVisitor(1440, "consult", "conference");
+    try {
+      await settle(booked.popup);
+      await booked.popup.reload();
+      await settle(booked.popup);
+      await keyboardActivate(booked.popup, booked.popup.locator(".pb-slot-button").first());
+      await booked.popup.getByLabel("Name", { exact: true }).waitFor();
+      const confirmation = booked.popup.waitForResponse(response => response.url().endsWith("/route-consult/confirm") && response.request().method() === "POST");
+      await keyboardActivate(booked.popup, booked.popup.getByRole("button", { name: "Confirm booking", exact: true }));
+      await booked.popup.getByRole("heading", { name: "Booking confirmed.", exact: true }).waitFor();
+      const created = await confirmation;
+      assert.equal(created.status(), 201);
+
+      const reportPath = "/api/app/reports/scheduling";
+      assert.equal((await booked.context.request.get(origin + reportPath)).status(), 401);
+      const report = async (query = "") => {
+        const response = await owner.request.get(origin + reportPath + query);
+        assert.equal(response.status(), 200);
+        return (await response.json()).routingConversions.filter(row => row.formId === form.id);
+      };
+      const beforeReplay = await report();
+      assert.deepEqual(beforeReplay, [
+        { formId: form.id, formTitle: form.title, route: null, source: "partner", booked: 0, disqualified: 1, abandoned: 0 },
+        { formId: form.id, formTitle: form.title, route: "consultation", source: "conference", booked: 1, disqualified: 0, abandoned: 0 },
+        { formId: form.id, formTitle: form.title, route: "trial", source: "newsletter", booked: 0, disqualified: 0, abandoned: 1 },
+      ]);
+      assert.deepEqual(await report("?eventTypeId=" + eventId), beforeReplay.slice(1));
+      assert.deepEqual(await report("?fromDate=2000-01-01&throughDate=2000-01-31"), []);
+
+      const replay = await booked.context.request.post(created.url(), { headers: { Origin: origin }, data: created.request().postDataJSON() });
+      assert.equal(replay.status(), 200);
+      const { bookingReference } = await replay.json();
+      assert.match(bookingReference, /^[0-9A-Z]{26}$/, "the replay returns a booking receipt");
+      assert.deepEqual(await report(), beforeReplay);
+
+      const page = await owner.newPage();
+      await page.goto(origin + "/app/bookings?view=report");
+      const table = page.getByRole("table", { name: "Routing conversion" });
+      await table.waitFor();
+      for (const row of beforeReplay) {
+        const visible = table.getByRole("row").filter({ has: page.getByRole("cell", { name: row.source, exact: true }) });
+        assert.deepEqual(await visible.getByRole("rowheader").allTextContents(), [form.title]);
+        assert.deepEqual(await visible.getByRole("cell").allTextContents(), [
+          row.route ?? "Default outcome", row.source, String(row.booked), String(row.disqualified), String(row.abandoned),
+        ]);
+      }
+      const erased = await owner.request.delete(origin + "/api/app/bookings/" + bookingReference, { headers: { Origin: origin } });
+      assert.equal(erased.status(), 202, "the native erasure door accepts the converted booking");
+      const erasedReport = [beforeReplay[0], { ...beforeReplay[1], source: null }, beforeReplay[2]];
+      assert.deepEqual(await report(), erasedReport);
+      const erasedReplay = await booked.context.request.post(created.url(), { headers: { Origin: origin }, data: created.request().postDataJSON() });
+      assert.equal(erasedReplay.status(), 404);
+      assert.deepEqual(await report(), erasedReport);
+    } finally { await booked.context.close(); }
+  } finally { await owner.close(); }
+});

@@ -12,6 +12,9 @@ const json = new DatabaseSync(':memory:');
 const confirmation = json.prepare("SELECT CASE WHEN json_type(?1, '$.inviteeConfirmationEnabled') IS NULL THEN json_set(?1, '$.inviteeConfirmationEnabled', json('true')) ELSE ?1 END AS templates_json");
 const invitation = json.prepare("SELECT CASE WHEN json_type(?1, '$.invitationManageLinkEnabled') IS NULL THEN json_set(?1, '$.invitationManageLinkEnabled', json('true')) ELSE ?1 END AS templates_json");
 export const rowUpgrades = {
+  // An old matched submission has no reliable conversion outcome or source.
+  'core/0118_routing_conversion.sql': (table, row) => table === 'routing_submissions'
+    ? { ...row, conversion_tracked: 0, source: null, booked_at: null, booking_id: null } : row,
   // Routing handoff authority is installation-local. Archived rows retain their original shape.
   'core/0117_routing_booking_handoff.sql': (_table, row) => row,
   'core/0116_booking_preferences.sql': (table, row) => table === 'bookings' ? { ...row, invitee_language: 'en', invitee_time_format: '12' } : row,

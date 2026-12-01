@@ -714,6 +714,12 @@
       "name": "0117_routing_booking_handoff.sql",
       "sha256": "3410bfe2efaa1b42642216ebb8a252167edb9d11b817a33617fd85c57ce0b683",
       "sql": "-- Keep route booking authority and its redirect snapshot with the\n-- installation-local submission capability, outside portable history.\nALTER TABLE routing_capabilities ADD COLUMN booking_handoff_hash TEXT;\nALTER TABLE routing_capabilities ADD COLUMN booking_handoff_expires_at TEXT;\nALTER TABLE routing_capabilities ADD COLUMN booking_redirect_json TEXT;\nCREATE UNIQUE INDEX routing_booking_handoff_idx ON routing_capabilities(booking_handoff_hash)\n WHERE booking_handoff_hash IS NOT NULL;\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0118_routing_conversion.sql",
+      "sha256": "a3b28f8cabccc4a5bf48c4627151ef105cb89f810562a74d6c74df8b6f09783b",
+      "sql": "-- Historical matches predate booking attribution and cannot be classified.\nALTER TABLE routing_submissions ADD COLUMN conversion_tracked INTEGER NOT NULL DEFAULT 0 CHECK (conversion_tracked IN (0, 1));\nALTER TABLE routing_submissions ADD COLUMN source TEXT;\nALTER TABLE routing_submissions ADD COLUMN booked_at TEXT;\nALTER TABLE routing_submissions ADD COLUMN booking_id TEXT REFERENCES bookings(id);\nCREATE INDEX routing_submissions_report_idx ON routing_submissions(host_id, created_at);\nCREATE INDEX routing_submissions_booking_idx ON routing_submissions(booking_id) WHERE booking_id IS NOT NULL;\n\nALTER TABLE routing_capabilities ADD COLUMN booking_conversion_hash TEXT;\nCREATE UNIQUE INDEX routing_capabilities_conversion_idx ON routing_capabilities(booking_conversion_hash)\n  WHERE booking_conversion_hash IS NOT NULL;\n\nALTER TABLE booking_nonces ADD COLUMN routing_submission_id TEXT REFERENCES routing_submissions(id) ON DELETE SET NULL;\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

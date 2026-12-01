@@ -117,7 +117,7 @@ export class BookingsService {
     return this.getManageBooking(token);
   }
 
-  async issuePublicSelection(handle: string, slug: string, startAt: string, inviteeTimezone: string, durationMinutes?: number, link?: string, waitlistOffer?: string): Promise<BookingSelectionResult> {
+  async issuePublicSelection(handle: string, slug: string, startAt: string, inviteeTimezone: string, durationMinutes?: number, link?: string, waitlistOffer?: string, routingConversion?: string): Promise<BookingSelectionResult> {
     if (!isCanonicalIanaTimeZone(inviteeTimezone) || !isIsoInstant(startAt)) return { kind: "invalid_timezone" };
     if (waitlistOffer && link) return { kind: "not_found" };
     const waitlist = waitlistOffer ? await this.waitlists.resolve(handle, slug, waitlistOffer) : undefined;
@@ -130,12 +130,16 @@ export class BookingsService {
     if (quote?.kind === "unavailable") return { kind: "payments_unavailable", reason: quote.reason };
     const rawNonce = createOpaqueToken();
     const now = nowIso();
+    const routing = routingConversion && !waitlist && !verified.event.bookingLink
+      ? { conversionHash: await hashToken(routingConversion, this.runtime.SESSION_SECRET), hostId: verified.profile.id }
+      : undefined;
     const expiresAt = new Date(Math.min(Date.now() + nonceLifetimeMs, waitlist?.entry ? Date.parse(waitlist.entry.expiresAt) : Infinity)).toISOString();
     const nonceId = await this.repository.createNonce({
       nonceHash: await hashToken(rawNonce, this.runtime.SESSION_SECRET),
       purpose: "confirm",
       linkId: verified.event.bookingLink?.id,
       waitlistEntryId: waitlist?.entry?.id,
+      routing,
       eventTypeId: verified.event.id,
       selection: { startAt: verified.slot.startAt, endAt: verified.slot.endAt, inviteeTimezone },
       expiresAt,

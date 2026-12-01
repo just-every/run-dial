@@ -40,17 +40,29 @@ export async function submitRoutingForm(context: Context<AppEnvironment>, formId
   if (!capability) return apiError(context, 404, "routing_capability_invalid", "This submission capability is not available.");
   if (capability.expiresAt <= new Date().toISOString()) return apiError(context, 410, "routing_capability_expired", "Open the form again to submit your answers.");
   const orderedAnswers = Object.entries(input.answers).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
-  const payloadHash = await hashToken(JSON.stringify(input.bookingHandoff ? { answers: orderedAnswers, bookingHandoff: true } : orderedAnswers), secret);
+  const source = input.source || input.utm_source || null;
+  const bookingConversion = includeBookingAnswers ? await deriveOpaqueToken(input.nonce, secret, "routing-booking-conversion") : undefined;
+  const conversionHash = bookingConversion ? await hashToken(bookingConversion, secret) : null;
+  const fingerprint = input.bookingHandoff || source !== null ? {
+    answers: orderedAnswers,
+    ...(input.bookingHandoff ? { bookingHandoff: true } : {}),
+    ...(source === null ? {} : { source }),
+  } : orderedAnswers;
+  const payloadHash = await hashToken(JSON.stringify(fingerprint), secret);
 
-  async function reply(stored: StoredSubmission, withHandoff: boolean, status: 200 | 201 = 200) {
+  async function reply(stored: StoredSubmission, withHandoff: boolean, storedHash: string | null, status: 200 | 201 = 200) {
     const result = inviteeResult(stored, includeBookingAnswers ? input.answers : undefined);
-    return context.json(withHandoff ? { ...result, routeToken: await handoffToken(input.nonce, secret) } : result, status);
+    return context.json({
+      ...result,
+      ...(withHandoff ? { routeToken: await handoffToken(input.nonce, secret) } : {}),
+      ...(bookingConversion && storedHash === conversionHash ? { bookingConversion } : {}),
+    }, status);
   }
   if (capability.submissionId) {
     if (capability.payloadHash !== payloadHash) return apiError(context, 409, "routing_payload_mismatch", "This capability was already used with different answers.");
     const result = await repository.result(capability.submissionId);
     if (!result) throw new Error("routing_submission_missing");
-    return reply(result, Boolean(capability.bookingHandoffHash));
+    return reply(result, Boolean(capability.bookingHandoffHash), capability.conversionHash);
   }
 
   const config = JSON.parse(form.configJson) as RoutingForm;
@@ -73,13 +85,14 @@ export async function submitRoutingForm(context: Context<AppEnvironment>, formId
     redirect: event.postBookingRedirect,
   } : undefined;
   const result = { submissionId: createId(), ...resolved, ...(bookingMappings?.length ? { bookingMappings } : {}) };
-  const stored = await repository.submit({ form, capabilityId: capability.id, payloadHash, ruleId, event, result, bookable: hosted, handoff });
-  if (stored) return reply(stored, Boolean(handoff), 201);
+  const storedHash = event ? conversionHash : null;
+  const stored = await repository.submit({ form, capabilityId: capability.id, payloadHash, ruleId, event, result, bookable: hosted, handoff, source, conversionHash: storedHash });
+  if (stored) return reply(stored, Boolean(handoff), storedHash, 201);
 
   const current = await repository.capability(form.id, hash);
   if (current?.submissionId && current.payloadHash === payloadHash) {
     const replay = await repository.result(current.submissionId);
-    if (replay) return reply(replay, Boolean(current.bookingHandoffHash));
+    if (replay) return reply(replay, Boolean(current.bookingHandoffHash), current.conversionHash);
   }
   return apiError(context, 409, "routing_submission_conflict", "The submission changed or its destination is no longer available.");
 }
