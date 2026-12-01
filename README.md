@@ -71,9 +71,10 @@ not need to select those versions or run `rer install` or `rer setup` first.
 Allow network access for the first launch. After health checks it prints
 `RER_READY`, `RER_SIGNED_IN EMAIL` and `RER_OPEN URL`. Open `RER_OPEN` on this
 computer to start signed in at the authenticated `/setup` workspace. The
-automatically created owner is local to this checkout. `RER_OPEN` carries this
-checkout's local dev key in its fragment, which the page trades for a cookie:
-treat the line as a credential and do not share it.
+automatically created owner is local to this checkout. The human sign-in
+message, `RER_OPEN` line and `--json` ready event can all contain the same
+private link. Its fragment carries the checkout's dev key, which the page
+trades for a cookie. Keep these outputs out of shared logs.
 
 From an existing Git checkout where `rer` is unavailable, run
 `npx --yes @runeditrun/rer@0.2.140 install`, then put this checkout's
@@ -101,6 +102,8 @@ Setup builds and migrates the app, writes private settings, prepares the owner
 and exits. It keeps the saved owner, domain data and private settings on repeat
 runs, and refuses a conflicting owner or origin. The ordinary fresh-checkout
 `rer dev` path needs no separate setup command.
+In a container, see [setup cleanup](OPERATIONS.md#setup-cleanup-in-containers)
+if setup reports an error after claiming the owner.
 
 To look around with sample data, run `rer demo` after setup: a throwaway Dial
 signed in as the owner, with a week of bookings and simulated external sends, that is
@@ -131,10 +134,11 @@ metadata, not as evidence that historical setup actions occurred.
 ## Local runtime and data
 
 Dev serves source edits through Vite HMR. Run `rer preview`
-to serve the fixed production Worker and assets. Both are managed foreground
+to serve the fixed production Worker and assets. Both use managed
 servers on loopback, share the same owner and durable data, and print readiness
-only after application health passes. Compatible repeat starts reuse the
-registered server. Use
+only after application health passes. The launcher can leave the server running
+in the background once ready. Use `--foreground` to keep it attached to your
+terminal. Compatible repeat starts reuse the registered server. Use
 `--idle-timeout SECONDS` to change its inactivity limit, and `--port PORT` to
 choose an available loopback port.
 
@@ -288,3 +292,8 @@ use `pnpm run SCRIPT -- FLAGS`; `pnpm deploy` is pnpm's built-in dependency
 command.
 
 Move an existing schedule with the [saved-data importing guide](docs/importing.md).
+
+For a new business, start with [Adapting Dial](docs/customizing.md). The
+[Saltmarsh Outdoor Co. example](examples/saltmarsh-outdoor/README.md) shows a
+branded warehouse appointment with a required gear category and 24 hours’
+notice.

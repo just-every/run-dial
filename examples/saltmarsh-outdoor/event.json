@@ -1,0 +1,40 @@
+{
+  "slug": "warehouse-gear-visit",
+  "title": "Warehouse gear visit",
+  "description": "Reserve 30 minutes with our Rockland warehouse crew. Choose a gear category so we can stage the right items before you arrive. Book at least 24 hours ahead.",
+  "durationMinutes": 30,
+  "color": "#20584d",
+  "locationType": "in_person",
+  "locationLabel": "Saltmarsh warehouse, Rockland, Maine",
+  "locationValue": "Use the pickup entrance at 12 Marsh Reach Lane, Rockland, Maine. Check in at the warehouse counter.",
+  "listed": true,
+  "alternativeRequestsEnabled": false,
+  "slotIncrementMinutes": 30,
+  "minimumNoticeMinutes": 1440,
+  "bookingHorizonDays": 30,
+  "beforeBufferMinutes": 0,
+  "afterBufferMinutes": 0,
+  "hostDayBookingLimit": null,
+  "questions": [
+    {
+      "key": "q_warehouse_gear_category",
+      "kind": "dropdown",
+      "label": "What gear should we get ready?",
+      "required": true,
+      "options": [
+        { "value": "hiking_packs", "label": "Hiking packs" },
+        { "value": "paddling_pfd", "label": "Paddling and PFDs" },
+        { "value": "camp_kitchen", "label": "Camp kitchen" }
+      ]
+    }
+  ],
+  "hours": {
+    "uses": "own",
+    "windows": [
+      { "weekday": 2, "startMinute": 780, "endMinute": 960 },
+      { "weekday": 3, "startMinute": 780, "endMinute": 960 },
+      { "weekday": 4, "startMinute": 780, "endMinute": 960 },
+      { "weekday": 5, "startMinute": 780, "endMinute": 960 }
+    ]
+  }
+}

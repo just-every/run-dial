@@ -73,13 +73,13 @@ renewal, due reminders, and mail or calendar retries. Dial's Worker configuratio
 is `deploy/wrangler.template.toml` (rendered to `wrangler.toml`), while the
 maintained CLI reads Cron Triggers only from root `wrangler.jsonc`, so that file
 declares the same `triggers.crons`; `scripts/render-wrangler.mjs` refuses to
-render, and with it build, setup and verify, when the two differ. Reminders and
-retries need bookings, and bookings need a checked destination calendar, so a
-local install without Google has nothing to remind; `node
-scripts/verify-lifecycle-journey.mjs` drives the whole lifecycle on this schedule
+render, and with it build, setup and verify, when the two differ.
+In-person events can book on a disconnected calendar. Google Meet events need
+a checked destination calendar with conferencing. The command
+`node scripts/verify-lifecycle-journey.mjs` drives the lifecycle on this schedule
 against synthetic provider HTTP. Preview serves the fixed production Worker
-and assets after setup and runs the same schedule. Both are managed foreground
-servers on loopback and share the same owner and canonical data. Readiness
+and assets after setup and runs the same schedule. Both use managed servers on
+loopback and share the same owner and canonical data. Readiness
 output appears only after application health succeeds.
 
 Local dev and demos silently suppress mail. Open the printed RER_OPEN link
@@ -92,9 +92,9 @@ installer drafts and captures are in .seed/installer. Private settings are in
 Setup records the selected loopback origin there. The installer uses the declared
 rer-setup.json fields; it does not introduce a second setup schema.
 
-Dev and preview remain in the foreground. Stop one with
-rer dev --stop or
-rer preview --stop, or with Ctrl-C. The stop command is
+Use `--foreground` to keep the server attached. Stop it with
+`rer dev --stop`, `rer preview --stop`, or Ctrl-C in the attached terminal.
+The stop command is
 idempotent if no server exists. The default idle timeout is 1800 seconds;
 --idle-timeout SECONDS overrides it. A compatible repeated start reuses a
 healthy registered server. Conflicting modes, hosts, ports, or timeouts refuse
@@ -105,6 +105,16 @@ Dev and preview bind only to 127.0.0.1, localhost, or ::1. An explicit
 occupied port fails; it never silently chooses another port. Stop the active
 mode before switching modes, building, verifying, resetting, or transferring
 data. Preview does not use Vite HMR or rebuild automatically.
+
+### Setup cleanup in containers
+
+If setup prints **First owner claimed** and then **Your application is
+running locally failed**, a Linux container without a process-reaping init
+may have left a zombie child during shutdown. The owner and migrations are
+already saved. Try `rer dev` with that saved owner. To run setup itself
+successfully in such a container, start it under a process reaper, for
+example with the container's init option or `tini -s -- rer setup --owner-email
+you@example.com` when Tini is available. Use the same owner address on retry.
 
 ## First-run workspace setup
 

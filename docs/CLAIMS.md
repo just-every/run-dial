@@ -2,7 +2,7 @@
 
 # Implemented contract claims
 
-The contract census is 90 done / 36 partial / 63 missing (189 clauses).
+The contract census is 90 done / 37 partial / 62 missing (189 clauses).
 
 Read each claim with its full requirement and acceptance in [CONTRACT.md](../CONTRACT.md). A partial or missing claim keeps its remaining work explicit.
 
@@ -68,7 +68,7 @@ Gap: Role refusals carried by `OPER-001`.
 
 OPER-003 is partial: Booking workspace.
 
-Evidence: `tests/bookings-filters.test.mjs`, `tests/bookings-search-upgrade.test.mjs`
+Evidence: `tests/bookings-filters.test.mjs`, `tests/bookings-search-upgrade.test.mjs`, `tests/booking-choice-report.test.mjs`
 
 Gap: Single-host 100,000-booking fixture; capacity fixture missing.
 
@@ -834,11 +834,11 @@ Evidence: `src/core/features/bookings/ui/calendar-workspace.tsx`, `src/core/feat
 
 Gap: Day, week and month share the list query, filters and paginated identity set in the viewer profile zone. Attendance filters are applied before count and pagination; the real single host is shown. Native and browser journeys cover the March spring-forward and February/March/April edges, imported placement, keyboard record opening and a real reschedule moving the calendar entry; month is an agenda at mobile width. Open: payment-state filtering, repeated-hour display proof, team filters, member columns and multi-host role scope. The complete mixed-subject acceptance sentence remains intact under ct’s conditional verbatim-carve form.
 
-REPORT-003 is missing: Exports and scheduled reports.
+REPORT-003 is partial: Exports and scheduled reports.
 
-Evidence: `tests/report-booking-csv.test.mjs` — owner CSV exports every filtered booking safely without changing booking, delivery or accounting custody: native HTTP filters, 503 matches beyond display pagination, Unicode and CSV escaping, literal spreadsheet cells, capability and credential exclusion, anonymous and revoked-session refusal, unchanged product rows.; `tests/report-booking-csv/lifecycle.mjs`; a publicly confirmed booking exports without capabilities, person erasure removes it, and replaying its captured confirmation restores no booking or CSV data while control bookings remain.
+Evidence: `tests/report-booking-csv.test.mjs` — owner CSV exports every filtered booking safely without changing booking, delivery or accounting custody: native HTTP filters, 503 matches beyond display pagination, Unicode and CSV escaping, literal spreadsheet cells, capability and credential exclusion, anonymous and revoked-session refusal, unchanged product rows.; `tests/report-booking-csv/lifecycle.mjs`; a publicly confirmed booking exports without capabilities, person erasure removes it, and replaying its captured confirmation restores no booking or CSV data while control bookings remain. `tests/booking-choice-report.test.mjs` checks the opt-in choice column and its private-question refusal.
 
-Gap: Filtered reporting CSVs and scheduled member reports are absent; the owner archive is DATA-001, not this reporting flow.
+Gap: Owner booking CSV is implemented. Other exports, broader role scope and scheduled member reports remain open.
 
 API-001 is partial: Public REST API.
 

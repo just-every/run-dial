@@ -1,6 +1,7 @@
 import type { BookingRecord } from "./types";
 import { bookingPaymentStateSql, type BookingPaymentState } from "./payment-state-filter";
 import { foldBookingSearch } from "./search/case-fold.mjs";
+import { bookingChoiceSql } from "./reporting-choice";
 
 export type OperatorBookingFilters = {
   paymentState?: BookingPaymentState;
@@ -16,6 +17,8 @@ export type OperatorBookingFilters = {
   offset?: number;
   deliveryFailed?: boolean;
   query?: string;
+  choiceQuestion?: string;
+  choiceValue?: string;
   /** A drill-through from the scheduling report: exactly the bookings one figure counts. */
   ids?: string[];
 };
@@ -31,6 +34,10 @@ export function operatorBookingWhere(filters: OperatorBookingFilters, now: strin
   if (filters.time === "future") { clauses.push("o.start_at >= ?"); values.push(now); }
   if (filters.time === "past") { clauses.push("o.start_at < ?"); values.push(now); }
   if (filters.eventTypeId) { clauses.push("b.event_type_id = ?"); values.push(filters.eventTypeId); }
+  if (filters.choiceQuestion && filters.choiceValue !== undefined) {
+    clauses.push(`${bookingChoiceSql} = ?`);
+    values.push(filters.choiceQuestion, filters.choiceValue);
+  }
   if (filters.from) { clauses.push("o.start_at >= ?"); values.push(filters.from); }
   if (filters.to) { clauses.push("o.start_at <= ?"); values.push(filters.to); }
   if (filters.deliveryFailed === true) clauses.push("EXISTS (SELECT 1 FROM delivery_outbox d WHERE d.booking_id = b.id AND d.state = 'failed' AND d.last_error_code IS NOT 'reschedule_requested')");

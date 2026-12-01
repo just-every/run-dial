@@ -12,7 +12,7 @@ import { IndexHead, PageOnly, RecordBack, RecordLayout, RecordRow, RecordRows, c
 import { useRecordRead } from "../../../app/use-record-read";
 import { BookingBadge } from "./booking-detail";
 import { BookingRecordPage, useBookingRead, type BookingRead } from "./booking-record";
-import { bookingPageSize, hasBookingFilters, writeBookingFilters, type BookingFilters } from "./booking-filters";
+import { bookingListQuery, bookingPageSize, hasBookingFilters, writeBookingFilters, type BookingFilters } from "./booking-filters";
 import { BookingsFilterBar } from "./bookings-filter-bar";
 import { clientAddress, clientNamePath, type ClientHistory } from "../../clients/client";
 
@@ -22,6 +22,7 @@ import { useEventTypes } from "./use-event-types";
 import { SchedulingReportView } from "./scheduling-report";
 import { ReportDrillNotice } from "./report-drill-notice";
 import { timeRange } from "./operator-time";
+import { isReportingChoice } from "../reporting-choice";
 
 /** The bookings list, its calendar or the scheduling report (REPORT-001), and a booking at its own path /app/bookings/<id>. */
 export function BookingsPage(): React.JSX.Element {
@@ -74,6 +75,12 @@ function BookingList({ booking }: { booking: BookingRead }): React.JSX.Element {
   const pageCount = Math.max(1, Math.ceil(totalCount / bookingPageSize));
   const firstVisible = totalCount === 0 ? 0 : (page - 1) * bookingPageSize + 1;
   const lastVisible = Math.min(page * bookingPageSize, totalCount);
+  const choiceQuestion = filters.choiceQuestion
+    ? eventTypes.find(event => event.id === filters.eventTypeId)?.questions.find(question => question.key === filters.choiceQuestion && isReportingChoice(question))
+    : undefined;
+  const exportQuery = new URLSearchParams(bookingListQuery(filters));
+  exportQuery.delete("limit");
+  exportQuery.delete("offset");
   const record = open ? <BookingRecordPage key={booking.id} read={booking} back={back("xl:hidden")} onIndexChanged={() => void load(false)}
     onErased={(message, id) => { setNotice(message); void navigate(filters, page, true, id).then(() => load()); }} /> : undefined;
 
@@ -89,6 +96,7 @@ function BookingList({ booking }: { booking: BookingRead }): React.JSX.Element {
         {filters.report ? <ReportDrillNotice filters={filters} /> : null}
         <ApprovalRequests onChanged={load} />
         <BookingsFilterBar filters={filters} eventTypes={eventTypes} hostTimezone={hostTimezone} onChange={changeFilters} onClear={clearFilters} />
+        <div><a className={buttonClassName("secondary")} href={`/api/app/reports/bookings.csv?${exportQuery}`}>Download bookings CSV</a></div>
         <p className="text-sm font-semibold text-soft" role="status" aria-live="polite">
           {loading ? null : bookings === undefined ? null : `Showing ${firstVisible.toLocaleString()}–${lastVisible.toLocaleString()} of ${totalCount.toLocaleString()} matching booking${totalCount === 1 ? "" : "s"}`}
         </p>
@@ -101,10 +109,15 @@ function BookingList({ booking }: { booking: BookingRead }): React.JSX.Element {
       </PageOnly>
       <IndexHead back={back()} meta={bookings ? countOf(totalCount, "booking") : undefined} />
       {loading || bookings === undefined ? null : bookings.length ? <RecordRows>
-        {bookings.map(row => <RecordRow key={row.id} to="/app/bookings/$id" params={{ id: row.id }} search={previous => previous} state={recordTrail(list)} row={row.id} list={list} current={row.id === booking.id}>
-          <div className="flex items-start justify-between gap-3"><strong className="min-w-0 text-base font-bold leading-[1.3]">{row.inviteeName}</strong>{row.state === "confirmed" && row.attendance?.status === "no_show" ? <Badge>No-show</Badge> : <BookingBadge state={row.state} />}</div>
-          <p className="mt-1 truncate text-sm text-muted">{timeRange(row.occurrence.startAt, row.occurrence.endAt, row.hostTimezone)} · {row.eventTitle}{row.imported ? " · Imported" : ""}</p>
-        </RecordRow>)}
+        {bookings.map(row => {
+          const answer = choiceQuestion && row.answers.find(answer => answer.key === choiceQuestion.key && isReportingChoice(answer));
+          const value = typeof answer?.value === "string" ? choiceQuestion?.options.find(option => option.value === answer.value)?.label ?? answer.value : undefined;
+          return <RecordRow key={row.id} to="/app/bookings/$id" params={{ id: row.id }} search={previous => previous} state={recordTrail(list)} row={row.id} list={list} current={row.id === booking.id}>
+            <div className="flex items-start justify-between gap-3"><strong className="min-w-0 text-base font-bold leading-[1.3]">{row.inviteeName}</strong>{row.state === "confirmed" && row.attendance?.status === "no_show" ? <Badge>No-show</Badge> : <BookingBadge state={row.state} />}</div>
+            <p className="mt-1 truncate text-sm text-muted">{timeRange(row.occurrence.startAt, row.occurrence.endAt, row.hostTimezone)} · {row.eventTitle}{row.imported ? " · Imported" : ""}</p>
+            {value !== undefined ? <p className="mt-1 break-words text-sm text-muted">{choiceQuestion?.label}: {value}</p> : null}
+          </RecordRow>;
+        })}
       </RecordRows> : open ? null : filtered
         ? <EmptyState title="No bookings match these filters" description="Change a filter or clear them to see more bookings." action={<button type="button" className={buttonClassName()} onClick={clearFilters}>Clear filters</button>} />
         : <EmptyState title="No bookings yet" description="Create an operator booking or turn an agreed alternative request into one." action={<Link to="/app/requests" className={buttonClassName()}>Open requests</Link>} />}
