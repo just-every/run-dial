@@ -2,7 +2,7 @@
 
 # Implemented contract claims
 
-The contract census is 90 done / 36 partial / 63 missing (189 clauses).
+The contract census is 90 done / 37 partial / 62 missing (189 clauses).
 
 Read each claim with its full requirement and acceptance in [CONTRACT.md](../CONTRACT.md). A partial or missing claim keeps its remaining work explicit.
 
@@ -524,7 +524,7 @@ Gap: None.
 
 BOOK-011 is done: Attendance.
 
-Evidence: `tests/booking-axe.test.mjs` ("public booking, operator and public-site accessibility sweep at desktop and mobile"), `tests/booking-axe/keyboard-bookings.mjs`, `tests/move-in-runtime.test.mjs`, `tests/person-erasure.test.mjs`
+Evidence: `tests/booking-axe.test.mjs` ("public booking, operator and public-site accessibility sweep at desktop and mobile"), `tests/booking-axe/keyboard-bookings.mjs`, `tests/move-in-runtime.test.mjs`, `tests/person-erasure.test.mjs`, `tests/no-show-rebooking.test.mjs`
 
 Gap: Role refusals carried by `OPER-001`.
 
@@ -798,11 +798,11 @@ Evidence: None.
 
 Gap: No implementing code yet.
 
-FLOW-004 is missing: No-show handling.
+FLOW-004 is partial: No-show handling.
 
-Evidence: None.
+Evidence: `tests/no-show-rebooking.test.mjs`, `src/core/features/workflows/no-show-repository.ts`, `migrations/core/0105_no_show_rebooking.sql`
 
-Gap: No implementing code yet.
+Gap: The per-event rebooking email is proven on the local Worker with a synthetic mail provider. No-show SMS, CRM updates, host tasks, provider attendance confirmation, and deposits for repeated no-shows remain open.
 
 FLOW-005 is partial: Host notifications in Slack and Microsoft Teams.
 

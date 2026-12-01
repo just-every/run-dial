@@ -203,15 +203,23 @@ export class DeliveryRepository {
     return result.meta.changes > 0;
   }
 
-  async workflowMailAuthorized(workflowId: string, version: number, creatorId: string, record: DeliveryOutboxRecord) {
-    if (!record.bookingId) return false;
-    return Boolean(await this.binding.prepare(`SELECT 1 FROM workflow_rules rule
-      JOIN oa_operators owner ON owner.id=rule.operator_id
-      JOIN workflow_dispatches dispatch ON dispatch.workflow_id=rule.id
-      WHERE rule.id=? AND rule.version=? AND rule.operator_id=? AND rule.enabled=1 AND rule.removed_at IS NULL
-       AND owner.status='active' AND owner.role='owner'
-       AND dispatch.booking_id=? AND dispatch.outbox_id=? AND dispatch.workflow_version=rule.version`)
-      .bind(workflowId,version,creatorId,record.bookingId,record.id).first());
+  async workflowMailAdmission(workflowId: string, version: number, creatorId: string, record: DeliveryOutboxRecord) {
+    if (!record.bookingId) return null;
+    return this.binding.prepare(`SELECT rule.trigger_kind AS triggerKind, event.slug, profile.handle
+      FROM workflow_rules rule
+      JOIN oa_operators owner ON owner.id = rule.operator_id
+      JOIN workflow_dispatches dispatch ON dispatch.workflow_id = rule.id
+      JOIN event_types event ON event.id = rule.event_type_id
+      LEFT JOIN host_profiles profile ON profile.singleton_key = 'default'
+      LEFT JOIN booking_attendance attendance ON attendance.booking_id = dispatch.booking_id
+      WHERE rule.id = ? AND rule.version = ? AND rule.operator_id = ? AND rule.enabled = 1 AND rule.removed_at IS NULL
+        AND owner.status = 'active' AND owner.role = 'owner'
+        AND dispatch.booking_id = ? AND dispatch.outbox_id = ? AND dispatch.workflow_version = rule.version
+        AND (rule.trigger_kind = 'booking-created' OR (
+          attendance.status = 'no_show' AND event.status = 'published' AND event.request_only = 0 AND profile.handle IS NOT NULL
+        ))`)
+      .bind(workflowId, version, creatorId, record.bookingId, record.id)
+      .first<{ triggerKind: "booking-created" | "no-show-rebooking"; slug: string; handle: string | null }>();
   }
 
   async currentBookingMail(record: DeliveryOutboxRecord, cancelled: boolean, directContact = false) {

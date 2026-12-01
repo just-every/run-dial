@@ -9,9 +9,9 @@ export async function duplicateWorkflowStatements(
   ).bind(sourceEventId).all<{ id: string }>();
   return rules.results.map(rule => binding.prepare(`
     INSERT INTO workflow_rules (id, name, event_type_id, operator_id, enabled, enabled_at,
-      subject, text, created_at, updated_at)
+      subject, text, trigger_kind, created_at, updated_at)
     SELECT ?, name, ?, operator_id, enabled, CASE WHEN enabled = 1 THEN ? ELSE NULL END,
-      subject, text, ?, ? FROM workflow_rules
+      subject, text, trigger_kind, ?, ? FROM workflow_rules
     WHERE id = ? AND event_type_id = ? AND removed_at IS NULL
       AND EXISTS (SELECT 1 FROM event_types WHERE id = ?)
   `).bind(createId(), copyEventId, timestamp, timestamp, timestamp, rule.id, sourceEventId, copyEventId));

@@ -13,9 +13,17 @@
       "height": 1000
     }
   ],
-  "contractChanges": {},
+  "contractChanges": {
+    "BOOK-011": "A no-show mark can queue one invitee email when the event type has opted in under FLOW-004.",
+    "FLOW-004": "Partial. Owners can enable a per-event rebooking email for ended no-shows. The email links to the event type’s public booking page. Repeated marks and job retries keep one delivery per booking."
+  },
   "extensionPointChanges": [],
-  "migrations": [],
+  "migrations": [
+    {
+      "id": "0105_no_show_rebooking.sql",
+      "buyerSteps": "Back up and apply in filename order after 0104. Existing workflow rules still trigger on booking creation. No-show rebooking starts off for every event type."
+    }
+  ],
   "breaking": false,
   "agentUpdateInstructions": "Update Dial 0.5.2 in place with the pinned rer 0.2.140; there are no migrations. Redeploy as usual: the held MAIL_API_KEY and MAIL_FROM are kept, and no env-file or --set-secret change is needed. After the update Dial no longer sends a {} probe to the managed-mail relay each minute; mail health comes from real sends."
 }
