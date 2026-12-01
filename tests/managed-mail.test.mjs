@@ -12,7 +12,20 @@ import { senderHealthJourney } from './mail-connection/health-journey.mjs';
 import { bookingRelayJourney, bookingStatusScreens } from './mail-connection/booking-journey.mjs';
 import { editorReadinessJourney } from './mail-connection/editor-readiness-journey.mjs';
 
+const browserOptions = { headless: true, args: ['--use-mock-keychain', '--password-store=basic'] };
+let browserSkip;
+if (!process.env.CI) {
+  try {
+    const browser = await chromium.launch(browserOptions);
+    await browser.close();
+  } catch (error) {
+    if (!error.message.startsWith("browserType.launch: Executable doesn't exist at ")) throw error;
+    browserSkip = 'Playwright Chromium is not installed. Run pnpm exec playwright install chromium.';
+  }
+}
+
 test('NOTIFY-005: the emitted Worker sends Managed sign-in mail, refuses redirects, queues throttled mail and shows a retired credential to its owner', async t => {
+  if (browserSkip) return t.skip(browserSkip);
   let browser, context;
   // After hooks run in registration order. Drain browser requests while their
   // Worker is still alive, then close the browser before the fixture disposes it.
@@ -137,7 +150,7 @@ test('NOTIFY-005: the emitted Worker sends Managed sign-in mail, refuses redirec
   assert.equal(missing.calls, 0);
   await missing.close();
 
-  browser = await chromium.launch({ headless: true, args: ['--use-mock-keychain', '--password-store=basic'] });
+  browser = await chromium.launch(browserOptions);
   context = await browser.newContext();
   let browserIp;
   await context.route('**/*', async route => {
@@ -229,7 +242,8 @@ test('NOTIFY-005: the emitted Worker sends Managed sign-in mail, refuses redirec
 
 // Both emitted-Worker journeys own a build. Keep their registrations in this
 // file so Node runs them sequentially, including each journey's cleanup.
-contract('BASE-AGENT-013', 'production agent documentation matches the current MCP inventory without effects', async () => {
+contract('BASE-AGENT-013', 'production agent documentation matches the current MCP inventory without effects', async t => {
+  if (browserSkip) return t.skip(browserSkip);
   await buildDocumentationWorker();
   await documentationJourney();
 });

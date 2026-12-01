@@ -903,7 +903,7 @@
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "124bda89ebe71692e41daa94527fcc6c2a8dc24890fedb0b0613acf92fead714",
+      "sha256": "bdbb158a4b60a70e2faf2415cd8e6dae872941aa38c75cfc0e49f6185c1eb3d5",
       "executable": false
     },
     "base-copies.json": {
@@ -10203,7 +10203,7 @@
       "executable": false
     },
     "tests/managed-mail.test.mjs": {
-      "sha256": "f7049ac045b6bb5e080e942d4956ec59a1453c1220d789974665a79f77ba659d",
+      "sha256": "c7ff0fc90fb000a6020790c82708466888a4bbaebd26709729eecaaaefe19b14",
       "executable": false
     },
     "tests/move-in-booking-actions.test.mjs": {

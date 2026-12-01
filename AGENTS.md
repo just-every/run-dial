@@ -55,6 +55,7 @@ Read `CONTRACT.md` first. `AGENTS.consumer.md` supplies owner guidance where the
 - Parallelise independent work. Migrations and ordered writes are not independent.
 - A wrong LLM output is an instruction, schema, or normalisation bug. Fix that; never add a semantic fallback. Retry only transient transport failures, with bounds.
 - Before a deploy run only the tests your change touches (their test files) and `rer build`, then exercise the affected journeys on the real local runtime or an authorized preview; `rer verify` (the whole suite, most of an hour) is CI's and the release's, never a step before a deploy. Record uncovered checks and distinguish local evidence from deployment.
+- Locally, `tests/managed-mail.test.mjs` skips both browser journeys if Playwright Chromium is missing. Install it with `pnpm exec playwright install chromium` to run them as CI does.
 - Reuse maintained implementations where they save work; introduce or replace boundaries for concrete product needs.
 
 ## Ownership and integration
