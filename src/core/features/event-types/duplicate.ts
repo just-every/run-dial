@@ -72,6 +72,16 @@ export async function duplicateEvent(binding: D1Database, id: string): Promise<s
       WHERE id = ? AND override_id = ? ${guard}
     `).bind(createId(), overrideId, timestamp, timestamp, child.id, child.parent_id, duplicateId));
   }
+  // A collective draft needs its owning team before its host assignment (composite foreign key).
+  statements.push(binding.prepare(`
+    INSERT INTO team_event_types (team_id, event_type_id, created_at, updated_at)
+    SELECT team_id, ?, ?, ? FROM collective_events WHERE id = ? ${guard}
+  `).bind(duplicateId, timestamp, timestamp, id, duplicateId));
+  statements.push(binding.prepare(`
+    INSERT INTO collective_events (id, team_id, required_hosts_json, optional_hosts_json, minimum_optional, revision, created_at, updated_at)
+    SELECT ?, team_id, required_hosts_json, optional_hosts_json, minimum_optional, ?, ?, ?
+    FROM collective_events WHERE id = ? ${guard}
+  `).bind(duplicateId, createId(), timestamp, timestamp, id, duplicateId));
   statements.push(...await duplicateWorkflowStatements(binding, id, duplicateId, timestamp));
   const results = await binding.batch(statements);
   if (results[0].results.length === 0) throw new Error("Event type changed while duplicating; reload and try again.");

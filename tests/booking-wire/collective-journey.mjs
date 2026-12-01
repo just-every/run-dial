@@ -62,6 +62,18 @@ export async function collectiveJourney(rt) {
   await publish(team, collective);
   await publish(reviewTeam, contender);
   await publish(team, pair);
+  const draftCopy = await rt.data(`/api/app/event-types/${collective.id}/duplicate`, {}, 201);
+  assert.equal(draftCopy.status, 'draft');
+  const rosterEvents = (await rt.data('/api/app/teams/collective')).events;
+  const assignment = rosterEvents.find(item => item.eventTypeId === collective.id);
+  const copied = rosterEvents.find(item => item.eventTypeId === draftCopy.id);
+  assert.ok(copied, 'duplicating a collective event preserves its host assignment');
+  assert.notEqual(copied.revision, assignment.revision);
+  assert.deepEqual(copied, { ...assignment, eventTypeId: draftCopy.id, revision: copied.revision });
+  await rt.data(collectivePath(reviewTeam, draftCopy) + '/publish', {}, 404);
+  await save(reviewTeam, draftCopy, pairConfig, 409);
+  await publicData(`/api/public/events/dial-host/${draftCopy.slug}`, undefined, 404);
+  await publish(team, draftCopy);
   const approvalConflict = await rt.data(`/api/app/event-types/${collective.id}/approval`, { required: true, windowHours: 24 }, 409, 'PUT');
   assert.equal(approvalConflict.error.code, 'collective_configuration_unsupported');
   const published = await publicData(metadata);
@@ -79,6 +91,7 @@ export async function collectiveJourney(rt) {
   };
   const availability = async (event, duration = 30) => (await publicData(`${door(event)}/availability?week=${week}&durationMinutes=${duration}`)).slots.map(slot => slot.startAt);
   const thirty = await availability(collective);
+  assert.deepEqual(await availability(draftCopy), thirty);
   assert.deepEqual(thirty.filter(start => start.slice(0, 10) === week), [at(0, 12, 30), at(0, 13), at(0, 13, 30), at(0, 14)]);
   const sixty = await availability(collective, 60);
   assert.deepEqual(sixty.filter(start => start.slice(0, 10) === week), [at(0, 12, 30), at(0, 13), at(0, 13, 30)]);
