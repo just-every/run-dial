@@ -9,7 +9,7 @@ import { contract } from './contract.mjs';
 import { fixture, testPlatform, sqliteBinding } from './archive/fixture.mjs';
 import { createArchive } from './archive/artifact.mjs';
 import { captures, operators, request, runtime, token } from './archive/auth.mjs';
-import { migrationFiles, schemaModel, tableQuery } from '../scripts/archive/schema.mjs';
+import { migrationFiles, schemaModel, tableQuery, validateRows } from '../scripts/archive/schema.mjs';
 import { restoreArchive } from './archive/artifact.mjs';
 import { assertCoverage, exported, excluded } from '../scripts/archive/policy.mjs';
 import { paymentErasureUpgrade, paidApprovalUpgrade, processorErasureUpgrade, reconciliationUpgrade, noticeUpgrade, entitlementUpgrade } from './archive/payment-erasure-upgrade.mjs';
@@ -85,6 +85,10 @@ contract('DATA-001', 'the actual Base cancellation ledger survives the full popu
     assert.deepEqual(distribution.skipped, []);
     const [{ eventId: managedCopyId }] = distribution.copies;
     const archive = await createArchive(testPlatform(source.db));
+    const mismatchedAssignment = structuredClone(archive);
+    const hosts = mismatchedAssignment.tables.find(table => table.name === 'api_event_hosts');
+    hosts.rows = hosts.rows.filter(row => row.event_type_id !== managedCopyId);
+    assert.throws(() => validateRows(mismatchedAssignment, target), /archive-invalid-data/);
     const archivedCopy = archive.tables.find(table => table.name === 'workflow_rules').rows.find(row => row.id === copiedWorkflow.id);
     assert.deepEqual({ ...archivedCopy, enabled: copiedWorkflow.enabled, enabled_at: copiedWorkflow.enabled_at }, { ...copiedWorkflow }, 'archive preserves the complete copied configuration with only outbound authority disabled');
     assert.equal(archivedCopy.enabled, 0); assert.equal(archivedCopy.enabled_at, null);
@@ -185,9 +189,15 @@ contract('DATA-001', 'the actual Base cancellation ledger survives the full popu
     assert.ok(target.db.prepare('SELECT value_json FROM booking_answers').all().some(row => row.value_json.includes('Preserve this answer')), 'the original structured-answer redaction fixture is preserved alongside phone answers');
     assert.equal(target.db.prepare('SELECT browser_timezone FROM availability_requests').get().browser_timezone, 'America/Los_Angeles', 'AVAIL-012 request browser zone survives the public archive round trip');
     assert.equal(target.db.prepare('SELECT browser_timezone FROM booking_presentation').get().browser_timezone, 'America/New_York', 'AVAIL-012 booking preserves its independent invitee observation');
-    for (const table of ['booking_guests', 'payment_connections', 'event_type_prices', 'booking_payments']) assert.deepEqual(target.db.prepare(`SELECT * FROM ${table}`).all(), source.db.prepare(`SELECT * FROM ${table}`).all(), `PAY-001 ${table} survives the archive round trip`);
+    for (const table of ['booking_guests', 'payment_connections', 'event_type_prices', 'booking_payments']) {
+      const query = `SELECT * FROM ${table}${table === 'event_type_prices' ? ' ORDER BY event_type_id,duration_minutes' : ''}`;
+      assert.deepEqual(target.db.prepare(query).all(), source.db.prepare(query).all(), `PAY-001 ${table} survives the archive round trip`);
+    }
     assert.ok(!archive.tables.some(table => ['payment_holds', 'payment_oauth_states'].includes(table.name)), 'PAY-001 live holds and OAuth state never travel');
-    for (const table of ['event_type_payment_terms', 'booking_payment_terms', 'booking_card_consents', 'payment_movements', 'payment_settings']) assert.deepEqual(target.db.prepare(`SELECT * FROM ${table}`).all(), source.db.prepare(`SELECT * FROM ${table}`).all(), `PAY-003 ${table} survives the archive round trip`);
+    for (const table of ['event_type_payment_terms', 'booking_payment_terms', 'booking_card_consents', 'payment_movements', 'payment_settings']) {
+      const query = `SELECT * FROM ${table}${table === 'event_type_payment_terms' ? ' ORDER BY event_type_id' : ''}`;
+      assert.deepEqual(target.db.prepare(query).all(), source.db.prepare(query).all(), `PAY-003 ${table} survives the archive round trip`);
+    }
     assert.ok(!archive.tables.some(table => table.name === 'payment_link_tokens'), 'PAY-003 balance-link capabilities never travel');
     for(const table of ['payment_processor_facts','accounting_exports'])assert.deepEqual(target.db.prepare(`SELECT * FROM ${table}`).all(),source.db.prepare(`SELECT * FROM ${table}`).all(),`${table} round trips`);
     const notices=target.db.prepare("SELECT * FROM workspace_notice_destinations").get();assert.equal(notices.status,"needs_reconnect");assert.equal(notices.credential_ciphertext,null);assert.ok(target.db.prepare("SELECT state FROM workspace_notice_deliveries").all().every(r=>r.state==="failed"));assert.ok(target.db.prepare("SELECT archive_historical FROM notice_erasure_requests").all().every(r=>r.archive_historical===1));assert.ok(!archive.tables.some(t=>t.name==="notice_oauth_states"));

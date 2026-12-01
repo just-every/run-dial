@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { confirmAuthLink, localMagicLink } from "./auth-client.mjs";
 import { contract } from "./contract.mjs";
 import { startWebhookRuntime } from "./booking-wire/webhook-runtime.mjs";
+import { runAxe } from "./booking-axe/run-axe.mjs";
 
 contract("TEAM-006", "an owner distributes a managed event to five workspace operators and updates future offers without changing bookings", async context => {
   const reservation = createServer();
@@ -105,6 +106,19 @@ contract("TEAM-006", "an owner distributes a managed event to five workspace ope
   assert.equal(login.status, 303);
   const hostSession = login.headers.get("set-cookie").split(";")[0];
   assert.equal((await json("/api/app/session", { session: hostSession })).operator.id, hostIds[0]);
+  const { hosts } = await json("/api/app/api-hosts");
+  const partition = hosts.find(host => host.operatorId === hostIds[0]);
+  const { secret: copyCredential } = await json("/api/app/api-credentials", { body: {
+    name: "Synthetic copy host credential", hostId: partition.id, scopes: ["event-types:manage"],
+    expiresAt: new Date(Date.now() + 86400000).toISOString(),
+  }, expected: 201 });
+  const scopedEvents = await json("/api/v1/event-types", { machine: true, apiCredential: copyCredential });
+  assert.deepEqual(scopedEvents.data.map(event => event.id), [first.id]);
+  assert.equal((await json(`/api/v1/event-types/${events[1].id}`, { method: "PUT", machine: true,
+    apiCredential: copyCredential, body: { ...events[1], ...duration }, expected: 404 })).error.code, "not_found");
+  assert.equal((await json(`/api/app/api-hosts/${partition.id}/events`, { body: {
+    eventTypeId: events[1].id, transferBookings: true,
+  }, expected: 409 })).error.code, "managed_template_host_locked");
   const refusal = await patch(first, duration, 409, hostSession);
   assert.equal(refusal.error.code, "managed_template_field_locked");
   assert.deepEqual(refusal.error.details, ["durationMinutes"]);
@@ -185,4 +199,55 @@ contract("TEAM-006", "an owner distributes a managed event to five workspace ope
   assert.equal((await json(pricePath(first.id))).amountCents, null);
   const retained = await json(`/api/app/bookings/${booking.bookingReference}`);
   assert.equal(retained.durationMinutes, previousDuration);
+
+  // Duration propagation must also respect unlocked, independently managed prices.
+  const perDuration = { amountCents: null, durationPrices: [{ durationMinutes: nextDuration, amountCents: 5900 }] };
+  await json(pricePath(first.id), { method: "PUT", body: perDuration });
+  const otherDuration = nextDuration + 15;
+  assert.equal((await patch(await json(eventPath(eventId)), {
+    durationMinutes: otherDuration, durationOptionsMinutes: [otherDuration],
+  }, 409)).error.code, "managed_template_payment_conflict");
+  assert.equal((await json(eventPath(eventId))).durationMinutes, nextDuration);
+  assert.equal((await json(pricePath(first.id))).durationPrices[0].amountCents, 5900);
+
+  const paymentSource = await json(`${eventPath(eventId)}/duplicate`, { body: {}, expected: 201 });
+  const paymentTemplate = `/api/app/teams/templates/${paymentSource.id}`;
+  const termsPath = id => `${eventPath(id)}/payment-terms`;
+  const terms = { deposit: { kind: "fixed", amountCents: 1000 }, balanceDueHours: 12,
+    freeWindowHours: 48, lateCancelFeeCents: 2000, noShowFeeCents: 2500 };
+  await json(pricePath(paymentSource.id), { method: "PUT", body: price });
+  await json(termsPath(paymentSource.id), { method: "PUT", body: terms });
+  const paymentCopies = (await json(paymentTemplate, {
+    body: { operatorIds: hostIds.slice(0, 2), lockedFields: ["payment"] }, expected: 201,
+  })).copies;
+  const [{ eventId: paidCopy }, { eventId: otherCopy }] = paymentCopies;
+  assert.equal((await json(pricePath(paidCopy))).amountCents, price.amountCents);
+  assert.deepEqual((await json(termsPath(paidCopy))).deposit, terms.deposit);
+  assert.equal((await json(pricePath(paidCopy), { method: "PUT", body: { ...price, amountCents: 6000 }, session: hostSession,
+    expected: 409 })).error.code, "managed_template_field_locked");
+  assert.equal((await json(termsPath(paidCopy), { method: "PUT", body: { ...terms, balanceDueHours: 15 }, session: hostSession,
+    expected: 409 })).error.code, "managed_template_field_locked");
+
+  // Payment and duration locks can be selected independently.
+  const localDuration = { durationMinutes: otherDuration, durationOptionsMinutes: [otherDuration] };
+  await patch(await json(eventPath(paidCopy)), localDuration);
+  const incompatiblePrice = { amountCents: null, durationPrices: [{ durationMinutes: nextDuration, amountCents: 6500 }] };
+  assert.equal((await json(pricePath(paymentSource.id), { method: "PUT", body: incompatiblePrice,
+    expected: 409 })).error.code, "managed_template_payment_conflict");
+  for (const id of [paymentSource.id, paidCopy, otherCopy]) assert.equal((await json(pricePath(id))).amountCents, price.amountCents);
+
+  const newPrice = { ...price, amountCents: 6500 };
+  const newTerms = { ...terms, deposit: { kind: "percent", percent: 25 }, balanceDueHours: 24 };
+  await json(pricePath(paymentSource.id), { method: "PUT", body: newPrice });
+  await json(termsPath(paymentSource.id), { method: "PUT", body: newTerms });
+  for (const { eventId: id } of paymentCopies) {
+    assert.equal((await json(pricePath(id))).amountCents, newPrice.amountCents);
+    const { version, ...savedTerms } = await json(termsPath(id));
+    assert.equal(version, 2);
+    assert.deepEqual(savedTerms, newTerms);
+  }
+  assert.equal((await json(eventPath(paidCopy))).durationMinutes, otherDuration);
 });
+
+contract("TEAM-006", "the event editor distributes a template and displays read-only duration and payment controls", context =>
+  runAxe(context, "tests/booking-axe/managed-template.mjs"));

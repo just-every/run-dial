@@ -1,4 +1,4 @@
-import { EntitlementSummary } from "../../payments";
+import { EntitlementSummary } from "../../payments/client";
 import { completePendingAnalytics } from "./analytics";
 import { ApprovalStatus } from "./approval-status";
 import { ManageGuests } from "./manage-guests";

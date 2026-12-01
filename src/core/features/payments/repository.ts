@@ -1,4 +1,6 @@
 import { createId, nowIso } from "../../shared/ids";
+import type { EventTypeRecord } from "../event-types";
+import { saveManagedPayment } from "./managed-payment";
 import type { PriceRow } from "./pricing";
 
 export type PaymentConnectionStatus = "connected" | "deauthorized" | "disconnected";
@@ -67,12 +69,18 @@ export class PaymentsRepository {
     return (await this.db.prepare("SELECT duration_minutes AS durationMinutes, amount_cents AS amountCents FROM event_type_prices WHERE event_type_id=? ORDER BY duration_minutes").bind(eventTypeId).all<PriceRow>()).results;
   }
 
-  async replacePrices(eventTypeId: string, rows: PriceRow[]) {
+  async replacePrices(event: EventTypeRecord, rows: PriceRow[]) {
     const now = nowIso();
-    await this.db.batch([
-      this.db.prepare("DELETE FROM event_type_prices WHERE event_type_id=?").bind(eventTypeId),
+    await saveManagedPayment(this.db, event, now, [
+      this.db.prepare("DELETE FROM event_type_prices WHERE event_type_id=?").bind(event.id),
       ...rows.map(row => this.db.prepare("INSERT INTO event_type_prices (event_type_id, duration_minutes, amount_cents, currency, created_at, updated_at) SELECT ?, ?, ?, 'usd', ?, ? WHERE EXISTS (SELECT 1 FROM event_types WHERE id=?)")
-        .bind(eventTypeId, row.durationMinutes, row.amountCents, now, now, eventTypeId)),
+        .bind(event.id, row.durationMinutes, row.amountCents, now, now, event.id)),
+    ], target => [
+      this.db.prepare(`DELETE FROM event_type_prices WHERE event_type_id IN (${target.sql})`).bind(...target.params),
+      this.db.prepare(`INSERT INTO event_type_prices (event_type_id,duration_minutes,amount_cents,currency,created_at,updated_at)
+        SELECT target.id,price.duration_minutes,price.amount_cents,price.currency,?,?
+        FROM event_type_prices price CROSS JOIN (${target.sql}) target WHERE price.event_type_id=?`)
+        .bind(now, now, ...target.params, event.id),
     ]);
   }
 

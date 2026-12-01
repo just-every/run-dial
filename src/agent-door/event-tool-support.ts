@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { ToolDefinition } from "../../modules/agent-door/types.ts";
 import { ToolRefusal } from "../../modules/agent-door/errors.ts";
 import type { AppServices } from "../core/app/services";
+import type { ManagedTemplateField } from "../core/shared/managed-template-fields";
 import { changedManagedEventFields, managedWriteConflict } from "../core/features/teams";
 import type { EventDetailsInput, EventTypeRecord } from "../core/features/event-types/repository";
 import { external, live, nativeTool, objectOutput, required, standard, type ClassAndFacts, type ToolContext } from "./native-tool";
@@ -58,7 +59,11 @@ export function eventWrite<T extends z.ZodType<{ id: string }>>(services: AppSer
 
 export async function templateTargets(services: AppServices, id: string, next: EventDetailsInput) {
   const event = await eventRecord(services, id);
-  const ids = await services.managedTemplates.targets(id, changedManagedEventFields(event, next));
+  return managedAffectedEvents(services, event, changedManagedEventFields(event, next));
+}
+
+export async function managedAffectedEvents(services: AppServices, event: EventTypeRecord, fields: ManagedTemplateField[]) {
+  const ids = await services.managedTemplates.targets(event.id, fields);
   const copies = await Promise.all(ids.map(copyId => services.eventTypes.getEventType(copyId)));
   return [event, ...copies.filter(copy => copy !== undefined)];
 }

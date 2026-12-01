@@ -1,4 +1,4 @@
-import { BookingCredit, type AppliedCredit } from "../../payments";
+import { BookingCredit, type AppliedCredit } from "../../payments/client";
 import { rememberPendingAnalytics, useBookingAnalytics } from "./analytics";
 import { GuestFields, guestEmails } from "./guest-fields";
 import { RememberDetails } from "../../clients/client";

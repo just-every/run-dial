@@ -18,6 +18,4 @@ export { approvalCardSetup, closeApprovalSetup } from "./approval-card";
 
 export { entitlementGuard, redeemStatements, restoreEntitlementStatements } from "./entitlement-repository";
 
-export { AppointmentProducts } from "./ui/appointment-products";
-export { BookingCredit, type AppliedCredit } from "./ui/booking-credit";
-export { EntitlementSummary } from "./ui/entitlement-summary";
+export { AppointmentProducts, BookingCredit, type AppliedCredit, EntitlementSummary } from "./client";

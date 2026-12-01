@@ -14,12 +14,13 @@
     }
   ],
   "contractChanges": {
-    "TEAM-006": "Partial. Owners can distribute drafts to selected active owner-hosts and lock name, duration, questions, location options and email workflows."
+    "TEAM-006": "Partial. Owners can assign drafts to other active workspace owners on the shared booking profile and lock name, duration, questions, location options, email workflows, and price, deposit and fee settings."
   },
   "extensionPointChanges": [],
   "migrations": [
-    "migrations/core/0105_managed_event_templates.sql"
+    "migrations/core/0105_managed_event_templates.sql",
+    "migrations/core/0106_managed_payment_settings.sql"
   ],
   "breaking": false,
-  "agentUpdateInstructions": "Apply additive migration 0105 during an in-place update. Existing events and bookings keep their configuration. The held MAIL_API_KEY and MAIL_FROM are kept. With managed mail, health comes from real sends."
+  "agentUpdateInstructions": "Apply additive migrations 0105 and 0106 during an in-place update. Existing events and bookings keep their configuration. The held MAIL_API_KEY and MAIL_FROM are kept. With managed mail, health comes from real sends."
 }

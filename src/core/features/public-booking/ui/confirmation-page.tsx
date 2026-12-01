@@ -1,4 +1,4 @@
-import { EntitlementSummary } from "../../payments";
+import { EntitlementSummary } from "../../payments/client";
 import { completePendingAnalytics } from "./analytics";
 import { BookingChangeTerms } from "./booking-change-terms";
 import { PaymentSummary } from "./pay-step";

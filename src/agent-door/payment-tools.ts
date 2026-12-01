@@ -1,10 +1,11 @@
-import { eventChangeClasses } from "./event-tool-support";
+import { eventChangeClasses, managedAffectedEvents } from "./event-tool-support";
 import { z } from "zod";
 import { ToolRefusal } from "../../modules/agent-door/errors.ts";
 import type { ToolDefinition } from "../../modules/agent-door/types.ts";
 import type { AppServices } from "../core/app/services";
 import { eventPriceInputSchema } from "../core/features/payments/pricing";
 import { paymentTermsInputSchema } from "../core/features/payments/terms";
+import { managedWriteConflict } from "../core/features/teams";
 import { nativeTool, required, standard, live, objectOutput } from "./native-tool";
 import { usdAmount } from "./payment-facts";
 import { paymentMoneyTools } from "./payment-money-tools";
@@ -15,9 +16,18 @@ import { noticeTools } from "./notice-tools";
 const eventInput = z.object({ id: z.string().min(1).max(64) }).strict();
 const noInput = z.object({}).strict();
 
+function paymentWrite<T>(write: Promise<T>) {
+  return write.catch(error => {
+    const conflict = managedWriteConflict(error);
+    if (!conflict) throw error;
+    throw new ToolRefusal(conflict.code, conflict.message);
+  });
+}
+
 /** Native PAY commands, plus their accounting, appointment-credit and notice boundaries. */
 export function paymentTools(services: AppServices): ToolDefinition[] {
   const event = async (id: string) => required(await services.eventTypes.getEventType(id));
+  const paymentClasses = async (id: string) => eventChangeClasses(await managedAffectedEvents(services, await event(id), ["payment"]));
   const eventSummary = async (id: string) => {
     const saved = await event(id);
     return { target: { id: saved.id, name: saved.title } };
@@ -32,11 +42,11 @@ export function paymentTools(services: AppServices): ToolDefinition[] {
     nativeTool({
       name: "dial.payments.price_set", title: "Set event price", description: "Set USD cents for the native event durations, preserving deposit compatibility. Does not charge anyone.",
       scope: "dial:write", readOnly: false, input: eventInput.extend({ price: eventPriceInputSchema }).strict(), outputSchema: objectOutput,
-      classes: ["standard", "live", "external"], clauses: ["PAY-001", "PAY-003"], classify: async args => eventChangeClasses([await event(args.id)]),
+      classes: ["standard", "live", "external"], clauses: ["PAY-001", "PAY-003"], classify: args => paymentClasses(args.id),
       revisionType: "string", revision: async args => JSON.stringify([(await event(args.id)).updatedAt, await services.payments.eventPrice(args.id), (await services.payments.eventTerms(args.id)).version]),
       summary: async args => ({ ...await eventSummary(args.id), ...(args.price.amountCents !== null ? { amount: usdAmount(args.price.amountCents) } : {}), items: args.price.durationPrices.map(price => `${price.durationMinutes} minutes: ${price.amountCents / 100} USD`) }),
       run: async args => {
-        const result = await services.payments.savePrice(await event(args.id), args.price);
+        const result = await paymentWrite(services.payments.savePrice(await event(args.id), args.price));
         if (result.kind !== "saved") throw new ToolRefusal(result.kind === "deposit_conflict" ? "deposit_conflict" : "invalid_price");
         return { result: result.price };
       },
@@ -50,7 +60,7 @@ export function paymentTools(services: AppServices): ToolDefinition[] {
     nativeTool({
       name: "dial.payments.terms_set", title: "Set event payment terms", description: "Save native deposit, balance and cancellation terms. Existing bookings retain the terms they accepted.",
       scope: "dial:write", readOnly: false, input: eventInput.extend({ terms: paymentTermsInputSchema }).strict(), outputSchema: objectOutput,
-      classes: ["standard", "live", "external"], clauses: ["PAY-003"], classify: async args => eventChangeClasses([await event(args.id)]),
+      classes: ["standard", "live", "external"], clauses: ["PAY-003"], classify: args => paymentClasses(args.id),
       revisionType: "integer", revision: async args => { await event(args.id); return (await services.payments.eventTerms(args.id)).version; },
       summary: async args => ({ ...await eventSummary(args.id), items: [
         args.terms.deposit.kind === "fixed" ? `Deposit: ${args.terms.deposit.amountCents / 100} USD` : args.terms.deposit.kind === "percent" ? `Deposit: ${args.terms.deposit.percent}%` : "No deposit",
@@ -59,7 +69,7 @@ export function paymentTools(services: AppServices): ToolDefinition[] {
         `Late cancellation fee: ${args.terms.lateCancelFeeCents / 100} USD`, `No-show fee: ${args.terms.noShowFeeCents / 100} USD`,
       ] }),
       run: async args => {
-        const result = await services.payments.saveTerms(await event(args.id), args.terms);
+        const result = await paymentWrite(services.payments.saveTerms(await event(args.id), args.terms));
         if (result.kind !== "saved") throw new ToolRefusal(result.refusal);
         return { result: result.terms };
       },

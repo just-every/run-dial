@@ -1,5 +1,5 @@
 import { eventDurationOptions } from "../../shared/event-duration";
-import { offeredLocations } from "../event-types";
+import { offeredLocations } from "../event-types/client";
 import type { EventDetailsInput, EventQuestionInput, EventTypeRecord } from "../event-types";
 import { ManagedTemplateError } from "./managed-template-errors";
 import type { ManagedEvent, ManagedTemplateField } from "../../shared/managed-template-fields";

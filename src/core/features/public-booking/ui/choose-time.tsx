@@ -1,4 +1,4 @@
-import { AppointmentProducts } from "../../payments";
+import { AppointmentProducts } from "../../payments/client";
 import { bookingAnalyticsEvent, useBookingAnalytics } from "./analytics";
 import { formatDay } from "./invitee-time";
 import { formatUsd, priceForDuration } from "../../../shared/event-price";

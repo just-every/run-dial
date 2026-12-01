@@ -5,6 +5,7 @@ import { deriveOpaqueToken, hashToken } from "../../platform/auth/tokens";
 import { nowIso } from "../../shared/ids";
 import type { RuntimeEnvironment } from "../../shared/runtime-env";
 import type { EventTypeRecord } from "../event-types";
+import { ManagedTemplateError, readManagedEvent } from "../teams";
 import type { BookingClaim } from "../bookings";
 import { stripeConfiguration } from "./config";
 import { StripeConnection } from "./connection";
@@ -78,13 +79,17 @@ export class PaymentsService {
   async eventPrice(eventTypeId: string) { return eventPrice(await this.repository.prices(eventTypeId)); }
 
   async savePrice(event: EventTypeRecord, input: EventPriceInput) {
+    if ((await readManagedEvent(this.db, event.id))?.lockedFields.includes("payment")) {
+      throw new ManagedTemplateError("managed_template_field_locked", "price");
+    }
     const durations = offeredDurations(event);
     if (!validatePrice(input, durations)) return { kind: "invalid_price" as const };
-    const next = eventPrice([...(input.amountCents === null ? [] : [{ durationMinutes: 0, amountCents: input.amountCents }]), ...input.durationPrices]);
+    const rows = [...(input.amountCents === null ? [] : [{ durationMinutes: 0, amountCents: input.amountCents }]), ...input.durationPrices];
+    const next = eventPrice(rows);
     // A price change may not leave the saved deposit at or above a price, or without one.
     const current = await this.eventTerms(event.id);
     if (current.deposit.kind !== "none" && validateTerms(current, next, durations, null)?.startsWith("deposit")) return { kind: "deposit_conflict" as const };
-    await this.repository.replacePrices(event.id, [...(input.amountCents === null ? [] : [{ durationMinutes: 0, amountCents: input.amountCents }]), ...input.durationPrices]);
+    await this.repository.replacePrices(event, rows);
     return { kind: "saved" as const, price: await this.eventPrice(event.id) };
   }
 
@@ -105,9 +110,12 @@ export class PaymentsService {
   }
 
   async saveTerms(event: EventTypeRecord, input: PaymentTermsInput) {
+    if ((await readManagedEvent(this.db, event.id))?.lockedFields.includes("payment")) {
+      throw new ManagedTemplateError("managed_template_field_locked", "paymentTerms");
+    }
     const refusal = validateTerms(input, await this.eventPrice(event.id), offeredDurations(event), await this.terms.cancellationCutoffMinutes(event.id));
     if (refusal) return { kind: "invalid_terms" as const, refusal };
-    await this.terms.saveEventTerms(event.id, input);
+    await this.terms.saveEventTerms(event, input);
     return { kind: "saved" as const, terms: await this.eventTerms(event.id) };
   }
 

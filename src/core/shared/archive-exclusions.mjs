@@ -61,6 +61,7 @@ export const excluded = {
   bs_audit: "Installation-local Business admission audit; never restore source pairing authority",
   bs_assert: "Transient atomic Business settings assertions",
   managed_event_assertions: "Transient managed template revision assertions",
+  managed_payment_assertions: "Transient managed template payment assertions",
   routing_capabilities: "One-use routing submission authority and hashes remain installation-local",
   payment_products: "Payment entitlement catalog is not portable yet; export refuses populated entitlement data",
   payment_entitlements: "Purchaser identity, redemption code hashes and live Stripe purchase authority never travel; export refuses populated entitlement data",

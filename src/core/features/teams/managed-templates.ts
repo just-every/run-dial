@@ -100,7 +100,7 @@ export class ManagedTemplatesRepository {
 function fields(value: string) { return JSON.parse(value) as ManagedTemplateField[]; }
 
 const hostLimit = 50;
-const workspaceLimit = Math.max(5000, manifest.limits.maxEventTypes);
+const workspaceLimit = manifest.limits.maxEventTypes;
 function capacity(limitName: "event_types_per_host" | "event_types_per_workspace", limit: number) {
   return { reason: "workspace_capacity_reached" as const, limitName, limit };
 }

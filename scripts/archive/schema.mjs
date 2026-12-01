@@ -4,6 +4,7 @@ import { foldBookingSearch } from '../../src/core/features/bookings/search/case-
 import { validateAvailabilityConfig, validateAvailabilityReferences, validateYourHours } from './availability-config.mjs';
 import { validateBookingPolicy } from './booking-policy.mjs';
 import { validateCorrespondence } from './correspondence.mjs';
+import { validateManagedTemplates } from './managed-templates.mjs';
 import { redirectConfigIssue, redirectUrlIssue } from '../../src/core/features/event-types/redirect-policy.mjs';
 import { createHash } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
@@ -91,6 +92,7 @@ export function validateRows(archive, model) {
     for (const statement of restoreStatements(archive.tables, triggers)) model.db.prepare(statement.sql).run(...statement.params);
     validateCustomFields(model.db);
     validateAvailabilityReferences(model.db);
+    validateManagedTemplates(model.db);
     if (model.db.prepare('PRAGMA foreign_key_check').all().length) throw new Error('archive-invalid-references');
     for (const { name, rows } of archive.tables) {
       // Node 22's SQLite text getter truncates embedded NUL. SQLite JSON

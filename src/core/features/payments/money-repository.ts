@@ -1,5 +1,7 @@
 import { nowIso } from "../../shared/ids";
 import type { TermsSnapshot } from "../../shared/payment-terms";
+import type { EventTypeRecord } from "../event-types";
+import { saveManagedPayment } from "./managed-payment";
 import type { PaymentTermsInput, TermsRow } from "./terms";
 
 export type CardConsent = { consentTextVersion: string; freeWindowHours: number | null; lateCancelFeeCents: number; noShowFeeCents: number; acceptedAt: string; accountId: string; customerId: string | null; paymentMethodId: string | null };
@@ -20,15 +22,23 @@ export class MoneyRepository {
   }
 
   /** Each saved change is a new terms version; bookings keep the version they were shown. */
-  async saveEventTerms(eventTypeId: string, input: PaymentTermsInput) {
+  async saveEventTerms(event: EventTypeRecord, input: PaymentTermsInput) {
     const now = nowIso();
     const value = input.deposit.kind === "fixed" ? input.deposit.amountCents : input.deposit.kind === "percent" ? input.deposit.percent : 0;
-    await this.db.prepare(`INSERT INTO event_type_payment_terms (event_type_id, deposit_kind, deposit_value, balance_due_hours, free_window_hours, late_cancel_fee_cents, no_show_fee_cents, terms_version, created_at, updated_at)
-      SELECT ?, ?, ?, ?, ?, ?, ?, 1, ?, ? WHERE EXISTS (SELECT 1 FROM event_types WHERE id=?)
+    const insert = `INSERT INTO event_type_payment_terms (event_type_id, deposit_kind, deposit_value, balance_due_hours,
+      free_window_hours, late_cancel_fee_cents, no_show_fee_cents, terms_version, created_at, updated_at)`;
+    const update = `
       ON CONFLICT(event_type_id) DO UPDATE SET deposit_kind=excluded.deposit_kind, deposit_value=excluded.deposit_value, balance_due_hours=excluded.balance_due_hours,
         free_window_hours=excluded.free_window_hours, late_cancel_fee_cents=excluded.late_cancel_fee_cents, no_show_fee_cents=excluded.no_show_fee_cents,
-        terms_version=event_type_payment_terms.terms_version + 1, updated_at=excluded.updated_at`)
-      .bind(eventTypeId, input.deposit.kind, value, input.balanceDueHours, input.freeWindowHours, input.lateCancelFeeCents, input.noShowFeeCents, now, now, eventTypeId).run();
+        terms_version=event_type_payment_terms.terms_version + 1, updated_at=excluded.updated_at`;
+    const terms = [input.deposit.kind, value, input.balanceDueHours, input.freeWindowHours, input.lateCancelFeeCents, input.noShowFeeCents, now, now];
+    await saveManagedPayment(this.db, event, now, [
+      this.db.prepare(`${insert} SELECT id,?,?,?,?,?,?,1,?,? FROM event_types WHERE id=? ${update}`)
+        .bind(...terms, event.id),
+    ], target => [
+      this.db.prepare(`${insert} SELECT target.id,?,?,?,?,?,?,1,?,? FROM (${target.sql}) target WHERE true ${update}`)
+        .bind(...terms, ...target.params),
+    ]);
   }
 
   cancellationCutoffMinutes(eventTypeId: string) {

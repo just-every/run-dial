@@ -3,6 +3,7 @@ export const managedTemplateErrors = {
   managed_template_configuration_changed: "The template or a copy changed while saving. Reload and try again.",
   managed_template_question_in_use: "A managed copy uses a question in its emails, calendar invitation or redirect. Update the copy’s settings before changing that question.",
   managed_template_has_copies: "Remove the managed copies before deleting this template.",
+  managed_template_payment_conflict: "An event’s prices or payment terms conflict with its durations or cancellation cut-off. Update its settings and try again.",
 } as const;
 
 type Code = keyof typeof managedTemplateErrors;
