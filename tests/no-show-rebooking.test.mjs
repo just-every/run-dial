@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
-import { bootstrapTestOwner } from './auth-client.mjs';
+import { bootstrapTestOwner, confirmAuthLink, localMagicLink } from './auth-client.mjs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -68,6 +68,7 @@ contract(['FLOW-004', 'BOOK-011'], 'an opted-in no-show sends one rebooking emai
   const attended = await book(pathFor(source), source, email('attended'));
   const optedOut = await book(pathFor(disabled), disabled, email('disabled'));
   const corrected = await book(pathFor(source), source, email('corrected'));
+  const revoked = await book(pathFor(disabled), disabled, email('revoked'));
   const deliver = id => json('/__fixtures/deliver', id ? { id } : {});
   await deliver();
   await deliver();
@@ -79,7 +80,7 @@ contract(['FLOW-004', 'BOOK-011'], 'an opted-in no-show sends one rebooking emai
   const mark = (booking, status, expected = 200) => json(`/api/app/bookings/${booking.bookingReference}/attendance`,
     { status, note: 'Synthetic private attendance note' }, expected);
   assert.equal((await mark(missed, 'no_show', 409)).error.code, 'booking_not_ended');
-  for (const booking of [missed, attended, optedOut, corrected]) {
+  for (const booking of [missed, attended, optedOut, corrected, revoked]) {
     const ended = await call('/__fixtures/booking-ended', { id: booking.bookingReference });
     assert.equal(ended.status, 204);
   }
@@ -92,17 +93,36 @@ contract(['FLOW-004', 'BOOK-011'], 'an opted-in no-show sends one rebooking emai
   await mark(optedOut, 'no_show');
   await mark(corrected, 'no_show');
   await mark(corrected, 'attended');
+  await mark(revoked, 'no_show');
+  await set(disabled.id, false);
+  await set(disabled.id, true);
+
+  const ownerCookie = cookie;
+  await json('/api/app/operators', { email: 'second-dial-owner@example.test' }, 201);
+  const { developmentLink } = await localMagicLink(origin);
+  const secondSession = await confirmAuthLink(developmentLink);
+  assert.equal(secondSession.status, 303);
+  const secondCookie = secondSession.headers.get('set-cookie').split(';')[0];
+  assert.notEqual(secondCookie, ownerCookie);
+  cookie = secondCookie;
+  assert.deepEqual(await set(source.id, true), { enabled: true });
+  cookie = ownerCookie;
 
   const commands = (await snapshot()).delivery_outbox.filter(row => JSON.parse(row.payload_json).messageKind === 'workflow');
-  assert.deepEqual(commands.map(row => row.booking_id).sort(), [missed.bookingReference, corrected.bookingReference].sort());
+  assert.deepEqual(commands.map(row => row.booking_id).sort(), [missed, corrected, revoked].map(booking => booking.bookingReference).sort());
   const command = commands.find(row => row.booking_id === missed.bookingReference);
   const correction = commands.find(row => row.booking_id === corrected.bookingReference);
+  const withdrawn = commands.find(row => row.booking_id === revoked.bookingReference);
   await deliver(correction.id);
+  await deliver(withdrawn.id);
   await json('/wire/control', { name: `mail-rate-limited:${email('missed')}`, value: 1 });
   await deliver(command.id);
   let captured = await snapshot();
-  assert.equal(captured.delivery_outbox.find(row => row.id === command.id).state, 'pending', 'a definite 429 schedules a retry');
+  assert.equal(captured.delivery_outbox.find(row => row.id === command.id).state, 'pending',
+    'saving the same setting as another owner preserves queued mail, and a definite 429 schedules a retry');
   assert.equal(captured.delivery_outbox.find(row => row.id === correction.id).state, 'failed', 'a corrected attendance mark withdraws the queued email');
+  assert.equal(captured.delivery_outbox.find(row => row.id === withdrawn.id).last_error_code, 'workflow_authority_revoked',
+    'turning the rule back on does not revive withdrawn mail');
   assert.equal(rebookingMail(captured).length, 1, 'only the refused attempt reached the mail edge');
 
   const due = await call('/__fixtures/due', { id: command.id });
@@ -118,7 +138,7 @@ contract(['FLOW-004', 'BOOK-011'], 'an opted-in no-show sends one rebooking emai
   const attempts = bookingMail(captured, missed.bookingReference).filter(mail => mail.subject === subject);
   assert.equal(attempts.length, 2);
   assert.deepEqual(attempts[0], attempts[1], 'the retry retains the exact provider message and delivery key');
-  assert.deepEqual(rebookingMail(captured), attempts, 'disabled, attended and corrected bookings never reach the mail provider');
+  assert.deepEqual(rebookingMail(captured), attempts, 'disabled, attended, corrected and revoked bookings never reach the mail provider');
   const sent = attempts[1];
   assert.deepEqual(recipient(sent), [email('missed')]);
   const link = new URL(textBody(sent).match(/Choose a new time: (https?:\/\/\S+)/u)[1]);
@@ -127,4 +147,13 @@ contract(['FLOW-004', 'BOOK-011'], 'an opted-in no-show sends one rebooking emai
   assert.doesNotMatch(textBody(sent), /private|\/manage\//iu);
   const replacement = await book(link.pathname, source, email('missed'));
   assert.notEqual(replacement.bookingReference, missed.bookingReference, 'the mailed link can confirm a fresh booking');
+
+  await set(source.id, false);
+  cookie = secondCookie;
+  await set(source.id, true);
+  const db = await runtime.getD1Database('DB');
+  await db.prepare("UPDATE oa_operators SET status = 'inactive' WHERE email = ?").bind('second-dial-owner@example.test').run();
+  cookie = ownerCookie;
+  assert.deepEqual(await json(settings(source.id)), { enabled: false }, 'a rule without active owner authority reads as off');
+  assert.deepEqual(await set(source.id, true), { enabled: true }, 'an active owner can reauthorize the rule');
 });

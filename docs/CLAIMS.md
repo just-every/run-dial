@@ -800,7 +800,7 @@ Gap: No implementing code yet.
 
 FLOW-004 is partial: No-show handling.
 
-Evidence: `tests/no-show-rebooking.test.mjs`, `tests/booking-axe.test.mjs`, `src/core/features/workflows/no-show-repository.ts`, `migrations/core/0105_no_show_rebooking.sql`
+Evidence: `tests/no-show-rebooking.test.mjs`, `tests/booking-axe.test.mjs`, `tests/export-base-adoption.test.mjs`, `src/core/features/workflows/no-show-repository.ts`, `migrations/core/0105_no_show_rebooking.sql`
 
 Gap: The per-event rebooking email is proven on the local Worker with a synthetic mail provider. No-show SMS, CRM updates, host tasks, provider attendance confirmation, and deposits for repeated no-shows remain open.
 

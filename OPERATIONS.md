@@ -250,6 +250,9 @@ securely restore the original private settings, including the same
 SESSION_SECRET; do not run setup first. Then import and run setup with the
 original owner email to reissue a fresh local sign-in link. After restore,
 reconnect Google Calendar and run the mail connection check.
+Restored workflow rules retain their event type, trigger and message, with outbound
+delivery turned off and execution receipts excluded. To resume rebooking email for
+future no-show marks, turn it on in each event type’s Advanced settings.
 
     rer import --target local --input exports/dial.rer --yes
     rer setup --owner-email you@example.com

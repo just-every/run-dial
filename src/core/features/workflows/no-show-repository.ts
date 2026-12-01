@@ -8,9 +8,12 @@ export class NoShowRebookingRepository {
 
   async read(eventTypeId: string) {
     const row = await this.binding.prepare(`
-      SELECT COALESCE(rule.enabled, 0) AS enabled FROM event_types event
+      SELECT CASE WHEN owner.id IS NOT NULL THEN rule.enabled ELSE 0 END AS enabled
+      FROM event_types event
       LEFT JOIN workflow_rules rule ON rule.event_type_id = event.id
-        AND rule.trigger_kind = 'no-show-rebooking'
+        AND rule.trigger_kind = 'no-show-rebooking' AND rule.removed_at IS NULL
+      LEFT JOIN oa_operators owner ON owner.id = rule.operator_id
+        AND owner.status = 'active' AND owner.role = 'owner'
       WHERE event.id = ?
     `).bind(eventTypeId).first<{ enabled: number }>();
     return row ? { enabled: row.enabled === 1 } : null;
@@ -27,7 +30,10 @@ export class NoShowRebookingRepository {
         operator_id = excluded.operator_id, enabled = excluded.enabled, enabled_at = excluded.enabled_at,
         version = workflow_rules.version + 1, updated_at = excluded.updated_at
       WHERE workflow_rules.enabled <> excluded.enabled
-        OR (excluded.enabled = 1 AND workflow_rules.operator_id <> excluded.operator_id)
+        OR (excluded.enabled = 1 AND NOT EXISTS (
+          SELECT 1 FROM oa_operators owner WHERE owner.id = workflow_rules.operator_id
+            AND owner.status = 'active' AND owner.role = 'owner'
+        ))
     `).bind(createId(), operatorId, active, enabled ? now : null, subject, message, now, now, eventTypeId).run();
     return this.read(eventTypeId);
   }

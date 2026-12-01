@@ -15,7 +15,7 @@
   ],
   "contractChanges": {
     "BOOK-011": "A no-show mark can queue one invitee email when the event type has opted in under FLOW-004.",
-    "FLOW-004": "Partial. Owners can enable a per-event rebooking email for ended no-shows. The email links to the event type’s public booking page. Repeated marks and job retries keep one delivery per booking."
+    "FLOW-004": "Partial. Owners can enable a per-event rebooking email for ended no-shows. The email links to the event type’s public booking page. Repeated marks and job retries keep one delivery per booking. Unchanged saves preserve queued mail, and opting out withdraws queued mail. Archive restore requires a fresh opt-in."
   },
   "extensionPointChanges": [],
   "migrations": [
