@@ -91,6 +91,9 @@ test(contractTitle("OPER-005", "local dev identity signs in as the owner and a p
   assert.equal(invited.status, 201, "a dev session can change data through the booking coordinator");
 
   await context.test(contractTitle("AUTH-008", "an invited API administrator reaches credentials without owner workspace or archive access"), async () => {
+    const unfinishedOwner = await fetch(origin + "/app/api-access", { redirect: "manual", headers: { cookie: owner.header } });
+    assert.equal(unfinishedOwner.status, 302);
+    assert.equal(unfinishedOwner.headers.get("location"), "/setup");
     const adminEmail = "integration-admin@dial.test";
     const adminInvitation = await fetch(origin + "/api/app/api-administrators", {
       method: "POST", headers: { cookie: owner.header, origin, "content-type": "application/json" }, body: JSON.stringify({ email: adminEmail }),

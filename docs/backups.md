@@ -14,9 +14,9 @@ rer import --input exports/dial.rer --yes
 
 Use `pnpm run import`, not `pnpm import`. Plain `pnpm import` is a different built-in pnpm command that converts another package manager's lockfile. The extra `run` selects Dial's restore command.
 
-Stop `pnpm run dev` or `pnpm run preview` before you export or import. Archives live in the `exports/` folder of your Dial checkout, which git ignores and reset keeps. Give each new export a `.rer` name inside it so the CLI can verify that the dev server will not serve it. An absolute output path outside the checkout is also accepted; served and tracked paths are refused.
+Archives live in the `exports/` folder of your Dial checkout, which git ignores and reset keeps. Give each new export a `.rer` name inside it so the CLI can verify that the dev server will not serve it. An absolute output path outside the checkout is also accepted; served and tracked paths are refused.
 
-Use Ctrl-C in the foreground terminal or `rer dev --stop` / `rer preview --stop`. If a stop command reports a lifecycle error, retry it with `--json` for the result and verify the original runtime is no longer listening before moving data.
+Stop dev or preview before exporting or importing. Use Ctrl-C in the foreground terminal or `rer dev --stop` / `rer preview --stop`. If a stop command reports a lifecycle error, retry it with `--json` for the result and verify the original runtime is no longer listening before moving data.
 
 Export writes a new file that only you can read, and it refuses to overwrite an existing one, so give each archive its own name. Keep the archive private: it contains your clients' names, emails and answers. Add `--json` to either command to see the archive's `contentHash`, which identifies its contents.
 
@@ -67,7 +67,7 @@ A hosted install keeps its `SESSION_SECRET` in `.rer/deploy/<environment>.secret
 
 Restore only works into an install that has no data at all: no owner, no rows and no files.
 
-1. Stop `pnpm run dev` or `pnpm run preview`.
+1. Stop the source and destination dev or preview runtimes. For a local backup on the same computer, keep the source stopped while the restored destination uses the same local origin.
 2. Create a separate checkout at the revision that made the archive. Install dependencies there without starting Dial or running setup, since those commands can create an owner:
 
    ```bash

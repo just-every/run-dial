@@ -959,7 +959,7 @@
       "executable": false
     },
     "docs/backups.md": {
-      "sha256": "1d3335b1e0152e9bef8b6921fe120d2218abc0068d396a8884a27ab2d5a99e4a",
+      "sha256": "a66cb6215cec55917c8cc0beb3733b3586249ff478ded3922915a0df0b2b9892",
       "executable": false
     },
     "docs/booking-page.md": {
@@ -5519,7 +5519,7 @@
       "executable": false
     },
     "src/core/app/documents.server.ts": {
-      "sha256": "332ff1af87f7dfc4f0c222aa398190e9b59145297c81a03ef81f5c5c426bd56a",
+      "sha256": "d9de5d2b05ed9d1335770d9e97e132352fbef769714554c41869f428c176f6c1",
       "executable": false
     },
     "src/core/app/embed-document-policy.ts": {
@@ -5531,7 +5531,7 @@
       "executable": false
     },
     "src/core/app/hono.ts": {
-      "sha256": "31c43a63ae42c9ce077c89dd30bc408740c7b04a018504b9c7de85dfccc96886",
+      "sha256": "38c9aff196f34b24d85d0b3bd0694a5c130586e2f7d0b37a4ef6094f2f743d39",
       "executable": false
     },
     "src/core/app/loaders.ts": {
@@ -9827,7 +9827,7 @@
       "executable": false
     },
     "tests/dev-identity.test.mjs": {
-      "sha256": "02643fb985a9cd31d64a4ec48c82b57ac2e1192b3b1945004beb7e88f9160b92",
+      "sha256": "e2d02705c0cab7e55b6479126af868cf91988cb36f43fa11e66a26dbaca34750",
       "executable": false
     },
     "tests/dev-key.mjs": {

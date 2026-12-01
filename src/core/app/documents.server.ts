@@ -9,7 +9,6 @@ import { createServices } from "./services";
 import type { AppBindings } from "./bindings";
 import { parseRuntimeEnvironment } from "../shared/runtime-env";
 import { canReadEmbedDocument } from "./embed-document-policy";
-import { credentialAdministrator } from "../features/api-credentials/authority";
 
 const bindings = () => env as unknown as AppBindings;
 
@@ -20,9 +19,11 @@ export async function requireApiAccessPage() {
   const services = privateRequestServices(bound) ?? createServices(bound.DB, runtime, bound.ASSETS, { files: bound.FILES });
   const session = await nativeRequestSession(getRequest(), services.operators.auth);
   if (!session) throw redirect({ to: "/signin" });
-  if (!await credentialAdministrator(bound.DB, session.operator.id)) {
+  const role = session.operator.role;
+  if (role !== "admin" && role !== "owner") {
     throw new Response(null, { status: 403, headers: { "cache-control": "no-store" } });
   }
+  if (role === "owner" && !await services.hostSetup.completion()) throw redirect({ to: "/setup" });
 }
 
 export async function readPrivateShell(setup = false, path = "/app") {

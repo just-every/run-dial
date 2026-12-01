@@ -194,6 +194,7 @@ async function requireSession(context: Context<AppEnvironment>, next: Next) {
   const path = context.req.path.replace(/\/$/, "");
   const admin = authority?.role === "admin";
   if (admin && (path === "/app" || path === "/setup")) {
+    context.header("Cache-Control", "no-store");
     return context.redirect(apiAccessPage, 302);
   }
   const credentialDocument = isApiAccessPage(context.req.path);
@@ -201,7 +202,7 @@ async function requireSession(context: Context<AppEnvironment>, next: Next) {
     await discardRequestBody(context.req.raw);
     return apiError(context,403,'role_forbidden',`This role cannot perform ${importing?'move-in':context.req.path}.`);
   }
-  if (document && !credentialDocument) {
+  if (document && !(admin && credentialDocument)) {
     const completed = await context.get("services").hostSetup.completion();
     const setup = /^\/setup(\/|$)/.test(context.req.path);
     if (!completed && !setup) return context.redirect("/setup", 302);
