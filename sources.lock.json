@@ -9335,7 +9335,7 @@
       "executable": false
     },
     "tests/booking-axe/keyboard-timezone.mjs": {
-      "sha256": "3389460a8ebbbc7cf0a3ca9dd38ed6ac591f5a51c0a2f89cdcfce0bbdd1c89bd",
+      "sha256": "12019a1b196f15472b6b86cada3b8710609f6295bf9b1e0dfa2c39fb2eeecaa7",
       "executable": false
     },
     "tests/booking-axe/keyboard.mjs": {
