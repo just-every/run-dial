@@ -7243,7 +7243,7 @@
       "executable": false
     },
     "src/core/features/move-in/map-bookings.ts": {
-      "sha256": "9a641120428510e1d3e44415fcf98d5b778bf78d7c84146077407106bc7b6522",
+      "sha256": "2299b493acfdfc0f40002c5e3d671e6859a80b0e36d01f66ef0728a64f0a3e22",
       "executable": false
     },
     "src/core/features/move-in/map-events.ts": {
@@ -7255,7 +7255,7 @@
       "executable": false
     },
     "src/core/features/move-in/model.ts": {
-      "sha256": "d664f825fe21c93f5fd44ea29ee9cd15f807cdf801d4bc4fd87590d1ece26a5a",
+      "sha256": "618451efdd18e2fee9dcf447b7ab7c8660fce6b751ee758b3b982c977f29d6ca",
       "executable": false
     },
     "src/core/features/move-in/native-predicates.ts": {
@@ -7327,7 +7327,7 @@
       "executable": false
     },
     "src/core/features/move-in/service.ts": {
-      "sha256": "b0268254648a78902213ba6b682fd10cf8695f05ab0fbadb942fdbd0594e809c",
+      "sha256": "90d1ac83d1c49bbc34f2186eb53a80d743894f72df3140df9ab232c593a427ce",
       "executable": false
     },
     "src/core/features/move-in/source-claims.ts": {
@@ -10715,7 +10715,7 @@
       "executable": false
     },
     "tests/move-in-booking-actions.test.mjs": {
-      "sha256": "eadb2dd39c41ec4f89d5fdb052c821c30c6e8a32f83092160c6403014f2aa2ff",
+      "sha256": "d61b5d896a255234267dfaf82196e77305619f5f83d6dfe25dd36bac776c63d7",
       "executable": false
     },
     "tests/move-in-browser.test.mjs": {

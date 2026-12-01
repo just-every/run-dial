@@ -43,7 +43,9 @@ contract('BOOK-009', '[DATA-002] import stays inert; native reschedule authority
         .bind(group.id, sourceBooking.start_time, sourceBooking.end_time, sourceBooking.start_time, sourceBooking.end_time, expiry, now, now),
     ]);
     const heldPreview = await rt.upload('preview', heldFiles);
-    assert.equal(heldPreview.report.items.find(item => item.sourceId === sourceBooking.uri).bookingOutcome, 'overlapping');
+    const heldBooking = heldPreview.report.items.find(item => item.sourceId === sourceBooking.uri);
+    assert.equal(heldBooking.bookingOutcome, 'overlapping');
+    assert.equal(heldBooking.reason, 'Overlapping active group waitlist offer.');
     assert.equal((await rows('bookings')).length, 0);
     await rt.db.prepare('DELETE FROM event_types WHERE id=?').bind(group.id).run();
     const preview = await rt.upload('preview', files);
