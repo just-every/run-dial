@@ -86,7 +86,7 @@ export function createServices(binding: D1Database, runtime: RuntimeEnvironment,
   const operators = new OperatorsService(binding, runtime, authMail);
   return {
     confirmationLanguages,
-    polls: new PollsService(binding,runtime.SESSION_SECRET,runtime.APP_URL,availability,bookingLinks),
+    polls: new PollsService(binding,runtime.SESSION_SECRET,runtime.APP_URL,availability,bookingLinks,bookings),
     clients: new ClientsRepository(binding),
     rememberedDetails: new RememberedDetails(binding,runtime.SESSION_SECRET,runtime.APP_URL,bookings),
     notices,

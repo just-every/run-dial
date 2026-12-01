@@ -4,6 +4,7 @@ import { entitlementGuard, redeemStatements, restoreEntitlementStatements } from
 import { ApprovalsRepository } from "./approvals";
 import { GuestsRepository } from "./guests";
 import { offeredHoldPredicate } from "../booking-links";
+import { closePollStatements, pollBookingAdmission, type PollBookingSource } from "../polls";
 import { RescheduleRequestsRepository } from "./reschedule-requests";
 import { bookingCorrespondenceStatements } from "./booking-correspondence";
 import { contactHost } from "./contact-host";
@@ -24,7 +25,7 @@ import { blockedProbe, holdAdmission, nonceAdmission, slotClaimGuard } from "./c
 import { activeHoldIntervals, paymentHoldPredicate, PaymentsRepository } from "../payments";
 import type { BookingClaim, BookingEmail, BookingRecord, BookingSelection } from "./types";
 
-type OperatorBookingClaim = Omit<BookingClaim, "nonceId" | "nonceHash" | "payloadHash"> & { hostName: string; requestId?: string; creationIdentity?: OperatorCreationIdentity };
+type OperatorBookingClaim = Omit<BookingClaim, "nonceId" | "nonceHash" | "payloadHash"> & { hostName: string; requestId?: string; creationIdentity?: OperatorCreationIdentity; poll?: PollBookingSource };
 
 type NonceRecord = {
   id: string;
@@ -160,11 +161,11 @@ export class BookingsRepository {
       ? await this.binding.prepare("SELECT event_title AS eventTitle FROM availability_requests WHERE id = ?").bind(input.requestId).first<{ eventTitle: string }>()
       : undefined;
     const meetingState = event.locationType === "google_meet" ? "pending" : "not_required";
-    const guard = await slotClaimGuard(this.binding, input, {
+    const guard = await slotClaimGuard(this.binding, input, input.poll ? pollBookingAdmission(input.poll, event) : {
       sql: `(? IS NULL OR (NOT EXISTS (SELECT 1 FROM operator_creation_receipts WHERE key_hash = ?) AND NOT EXISTS (SELECT 1 FROM operator_creation_tombstones WHERE key_hash = ?)))
         AND (? IS NULL OR EXISTS (SELECT 1 FROM availability_requests r WHERE r.id = ? AND r.state = 'submitted' AND r.event_type_id = ? AND lower(r.invitee_email) = lower(?)))`,
       params: [input.creationIdentity?.keyHash ?? null, input.creationIdentity?.keyHash ?? null, input.creationIdentity?.keyHash ?? null, input.requestId ?? null, input.requestId ?? null, event.id, input.invitee.email],
-    });
+    }, input.poll?.holdLinkId);
     const statements: D1PreparedStatement[] = [
       this.binding.prepare(
         `INSERT INTO bookings (id, event_type_id, event_slug, event_title, duration_minutes, location_type, location_label, location_value, invitee_name, invitee_email, host_timezone, invitee_timezone, state, ical_uid, calendar_required, calendar_state, meeting_state, meeting_url, created_at, updated_at)
@@ -189,6 +190,7 @@ export class BookingsRepository {
       ...(input.requestId && requestForAcknowledgement ? [linkedBookingAcknowledgement(this.binding, input.requestId, input.bookingId, input.hostName, requestForAcknowledgement.eventTitle, input.now)] : []),
       ...outboxStatements(this.binding, input.bookingId, input.occurrenceId, input.calendarPayload, input.emails, input.now),
       ...(input.creationIdentity ? [operatorCreationStatement(this.binding, input.creationIdentity, operatorId, input.bookingId, input.now)] : []),
+      ...(input.poll ? closePollStatements(this.binding, input.poll.pollId, input.now, { bookingId: input.bookingId, candidateId: input.poll.candidate.id }) : []),
     ];
     statements.push(this.binding.prepare(`SELECT ${blockedAddressSql} AS blocked`).bind(...blockedAddressValues(input.invitee.email)));
     const results = await this.binding.batch(statements);

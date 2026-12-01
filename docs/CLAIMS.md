@@ -230,9 +230,9 @@ Gap: Webhook payloads, CRM handoff and reports are carried by `API-002`, `INTEG-
 
 POLL-001 is partial: Meeting polls.
 
-Evidence: `src/core/features/polls/`, `tests/booking-wire/poll-journey.mjs`, `tests/booking-axe/polls.mjs`, `tests/polls/native.mjs`, `tests/archive/poll-upgrade.mjs`, `tests/booking-wire/poll-reminder-journey.mjs` (pollReminderJourney, registered in `tests/booking-wire.test.mjs`)
+Evidence: `tests/booking-wire.test.mjs` ([POLL-001] booking and browser journeys), `tests/booking-wire/poll-journey.mjs`, `tests/booking-axe/polls.mjs`, `tests/polls/native.mjs`, `tests/archive/poll-upgrade.mjs`, `tests/booking-wire/poll-reminder-journey.mjs`
 
-Gap: Owner-created polls take up to 50 participants and 2–12 live times for unpriced, unapproved published event types. Private expiring hash-stored capabilities rotate atomically on each complete vote; four browser contexts prove voting, changing a vote, private host-selected counts, held-slot exclusion and immediate release on close. Invitations queue once per participant. Open: winning-time booking with EVENT-009 guests and one booking invitation each, timed reminders, deletion, replacement-link recovery, in-flight invitation fencing and PUBLIC-003 known-expiry/used-state pages. Default: tally hidden; priced, deposit, saved-card fee and approval types refused.
+Gap: Owner-created polls take up to 50 participants and 2–12 live times for unpriced, unapproved published event types. Four private browser contexts prove voting, changing a vote and host-selected counts. Host confirmation rechecks live availability, refuses a newly busy candidate and uses BOOK-012 to commit one booking, close the poll and release the other holds together. Concurrent retries return the same booking. The first participant receives the ordinary confirmation and manage link, the other participants receive EVENT-009 guest notices, and the calendar gets one event with all participants. A poll uses the event's primary location and requires details that can be supplied by the poll. Tally is hidden by default. Timed reminders have a separate native journey. Replacement-link recovery, in-flight invitation fencing and PUBLIC-003 known-expiry/used-state pages remain open.
 
 BRAND-001 is partial: Branding and custom domain.
 

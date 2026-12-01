@@ -24,7 +24,15 @@ export class GuestsRepository {
   async list(bookingId: string) { return (await this.db.prepare("SELECT email FROM booking_guests WHERE booking_id=? ORDER BY email").bind(bookingId).all<{email:string}>()).results.map(row => row.email); }
   async bookingLimit(bookingId: string) { return (await this.db.prepare("SELECT guest_limit AS n FROM bookings WHERE id=?").bind(bookingId).first<{n:number}>())?.n ?? 0; }
   claimStatements(input: Pick<BookingClaim,"bookingId"|"event"|"invitee"|"now">) {
-    return [...(input.invitee.guests ?? []).map(email => this.erasureGuard(email)), this.db.prepare("UPDATE bookings SET guest_limit=(SELECT guest_limit FROM event_types WHERE id=?) WHERE id=?").bind(input.event.id,input.bookingId), ...(input.invitee.guests ?? []).map(email => this.db.prepare("INSERT INTO booking_guests(id,booking_id,email,created_at,updated_at) SELECT ?,?,?,?,? WHERE EXISTS(SELECT 1 FROM bookings WHERE id=?)").bind(createId(),input.bookingId,email,input.now,input.now,input.bookingId))];
+    const guests = input.invitee.guests ?? [];
+    const exists = "EXISTS (SELECT 1 FROM bookings WHERE id = ?)";
+    return [
+      ...(guests.length ? [this.db.prepare(`SELECT CASE WHEN ${exists} AND EXISTS (
+        SELECT 1 FROM person_erasure_locks WHERE email IN (SELECT value FROM json_each(?))
+      ) THEN abs(-9223372036854775808) ELSE 1 END`).bind(input.bookingId, JSON.stringify(guests.map(foldBookingSearch)))] : []),
+      this.db.prepare("UPDATE bookings SET guest_limit=(SELECT guest_limit FROM event_types WHERE id=?) WHERE id=?").bind(input.event.id,input.bookingId),
+      ...guests.map(email => this.db.prepare(`INSERT INTO booking_guests(id,booking_id,email,created_at,updated_at) SELECT ?,?,?,?,? WHERE ${exists}`).bind(createId(),input.bookingId,email,input.now,input.now,input.bookingId)),
+    ];
   }
   private erasureGuard(email: string) { return this.db.prepare("SELECT CASE WHEN NOT EXISTS(SELECT 1 FROM person_erasure_locks WHERE email=?) THEN 1 ELSE abs(-9223372036854775808) END").bind(foldBookingSearch(email)); }
   /** Diff and notices are computed by SQLite in one batch, so a retry of the same list sends nothing twice. */

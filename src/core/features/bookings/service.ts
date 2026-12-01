@@ -4,6 +4,7 @@ import { ApprovalService } from "./approval-service";
 import type { ApprovalSettings } from "./approvals";
 import { guestNotice, normalizedGuests } from "./guests";
 import type { BookingLinksService } from "../booking-links";
+import type { PollBookingSource } from "../polls";
 import { resolveBookingLocation } from "../event-types";
 import { suppressesMail } from "../../platform/mail/development";
 import type { RescheduleRequestInput } from "./reschedule-requests";
@@ -362,8 +363,8 @@ export class BookingsService {
     return recoverOperatorBooking({ repository: this.repository, runtime: this.runtime }, input);
   }
 
-  createForOperator(input: OperatorCreationPayload): Promise<OperatorBookingCreateResult> {
-    return createOperatorBooking({ repository: this.repository, availability: this.availability, runtime: this.runtime, confirmationEmails: (email) => this.confirmationEmails(email) }, input);
+  createForOperator(input: OperatorCreationPayload, poll?: PollBookingSource): Promise<OperatorBookingCreateResult> {
+    return createOperatorBooking({ repository: this.repository, availability: this.availability, runtime: this.runtime, confirmationEmails: (email) => this.confirmationEmails(email) }, input, poll);
   }
 
   async listForOperator(filters: Parameters<BookingsRepository["listForOperator"]>[0]) {

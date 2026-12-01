@@ -4,7 +4,7 @@ export const pollInput = z.object({ eventTypeId:z.string().regex(/^[0-9A-Z]{26}$
  starts:z.array(z.string().datetime({offset:true})).min(2).max(12), closesAt:z.string().datetime({offset:true}), hold:z.boolean().default(false), showTally:z.boolean().default(false)
 }).strict();
 export type PollInput=z.infer<typeof pollInput>;
-export type Poll={id:string;eventTypeId:string;title:string;closesAt:string;state:"open"|"closed";showTally:number;holdLinkId:string|null;reminderOffsetsMinutes:number[]};
+export type Poll={id:string;eventTypeId:string;title:string;closesAt:string;state:"open"|"closed";showTally:number;holdLinkId:string|null;reminderOffsetsMinutes:number[];bookingId:string|null;bookedCandidateId:string|null};
 export type Candidate={id:string;startAt:string;endAt:string};
 export type Participant={id:string;name:string;email:string;revision:number};
 export type Vote={candidateId:string;choice:"yes"|"if_needed"|"no"};

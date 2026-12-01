@@ -1,12 +1,15 @@
 import assert from 'node:assert/strict';
+import { chromium } from '@playwright/test';
 import { auditor,trackPage } from './audit.mjs';
 import { pollEvent,pollLinks } from '../polls/fixture.mjs';
+import { completeEmptyWorkspace } from './first-run-fixture.mjs';
 export async function pollScreens(browser,owner,origin,scans,errors){
  const request=async(method,path,data,status=200)=>{const response=await owner.request[method](origin+path,{headers:{Origin:origin},data});assert.equal(response.status(),status,`${method} ${path}: poll door`);return response.json();};
  const data=(path,body,status=200,method=body===undefined?'get':'post')=>request(method,path,body,status);
- const event=await pollEvent(data,'synthetic-dial-1014'),storageState=await owner.storageState(),week=new Date(Date.now()+24*86400000).toISOString().slice(0,10);
+ const event=await pollEvent(data,'synthetic-dial-1014'),storageState=await owner.storageState();
  const rows=async()=>(await data('/__fixtures/status')).delivery_outbox;
  for(const width of [1440,390]){
+  const week = new Date(Date.now() + (width === 1440 ? 6 : 14) * 86400000).toISOString().slice(0,10);
   const host=await browser.newContext({storageState,viewport:{width,height:900},timezoneId:'America/New_York'}),participants=[];
   try{
    const page=await host.newPage();trackPage(page,errors);const audit=auditor(page,width,scans);
@@ -45,10 +48,43 @@ export async function pollScreens(browser,owner,origin,scans,errors){
    const publicPage=participants[0].pages()[0];await publicPage.reload();await publicPage.locator('[data-poll-participant-ready="true"]').waitFor();
    const visible=await (await participants[0].request.get(`${origin}/api/public/polls/${id}?token=${new URL(publicPage.url()).searchParams.get('token')}`)).json();assert.equal(visible.tally.length,2);assert.ok(visible.tally.every(t=>Object.keys(t).sort().join(',')==='candidateId,ifNeeded,no,yes'));
    await auditor(publicPage,width,scans)('poll-tally');
-   await page.getByRole('button',{name:'Close poll and release times',exact:true}).click();await page.getByRole('status').filter({hasText:'This poll is closed'}).waitFor();await audit('poll-host-closed');
-   const released=await data(`${publicBase}/availability?week=${week}`);for(const candidate of read.candidates)assert.ok(released.slots.some(s=>s.startAt===candidate.startAt),'close returns every held candidate at once');
+   await page.getByRole('group', { name: 'Choose a time to book' }).getByRole('radio').nth(1).check();
+   const booked = page.waitForResponse(r => r.url().endsWith(`/polls/${id}/book`) && r.request().method() === 'POST');
+   await page.getByRole('button', { name: 'Confirm booking', exact: true }).click();
+   const confirmation = await booked;
+   assert.equal(confirmation.status(), 201);
+   const { bookingId, candidateId } = await confirmation.json();
+   assert.equal(candidateId, read.candidates[1].id);
+   await page.getByRole('status').filter({ hasText: 'The winning time was booked' }).waitFor();
+   await audit('poll-host-booked');
+   const released = await data(`${publicBase}/availability?week=${week}`);
+   assert.ok(released.slots.some(s => s.startAt === read.candidates[0].startAt), 'the unchosen held candidate returns');
+   assert.ok(!released.slots.some(s => s.startAt === read.candidates[1].startAt), 'the booking occupies the chosen candidate');
    for(const context of participants){const participant=context.pages()[0];assert.equal((await context.request.get(`${origin}/api/public/polls/${id}?token=${new URL(participant.url()).searchParams.get('token')}`)).status(),404);}
    assert.deepEqual(await page.locator('button,a[href]').evaluateAll(nodes=>nodes.filter(n=>!n.textContent.trim()).map(n=>n.getAttribute('aria-label'))),[],'poll host uses text controls');
+   await page.reload();
+   await page.getByRole('link', { name: 'View booking', exact: true }).click();
+   await page.waitForURL(url => url.pathname === `/app/bookings/${bookingId}`);
   }finally{for(const context of participants)await context.close();await host.close();}
  }
+}
+
+const origin = process.env.DIAL_REVIEW_ORIGIN;
+const browser = await chromium.launch({ headless: true, args: ['--use-mock-keychain', '--password-store=basic'] });
+try {
+ const owner = await browser.newContext();
+ const bootstrap = await owner.request.post(origin + '/auth/bootstrap', {
+   headers: { Origin: origin }, maxRedirects: 0,
+   data: { token: 'dial-test-only-setup-token-at-least-32', displayName: 'Synthetic Dial Owner', returnTo: '/setup' },
+ });
+ assert.equal(bootstrap.status(), 303);
+ await completeEmptyWorkspace(owner, origin);
+ assert.equal((await owner.request.post(origin + '/__fixtures/setup')).status(), 200);
+ const scans = [], errors = [];
+ await pollScreens(browser, owner, origin, scans, errors);
+ assert.deepEqual(errors, []);
+ assert.equal(scans.filter(scan => 'violations' in scan).length, 10);
+ console.log('Four participants vote in private browser contexts and the host confirms a winning time at 1440 and 390 pixels. Ten axe scans passed.');
+} finally {
+ await browser.close();
 }

@@ -76,6 +76,7 @@ export type ManagedCalendarEvent = {
   timeZone: string;
   inviteeEmail: string;
   guestEmails?: string[];
+  hideAttendees?: boolean;
   requestGoogleMeet: boolean;
 };
 

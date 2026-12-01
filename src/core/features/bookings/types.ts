@@ -201,10 +201,10 @@ export type BookingClaim = {
   emails: BookingEmail[];
 };
 
-export function validateInvitee(event: EventTypeRecord, candidate: { name: string; email: string; answers: unknown }): ValidatedInvitee | undefined {
+export function validateInvitee(event: EventTypeRecord, candidate: { name: string; email: string; answers: unknown }, nameLimit = 160): ValidatedInvitee | undefined {
   const name = candidate.name.trim();
   const email = candidate.email.trim().toLowerCase();
-  if (name.length === 0 || name.length > 160 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(email) || email.length > 320) return undefined;
+  if (name.length === 0 || name.length > nameLimit || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(email) || email.length > 320) return undefined;
   if (!isRecord(candidate.answers)) return undefined;
   const answers: InviteeAnswers = {};
   const questionKeys = new Set<string>();
