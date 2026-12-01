@@ -11,6 +11,7 @@ import { inviteeChangePolicyPredicate } from "../event-types";
 import { bookingPresentationStatements } from "./booking-presentation";
 import { BookingLimits, activeApprovalIntervals, approvalHoldPredicate } from "../availability";
 import { operatorBookingWhere, operatorBookingOrder, type OperatorBookingFilters } from "./operator-filters";
+import { bookingChoiceProjection } from "./reporting-choice";
 import { foldBookingSearch } from "./search/case-fold.mjs";
 import { bookingExportRows } from "./operator-export";
 import { PublicAbuseRepository, blockedAddressSql, blockedAddressValues } from "../public-abuse";
@@ -288,11 +289,12 @@ export class BookingsRepository {
   async listForOperator(filters: OperatorBookingFilters, now: string) {
     const { clause, values } = operatorBookingWhere(filters, now);
     const order = operatorBookingOrder(filters);
+    const choice = bookingChoiceProjection(filters.choiceQuestion);
     const results = await this.binding.prepare(
       `SELECT b.imported, b.attribution_json AS attributionJson, b.post_booking_redirect_url AS postBookingRedirectUrl, b.id, b.event_type_id AS eventTypeId, b.event_slug AS eventSlug, b.event_title AS eventTitle, b.location_type AS locationType, b.location_label AS locationLabel, b.location_value AS locationValue, b.invitee_name AS inviteeName, b.invitee_email AS inviteeEmail, b.host_timezone AS hostTimezone, b.invitee_timezone AS inviteeTimezone, b.state, b.ical_uid AS icalUid, CASE WHEN b.calendar_required = 0 THEN 'not_required' ELSE b.calendar_state END AS calendarState, b.meeting_state AS meetingState, b.meeting_url AS meetingUrl, b.calendar_provider_event_id AS calendarProviderEventId, b.calendar_provider_updated_at AS calendarProviderUpdatedAt, b.created_at AS createdAt, b.updated_at AS updatedAt, b.cancelled_at AS cancelledAt, b.cancelled_reason AS cancelledReason,
-        o.id AS occurrenceId, o.sequence AS occurrenceSequence, o.start_at AS occurrenceStartAt, o.end_at AS occurrenceEndAt, o.occupied_start_at AS occupiedStartAt, o.occupied_end_at AS occupiedEndAt, o.host_date AS hostDate, o.state AS occurrenceState, o.is_current AS isCurrent
+        o.id AS occurrenceId, o.sequence AS occurrenceSequence, o.start_at AS occurrenceStartAt, o.end_at AS occurrenceEndAt, o.occupied_start_at AS occupiedStartAt, o.occupied_end_at AS occupiedEndAt, o.host_date AS hostDate, o.state AS occurrenceState, o.is_current AS isCurrent${choice.column}
        FROM bookings b JOIN booking_occurrences o ON ${clause} ORDER BY ${order} LIMIT ? OFFSET ?`,
-    ).bind(...values, filters.limit ?? 500, filters.offset ?? 0).all<OperatorBookingRow>();
+    ).bind(...choice.bindings, ...values, filters.limit ?? 500, filters.offset ?? 0).all<OperatorBookingRow>();
     const [bookings, payments] = await Promise.all([hydrateOperatorBookings(this.binding, results.results), new PaymentsRepository(this.binding).bookingPayments(results.results.map(row => row.id))]);
     return bookings.map(booking => payments.has(booking.id) ? { ...booking, payment: payments.get(booking.id) } : booking);
   }
@@ -483,6 +485,6 @@ export class BookingsRepository {
 function answerStatements(binding: D1Database, bookingId: string, questions: BookingClaim["event"]["questions"], answers: BookingClaim["invitee"]["answers"], now: string) {
   return questions.flatMap((question) => {
     if (!question.key || answers[question.key] === undefined) return [];
-    return [binding.prepare("INSERT INTO booking_answers (id, booking_id, question_key, question_label, question_kind, value_json, created_at) SELECT ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM bookings WHERE id = ?)").bind(createId(), bookingId, question.key, question.label, question.kind, JSON.stringify(answers[question.key]), now, bookingId)];
+    return [binding.prepare("INSERT INTO booking_answers (id, booking_id, question_key, question_label, question_kind, value_json, created_at, private_at_collection) SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM bookings WHERE id = ?)").bind(createId(), bookingId, question.key, question.label, question.kind, JSON.stringify(answers[question.key]), now, question.private ? 1 : 0, bookingId)];
   });
 }

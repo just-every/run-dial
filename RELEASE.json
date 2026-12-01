@@ -15,14 +15,16 @@
   ],
   "contractChanges": {
     "BRAND-001": "The optional public deployment owner name appears in the customer booking header.",
-    "OPER-003": "The operator can display and filter one current non-private choice question for the selected event type.",
+    "OPER-003": "The operator can display and filter one current non-private choice question for the selected event type. Only answers known to have been non-private when collected are reportable.",
     "PUBLIC-001": "The compact time picker shows the event description and public location.",
-    "REPORT-003": "Owner booking CSV accepts the same filter and optionally adds the stable saved choice value."
+    "REPORT-003": "Owner booking CSV accepts the same filter and optionally adds the stable saved value of reportable answers."
   },
   "extensionPointChanges": [
     "src/ext/public-brand.json accepts public browser-safe overrides for the existing deployment configuration."
   ],
-  "migrations": [],
+  "migrations": [
+    "migrations/core/0105_booking_answer_privacy.sql"
+  ],
   "breaking": false,
-  "agentUpdateInstructions": "Update Dial 0.5.2 in place with the pinned rer 0.2.140; there are no migrations. Redeploy as usual: the held MAIL_API_KEY and MAIL_FROM are kept, and no env-file or --set-secret change is needed. After the update Dial no longer sends a {} probe to the managed-mail relay each minute; mail health comes from real sends. Merge public brand overrides into your existing owner configuration. Ordinary booking CSVs keep their columns; selecting a choice question adds choiceAnswer."
+  "agentUpdateInstructions": "Update Dial 0.5.2 in place with the pinned rer 0.2.140; the additive migration records question privacy on new booking answers and preserves all historical answers in their booking records and archives. Redeploy as usual: the held MAIL_API_KEY and MAIL_FROM are kept, and no env-file or --set-secret change is needed. After the update Dial no longer sends a {} probe to the managed-mail relay each minute; mail health comes from real sends. Merge public brand overrides into your existing owner configuration. Ordinary booking CSVs keep their columns; selecting a choice question adds choiceAnswer for answers known to have been non-private at collection."
 }

@@ -34,17 +34,26 @@ In **Bookings**, choose the event type, select the **Booking question**, then
 choose an **Answer** to narrow the list. Selecting **Any answer** shows the
 category alongside each booking that has one. **Download bookings CSV**
 exports the matching rows across all pages. With a selected question the CSV
-adds a `choiceAnswer` column with the stable saved value. Bookings from
-before the question was added have an empty cell. The existing name and email
-search works alongside the choice filter.
+adds a `choiceAnswer` column with the stable saved value. The cell is empty
+when the answer is missing, was collected as private or predates recorded
+answer privacy. Older answers remain on the booking record. The existing
+name and email search works alongside the choice filter.
 
 Use **Settings → Custom fields** for operator-only notes on existing
 records. These annotations have their own storage and are preserved by
 the [whole-install archive](../README.md#export-and-restore). The
 Bookings choice filter and CSV accept only a non-private Pick one or Dropdown
-question from the selected event type. A question marked **Keep this answer
-out of links** is excluded from this report as well. Ordinary CSVs keep their
-existing columns.
+question from the selected event type. Marking a question **Keep this answer
+out of links** removes it from reporting. Clearing that setting allows new
+answers to be reported while previously collected private answers stay out.
+Ordinary CSVs keep their existing columns.
+
+Use the whole-install archive to transfer a Dial installation with its
+questions and answers. The booking report CSV lacks the event, availability
+and location inputs required by the [scheduler move-in templates](importing.md).
+If you carry data from a report into the booking template, map the category
+into the template's `answers` JSON with a question label, answer and position.
+Leaving it as a separate `choiceAnswer` column makes move-in list it as a loss.
 
 The same reporting interface is available to a signed-in operator through
 `GET /api/app/bookings` and `GET /api/app/reports/bookings.csv`. Send the

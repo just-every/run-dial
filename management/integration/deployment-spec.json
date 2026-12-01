@@ -636,6 +636,12 @@
       "name": "0104_confirmation_language.sql",
       "sha256": "519d02ef06ca59680a388d21b0422d9b138e8b251dbe75b5965501a6cc1616e9",
       "sql": "-- Existing event types retain the English built-in confirmation until explicitly changed.\nALTER TABLE event_types ADD COLUMN confirmation_language TEXT NOT NULL DEFAULT 'en'\n CHECK(confirmation_language IN ('en', 'es'));\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0105_booking_answer_privacy.sql",
+      "sha256": "8d71f35f0f617c2bd1f422a8b8eac076f929e8efe9c0401be2bbe2d19495e79e",
+      "sql": "-- Existing answers did not record privacy at collection time.\nALTER TABLE booking_answers ADD COLUMN private_at_collection INTEGER\n  CHECK (private_at_collection IN (0, 1));\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

@@ -8,7 +8,7 @@ const sample = async name => JSON.parse(await readFile(new URL(`../examples/salt
 
 contract(["EVENT-003", "OPER-003", "REPORT-003"], "a warehouse visit carries its chosen category from booking creation to the filtered list and opt-in CSV", async () => {
   const runtime = await bookingRuntime();
-  const { data, api } = runtime;
+  const { data, api, db } = runtime;
   try {
     const profile = await sample("profile");
     const input = await sample("event");
@@ -63,18 +63,40 @@ contract(["EVENT-003", "OPER-003", "REPORT-003"], "a warehouse visit carries its
     assert.equal(rows.length, 1);
     assert.equal(rows[0].inviteeName, "River Greene");
     assert.equal(rows[0].answers.find(answer => answer.key === category.key)?.value, "hiking_packs");
+    assert.equal(rows[0].choiceAnswer, "hiking_packs");
     const matching = await readCsv(params);
     assert.deepEqual(matching.map(row => row.bookingId), rows.map(row => row.id));
     assert.equal(matching[0].choiceAnswer, "hiking_packs");
     assert.ok(!Object.values(matching[0]).includes("camp_kitchen"));
 
     params.delete("choiceValue");
+    assert.deepEqual((await data(`/api/app/bookings?${params}`)).map(row => row.choiceAnswer), ["hiking_packs", "paddling_pfd", null]);
     assert.deepEqual((await readCsv(params)).map(row => row.choiceAnswer), ["hiking_packs", "paddling_pfd", ""]);
     assert.equal((await readCsv("eventTypeId=" + event.id))[0].choiceAnswer, undefined);
     params.set("choiceQuestion", privateChoice.key);
     assert.equal((await api(`${report}?${params}`)).status, 400);
     assert.equal((await api(`/api/app/bookings?${params}`)).status, 400);
     assert.equal((await api(`${report}?choiceQuestion=${category.key}`)).status, 400);
+
+    // Making a question reportable must not disclose answers collected as private.
+    await data(`/api/app/event-types/${event.id}/details`, {
+      ...detailsInput, questions: [category, { ...privateChoice, private: false }],
+    }, 200, "PATCH");
+    assert.deepEqual((await readCsv(params)).map(row => row.choiceAnswer), ["", "", ""]);
+    assert.deepEqual((await data(`/api/app/bookings?${params}`)).map(row => row.choiceAnswer), [null, null, null]);
+    params.set("choiceValue", "camp_kitchen");
+    assert.deepEqual(await readCsv(params), []);
+    assert.deepEqual(await data(`/api/app/bookings?${params}`), []);
+
+    // Simulate a pre-migration answer, whose value is still present on the operator record.
+    await db.prepare("UPDATE booking_answers SET private_at_collection = NULL WHERE booking_id = ? AND question_key = ?")
+      .bind(rows[0].id, category.key).run();
+    params.set("choiceQuestion", category.key);
+    params.delete("choiceValue");
+    assert.deepEqual((await readCsv(params)).map(row => row.choiceAnswer), ["", "paddling_pfd", ""]);
+    const [legacy] = await data(`/api/app/bookings?${params}`);
+    assert.equal(legacy.choiceAnswer, null);
+    assert.equal(legacy.answers.find(answer => answer.key === category.key)?.value, "hiking_packs");
   } finally {
     await runtime.close();
   }

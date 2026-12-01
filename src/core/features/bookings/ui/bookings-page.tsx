@@ -110,12 +110,11 @@ function BookingList({ booking }: { booking: BookingRead }): React.JSX.Element {
       <IndexHead back={back()} meta={bookings ? countOf(totalCount, "booking") : undefined} />
       {loading || bookings === undefined ? null : bookings.length ? <RecordRows>
         {bookings.map(row => {
-          const answer = choiceQuestion && row.answers.find(answer => answer.key === choiceQuestion.key && isReportingChoice(answer));
-          const value = typeof answer?.value === "string" ? choiceQuestion?.options.find(option => option.value === answer.value)?.label ?? answer.value : undefined;
+          const value = row.choiceAnswer == null ? undefined : choiceQuestion?.options.find(option => option.value === row.choiceAnswer)?.label ?? row.choiceAnswer;
           return <RecordRow key={row.id} to="/app/bookings/$id" params={{ id: row.id }} search={previous => previous} state={recordTrail(list)} row={row.id} list={list} current={row.id === booking.id}>
             <div className="flex items-start justify-between gap-3"><strong className="min-w-0 text-base font-bold leading-[1.3]">{row.inviteeName}</strong>{row.state === "confirmed" && row.attendance?.status === "no_show" ? <Badge>No-show</Badge> : <BookingBadge state={row.state} />}</div>
             <p className="mt-1 truncate text-sm text-muted">{timeRange(row.occurrence.startAt, row.occurrence.endAt, row.hostTimezone)} · {row.eventTitle}{row.imported ? " · Imported" : ""}</p>
-            {value !== undefined ? <p className="mt-1 break-words text-sm text-muted">{choiceQuestion?.label}: {value}</p> : null}
+            {choiceQuestion && value !== undefined ? <p className="mt-1 break-words text-sm text-muted">{choiceQuestion.label}: {value}</p> : null}
           </RecordRow>;
         })}
       </RecordRows> : open ? null : filtered

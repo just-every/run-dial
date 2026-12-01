@@ -4,6 +4,7 @@ import type { EventBookingPolicy } from "../../shared/booking-policy";
 import type { BookingCalendarConflict, BookingDelivery, BookingHistoryEntry, BookingOccurrence, BookingRecord } from "./types";
 
 export type OperatorBookingRow = {
+  choiceAnswer?: string | null;
   imported: number;
   attributionJson: string;
   postBookingRedirectUrl: string | null;
@@ -111,6 +112,7 @@ function toBookingRecord(row: OperatorBookingRow, data: BookingHydrationData): B
     createdAt: row.createdAt, updatedAt: row.updatedAt, cancelledAt: row.cancelledAt, cancelledReason: row.cancelledReason,
     occurrence: { id: row.occurrenceId, sequence: row.occurrenceSequence, startAt: row.occurrenceStartAt, endAt: row.occurrenceEndAt, occupiedStartAt: row.occupiedStartAt, occupiedEndAt: row.occupiedEndAt, hostDate: row.hostDate, state: row.occurrenceState, isCurrent: Boolean(row.isCurrent) },
     answers: data.answers.map((answer) => ({ key: answer.key, label: answer.label, kind: answer.kind, value: JSON.parse(answer.valueJson) as string | string[] })),
+    ...(row.choiceAnswer === undefined ? {} : { choiceAnswer: row.choiceAnswer }),
     history: data.history,
     deliveries: data.deliveries.map(toOperatorDelivery),
     attendance: data.attendance ? { status: data.attendance.status as "attended" | "no_show", note: data.attendance.note, operatorId: data.attendance.operatorId, markedAt: data.attendance.markedAt } : null,
