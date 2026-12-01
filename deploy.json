@@ -74,6 +74,11 @@
       "verifyStandIn": "production"
     },
     {
+      "binding": "CALDAV_SERVER_URL",
+      "environment": "CALDAV_SERVER_URL",
+      "optional": true
+    },
+    {
       "binding": "SLACK_CLIENT_ID",
       "environment": "SLACK_CLIENT_ID",
       "optional": true

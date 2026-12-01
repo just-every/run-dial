@@ -7,26 +7,26 @@ import { unstable_getMiniflareWorkerOptions, unstable_splitSqlQuery as splitSqlQ
 const require = createRequire(import.meta.resolve("wrangler"));
 const { Miniflare, convertV4MiniflareOptions } = await import(pathToFileURL(require.resolve("miniflare")));
 
-export async function startWebhookRuntime({ state, port, origin, receiver }) {
+export async function startBookingWireRuntime({ state, port, origin, receiver, caldav }) {
   const { workerOptions, main, define } = unstable_getMiniflareWorkerOptions("tests/booking-wire/worker.wrangler.toml");
   const compiled = await build({ entryPoints: [main], define, bundle: true, format: "esm", platform: "browser", external: ["node:*", "cloudflare:workers"], write: false });
   const runtime = new Miniflare(convertV4MiniflareOptions({ host: "127.0.0.1", port, cf: false, unsafeTriggerHandlers: true, workers: [{
     name: "dial-booking-wire-test", compatibilityDate: workerOptions.compatibilityDate, compatibilityFlags: workerOptions.compatibilityFlags,
     d1Databases: workerOptions.d1Databases, r2Buckets: workerOptions.r2Buckets, queueProducers: workerOptions.queueProducers, durableObjects: workerOptions.durableObjects,
     modules: true, modulesRoot: state, script: compiled.outputFiles[0].text,
-    bindings: { ...workerOptions.bindings, APP_URL: origin, WEBHOOK_DEFAULT_TRANSPORT: "1" },
+    bindings: { ...workerOptions.bindings, APP_URL: origin, WEBHOOK_DEFAULT_TRANSPORT: "1", ...(caldav ? { CALDAV_SERVER_URL: "https://caldav.synthetic.test/dav/entry" } : {}) },
     // Native Worker fetch reaches this network edge before any receiver routing.
     outboundService: async request => {
       const url = new URL(request.url);
-      const path = url.hostname === "cloudflare-dns.com" ? "/__dns" : url.hostname === "receiver.synthetic.test" ? url.pathname : undefined;
-      if (!path) throw new Error("Unexpected webhook egress");
+      const path = url.hostname === "cloudflare-dns.com" ? "/__dns" : url.hostname === "receiver.synthetic.test" || caldav && url.hostname === "caldav.synthetic.test" ? url.pathname : undefined;
+      if (!path) throw new Error("Unexpected booking provider egress");
       const headers = new Headers(request.headers);
       // Node computes HTTP framing from the forwarded raw bytes.
       headers.delete("content-length");
       try { return await fetch(`http://127.0.0.1:${receiver}${path}${url.search}`, {
         method: request.method, headers, redirect: "manual", signal: request.signal,
         ...(!["GET", "HEAD"].includes(request.method) ? { body: await request.arrayBuffer() } : {}),
-      }); } catch (error) { console.error("WEBHOOK_EGRESS_ERROR", request.method, url.hostname, String(error), String(error.cause)); throw error; }
+      }); } catch (error) { console.error("BOOKING_WIRE_EGRESS_ERROR", request.method, url.hostname, String(error), String(error.cause)); throw error; }
     },
   }] }));
   try {

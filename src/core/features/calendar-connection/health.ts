@@ -1,8 +1,8 @@
 import { ProviderFailure } from "../../platform/calendar";
-import type { CalendarConnectionRecord } from "./repository";
+import type { CalendarConnectionRecord, CalendarProvider } from "./repository";
 
 export type ProviderHealth = {
-  provider: "google_calendar" | "microsoft_calendar";
+  provider: `${CalendarProvider}_calendar`;
   state: "healthy" | "unhealthy" | "disconnected";
   checkedAt: string | null;
   reason: string | null;
@@ -13,11 +13,11 @@ export type ProviderHealth = {
   conferenceCapable: boolean;
 };
 
-export function connectionHealth(connection: CalendarConnectionRecord | undefined): ProviderHealth {
-  const selection = connection?.selection ?? [];
+export function connectionHealth(connection: CalendarConnectionRecord | undefined, configured: CalendarProvider = "google"): ProviderHealth {
+  const selection = connection?.status === "disconnected" ? [] : connection?.selection ?? [];
   const destination = selection.find((entry) => entry.purpose === "destination");
   return {
-    provider: connection?.provider === "microsoft" ? "microsoft_calendar" : "google_calendar",
+    provider: `${connection?.status === "disconnected" ? configured : connection?.provider ?? configured}_calendar`,
     state: connection?.status ?? "disconnected",
     checkedAt: connection?.lastCheckedAt ?? null,
     reason: connection?.unhealthyCode ?? (connection ? null : "disconnected"),

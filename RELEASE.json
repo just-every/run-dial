@@ -3,7 +3,7 @@
   "previousVersion": "0.5.2",
   "rer": "0.2.140",
   "date": "2026-12-01",
-  "publicReleaseNotes": "Dial 0.5.3 stops sending a probe to the managed-mail relay every minute. It pins rer 0.2.140.\n\nDial used to send an empty `{}` message to the managed-mail relay once a minute to check the relay's health, and the relay refused each one. That probe is removed. With `MAIL_PROVIDER=rer`, the mail check now reads Dial's own settings (the key, the relay URL and the sender) and the last refusal a real send recorded, and calls nothing. Mail health comes from real sends: an accepted send, a 401, a 402 or 403, or a 5xx is recorded, and only a real accepted send clears a recorded refusal. The Resend and SendGrid checks are unchanged.\n\nThere are no migrations. Update in place: a redeploy keeps the Worker's held key and sender.",
+  "publicReleaseNotes": "Dial 0.5.3 stops sending a probe to the managed-mail relay every minute. It pins rer 0.2.140.\n\nDial used to send an empty `{}` message to the managed-mail relay once a minute to check the relay's health, and the relay refused each one. That probe is removed. With `MAIL_PROVIDER=rer`, the mail check now reads Dial's own settings (the key, the relay URL and the sender) and the last refusal a real send recorded, and calls nothing. Mail health comes from real sends: an accepted send, a 401, a 402 or 403, or a 5xx is recorded, and only a real accepted send clears a recorded refusal. The Resend and SendGrid checks are unchanged.\n\nUpdate in place: a redeploy keeps the Worker's held key and sender. Migration 0105 preserves existing calendar connections and adds owner-configured CalDAV.",
   "screenshots": [
     {
       "path": ".github/assets/screenshots/bookings-1600.webp",
@@ -13,9 +13,16 @@
       "height": 1000
     }
   ],
-  "contractChanges": {},
+  "contractChanges": {
+    "CAL-011": "Partial: connect an owner-configured CalDAV server in Settings, select calendars, check live availability, write a stable managed VEVENT and poll for external deletions every five minutes. A local CalDAV HTTP fixture covers the lifecycle. Live iCloud interoperability and server-sent invitation delivery remain open."
+  },
   "extensionPointChanges": [],
-  "migrations": [],
+  "migrations": [
+    {
+      "id": "0105_caldav_calendar.sql",
+      "buyerSteps": "Apply after 0104 in the ordinary migration run. Existing Google and Microsoft calendar connections are preserved."
+    }
+  ],
   "breaking": false,
-  "agentUpdateInstructions": "Update Dial 0.5.2 in place with the pinned rer 0.2.140; there are no migrations. Redeploy as usual: the held MAIL_API_KEY and MAIL_FROM are kept, and no env-file or --set-secret change is needed. After the update Dial no longer sends a {} probe to the managed-mail relay each minute; mail health comes from real sends."
+  "agentUpdateInstructions": "Update Dial 0.5.2 in place with the pinned rer 0.2.140. Redeploy as usual: the held MAIL_API_KEY and MAIL_FROM are kept, and no env-file or --set-secret change is needed. After the update Dial no longer sends a {} probe to the managed-mail relay each minute; mail health comes from real sends. Apply 0105_caldav_calendar.sql for CalDAV support. Set CALDAV_SERVER_URL only on installations that intend to use CalDAV, then connect the account in Settings."
 }

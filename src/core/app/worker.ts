@@ -58,8 +58,8 @@ const worker = {
   async queue(batch: MessageBatch<unknown>, env: AppBindings) {
     await consumeJobs(batch, env, servicesFor(env));
   },
-  async scheduled(_controller: ScheduledController, env: AppBindings) {
-    await runScheduledWork(env, servicesFor(env));
+  async scheduled(controller: ScheduledController, env: AppBindings) {
+    await runScheduledWork(env, servicesFor(env), controller.scheduledTime);
   },
 } satisfies ExportedHandler<AppBindings>;
 return {

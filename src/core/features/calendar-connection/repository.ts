@@ -1,3 +1,4 @@
+import type { KnownManagedCalendarEvent } from "../../platform/calendar/types";
 import { and, asc, eq, gt, gte, inArray, isNull, lt, lte, sql } from "drizzle-orm";
 import { createDatabase } from "../../platform/db/client";
 import {
@@ -15,12 +16,15 @@ import { createId, nowIso } from "../../shared/ids";
 const noCalendarObligations = `NOT EXISTS(SELECT 1 FROM bookings WHERE calendar_required=1)
   AND NOT EXISTS(SELECT 1 FROM delivery_outbox WHERE kind IN ('calendar_upsert','calendar_cancel') AND state IN ('pending','processing'))
   AND NOT EXISTS(SELECT 1 FROM processor_erasure_requests WHERE kind='calendar_event_cancel' AND state='pending')`;
-const providerSwitchAllowed = `NOT EXISTS(SELECT 1 FROM calendar_connections WHERE singleton_key='default' AND provider<>?) OR (${noCalendarObligations})`;
+const accountSwitch = "provider<>? OR (?='caldav' AND account_key IS NOT ?)";
+const providerSwitchAllowed = `NOT EXISTS(SELECT 1 FROM calendar_connections WHERE singleton_key='default' AND (${accountSwitch})) OR (${noCalendarObligations})`;
+const accountBindings = (provider: CalendarProvider, accountKey?: string) => [provider, provider, accountKey ?? null];
+export type CalendarProvider = "google" | "microsoft" | "caldav";
 
 export type CalendarConnectionStatus = "disconnected" | "healthy" | "unhealthy";
 export type CalendarSelection = { calendarId: string; purpose: "destination" | "conflict"; conferenceCapable: boolean };
 export type CalendarConnectionRecord = {
-  provider: "google" | "microsoft";
+  provider: CalendarProvider;
   status: CalendarConnectionStatus;
   authorisedByOperatorId: string | null;
   accountEmail: string | null;
@@ -84,19 +88,22 @@ export class CalendarConnectionRepository {
     return result.meta.changes === 1;
   }
 
-  async providerSwitchBlocked(provider: "google" | "microsoft") {
-    return Boolean(await this.binding.prepare(`SELECT 1 WHERE NOT (${providerSwitchAllowed})`).bind(provider).first());
+  async providerSwitchBlocked(provider: CalendarProvider, accountKey?: string) {
+    return Boolean(await this.binding.prepare(`SELECT 1 WHERE NOT (${providerSwitchAllowed})`).bind(...accountBindings(provider, accountKey)).first());
   }
 
   async saveCredentials(input: {
-    provider?: "google" | "microsoft";
+    provider?: CalendarProvider;
     operatorId: string;
     accessTokenCiphertext: string;
-    refreshTokenCiphertext: string;
-    accessTokenExpiresAt: string;
+    refreshTokenCiphertext?: string;
+    accessTokenExpiresAt?: string;
+    accountKey?: string;
   }) {
     const timestamp = nowIso();
     const provider = input.provider ?? "google";
+    const accountKey = input.accountKey ?? null;
+    const identity = accountBindings(provider, input.accountKey);
     const write = this.db
       .insert(calendarConnections)
       .values({
@@ -105,9 +112,10 @@ export class CalendarConnectionRepository {
         status: "unhealthy",
         authorisedByOperatorId: input.operatorId,
         accountEmail: null,
+        accountKey,
         accessTokenCiphertext: input.accessTokenCiphertext,
-        refreshTokenCiphertext: input.refreshTokenCiphertext,
-        accessTokenExpiresAt: input.accessTokenExpiresAt,
+        refreshTokenCiphertext: input.refreshTokenCiphertext ?? null,
+        accessTokenExpiresAt: input.accessTokenExpiresAt ?? null,
         syncCursor: null,
         channelId: null,
         channelResourceId: null,
@@ -120,14 +128,15 @@ export class CalendarConnectionRepository {
       })
       .onConflictDoUpdate({
         target: calendarConnections.singletonKey,
-        setWhere: sql`${calendarConnections.provider} = ${provider} OR (${sql.raw(noCalendarObligations)})`,
+        setWhere: sql`(${calendarConnections.provider} = ${provider} AND (${provider} <> 'caldav' OR ${calendarConnections.accountKey} IS ${accountKey})) OR (${sql.raw(noCalendarObligations)})`,
         set: {
-          provider: input.provider ?? "google",
+          provider,
+          accountKey,
           status: "unhealthy",
           authorisedByOperatorId: input.operatorId,
           accessTokenCiphertext: input.accessTokenCiphertext,
-          refreshTokenCiphertext: input.refreshTokenCiphertext,
-          accessTokenExpiresAt: input.accessTokenExpiresAt,
+          refreshTokenCiphertext: input.refreshTokenCiphertext ?? null,
+          accessTokenExpiresAt: input.accessTokenExpiresAt ?? null,
           syncCursor: null,
           channelId: null,
           channelResourceId: null,
@@ -139,9 +148,9 @@ export class CalendarConnectionRepository {
         },
       }).toSQL();
     const results = await this.binding.batch([
-      healthChangeStatement(this.binding, "unhealthy", "selection_required", timestamp, { sql: providerSwitchAllowed, params: [provider] }),
+      healthChangeStatement(this.binding, "unhealthy", "selection_required", timestamp, { sql: providerSwitchAllowed, params: identity }),
       ...["calendar_connection_calendars", "calendar_busy_intervals", "calendar_busy_read_windows", "calendar_push_channels"].map(table => this.binding.prepare(`DELETE FROM ${table}
-        WHERE EXISTS(SELECT 1 FROM calendar_connections WHERE singleton_key='default' AND provider<>?) AND (${providerSwitchAllowed})`).bind(provider, provider)),
+        WHERE EXISTS(SELECT 1 FROM calendar_connections WHERE singleton_key='default' AND (${accountSwitch})) AND (${providerSwitchAllowed})`).bind(...identity, ...identity)),
       this.binding.prepare(write.sql).bind(...write.params),
     ]);
     return results.at(-1)!.meta.changes === 1;
@@ -149,21 +158,48 @@ export class CalendarConnectionRepository {
 
   recentHealthChanges() { return recentHealthChanges(this.binding); }
 
-  async replaceSelection(destinationCalendarId: string, conflictCalendarIds: string[], descriptors: Map<string, { conferenceCapable: boolean }>) {
+  async replaceSelection(destinationCalendarId: string, conflictCalendarIds: string[], descriptors: Map<string, { conferenceCapable: boolean }>, caldavCredential?: string) {
     const timestamp = nowIso();
+    const selection = createId();
     const rows: CalendarSelection[] = [
       { calendarId: destinationCalendarId, purpose: "destination", conferenceCapable: descriptors.get(destinationCalendarId)?.conferenceCapable ?? false },
       ...conflictCalendarIds.map((calendarId) => ({ calendarId, purpose: "conflict" as const, conferenceCapable: descriptors.get(calendarId)?.conferenceCapable ?? false })),
     ];
-    await this.binding.batch([
-      healthChangeStatement(this.binding, "unhealthy", "selection_changed", timestamp),
-      this.binding.prepare("DELETE FROM calendar_connection_calendars"),
-      ...rows.map((row) => this.binding
-        .prepare("INSERT INTO calendar_connection_calendars (id, calendar_id, purpose, conference_capable, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)")
-        .bind(createId(), row.calendarId, row.purpose, row.conferenceCapable ? 1 : 0, timestamp, timestamp)),
-      this.binding.prepare("UPDATE calendar_connections SET status = 'unhealthy', last_checked_at = NULL, unhealthy_code = 'selection_changed', updated_at = ? WHERE singleton_key = 'default'")
-        .bind(timestamp),
+    const guard = caldavCredential ? {
+      sql: `EXISTS(SELECT 1 FROM calendar_connections WHERE singleton_key='default' AND provider='caldav' AND status<>'disconnected' AND access_token_ciphertext=?)
+        AND (NOT EXISTS(SELECT 1 FROM calendar_connection_calendars WHERE purpose='destination' AND calendar_id<>?) OR (${noCalendarObligations}))`,
+      params: [caldavCredential, destinationCalendarId],
+    } : undefined;
+    const activeSelection = "EXISTS (SELECT 1 FROM calendar_connections WHERE singleton_key='default' AND sync_cursor=?)";
+    const writeSelection = (condition = "1", params: string[] = []) => rows.map(row => this.binding
+      .prepare(`INSERT INTO calendar_connection_calendars (id, calendar_id, purpose, conference_capable, created_at, updated_at)
+        SELECT ?, ?, ?, ?, ?, ? WHERE ${condition}`)
+      .bind(createId(), row.calendarId, row.purpose, row.conferenceCapable ? 1 : 0, timestamp, timestamp, ...params));
+    if (!guard) {
+      await this.binding.batch([
+        healthChangeStatement(this.binding, "unhealthy", "selection_changed", timestamp),
+        this.binding.prepare("DELETE FROM calendar_connection_calendars"),
+        ...writeSelection(),
+        this.binding.prepare("UPDATE calendar_connections SET status='unhealthy', last_checked_at=NULL, unhealthy_code='selection_changed', updated_at=? WHERE singleton_key='default'").bind(timestamp),
+      ]);
+      return true;
+    }
+    const results = await this.binding.batch([
+      healthChangeStatement(this.binding, "unhealthy", "selection_changed", timestamp, guard),
+      this.binding.prepare(`UPDATE calendar_connections SET status='unhealthy', last_checked_at=NULL, unhealthy_code='selection_changed', updated_at=?, sync_cursor=? WHERE singleton_key='default' AND (${guard.sql})`)
+        .bind(timestamp, selection, ...guard.params),
+      ...["calendar_connection_calendars", "calendar_busy_intervals", "calendar_busy_read_windows"].map(table =>
+        this.binding.prepare(`DELETE FROM ${table} WHERE ${activeSelection}`).bind(selection)),
+      ...writeSelection(activeSelection, [selection]),
+      this.binding.prepare("UPDATE calendar_connections SET sync_cursor=NULL WHERE singleton_key='default' AND sync_cursor=?").bind(selection),
     ]);
+    return results[1].meta.changes === 1;
+  }
+
+  async knownCaldavEvents() {
+    return (await this.binding.prepare(`SELECT id AS bookingId, current_occurrence_id AS occurrenceId, calendar_provider_event_id AS providerEventId
+      FROM bookings WHERE state IN ('confirmed', 'rescheduled') AND calendar_state='succeeded' AND calendar_provider_event_id LIKE 'caldav:%'`)
+      .all<KnownManagedCalendarEvent>()).results;
   }
 
   async updateCredentials(input: { accessTokenCiphertext: string; refreshTokenCiphertext: string; accessTokenExpiresAt: string }) {
@@ -309,7 +345,7 @@ export class CalendarConnectionRepository {
     const timestamp = nowIso();
     await this.binding.batch([
       healthChangeStatement(this.binding, "disconnected", "disconnected", timestamp),
-      this.binding.prepare("DELETE FROM calendar_connection_calendars"),
+      this.binding.prepare("DELETE FROM calendar_connection_calendars WHERE NOT EXISTS(SELECT 1 FROM calendar_connections WHERE provider='caldav')"),
       this.binding.prepare("DELETE FROM calendar_busy_intervals"),
       this.binding.prepare("DELETE FROM calendar_busy_read_windows"),
       this.binding.prepare("DELETE FROM calendar_push_channels"),

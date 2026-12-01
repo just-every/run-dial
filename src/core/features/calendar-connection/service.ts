@@ -1,17 +1,18 @@
-import { MicrosoftCalendarAdapter } from "../../platform/calendar/microsoft";
+import { caldavServer, type CaldavLogin } from "../../platform/calendar/caldav-http";
 import { seal, unseal } from "../../platform/crypto/sealed";
-import { GoogleCalendarAdapter, ProviderFailure, type CalendarAdapter, type CalendarCredentials, type ManagedCalendarEvent } from "../../platform/calendar";
+import { CaldavCalendarAdapter, GoogleCalendarAdapter, MicrosoftCalendarAdapter, ProviderFailure, type CalendarAdapter, type CalendarCredentials, type ManagedCalendarEvent } from "../../platform/calendar";
 import type { RuntimeEnvironment } from "../../shared/runtime-env";
-import { microsoftCalendarConfiguration, googleCalendarConfiguration } from "../../shared/runtime-env";
+import { calendarProvider, microsoftCalendarConfiguration, googleCalendarConfiguration } from "../../shared/runtime-env";
 import { createOpaqueToken } from "../../platform/auth/tokens";
 import type { SessionRecord } from "../operators";
 import { CalendarBusyReader, type CalendarAvailabilityReader } from "./busy-reader";
 import type { CalendarExternalChangeHandler } from "./external-sync";
 import { connectionHealth, failureCode, type ProviderHealth } from "./health";
-import { payloadHash, sameSecret, signOAuthState, verifyOAuthState } from "./oauth-state";
+import { caldavAccountKey, payloadHash, sameSecret, signOAuthState, verifyOAuthState } from "./oauth-state";
 import { CalendarConnectionRepository } from "./repository";
 import type { AdmitCallback } from "../../platform/public-admission";
 
+const caldavPollMinutes = 5;
 const oauthStateLifetimeMs = 10 * 60 * 1_000;
 /** NOTIFY-007's connection watch (src/core/app/connection-watch.ts), told what the connection's checks see. */
 export type ConnectionWatchObservers = {
@@ -25,6 +26,8 @@ export type ConnectionWatchObservers = {
 export class CalendarConnectionService implements CalendarAvailabilityReader {
   private readonly calendar: CalendarAdapter;
   private readonly busyReader: CalendarBusyReader;
+  private readonly provider;
+  private readonly caldavEndpoint;
   private inlineRecoveryAllowed = true;
   setInlineRecoveryAllowed(allowed: boolean) { this.inlineRecoveryAllowed = allowed; }
   private externalChanges: CalendarExternalChangeHandler | undefined;
@@ -36,8 +39,11 @@ export class CalendarConnectionService implements CalendarAvailabilityReader {
     private readonly runtime: RuntimeEnvironment,
     calendar?: CalendarAdapter,
   ) {
+    this.provider = calendarProvider(runtime);
+    this.caldavEndpoint = caldavServer(runtime.CALDAV_SERVER_URL, runtime.ENVIRONMENT === "development");
     const configuration = this.configuration();
-    this.calendar = calendar ?? (runtime.CALENDAR_PROVIDER === "microsoft" ? new MicrosoftCalendarAdapter(configuration) : new GoogleCalendarAdapter(configuration));
+    this.calendar = calendar ?? (this.provider === "caldav" ? new CaldavCalendarAdapter(this.caldavEndpoint)
+      : this.provider === "microsoft" ? new MicrosoftCalendarAdapter(configuration) : new GoogleCalendarAdapter(configuration));
     this.busyReader = new CalendarBusyReader(
       repository,
       this.calendar,
@@ -51,7 +57,32 @@ export class CalendarConnectionService implements CalendarAvailabilityReader {
     );
   }
 
-  setupGuide() { return { redirectUri: callbackUrl(this.runtime), configured: Boolean(this.configuration()?.webhookSecret) }; }
+  setupGuide() {
+    return {
+      redirectUri: callbackUrl(this.runtime),
+      configured: this.provider === "caldav" ? Boolean(this.caldavEndpoint) : Boolean(this.configuration()?.webhookSecret),
+      ...(this.provider === "caldav" ? { provider: "caldav" as const, pollIntervalMinutes: caldavPollMinutes } : this.provider === "microsoft" ? { provider: "microsoft" as const } : {}),
+    };
+  }
+
+  async connectCaldav(session: SessionRecord, input: Omit<CaldavLogin, "server">) {
+    if (this.provider !== "caldav" || !this.caldavEndpoint) return { kind: "provider_failure" as const, code: "missing_configuration" };
+    const login: CaldavLogin = { server: this.caldavEndpoint, ...input };
+    const accessToken = JSON.stringify(login);
+    const accountKey = await caldavAccountKey(this.runtime.SESSION_SECRET, login.server, login.username);
+    if (await this.repository.providerSwitchBlocked("caldav", accountKey)) return { kind: "provider_failure" as const, code: "calendar_provider_switch_blocked" };
+    try {
+      await this.calendar.listCalendars(accessToken);
+      const saved = await this.repository.saveCredentials({
+        provider: "caldav", operatorId: session.id, accountKey,
+        accessTokenCiphertext: await seal(accessToken, this.runtime.SESSION_SECRET),
+      });
+      if (!saved) return { kind: "provider_failure" as const, code: "calendar_provider_switch_blocked" };
+      return { kind: "connected" as const, health: await this.connectionHealth() };
+    } catch (error) {
+      return { kind: "provider_failure" as const, code: failureCode(error) };
+    }
+  }
 
   async beginAuthorization(session: SessionRecord) {
     if (!this.configuration()) return undefined;
@@ -65,17 +96,17 @@ export class CalendarConnectionService implements CalendarAvailabilityReader {
 
   async completeAuthorization(input: { state: string | undefined; code: string | undefined; session: SessionRecord | undefined }) {
     const state = input.state ? await verifyOAuthState(input.state, this.runtime.SESSION_SECRET) : undefined;
-    if (!state || !input.session || state.sessionId !== input.session.sessionId || state.operatorId !== input.session.id) return { kind: "invalid_state" as const };
+    if (this.provider === "caldav" || !state || !input.session || state.sessionId !== input.session.sessionId || state.operatorId !== input.session.id) return { kind: "invalid_state" as const };
     const issuedAt = Date.parse(state.issuedAt);
     if (!Number.isFinite(issuedAt) || Date.now() - issuedAt > oauthStateLifetimeMs || issuedAt > Date.now() + 60_000) return { kind: "invalid_state" as const };
     const consumed = await this.repository.consumeOAuthState({ id: state.id, sessionId: state.sessionId, operatorId: state.operatorId, now: new Date().toISOString() });
     if (!consumed || !input.code) return { kind: "invalid_state" as const };
-    const provider = this.runtime.CALENDAR_PROVIDER ?? "google";
+    const provider = this.provider;
     if (await this.repository.providerSwitchBlocked(provider)) return { kind: "provider_failure" as const, code: "calendar_provider_switch_blocked" };
     try {
       const credentials = await this.calendar.exchangeAuthorizationCode(input.code, callbackUrl(this.runtime));
       const saved = await this.repository.saveCredentials({
-        provider: this.runtime.CALENDAR_PROVIDER ?? "google",
+        provider,
         operatorId: input.session.id,
         accessTokenCiphertext: await seal(credentials.accessToken, this.runtime.SESSION_SECRET),
         refreshTokenCiphertext: await seal(credentials.refreshToken, this.runtime.SESSION_SECRET),
@@ -89,7 +120,7 @@ export class CalendarConnectionService implements CalendarAvailabilityReader {
   }
 
   async connectionHealth(): Promise<ProviderHealth> {
-    return connectionHealth(await this.repository.get());
+    return connectionHealth(await this.repository.get(), this.provider);
   }
 
   recentHealthChanges() { return this.repository.recentHealthChanges(); }
@@ -110,13 +141,16 @@ export class CalendarConnectionService implements CalendarAvailabilityReader {
       return { kind: "invalid_selection" as const };
     }
     try {
-      const credentials = await this.credentials();
+      const connection = await this.repository.get();
+      const credentials = await this.credentials(connection);
       const available = await this.calendar.listCalendars(credentials.accessToken);
       const byId = new Map(available.map((calendar) => [calendar.id, calendar]));
       const destination = byId.get(input.destinationCalendarId);
       if (!destination || !["writer", "owner"].includes(destination.accessRole)) return { kind: "invalid_selection" as const };
       if (!conflictCalendarIds.every((calendarId) => byId.has(calendarId))) return { kind: "invalid_selection" as const };
-      await this.repository.replaceSelection(input.destinationCalendarId, conflictCalendarIds, byId);
+      const saved = await this.repository.replaceSelection(input.destinationCalendarId, conflictCalendarIds, byId,
+        connection?.provider === "caldav" ? connection.accessTokenCiphertext ?? undefined : undefined);
+      if (!saved) return { kind: "destination_change_blocked" as const };
       return { kind: "saved" as const, health: await this.connectionHealth() };
     } catch (error) {
       await this.markFailure(error);
@@ -139,8 +173,12 @@ export class CalendarConnectionService implements CalendarAvailabilityReader {
       const descriptor = await this.readHealth(credentials.accessToken, destination.calendarId, conflicts.map((entry) => entry.calendarId));
       await this.ensurePushChannels(credentials, [destination.calendarId, ...conflicts.map((entry) => entry.calendarId)]);
       if (!(await this.repository.get())?.syncCursor) {
-        const sync = await this.syncManagedEvents();
-        if (sync.kind === "unavailable") return sync;
+        if (connection.provider === "caldav") {
+          await this.repository.updateSyncCursor("caldav");
+        } else {
+          const sync = await this.syncManagedEvents();
+          if (sync.kind === "unavailable") return sync;
+        }
       }
       await this.repository.recordConferenceCapability(destination.calendarId, descriptor.conferenceCapable);
       await this.repository.markHealthy(new Date().toISOString());
@@ -225,6 +263,7 @@ export class CalendarConnectionService implements CalendarAvailabilityReader {
   async renewExpiringPushChannels() {
     const connection = await this.repository.get();
     if (!connection || connection.status === "disconnected") return { kind: "disconnected" as const };
+    if (connection.provider === "caldav") return { kind: "current" as const };
     const destination = connection.selection.find((entry) => entry.purpose === "destination")?.calendarId;
     const conflicts = connection.selection.filter((entry) => entry.purpose === "conflict").map((entry) => entry.calendarId);
     if (!destination || conflicts.length === 0) return { kind: "unavailable" as const, code: "selection_required" };
@@ -242,13 +281,29 @@ export class CalendarConnectionService implements CalendarAvailabilityReader {
     this.externalChanges = handler;
   }
 
+  async syncScheduled(scheduledTime: number) {
+    if (this.provider !== "caldav") return this.syncManagedEvents();
+    if (new Date(scheduledTime).getUTCMinutes() % caldavPollMinutes !== 0) return;
+    const connection = await this.repository.get();
+    if (connection?.provider !== "caldav" || connection.status !== "healthy") return;
+    await this.repository.invalidateBusyCache();
+    return this.syncManagedEvents();
+  }
+
   async syncManagedEvents() {
     if (!this.inlineRecoveryAllowed) return { kind: "unavailable" as const, code: "calendar_recovery_required" };
     const connection = await this.repository.get();
     const destination = connection?.selection.find((entry) => entry.purpose === "destination");
     if (!connection || connection.status === "disconnected" || !destination) return { kind: "unavailable" as const, code: "selection_required" };
     try {
-      const synced = await this.calendar.syncManagedEvents((await this.credentials(connection)).accessToken, destination.calendarId, connection.syncCursor ?? undefined);
+      const known = connection.provider === "caldav" ? await this.repository.knownCaldavEvents() : undefined;
+      const synced = await this.calendar.syncManagedEvents((await this.credentials(connection)).accessToken, destination.calendarId, connection.syncCursor ?? undefined, known);
+      if (connection.provider === "caldav") {
+        const current = await this.repository.get();
+        if (current?.accessTokenCiphertext !== connection.accessTokenCiphertext || current.selection.find(entry => entry.purpose === "destination")?.calendarId !== destination.calendarId) {
+          return { kind: "unavailable" as const, code: "calendar_recovery_required" };
+        }
+      }
       for (const change of synced.changes) {
         if (!this.externalChanges) throw new ProviderFailure("missing_configuration", false);
         await this.externalChanges.reconcileCalendarChange(change);
@@ -266,6 +321,7 @@ export class CalendarConnectionService implements CalendarAvailabilityReader {
   }
 
   async receiveGoogleWebhook(headers: Headers, admit: AdmitCallback) {
+    if (this.provider !== "google") return { kind: "unauthorized" as const };
     const secret = googleCalendarConfiguration(this.runtime)?.webhookSecret;
     const channelId = headers.get("x-goog-channel-id");
     const resourceId = headers.get("x-goog-resource-id");
@@ -289,7 +345,10 @@ export class CalendarConnectionService implements CalendarAvailabilityReader {
     await this.repository.disconnect();
   }
 
-  private configuration() { return this.runtime.CALENDAR_PROVIDER === "microsoft" ? microsoftCalendarConfiguration(this.runtime) : googleCalendarConfiguration(this.runtime); }
+  private configuration() {
+    if (this.provider === "caldav") return;
+    return this.provider === "microsoft" ? microsoftCalendarConfiguration(this.runtime) : googleCalendarConfiguration(this.runtime);
+  }
 
   async receiveMicrosoftWebhook(value: unknown, admit: AdmitCallback) {
     if (this.runtime.CALENDAR_PROVIDER !== "microsoft" || !Array.isArray(value) || !value.length || value.length > 100) return { kind: "unauthorized" as const };
@@ -307,10 +366,13 @@ export class CalendarConnectionService implements CalendarAvailabilityReader {
     return { kind: "accepted" as const };
   }
 
-  private async credentials(connection?: Awaited<ReturnType<CalendarConnectionRepository["get"]>>): Promise<CalendarCredentials> {
+  private async credentials(connection?: Awaited<ReturnType<CalendarConnectionRepository["get"]>>): Promise<Pick<CalendarCredentials, "accessToken">> {
     const current = connection ?? await this.repository.get();
-    if (current && current.provider !== (this.runtime.CALENDAR_PROVIDER ?? "google")) throw new ProviderFailure("reauthorization_required", false);
+    if (current && current.provider !== this.provider) throw new ProviderFailure("reauthorization_required", false);
     if (current?.unhealthyCode === "reauthorization_required") throw new ProviderFailure("reauthorization_required", false);
+    if (current?.provider === "caldav" && current.status !== "disconnected" && current.accessTokenCiphertext) {
+      return { accessToken: await unseal(current.accessTokenCiphertext, this.runtime.SESSION_SECRET) };
+    }
     if (!current?.accessTokenCiphertext || !current.refreshTokenCiphertext || !current.accessTokenExpiresAt || current.status === "disconnected") {
       throw new ProviderFailure("missing_configuration", false);
     }
@@ -329,7 +391,8 @@ export class CalendarConnectionService implements CalendarAvailabilityReader {
     return refreshed;
   }
 
-  private async ensurePushChannels(credentials: CalendarCredentials, calendarIds: string[]) {
+  private async ensurePushChannels(credentials: Pick<CalendarCredentials, "accessToken">, calendarIds: string[]) {
+    if (this.provider === "caldav") return false;
     const configuration = this.configuration();
     if (!configuration?.webhookSecret) throw new ProviderFailure("missing_configuration", false);
     const uniqueCalendarIds = [...new Set(calendarIds)];

@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import { api } from "../../../api/client";
 
-export type GoogleSetup = { redirectUri: string; configured: boolean };
+export type GoogleSetup = { redirectUri: string; configured: boolean; provider?: "microsoft" | "caldav"; pollIntervalMinutes?: number };
 
 /** Only public configuration leaves the Worker; credentials stay in encrypted bindings. */
-export function useGoogleSetup() {
+export function useCalendarSetup() {
   const [setup, setSetup] = useState<GoogleSetup>();
   useEffect(() => { void api.api.app.calendar.setup.$get().then(async (response) => {
     if (response.ok) setSetup(await response.json());

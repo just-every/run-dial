@@ -396,6 +396,19 @@
       ]
     },
     {
+      "id": "caldav",
+      "required": false,
+      "why": "An owner-configured CalDAV server supplies conflict reads, destination events and five-minute managed-event polling.",
+      "data": [
+        "host calendar credentials",
+        "calendar identifiers and busy time bounds",
+        "booking event details and attendee email addresses"
+      ],
+      "adapters": [
+        "calendar.provider.v2"
+      ]
+    },
+    {
       "id": "google-meet",
       "required": false,
       "why": "The prototype's default location is a real Google Meet conference, which requires provider-side conference creation. EVENT-004 also lets an event type use a fixed link, a phone number, or an in-person address instead, so a deployment can run with no event type ever using Meet.",
@@ -642,6 +655,12 @@
       "secret": false,
       "required": false,
       "why": "Verified no-reply sender used by the mail.sender.v1 adapter for magic links and transactional messages."
+    },
+    {
+      "name": "CALDAV_SERVER_URL",
+      "secret": true,
+      "required": false,
+      "why": "Trusted HTTPS endpoint configured by the installation owner for the caldav external and calendar.provider.v2. When supplied, Dial offers CalDAV in Settings. The host enters the account password separately."
     },
     {
       "name": "GOOGLE_OAUTH_CLIENT_ID",

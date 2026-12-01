@@ -15,7 +15,7 @@ export class CalendarBusyReader implements CalendarAvailabilityReader {
   constructor(
     private readonly repository: CalendarConnectionRepository,
     private readonly calendar: CalendarAdapter,
-    private readonly credentials: () => Promise<CalendarCredentials>,
+    private readonly credentials: () => Promise<Pick<CalendarCredentials, "accessToken">>,
     private readonly recoverConnection: () => Promise<{ kind: "healthy" } | { kind: "unavailable"; code: string }>,
     private readonly onFailure: (error: unknown) => Promise<void>,
   ) {}

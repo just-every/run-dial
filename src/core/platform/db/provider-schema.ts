@@ -7,10 +7,11 @@ const timestamps = {
 
 export const calendarConnections = sqliteTable("calendar_connections", {
   singletonKey: text("singleton_key").primaryKey(),
-  provider: text("provider", { enum: ["google", "microsoft"] }).notNull(),
+  provider: text("provider", { enum: ["google", "microsoft", "caldav"] }).notNull(),
   status: text("status", { enum: ["disconnected", "healthy", "unhealthy"] }).notNull(),
   authorisedByOperatorId: text("authorised_by_operator_id"),
   accountEmail: text("account_email"),
+  accountKey: text("account_key"),
   accessTokenCiphertext: text("access_token_ciphertext"),
   refreshTokenCiphertext: text("refresh_token_ciphertext"),
   accessTokenExpiresAt: text("access_token_expires_at"),

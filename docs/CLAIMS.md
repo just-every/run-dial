@@ -2,7 +2,7 @@
 
 # Implemented contract claims
 
-The contract census is 90 done / 36 partial / 63 missing (189 clauses).
+The contract census is 90 done / 37 partial / 62 missing (189 clauses).
 
 Read each claim with its full requirement and acceptance in [CONTRACT.md](../CONTRACT.md). A partial or missing claim keeps its remaining work explicit.
 
@@ -612,11 +612,11 @@ Evidence: `tests/booking-wire.test.mjs` ("Native Google and Microsoft calendar l
 
 Gap: "event create with a Teams meeting" remains unimplemented; only physical-location managed events are proven. Outlook.com personal busy reads remain unproven: the default-calendar getSchedule path supports work mailboxes only. "delta sync of an external deletion" and full external edit convergence remain unproven; missing-only Graph reads retain an unresolved deletion probe. "a tenant administrator's organization-wide consent lets a second user of that tenant connect without a consent prompt, and withdrawing it marks every connection in that tenant unhealthy" is unimplemented. Connections remain a deployment-selected singleton, with different-provider switching refused while calendar obligations remain. Graph retains its provider-assigned UID; equality with Dial's saved invitation UID and Microsoft-specific alert delivery are unproven. The Microsoft connect control is held in src/core/features/operators/ui/settings-page.tsx:94 in the active uip Settings round. Canonical setup does not yet declare Graph or CALENDAR_PROVIDER and Microsoft OAuth configuration. MEET-002 still owns a Teams link for a Google destination and EVENT-004 location gating; neither is built here.
 
-CAL-011 is missing: iCloud and CalDAV calendars.
+CAL-011 is partial: iCloud and CalDAV calendars.
 
-Evidence: None.
+Evidence: `tests/booking-wire.test.mjs` — "CAL-011 CalDAV setup, live conflicts, stable event identity, cancellation and scheduled deletion"; `tests/booking-wire/caldav-journey.mjs`
 
-Gap: No implementing code yet. This provider owns CAL-003’s managed event guarantees: one event per booking with saved title/description templates, zoned times, stable UID, location and invitee, updated on reschedule and canceled with the booking; invitation links and wider template scope follow NOTIFY-009.
+Gap: Owner-configured CalDAV discovery and calendar selection, private busy reads, live confirmation, templated managed events with stable UID and attendee, cancellation, five-minute deletion polling and credential reauthorization are exercised against a local CalDAV HTTP server. Dial sends invitee confirmation. Live iCloud and hosted-server interoperability, provider-sent invitations, and browser qualification are open.
 
 CAL-012 is missing: Busy-time copies across calendars.
 

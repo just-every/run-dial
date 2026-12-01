@@ -33,6 +33,11 @@ export async function payloadHash(value: string) {
   return toBase64Url(new Uint8Array(digest));
 }
 
+export async function caldavAccountKey(secret: string, server: string, username: string) {
+  const value = new TextEncoder().encode(JSON.stringify(["caldav.account.v1", server, username]));
+  return toBase64Url(new Uint8Array(await crypto.subtle.sign("HMAC", await stateKey(secret), value)));
+}
+
 async function stateKey(secret: string) {
   return crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
 }

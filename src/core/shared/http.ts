@@ -15,7 +15,7 @@ export async function discardRequestBody(request: Request): Promise<void> {
 export const providerCallbackMaxBytes = 1024 * 1024;
 
 /** Read the whole body up to the limit by counting streamed bytes. Over the limit it discards the remainder and returns undefined. */
-export async function readLimitedBody(request: Request, limit: number): Promise<Uint8Array | undefined> {
+export async function readLimitedBody(request: Pick<Request, "body">, limit: number): Promise<Uint8Array | undefined> {
   if (!request.body) return new Uint8Array();
   const reader = request.body.getReader();
   const chunks: Uint8Array[] = [];

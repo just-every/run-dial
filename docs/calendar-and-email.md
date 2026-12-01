@@ -5,6 +5,16 @@ SendGrid delivers sign-in links and booking emails on a deployed Dial. Google Ca
 > [!NOTE]
 > Connect a test calendar first and make a test booking before you rely on the connection for real appointments.
 
+## Connect a self-hosted CalDAV server
+
+1. Set `CALDAV_SERVER_URL` to your server's HTTPS CalDAV entry point. Use an endpoint reachable by the Dial runtime, such as the Nextcloud `/remote.php/dav/` path. Use the server's final origin and leave credentials out of the URL. For local development, a loopback HTTP endpoint also works. Supplying this setting selects CalDAV for the installation.
+2. In **Settings → CalDAV**, enter the account username and its CalDAV app password. Dial verifies access and keeps the credentials encrypted. Use **Update CalDAV credentials** to rotate the password.
+3. Select one writable **Destination calendar** and the **Conflict calendars** that block slots. To use the destination for external conflicts too, select it in both places. Choose **Save calendar selection**, then **Check connection**.
+
+Dial checks availability live when a client confirms. It polls CalDAV every five minutes to pick up external deletions of managed bookings. Rescheduling updates the same calendar event. Dial sends the invitee confirmation because calendar servers differ in whether they send their own invitations. Use an in-person, phone or fixed-link location with CalDAV.
+
+If Dial already manages bookings on another calendar provider, account or destination, keep that connection so booking changes reach the original events. Restore the original server setting and reconnect the same account after a credential change.
+
 ## Connect Google Calendar
 
 Dial uses your own Google Cloud project. **Settings** has a guide, "Set up Google Calendar for this installation", that shows your exact redirect address. In short:

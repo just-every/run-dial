@@ -26,7 +26,8 @@ export type AppBindings = {
   MAIL_FROM?: string;
   MAIL_RELAY_URL?: string;
   MAIL_WEBHOOK_KEY?: string;
-  CALENDAR_PROVIDER?: "google" | "microsoft";
+  CALENDAR_PROVIDER?: "google" | "microsoft" | "caldav";
+  CALDAV_SERVER_URL?: string;
   MICROSOFT_OAUTH_CLIENT_ID?: string;
   MICROSOFT_OAUTH_CLIENT_SECRET?: string;
   GOOGLE_OAUTH_CLIENT_ID?: string;

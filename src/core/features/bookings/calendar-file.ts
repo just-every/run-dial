@@ -1,3 +1,4 @@
+import { calendarInstant as instant, calendarText as text, foldCalendarLine as fold } from "../../platform/calendar/ical-text";
 import { calendarLocalInstant, lockedCalendarZoneLines } from "./locked-calendar-zone";
 import { hostDateForInstant, wallClockInstants, zonedParts } from "../availability";
 import { formatTimeRange } from "../delivery/mail";
@@ -26,23 +27,6 @@ function calendarFile(input: { lockedTimezone?: string; uid: string; sequence: n
     ...eventTimes(input.startAt, input.endAt, input.lockedTimezone), `SUMMARY:${text(input.title)}`, `LOCATION:${text(input.location)}`,
     ...(input.cancelled ? ["STATUS:CANCELLED"] : []), "END:VEVENT", "END:VCALENDAR"]
     .map(fold).join("\r\n") + "\r\n";
-}
-
-/** UTC DATE-TIME has second precision; never emit milliseconds or a floating local time. */
-function instant(value: string) { return new Date(value).toISOString().slice(0, 19).replaceAll("-", "").replaceAll(":", "") + "Z"; }
-function text(value: string) {
-  return value.replace(/\r\n|\r|\n/g, "\n").replaceAll("\\", "\\\\").replaceAll(";", "\\;").replaceAll(",", "\\,").replaceAll("\n", "\\n");
-}
-/** RFC5545 folds at 75 UTF-8 octets including the continuation space. */
-function fold(line: string) {
-  const encoder = new TextEncoder();
-  let result = "", length = 0;
-  for (const character of line) {
-    const size = encoder.encode(character).byteLength;
-    if (length + size > 75) { result += "\r\n "; length = 1; }
-    result += character; length += size;
-  }
-  return result;
 }
 
 function eventTimes(startAt: string, endAt: string, zone?: string): string[] {

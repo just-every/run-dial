@@ -502,7 +502,7 @@ export class BookingsService {
   private async cancelDeletedInCalendar(booking: BookingRecord, providerEventId: string) {
     const profile = await this.profiles.getProfile();
     if (!profile) throw new Error("Host profile is required to notify a managed-event deletion");
-    await this.cancelForHost(booking, profile, { by: { cause: "calendar" }, actor: { type: "calendar_provider", id: providerEventId }, reason: "deleted_in_google_calendar", mailActor: "the connected calendar", now: nowIso() });
+    await this.cancelForHost(booking, profile, { by: { cause: "calendar" }, actor: { type: "calendar_provider", id: providerEventId }, reason: providerEventId.startsWith("caldav:") ? "deleted_in_caldav_calendar" : "deleted_in_google_calendar", mailActor: "the connected calendar", now: nowIso() });
   }
 
   async calendarDeletionStatus(bookingId: string) {

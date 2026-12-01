@@ -2,7 +2,7 @@
 
 # Dial acceptance
 
-Counts: 189 clauses — 90 done, 36 partial, 63 missing.
+Counts: 189 clauses — 90 done, 37 partial, 62 missing.
 
 CONTRACT.md is the source of requirements, acceptance and status. Every row below retains its acceptance text; provider and role boundaries remain in the source clause.
 
@@ -109,7 +109,7 @@ CONTRACT.md is the source of requirements, acceptance and status. Every row belo
 | CAL-008 — External deletion and edits | `tests/lifecycle-journey.test.mjs` (journey 8) and `tests/booking-wire.test.mjs`: deleting the managed event cancels once; other edits become sync conflicts. | done |
 | CAL-009 — Calendar file | `tests/calendar-file.test.mjs`: stable UID, SEQUENCE increments and cancellation status in the `.ics` file. | done |
 | CAL-010 — Microsoft 365 and Outlook calendars | Native test through the production Worker with Microsoft Graph synthetic at the HTTP edge: OAuth, calendar list, getSchedule busy reads, event create with a Teams meeting, delta sync of an external deletion, subscription renewal, a refused refresh token and recovery; a tenant administrator's organization-wide consent lets a second user of that tenant connect without a consent prompt, and withdrawing it marks every connection in that tenant unhealthy. The provider journey also checks the saved invitation title/description and manage link, then reschedules the same managed event and cancels it under CAL-003. | partial |
-| CAL-011 — iCloud and CalDAV calendars | Native test against a CalDAV server fixture: busy reads exclude a VEVENT, a booking creates one VEVENT with the stable UID, an externally deleted VEVENT is found on the next poll and handled under `CAL-008`, and wrong credentials mark the connection unhealthy. The provider journey also checks the saved invitation title/description and manage link, then reschedules the same managed event and cancels it under CAL-003. | missing |
+| CAL-011 — iCloud and CalDAV calendars | Native test against a CalDAV server fixture: busy reads exclude a VEVENT, a booking creates one VEVENT with the stable UID, an externally deleted VEVENT is found on the next poll and handled under `CAL-008`, and wrong credentials mark the connection unhealthy. The provider journey also checks the saved invitation title/description and manage link, then reschedules the same managed event and cancels it under CAL-003. | partial |
 | CAL-012 — Busy-time copies across calendars | Native test with two provider fixtures: a source event creates one private copy, moving and deleting the source moves and deletes the copy, and the copy is not double-counted in availability. | missing |
 | MEET-001 — Zoom meetings | Native test with Zoom's API synthetic at the HTTP edge: create, update, delete and a lost-response retry produce exactly one meeting; a deauthorization webhook marks the connection unhealthy and the event fails closed. A booking that chose another location of the same event provisions no Zoom meeting and shows no Zoom link (`EVENT-004`). | missing |
 | MEET-002 — Microsoft Teams meetings | Native test with Graph synthetic: a booking creates one Teams meeting, a reschedule keeps the same join URL, cancellation removes it, and a Google-destination host still receives a Teams link. A booking that chose another location of the same event provisions no Microsoft Teams meeting and shows no Microsoft Teams link (`EVENT-004`). | missing |

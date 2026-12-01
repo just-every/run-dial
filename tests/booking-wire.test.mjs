@@ -21,9 +21,15 @@ async function webhookPorts() {
 
 async function wireJourney(t, feature) {
   const state = await mkdtemp(resolve(tmpdir(), "dial-booking-wire-"));
-  const [port, inspector, receiver] = feature === "webhooks" ? await webhookPorts() : [15754, 15755, 15756];
+  const [port, inspector, receiver] = ["webhooks", "caldav"].includes(feature) ? await webhookPorts() : [15754, 15755, 15756];
   const origin = `http://127.0.0.1:${port}`, config = "tests/booking-wire/worker.wrangler.toml";
   const env = { ...process.env, CI: "1", DIAL_REVIEW_ORIGIN: origin, DIAL_WEBHOOK_RECEIVER_PORT: String(receiver), ...(feature==="poll-reminders"?{DIAL_POLL_PHASE:"before-restart",DIAL_POLL_RESTART_STATE:resolve(state,"poll-restart.json")}: {}) };
+  let caldav;
+  if (feature === "caldav") {
+    const { createCaldavFixture } = await import("./booking-wire/caldav-fixture.mjs");
+    caldav = await createCaldavFixture(receiver);
+    Object.assign(env, { DIAL_CALDAV_FIXTURE: caldav.origin, DIAL_CALDAV_PASSWORDS: JSON.stringify(caldav.passwords) });
+  }
   let server, nativeRuntime, output = "";
   let cleaned = false;
   const cleanup = async () => {
@@ -31,6 +37,7 @@ async function wireJourney(t, feature) {
     cleaned = true;
     if (server?.exitCode === null) { const stopped = new Promise(done => server.once("exit", done)); try { process.kill(-server.pid, "SIGTERM"); } catch { server.kill("SIGTERM"); } await stopped; }
     await nativeRuntime?.dispose();
+    await caldav?.close();
     // C.1 keeps captured Worker evidence free of generated manage capability URLs.
     await writeFile(evidencePath("booking-wire-worker.log"), output.replace(/\/manage\/(?:invite\/)?[^/?\s"'<>]+/gu, "/manage/[redacted]")); await rm(state, { recursive: true, force: true });
   };
@@ -40,12 +47,12 @@ async function wireJourney(t, feature) {
     child.stdout.on("data", chunk => { log += chunk; }); child.stderr.on("data", chunk => { log += chunk; });
     child.on("error", reject); child.on("exit", code => code === 0 ? done(log) : reject(new Error(log)));
   });
-  const native = ["webhooks", "confirmation-locale", "google-duplicate-recovery"].includes(feature);
+  const native = ["webhooks", "confirmation-locale", "google-duplicate-recovery", "caldav"].includes(feature);
   if (!native) await run(["pnpm", "exec", "wrangler", "d1", "migrations", "apply", "dial-booking-wire-test", "--local", "--persist-to", state, "--config", config]);
   const microsoft = ["microsoft", "calendar-correspondence-microsoft"].includes(feature) ? ["--var", "CALENDAR_PROVIDER:microsoft", "--var", "MICROSOFT_OAUTH_CLIENT_ID:synthetic-dial-801-client", "--var", "MICROSOFT_OAUTH_CLIENT_SECRET:synthetic-dial-802-secret"] : [];
   if (native) {
-    const { startWebhookRuntime } = await import("./booking-wire/webhook-runtime.mjs");
-    nativeRuntime = await startWebhookRuntime({ state, port, origin, receiver });
+    const { startBookingWireRuntime } = await import("./booking-wire/webhook-runtime.mjs");
+    nativeRuntime = await startBookingWireRuntime({ state, port, origin, receiver, caldav: Boolean(caldav) });
     if (feature === "confirmation-locale") {
       const db = await nativeRuntime.getD1Database("DB");
       const colours = { background: "#ffffff", ink: "#1d1c1a", accent: "#275b83", buttonInk: "#ffffff" };
@@ -61,7 +68,7 @@ async function wireJourney(t, feature) {
   assert.equal((await fetch(origin + "/wire/init", { method: "POST" })).status, 200);
   const journey = feature === "google-duplicate-recovery" ? ["node", "tests/booking-wire/google-duplicate-recovery-journey.mjs"] : feature?.startsWith("calendar-correspondence-")
     ? ["node", "tests/booking-wire/calendar-correspondence-journey.mjs", feature.split("-").at(-1)]
-    : feature === "microsoft" ? ["node", "tests/booking-wire/microsoft-journey.mjs"] : feature ? ["node", "tests/booking-wire/feature-journey.mjs", feature] : ["node", "tests/booking-wire/journey.mjs"];
+    : ["microsoft", "caldav"].includes(feature) ? ["node", `tests/booking-wire/${feature}-journey.mjs`] : feature ? ["node", "tests/booking-wire/feature-journey.mjs", feature] : ["node", "tests/booking-wire/journey.mjs"];
   console.log((await run(journey)).trim());
   if(feature==="poll-reminders") {
     const stopped=new Promise(done=>server.once("exit",done));process.kill(-server.pid,"SIGTERM");await stopped;
@@ -94,3 +101,5 @@ test("unanswered poll reminders follow explicit durable offsets and stop at ever
 test("Spanish built-in confirmation preserves saved language, local times, authority and frozen retry content", t => wireJourney(t, "confirmation-locale"));
 
 test("Google owned outage duplicates recover only for a current authorized booking and verified provider pair", t => wireJourney(t, "google-duplicate-recovery"));
+
+test("CAL-011 CalDAV setup, live conflicts, stable event identity, cancellation and scheduled deletion", t => wireJourney(t, "caldav"));

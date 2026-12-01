@@ -44,6 +44,7 @@ export type CalendarCredentials = {
 
 export type GoogleCalendarDescriptor = {
   id: string;
+  name?: string;
   accessRole: "freeBusyReader" | "reader" | "writer" | "owner" | "none";
   primary: boolean;
   conferenceCapable: boolean;
@@ -121,6 +122,8 @@ export type ManagedEventInspection =
   | { kind: "deleted"; providerEventId: string }
   | { kind: "unresolved"; code: "event_missing" | "identity_missing" | "ambiguous_events" };
 
+export type KnownManagedCalendarEvent = { bookingId: string; occurrenceId: string; providerEventId: string };
+
 /** calendar.provider.v2 adds mandatory fresh managed-event inspection to v1. */
 export interface CalendarAdapter {
   authorizationUrl(redirectUri: string, state: string): string;
@@ -132,7 +135,7 @@ export interface CalendarAdapter {
   upsertManagedEvent(accessToken: string, calendarId: string, event: ManagedCalendarEvent, admitDuplicateRecovery?: ManagedCalendarCommandAdmission): Promise<ManagedCalendarEventResult>;
   inspectManagedEvent(accessToken: string, calendarId: string, input: { bookingId: string; providerEventId: string }): Promise<ManagedEventInspection>;
   cancelManagedEvent(accessToken: string, calendarId: string, bookingId: string): Promise<void>;
-  syncManagedEvents(accessToken: string, calendarId: string, syncCursor?: string): Promise<ManagedCalendarSync>;
+  syncManagedEvents(accessToken: string, calendarId: string, syncCursor?: string, known?: KnownManagedCalendarEvent[]): Promise<ManagedCalendarSync>;
   watchCalendars(accessToken: string, input: { calendarIds: string[]; callbackUrl: string; channelToken: string }): Promise<CalendarPushChannel[]>;
   stopWatch(accessToken: string, input: { providerChannelId: string; providerResourceId: string }): Promise<void>;
 }

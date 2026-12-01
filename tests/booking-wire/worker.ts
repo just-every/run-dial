@@ -25,7 +25,7 @@ const liveStripe = (relay?: string): typeof fetch => relay ? (input, init) => { 
 const providerDb = (env: WireBindings) => env.PROVIDER_DB ?? env.DB;
 const servicesFor = (env: WireBindings) => {
   const runtime = parseRuntimeEnvironment(env), wire = wireTransport(providerDb(env), env.DB);
-  return createServices(env.DB, runtime, env.ASSETS, { ...(env.WEBHOOK_DEFAULT_TRANSPORT ? {} : { webhookTransport: webhookWire(env.WEBHOOK_RECEIVER_ORIGIN) }), operatorNotifications: operatorNotificationCommand(env.BOOKING_COORDINATOR), files: env.FILES, calendar: runtime.CALENDAR_PROVIDER === "microsoft" ? new MicrosoftCalendarAdapter({ clientId: runtime.MICROSOFT_OAUTH_CLIENT_ID!, clientSecret: runtime.MICROSOFT_OAUTH_CLIENT_SECRET! }, wire) : new GoogleCalendarAdapter({ clientId: "wire-client", clientSecret: "wire-secret" }, wire), authMail: captureAuthMail(env.DB), mail: runtime.MAIL_PROVIDER === "development" ? captureMail(env.DB) : new BaseMailSender(env.DB, { ...runtime, ENVIRONMENT: "production" }, wire), calendarChanges: coordinatedCalendarChanges(env), connectionWatch: connectionWatchObservers(env), paymentsClock: async () => { const row = await providerDb(env).prepare("SELECT value FROM wire_controls WHERE name='entitlement-clock'").first<{ value: number }>(); return row?.value ? new Date(row.value) : new Date(); }, paymentsTransport: env.STRIPE_EDGE === "live" ? liveStripe(env.STRIPE_EDGE_RELAY) : wire });
+  return createServices(env.DB, runtime, env.ASSETS, { ...(env.WEBHOOK_DEFAULT_TRANSPORT ? {} : { webhookTransport: webhookWire(env.WEBHOOK_RECEIVER_ORIGIN) }), operatorNotifications: operatorNotificationCommand(env.BOOKING_COORDINATOR), files: env.FILES, calendar: runtime.CALDAV_SERVER_URL ? undefined : runtime.CALENDAR_PROVIDER === "microsoft" ? new MicrosoftCalendarAdapter({ clientId: runtime.MICROSOFT_OAUTH_CLIENT_ID!, clientSecret: runtime.MICROSOFT_OAUTH_CLIENT_SECRET! }, wire) : new GoogleCalendarAdapter({ clientId: "wire-client", clientSecret: "wire-secret" }, wire), authMail: captureAuthMail(env.DB), mail: runtime.MAIL_PROVIDER === "development" ? captureMail(env.DB) : new BaseMailSender(env.DB, { ...runtime, ENVIRONMENT: "production" }, wire), calendarChanges: coordinatedCalendarChanges(env), connectionWatch: connectionWatchObservers(env), paymentsClock: async () => { const row = await providerDb(env).prepare("SELECT value FROM wire_controls WHERE name='entitlement-clock'").first<{ value: number }>(); return row?.value ? new Date(row.value) : new Date(); }, paymentsTransport: env.STRIPE_EDGE === "live" ? liveStripe(env.STRIPE_EDGE_RELAY) : wire });
 };
 export class BookingCoordinator extends ProductionCoordinator { protected services(env: WireBindings) { return servicesFor(env); } }
 const app = createApp(undefined, servicesFor);
@@ -119,6 +119,6 @@ const worker = {
   },
   // Production's own Queue and Cron handlers, over the wire providers.
   async queue(batch: MessageBatch<unknown>, env: WireBindings) { await consumeJobs(batch, env, servicesFor(env)); },
-  async scheduled(_controller: ScheduledController, env: WireBindings) { await runScheduledWork(env, servicesFor(env)); },
+  async scheduled(controller: ScheduledController, env: WireBindings) { await runScheduledWork(env, servicesFor(env), controller.scheduledTime); },
 };
 export default worker;

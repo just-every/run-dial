@@ -21,7 +21,7 @@ export async function consumeJobs(batch: MessageBatch<unknown>, env: AppBindings
 }
 
 /** The Worker's Cron handler: connection health and alerts (its healthy check also times the next connection probe), calendar sync and channel renewal, due deliveries. */
-export async function runScheduledWork(env: AppBindings, services: AppServices) {
+export async function runScheduledWork(env: AppBindings, services: AppServices, scheduledTime = Date.now()) {
   await processDueRescheduleRequests(env);
   await processDueApprovalRequests(env);
   // PAY-001: end payment windows by expiring their Checkout Sessions, then free the slots.
@@ -29,7 +29,7 @@ export async function runScheduledWork(env: AppBindings, services: AppServices) 
   // PAY-003: re-send, with the same idempotency key, any refund or fee whose Stripe call was cut off.
   await services.payments.money.sweepPending();
   await services.delivery.reconcileConnections();
-  await services.calendar.syncManagedEvents();
+  await services.calendar.syncScheduled(scheduledTime);
   await processDueCalendarDeletionProbes(env);
   await services.delivery.renewCalendarChannels();
   await runWorkflows(env.DB,parseRuntimeEnvironment(env));
