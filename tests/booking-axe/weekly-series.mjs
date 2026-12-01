@@ -61,8 +61,15 @@ try {
       } });
       assert.equal(blocker.status(), 201);
 
-      await slot.click();
-      await page.getByRole("checkbox", { name: "Repeat weekly" }).check();
+      const pickedSlot = page.locator(`.pb-slot-button[data-start-at="${startAt}"]`);
+      const issued = page.waitForResponse(response =>
+        response.url() === api + "/selection" && response.request().method() === "POST");
+      await pickedSlot.click();
+      assert.equal((await issued).status(), 201, `Selection issued at width ${width}`);
+      await expect.poll(() => new URL(page.url()).pathname).toBe(`/book/dial-host/${slug}/details`);
+      const repeat = page.getByRole("checkbox", { name: "Repeat weekly" });
+      await expect(repeat).toBeEnabled();
+      await repeat.check();
       await page.getByRole("button", { name: "Check weekly times" }).click();
       const alternate = page.getByLabel("Alternate for week 3");
       await expect(alternate).toBeEnabled();
