@@ -9971,7 +9971,7 @@
       "executable": false
     },
     "tests/external-routing/conditional-journey.mjs": {
-      "sha256": "cac1b39cb20cd308d2ce077830aad5de1e957f0af01fc5ff57c758c0543872d1",
+      "sha256": "a7e467c792c6fc5414c3f95a16964437f68f4d9b63e57ddb6d2737ad0ee69456",
       "executable": false
     },
     "tests/external-routing/parent-page.mjs": {

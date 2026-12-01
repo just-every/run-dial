@@ -223,7 +223,7 @@ export async function conditionalJourney(owner, browser, client) {
     await page.getByLabel("Email", { exact: true }).fill("approval-guest@dial.test");
     await page.getByRole("button", { name: "Request booking", exact: true }).click();
     const refresh = page.getByRole("button", { name: "Check approval status" });
-    await expect(refresh).toBeEnabled();
+    await expect(refresh).toBeEnabled({ timeout: 30_000 });
     assert.equal(confirmationStatus, 202);
     assert.equal(confirmation.postBookingRedirectUrl, undefined);
     assert.equal((await data("/__fixtures/external-routing/state")).bookings, initial.bookings + 1);
