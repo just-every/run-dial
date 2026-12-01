@@ -20,7 +20,8 @@
     "ROUTE-001": "Partial. Owners can publish and edit hosted, account-free text intake forms with required questions, event routing, a fallback message and editable booking answer mappings.",
     "FLOW-003": "PARTIAL. The owner can configure one custom follow-up per event type with a delay and optional attendance requirement. The native journey proves rescheduling, cancellation and one delivery after an attendance correction. Automatic outstanding-balance links and assigned-host sender identity remain open.",
     "BOOK-011": "A no-show mark can queue one invitee email when the event type has opted in under FLOW-004.",
-    "FLOW-004": "Partial. Owners can enable a per-event rebooking email for ended no-shows. The email links to the event type’s public booking page. Repeated marks and job retries keep one delivery per booking. Unchanged saves preserve queued mail, and opting out withdraws queued mail. Archive restore requires a fresh opt-in."
+    "FLOW-004": "Partial. Owners can enable a per-event rebooking email for ended no-shows. The email links to the event type’s public booking page. Repeated marks and job retries keep one delivery per booking. Unchanged saves preserve queued mail, and opting out withdraws queued mail. Archive restore requires a fresh opt-in.",
+    "REPORT-003": "Partial. The scheduling report screen lets owners create and disable weekly and monthly summaries filtered by event type for active workspace members. Clocked Cron and captured mail prove the previous complete host-local period, one send per selected recipient, and disabling before delivery. CSV coverage beyond owner booking export and scoped management for admins and team managers remain open."
   },
   "extensionPointChanges": [],
   "migrations": [
@@ -35,8 +36,12 @@
     {
       "id": "0111_no_show_rebooking.sql",
       "buyerSteps": "Back up and apply in filename order after 0104. Existing workflow rules still trigger on booking creation. No-show rebooking starts off for every event type."
+    },
+    {
+      "id": "0112_scheduled_reports.sql",
+      "buyerSteps": "Apply with the ordinary ordered D1 migrations. Existing data is preserved and no report schedules are enabled on upgrade."
     }
   ],
   "breaking": false,
-  "agentUpdateInstructions": "Update Dial 0.5.2 in place with the pinned rer 0.2.140; apply the additive weekly-series migration before redeploying. On redeploy, the held MAIL_API_KEY and MAIL_FROM are kept, and no env-file or --set-secret change is needed. After the update Dial no longer sends a {} probe to the managed-mail relay each minute; mail health comes from real sends. Update Dial 0.5.2 in place with the pinned rer 0.2.140. Back up before applying migration 0105. Existing workflows keep their booking-created trigger and every event type starts with follow-up emails off. Configure follow-ups in the event type’s email settings. The deployment retains the existing mail relay configuration and reads relay health from real sends."
+  "agentUpdateInstructions": "Update Dial 0.5.2 in place with the pinned rer 0.2.140; apply the additive weekly-series migration before redeploying. On redeploy, the held MAIL_API_KEY and MAIL_FROM are kept, and no env-file or --set-secret change is needed. After the update Dial no longer sends a {} probe to the managed-mail relay each minute; mail health comes from real sends. Update Dial 0.5.2 in place with the pinned rer 0.2.140. Back up before applying migration 0105. Existing workflows keep their booking-created trigger and every event type starts with follow-up emails off. Configure follow-ups in the event type’s email settings. The deployment retains the existing mail relay configuration and reads relay health from real sends. Update Dial 0.5.2 in place with the pinned rer 0.2.140. Redeploy as usual: the held MAIL_API_KEY and MAIL_FROM are kept, and no env-file or --set-secret change is needed. After the update Dial no longer sends a {} probe to the managed-mail relay each minute; mail health comes from real sends. Apply migration 0105 for email schedules. Archived schedules are restored disabled."
 }

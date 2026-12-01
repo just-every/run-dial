@@ -1,5 +1,5 @@
 import { dialAgentDoor } from "../../agent-door/index.server";
-import { operatorNotificationCommand } from "../platform/operator-notification-boundary";
+import { isOperatorNotificationMutation, operatorNotificationBoundary, operatorNotificationCommand } from "../platform/operator-notification-boundary";
 import { withPrivateRequest, privateRequestServices, nativeRequestSession, privateReadTasks, deferPrivateRead } from "./private-request.server";
 // Demo mode's guard comes first, so no later module can keep the real fetch; it does nothing without RER_DEMO=1.
 import { withDemo } from "../../../modules/demo/index.mjs";
@@ -44,8 +44,8 @@ const worker = {
     const runtime = parseRuntimeEnvironment(env);
     if (url.pathname === "/auth/owner-claim") return (await ownerClaim(env.DB, runtime, request)) ?? new Response("Not found", { status: 404 });
     // Preserve the actual request method, cookies, Host and Origin inside the shared gate.
-    if ((url.pathname === "/api/app/operators" || /^\/api\/app\/operators\/[^/]+\/remove$/.test(url.pathname)) && request.method === "POST") {
-      return forwardBookingRequest(env, "operator-notifications", request);
+    if (isOperatorNotificationMutation(request)) {
+      return forwardBookingRequest(env, operatorNotificationBoundary, request);
     }
     const bookingId = await bookingMutationTarget(request, env);
     if (bookingId) return forwardBookingRequest(env, bookingId, request);

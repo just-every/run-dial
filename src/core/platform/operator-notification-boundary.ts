@@ -1,8 +1,18 @@
+import { getPath } from "hono/utils/url";
 import { ProviderFailure, type ProviderFailureCode } from "./calendar/types";
 
 // The namespace already coordinates bookings. This distinct singleton orders
 // operator access changes against invocation of operator notification providers.
 export const operatorNotificationBoundary = "operator-notifications";
+
+export function isOperatorNotificationMutation(request: Request) {
+  if (request.method !== "POST") return false;
+  // Match the same decoded path as Hono before handing the request to it.
+  const path = getPath(request);
+  return path === "/api/app/operators"
+    || /^\/api\/app\/operators\/[^/]+\/remove$/.test(path)
+    || /^\/api\/app\/reports\/schedules\/[^/]+\/disable$/.test(path);
+}
 
 export type OperatorNotificationCommand = <T>(operation: "send", input: unknown) => Promise<T>;
 

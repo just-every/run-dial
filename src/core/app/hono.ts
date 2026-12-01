@@ -55,7 +55,7 @@ import { PublicAdmissionGate, PublicAdmissionError, admissionErrorResponse, type
 import { publicAbuseRoutes } from "../features/public-abuse";
 import { accountingRoutes } from "../features/payments/accounting-routes";
 import { paymentRoutes } from "../features/payments";
-import { reportRoutes } from "../features/reports";
+import { reportRoutes, reportScheduleRoutes } from "../features/reports";
 import { auditRoutes } from "../features/audit/routes";
 
 /** Compose typed sub-apps so AppType retains the complete Hono RPC schema. */
@@ -139,6 +139,7 @@ export function createApp(documents?: { fetch(request: Request): Promise<Respons
     .route("/", externalRoutingRoutes)
     .route("/", noticeRoutes)
     .route("/", reportRoutes())
+    .route("/", reportScheduleRoutes)
     .route("/", auditRoutes)
     .route("/", recurringBookingRoutes)
     .route("/", publicBookingRoutes)

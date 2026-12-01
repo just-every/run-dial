@@ -19,6 +19,7 @@ export const exported = [
   'availability_schedules', 'event_schedule_bindings', 'booking_limit_policies', 'event_booking_policies', 'event_correspondence',
   'availability_date_override_windows', 'calendar_connections', 'calendar_connection_calendars', 'calendar_connection_health_changes',
   'provider_connection_health', 'calendar_busy_intervals', 'calendar_busy_read_windows',
+  "report_schedules", "report_schedule_recipients",
   'delivery_outbox', 'delivery_attempts', 'provider_webhook_events', 'operator_delivery_preferences',
   'bookings', 'booking_series_members', 'booking_approval_requests', 'booking_guests', 'booking_occurrences', 'booking_answers', 'booking_history', 'booking_request_history', 'booking_reschedule_requests', 'booking_attendance', 'booking_presentation', 'booking_correspondence',
   'blocked_address_rules', 'availability_requests', 'availability_request_windows', 'embed_allowed_origins',
@@ -57,6 +58,7 @@ export function assertCoverage(names) {
 }
 export function canonicalRow(name, source, secrets = []) {
   const row = Object.fromEntries(Object.entries(source).map(([key, value]) => [key, scrub(value, secrets, name === 'delivery_outbox' && key === 'payload_json')]));
+  if (name === 'report_schedules') row.disabled_at ??= row.updated_at;
   if (name === 'workflow_rules') { row.enabled = 0; row.enabled_at = null; }
   if (name === 'api_oauth_grants') row.revoked_at ??= row.updated_at;
   if (name === 'api_credentials') { row.secret_hash = null; row.revoked_at ??= row.updated_at; }

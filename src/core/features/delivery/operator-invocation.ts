@@ -3,6 +3,7 @@ import type { MailSender } from "../../platform/mail";
 import { nowIso } from "../../shared/ids";
 import { toMailMessage } from "./email-content";
 import { operatorMailRevoked } from "./operator-mail";
+import { reportScheduleMailAuthorized } from "../reports";
 
 /** Called only inside the notification singleton's concurrency gate. The caller
  * retains its booking/request coordinator while this invocation completes.
@@ -16,6 +17,9 @@ export async function invokeOperatorMail(binding: D1Database, mail: MailSender, 
   const payload = JSON.parse(row.payload);
   const message = toMailMessage(payload.wireMail, payload.wireMail?.idempotencyKey);
   if (!message) throw new ProviderFailure("invalid_delivery_payload", false);
+  if (payload.messageKind === "scheduled_report" && !await reportScheduleMailAuthorized(binding, payload, message.to)) {
+    throw new ProviderFailure("report_schedule_inactive", false);
+  }
   const unresolved = await binding.prepare("SELECT 1 FROM operator_mail_invocations WHERE provider_key = ? AND state = 'invoking'")
     .bind(message.idempotencyKey).first();
   if (unresolved) throw new ProviderFailure("operator_mail_outcome_unknown", false);
@@ -24,8 +28,8 @@ export async function invokeOperatorMail(binding: D1Database, mail: MailSender, 
   if (accepted) return accepted.id;
   await binding.prepare("INSERT INTO operator_mail_invocations (outbox_id, attempt_number, provider_key, state, started_at) VALUES (?, ?, ?, 'invoking', ?)")
     .bind(outboxId, attempt, message.idempotencyKey, nowIso()).run();
-  // Removal uses this same DO gate. It cannot complete between the read/admission
-  // above and this synchronous invocation, even if D1 delays a SELECT response.
+  // Removal and report disabling use this same gate, so neither can complete
+  // between the authority read and provider invocation.
   let receipt;
   try {
     receipt = await mail.send(message);

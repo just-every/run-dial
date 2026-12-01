@@ -2,7 +2,7 @@
 
 # Implemented contract claims
 
-The contract census is 90 done / 42 partial / 57 missing (189 clauses).
+The contract census is 90 done / 43 partial / 56 missing (189 clauses).
 
 Read each claim with its full requirement and acceptance in [CONTRACT.md](../CONTRACT.md). A partial or missing claim keeps its remaining work explicit.
 
@@ -834,11 +834,11 @@ Evidence: `src/core/features/bookings/ui/calendar-workspace.tsx`, `src/core/feat
 
 Gap: Day, week and month share the list query, filters and paginated identity set in the viewer profile zone. Attendance filters are applied before count and pagination; the real single host is shown. Native and browser journeys cover the March spring-forward and February/March/April edges, imported placement, keyboard record opening and a real reschedule moving the calendar entry; month is an agenda at mobile width. Open: payment-state filtering, repeated-hour display proof, team filters, member columns and multi-host role scope. The complete mixed-subject acceptance sentence remains intact under ct’s conditional verbatim-carve form.
 
-REPORT-003 is missing: Exports and scheduled reports.
+REPORT-003 is partial: Exports and scheduled reports.
 
-Evidence: `tests/report-booking-csv.test.mjs` — owner CSV exports every filtered booking safely without changing booking, delivery or accounting custody: native HTTP filters, 503 matches beyond display pagination, Unicode and CSV escaping, literal spreadsheet cells, capability and credential exclusion, anonymous and revoked-session refusal, unchanged product rows.; `tests/report-booking-csv/lifecycle.mjs`; a publicly confirmed booking exports without capabilities, person erasure removes it, and replaying its captured confirmation restores no booking or CSV data while control bookings remain.
+Evidence: `tests/report-schedules.test.mjs`: native owner routes, member refusal, clocked Cron, captured email for both cadences, exact filters and periods, one send per recipient, disabling before a due or queued send, erasure of a departing member’s selection, and atomic dispatch when another schedule fails, and coordination of encoded disable paths. `tests/export-base-adoption.test.mjs`: archived configuration and recipients round-trip disabled, and restore refuses active schedules. `scripts/verify-report-screens.mjs`: create and disable from the scheduling report at desktop and mobile widths. `tests/report-booking-csv.test.mjs` and `tests/report-booking-csv/lifecycle.mjs`: filtered owner booking CSV, pagination, CSV safety, session refusal and erasure.
 
-Gap: Filtered reporting CSVs and scheduled member reports are absent; the owner archive is DATA-001, not this reporting flow.
+Gap: Owners can schedule and disable filtered summaries for selected active workspace members from the scheduling report. Owner booking CSV works. Open: CSV for clients, routing submissions and payments, role-scoped exports, and schedule management scoped to admins and team managers.
 
 API-001 is partial: Public REST API.
 

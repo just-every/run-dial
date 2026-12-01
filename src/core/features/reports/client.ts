@@ -2,3 +2,5 @@
 export * from "./catalog";
 export { bucketLabel } from "./buckets";
 export { countingNotes } from "./definitions";
+export { formatFigure } from "./format-figure";
+export type { ReportCadence, ReportRecipient, ReportSchedule } from "./schedule-types";
