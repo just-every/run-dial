@@ -77,6 +77,17 @@ contract('DATA-001', 'the actual Base cancellation ledger survives the full popu
     assert.ok(copiedWorkflow, 'the actual event duplication creates an attached workflow');
     assert.equal(copiedWorkflow.enabled, 1, 'local duplication preserves explicit enablement');
     assert.notEqual(copiedWorkflow.id, source.db.prepare("SELECT id FROM workflow_rules WHERE event_type_id='event_types-1'").get().id);
+    const bookingMappings = [{ questionKey: 'goal', bookingKey: 'q_goal' }];
+    const intakeConfig = {
+      title: 'Planning route',
+      questions: [{ key: 'goal', label: 'Your goal', required: true }],
+      rules: [{ id: 'planning', questionKey: 'goal', equals: 'Plan', eventTypeId: 'event_types-1', bookingMappings }],
+      defaultMessage: 'Contact the host',
+      hosted: { carryUtm: true },
+    };
+    const intakeResult = { submissionId: 'routing_submissions-1', eventTypeId: 'event_types-1', bookingPath: '/book/host/event', bookingMappings };
+    source.db.prepare('UPDATE routing_forms SET config_json=?').run(JSON.stringify(intakeConfig));
+    source.db.prepare('UPDATE routing_submissions SET rule_id=?,result_json=?').run('planning', JSON.stringify(intakeResult));
     const archive = await createArchive(testPlatform(source.db));
     const archivedCopy = archive.tables.find(table => table.name === 'workflow_rules').rows.find(row => row.id === copiedWorkflow.id);
     assert.deepEqual({ ...archivedCopy, enabled: copiedWorkflow.enabled, enabled_at: copiedWorkflow.enabled_at }, { ...copiedWorkflow }, 'archive preserves the complete copied configuration with only outbound authority disabled');
@@ -155,6 +166,9 @@ contract('DATA-001', 'the actual Base cancellation ledger survives the full popu
     console.log('PROBE FLOW-001 archive: actual copied workflow through Base export and restore -> independent draft and equivalent configuration, disabled outbound authority and zero execution receipts');
     assert.equal(target.db.prepare("SELECT count(*) AS n FROM webhook_subscriptions WHERE enabled=1 OR secret_ciphertext IS NOT NULL").get().n, 0, 'restore never enables outbound authority');
     assert.equal(target.db.prepare("SELECT count(*) AS n FROM webhook_deliveries WHERE state IN ('pending','sending')").get().n, 0, 'restore never resumes historical webhook commands');
+    for (const table of ['routing_forms', 'routing_submissions']) {
+      assert.deepEqual(target.db.prepare(`SELECT * FROM ${table}`).all(), source.db.prepare(`SELECT * FROM ${table}`).all(), `restore retains every hosted intake field in ${table}`);
+    }
     assert.equal(target.db.prepare('SELECT count(*) AS n FROM routing_capabilities').get().n, 0);
     assert.equal(target.db.prepare('SELECT count(*) AS n FROM client_remember_links').get().n,0,'restoring never recreates saved-details authority');
     assert.equal(target.db.prepare("SELECT count(*) AS n FROM meeting_polls WHERE state='open'").get().n,0,'restored poll configuration cannot schedule more reminders');

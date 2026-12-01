@@ -3,7 +3,7 @@ import { Hono } from "hono";
 import { eventTypeCreationSchema, eventTypeInputSchema } from "../event-types";
 import { toPublicEventType } from "../event-types";
 import { formSchema, type RoutingForm } from "../routing";
-import { routingAnswerDecision, submitRoutingForm } from "../routing";
+import { formRevision, routingAnswerDecision, submitRoutingForm } from "../routing";
 import { createOpaqueToken, hashToken } from "../../platform/auth/tokens";
 import { apiError } from "../../shared/http";
 import { pollInput } from "../polls";
@@ -91,10 +91,10 @@ export const resourceRoutes=new Hono<ApiEnvironment>()
   const config=JSON.parse(form.configJson) as RoutingForm,{invalid,rule}=routingAnswerDecision(config,input.answers);
   if(invalid.length)return apiError(c,400,"invalid_answers","Complete the named routing questions.",invalid);
   if(rule&&(!await eventAllowed(c,credential,rule.eventTypeId)||credential.teamId&&rule.teamId!==credential.teamId))return refusal(c,404,"not_found","This routing target does not exist.");
-  if(rule&&!await repository.target(rule.eventTypeId,rule.teamId))return refusal(c,409,"routing_target_unavailable","The selected booking destination is no longer available.");
+  if(rule&&!await repository.target(rule.eventTypeId,rule.teamId,Boolean(config.hosted)))return refusal(c,409,"routing_target_unavailable","The selected booking destination is no longer available.");
   return idempotent(c,input,async()=>{
    const nonce=createOpaqueToken(),secret=c.get("runtime").SESSION_SECRET;
-   await repository.issue(form.id,await hashToken(nonce,secret),new Date(Date.now()+15*60000).toISOString());
+   await repository.issue(form.id,await hashToken(nonce,secret),new Date(Date.now()+15*60000).toISOString(),await formRevision(form,secret));
    const response=await submitRoutingForm(c,form.id,{nonce,answers:input.answers});
    return {status:response.status,body:await response.json()};
   });

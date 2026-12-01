@@ -56,6 +56,7 @@ export async function hostedIntakeJourney(browser, client, eventId, foreignFormI
     assert.equal((await guest.request.put(origin + `/api/app/routing-forms/${id}`, { data: {} })).status(), 401);
     await call("/intake/invalid", undefined, 404);
     await call(`/intake/${foreignFormId}`, undefined, 404);
+    await publishLegacyForm(owner, eventId);
     const ssr = await call(url.pathname);
     assert.equal(ssr.headers.get("referrer-policy"), "no-referrer");
     assert.equal(ssr.headers.get("cache-control"), "no-store");
@@ -195,4 +196,34 @@ export async function hostedIntakeJourney(browser, client, eventId, foreignFormI
   } finally {
     await Promise.all([owner.close(), guest.close()]);
   }
+}
+
+async function publishLegacyForm(owner, eventId) {
+  const formsUrl = origin + "/api/app/routing-forms";
+  const form = {
+    title: "Existing API routing form",
+    questions: [{ key: "goal", label: "Your goal", required: true }],
+    rules: [{ id: "plan", questionKey: "goal", equals: "Plan", eventTypeId: eventId }],
+    defaultMessage: "Please contact the host.",
+  };
+  const created = await owner.request.post(formsUrl, { data: form });
+  assert.equal(created.status(), 201);
+  const { id, updatedAt } = await created.json();
+  const door = `/api/public/routing/${id}`;
+  const { capability } = await data(door);
+  const before = await state();
+  const hosted = { ...form, hosted: { carryUtm: false } };
+  const invalid = { ...hosted, rules: [{ ...form.rules[0], bookingMappings: [{ questionKey: "goal", bookingKey: "missing" }] }] };
+  const invalidUpdate = await owner.request.put(`${formsUrl}/${id}`, { data: { updatedAt, form: invalid } });
+  assert.equal(invalidUpdate.status(), 400);
+  assert.equal((await invalidUpdate.json()).error.code, "routing_mapping_invalid");
+  await call(`/intake/${id}`, undefined, 404);
+
+  const published = await owner.request.put(`${formsUrl}/${id}`, { data: { updatedAt, form: hosted } });
+  assert.equal(published.status(), 200);
+  const stale = await call(`${door}/submit`, { nonce: capability.nonce, answers: { goal: "Plan" } }, 409);
+  assert.equal((await stale.json()).error.code, "routing_form_changed");
+  assert.deepEqual((await state()).submissions, before.submissions);
+  const opened = await data(door);
+  assert.equal(opened.revision, (await data(`${door}/form`)).revision);
 }

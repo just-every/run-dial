@@ -4,7 +4,7 @@ import type { AppEnvironment } from "../../app/context";
 import { apiError } from "../../shared/http";
 import { validate } from "../../shared/validation";
 import { createOpaqueToken, hashToken } from "../../platform/auth/tokens";
-import { formParams, formSchema, submissionSchema, updateFormSchema, type RoutingForm, type HostedForm } from "./types";
+import { formParams, editorFormSchema, submissionSchema, updateFormSchema, type RoutingForm, type HostedForm } from "./types";
 
 async function checkTargets(context: Context<AppEnvironment>, form: RoutingForm) {
   const { routing, eventTypes } = context.get("services");
@@ -35,7 +35,7 @@ export const routingRoutes = new Hono<AppEnvironment>()
     const profile = await hostProfile.getProfile();
     return context.json({ forms: profile ? await routing.list(profile.id) : [] });
   })
-  .post("/api/app/routing-forms", validate("json", formSchema), async context => {
+  .post("/api/app/routing-forms", validate("json", editorFormSchema), async context => {
     const { hostProfile, routing } = context.get("services");
     const profile = await hostProfile.getProfile();
     if (!profile) return apiError(context, 409, "profile_required", "Configure your host profile first.");

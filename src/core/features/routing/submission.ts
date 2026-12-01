@@ -47,11 +47,12 @@ export async function submitRoutingForm(context: Context<AppEnvironment>, formId
     if (!result) throw new Error("routing_submission_missing");
     return context.json(inviteeResult(result, prefill));
   }
-  // Unused hosted capabilities carry the form revision. A successful claim replaces it with the answer hash.
-  if (capability.payloadHash && capability.payloadHash !== await formRevision(form, secret)) {
+  const config = JSON.parse(form.configJson) as RoutingForm;
+  // An unused hosted capability must name this revision, even for a form converted from legacy routing.
+  // A successful claim replaces the revision with the answer hash.
+  if ((config.hosted || capability.payloadHash) && capability.payloadHash !== await formRevision(form, secret)) {
     return apiError(context, 409, "routing_form_changed", "This form changed. Reload it before submitting.");
   }
-  const config = JSON.parse(form.configJson) as RoutingForm;
   const { invalid, rule } = routingAnswerDecision(config, input.answers);
   if (invalid.length) return apiError(context, 400, "invalid_answers", "Check the named routing questions.", invalid);
   const submissionId = createId();
