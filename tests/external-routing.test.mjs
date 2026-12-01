@@ -393,7 +393,7 @@ contract("ROUTE-005", "routed visitors book, are disqualified or abandon, and co
       const table = page.getByRole("table", { name: "Routing conversion" });
       await table.waitFor();
       for (const row of beforeReplay) {
-        const visible = table.getByRole("row").filter({ hasText: row.source });
+        const visible = table.getByRole("row").filter({ has: page.getByRole("cell", { name: row.source, exact: true }) });
         assert.deepEqual(await visible.getByRole("rowheader").allTextContents(), [form.title]);
         assert.deepEqual(await visible.getByRole("cell").allTextContents(), [
           row.route ?? "Default outcome", row.source, String(row.booked), String(row.disqualified), String(row.abandoned),

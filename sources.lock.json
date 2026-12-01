@@ -9943,7 +9943,7 @@
       "executable": false
     },
     "tests/external-routing.test.mjs": {
-      "sha256": "99d427c71b69d2689af3c62ad2ad99519549133b90ffaa783ccf02be94e238b0",
+      "sha256": "c8869c96eb7c1dca6a2969a4f7f011228f1d76873d63cf6be55d6de08c0fc25d",
       "executable": false
     },
     "tests/external-routing/parent-page.mjs": {
