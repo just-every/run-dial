@@ -166,11 +166,11 @@ export class AvailabilityRequestsRepository {
     if (existing.state !== "submitted") return "already_resolved";
     const timestamp = nowIso();
     const result = await this.binding.batch([
-      this.binding.prepare("UPDATE availability_requests SET state = ?, handled_at = ?, closed_at = ?, state_changed_by_operator_id = ?, updated_at = ? WHERE id = ? AND state = 'submitted'")
+      this.binding.prepare("UPDATE availability_requests SET state = ?, handled_at = ?, closed_at = ?, state_changed_by_operator_id = ?, updated_at = ? WHERE id = ? AND state = 'submitted' RETURNING id")
         .bind(state, state === "handled" ? timestamp : null, state === "closed" ? timestamp : null, operatorId, timestamp, id),
       this.lifecycleDeliveryCommand(existing, state, hostName, timestamp, "state", operatorId),
     ]);
-    if (result[0].meta.changes !== 1) return "already_resolved";
+    if (!result[0].results.length) return "already_resolved";
     const updated = await this.get(id);
     if (!updated) throw new Error("Alternative request disappeared after its state changed");
     return updated;
@@ -182,11 +182,11 @@ export class AvailabilityRequestsRepository {
     if (existing.state !== "submitted") return existing.bookingId === bookingId ? existing : "already_resolved";
     const timestamp = nowIso();
     const result = await this.binding.batch([
-      this.binding.prepare("UPDATE availability_requests SET state = 'handled', booking_id = ?, handled_at = ?, closed_at = NULL, state_changed_by_operator_id = ?, updated_at = ? WHERE id = ? AND state = 'submitted'")
+      this.binding.prepare("UPDATE availability_requests SET state = 'handled', booking_id = ?, handled_at = ?, closed_at = NULL, state_changed_by_operator_id = ?, updated_at = ? WHERE id = ? AND state = 'submitted' RETURNING id")
         .bind(bookingId, timestamp, operatorId, timestamp, id),
       this.lifecycleDeliveryCommand(existing, "handled", hostName, timestamp, "booking", bookingId),
     ]);
-    if (result[0].meta.changes !== 1) return "already_resolved";
+    if (!result[0].results.length) return "already_resolved";
     const updated = await this.get(id);
     if (!updated) throw new Error("Alternative request disappeared after booking linkage");
     return updated;

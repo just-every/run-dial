@@ -56,3 +56,19 @@ function formatWindows(windows: RequestMailDetails["windows"]) {
 function minutesToTime(value: number) {
   return `${String(Math.floor(value / 60)).padStart(2, "0")}:${String(value % 60).padStart(2, "0")}`;
 }
+
+export function requestOfferMail(input: { hostName: string; eventTitle: string; timezone: string; expiresAt: string; times: string[]; url: string }) {
+  const subject = `Times offered for ${input.eventTitle}`;
+  const intro = `${input.hostName} approved these times for your request. Choose one using your private booking link and the email address that received this offer.`;
+  const until = new Intl.DateTimeFormat("en-US", { timeZone: input.timezone, dateStyle: "medium", timeStyle: "short" }).format(new Date(input.expiresAt));
+  const expiry = `The offer expires ${until} (${input.timezone}).`;
+  return {
+    subject,
+    text: `${intro}\n\n${input.times.join("\n")}\n\n${expiry}\n${input.url}`,
+    html: renderBrandedMail({
+      businessName: input.hostName, heading: subject, intro, paragraphs: [expiry],
+      facts: [{ label: `Times in ${input.timezone}`, value: input.times.join("\n") }],
+      actions: [{ label: "Choose a time", href: input.url }],
+    }),
+  };
+}

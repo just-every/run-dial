@@ -33,7 +33,7 @@ import type { CalendarAdapter } from "../platform/calendar";
 import type { MailSender } from "../platform/mail";
 import type { CalendarExternalChangeHandler, ConnectionWatchObservers } from "../features/calendar-connection";
 import { AvailabilityRepository, AvailabilityService } from "../features/availability";
-import { AvailabilityRequestsRepository, AvailabilityRequestsService } from "../features/availability-requests";
+import { AvailabilityRequestOffers, AvailabilityRequestsRepository, AvailabilityRequestsService } from "../features/availability-requests";
 import { BookingsRepository, BookingsService, CalendarDeletionProbesRepository } from "../features/bookings";
 import { CalendarConnectionRepository, CalendarConnectionService } from "../features/calendar-connection";
 import { DeliveryRepository, DeliveryPreferencesRepository, ProviderDeliveryService } from "../features/delivery";
@@ -70,6 +70,7 @@ export function createServices(binding: D1Database, runtime: RuntimeEnvironment,
   const eventTypes = new EventTypesService(new EventTypesRepository(binding), hostProfile, { calendar, mail, recorded: { calendar: () => calendar.connectionHealth(), mail: () => deliveryRepository.mailHealth() } });
   const bookingLinks = new BookingLinksService(new BookingLinksRepository(binding), eventTypes, runtime.SESSION_SECRET);
   const availability = new AvailabilityService(new AvailabilityRepository(binding), hostProfile, eventTypes, calendar, bookingLinks);
+  const availabilityRequestsRepository = new AvailabilityRequestsRepository(binding);
   const bookingsRepository = new BookingsRepository(binding);
   const payments = new PaymentsService(binding, runtime, new ProcessorRequestsRepository(binding), adapters.paymentsTransport,adapters.paymentsClock);
   payments.setConversion((claim, payment, approval) => bookingsRepository.claim(claim, payment, approval));
@@ -125,7 +126,8 @@ export function createServices(binding: D1Database, runtime: RuntimeEnvironment,
     bookings,
     payments,
     reports: new ReportsService(new ReportFactsRepository(binding), hostProfile),
-    availabilityRequests: new AvailabilityRequestsService(new AvailabilityRequestsRepository(binding), eventTypes, hostProfile, runtime),
+    availabilityRequests: new AvailabilityRequestsService(availabilityRequestsRepository, eventTypes, hostProfile, runtime),
+    availabilityRequestOffers: new AvailabilityRequestOffers(availabilityRequestsRepository, hostProfile, eventTypes, availability, bookingLinks, runtime.APP_URL),
     embeds: new EmbedsService(new EmbedsRepository(binding), eventTypes, hostProfile),
     spaSurface: createSpaSurface(assets),
   };

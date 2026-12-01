@@ -2,6 +2,8 @@ import { z } from "zod";
 import { hostDateSchema, timeWindowSchema, validateNonOverlappingWindows } from "../../shared/scheduling";
 import type { EventTypeRecord } from "../event-types";
 
+export const requestOfferHoldHours = 24;
+
 const dateOverride = z.object({ hostDate: hostDateSchema, windows: z.array(timeWindowSchema).min(1).max(20) }).superRefine((value, context) => validateNonOverlappingWindows(value.windows, context, ["windows"]));
 export const oneOffOverridesSchema = z.object({
   durationMinutes: z.number().int().min(5).max(480),
@@ -34,6 +36,6 @@ export type BookingLinkRecord = {
   id: string; eventTypeId: string; kind: BookingLinkInput["kind"]; overridesJson: string | null;
   expiresAt: string; consumedAt: string | null; consumedBookingId: string | null; revokedAt: string | null;
   offeredSlotsJson: string | null; holdUntil: string | null;
-  createdAt: string; updatedAt: string; tokenHash: string | null;
+  createdAt: string; updatedAt: string; tokenHash: string | null; requestId: string | null; inviteeEmail?: string; requestOfferSupported?: number;
 };
-export type LinkEvent = EventTypeRecord & { bookingLink?: { id: string; kind:BookingLinkInput["kind"]; expiresAt: string; offeredStarts?: string[]; dates?: z.infer<typeof oneOffOverridesSchema>["dates"] } };
+export type LinkEvent = EventTypeRecord & { bookingLink?: { id: string; kind:BookingLinkInput["kind"]; expiresAt: string; offeredStarts?: string[]; requestSlots?: Array<{ startAt: string; endAt: string }>; dates?: z.infer<typeof oneOffOverridesSchema>["dates"] } };

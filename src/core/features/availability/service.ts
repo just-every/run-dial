@@ -9,7 +9,7 @@ import { loadAvailabilityInput, type OperatorAvailabilityOptions } from "./input
 import { hostDateForInstant, buildRecommendationContext, listAvailableSlots, rankSlots, type AvailableSlot, type BusyInterval } from "./engine";
 import { AvailabilityRepository } from "./repository";
 import { diagnoseAvailability } from "./diagnostics";
-import { requestSlots, requestWindowsByHostDate, type RequestSlot } from "./request-slots";
+import { approvedRequestSlots, requestSlots, requestWindowsByHostDate, type RequestSlot } from "./request-slots";
 
 export type CalendarBusyRead =
   | { kind: "ok"; calendarRequired?: boolean; observedAt: string; intervals: BusyInterval[] }
@@ -116,13 +116,13 @@ export class AvailabilityService {
       : { kind: "slot_invalid" as const, exclusions: diagnoseAvailability(loaded.input, startAt, now).exclusions };
   }
 
-  async findRequestSlots(event: LinkEvent, hostZone: string, requested: Parameters<typeof requestWindowsByHostDate>[0], inviteeZone: string, starts?: ReadonlySet<string>, now = new Date()) {
+  async findRequestSlots(event: LinkEvent, hostZone: string, requested: Parameters<typeof requestWindowsByHostDate>[0], inviteeZone: string, inviteeEmail: string, starts?: ReadonlySet<string>, now = new Date()) {
     const dates = requestWindowsByHostDate(requested, inviteeZone, hostZone, now);
     const candidates: RequestSlot[] = [];
     const selectedDays = starts && new Set([...starts].map(start => hostDateForInstant(start, hostZone)));
     for (const [day, windows] of dates) {
       if (selectedDays && !selectedDays.has(day)) continue;
-      const loaded = await this.loadInput({ ...event, requestOnly: false }, hostZone, day, 1, now, "fresh", { overrideNoticeAndHorizon: false });
+      const loaded = await this.loadInput({ ...event, requestOnly: false }, hostZone, day, 1, now, "fresh", { overrideNoticeAndHorizon: false, inviteeEmail });
       if (!loaded) return { kind: "calendar_unavailable" as const };
       candidates.push(...requestSlots(loaded.input, windows).filter(slot => !starts || starts.has(slot.startAt)));
       if (candidates.length >= 3) break;
@@ -154,7 +154,10 @@ export class AvailabilityService {
     const loaded = await this.loadInput(event, hostTimeZone, firstDate, days, now, freshness, operatorOverride, excludedBookingId);
     if (!loaded) return { state: "temporarily_unavailable", provider: "calendar_provider_unavailable", slots: [] };
     const { input, range } = loaded;
-    const slots = listAvailableSlots(input).filter(slot=>!event.bookingLink?.offeredStarts || event.bookingLink.offeredStarts.includes(slot.startAt));
+    const offer = event.bookingLink;
+    const slots = offer?.requestSlots
+      ? approvedRequestSlots(input, offer.requestSlots)
+      : listAvailableSlots(input).filter(slot => !offer?.offeredStarts || offer.offeredStarts.includes(slot.startAt));
     const rankedSlots = slots.length && operatorOverride.includeRecommendations !== false
       ? rankSlots(slots, buildRecommendationContext(input, range, inviteeTimeZone), slots.length) : [];
     return { state: "available", calendarRequired: loaded.calendarRequired, week: firstDate, slots, recommendations: rankedSlots.slice(0, 5), rankedSlots };

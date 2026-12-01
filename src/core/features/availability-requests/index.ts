@@ -10,3 +10,4 @@ export type {
   RequestProfileReader,
 } from "./service";
 export type { RequestComposition, RequestRecord, RequestedWindow, RequestState } from "./repository";
+export { AvailabilityRequestOffers } from "./offers";

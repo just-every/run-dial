@@ -3,6 +3,7 @@ export type ProviderFailureCode =
   | "meeting_creation_failed"
   | "superseded_occurrence"
   | "poll_reminder_inactive"
+  | "request_offer_inactive"
   | "operator_removed"
   | "workflow_authority_revoked"
   | "operator_mail_outcome_unknown"

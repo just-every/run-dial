@@ -7,7 +7,7 @@ import { datePlus, firstInstantOfHostDate } from "./timezone";
 import { endOfHostDate } from "./date-bounds";
 import { withoutIntervals } from "./intervals";
 
-export type OperatorAvailabilityOptions = { overrideNoticeAndHorizon: boolean; overridePublishedAvailability?: boolean; includeRecommendations?: boolean };
+export type OperatorAvailabilityOptions = { overrideNoticeAndHorizon: boolean; overridePublishedAvailability?: boolean; includeRecommendations?: boolean; inviteeEmail?: string };
 /** One authoritative, bounded read context for offers, selection and private diagnostics. */
 export async function loadAvailabilityInput(
   dependencies: { repository: AvailabilityRepository; calendar: CalendarBusyReader; eventTypes: EventTypesService },
@@ -26,7 +26,7 @@ export async function loadAvailabilityInput(
     dependencies.calendar.readBusy({ startAt: busyStart, endAt: busyEnd, freshness }),
     dependencies.repository.listInternalClaims(busyStart, busyEnd, excludedBookingId, event.hostDayBookingLimit === null ? [] : Array.from({ length: days }, (_, day) => datePlus(firstDate, day)), event.bookingLink?.id),
     event.bookingLink?.dates ? Promise.resolve(event.bookingLink.dates.map(date => ({ hostDate: date.hostDate, mode: "open" as const, windows: date.windows }))) : dependencies.eventTypes.effectiveDateOverrides(event.id, firstDate, days),
-    dependencies.repository.limitsForRange(event.id, hostTimeZone, firstDate, days, excludedBookingId),
+    dependencies.repository.limitsForRange(event.id, hostTimeZone, firstDate, days, excludedBookingId, operatorOverride.inviteeEmail),
   ]);
   if (busy.kind !== "ok" || !overrides || (event.locationType === "google_meet" && busy.calendarRequired === false)) return undefined;
   const ownEvents = await dependencies.repository.listOwnCalendarEvents(busyStart, busyEnd, busy.observedAt);

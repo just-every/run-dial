@@ -9,6 +9,13 @@ const publicEventSchema = z.object({ handle: z.string().regex(/^[a-z0-9-]+$/).ma
 const requestIdSchema = z.object({ id: z.string().length(26) });
 const reviewNonceSchema = z.object({ nonce: z.string().min(43).max(128) });
 const receiptNonceSchema = z.object({ nonce: z.string().min(43).max(128).regex(/^[A-Za-z0-9_-]+$/) });
+const approvedTimesSchema = z.object({
+  times: z.array(z.object({
+    startAt: z.iso.datetime(),
+    endAt: z.iso.datetime(),
+    outsidePublishedHours: z.boolean(),
+  })).min(1).max(3),
+}).refine(({ times }) => new Set(times.map(time => time.startAt)).size === times.length, { path: ["times"], message: "Choose distinct offered times." });
 const requestStateSchema = z.object({ state: z.enum(["handled", "closed"]) });
 const requestListQuerySchema = z.object({ state: z.enum(["submitted", "handled", "closed"]).optional() });
 
@@ -83,6 +90,25 @@ export const availabilityRequestRoutes = new Hono<AppEnvironment>()
   .get("/api/app/availability-requests/:id", validate("param", z.object({ id: z.string().min(1).max(200) })), async (context) => {
     const request = await context.get("services").availabilityRequests.getForOperator(context.req.valid("param").id);
     return request ? context.json(request) : apiError(context, 404, "availability_request_not_found", "The alternative-time request does not exist.");
+  })
+  .get("/api/app/availability-requests/:id/offer", validate("param", requestIdSchema), async context => {
+    const result = await context.get("services").availabilityRequestOffers.review(context.req.valid("param").id);
+    if (result.kind === "review") return context.json(result);
+    if (result.kind === "not_found") return apiError(context, 404, result.kind, "The alternative-time request does not exist.");
+    if (result.kind === "calendar_unavailable") return apiError(context, 503, result.kind, "Dial could not check the calendar. Try again shortly.");
+    if (result.kind === "unsupported") return apiError(context, 409, result.kind, "Offers require a published event with free, automatic one-on-one booking.");
+    return apiError(context, 409, result.kind, "This request has already been resolved.");
+  })
+  .post("/api/app/availability-requests/:id/offer", validate("param", requestIdSchema), validate("json", approvedTimesSchema), async context => {
+    const result = await context.get("services").availabilityRequestOffers.send(context.req.valid("param").id, context.req.valid("json").times);
+    if (result.kind === "sent") return context.json({ expiresAt: result.expiresAt }, 201);
+    if (result.kind === "not_found") return apiError(context, 404, result.kind, "The alternative-time request does not exist.");
+    if (result.kind === "calendar_unavailable") return apiError(context, 503, result.kind, "Dial could not check the calendar. Try again shortly.");
+    if (result.kind === "unsupported") return apiError(context, 409, result.kind, "Offers require a published event with free, automatic one-on-one booking.");
+    if (result.kind === "active") return apiError(context, 409, result.kind, "This request already has an active offer.");
+    if (result.kind === "resolved") return apiError(context, 409, result.kind, "This request has already been resolved.");
+    if (result.kind === "not_ready") return apiError(context, 409, result.kind, "This event is not ready to accept a private booking.", result.missing);
+    return apiError(context, 409, result.kind, "The offer could not be sent. Refresh suggestions and review the available times.");
   })
   .post("/api/app/availability-requests/:id/state", validate("param", requestIdSchema), validate("json", requestStateSchema), async (context) => {
     const result = await context.get("services").availabilityRequests.transitionForOperator(

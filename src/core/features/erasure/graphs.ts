@@ -29,9 +29,13 @@ export function bookingGraph(statements?: Declaration["statements"]) {
 export function requestGraph(statements?: Declaration["statements"]) {
   return defineErasure({ entity: "availability-request", root: { table: "availability_requests" }, statements,
     edges: [
+      child("booking_links", "availability_requests", "availability_request_id"),
+      child("booking_link_tokens", "booking_links", "link_id"),
+      child("booking_nonces", "booking_links", "link_id"),
       ...["availability_request_windows", "availability_request_review_nonces", "ext_custom_field_values", "delivery_outbox"].map(table => child(table, "availability_requests", "request_id")),
       ...mailEdges,
     ],
+    redact: [{ table: "meeting_polls", from: "booking_links", on: { hold_link_id: "id" }, set: { hold_link_id: null }, reason: "A poll remains independent of an erased request offer." }],
   });
 }
 

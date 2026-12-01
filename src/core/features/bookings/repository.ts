@@ -109,6 +109,9 @@ export class BookingsRepository {
       ...outboxStatements(this.binding, input.bookingId, input.occurrenceId, input.calendarPayload, input.emails, input.now),
       ...conversionStatements(this.binding, input),
       this.binding.prepare("UPDATE booking_links SET consumed_at=?,consumed_booking_id=?,updated_at=? WHERE id=(SELECT link_id FROM booking_nonces WHERE id=?) AND consumed_at IS NULL AND EXISTS(SELECT 1 FROM bookings WHERE id=?)").bind(input.now,input.bookingId,input.now,input.nonceId,input.bookingId),
+      this.binding.prepare(`UPDATE availability_requests SET state = 'handled', booking_id = ?, handled_at = ?, updated_at = ?
+        WHERE state = 'submitted' AND id = (SELECT availability_request_id FROM booking_links WHERE consumed_booking_id = ?)`)
+        .bind(input.bookingId, input.now, input.now, input.bookingId),
       payment || approval
         // The hold consumed the nonce when the slot was held; the paid booking becomes its replay result.
         ? this.binding.prepare("UPDATE booking_nonces SET result_booking_id = ? WHERE id = ? AND nonce_hash = ? AND EXISTS (SELECT 1 FROM bookings WHERE id = ?)").bind(input.bookingId, input.nonceId, input.nonceHash, input.bookingId)

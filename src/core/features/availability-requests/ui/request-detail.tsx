@@ -1,6 +1,7 @@
 import { ExtensionSlot } from "../../../app/extensions";
 import { Badge, Button, buttonClassName } from "../../../app/ui/primitives";
 import { operatorTimestamp } from "../../../shared/operator-format";
+import { RequestOffer } from "./request-offer";
 
 export type RequestState = "submitted" | "handled" | "closed";
 export type AvailabilityRequest = { id: string; eventTitle: string; inviteeName: string; inviteeEmail: string; inviteeTimezone: string; note: string | null; state: RequestState; bookingId: string | null; submittedAt: string; windows: Array<{ inviteeLabel: string; hostLabel: string }> };
@@ -24,6 +25,7 @@ export function RequestDetail({ request, onTransition, onErase, working, hostTim
       </dd></div>
       {request.note ? <div><dt className="text-[13px] font-[650] text-muted">Note</dt><dd className="mt-1 whitespace-pre-wrap text-ink">{request.note}</dd></div> : null}
     </dl>
+    {request.state === "submitted" && hostTimezone ? <RequestOffer id={request.id} disabled={working} hostTimezone={hostTimezone} inviteeTimezone={request.inviteeTimezone} /> : null}
     <ExtensionSlot id="availability-request.detail.after.v1" entityId={request.id} />
     <div className="mt-6 flex flex-wrap items-start gap-3">
       {request.state === "submitted" ? <a className={buttonClassName()} href={`/app/bookings/new?requestId=${encodeURIComponent(request.id)}`}>Create agreed booking</a> : <p className="self-center text-sm font-semibold text-muted">{request.state === "handled" ? "This request has been handled." : "This request has been closed."}</p>}

@@ -2,7 +2,7 @@
 
 # Implemented contract claims
 
-The contract census is 90 done / 36 partial / 63 missing (189 clauses).
+The contract census is 90 done / 37 partial / 62 missing (189 clauses).
 
 Read each claim with its full requirement and acceptance in [CONTRACT.md](../CONTRACT.md). A partial or missing claim keeps its remaining work explicit.
 
@@ -1002,11 +1002,11 @@ Evidence: None.
 
 Gap: No implementing code yet.
 
-AGENT-002 is missing: Exception negotiator.
+AGENT-002 is partial: Exception negotiator.
 
-Evidence: None.
+Evidence: `tests/booking-wire.test.mjs` (`[AGENT-002]`) — hosts approve and email only selected request times and the booked link releases unused holds.
 
-Gap: No agent constraint solver, exception proposals or approval-to-offered-times flow ships; alternative requests are handled manually.
+Gap: The single-host Requests inbox suggests up to three options in the invitee’s windows for free, automatic one-on-one events, flags published-hours exceptions, and emails only approved options on a private link held for up to 24 hours. Reply and urgent-routing triggers, movable holds and travel-aware decisions, delegated agent grants and multi-host negotiation remain open.
 
 AGENT-003 is missing: Unanswered-thread follow-up.
 

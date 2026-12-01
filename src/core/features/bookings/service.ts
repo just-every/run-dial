@@ -191,7 +191,7 @@ export class BookingsService {
     if (resolveEventDuration(event, requestedDuration) === undefined) return { kind: "invalid_duration" };
     if (requestedDuration !== selectedDuration) return { kind: "invalid_nonce" };
     const invitee = validateInvitee(event, { name: input.name, email: input.email, answers: input.answers });
-    if (!invitee) return { kind: "invalid_answers" };
+    if (!invitee || (offer?.inviteeEmail && offer.inviteeEmail !== invitee.email)) return { kind: "invalid_answers" };
     const guests = normalizedGuests(input.guests, invitee.email, await this.repository.guests.limit(event.id));
     if (!guests || (event.groupCapacity != null && guests.length > 0)) return { kind: "invalid_answers" };
     invitee.guests = guests;
@@ -231,6 +231,7 @@ export class BookingsService {
     if (event.groupCapacity != null && quote) return { kind: "payments_unavailable", reason: "Group seats currently support free events without saved-card fees only." };
     if (quote?.kind === "unavailable") return { kind: "payments_unavailable", reason: quote.reason };
     const paymentApproval = await this.repository.approvals.settings(event.id);
+    if (offer?.event.bookingLink?.requestSlots && (quote || paymentApproval.required)) return { kind: "slot_invalid" };
     let entitlement: import("../payments/entitlement-repository").Redemption|undefined;
     if(input.redemption) {
       if(!this.payments || !quote || quote.saveCard || quote.taxRequired || paymentApproval.required)return {kind:"entitlement_refused",reason:"credit_payment_terms_unsupported",balance:0};

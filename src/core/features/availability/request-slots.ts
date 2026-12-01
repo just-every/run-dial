@@ -1,5 +1,6 @@
+import { diagnoseAvailability } from "./diagnostics";
 import { type AvailableSlot, type SlotEngineInput, listAvailableSlots } from "./engine";
-import { datePlus, hostDateAt } from "./timezone";
+import { datePlus, hostDateAt, zonedOffsetLabel } from "./timezone";
 import { fitsWindow, windowSpans, type WindowSpan } from "./window-spans";
 import { windowsForDate } from "./windows";
 
@@ -43,4 +44,20 @@ export function requestSlots(input: SlotEngineInput, requested: WindowSpan[]): R
   return [...ordinary, ...exceptions]
     .filter(slot => fitsWindow(requested, new Date(slot.startAt), new Date(slot.endAt)))
     .sort((left, right) => left.startAt.localeCompare(right.startAt));
+}
+
+
+/** The private link rechecks live constraints for the exact approved intervals. */
+export function approvedRequestSlots(input: SlotEngineInput, approved: ReadonlyArray<{ startAt: string; endAt: string }>): AvailableSlot[] {
+  const exceptions = requestExceptionInput({ ...input, constraints: { ...input.constraints, slotIncrementMinutes: 1 } });
+  const endDate = datePlus(input.fromHostDate, input.days);
+  return approved.flatMap(slot => {
+    const start = new Date(slot.startAt);
+    const hostDate = hostDateAt(start, input.hostTimeZone);
+    if (hostDate < input.fromHostDate || hostDate >= endDate) return [];
+    const result = diagnoseAvailability(exceptions, slot.startAt, input.now ?? new Date());
+    return result.valid && result.endAt === slot.endAt
+      ? [{ ...slot, hostDate, hostOffset: zonedOffsetLabel(start, input.hostTimeZone) }]
+      : [];
+  });
 }
