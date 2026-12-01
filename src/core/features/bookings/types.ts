@@ -1,3 +1,4 @@
+import type { SchedulingHost } from "../../shared/scheduling-host";
 import type { ClickIds } from "../analytics";
 import type { BookingAttribution } from "./link-context";
 import type { EventQuestionInput, EventTypeRecord } from "../event-types";
@@ -58,7 +59,7 @@ export type BookingCalendarConflict = {
   state: "open" | "restored" | "cancelled";
   createdAt: string;
 };
-export type BookingRecord = {
+export type BookingRecord = SchedulingHost & {
   rescheduleRequest?: import("./reschedule-requests").RescheduleRequest;
   changePolicy?: import("../../shared/change-policy").ChangePolicyDecision;
   lockedTimezone?: string;

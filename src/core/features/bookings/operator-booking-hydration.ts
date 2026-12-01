@@ -4,6 +4,7 @@ import type { EventBookingPolicy } from "../../shared/booking-policy";
 import type { BookingCalendarConflict, BookingDelivery, BookingHistoryEntry, BookingOccurrence, BookingRecord } from "./types";
 
 export type OperatorBookingRow = {
+  calendarFreeHostId?: string | null;
   imported: number;
   attributionJson: string;
   postBookingRedirectUrl: string | null;

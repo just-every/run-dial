@@ -24,7 +24,7 @@ export function HoursPage() {
     const token = ++epoch.current;
     setError(false);
     try {
-      const [hoursResponse, limitsResponse] = await Promise.all([api.api.app.hours.$get(), api.api.app["booking-limits"][":scope"].$get({ param: { scope: "host" } })]);
+      const [hoursResponse, limitsResponse] = await Promise.all([api.api.app.hours.$get({ query: {} }), api.api.app["booking-limits"][":scope"].$get({ param: { scope: "host" } })]);
       if (!hoursResponse.ok || !limitsResponse.ok) throw new Error();
       const [hours, limits] = await Promise.all([hoursResponse.json(), limitsResponse.json()]);
       if (token === epoch.current) setData(current => current ?? { hours, limits });
@@ -55,7 +55,7 @@ function HoursSettings({ data: { hours, limits } }: { data: Read }) {
     <PageHeader title="Hours" description="When people can book you." />
     <Card className="min-w-0 p-5 sm:p-6">
       <SectionHeading title="Your hours" icon="clock" action={<SavedMark state={form.state("windows")} />} />
-      <p className="mb-5 mt-2 text-sm text-soft">Every event uses these unless it has its own. {profile?.timezone ? `Times are in ${profile.timezone.replaceAll("_", " ")}.` : "Set your time zone in Profile."}</p>
+      <p className="mb-5 mt-2 text-sm text-soft">Your events use these hours by default. {profile?.timezone ? `Times are in ${profile.timezone.replaceAll("_", " ")}.` : "Set your time zone in Profile."}</p>
       <WeeklyHours windows={form.values.windows} onChange={windows => form.choose("windows", windows)} />
       <SaveFailed id="your-windows-failed" state={form.state("windows")} what="your hours" choice onRetry={form.retry} />
     </Card>

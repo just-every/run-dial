@@ -17,7 +17,7 @@ const closuresRefused = (context: Context, fields: string[]) => apiError(context
 const closuresInput = scheduleInputSchema.pick({ blockUsHolidays: true, reopenedHolidays: true, timeOff: true }).strict();
 
 export const availabilityControlRoutes = new Hono<AppEnvironment>()
-  .get("/api/app/hours", async context => context.json(await context.get("services").yourHours.read()))
+  .get("/api/app/hours", validate("query", z.object({ eventId: z.string().length(26).optional() })), async context => context.json(await context.get("services").yourHours.read(context.req.valid("query").eventId)))
   .put("/api/app/hours/closures", validate("json", closuresInput), async context => context.json(await context.get("services").yourHours.saveClosures(context.req.valid("json"))))
   .get("/api/app/availability-schedules", async context => context.json(await context.get("services").namedSchedules.list()))
   .post("/api/app/availability-schedules", validate("json", scheduleInputSchema), async context => {

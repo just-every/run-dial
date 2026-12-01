@@ -1,3 +1,4 @@
+import { eventHostSql } from "../../shared/scheduling-host";
 import { z } from "zod";
 import type { BookingLimitExclusion, BookingLimitsConfig } from "./booking-limits";
 import { bookingLimitPeriods } from "./booking-limit-periods";
@@ -34,15 +35,15 @@ export async function bookingLimitsForRange(
       occurrence.end_at AS endAt FROM booking_occurrences occurrence
     JOIN bookings booking ON booking.id = occurrence.booking_id
     WHERE occurrence.is_current = 1 AND occurrence.blocks_time = 1 AND booking.state IN ('confirmed', 'rescheduled')
-      AND booking.id IS NOT ?`;
+      AND booking.id IS NOT ? AND booking.calendar_free_host_id IS ${eventHostSql("?")}`;
   const [counts, sameInvitee] = await Promise.all([
     hasCaps ? binding.prepare(`${selection} AND occurrence.start_at >= ? AND occurrence.start_at < ?`)
-      .bind(excludedBookingId ?? null, from, until).all<Occurrence>() : undefined,
+      .bind(excludedBookingId ?? null, eventId, from, until).all<Occurrence>() : undefined,
     email && gapMs > 0 ? binding.prepare(`${selection}
         AND lower(trim(booking.invitee_email)) = ?
         AND unixepoch(occurrence.start_at, 'subsec') * 1000 < ?
         AND unixepoch(occurrence.end_at, 'subsec') * 1000 > ?`)
-      .bind(excludedBookingId ?? null, email, Date.parse(until) + gapMs, Date.parse(from) - gapMs)
+      .bind(excludedBookingId ?? null, eventId, email, Date.parse(until) + gapMs, Date.parse(from) - gapMs)
       .all<Occurrence>() : undefined,
   ]);
   const occurrences = (counts?.results ?? []).map((row) => ({
