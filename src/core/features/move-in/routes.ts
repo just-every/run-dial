@@ -31,7 +31,7 @@ export const moveInRoutes=new Hono<AppEnvironment>()
   const form=await c.req.formData();const parsed=input.parse(JSON.parse(String(form.get('options'))));
   const files:SavedFile[]=[];let total=0;for(const file of form.getAll('files')){if(!(file instanceof File))throw new Error('Choose saved response files.');total+=file.size;if(total>importLimits.maxBytes)throw new Error('Upload exceeds 8 MiB.');files.push({name:file.name,bytes:new Uint8Array(await file.arrayBuffer())});}
   const service=c.get('services').moveIn,session=c.get('session');
-  if(action==='preview'){const {report,uploadIdentity}=await service.preview(files,parsed.choices,parsed.asOf,session,parsed.uploadIdentity);return c.json({report,uploadIdentity});}
+  if(action==='preview'){const {report,uploadIdentity,acuityIntake}=await service.preview(files,parsed.choices,parsed.asOf,session,parsed.uploadIdentity);return c.json({report,uploadIdentity,acuityIntake});}
   return c.json(await service.apply(files,parsed.choices,parsed.asOf,parsed.fingerprint??'',parsed.acknowledged??false,session,parsed.uploadIdentity));
  })
  .get('/api/app/move-in/switch-over',async c=>{await c.get('services').moveIn.backfill(c.get('session'));return c.json(await c.get('services').switchOver.read());})

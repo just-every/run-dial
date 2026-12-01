@@ -1,7 +1,7 @@
 import { reportV2 } from './report-schema';
 import { planD1Import, canonicalJson, sha256, type D1ImportContext, type ImportPlan, type TargetEffect } from '../../../../modules/import-kit/src/d1/index.ts';
 import { deriveOpaqueToken, hashToken } from '../../platform/auth/tokens';
-import { readSavedFiles, namespace, importLimits, type SavedFile } from './source';
+import { type readSavedFiles, namespace, importLimits } from './source';
 import { readFileSource } from '../../../../modules/import-kit/src/readers/index.ts';
 import { stableId, json, validZone, safeText, type Choices, type NativeValue, type Snapshot, type Accounting } from './model';
 import { mapEvent } from './map-events';
@@ -16,9 +16,9 @@ import type { Difference } from './difference-report';
 export type CatchUp={known:Set<string>;imported:ImportedBooking[]};
 /** The capture's identity: its file names and digests, as the upload review binds them. */
 export const captureIdentity=(artifacts:Array<{name:string;sha256:string;size:number}>)=>sha256(canonicalJson(artifacts.map(a=>({name:a.name,sha256:a.sha256,size:a.size})).sort((a,b)=>a.name.localeCompare(b.name))));
-export async function planMoveIn(files:SavedFile[],choices:Choices,asOf:string,snapshot:Snapshot,context:D1ImportContext,secret:string,nonces:string[],catchUp?:CatchUp){
+export async function planMoveIn(source:Awaited<ReturnType<typeof readSavedFiles>>,choices:Choices,asOf:string,snapshot:Snapshot,context:D1ImportContext,secret:string,nonces:string[],catchUp?:CatchUp){
  if(!Number.isFinite(Date.parse(asOf)))throw new Error('Invalid as-of instant.');
- const {bundle,data,origins,capturedAt,losses}=await readSavedFiles(files);const user=data.user[0];
+ const {bundle,data,origins,capturedAt,losses,provider}=source;const user=data.user[0];
  const zone=choices.zone??String(snapshot.profile?.timezone??user.timezone);if(!validZone(zone))throw new Error('Choose a valid IANA host timezone.');
  const effects=new Map<string,TargetEffect>();
  const artifact=bundle.artifacts[0],capture=captureIdentity(bundle.artifacts);
@@ -29,14 +29,16 @@ export async function planMoveIn(files:SavedFile[],choices:Choices,asOf:string,s
   const related=new Set([sourceId]);
   if(kind==='booking')for(const invitee of data.invitees.filter(i=>i.event===sourceId))related.add(invitee.uri);
   if(kind==='event')for(const association of data.event_availability.filter(a=>a.event_type===sourceId))if(association.availability_rule.uri)related.add(association.availability_rule.uri);
-  accounting=[...accounting,...losses.filter(loss=>related.has(loss.sourceId)).map(loss=>({kind:'settings' as const,sourceId,name:loss.field,outcome:'skipped' as const,reason:loss.reason}))];
+  accounting=[...accounting,...losses.filter(loss=>related.has(loss.sourceId)).map((loss):Accounting=>({kind:provider==='acuity'&&loss.resource==='invitees'?'questions':'settings',sourceId,name:loss.field,outcome:'skipped',reason:loss.reason}))];
   const origin=origins.get(`${({profile:'user',event:'event_types',booking:'scheduled_events'} as Record<string,string>)[kind]}:${sourceId}`)??artifact;
   const input=json({raw:payload,accounting});if(value)effects.set(sourceId,{targetKind:kind,targetId:stableId(sourceId),value:json(value)});
   if(catchUp){pending.push({kind,sourceId,input});return;}
   bundle.records.push({namespace,kind,sourceId,payload:input,payloadHash:sha256(canonicalJson(input)),artifactHash:origin.sha256,location:{artifact:origin.name}});
  }
- const profileId=stableId(user.uri);const profileReason=snapshot.profile?`Existing host profile retained: name ${user.name} → ${snapshot.profile.name}; zone ${user.timezone} → ${snapshot.profile.timezone}; handle ${user.slug} → ${snapshot.profile.handle}.`:'Name, source scheduling handle and chosen timezone retained.';
  let profile:NativeValue|undefined;
+ if(provider==='acuity'&&!snapshot.profile)throw new Error('Save your workspace host profile in Profile before importing Acuity appointments.');
+ const profileId=stableId(user.uri);
+ const profileReason=provider==='acuity'?'The CSV has no host profile. Dial retains this workspace’s existing host profile.':snapshot.profile?`Existing host profile retained: name ${user.name} → ${snapshot.profile.name}; zone ${user.timezone} → ${snapshot.profile.timezone}; handle ${user.slug} → ${snapshot.profile.handle}.`:'Name, source scheduling handle and chosen timezone retained.';
  if(known('profile',user.uri)){alreadyHere.profile++;if(choices.zone&&choices.zone!==snapshot.profile?.timezone)throw new Error('Change your saved host timezone in Profile before adopting that schedule zone.');}
  else{
   if(!snapshot.profile){safeText(user.name,120,'Host name');if(!/^[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(user.slug)||user.slug.length>80)throw new Error('Source handle is invalid; save a valid Dial host profile first.');profile={tables:{host_profiles:[{id:profileId,singleton_key:'default',handle:user.slug,name:user.name,title:'',biography:'',timezone:zone,created_at:asOf,updated_at:asOf}],profile_focus_areas:[],social_proof_entries:[]}};}
@@ -65,8 +67,14 @@ export async function planMoveIn(files:SavedFile[],choices:Choices,asOf:string,s
    continue;
   }
   const token=await deriveOpaqueToken(nonces[index],secret,'dial.move-in.manage.v1');const tokenHash=await hashToken(token,secret);
-  const mapped=mapBooking(raw,data,events,snapshot,zone,asOf,tokenHash,context.authorization.principalId);
-  record('booking',raw.uri,{event:raw,invitees},[mapped.accounting],mapped.value);
+  const mapped=mapBooking(raw,data,events,snapshot,zone,asOf,tokenHash,context.authorization.principalId,provider);
+  const accounting=[mapped.accounting];
+  if(provider==='acuity'){
+   for(const invitee of invitees)for(const {question} of invitee.questions_and_answers){
+    accounting.push({kind:'questions',sourceId:raw.uri,name:question,outcome:mapped.value?'imported':'skipped',reason:mapped.value?`Saved intake answer for ${invitee.name}.`:`Intake answer for ${invitee.name} stays in Acuity. ${mapped.accounting.reason}`});
+   }
+  }
+  record('booking',raw.uri,{event:raw,invitees},accounting,mapped.value);
  }
  const links=data.event_types.flatMap(raw=>{const url=schedulingUrl(raw);return url?[{eventTypeId:stableId(raw.uri),url}]:[];});
  // A catch-up of bytes another import already saved is a new review: its metadata is its own source record.

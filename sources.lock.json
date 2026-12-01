@@ -887,7 +887,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "ddd47f5c0b9b46b527ae36703bc10bf92904ba2ec2d83318cd07a0480317848b",
+      "sha256": "638a1bf6dfeb9bf61c206e82bb69f522d31781d98b3ac6a2454ffc4d8390ac1b",
       "executable": false
     },
     "ADAPTERS.md": {
@@ -923,7 +923,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "50773a4e180c0d29f205316fb91173fd52da7f5997a7c55141f2ecce26d5f654",
+      "sha256": "41905bf9f472e7c5bdf4bcbb21a3580d4123c7b1793087a3d2ea4ed9765caf9d",
       "executable": false
     },
     "DEMO.md": {
@@ -971,7 +971,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "5009c361eb9f7cd2e76462f20786e71cca06623169f87caec15a679365d649e2",
+      "sha256": "cf33b35bb80440e0df16996ecdbeff523a4cba6de4a882ca65b960eba57fb54d",
       "executable": false
     },
     "docs/getting-started.md": {
@@ -987,7 +987,7 @@
       "executable": false
     },
     "docs/importing.md": {
-      "sha256": "faf83b1826f63731dbf18cadabfb7cbaf706564e9ac7407244b3330903116818",
+      "sha256": "2f2149657f697d2afeb1160aea54284debc768b7492faa2e3ace3eab1f199442",
       "executable": false
     },
     "docs/install.md": {
@@ -1695,7 +1695,7 @@
       "executable": false
     },
     "HANDOVER.md": {
-      "sha256": "7abe7868535ea74a523b2672eccca78987b81b2483d50a9f4e870456bf9cf20a",
+      "sha256": "3438215dbaca285d885c0357dfae80c99fbd45e748abc14d9d4f76265a914e71",
       "executable": false
     },
     "LICENSE": {
@@ -4375,7 +4375,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "cdafb62ef71bc98352185fcc7dc6ceea79bd6c5adff2411a61ae23a3e97d3120",
+      "sha256": "37ee68327eb9b6f6a187268a13cb36d4ae14363ce10a1644292fd57b6433a09d",
       "executable": false
     },
     "RELEASE.md": {
@@ -4886,6 +4886,10 @@
       "sha256": "cbb6e84f51a2010c3fe7940d231abe222d48a3743ea2513f7f73b9ab2b52a484",
       "executable": false
     },
+    "scripts/move-in-browser-acuity.mjs": {
+      "sha256": "05a3d8808fde8eb48e078d2832296494e1423568e8f8e569df4ae52ccc3148da",
+      "executable": false
+    },
     "scripts/move-in-browser-catch-up.mjs": {
       "sha256": "7cc2afd9f74d2a416ccbe488ffd749d1d4ca00fe4a1f688339d9a0e20e6328f4",
       "executable": false
@@ -5111,7 +5115,7 @@
       "executable": false
     },
     "scripts/verify-move-in-browser.mjs": {
-      "sha256": "5a6fe5963c6030ae2ecce17e1acdee641922a0fd9326b3f0af92b75eb908c367",
+      "sha256": "036228864a56d191ead3b037bf7e0fb9b280ff273bf0a03c5de057755af2f9d4",
       "executable": false
     },
     "scripts/verify-operator-change.mjs": {
@@ -7011,7 +7015,7 @@
       "executable": false
     },
     "src/core/features/move-in/external-source.ts": {
-      "sha256": "2b7cdc923ef12367d5a503d2331542a729ae2f967b9051ac49e5f68e06a5693a",
+      "sha256": "0f92dd731dfb746d6797eff7e5f5ea2c66f3dd919106ccc668a80cd7f9c9604f",
       "executable": false
     },
     "src/core/features/move-in/facts.ts": {
@@ -7022,8 +7026,12 @@
       "sha256": "1d95a0d95c5db6a6daccf51fba31be751241c340c1d975d4d5561073efef26e5",
       "executable": false
     },
+    "src/core/features/move-in/intake-review.ts": {
+      "sha256": "38ffc9a62f3469a87dfb1d94d354327dfbbfdf0f4f323da183d30d8b94486d51",
+      "executable": false
+    },
     "src/core/features/move-in/map-bookings.ts": {
-      "sha256": "8658684819dce915f6a4b85c40766cadaf9ecd9c4a67390711ae460d0de776c5",
+      "sha256": "167bcc94bc0440a95302662102b2fc23461b39e81c9a841a62873cde41e617b8",
       "executable": false
     },
     "src/core/features/move-in/map-events.ts": {
@@ -7047,7 +7055,15 @@
       "executable": false
     },
     "src/core/features/move-in/planning.ts": {
-      "sha256": "511d9f01e335349800cc3117b54957c226695287dde9a60c757160b9345cc4ed",
+      "sha256": "8d377436cd24f13e2ed90bb6ced9f8a2af9cd5fc10e54d4f8031f9d1e2608698",
+      "executable": false
+    },
+    "src/core/features/move-in/providers/acuity-time.ts": {
+      "sha256": "5eec60ee16279d3343f6b11c0231f0fd8fa48e7964754126a94b75de7cb74011",
+      "executable": false
+    },
+    "src/core/features/move-in/providers/acuity.ts": {
+      "sha256": "696164ebc406da1aa4a2de3c896cd094eebff573259d4f39def3d6539c78574f",
       "executable": false
     },
     "src/core/features/move-in/providers/api-calcom-bookings.ts": {
@@ -7079,7 +7095,7 @@
       "executable": false
     },
     "src/core/features/move-in/providers/csv.ts": {
-      "sha256": "7ef6d626f7b45529bfe4834f247691b0d7e81f2e900ad4957e58dae856675568",
+      "sha256": "010699c4002337bf613225d780a1a81f2b380466453baf88fb69d390bded77fd",
       "executable": false
     },
     "src/core/features/move-in/providers/generic.ts": {
@@ -7095,11 +7111,11 @@
       "executable": false
     },
     "src/core/features/move-in/routes.ts": {
-      "sha256": "06c2febe5de3aff2938a39be0474529143306c55d32cd76585a7500c8956cd40",
+      "sha256": "52ae5d283d069dfb3222009ca52544194a2efc63dd6121f96e4fed0550a0b78f",
       "executable": false
     },
     "src/core/features/move-in/service.ts": {
-      "sha256": "de6649625158b6195e5b9d3eb1097832d34661caa3e46531d8e8695e02f9c3e5",
+      "sha256": "86153d39d9028a07f960df6bc9a23859a3daeb2d3ce8620d49bf866c8da1d6ab",
       "executable": false
     },
     "src/core/features/move-in/source-claims.ts": {
@@ -7107,7 +7123,7 @@
       "executable": false
     },
     "src/core/features/move-in/source.ts": {
-      "sha256": "3ed1d50991b5086100ddfad070492a08e2a5a5be8c76d2fa8e993b823d97e73e",
+      "sha256": "15c31370b7e56734bd116585c9af734ee7df280f4de3f39b53470b1cd3a38c54",
       "executable": false
     },
     "src/core/features/move-in/switch-over.ts": {
@@ -7126,8 +7142,12 @@
       "sha256": "9c3c9a772b3d15f4870b7d7100456d5e069c02f9a43d45ec33d04306a7e70998",
       "executable": false
     },
+    "src/core/features/move-in/ui/intake-preview.tsx": {
+      "sha256": "92d0990e5ebda80f8a97c6263a0e4f3bb6b54d8b8034fd9a30a848ca0b0c713e",
+      "executable": false
+    },
     "src/core/features/move-in/ui/move-in-card.tsx": {
-      "sha256": "b96823ed8aaa05b49c78e8155ef935e6fb8bf0c9f58270a66bc48aa884ac6b1a",
+      "sha256": "e359ba792aa74a63da79ccf8d620f13ac75bf597a647ece9f5f2874690d3e9cb",
       "executable": false
     },
     "src/core/features/move-in/ui/scheduler-source.tsx": {
@@ -10206,12 +10226,16 @@
       "sha256": "f7049ac045b6bb5e080e942d4956ec59a1453c1220d789974665a79f77ba659d",
       "executable": false
     },
+    "tests/move-in-acuity.test.mjs": {
+      "sha256": "e455fbc31f0f416017ccc53369cdb26d5a42fa942ce75c3864cc059f03d7b38b",
+      "executable": false
+    },
     "tests/move-in-booking-actions.test.mjs": {
       "sha256": "d72712e42e1b7e78f68b92135a55515121063a360e160181e8ac908519831fd7",
       "executable": false
     },
     "tests/move-in-browser.test.mjs": {
-      "sha256": "ffa78fc491a7fbed2e8fd7c13f8b1840562b71b86487adb82cb0f849179fcff5",
+      "sha256": "b628991e952423f58103cfe8289174289b098898009744746ede0c2fae1382a8",
       "executable": false
     },
     "tests/move-in-catch-up.test.mjs": {
@@ -10219,7 +10243,7 @@
       "executable": false
     },
     "tests/move-in-download.test.mjs": {
-      "sha256": "2d76299ebc510d262b5cad1948ad69e5e946315349cba47b315e1e60edd31a59",
+      "sha256": "a35bccd040b7c6624bb05d9aeb46523d9b2eea8bd5c400b6b9d9b3bbe099691c",
       "executable": false
     },
     "tests/move-in-portability.test.mjs": {
@@ -10260,6 +10284,10 @@
     },
     "tests/move-in/equal-operators.mjs": {
       "sha256": "1174a5350ac87e5b9ebbe4676f3ebba62305bbad3456c254a8c9594b3ef05bc2",
+      "executable": false
+    },
+    "tests/move-in/fixtures/acuity-appointments.csv": {
+      "sha256": "137c8757e6f02c6e1107c40de8e7aeaaf4c706ec47dc6aacc22c75d66868e36a",
       "executable": false
     },
     "tests/move-in/fixtures/capacity.expected.json": {
@@ -10595,7 +10623,7 @@
       "executable": false
     },
     "tests/move-in/scheduler-journey.mjs": {
-      "sha256": "ecfe7da285347edc324bddd3ff8ea34b8db35e47b095dd00e897335b2e18f399",
+      "sha256": "39ab58d904c110c1dc4a5fcee326652c30ddbac8048a00f764c26efc6ee3c0cd",
       "executable": false
     },
     "tests/move-in/upload.mjs": {

@@ -1,0 +1,8 @@
+Start Time,End Time,Time Zone,First Name,Last Name,Phone,Email,Type,Calendar,Appointment Price,Paid?,Amount Paid Online,Certificate Code,Notes,Date Scheduled,Label,Scheduled By,Date Rescheduled,Status,Intake goal,Appointment ID
+01/05/2027 10:00 AM,01/05/2027 10:30 AM,America/New_York,Ada,Example,,ada@example.test,Consultation,Main calendar,40.00,Yes,40.00,EXAMPLE-CODE,Review before cutover,2026-12-10T09:00:00-05:00,,Client,,Confirmed,"A useful, accessible
+workspace",10001
+2027-07-05T10:00:00-04:00,2027-07-05T10:45:00-04:00,America/New_York,Lin,Example,,lin@example.test,Follow-up,Main calendar,60.00,No,0.00,,,2026-12-10T10:00:00-05:00,,Client,,Confirmed,"Bring ""the revisions"".",10002
+12/01/2026 9:00 AM,12/01/2026 9:30 AM,America/New_York,Pat,Past,,pat@example.test,Consultation,Main calendar,,,,,,,,,,Confirmed,An old answer,10003
+01/06/2027 9:00 AM,01/06/2027 9:30 AM,America/New_York,Kim,Canceled,,kim@example.test,Consultation,Main calendar,,,,,,,,,,Canceled,A canceled answer,10004
+11/07/2027 1:15 AM,11/07/2027 1:45 AM,America/New_York,Tai,Ambiguous,,tai@example.test,Consultation,Main calendar,,,,,,,,,,Confirmed,Do not guess the offset,10005
+01/05/2027 10:15 AM,01/05/2027 10:45 AM,America/New_York,Jo,Overlap,,jo@example.test,Consultation,Second calendar,,,,,,,,,,Confirmed,Do not double book the host,10006
