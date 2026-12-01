@@ -16,7 +16,8 @@
   "contractChanges": {
     "MIGRATE-002": "Partial. Owners and admins can preview and silently apply a saved Acuity appointments CSV with intake answers, replay it without duplicates, and undo unchanged imports. Full API and account migration remain open.",
     "BOOK-006": "A weekly-series member link also permits listing times and canceling occurrences for the same invitee and event in that series. Each link expires and rotates independently.",
-    "EVENT-010": "PARTIAL (unreleased): invitees can book 2 to 24 weeks on eligible free single-host events without a calendar connection. Weekly confirmation rechecks all selected times and commits the whole series. Each occurrence has reminders and can be cancelled alone or with all following occurrences from the private manage page."
+    "EVENT-010": "PARTIAL (unreleased): invitees can book 2 to 24 weeks on eligible free single-host events without a calendar connection. Weekly confirmation rechecks all selected times and commits the whole series. Each occurrence has reminders and can be cancelled alone or with all following occurrences from the private manage page.",
+    "ROUTE-001": "Partial. Owners can publish and edit hosted, account-free text intake forms with required questions, event routing, a fallback message and editable booking answer mappings."
   },
   "extensionPointChanges": [],
   "migrations": [

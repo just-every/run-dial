@@ -1,7 +1,7 @@
 # Dial rendering custody
 
 Start owns React documents at `/`, `/signin`, `/privacy`, `/docs` and its children, `/app` and its children, `/setup` and its private editor children,
-`/book`, `/manage` and origin-authorized `/embed` documents, and generated
+`/book`, `/intake`, `/manage` and origin-authorized `/embed` documents, and generated
 `/_serverFn/` dispatch. Dynamic documents are never prerendered.
 
 Hono owns `/health`, `/api` and its children, native auth, calendar OAuth, provider

@@ -18,6 +18,7 @@ import { embedRoutes } from "../features/embeds/routes";
 import { publicAbuseRoutes } from "../features/public-abuse/routes";
 import { moveInRoutes } from "../features/move-in/routes";
 import { clientRoutes } from "../features/clients/routes";
+import { routingRoutes } from "../features/routing/routes";
 import { pollRoutes } from "../features/polls/routes";
 import { clientPage, clientListPath, clientHistoryPath, clientNamePath, clientAddress } from "../features/clients/queries";
 import { readRequestView, requestListPath } from "../features/availability-requests/request-view";
@@ -40,7 +41,7 @@ export async function readWorkspaceReads(path: string, request: Request, bound: 
     .route("/", hostProfileRoutes).route("/", hostSetupRoutes).route("/", eventTypeRoutes)
     .route("/", bookingOperatorRoutes).route("/", availabilityRequestRoutes).route("/", deliveryRoutes)
     .route("/", calendarConnectionRoutes).route("/", operatorManagementRoutes).route("/", embedRoutes)
-    .route("/", publicAbuseRoutes).route("/", moveInRoutes).route("/", clientRoutes).route("/", pollRoutes).route("/", extensionRoutes);
+    .route("/", publicAbuseRoutes).route("/", moveInRoutes).route("/", clientRoutes).route("/", pollRoutes).route("/", routingRoutes).route("/", extensionRoutes);
   app.onError(appError);
   // Work a handler leaves for after its response (a due provider health refresh) follows this request's deferred reads.
   const execution = { waitUntil: (task: Promise<unknown>) => { deferPrivateRead(task); }, passThroughOnException() {}, props: {} } as ExecutionContext;
@@ -85,6 +86,7 @@ export async function readWorkspaceReads(path: string, request: Request, bound: 
     const email = clientRecord ? clientAddress(decodedSegment(clientRecord)) : undefined;
     if (email) routes.push(clientHistoryPath(email, clientPage(url.searchParams.get("historyPage"))));
   }
+  if (name === "/app/intake-forms") routes.push("/api/app/event-types", "/api/app/routing-forms");
   if (name === "/app/polls" || pollRecord) routes.push("/api/app/polls");
   if (pollRecord) routes.push(`/api/app/polls/${pollRecord}`);
   const eventId = /^\/app\/event-types\/([0-9A-Z]{26})$/.exec(name)?.[1];

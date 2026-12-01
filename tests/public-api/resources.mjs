@@ -23,6 +23,10 @@ export async function resourceJourney({call,json,issue,fixture,week,profile,db})
   assert.ok((await json("/api/v1/teams",options)).data.some(row=>row.id===team.id));
   const form=await json("/api/v1/routing-forms",{...options,key:"synthetic-dial-route-once",body:{title:"Synthetic Dial routing",questions:[{key:"purpose",label:"Purpose",required:true}],rules:[{id:"discussion",questionKey:"purpose",equals:"review",eventTypeId:fixture.eventId,teamId:team.id}],defaultMessage:"Please contact the host."}},201);
   assert.ok((await json("/api/v1/routing-forms",options)).data.some(row=>row.id===form.id));
+  const {title,questions,rules,defaultMessage}=form;
+  const attemptedPublication=await call("/api/v1/routing-forms",{...options,key:"synthetic-dial-hosted-route",body:{title,questions,rules,defaultMessage,hosted:{carryUtm:true}}});
+  assert.equal(attemptedPublication.status,400,"machine routing creation preserves its existing form schema");
+  assert.equal((await json("/api/v1/routing-forms",options)).data.filter(row=>row.title===title).length,1);
   const captures=async()=>({submissions:(await db.prepare("SELECT id FROM routing_submissions ORDER BY id").all()).results,capabilities:(await db.prepare("SELECT id FROM routing_capabilities ORDER BY id").all()).results});
   const before=JSON.stringify(await captures());
   assert.equal((await call("/api/v1/routing-submissions",{...options,key:"synthetic-dial-route-invalid",body:{formId:form.id,answers:{}}})).status,400);
@@ -40,7 +44,13 @@ export async function resourceJourney({call,json,issue,fixture,week,profile,db})
   assert.equal(hidden.status,404);assert.equal(absent.status,404);assert.equal((await hidden.json()).error.code,(await absent.json()).error.code);
   assert.deepEqual((await json("/api/v1/bookings",{secret:otherReader.secret})).data,[],"foreign team credentials read no bookings");
   const restricted=await issue(["routing:manage"],{teamId:outsider.id});
-  assert.equal((await call("/api/v1/routing-submissions",{secret:restricted.secret,key:"synthetic-dial-foreign-route",body:{formId:form.id,answers:{purpose:"review"}}})).status,404);
+  const restrictedOptions={secret:restricted.secret};
+  const unrouted=await json("/api/v1/routing-forms",{...options,key:"synthetic-dial-unscoped-form",body:{title:"Workspace-only form",questions,rules:[],defaultMessage}},201);
+  assert.deepEqual((await json("/api/v1/routing-forms",restrictedOptions)).data,[]);
+  assert.equal((await call("/api/v1/routing-submissions",{...restrictedOptions,key:"synthetic-dial-foreign-route",body:{formId:form.id,answers:{purpose:"review"}}})).status,404);
+  assert.equal((await call("/api/v1/routing-submissions",{...restrictedOptions,key:"synthetic-dial-foreign-fallback",body:{formId:form.id,answers:{purpose:"unmatched"}}})).status,404);
+  assert.equal((await call("/api/v1/routing-submissions",{...restrictedOptions,key:"synthetic-dial-unscoped-fallback",body:{formId:unrouted.id,answers:{purpose:"unmatched"}}})).status,404);
+  assert.equal((await call("/api/v1/routing-forms",{...restrictedOptions,key:"synthetic-dial-unscoped-create",body:{title,questions,rules:[],defaultMessage}})).status,404);
   assert.equal(JSON.stringify(await captures())===settled,true,"foreign team submissions create nothing");
   assert.ok((await json("/api/v1/routing-submissions",options)).data.some(row=>row.id===submitted.submissionId));
   const day=new Date(week+"T00:00:00Z");

@@ -65,6 +65,7 @@ export async function readPublicDocument(path: string): Promise<{ status: number
       return result.kind === "found" ? { status: 200, payloadJson: JSON.stringify(result.booking) } : { status: result.kind === "expired" ? 410 : 404, payloadJson: null };
     } else if (!step || step === "request") endpoint = `/api/public/events/${encodeURIComponent(handle)}/${encodeURIComponent(slug)}${url.searchParams.has("link") ? `?link=${encodeURIComponent(url.searchParams.get("link")!)}` : ""}`;
   } else if (pieces[0] === "poll" && pieces.length === 2) endpoint = `/api/public/polls/${encodeURIComponent(pieces[1])}?${url.searchParams}`;
+  else if (pieces[0] === "intake" && pieces.length === 2) endpoint = `/api/public/routing/${encodeURIComponent(pieces[1])}/form`;
   else if (pieces[0] === "manage" && pieces[1] === "invite" && pieces.length === 3) endpoint = `/api/public/manage/invite/${encodeURIComponent(pieces[2])}`;
   else if (pieces[0] === "manage" && pieces.length === 2) endpoint = `/api/public/manage/${encodeURIComponent(pieces[1])}`;
   if (!endpoint) return { status: 200, payloadJson: null };
@@ -73,7 +74,7 @@ export async function readPublicDocument(path: string): Promise<{ status: number
   const response = await createApp().fetch(new Request(new URL(endpoint, origin)), bound);
   // HOME-001: the landing renders without a host profile; a 404 there only means no booking-profile link.
   if (url.pathname === "/" && response.status === 404) return { status: 200, payloadJson: null };
-  return { status: response.status, payloadJson: response.ok ? await response.text() : null };
+  return { status: pieces[0] === "intake" && response.status === 400 ? 404 : response.status, payloadJson: response.ok ? await response.text() : null };
 }
 
 function publicServices() { const bound = bindings(); return createServices(bound.DB, parseRuntimeEnvironment(bound), bound.ASSETS, { files: bound.FILES }); }

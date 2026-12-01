@@ -2,7 +2,7 @@
 
 # Implemented contract claims
 
-The contract census is 90 done / 38 partial / 61 missing (189 clauses).
+The contract census is 90 done / 39 partial / 60 missing (189 clauses).
 
 Read each claim with its full requirement and acceptance in [CONTRACT.md](../CONTRACT.md). A partial or missing claim keeps its remaining work explicit.
 
@@ -276,11 +276,11 @@ Evidence: None.
 
 Gap: No implementing code yet.
 
-ROUTE-001 is missing: Routing forms.
+ROUTE-001 is partial: Routing forms.
 
-Evidence: None.
+Evidence: `tests/external-routing.test.mjs` ([ROUTE-001], `tests/external-routing/hosted-journey.mjs`), `tests/export-base-adoption.test.mjs`, `src/core/features/routing/`
 
-Gap: No implementing code yet.
+Gap: Owners publish and edit hosted intake forms with ordered text questions, required answers, exact-match event routes and a fallback message. The account-free form uses revision-bound submission capabilities, including when a legacy form is published. An exact replay returns the original result; altered answers and forged, foreign or expired capabilities create no submission. Explicit mappings prefill editable booking text answers in the invitee’s current tab. An unavailable destination or a booking field that no longer accepts the mapped text blocks the submission. Optional hidden UTM values reach the booking. The hosted page uses the booking analytics controls and privacy notice. Archive restore preserves the form configuration and submission receipts and excludes live capabilities. Other question types, intake embeds, and route and source conversion reports remain open.
 
 ROUTE-002 is missing: Routing rules and outcomes.
 

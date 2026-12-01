@@ -7,6 +7,8 @@ export function bookingPath(handle: string, slug: string, suffix: "" | "/details
   if (suffix !== "/confirmed") {
     const link = current.get("link");
     if (link) search.set("link",link);
+    const intake = intakeReference(current);
+    if (intake && suffix !== "/request") search.set("intake", intake);
     appendLinkContext(search, currentSearch);
     for (const key of ["week", "day", "timezone"]) {
       const value = current.get(key);
@@ -31,4 +33,10 @@ export function embedManageUrl(url: string, currentSearch: string) {
   const token = manageToken(url);
   const parent = new URLSearchParams(currentSearch).get("parent") ?? "";
   return token ? `/embed/manage/${encodeURIComponent(token)}?parent=${encodeURIComponent(parent)}#dial-parent=${encodeURIComponent(parent)}` : "/";
+}
+
+/** An opaque browser draft reference, without any submission or booking authority. */
+export function intakeReference(search: URLSearchParams) {
+  const value = search.get("intake");
+  return value && /^[0-9A-Z]{26}$/.test(value) ? value : undefined;
 }

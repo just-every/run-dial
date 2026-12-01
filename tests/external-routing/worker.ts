@@ -35,6 +35,14 @@ export default {
       await events.setStatus(id, status);
       return new Response(null, { status: 204 });
     }
+    if (url.pathname === "/__fixtures/external-routing/goal-kind" && request.method === "POST") {
+      const { id, kind } = await request.json<{ id: string; kind: "text" | "phone" }>();
+      const event = await events.get(id);
+      if (!event) return new Response("Missing fixture event", { status: 404 });
+      const questions = event.questions.map(question => question.key === "q_goal" ? { ...question, kind } : question);
+      await events.update(id, { ...event, questions });
+      return new Response(null, { status: 204 });
+    }
     if (url.pathname === "/__fixtures/external-routing/expire" && request.method === "POST") {
       await env.DB.prepare("UPDATE routing_capabilities SET expires_at='2000-01-01T00:00:00.000Z' WHERE consumed_at IS NULL").run();
       return new Response(null, { status: 204 });
