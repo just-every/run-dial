@@ -636,6 +636,12 @@
       "name": "0104_confirmation_language.sql",
       "sha256": "519d02ef06ca59680a388d21b0422d9b138e8b251dbe75b5965501a6cc1616e9",
       "sql": "-- Existing event types retain the English built-in confirmation until explicitly changed.\nALTER TABLE event_types ADD COLUMN confirmation_language TEXT NOT NULL DEFAULT 'en'\n CHECK(confirmation_language IN ('en', 'es'));\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0105_no_show_rebooking.sql",
+      "sha256": "11829d7608bf85ff6e23993816d191b067ce49654eb6745c06cfb8d8dd5790b9",
+      "sql": "ALTER TABLE workflow_rules ADD COLUMN trigger_kind TEXT NOT NULL DEFAULT 'booking-created'\n  CHECK (trigger_kind IN ('booking-created', 'no-show-rebooking'));\n\nCREATE UNIQUE INDEX workflow_rules_no_show_event ON workflow_rules(event_type_id)\n  WHERE trigger_kind = 'no-show-rebooking';\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

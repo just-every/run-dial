@@ -258,10 +258,9 @@ export class ProviderDeliveryService {
     if (!message) throw new ProviderFailure("invalid_delivery_payload", false);
     if (payload.messageKind === "workflow") {
       const { workflowId, workflowVersion, workflowCreatorId } = payload;
-      if (typeof workflowId !== "string" || typeof workflowVersion !== "number" || typeof workflowCreatorId !== "string") {
-        throw new ProviderFailure("invalid_delivery_payload", false);
-      }
-      const admission = await this.repository.workflowMailAdmission(workflowId, workflowVersion, workflowCreatorId, record);
+      const admission = typeof workflowId === "string" && typeof workflowVersion === "number" && typeof workflowCreatorId === "string"
+        ? await this.repository.workflowMailAdmission(workflowId, workflowVersion, workflowCreatorId, record)
+        : null;
       if (!admission) throw new ProviderFailure("workflow_authority_revoked", false);
       if (!frozen && admission.triggerKind === "no-show-rebooking" && admission.handle) {
         const path = `/book/${encodeURIComponent(admission.handle)}/${encodeURIComponent(admission.slug)}`;

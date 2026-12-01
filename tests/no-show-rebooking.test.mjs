@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
+import { bootstrapTestOwner } from './auth-client.mjs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -16,7 +17,6 @@ contract(['FLOW-004', 'BOOK-011'], 'an opted-in no-show sends one rebooking emai
   const state = await mkdtemp(join(tmpdir(), 'dial-no-show-'));
   const runtime = await startWebhookRuntime({ state, port, origin });
   context.after(async () => { await runtime.dispose(); await rm(state, { recursive: true, force: true }); });
-  const db = await runtime.getD1Database('DB');
   let cookie;
   const call = (path, body, { anonymous = false, method = body === undefined ? 'GET' : 'POST' } = {}) => fetch(origin + path, {
     method, redirect: 'manual', headers: {
@@ -29,9 +29,7 @@ contract(['FLOW-004', 'BOOK-011'], 'an opted-in no-show sends one rebooking emai
     return response.json();
   };
   await json('/wire/init', {});
-  const bootstrap = await call('/auth/bootstrap', {
-    token: 'dial-test-only-setup-token-at-least-32', displayName: 'Dial Workflow Owner', returnTo: '/app',
-  });
+  const bootstrap = await bootstrapTestOwner(origin);
   assert.equal(bootstrap.status, 303);
   cookie = bootstrap.headers.get('set-cookie').split(';')[0];
   const { eventId } = await json('/__fixtures/setup', {});
@@ -81,10 +79,10 @@ contract(['FLOW-004', 'BOOK-011'], 'an opted-in no-show sends one rebooking emai
   const mark = (booking, status, expected = 200) => json(`/api/app/bookings/${booking.bookingReference}/attendance`,
     { status, note: 'Synthetic private attendance note' }, expected);
   assert.equal((await mark(missed, 'no_show', 409)).error.code, 'booking_not_ended');
-  // Move the native occurrences past the clock after booking them through the public route.
-  await db.prepare(`UPDATE booking_occurrences
-    SET start_at = '2001-03-01T12:00:00.000Z', end_at = '2001-03-01T12:30:00.000Z'
-    WHERE booking_id IN (?,?,?,?)`).bind(...[missed, attended, optedOut, corrected].map(booking => booking.bookingReference)).run();
+  for (const booking of [missed, attended, optedOut, corrected]) {
+    const ended = await call('/__fixtures/booking-ended', { id: booking.bookingReference });
+    assert.equal(ended.status, 204);
+  }
   const marked = await Promise.all([mark(missed, 'no_show'), mark(missed, 'no_show')]);
   assert.equal(marked[0].attendance.status, 'no_show');
   assert.equal(marked[0].state, 'confirmed');

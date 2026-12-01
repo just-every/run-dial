@@ -49,7 +49,7 @@ export class NoShowRebookingRepository {
           AND booking.state IN ('confirmed', 'rescheduled')
           AND event.status = 'published' AND event.request_only = 0
           AND owner.status = 'active' AND owner.role = 'owner'
-          AND rule.trigger_kind = 'no-show-rebooking' AND rule.enabled = 1
+          AND rule.trigger_kind = 'no-show-rebooking' AND rule.enabled = 1 AND rule.removed_at IS NULL
           AND NOT EXISTS (SELECT 1 FROM booking_attendance WHERE booking_id = booking.id AND status = 'no_show')
           AND NOT EXISTS (SELECT 1 FROM delivery_outbox WHERE idempotency_key = 'workflow:' || rule.id || ':' || booking.id)
         ON CONFLICT (workflow_id, booking_id) DO NOTHING
