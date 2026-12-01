@@ -36,6 +36,8 @@ contract("REPORT-003", "owners schedule filtered weekly and monthly summaries to
         .bind(memberId, memberEmail, Date.now()),
       runtime.db.prepare("INSERT INTO oa_operators(id,email,display_name,role,status,created_at) VALUES ('unselected',?,'Another recipient','owner','active',?)")
         .bind(unselectedEmail, Date.now()),
+      runtime.db.prepare("INSERT INTO oa_operators(id,email,display_name,role,status,created_at) VALUES ('pending-member','pending@dial.test','Pending recipient','owner','invited',?)")
+        .bind(Date.now()),
     ]);
     await runtime.data("/api/auth/magic-links", { email: memberEmail }, 202);
     const captured = async (subject) => (await runtime.db.prepare("SELECT message FROM rer_mail_development_outbox ORDER BY sequence")
@@ -64,6 +66,7 @@ contract("REPORT-003", "owners schedule filtered weekly and monthly summaries to
       { ...selection, recipientIds: [] },
       { ...selection, recipientIds: [memberId, memberId] },
       { ...selection, recipientIds: ["outside-this-workspace"] },
+      { ...selection, recipientIds: ["pending-member"] },
       { ...selection, eventTypeId: "01K00000000000000000000999" },
     ]) await runtime.data(schedules, invalid, 400);
     assert.deepEqual((await runtime.data(schedules)).schedules, []);
@@ -132,6 +135,13 @@ contract("REPORT-003", "owners schedule filtered weekly and monthly summaries to
     const deliveries = (await runtime.db.prepare("SELECT state, last_error_code AS error FROM delivery_outbox WHERE idempotency_key LIKE 'report:%' ORDER BY state")
       .all()).results;
     assert.deepEqual(deliveries, [{ state: "failed", error: "report_schedule_inactive" }, ...Array.from({ length: 3 }, () => ({ state: "succeeded", error: null }))]);
+
+    assert.equal((await runtime.api(`/api/app/operators/${memberId}/remove`, { method: "POST" })).status, 204);
+    const afterRemoval = await runtime.data(schedules);
+    assert.ok(afterRemoval.members.every(member => member.id !== memberId));
+    assert.ok(afterRemoval.schedules.every(schedule => schedule.recipients.every(recipient => recipient.id !== memberId)));
+    const removedSelections = await runtime.db.prepare("SELECT id FROM report_schedule_recipients WHERE operator_id = ?").bind(memberId).all();
+    assert.deepEqual(removedSelections.results, [], "erasing a member also erases their recipient selections");
   } finally {
     await runtime.close();
   }

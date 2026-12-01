@@ -3,7 +3,7 @@ import { chromium } from "@playwright/test";
 import { completeEmptyWorkspace } from "../tests/booking-axe/first-run-fixture.mjs";
 import { screenRecorder, screenshotFolder, widths } from "./screens-support.mjs";
 
-// REPORT-001 browser proof on the review rig: the scheduling report populated, empty, failed and signed out, and the
+// REPORT-001 and REPORT-003 browser proof on the review rig: the scheduling report populated, empty, failed and signed out, and the
 // bookings list a tile opens, at 1440 and 390 pixels with axe. Run with DIAL_REPORT_SCREENS set to the evidence folder.
 const origin = process.env.DIAL_REVIEW_ORIGIN ?? "http://127.0.0.1:15752", folder = await screenshotFolder("DIAL_REPORT_SCREENS"), headers = { Origin: origin };
 const browser = await chromium.launch({ headless: true, args: ["--use-mock-keychain", "--password-store=basic"] });
@@ -24,10 +24,26 @@ try {
   for (const width of widths) {
     await capture(width, "report-populated", `/app/bookings?view=report&${march}`, async page => { await page.getByRole("heading", { name: "Bookings created" }).waitFor(); await page.locator('[data-tile-count="created"]').getByText("19").waitFor(); await page.getByRole("heading", { name: "How these are counted" }).waitFor(); });
     await capture(width, "report-one-event-type", `/app/bookings?view=report&${march}&eventTypeId=${deep.id}`, async page => { await page.locator('[data-tile-count="created"]').getByText("3", { exact: true }).waitFor(); });
+    await capture(width, "report-schedule", `/app/bookings?view=report&${march}&eventTypeId=${deep.id}`, async page => {
+      const schedule = page.locator("details").filter({ has: page.getByText("Schedule email reports", { exact: true }) });
+      await schedule.locator("summary").click();
+      await schedule.getByText("Event type for this schedule: Deep dive").waitFor();
+      await schedule.getByLabel("Frequency").selectOption("monthly");
+      await schedule.getByRole("checkbox", { name: "operator@dial.test" }).check();
+      await schedule.getByRole("button", { name: "Create schedule" }).click();
+      await schedule.getByRole("status").getByText("Report schedule created.").waitFor();
+      await schedule.getByRole("button", { name: "Disable schedule" }).click();
+      await schedule.getByRole("status").getByText("Report schedule disabled.").waitFor();
+      await page.reload();
+      await schedule.locator("summary").click();
+      await schedule.getByRole("listitem").filter({ hasText: "Monthly · Deep dive" }).getByText("Disabled", { exact: true }).first().waitFor();
+      assert.equal(await schedule.getByRole("button", { name: "Disable schedule" }).count(), 0);
+      return schedule;
+    });
     await capture(width, "report-empty", "/app/bookings?view=report&from=2025-01-01&to=2025-01-31", async page => { await page.getByText("No bookings in this period").waitFor(); });
     await capture(width, "report-failed", `/app/bookings?view=report&${march}`, async page => { await page.getByRole("alert").getByText("could not", { exact: false }).waitFor(); }, { setup: page => page.route("**/api/app/reports/scheduling**", route => route.abort()) });
     await capture(width, "report-signed-out", `/app/bookings?view=report&${march}`, async page => { await page.waitForURL(/\/signin/); }, { session: false });
     await capture(width, "report-drill-through", `/app/bookings?report=popular_days&bucket=weekday%3A2&periodFrom=2026-03-01&periodThrough=2026-03-31`, async page => { await page.getByText("Counted by", { exact: false }).waitFor(); await page.getByText("Showing 1–4 of 4 matching bookings").waitFor(); });
   }
-  console.log(`REPORT-001 browser proof: ${shots.length} screenshots (${shots.join(", ")}).`);
+  console.log(`REPORT-001 and REPORT-003 browser proof: ${shots.length} screenshots (${shots.join(", ")}).`);
 } finally { await owner.close(); await browser.close(); }

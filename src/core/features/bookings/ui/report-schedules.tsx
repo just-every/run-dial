@@ -16,7 +16,6 @@ export function ReportSchedules({ eventTypeId, eventTypeTitle }: { eventTypeId?:
   const [loadError, setLoadError] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [expanded, setExpanded] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -30,7 +29,7 @@ export function ReportSchedules({ eventTypeId, eventTypeTitle }: { eventTypeId?:
       setLoadError(failure instanceof Error ? failure.message : "Could not load report schedules.");
     }
   }, []);
-  useEffect(() => { if (expanded) void load(); }, [expanded, load]);
+  useEffect(() => { void load(); }, [load]);
 
   async function changeSchedule(action: () => Promise<{ ok: boolean; json(): Promise<unknown> }>, success: string, afterSuccess?: () => void) {
     setWorking(true);
@@ -55,7 +54,7 @@ export function ReportSchedules({ eventTypeId, eventTypeTitle }: { eventTypeId?:
   }
 
   return <Card className="p-4 sm:p-5">
-    <details onToggle={event => setExpanded(event.currentTarget.open)}>
+    <details>
       <summary className="cursor-pointer font-semibold text-ink">Schedule email reports</summary>
       <div className="mt-4 grid gap-5">
         <p className="text-sm leading-6 text-soft">Weekly emails cover the previous Monday through Sunday. Monthly emails cover the previous calendar month. Both are sent when the next period begins in the host time zone.</p>

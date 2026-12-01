@@ -3,7 +3,7 @@ import type { MailSender } from "../../platform/mail";
 import { nowIso } from "../../shared/ids";
 import { toMailMessage } from "./email-content";
 import { operatorMailRevoked } from "./operator-mail";
-import { reportScheduleMailAuthorized } from "../reports/schedule-repository";
+import { reportScheduleMailAuthorized } from "../reports";
 
 /** Called only inside the notification singleton's concurrency gate. The caller
  * retains its booking/request coordinator while this invocation completes.

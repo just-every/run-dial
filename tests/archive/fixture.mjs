@@ -27,6 +27,8 @@ const correspondence = JSON.stringify({ inviteeConfirmationEnabled: false, invit
   reminderBody: null,
 } });
 const overrides = {
+  report_schedules: { operator_id: 'owner', operator_generation: 0, cadence: 'weekly', event_type_id: 'event_types-1', next_on: '2026-10-12', disabled_at: null },
+  report_schedule_recipients: { operator_id: 'owner', operator_generation: 0, schedule_id: 'report_schedules-1' },
   workflow_rules: {name:"Synthetic Dial booking workflow",operator_id:"owner",enabled:1,enabled_at:instant,subject:"Booking preparation",text:"Please review the agreed preparation."},
   api_oauth_grants: {operator_id:"owner",scopes_json:'["bookings:read"]',expires_at:end,revoked_at:null},
   api_credential_audit: {actor_id:"owner",action:"consent_approved",subject_id:"api_oauth_grants-1"},

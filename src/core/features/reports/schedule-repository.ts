@@ -7,7 +7,7 @@ type ScheduleInput = { cadence: ReportCadence; eventTypeId?: string; recipientId
 // The mirror records the access generation. Reactivating an identity doesn't renew prior subscriptions.
 const activeOperators = `SELECT o.id, o.normalized_email AS email, o.access_generation AS generation, a.role
   FROM operators o JOIN oa_operators a ON a.id = o.id
-  WHERE a.status = 'active' AND o.removed_at IS NULL
+  WHERE a.status = 'active' AND a.email = o.normalized_email AND o.removed_at IS NULL
     AND NOT EXISTS (SELECT 1 FROM person_erasure_locks WHERE email = o.normalized_email)`;
 const scheduleFields = `s.id, s.cadence, s.event_type_id AS eventTypeId, e.title AS eventTypeTitle, s.next_on AS nextOn`;
 const scheduleSource = `FROM report_schedules s LEFT JOIN event_types e ON e.id = s.event_type_id`;
@@ -23,7 +23,7 @@ export class ReportScheduleRepository {
         SELECT ${scheduleFields}, s.disabled_at AS disabledAt,
           (SELECT json_group_array(json_object('id', a.id, 'email', a.email))
             FROM report_schedule_recipients r JOIN active a ON a.id = r.operator_id AND a.generation = r.operator_generation
-            WHERE r.schedule_id = s.id ORDER BY a.email) AS recipientsJson
+            WHERE r.schedule_id = s.id) AS recipientsJson
         ${scheduleSource}
         ORDER BY s.disabled_at IS NOT NULL, s.created_at, s.id`),
     ]);

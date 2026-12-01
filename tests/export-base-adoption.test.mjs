@@ -84,6 +84,11 @@ contract('DATA-001', 'the actual Base cancellation ledger survives the full popu
     const archivedAudit = archive.tables.find(table => table.name === 'agent_door_audit')?.rows;
     assert.deepEqual(archivedAudit, audit, 'owner export retains every agent audit field in sequence order');
     assert.equal(archive.tables.some(table => table.name === 'routing_capabilities'), false, 'routing replay authority stays local');
+    const archivedSchedule = archive.tables.find(table => table.name === 'report_schedules').rows[0];
+    assert.equal(archivedSchedule.disabled_at, archivedSchedule.updated_at, 'export retires active scheduled reports');
+    const archivedRecipient = archive.tables.find(table => table.name === 'report_schedule_recipients').rows[0];
+    assert.equal(archivedRecipient.schedule_id, archivedSchedule.id);
+    assert.equal(archivedRecipient.operator_id, 'owner', 'the recipient selection survives the archive');
     const archivedWorkflow = archive.tables.find(table => table.name === 'workflow_rules').rows[0];
     assert.equal(archivedWorkflow.enabled, 0, 'restored workflow configuration never carries live outbound authority');
     assert.equal(archivedWorkflow.enabled_at, null);
@@ -136,6 +141,8 @@ contract('DATA-001', 'the actual Base cancellation ledger survives the full popu
     await assert.rejects(restoreArchive(destination,changedOwner),/archive-missing-bootstrap-authority/);
     assert.equal(target.db.prepare('SELECT count(*) AS n FROM bookings').get().n,0,'an archive cannot demote the protected bootstrap owner');
     await restoreArchive(destination, archive);
+    assert.deepEqual({ ...target.db.prepare('SELECT * FROM report_schedules').get() }, archivedSchedule);
+    assert.deepEqual({ ...target.db.prepare('SELECT * FROM report_schedule_recipients').get() }, archivedRecipient);
     await localeProjectionRestored(source.db, target.db, workflowCopyId);
     await clientProjectionRestored(source.db, target.db, remembered);
     assert.equal(target.db.prepare("SELECT role FROM oa_operators WHERE id='synthetic-dial-archive-admin'").get().role,'admin','native API administrators retain their role without inheriting owner authority');

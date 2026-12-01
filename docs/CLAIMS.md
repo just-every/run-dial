@@ -836,7 +836,7 @@ Gap: Day, week and month share the list query, filters and paginated identity se
 
 REPORT-003 is partial: Exports and scheduled reports.
 
-Evidence: `tests/report-schedules.test.mjs`: native owner routes, member refusal, clocked Cron, captured email for both cadences, exact filters and periods, one send per recipient, and disabling before a due or queued send. `tests/report-booking-csv.test.mjs` and `tests/report-booking-csv/lifecycle.mjs`: filtered owner booking CSV, pagination, CSV safety, session refusal and erasure.
+Evidence: `tests/report-schedules.test.mjs`: native owner routes, member refusal, clocked Cron, captured email for both cadences, exact filters and periods, one send per recipient, disabling before a due or queued send, and erasure of a departing member’s selection. `scripts/verify-report-screens.mjs`: create and disable from the scheduling report at desktop and mobile widths. `tests/report-booking-csv.test.mjs` and `tests/report-booking-csv/lifecycle.mjs`: filtered owner booking CSV, pagination, CSV safety, session refusal and erasure.
 
 Gap: Owners can schedule and disable filtered summaries for selected active workspace members from the scheduling report. Owner booking CSV works. Open: CSV for clients, routing submissions and payments, role-scoped exports, and schedule management scoped to admins and team managers.
 
