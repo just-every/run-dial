@@ -9,7 +9,7 @@ import { createServices } from "./services";
 import type { AppBindings } from "./bindings";
 import { parseRuntimeEnvironment } from "../shared/runtime-env";
 import { canReadEmbedDocument } from "./embed-document-policy";
-import { publicLookFrom, publicLookStatement, type PublicLook } from "../features/site-look";
+import { publicLookFrom, publicLookStatement, type BookingLook } from "../features/site-look";
 
 const bindings = () => env as unknown as AppBindings;
 
@@ -47,7 +47,7 @@ export async function readPrivateShell(setup = false, path = "/app") {
   };
 }
 
-export async function readPublicDocument(path: string): Promise<{ status: number; payloadJson: string | null; bookingLook?: PublicLook }> {
+export async function readPublicDocument(path: string): Promise<{ status: number; payloadJson: string | null; bookingLook?: BookingLook }> {
   const url = new URL(path, "http://dial.invalid");
   if (url.origin !== "http://dial.invalid") throw new Error("Invalid document path");
   if ((url.pathname === "/embed" || url.pathname.startsWith("/embed/")) && !await canReadEmbedDocument(url, publicServices().embeds)) {
@@ -82,8 +82,9 @@ export async function readPublicDocument(path: string): Promise<{ status: number
   return { status: response.status, payloadJson, bookingLook };
 }
 
-async function readBookingLook(db: D1Database) {
-  return publicLookFrom(await publicLookStatement(db).all());
+async function readBookingLook(db: D1Database): Promise<BookingLook> {
+  const { kind, name, mark, colours, face, bookingButtonText } = publicLookFrom(await publicLookStatement(db).all());
+  return { kind, name, mark, colours, bookingButtonText, fontFamily: face?.family ?? null };
 }
 
 function publicServices() { const bound = bindings(); return createServices(bound.DB, parseRuntimeEnvironment(bound), bound.ASSETS, { files: bound.FILES }); }

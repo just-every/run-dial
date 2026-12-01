@@ -3,6 +3,7 @@ import { before, after } from "node:test";
 import { contract } from "./contract.mjs";
 import { stripComments } from "./html-text.mjs";
 import { call, data, origin, read, start, stop } from "./embed-document-authorization/runtime.mjs";
+import { workspaceBrandingJourney } from "./embed-document-authorization/branding.mjs";
 import { parentFrame } from "./embed-document-authorization/parent-frame.mjs";
 
 const parent = "https://allowed.example.test";
@@ -141,3 +142,5 @@ contract("PUBLIC-004", "authorized embed manage keeps native reschedule, token e
   assert.equal((await allowed(confirmedPath(), "This booking is cancelled.")).state, "cancelled");
   assert.ok(new URL(receipt.manageUrl).origin === origin, "native capability belongs to the isolated install");
 });
+
+contract("BRAND-001", "owner Settings saves a logo, accessible colours and booking button text for public booking and inline embeds", () => workspaceBrandingJourney(origin));

@@ -21,7 +21,7 @@ export function PublicTheme({ children }: PropsWithChildren) {
       "--pb-brand-button": colours.accent,
       "--pb-brand-button-ink": colours.buttonInk,
     }),
-    ...(colours && look?.face && { "--pb-brand-font": look.face.family }),
+    ...(colours && look?.fontFamily && { "--pb-brand-font": look.fontFamily }),
   } as CSSProperties & Record<string, string>;
   return <div className="pb-theme" data-workspace-brand={colours ? "" : undefined} style={style}>{children}</div>;
 }

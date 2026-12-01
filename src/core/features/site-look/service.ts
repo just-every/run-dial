@@ -4,8 +4,8 @@ import type { BrandFiles } from "./brand-files";
 import { usedPalette } from "./contrast";
 import { brandFile, markTypes } from "./public-look";
 import type { SiteLookRepository } from "./repository";
-import { iconRefusal, lookState } from "./state";
-import { paletteRoles, type Overrides, type PaletteRole, type ReadError, type ReadPalette, type StoredColours, type StoredLook } from "./stored";
+import { iconRefusal, lookState, lookVersion } from "./state";
+import { paletteRoles, type Overrides, type Palette, type PaletteRole, type ReadError, type ReadPalette, type StoredColours, type StoredLook } from "./stored";
 
 export class SiteLookError extends Error {
   constructor(readonly status: 400 | 409, readonly code: string, message: string) { super(message); }
@@ -15,6 +15,14 @@ const changed = () => new SiteLookError(409, "site_look_changed", "The look chan
 
 /** The owner's change to one or more values: null puts a value back to what the site gave. */
 export type LookChange = Partial<Record<PaletteRole | "name" | "line", string | null>> & { mark?: "site" | "none"; face?: "site" | "plain"; look?: "site" | "plain" };
+
+type BrandSettings = {
+  version: string;
+  look: "site" | "plain";
+  colours: Partial<Palette>;
+  bookingButtonText: string;
+  logo?: { bytes: Uint8Array; contentType: string } | null;
+};
 
 /** What the read says about the site's face. Its font file is never kept: the licence is the file's own field (Google
  * Fonts when it names none and Google Fonts serves it), and a file that was not read makes no licence claim. */
@@ -34,6 +42,7 @@ const withOverrides = (read: ReadPalette, overrides: Overrides): ReadPalette =>
   Object.fromEntries(paletteRoles.map((role) => [role, overrides.colours?.[role] ?? read[role]])) as ReadPalette;
 
 const coloursFor = (read: ReadPalette, overrides: Overrides): StoredColours => ({ read, ...usedPalette(withOverrides(read, overrides)) });
+const noReadColours: ReadPalette = { background: null, ink: null, accent: null, buttonInk: null };
 
 /** BRAND-001 (ct C2): the booking page's look, read from the workspace's website only when asked, stored with its
  * time, changeable value by value, with the plain look when there is no site look to show. */
@@ -71,21 +80,47 @@ export class SiteLookService {
       markAsset, markSource: (site.icon?.url ?? site.iconRefused?.url)?.slice(0, 2000) ?? null, markUnread: site.iconRefused?.reason ?? null,
       fontFamily: face?.family ?? null, fontLicence: face?.licence ?? null, fontKind: face?.kind ?? null, fontSource: face?.source?.slice(0, 2000) ?? null, fontUnread: face?.unread ?? null,
       colours: coloursFor(site.palette, overrides), overrides,
-      look: previous?.readAt && previous.look === "plain" ? "plain" : "site",
+      look: previous?.colours && previous.look === "plain" ? "plain" : "site",
     });
     if (!saved) {
       await this.files.discard([markAsset], await this.currentFiles());
       throw changed();
     }
     await this.files.discard([previous?.markAsset ?? null], [markAsset, previous?.fontAsset ?? null]);
-    await this.files.sweep([markAsset, previous?.fontAsset ?? null]);
+    await this.files.sweep(await this.currentFiles());
+    return this.state();
+  }
+
+  /** Saves the complete Settings form in one revision. Each new logo has its own R2 key. */
+  async saveBrand({ version, look, colours, bookingButtonText, logo }: BrandSettings) {
+    const previous = await this.repository.get();
+    if (version !== lookVersion(previous)) throw changed();
+    const previousLogo = previous?.overrides.logoAsset ?? null;
+    const overrides: Overrides = { ...previous?.overrides, colours };
+    if (!Object.keys(colours).length) delete overrides.colours;
+    if (bookingButtonText) overrides.bookingButtonText = bookingButtonText;
+    else delete overrides.bookingButtonText;
+
+    const uploaded = logo ? await this.files.put(logo.bytes, logo.contentType, true) : null;
+    if (logo !== undefined) overrides.logoAsset = uploaded;
+    if (uploaded) delete overrides.mark;
+    try {
+      if (!await this.repository.saveChanges(previous, {
+        look, overrides, colours: coloursFor(previous?.colours?.read ?? noReadColours, overrides),
+      })) throw changed();
+    } catch (error) {
+      // A later retry may be needed after an ambiguous D1 failure. Keep any referenced upload.
+      if (uploaded) await this.files.discard([uploaded], await this.currentFiles());
+      throw error;
+    }
+    if (previousLogo && logo !== undefined) await this.files.discard([previousLogo], []);
     return this.state();
   }
 
   /** The owner's changes: which look shows, and any value on its own. */
   async change(change: LookChange) {
     const previous = await this.repository.get();
-    if (!previous?.readAt || !previous.colours) {
+    if (!previous?.colours) {
       if (change.look === "plain" && Object.keys(change).length === 1) return this.state();
       throw new SiteLookError(409, "site_look_unread", "Read your website first.");
     }
@@ -113,8 +148,8 @@ export class SiteLookService {
     const previous = await this.repository.get();
     if (previous) {
       if (!await this.repository.remove(previous)) throw changed();
-      await this.files.discard([previous.markAsset, previous.fontAsset], []);
-      await this.files.sweep([]);
+      await this.files.discard(this.referencedFiles(previous), await this.currentFiles());
+      await this.files.sweep(await this.currentFiles());
     }
     return this.state();
   }
@@ -124,7 +159,7 @@ export class SiteLookService {
     const key = `brand/${name}`;
     const declared = brandFile(key);
     const stored = declared ? await this.repository.get() : null;
-    if (!declared || !stored || (stored.markAsset !== key && stored.fontAsset !== key)) return null;
+    if (!declared || !stored || !this.referencedFiles(stored).includes(key)) return null;
     const object = await this.files.get(key);
     return object && object.httpMetadata?.contentType === declared.contentType ? { object, contentType: declared.contentType } : null;
   }
@@ -135,7 +170,10 @@ export class SiteLookService {
   }
 
   private async currentFiles() {
-    const current = await this.repository.get();
-    return [current?.markAsset ?? null, current?.fontAsset ?? null];
+    return this.referencedFiles(await this.repository.get());
+  }
+
+  private referencedFiles(stored: StoredLook | null) {
+    return [stored?.markAsset ?? null, stored?.fontAsset ?? null, stored?.overrides.logoAsset ?? null];
   }
 }

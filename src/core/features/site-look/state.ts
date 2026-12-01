@@ -5,7 +5,7 @@ import { brandFile, publicLook, siteHost, siteLook, type BrandFile, type PublicL
 import type { Adjustment, Overrides, ReadPalette, StoredLook } from "./stored";
 
 /** Why the look shown is the one shown. */
-export type LookBecause = "read" | "chosen" | "none" | "read_failed" | "nothing_found";
+export type LookBecause = "read" | "custom" | "chosen" | "none" | "read_failed" | "nothing_found";
 
 /** Why something read is not used as read, each with its true reason. */
 export type LookNote =
@@ -17,6 +17,7 @@ export type LookNote =
 
 /** Everything Settings shows about the booking page's look (GET /api/app/site-look). */
 export interface SiteLookState {
+  version: string;
   /** What booking pages show now. */
   look: "site" | "plain";
   because: LookBecause;
@@ -44,6 +45,7 @@ export interface SiteLookState {
 }
 
 const nothingFound = "nothing_found";
+export const lookVersion = (stored: StoredLook | null) => stored ? `${stored.id}:${stored.revision}` : "new";
 
 export function lookState(stored: StoredLook | null): SiteLookState {
   const site = siteLook(stored);
@@ -52,8 +54,9 @@ export function lookState(stored: StoredLook | null): SiteLookState {
   const shown = publicLook(stored);
   const mark = brandFile(read?.markAsset ?? null);
   return {
+    version: lookVersion(stored),
     look: shown.kind,
-    because: shown.kind === "site" ? "read" : !stored ? "none" : read ? "chosen" : failed?.reason === nothingFound ? "nothing_found" : failed ? "read_failed" : "none",
+    because: shown.kind === "site" ? (read ? "read" : "custom") : site ? "chosen" : failed?.reason === nothingFound ? "nothing_found" : failed ? "read_failed" : "none",
     website: read?.websiteUrl && read.readAt ? { url: read.websiteUrl, host: siteHost(read.websiteUrl), readAt: read.readAt } : null,
     lastRead: failed ? { ok: false, ...failed } : read?.websiteUrl && read.readAt ? { ok: true, url: read.websiteUrl, at: read.readAt } : null,
     read: read && read.colours ? {
@@ -66,7 +69,7 @@ export function lookState(stored: StoredLook | null): SiteLookState {
     overrides: stored?.overrides ?? {},
     siteLook: site,
     shown,
-    notes: read ? notes(read) : [],
+    notes: stored ? notes(stored) : [],
   };
 }
 

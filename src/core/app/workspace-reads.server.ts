@@ -11,6 +11,7 @@ import { bookingOperatorRoutes } from "../features/bookings/routes";
 import { availabilityRequestRoutes } from "../features/availability-requests/routes";
 import { hostProfileRoutes } from "../features/host-profile/routes";
 import { hostSetupRoutes } from "../features/host-setup/routes";
+import { siteLookRoutes } from "../features/site-look/routes";
 import { deliveryRoutes } from "../features/delivery/routes";
 import { calendarConnectionRoutes } from "../features/calendar-connection/routes";
 import { operatorManagementRoutes } from "../features/operators/management-routes";
@@ -37,7 +38,7 @@ export async function readWorkspaceReads(path: string, request: Request, bound: 
     await next();
   }).get("/api/app/session", context => context.json({ operator }))
     .get("/api/app/platform-health", async context => context.json({ ...await checkPlatformBindings({ database: bound.DB, files: bound.FILES, jobs: bound.JOBS }), checkedAt: new Date().toISOString() }))
-    .route("/", hostProfileRoutes).route("/", hostSetupRoutes).route("/", eventTypeRoutes)
+    .route("/", hostProfileRoutes).route("/", hostSetupRoutes).route("/", eventTypeRoutes).route("/", siteLookRoutes)
     .route("/", bookingOperatorRoutes).route("/", availabilityRequestRoutes).route("/", deliveryRoutes)
     .route("/", calendarConnectionRoutes).route("/", operatorManagementRoutes).route("/", embedRoutes)
     .route("/", publicAbuseRoutes).route("/", moveInRoutes).route("/", clientRoutes).route("/", pollRoutes).route("/", extensionRoutes);
@@ -95,7 +96,7 @@ export async function readWorkspaceReads(path: string, request: Request, bound: 
     // Readiness reads recorded provider health; it never holds the form for a provider.
     reads[endpoint] = deferPrivateRead(Promise.resolve(fetchRead(endpoint)).then(async response => ({ body: await response.text(), status: response.status, headers: Object.fromEntries(response.headers) } satisfies WorkspaceRead)));
   }
-  if (name === "/app/settings") routes.push(...["session", "calendar/connection", "calendar/setup", "mail/connection", "mail/preferences", "operators", "embed-settings", "blocked-addresses", "custom-fields", "move-in/jobs", "move-in/switch-over"].map(p => "/api/app/" + p));
+  if (name === "/app/settings") routes.push(...["session", "calendar/connection", "calendar/setup", "mail/connection", "mail/preferences", "operators", "embed-settings", "site-look", "blocked-addresses", "custom-fields", "move-in/jobs", "move-in/switch-over"].map(p => "/api/app/" + p));
   const work = routes.map(read);
   if (name === "/app/settings" && canInspectArchive) work.push(archiveStatus(bound.DB).then(status => { reads["/api/portability/status"] = { status: 200, body: JSON.stringify(status), headers: { "cache-control": "no-store", "content-type": "application/json" } }; }));
   if (bookingRecord) {
