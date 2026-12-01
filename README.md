@@ -41,7 +41,7 @@ book available time, manage a booking through its private link, or ask the host
 for another window. Operators manage event types, availability, bookings,
 requests, and calendar connections.
 
-Public source: [just-every/run-dial](https://github.com/just-every/run-dial), release 0.2.0.
+Public source: [just-every/run-dial](https://github.com/just-every/run-dial).
 Licensed under the [MIT License](LICENSE).
 
 ## Run it on your computer
@@ -76,8 +76,31 @@ checkout's local dev key in its fragment, which the page trades for a cookie:
 treat the line as a credential and do not share it.
 
 If your local workflow needs a chosen owner address, fetch the checkout without
-starting it (`npx -y @runeditrun/rer install just-every/run-dial`), run explicit
-setup in `run-dial` before its first dev launch, then start dev:
+starting it and follow the steps below.
+
+### From an existing checkout
+
+If `rer` is on PATH, run `rer dev` from the checkout. If it is missing and
+Node 22 or later with npm is available, run the pinned CLI in place:
+
+```sh
+npx -y @runeditrun/rer@0.2.140 dev
+```
+
+If rer's automatic tool download reports `fetch failed` but your npm registry
+works, install the pinned tools into a temporary directory and put them on PATH
+for this shell. This keeps those tools out of the checkout and its lockfile.
+
+```sh
+dial_tools=$(mktemp -d)
+npm install --prefix "$dial_tools" --no-save node@22.20.0 pnpm@10.12.4 @runeditrun/rer@0.2.140
+export PATH="$dial_tools/node_modules/.bin:$PATH"
+rer install
+rer dev
+```
+
+To choose an owner address, run these before the first `rer dev`, in place of
+the last command above:
 
 ```sh
 rer setup --owner-email you@example.com
