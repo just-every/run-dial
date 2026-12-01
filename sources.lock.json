@@ -5759,7 +5759,7 @@
       "executable": false
     },
     "src/core/features/audit/query.ts": {
-      "sha256": "04fdfd2b82cf7e8525d598d447ec4e32526981b1597041f0209b5272bb9ca6ee",
+      "sha256": "38968e0d97454915e9399adcca4f19c7cab0dfffe22cdaa7c31424e7fd3771e0",
       "executable": false
     },
     "src/core/features/audit/routes.ts": {
@@ -9171,7 +9171,7 @@
       "executable": false
     },
     "tests/audit-erasure.test.mjs": {
-      "sha256": "47a17727bdc211df82c59c11e73b3c9f953f71106d75777d050fa04fc8816169",
+      "sha256": "eb39fe6a66872727a0aca4c8933406fc5b00875b21a619a71424b04ac8abaaa5",
       "executable": false
     },
     "tests/auth-client.mjs": {
@@ -9387,7 +9387,7 @@
       "executable": false
     },
     "tests/booking-axe/workspace-activity.mjs": {
-      "sha256": "0fda27d81c7fa5ab0831e7a0e547d2952a97d3274ce745f4d9d767c2d4bc5a47",
+      "sha256": "523f152af36c3addda22e4af7bf9fd8373cfa3334ed30badf39abfe71ac5cb1a",
       "executable": false
     },
     "tests/booking-http-worker.ts": {
@@ -9927,7 +9927,7 @@
       "executable": false
     },
     "tests/export-base-adoption.test.mjs": {
-      "sha256": "7a89881f4da1a0e15bf70a0f4f868250e7c8cbd8599b5b55fc59e4a85bd9cc79",
+      "sha256": "d14be54fe56b14ba56c23da30c24e1ab3a1dcb0ecb30a8acca9d501bde25e864",
       "executable": false
     },
     "tests/export-creation-guards.test.mjs": {

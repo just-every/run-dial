@@ -7,12 +7,13 @@ const origin = process.env.DIAL_REVIEW_ORIGIN;
 const activity = "/api/app/audit/activity";
 const settings = "/app/settings";
 
-const call = (path, { body, cookie, credential, key, method = body === undefined ? "GET" : "POST" } = {}) => fetch(origin + path, {
+const call = (path, { body, cookie, credential, key, headers, method = body === undefined ? "GET" : "POST" } = {}) => fetch(origin + path, {
   method, redirect: "manual", headers: {
     Origin: origin,
     ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
     ...(cookie ? { Cookie: cookie } : {}),
     ...(credential ? { Authorization: `Bearer ${credential}`, "Idempotency-Key": `dial-activity-${key}` } : {}),
+    ...headers,
   },
   ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
 });
@@ -43,6 +44,13 @@ const ownerLabel = "Test operator";
 const owner = session(await bootstrapTestOwner(origin));
 const fixture = await json("/__fixtures/setup", { body: {} });
 const ownerId = (await json("/api/app/session", { cookie: owner })).operator.id;
+const { links } = await json("/api/app/host-setup", { cookie: owner });
+const canonicalLink = links.find(link => link.eventTypeId === fixture.eventId);
+assert.ok(canonicalLink, "the fixture offers a public booking link");
+await json(`/api/app/event-types/${fixture.eventId}/copy-report`, {
+  cookie: owner, body: { url: canonicalLink.url }, headers: { "X-Dial-Copy-Report": "1" },
+});
+assert.equal((await json("/api/app/host-setup/complete", { cookie: owner, body: {} })).kind, "completed");
 const duplicate = async () => json(`/api/app/event-types/${fixture.eventId}/duplicate`, { cookie: owner, body: {} }, 201);
 const event = await duplicate();
 const publish = `/api/app/event-types/${event.id}/publish`;
@@ -109,7 +117,7 @@ assert.equal((await call("/api/app/operators", { cookie: adminCookie })).status,
 assert.equal((await call("/app", { cookie: adminCookie })).status, 403);
 for (const address of ["/", "/setup"]) {
   const landing = await call(address, { cookie: adminCookie });
-  assert.equal(landing.status, 302);
+  assert.equal(landing.status, 302, `admin landing from ${address}`);
   assert.equal(landing.headers.get("location"), settings);
 }
 
@@ -130,6 +138,7 @@ const actions = [
 const actual = entries.map(row => [row.action, row.actorType, row.actorId, row.subjectKind, row.subjectId]);
 assert.deepEqual(actual.map(row => JSON.stringify(row)).sort(), actions.map(row => JSON.stringify(row)).sort());
 assert.equal(new Set(entries.map(row => row.id)).size, entries.length);
+assert.equal(entries.find(row => row.action === "erased").actorLabel, null);
 assert.ok(entries.every(row => Date.parse(row.happenedAt) >= startedAt && Date.parse(row.happenedAt) <= Date.now()));
 assert.deepEqual(entries.map(row => row.happenedAt), entries.map(row => row.happenedAt).sort().reverse());
 
@@ -161,7 +170,8 @@ try {
       }
       assert.equal(await log.getByText("Signed in", { exact: true }).count(), 4);
       assert.equal(await log.getByText("Booking (anonymized)", { exact: true }).count(), 1);
-      assert.equal(await log.getByText(ownerLabel, { exact: true }).count(), 4);
+      assert.equal(await log.getByText(ownerLabel, { exact: true }).count(), 3);
+      assert.equal(await log.getByText(`Operator ${ownerId}`, { exact: true }).count(), 1);
       assert.equal(await log.getByText("Synthetic workflow integration (API credential)", { exact: true }).count(), 3);
       assert.deepEqual(await log.locator("time").evaluateAll(times => times.map(time => time.dateTime)), entries.map(row => row.happenedAt));
       assert.equal(containsPersonal(await log.innerText(), privateValues), false);

@@ -145,6 +145,7 @@ contract('ADMIN-002', 'owner reads and exports native erasure actions once witho
       row.action, row.subjectKind, row.subjectId ?? '', row.actorLabel ?? '']), 'workspace CSV traverses both sources without losing rows at the page boundary');
     assert.deepEqual(allActivity.filter(row => row.action === 'erased').map(row => row.id), all.map(row => row.id));
     assert.ok(allActivity.every(row => row.subjectId === null));
+    assert.ok(allActivity.filter(row => row.action === 'erased').every(row => row.actorLabel === null));
     assert.deepEqual(await snapshot(rt.db), populatedBefore, 'full export preserves the retained log and every unrelated table');
     context.diagnostic('PROBE ADMIN-002 erasure actions: native booking and request DELETE -> two visible JSON and CSV actions; retry and replay -> no duplicates');
     context.diagnostic('PROBE ADMIN-002 projection: owner JSON pages and full CSV -> 503 matching rows, anonymous or forged reads 401, source rows unchanged, no private bridges');

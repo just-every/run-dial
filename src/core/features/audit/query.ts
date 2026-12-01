@@ -41,13 +41,14 @@ class AuditQuery<T extends Pick<ActivityEntry, "id" | "happenedAt">> {
   }
 }
 
-// Erasure subjects have no identifiers. The only optional labels come from
-// authenticated actors' own records. No invitee, workflow content or event detail is joined.
+// Keep the retained erasure projection anonymous. Other facts may show current
+// actor labels. No invitee, workflow content or event detail is joined.
 export function workspaceActivity(db: D1Database) {
   return new AuditQuery<ActivityEntry>(db, activity,
     `${projection}, log.subject_id AS subjectId, COALESCE(operator.display_name, credential.name) AS actorLabel`,
-    `LEFT JOIN oa_operators operator ON log.actor_type = 'operator' AND operator.id = log.actor_id AND operator.status = 'active'
-     LEFT JOIN api_credentials credential ON log.actor_type = 'api_credential' AND credential.id = log.actor_id`);
+    `LEFT JOIN oa_operators operator ON log.action <> 'erased' AND log.actor_type = 'operator'
+       AND operator.id = log.actor_id AND operator.status = 'active'
+     LEFT JOIN api_credentials credential ON log.action <> 'erased' AND log.actor_type = 'api_credential' AND credential.id = log.actor_id`);
 }
 
 export function erasureAudit(db: D1Database) {

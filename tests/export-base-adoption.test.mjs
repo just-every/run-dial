@@ -72,12 +72,15 @@ contract('DATA-001', 'the actual Base cancellation ledger survives the full popu
     source.db.prepare("INSERT INTO oa_operators(id,email,display_name,role,status,version,created_at) VALUES(?,?,?,'admin','active',1,1791331200000)").run('synthetic-dial-archive-admin',['synthetic-dial-archive-admin','example.test'].join(String.fromCharCode(64)),'Synthetic Dial administrator');
     const compiled = await build({ entryPoints: ['src/core/features/event-types/duplicate.ts'], bundle: true, write: false, platform: 'node', format: 'esm' });
     const { duplicateEvent } = await import(`data:text/javascript;base64,${Buffer.from(compiled.outputFiles[0].text).toString('base64')}`);
-    const workflowCopyId = await duplicateEvent(sqliteBinding(source.db), 'event_types-1');
+    const workflowCopyId = await duplicateEvent(sqliteBinding(source.db), 'event_types-1', { type: 'operator', id: 'owner' });
     const copiedWorkflow = source.db.prepare('SELECT * FROM workflow_rules WHERE event_type_id=?').get(workflowCopyId);
     assert.ok(copiedWorkflow, 'the actual event duplication creates an attached workflow');
     assert.equal(copiedWorkflow.enabled, 1, 'local duplication preserves explicit enablement');
     assert.notEqual(copiedWorkflow.id, source.db.prepare("SELECT id FROM workflow_rules WHERE event_type_id='event_types-1'").get().id);
     const archive = await createArchive(testPlatform(source.db));
+    const archivedActivity = archive.tables.find(table => table.name === 'workspace_activity').rows;
+    assert.equal(archivedActivity.filter(row => row.action === 'workflow_created' && row.actor_id === 'owner' && row.subject_id === copiedWorkflow.id).length, 1);
+    assert.equal(archive.tables.some(table => table.name === 'oa_sessions'), false, 'activity history does not carry session authority');
     const archivedCopy = archive.tables.find(table => table.name === 'workflow_rules').rows.find(row => row.id === copiedWorkflow.id);
     assert.deepEqual({ ...archivedCopy, enabled: copiedWorkflow.enabled, enabled_at: copiedWorkflow.enabled_at }, { ...copiedWorkflow }, 'archive preserves the complete copied configuration with only outbound authority disabled');
     assert.equal(archivedCopy.enabled, 0); assert.equal(archivedCopy.enabled_at, null);
@@ -136,6 +139,8 @@ contract('DATA-001', 'the actual Base cancellation ledger survives the full popu
     await assert.rejects(restoreArchive(destination,changedOwner),/archive-missing-bootstrap-authority/);
     assert.equal(target.db.prepare('SELECT count(*) AS n FROM bookings').get().n,0,'an archive cannot demote the protected bootstrap owner');
     await restoreArchive(destination, archive);
+    assert.deepEqual(target.db.prepare('SELECT * FROM workspace_activity ORDER BY id').all().map(row => ({ ...row })),
+      archivedActivity, 'restoring activity preserves every fact without recording a sign-in');
     await localeProjectionRestored(source.db, target.db, workflowCopyId);
     await clientProjectionRestored(source.db, target.db, remembered);
     assert.equal(target.db.prepare("SELECT role FROM oa_operators WHERE id='synthetic-dial-archive-admin'").get().role,'admin','native API administrators retain their role without inheriting owner authority');
