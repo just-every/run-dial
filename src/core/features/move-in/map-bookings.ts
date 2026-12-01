@@ -24,7 +24,7 @@ export function mapBooking(raw:SourceData['scheduled_events'][number],data:Sourc
  const before=typeof member?.buffered_start_time==='string'?new Date(member.buffered_start_time).toISOString():start;
  const after=typeof member?.buffered_end_time==='string'?new Date(member.buffered_end_time).toISOString():end;
  if(before>start||after<end)throw new Error('Invalid source occupied interval.');
- if(snapshot.busy.some(b=>b.id!==id&&b.start<after&&b.end>before))return skip('Overlaps a Dial booking, an earlier import, or an active waitlist offer.',true,'overlapping');
+ if(snapshot.busy.some(b=>b.id!==id&&b.start<after&&b.end>before))return skip('Overlapping confirmed Dial or earlier imported booking, or an active waitlist offer.',true,'overlapping');
  const loc=raw.location;const location=typeof loc.join_url==='string'?loc.join_url:typeof loc.location==='string'?loc.location:typeof loc.phone_number==='string'?loc.phone_number:'';
  safeText(location,2000,'Booking location');if(location.startsWith('http')&&!/^https:\/\/[^\s]+$/u.test(location))throw new Error('Source join link must use HTTPS.');
  if(!location&&loc.type==='google_conference')throw new Error('Source meeting link is missing; recover it before import.');

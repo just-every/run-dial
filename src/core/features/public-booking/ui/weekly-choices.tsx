@@ -74,7 +74,9 @@ export function WeeklyChoices({ handle, slug, startAt, inviteeTimezone, lockedTi
             <option value="">Choose an alternate</option>
             {occurrence.alternatives.map(time => <option key={time.startAt} value={time.startAt}>{formatWeeklyRange(time, inviteeTimezone, lockedTimezone)}</option>)}
           </select>
-        </label> : <p>No alternate is available. Try fewer weeks or choose another starting time.</p>)}
+        </label> : index === 0
+          ? <p>This time is no longer available. Choose another starting time.</p>
+          : <p>No alternate is available. Try fewer weeks or choose another starting time.</p>)}
       </li>)}
     </ol> : null}
   </fieldset>;

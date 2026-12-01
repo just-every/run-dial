@@ -37,7 +37,7 @@ export async function previewWeeklySeries(db: D1Database, services: PreviewDepen
   });
   const occurrences: WeeklyOccurrence[] = [];
   const availableStarts: Array<Set<string>> = [];
-  for (const startAt of starts) {
+  for (const [index, startAt] of starts.entries()) {
     const week = hostDateForInstant(startAt, profile.timezone);
     const result = await availability.listResolvedPublicWeek(event, profile.timezone, week, now);
     if (result.state !== "available") return { kind: "unavailable" as const };
@@ -45,7 +45,9 @@ export async function previewWeeklySeries(db: D1Database, services: PreviewDepen
     const candidateStarts = new Set(candidates.map(slot => slot.startAt));
     availableStarts.push(candidateStarts);
     const available = candidateStarts.has(startAt);
-    const alternatives = available ? [] : candidates
+    // The booking selection authorizes the first time. A different first time
+    // needs a fresh selection and becomes the anchor for the rest of the series.
+    const alternatives = available || index === 0 ? [] : candidates
       .sort((left, right) => Math.abs(Date.parse(left.startAt) - Date.parse(startAt)) - Math.abs(Date.parse(right.startAt) - Date.parse(startAt))
         || left.startAt.localeCompare(right.startAt))
       .slice(0, 3).map(({ startAt, endAt }) => ({ startAt, endAt }));

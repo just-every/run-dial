@@ -219,6 +219,13 @@ contract('EVENT-010', 'six weekly bookings commit together with an alternate, re
   const confirmPath = `${baseOf(event)}/recurring-confirm`;
   const forged = await rt.public(confirmPath, { ...payload, nonce: 'invalid-selection' }, 404);
   assert.equal(forged.error.code, 'booking_nonce_not_found');
+  const beforeSubstitution = await snapshot(rt);
+  const otherFirstTime = '2030-02-25T16:00:00.000Z';
+  const firstWeek = await rt.public(`${baseOf(event)}/availability?week=2030-02-25`);
+  assert.ok(firstWeek.slots.some(slot => slot.startAt === otherFirstTime));
+  const substituted = await rt.public(confirmPath, { ...payload, starts: [otherFirstTime, ...chosen.slice(1)] }, 404);
+  assert.equal(substituted.error.code, 'booking_nonce_not_found');
+  assert.equal(await snapshot(rt), beforeSubstitution, 'a first-slot substitution creates no bookings or delivery jobs');
   const invalidAlternate = await rt.public(confirmPath, { ...payload, starts: chosen.map((start, index) => index === 2 ? starts[2] : start) }, 409);
   assert.equal(invalidAlternate.error.code, 'series_times_changed');
 

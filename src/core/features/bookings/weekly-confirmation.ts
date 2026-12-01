@@ -62,7 +62,9 @@ export async function confirmWeeklySeries(deps: Dependencies, input: RecurringCo
   if (input.routeToken && !route) return { kind: "invalid_routing_handoff" as const };
 
   const starts = input.starts.map(value => new Date(value).toISOString());
-  if (preview.occurrences[0].proposed.endAt !== nonce.selectionEndAt) return { kind: "invalid_nonce" as const };
+  if (starts[0] !== nonce.selectionStartAt || preview.occurrences[0].proposed.endAt !== nonce.selectionEndAt) {
+    return { kind: "invalid_nonce" as const };
+  }
   if (starts.some((start, index) => !preview.availableStarts[index].has(start) || (index > 0 && start <= starts[index - 1]))) {
     return (await replay(await repository.getNonce(nonceHash))) ?? { kind: "slot_taken" as const };
   }
