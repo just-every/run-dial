@@ -185,4 +185,29 @@ contract("TEAM-006", "an owner distributes a managed event to three hosts and up
   assert.equal((await json(pricePath(first.id))).amountCents, null);
   const retained = await json(`/api/app/bookings/${booking.bookingReference}`);
   assert.equal(retained.durationMinutes, previousDuration);
+
+  const calendarFreeHosts = [];
+  for (const handle of ["managed-pool-first", "managed-pool-second"]) {
+    calendarFreeHosts.push(await json("/api/app/calendar-free-hosts", {
+      body: { handle, name: handle, title: "Host", biography: "Consultation host", timezone: "UTC",
+        windows: [{ weekday: 1, startMinute: 540, endMinute: 660 }] },
+      expected: 201,
+    }));
+  }
+  const poolSource = await json("/api/app/event-types", { body: {
+    ...source, ...location, slug: "managed-pool-source", title: "Managed pool source", calendarFreeHostId: calendarFreeHosts[0].id,
+  }, expected: 201 });
+  await json(`${eventPath(poolSource.id)}/round-robin`, { method: "PUT", body: { settings: {
+    mode: "availability", hosts: calendarFreeHosts.map(host => ({ hostId: host.id, priority: "medium" })),
+  } } });
+  const { copies: poolCopies } = await json(`/api/app/teams/templates/${poolSource.id}`, {
+    body: { operatorIds: [hostIds[0]], lockedFields: ["title"] }, expected: 201,
+  });
+  assert.equal(poolCopies.length, 1);
+  const managedPoolCopy = await json(eventPath(poolCopies[0].eventId));
+  assert.equal(managedPoolCopy.calendarFreeHostId ?? null, null);
+  assert.equal(managedPoolCopy.roundRobin ?? null, null);
+  const assignment = await db.prepare(`SELECT host.operator_id AS operatorId FROM event_api_host_ownership ownership
+    JOIN api_hosts host ON host.id=ownership.host_id WHERE ownership.id=?`).bind(managedPoolCopy.id).first();
+  assert.equal(assignment?.operatorId, hostIds[0]);
 });

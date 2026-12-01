@@ -31,6 +31,8 @@ export async function prepareEventCopy(binding: D1Database, id: string) {
     const duplicateId = createId(), timestamp = nowIso();
     const slug = `${source.slug.slice(0, 48).replace(/-+$/, "")}-copy-${duplicateId.toLowerCase()}`;
     const title = lockedFields ? source.title : `${source.title.slice(0, 153).replace(/[\uD800-\uDBFF]$/, "")} (copy)`;
+    // Managed copies receive their own host assignment in the distribution transaction.
+    const keepSchedulingHost = lockedFields === undefined ? 1 : 0;
     const overrideIds = new Map(children.results.filter(child => child.kind === "override").map(child => [child.id, createId()]));
     const statements = [binding.prepare(`
       INSERT INTO event_types (id, status, slug, title, description, duration_minutes, duration_options_json,
@@ -42,12 +44,13 @@ export async function prepareEventCopy(binding: D1Database, id: string) {
         color, location_type, location_label, location_value, locations_json, confirmation_language, group_capacity, group_waitlist_enabled, listed, 0, alternative_requests_enabled,
         slot_increment_minutes, minimum_notice_minutes, booking_horizon_days, booking_horizon_mode,
         booking_start_date, booking_end_date, before_buffer_minutes, after_buffer_minutes, host_day_booking_limit, post_booking_redirect_json,
-        calendar_free_host_id, round_robin_json, ?, ? FROM event_types WHERE id = ? AND updated_at = ? RETURNING id
-    `).bind(duplicateId, slug, title, timestamp, timestamp, id, source.updated_at)];
+        CASE WHEN ? THEN calendar_free_host_id END, CASE WHEN ? THEN round_robin_json END, ?, ? FROM event_types WHERE id = ? AND updated_at = ? RETURNING id
+    `).bind(duplicateId, slug, title, keepSchedulingHost, keepSchedulingHost, timestamp, timestamp, id, source.updated_at)];
     statements.push(binding.prepare("UPDATE event_types SET approval_required=(SELECT approval_required FROM event_types WHERE id=?),approval_window_hours=(SELECT approval_window_hours FROM event_types WHERE id=?) WHERE id=?").bind(id,id,duplicateId));
     statements.push(binding.prepare("UPDATE event_types SET guest_limit=(SELECT guest_limit FROM event_types WHERE id=?) WHERE id=?").bind(id,duplicateId));
     const guard = "AND EXISTS (SELECT 1 FROM event_types WHERE id = ?)";
-    statements.push(binding.prepare(`INSERT INTO event_schedule_bindings (event_type_id,schedule_id,created_at,updated_at) SELECT ?,schedule_id,?,? FROM event_schedule_bindings WHERE event_type_id=? ${guard}`).bind(duplicateId, timestamp, timestamp, id, duplicateId));
+    statements.push(binding.prepare(`INSERT INTO event_schedule_bindings (event_type_id,schedule_id,created_at,updated_at) SELECT ?,schedule_id,?,? FROM event_schedule_bindings WHERE event_type_id=? ${guard}
+      AND (?=1 OR (SELECT calendar_free_host_id FROM event_types WHERE id=?) IS NULL)`).bind(duplicateId, timestamp, timestamp, id, duplicateId, keepSchedulingHost, id));
     statements.push(binding.prepare(`INSERT INTO booking_limit_policies (scope,limits_json,created_at,updated_at) SELECT ?,limits_json,?,? FROM booking_limit_policies WHERE scope=? ${guard}`).bind(duplicateId, timestamp, timestamp, id, duplicateId));
     statements.push(binding.prepare(`INSERT INTO event_booking_policies (event_type_id,locked_timezone,reschedule_cutoff_minutes,cancellation_cutoff_minutes,reschedule_cap,created_at,updated_at) SELECT ?,locked_timezone,reschedule_cutoff_minutes,cancellation_cutoff_minutes,reschedule_cap,?,? FROM event_booking_policies WHERE event_type_id=? ${guard}`).bind(duplicateId, timestamp, timestamp, id, duplicateId));
     statements.push(binding.prepare(`INSERT INTO event_correspondence (event_type_id,templates_json,created_at,updated_at) SELECT ?,templates_json,?,? FROM event_correspondence WHERE event_type_id=? ${guard}`).bind(duplicateId, timestamp, timestamp, id, duplicateId));

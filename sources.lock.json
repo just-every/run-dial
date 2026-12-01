@@ -6863,7 +6863,7 @@
       "executable": false
     },
     "src/core/features/event-types/duplicate.ts": {
-      "sha256": "4ddf17613ef0df3fdbe413855e05a65c611c239ba70c6176a4122dfd1276e76c",
+      "sha256": "f1bb2ff684e9750f9324de4b0e2d7b50384b947f9b2af591f63fa9627254a0ff",
       "executable": false
     },
     "src/core/features/event-types/event-input.ts": {
@@ -10923,7 +10923,7 @@
       "executable": false
     },
     "tests/managed-event-templates.test.mjs": {
-      "sha256": "4de89a6bfbfa37b1f167b05dd8d2723b39315b6c8042a9b4cf05ad83545eba0f",
+      "sha256": "ea949a616fe77f289e40349bd8a46199c508e017fea49844d0bb5169ecaec756",
       "executable": false
     },
     "tests/managed-mail.test.mjs": {
