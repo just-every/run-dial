@@ -6,9 +6,8 @@ export async function customReminderBrowserJourney(context) {
   const fixture = await emittedFixture(context, {}, request => {
     const url = new URL(request.url);
     assert.equal(url.hostname, "api.sendgrid.com");
-    if (url.pathname === "/v3/verified_senders") {
-      return Response.json({ results: [{ from_email: configuration.MAIL_FROM, verified: true }] });
-    }
+    if (url.pathname === "/v3/whitelabel/domains") return Response.json([]);
+    if (url.pathname === "/v3/verified_senders") return Response.json({ results: [{ from_email: configuration.MAIL_FROM, verified: true }] });
     assert.equal(url.pathname, "/v3/mail/send");
     return new Response(null, { status: 202 });
   });

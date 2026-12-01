@@ -86,6 +86,12 @@ export function canonicalRow(name, source, secrets = []) {
   if(name==='booking_approval_requests') { row.claim_json=null; if(row.state==='pending'){row.state='expired';row.reason='Restored historical request; create a fresh request to reserve a time.';} }
   if (name === 'delivery_outbox') {
     const payload = parseJsonText(row.payload_json);
+    if (row.kind === 'reminder' && payload.customReminder) {
+      // The authored template is a historical fact. It is distinct from the
+      // rendered text and frozen mail, which can contain live manage links.
+      const templateText = parseJsonText(source.payload_json).customReminder?.text;
+      if (typeof templateText === 'string') payload.customReminder.text = scrub(templateText, secrets);
+    }
     row.payload_json = JSON.stringify({ ...payload, archiveHistorical: true });
     if (['pending', 'processing'].includes(row.state)) { row.state = 'failed'; row.last_error_code = 'restored_historical_command'; }
   }

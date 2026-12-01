@@ -24,5 +24,5 @@
     }
   ],
   "breaking": false,
-  "agentUpdateInstructions": "Update Dial 0.5.2 in place with the pinned rer 0.2.140; there are no migrations. Redeploy as usual: the held MAIL_API_KEY and MAIL_FROM are kept, and no env-file or --set-secret change is needed. After the update Dial no longer sends a {} probe to the managed-mail relay each minute; mail health comes from real sends. For the custom reminder update, apply 0105_custom_booking_reminders.sql before running the updated Worker. Configure reminders in Event Types under Advanced settings."
+  "agentUpdateInstructions": "Update in place with the pinned rer 0.2.140. Apply 0105_custom_booking_reminders.sql before running the updated Worker. Keep the existing MAIL_API_KEY and MAIL_FROM. Configure custom reminders in Event Types under Advanced settings. Managed-mail health continues to come from real sends."
 }

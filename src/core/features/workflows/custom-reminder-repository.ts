@@ -1,4 +1,4 @@
-import { BookingCorrespondenceRepository } from "../delivery";
+import { BookingCorrespondenceRepository, isCustomReminderSkip } from "../delivery";
 import { createId } from "../../shared/ids";
 import { customReminderDefault, type CustomReminderInput } from "../../shared/custom-reminder";
 
@@ -18,9 +18,6 @@ export type CustomReminderView = {
   deliveries: (Omit<Command, "state"> & { status: DeliveryStatus })[];
 };
 
-const skippedReasons = new Set(["booking_cancelled", "superseded_occurrence", "reschedule_requested", "reminder_offset_elapsed",
-  "workflow_reminder_disabled", "workflow_authority_revoked", "restored_historical_command"]);
-
 export class CustomReminderRepository {
   constructor(private readonly db: D1Database) {}
 
@@ -36,12 +33,14 @@ export class CustomReminderRepository {
     const { id, enabled, ...settings } = rule;
     const { results } = await this.db.prepare(`SELECT d.id, d.booking_id AS bookingId, o.start_at AS startAt,
       json_extract(d.payload_json, '$.customReminder.scheduledAt') AS scheduledAt, d.state, d.last_error_code AS reason
-      FROM delivery_outbox d JOIN booking_occurrences o ON o.id = d.occurrence_id AND o.booking_id = d.booking_id
+      FROM delivery_outbox d
+      JOIN booking_occurrences o ON o.id = d.occurrence_id AND o.booking_id = d.booking_id
+      JOIN bookings b ON b.id = d.booking_id AND b.event_type_id = ?
       WHERE d.kind = 'reminder' AND json_valid(d.payload_json) AND json_extract(d.payload_json, '$.customReminder.id') = ?
-      ORDER BY d.created_at DESC, d.id DESC LIMIT 25`).bind(id).all<Command>();
+      ORDER BY d.created_at DESC, d.id DESC LIMIT 25`).bind(eventId, id).all<Command>();
     const deliveries: CustomReminderView["deliveries"] = results.map(({ state, reason, ...command }) => ({
       ...command, reason,
-      status: state === "succeeded" ? "sent" : state === "failed" && reason && skippedReasons.has(reason) ? "skipped"
+      status: state === "succeeded" ? "sent" : state === "failed" && isCustomReminderSkip(reason) ? "skipped"
         : state === "pending" && reason ? "retrying" : state === "pending" ? "scheduled" : state,
     }));
     return { settings: { ...settings, enabled: enabled === 1 }, deliveries };

@@ -78,7 +78,10 @@ contract("FLOW-001", "custom invitee reminders follow the current booking and sh
 
   const first = await book(1);
   const copy = await json(`/api/app/event-types/${eventId}/duplicate`, { body: {} }, 201);
-  assert.deepEqual(await json(`/api/app/event-types/${copy.id}/custom-reminder`), { settings, deliveries: [] });
+  const copyPath = `/api/app/event-types/${copy.id}/custom-reminder`;
+  assert.deepEqual(await json(copyPath), { settings, deliveries: [] });
+  const copyPreview = await json(`${copyPath}/preview`, { body: settings });
+  assert.equal(copyPreview.source, "example", "a different event's booking does not enter the preview");
   const issued = (await snapshot()).delivery_outbox.length;
   const real = await preview();
   assert.equal(real.source, "booking");
@@ -138,10 +141,20 @@ contract("FLOW-001", "custom invitee reminders follow the current booking and sh
 
   const disabled = await book(3);
   await save({ ...settings, enabled: false });
-  assert.equal((await deliveries(disabled))[0].reason, "workflow_reminder_disabled");
+  const [disabledDelivery] = await deliveries(disabled);
+  assert.equal(disabledDelivery.reason, "workflow_reminder_disabled");
+  const bookingPath = `/api/app/bookings/${disabled.bookingReference}`;
+  assert.equal((await json(`${bookingPath}/deliveries`)).find(row => row.id === disabledDelivery.id).state, "skipped");
+  await json(`${bookingPath}/deliveries/${disabledDelivery.id}/retry`, { method: "POST" }, 409);
+  const matching = `query=${encodeURIComponent(address(3))}`;
+  assert.deepEqual(await json(`/api/app/bookings?${matching}&deliveryFailed=true`), []);
+  assert.deepEqual((await json(`/api/app/bookings?${matching}&deliveryFailed=false`)).map(row => row.id), [disabled.bookingReference]);
   await save(settings);
   await tick(due(disabled));
   assert.equal((await messages()).length, 2, "reenabling never revives a suppressed command");
+  await json(bookingPath, { method: "DELETE" }, 202);
+  assert.deepEqual(await deliveries(disabled), [], "booking erasure removes the reminder log");
+  assert.equal((await deliveries(first))[0].status, "sent", "another booking's log remains visible");
 });
 
 contract("FLOW-001", "hosts can edit, preview and check custom invitee reminders in Event Types", customReminderBrowserJourney);
