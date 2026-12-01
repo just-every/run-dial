@@ -18,6 +18,8 @@ export async function dayPickerJourney(browser, origin, scans, errors) {
         const initialAvailability = page.waitForResponse(response => new URL(response.url()).pathname === "/api/public/book/dial-host/intro/availability" && response.status() === 200);
         await page.goto(origin + "/book/dial-host/intro");
         await page.locator(".pb-slot-button").first().waitFor();
+        assert.equal(await page.getByText("Thirty minutes to talk through your goals and choose a useful next step.", { exact: true }).filter({ visible: true }).count(), 1, "the event description is visible when opening the picker directly");
+        assert.equal(await page.getByText("Google Meet", { exact: true }).filter({ visible: true }).count(), 1, "the public location is visible when opening the picker directly");
         const icon = page.locator('link[rel="icon"]');
         assert.equal(await icon.count(), 1, "the document declares its favicon");
         const iconResponse = await page.request.get(new URL(await icon.getAttribute("href"), origin).href);

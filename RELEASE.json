@@ -16,6 +16,7 @@
   "contractChanges": {
     "BRAND-001": "The optional public deployment owner name appears in the customer booking header.",
     "OPER-003": "The operator can display and filter one current non-private choice question for the selected event type.",
+    "PUBLIC-001": "The compact time picker shows the event description and public location.",
     "REPORT-003": "Owner booking CSV accepts the same filter and optionally adds the stable saved choice value."
   },
   "extensionPointChanges": [

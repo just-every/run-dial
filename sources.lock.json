@@ -923,7 +923,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "b5c0507c63edd2263fbcf28ae9e183081eec9ba15b1b0cc153f6360efed076e1",
+      "sha256": "0548a7589831ebd9652b64ecad3ff13e42d242d3e648924b1622d674b1b340a7",
       "executable": false
     },
     "DEMO.md": {
@@ -971,7 +971,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "9d06e0060fce5f39454a5125685afe12d753f94f105776603c382010c56b107d",
+      "sha256": "e142988f7dda2967c64936b514eba961c9052b17c326b83794978d7020b54576",
       "executable": false
     },
     "docs/customizing.md": {
@@ -4395,7 +4395,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "867bf8575da961a64202d110bdf31b0f9cb76d17064eaa99447f525139435732",
+      "sha256": "61acef930f96fea1c8244c6a2b236ad55d41b8a4798d205d41c1d6173d9da4f6",
       "executable": false
     },
     "RELEASE.md": {
@@ -7635,7 +7635,7 @@
       "executable": false
     },
     "src/core/features/public-booking/ui/choose-time.tsx": {
-      "sha256": "5b1a8f12309e6fe3bf756668ba6d98d6ac727b456d5efbd6067dbddf2d55858f",
+      "sha256": "e771628ffc3fff10095c882bff17555420d7146d451698cf482d9a292391c372",
       "executable": false
     },
     "src/core/features/public-booking/ui/confirmation-attempt.ts": {
@@ -7751,7 +7751,7 @@
       "executable": false
     },
     "src/core/features/public-booking/ui/public-booking.css": {
-      "sha256": "c4fe66a9e3fc8b932585fa31baf2ad2878c8c6d954e9bf6d61d38b598aac6d71",
+      "sha256": "a2233ba394558b08c5c3f38cd53362a5e0f541fd1f5c899e95f755bc035554f0",
       "executable": false
     },
     "src/core/features/public-booking/ui/public-forms.css": {
@@ -9295,7 +9295,7 @@
       "executable": false
     },
     "tests/booking-axe/day-picker.mjs": {
-      "sha256": "00c7082b0c56df420964a2ff61b6919278ffe8f580afbe45b41154dc47710a4b",
+      "sha256": "0644d970671d8b86cb52eb9ebd2d8e690cc67107dbfc52fca97ea2b2f5e1a3c6",
       "executable": false
     },
     "tests/booking-axe/event-draft-journey.mjs": {

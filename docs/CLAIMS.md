@@ -320,7 +320,7 @@ Gap: None.
 
 PUBLIC-001 is done: Event presentation.
 
-Evidence: `tests/booking-axe.test.mjs` ("public booking, operator and public-site accessibility sweep at desktop and mobile"), `tests/booking-axe/day-picker.mjs`
+Evidence: `tests/booking-axe.test.mjs` ("public booking, operator and public-site accessibility sweep at desktop and mobile"), `tests/booking-axe/day-picker.mjs` (including visible description and location on the direct picker)
 
 Gap: None.
 

@@ -584,7 +584,7 @@ Done means implemented with a test exercising the clause through its public or o
 | `ROUTE-005` | Routing outcomes and follow-up | target | missing |  | No implementing code yet. |
 | `HOME-001` | Product landing | published | done | `tests/booking-axe.test.mjs` ("public booking, operator and public-site accessibility sweep at desktop and mobile"), `tests/booking-axe/public-site.mjs`, `tests/runtime.test.mjs` |  |
 | `DOCS-001` | Public documentation | published | done | `tests/booking-axe.test.mjs` ("public booking, operator and public-site accessibility sweep at desktop and mobile"), `src/core/features/public-site/docs/build/manifest.ts` |  |
-| `PUBLIC-001` | Event presentation | published | done | `tests/booking-axe.test.mjs` ("public booking, operator and public-site accessibility sweep at desktop and mobile"), `tests/booking-axe/day-picker.mjs` |  |
+| `PUBLIC-001` | Event presentation | published | done | `tests/booking-axe.test.mjs` ("public booking, operator and public-site accessibility sweep at desktop and mobile"), `tests/booking-axe/day-picker.mjs` (including visible description and location on the direct picker) |  |
 | `PUBLIC-002` | Invitee-first flow | published | done | `tests/embed-document-authorization.test.mjs` |  |
 | `PUBLIC-003` | Progress and recovery | published | done | `tests/host-setup-journey.test.mjs`, `tests/ux-simplification.test.mjs` |  |
 | `PUBLIC-004` | Embed | published | done | `tests/embed-document-authorization.test.mjs`, `src/core/features/embeds/snippet.ts` |  |
