@@ -1,5 +1,12 @@
 # Dial handover
 
+## Team booking pages (TEAM-002)
+
+- Owners can open **Event types → Team booking pages**, choose a public handle, attach existing events and copy the shareable URL. The public page lists the assigned events that are currently published and listed. Unlisted events keep their direct booking links.
+- Migration `0106_team_booking_pages.sql` preserves team assignments and leaves existing teams private until an owner sets a handle. The same default applies when importing an earlier backup. A personal profile using the handle `team` can keep its direct links. To publish a team page, its owner must first choose another personal handle.
+- `tests/team-booking-pages.test.mjs` exercises the owner and visitor browser journeys on local workerd with synthetic providers. It also checks migration of a populated team. TEAM-002 remains partial for team membership, manager access and team-specific settings and reporting.
+- Local booking HTTP, signed webhook, archive restoration and build checks passed. The first native regression run exposed a UI style imported through the team server entry. The editor now uses the team's client entry. Full `npm run verify` reached the ten-minute limit during the test suite.
+
 ## Release 0.5.0 (20 Oct 2026)
 
 - 0.5.0 carries AUTH-001, DATA-003, NOTIFY-008 and REQUEST-004 (per-event alternative-request routing) to done, with NOTIFY-001, NOTIFY-009's invitation manage link (migrations 0064 and 0065), PUBLIC-006, BOOK-009, BOOK-011, BOOK-012, REQUEST-003, OPER-002, CUSTOM-001 and EDITOR-001 landed since 0.4.2. Pins rer 0.2.68.

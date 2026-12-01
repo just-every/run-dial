@@ -15,9 +15,11 @@ import { Button, Card, buttonClassName } from "../../../app/ui/primitives";
 import { Tooltip } from "../../../app/ui/tooltip";
 import { useHydrated } from "../../../app/use-hydrated";
 import { hostSetupChanged } from "../../host-setup";
+import { TeamPagesPanel } from "../../teams/client";
 import type { EventTypeRecord } from "../repository";
 
-export function EventTypesPage({ workspace = "/app" }: { workspace?: "/app" | "/setup" }) {
+export function EventTypesPage(props: { publicOrigin: string; workspace?: "/app" } | { workspace: "/setup" }) {
+  const workspace = props.workspace ?? "/app";
   const setup = useHostSetup();
   const initialEvents = useWorkspaceRead<EventTypeRecord[]>("/api/app/event-types");
   const [eventTypes, setEventTypes] = useState<EventTypeRecord[] | undefined>(initialEvents);
@@ -33,11 +35,14 @@ export function EventTypesPage({ workspace = "/app" }: { workspace?: "/app" | "/
 
   return (
     <div className="grid gap-7">
-      <PageHeader title="Event types" description="Create and maintain the booking experiences guests can select." actions={<Link to={`${workspace}/event-types/new`} className={buttonClassName()}>New event type</Link>} />
+      <PageHeader title="Event types" description="Create and maintain the booking experiences guests can select." actions={<div className="flex flex-wrap gap-2">
+        {"publicOrigin" in props && eventTypes ? <a href="#team-pages" className={buttonClassName("secondary")}>Team booking pages</a> : null}
+        <Link to={`${workspace}/event-types/new`} className={buttonClassName()}>New event type</Link>
+      </div>} />
       {setup.error ? <p role="alert" className="rounded-[14px] bg-danger-wash p-3 text-sm leading-6 text-danger">{setup.error}</p> : null}
       {error && eventTypes !== undefined ? <WorkspaceLoadState error={error} onRetry={() => { setError(""); setRevision(value => value + 1); }} /> : null}
       {eventTypes === undefined ? <WorkspaceLoadState error={error} label="Loading event types…" onRetry={() => { setError(""); setRevision(value => value + 1); }} /> : eventTypes.length === 0 ? <EmptyState title="No event types yet" description="Create your first event type to begin configuring availability and public booking." action={<Link to={`${workspace}/event-types/new`} className={buttonClassName()}>New event type</Link>} /> : <div className="grid gap-4">{eventTypes.map((eventType) => <EventTypeRow workspace={workspace} link={setup.state?.links.find((link) => link.eventTypeId === eventType.id)} eventType={eventType} key={eventType.id} />)}</div>}
-      {workspace === "/app" && eventTypes ? <><OfferedTimesPanel events={eventTypes} /><BookingLinksPanel events={eventTypes} /></> : null}
+      {workspace === "/app" && eventTypes ? <><OfferedTimesPanel events={eventTypes} /><BookingLinksPanel events={eventTypes} />{"publicOrigin" in props ? <TeamPagesPanel events={eventTypes} publicOrigin={props.publicOrigin} /> : null}</> : null}
     </div>
   );
 }

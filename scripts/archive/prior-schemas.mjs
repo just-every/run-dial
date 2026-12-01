@@ -12,6 +12,7 @@ const json = new DatabaseSync(':memory:');
 const confirmation = json.prepare("SELECT CASE WHEN json_type(?1, '$.inviteeConfirmationEnabled') IS NULL THEN json_set(?1, '$.inviteeConfirmationEnabled', json('true')) ELSE ?1 END AS templates_json");
 const invitation = json.prepare("SELECT CASE WHEN json_type(?1, '$.invitationManageLinkEnabled') IS NULL THEN json_set(?1, '$.invitationManageLinkEnabled', json('true')) ELSE ?1 END AS templates_json");
 export const rowUpgrades = {
+  'core/0106_team_booking_pages.sql': (table, row) => table === 'teams' ? { ...row, handle: null } : row,
   // Existing bookings remain individual appointments. The new membership table starts empty.
   'core/0105_weekly_booking_series.sql': (_table, row) => row,
   // Older events retain the same English confirmation after restoration.

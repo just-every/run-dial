@@ -2,7 +2,7 @@
 
 # Implemented contract claims
 
-The contract census is 90 done / 39 partial / 60 missing (189 clauses).
+The contract census is 90 done / 40 partial / 59 missing (189 clauses).
 
 Read each claim with its full requirement and acceptance in [CONTRACT.md](../CONTRACT.md). A partial or missing claim keeps its remaining work explicit.
 
@@ -108,11 +108,11 @@ Evidence: None.
 
 Gap: No implementing code yet.
 
-TEAM-002 is missing: Teams and team pages.
+TEAM-002 is partial: Teams and team pages.
 
-Evidence: None.
+Evidence: `tests/team-booking-pages.test.mjs` exercises owner setup, published and listed filtering, direct unlisted links, unpublishing and unknown-handle 404s in a browser. `tests/export-base-adoption.test.mjs` verifies the round trip of team handles and event assignments.
 
-Gap: No implementing code yet.
+Gap: Team members and managers, member removal with booking history, and team-specific branding, routing, workflows and reporting remain open.
 
 ADMIN-001 is missing: Single sign-on and provisioning.
 

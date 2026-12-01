@@ -68,13 +68,15 @@ export const resourceRoutes=new Hono<ApiEnvironment>()
  })
  .get("/api/v1/teams",async c=>{
   const credential=c.get("apiCredential"),host=await hostAllowed(c,credential);
-  return page(c,(await c.get("services").teams.list()).filter(team=>team.hostId===host?.id&&(!credential.teamId||credential.teamId===team.id)));
+  const teams=host?await c.get("services").teams.list(host.id):[];
+  return page(c,teams.filter(team=>!credential.teamId||credential.teamId===team.id).map(team=>apiTeam(team)));
  })
  .post("/api/v1/teams",validate("json",teamInput),async c=>{
   const credential=c.get("apiCredential"),host=await hostAllowed(c,credential),body=c.req.valid("json");
   if(!host||credential.hostId||credential.teamId)return refusal(c,403,"scope_forbidden","Only a workspace credential may create teams.");
-  for(const id of body.eventTypeIds)if(!await c.get("services").teams.eventExists(id))return refusal(c,404,"not_found","This event type does not exist.");
-  return idempotent(c,body,async()=>({status:201,body:await c.get("services").teams.create(body,host.id)}));
+  const {teams}=c.get("services");
+  if(await teams.missingEvent(body.eventTypeIds))return refusal(c,404,"not_found","This event type does not exist.");
+  return idempotent(c,body,async()=>({status:201,body:apiTeam(await teams.create({ ...body, handle: null },host.id))}));
  })
  .get("/api/v1/routing-forms",async c=>{
   const credential=c.get("apiCredential"),host=await hostAllowed(c,credential);
@@ -153,3 +155,9 @@ export const resourceRoutes=new Hono<ApiEnvironment>()
     return exists?{status:200,body:{deleted:await c.get("services").webhooks.subscriptions.remove(id)}}:{status:404,body:fail("not_found")};
   });
  });
+
+function apiTeam({ id, name, hostId, eventTypeIds, createdAt, updatedAt }: {
+  id: string; name: string; hostId: string; eventTypeIds: string[]; createdAt: string; updatedAt: string;
+}) {
+  return { id, name, hostId, eventTypeIds, createdAt, updatedAt };
+}

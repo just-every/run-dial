@@ -642,6 +642,12 @@
       "name": "0105_weekly_booking_series.sql",
       "sha256": "1dcb5a0ce0a4bb7b13550fa7022d19e023e08722608ae6da74fdbbb79ff6b65a",
       "sql": "CREATE TABLE booking_series_members (\n  booking_id TEXT NOT NULL PRIMARY KEY REFERENCES bookings(id) ON DELETE CASCADE,\n  series_id TEXT NOT NULL,\n  position INTEGER NOT NULL CHECK (position BETWEEN 1 AND 24),\n  created_at TEXT NOT NULL,\n  updated_at TEXT NOT NULL,\n  UNIQUE (series_id, position)\n);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0106_team_booking_pages.sql",
+      "sha256": "e58eb6a8bc3a81606c9d5567d8da76af9d64f05e96ed22b7cece10a582f96be1",
+      "sql": "-- Existing teams keep their event assignments and stay private until an owner adds a handle.\nALTER TABLE teams ADD COLUMN handle TEXT;\nCREATE UNIQUE INDEX teams_public_handle ON teams(handle) WHERE handle IS NOT NULL;\n\n-- /book/team/<handle> is also a direct event path for a personal host named \"team\".\n-- Keep that host's existing links valid and prevent concurrent writes from taking the namespace.\nCREATE TRIGGER team_page_namespace_insert BEFORE INSERT ON teams\nWHEN NEW.handle IS NOT NULL AND EXISTS (SELECT 1 FROM host_profiles WHERE handle = 'team')\nBEGIN\n  SELECT RAISE(ABORT, 'team_page_namespace_in_use');\nEND;\n\nCREATE TRIGGER team_page_namespace_update BEFORE UPDATE OF handle ON teams\nWHEN NEW.handle IS NOT NULL AND EXISTS (SELECT 1 FROM host_profiles WHERE handle = 'team')\nBEGIN\n  SELECT RAISE(ABORT, 'team_page_namespace_in_use');\nEND;\n\nCREATE TRIGGER host_team_page_namespace_update BEFORE UPDATE OF handle ON host_profiles\nWHEN NEW.handle = 'team' AND EXISTS (SELECT 1 FROM teams WHERE handle IS NOT NULL)\nBEGIN\n  SELECT RAISE(ABORT, 'team_page_namespace_in_use');\nEND;\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

@@ -29,6 +29,7 @@ contract('DATA-001', 'the actual Base cancellation ledger survives the full popu
     const remembered=await clientUpgrade(source.db);
     const poll=await pollUpgrade(source.db);
     await localeUpgrade(source.db);
+    source.db.exec("UPDATE teams SET handle='planning' WHERE id='teams-1'");
     source.db.exec("UPDATE payment_movements SET stripe_customer_id='synthetic-dial-customer-1',stripe_customer_observed=1; UPDATE person_erasure_receipts SET stripe_sessions_retained=1; UPDATE anonymized_audit SET reason='Person erasure before payment confirmation'");
     source.db.exec("UPDATE event_types SET booking_horizon_mode='fixed_range', booking_start_date='2026-10-07', booking_end_date='2026-10-31', slot_increment_minutes=45");
     const names = source.db.prepare(tableQuery).all().map(row => row.name);
@@ -89,6 +90,10 @@ contract('DATA-001', 'the actual Base cancellation ledger survives the full popu
     source.db.prepare('UPDATE routing_forms SET config_json=?').run(JSON.stringify(intakeConfig));
     source.db.prepare('UPDATE routing_submissions SET rule_id=?,result_json=?').run('planning', JSON.stringify(intakeResult));
     const archive = await createArchive(testPlatform(source.db));
+    for (const table of ['teams', 'team_event_types']) {
+      const rows = source.db.prepare(`SELECT * FROM ${table}`).all().map(row => ({ ...row }));
+      assert.deepEqual(archive.tables.find(entry => entry.name === table).rows, rows, `${table}: the archive carries every team-page value`);
+    }
     const archivedCopy = archive.tables.find(table => table.name === 'workflow_rules').rows.find(row => row.id === copiedWorkflow.id);
     assert.deepEqual({ ...archivedCopy, enabled: copiedWorkflow.enabled, enabled_at: copiedWorkflow.enabled_at }, { ...copiedWorkflow }, 'archive preserves the complete copied configuration with only outbound authority disabled');
     assert.equal(archivedCopy.enabled, 0); assert.equal(archivedCopy.enabled_at, null);
@@ -150,6 +155,9 @@ contract('DATA-001', 'the actual Base cancellation ledger survives the full popu
     const seriesMembers = db => db.prepare('SELECT * FROM booking_series_members ORDER BY series_id, position').all();
     assert.ok(seriesMembers(source.db).length > 0, 'the archive fixture has a weekly series member');
     assert.deepEqual(seriesMembers(target.db), seriesMembers(source.db), 'weekly membership survives Base export and restore');
+    for (const table of ['teams', 'team_event_types']) {
+      assert.deepEqual(target.db.prepare(`SELECT * FROM ${table}`).all(), source.db.prepare(`SELECT * FROM ${table}`).all(), `${table}: restore keeps handles and assignments`);
+    }
     await localeProjectionRestored(source.db, target.db, workflowCopyId);
     await clientProjectionRestored(source.db, target.db, remembered);
     assert.equal(target.db.prepare("SELECT role FROM oa_operators WHERE id='synthetic-dial-archive-admin'").get().role,'admin','native API administrators retain their role without inheriting owner authority');

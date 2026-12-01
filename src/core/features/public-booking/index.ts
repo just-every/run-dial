@@ -8,3 +8,4 @@ export { PublicTheme, PublicHeader, PublicFooter } from "./ui/public-shell";
 export { useBookingAnalytics } from "./ui/analytics";
 export { rememberRecoveryDraft } from "./ui/booking-recovery-draft";
 export { readLinkContext } from "./ui/link-context";
+export { EventCard } from "./ui/event-card";
