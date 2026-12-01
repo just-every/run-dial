@@ -65,8 +65,8 @@ export class OperatorsService {
     return response;
   }
 
-  async requestMagicLink(request: Request, email: string) {
-    await this.auth.requestMagicLink(request, { email, returnTo: "/setup" });
+  async requestMagicLink(request: Request, email: string, returnTo = "/setup") {
+    await this.auth.requestMagicLink(request, { email, returnTo });
     return { kind: "queued" as const };
   }
 

@@ -8,7 +8,7 @@ import { createApp } from "./hono";
 import { createServices } from "./services";
 import type { AppBindings } from "./bindings";
 import { parseRuntimeEnvironment } from "../shared/runtime-env";
-import { isFairnessDocument } from "../features/reports/fairness-contract";
+import { fairnessSignInTarget, isFairnessDocument } from "../features/reports/fairness-contract";
 import { canReadEmbedDocument } from "./embed-document-policy";
 
 const bindings = () => env as unknown as AppBindings;
@@ -19,7 +19,10 @@ export async function readPrivateShell(setup = false, path = "/app") {
   const services = privateRequestServices(bound) ?? createServices(bound.DB, runtime, bound.ASSETS, { files: bound.FILES });
   const request = getRequest();
   const nativeSession = await nativeRequestSession(request, services.operators.auth);
-  if (!nativeSession) throw redirect({ to: "/signin" });
+  if (!nativeSession) {
+    const destination = new URL(path, runtime.APP_URL);
+    throw redirect({ to: "/signin", search: { next: fairnessSignInTarget(destination.pathname + destination.search) } });
+  }
   const session = { id: nativeSession.operator.id, email: nativeSession.operator.email, sessionId: nativeSession.id, expiresAt: new Date(nativeSession.expiresAt).toISOString() };
   if (nativeSession.operator.role !== "owner") {
     if (!setup && nativeSession.operator.role === "admin" && isFairnessDocument(new URL(path, runtime.APP_URL).pathname)) {

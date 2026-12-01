@@ -1,12 +1,16 @@
 import { withEditorLeaf } from "../core/features/editor/editor-leaf";
 import { createFileRoute } from "@tanstack/react-router";
 import { SignInPage } from "../core/features/operators/ui/sign-in-page";
+import { fairnessSignInTarget } from "../core/features/reports/client";
 import { loadSigninOptions } from "../core/app/loaders";
 
 export const Route = createFileRoute('/signin')({
-  validateSearch: (search: Record<string, unknown>): { login_hint?: string } => ({ login_hint: typeof search.login_hint === "string" ? search.login_hint : undefined }),
+  validateSearch: (search: Record<string, unknown>): { login_hint?: string; next?: string } => ({
+    login_hint: typeof search.login_hint === "string" ? search.login_hint : undefined,
+    next: fairnessSignInTarget(search.next),
+  }),
   loaderDeps: ({ search }) => ({ loginHint: search.login_hint }),
   loader: ({ deps }) => loadSigninOptions({ data: deps }),
   component: withEditorLeaf(SignIn),
 });
-function SignIn() { return <SignInPage options={Route.useLoaderData()} />; }
+function SignIn() { return <SignInPage options={Route.useLoaderData()} returnTo={Route.useSearch().next} />; }

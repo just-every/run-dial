@@ -24,16 +24,17 @@ try {
   const profile = await request("/api/app/profile");
   const email = "browser-fairness-admin@dial.test";
   const { operator } = await request("/api/app/api-administrators", { email });
-  const authMail = (await readTestMail(origin)).find(message => (Array.isArray(message.to) ? message.to : [message.to]).includes(email));
-  const link = authMail?.text.match(/https?:\/\/[^\s<>]+\/auth\/confirm\?token=[^\s<>]+/)?.[0];
-  assert.ok(link, "native admin invitation was captured at the synthetic mail edge");
-  const signed = await confirmAuthLink(link);
-  assert.equal(signed.status, 303);
+  const signInAdmin = async () => {
+    const authMail = (await readTestMail(origin)).find(message => (Array.isArray(message.to) ? message.to : [message.to]).includes(email));
+    const link = authMail?.text.match(/https?:\/\/[^\s<>]+\/auth\/confirm\?token=[^\s<>]+/)?.[0];
+    assert.ok(link, "native admin mail was captured at the synthetic mail edge");
+    const signed = await confirmAuthLink(link);
+    assert.equal(signed.status, 303);
+    return signed;
+  };
+  await signInAdmin();
   const detached = await request("/api/app/api-hosts", { operatorId: operator.id });
-  const cookie = signed.headers.get("set-cookie").split(";")[0];
-  const cookieSeparator = cookie.indexOf("=");
   const admin = await browser.newContext({ viewport: { width: 390, height: 844 } });
-  await admin.addCookies([{ url: origin, name: cookie.slice(0, cookieSeparator), value: cookie.slice(cookieSeparator + 1) }]);
 
   const day = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
   const available = await request(`/api/public/book/dial-host/intro/availability?week=${day}`);
@@ -61,7 +62,18 @@ try {
   await expect(ownerPage.getByRole("button", { name: `View 1 counted bookings for ${profile.name}` })).toBeVisible();
 
   const adminPage = await admin.newPage();
-  assert.equal((await adminPage.goto(origin + "/app/round-robin")).status(), 200);
+  await adminPage.goto(origin + "/app/round-robin");
+  await expect(adminPage.getByRole("heading", { name: "Sign in with a magic link." })).toBeVisible();
+  await expect(adminPage.locator('[data-signin-ready="true"]')).toBeVisible();
+  await adminPage.getByLabel("Email address").fill(email);
+  await adminPage.getByRole("button", { name: "Send magic link" }).click();
+  await expect(adminPage.getByRole("status")).toContainText("Check your email");
+  const signed = await signInAdmin();
+  assert.equal(signed.headers.get("location"), "/app/round-robin");
+  const cookie = signed.headers.get("set-cookie").split(";")[0];
+  const separator = cookie.indexOf("=");
+  await admin.addCookies([{ url: origin, name: cookie.slice(0, separator), value: cookie.slice(separator + 1) }]);
+  assert.equal((await adminPage.goto(origin + signed.headers.get("location"))).status(), 200);
   await adminPage.getByLabel("Period").selectOption("7");
   const hostRow = adminPage.getByRole("row").filter({ hasText: detached.name });
   await expect(hostRow.getByRole("cell")).toHaveText(["0", "75%", "0.75", "0.75"]);
