@@ -23,4 +23,13 @@ export type ReportTile = {
   count: number; imported: number;
   figures: ReportFigure[]; groups: Array<{ title: string; rows: ReportRow[] }>;
 };
-export type SchedulingReport = { period: { fromDate: string; throughDate: string; timezone: string }; eventTypeId: string | null; tiles: ReportTile[] };
+export type RoutingConversionRow = {
+  formId: string; formTitle: string; route: string | null; source: string | null;
+  booked: number; disqualified: number; abandoned: number;
+};
+export type SchedulingReport = {
+  period: { fromDate: string; throughDate: string; timezone: string };
+  eventTypeId: string | null;
+  tiles: ReportTile[];
+  routingConversions: RoutingConversionRow[];
+};

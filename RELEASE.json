@@ -13,9 +13,17 @@
       "height": 1000
     }
   ],
-  "contractChanges": {},
+  "contractChanges": {
+    "ROUTE-005": "Partial. Bookings Reports groups booked, disqualified and currently unbooked qualified submissions by form, matched rule and source. Public booking confirmation records the conversion once. Follow-up email remains open.",
+    "REPORT-001": "Partial. The scheduling report includes routing conversion counts for the selected submission period. Routing drill-through remains open."
+  },
   "extensionPointChanges": [],
-  "migrations": [],
+  "migrations": [
+    {
+      "id": "0105_routing_conversion.sql",
+      "buyerSteps": "Apply the additive migration through the normal upgrade. Old disqualifications remain countable. Older matches lack verified booking attribution and stay outside the conversion totals."
+    }
+  ],
   "breaking": false,
   "agentUpdateInstructions": "Update Dial 0.5.2 in place with the pinned rer 0.2.140; there are no migrations. Redeploy as usual: the held MAIL_API_KEY and MAIL_FROM are kept, and no env-file or --set-secret change is needed. After the update Dial no longer sends a {} probe to the managed-mail relay each minute; mail health comes from real sends."
 }

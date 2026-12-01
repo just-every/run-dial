@@ -15,8 +15,12 @@ export class ReportsService {
   async report(period: ReportPeriod, now = new Date()) {
     const resolved = await this.resolve(period, now);
     if (resolved.kind !== "resolved") return resolved;
-    const built = buildSchedulingReport(await this.facts.facts(resolved.bounds, period.eventTypeId), { timezone: resolved.timezone, ...resolved.bounds, now: now.toISOString() });
-    const report: SchedulingReport = { period: { fromDate: resolved.fromDate, throughDate: resolved.throughDate, timezone: resolved.timezone }, eventTypeId: period.eventTypeId ?? null, tiles: built.tiles };
+    const [facts, routingConversions] = await Promise.all([
+      this.facts.facts(resolved.bounds, period.eventTypeId),
+      this.facts.routingConversions(resolved.hostId, resolved.bounds, period.eventTypeId),
+    ]);
+    const built = buildSchedulingReport(facts, { timezone: resolved.timezone, ...resolved.bounds, now: now.toISOString() });
+    const report: SchedulingReport = { period: { fromDate: resolved.fromDate, throughDate: resolved.throughDate, timezone: resolved.timezone }, eventTypeId: period.eventTypeId ?? null, tiles: built.tiles, routingConversions };
     return { kind: "report" as const, report };
   }
 
@@ -36,7 +40,7 @@ export class ReportsService {
     if (fromDate > throughDate) return { kind: "invalid_period" as const };
     if (datePlus(fromDate, maxReportDays) <= throughDate) return { kind: "period_too_long" as const };
     const { from, to } = hostDateFilterBounds(fromDate, throughDate, profile.timezone) as { from: string; to: string };
-    return { kind: "resolved" as const, fromDate, throughDate, timezone: profile.timezone, bounds: { from, to } };
+    return { kind: "resolved" as const, hostId: profile.id, fromDate, throughDate, timezone: profile.timezone, bounds: { from, to } };
   }
 }
 

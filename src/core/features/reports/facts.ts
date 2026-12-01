@@ -1,3 +1,5 @@
+import { routingConversions } from "./routing-conversions";
+
 export type BookingFact = {
   id: string; state: "confirmed" | "rescheduled" | "cancelled"; imported: boolean;
   createdAt: string; firstStartAt: string; startAt: string; endAt: string;
@@ -15,6 +17,10 @@ const movementKind: Record<string, BookingFact["money"][number]["kind"]> = { bal
  * rescheduled or paid inside it. The report computes every tile from these rows. */
 export class ReportFactsRepository {
   constructor(private readonly db: D1Database) {}
+
+  routingConversions(hostId: string, range: { from: string; to: string }, eventTypeId?: string) {
+    return routingConversions(this.db, hostId, range, eventTypeId);
+  }
 
   async facts(range: { from: string; to: string }, eventTypeId?: string): Promise<BookingFact[]> {
     const { from, to } = range;

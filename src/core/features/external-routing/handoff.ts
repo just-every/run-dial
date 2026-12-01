@@ -1,4 +1,5 @@
 import { mappingSource } from "./mapping";
+import { routingHandoffStorageKey } from "../routing/browser-handoff";
 
 export const handoffPath = "/api/public/external-routing/handoff";
 
@@ -47,7 +48,7 @@ ul{margin:0 0 12px;padding-left:20px}
  */
 export const handoffScript = String.raw`(() => {
 ${mappingSource}
-  const STORE = 'dial-external-routing:v1', BOOK = /^\/book\/[a-z0-9-]{1,80}\/[a-z0-9-]{1,80}$/;
+  const STORE = '${routingHandoffStorageKey}', BOOK = /^\/book\/[a-z0-9-]{1,80}\/[a-z0-9-]{1,80}$/;
   const title = document.getElementById('title'), detail = document.getElementById('detail'), actions = document.getElementById('actions');
   try { window.opener = null; } catch { /* Already detached. */ }
   const read = () => { try { return JSON.parse(sessionStorage.getItem(STORE) || 'null'); } catch { return null; } };
@@ -83,12 +84,13 @@ ${mappingSource}
     if (record.stage === 'done') return location.replace(record.target);
     if (record.stage === 'message') return show('Thank you', record.message);
     if (record.stage === 'new') { record = await prepare(record); if (!record) return; }
-    const response = await fetch('/api/public/routing/' + record.payload.form + '/submit', { method: 'POST', headers: { 'content-type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ nonce: record.nonce, answers: record.payload.answers }), cache: 'no-store' });
+    const { source, utm_source } = record.payload.prefill;
+    const response = await fetch('/api/public/routing/' + record.payload.form + '/submit', { method: 'POST', headers: { 'content-type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ nonce: record.nonce, answers: record.payload.answers, source, utm_source }), cache: 'no-store' });
     const body = await json(response);
     if (response.ok && typeof body.bookingPath === 'string' && BOOK.test(body.bookingPath)) {
       const query = dialBookingQuery(record.payload.prefill);
       const target = body.bookingPath + (query ? '?' + query : '');
-      write({ key: record.key, stage: 'done', target });
+      write({ key: record.key, stage: 'done', target, nonce: record.nonce });
       return location.replace(target);
     }
     if (response.ok && typeof body.message === 'string') {

@@ -24,9 +24,10 @@ export function startParent(dialOrigin) {
 <form id="contact" method="post" action="/received?tag=${escape(url.searchParams.get("tag") ?? "site")}">
 <label>Full name<input name="full_name" autocomplete="name"></label>
 <label>Work email<input name="work_email" type="email" autocomplete="email"></label>
-<label>What do you need?<select name="topic"><option value="consult">A consultation</option><option value="other">Something else</option></select></label>
+<label>What do you need?<select name="topic"><option value="consult">A consultation</option><option value="trial">A trial</option><option value="other">Something else</option></select></label>
 <label>Company<input name="company"></label>
 <label>Goal<input name="goal"></label>
+<input name="campaign" type="hidden" value="${escape(url.searchParams.get("source") ?? "")}">
 <label>Unmapped note<textarea name="note"></textarea></label>
 <label>Secret<input name="secret" type="password"></label>
 <button type="submit">Send</button></form></main>

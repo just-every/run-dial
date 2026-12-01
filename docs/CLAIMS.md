@@ -2,7 +2,7 @@
 
 # Implemented contract claims
 
-The contract census is 90 done / 36 partial / 63 missing (189 clauses).
+The contract census is 90 done / 37 partial / 62 missing (189 clauses).
 
 Read each claim with its full requirement and acceptance in [CONTRACT.md](../CONTRACT.md). A partial or missing claim keeps its remaining work explicit.
 
@@ -300,11 +300,11 @@ Evidence: None.
 
 Gap: No implementing code yet.
 
-ROUTE-005 is missing: Routing outcomes and follow-up.
+ROUTE-005 is partial: Routing outcomes and follow-up.
 
-Evidence: None.
+Evidence: `tests/external-routing.test.mjs` ([ROUTE-005]), `migrations/core/0105_routing_conversion.sql`
 
-Gap: No implementing code yet.
+Gap: Single-workspace report counts booked, disqualified and still-unbooked qualified submissions by form, matched rule and source for the selected submission dates. A confirmation replay leaves the counts unchanged. Older qualified submissions lack reliable attribution and are excluded. Follow-up timing, disclosure and opt-out remain open.
 
 HOME-001 is done: Product landing.
 
@@ -824,9 +824,9 @@ Gap: The Bookings Clients workspace groups folded primary-invitee emails, shows 
 
 REPORT-001 is partial: Scheduling analytics.
 
-Evidence: `tests/scheduling-report.test.mjs`, `tests/review/report-month.ts`, `src/core/features/reports/`, `src/core/features/bookings/ui/scheduling-report.tsx`, `scripts/verify-report-screens.mjs`
+Evidence: `tests/scheduling-report.test.mjs`, `tests/review/report-month.ts`, `src/core/features/reports/`, `src/core/features/bookings/ui/scheduling-report.tsx`, `scripts/verify-report-screens.mjs`, `tests/external-routing.test.mjs` ([ROUTE-005])
 
-Gap: Built for today's single-host install and proved on a seeded month: bookings created, rescheduled and canceled with reasons, no-show and attendance rates, lead time, popular days and hours in the host's zone across a daylight-saving change, bookings by the UTM and source values of `LINK-003` and by chosen duration (`EVENT-011`), and revenue, fees and refunds, each figure stating its definition and drilling through to exactly the bookings it counts; imported move-in bookings count by their source creation time and start and are shown separately. Open: choosing a host or a team (one host and no teams until `TEAM-001` and `TEAM-002`); routing-form submissions and conversion by route and UTM source (`ROUTE-001`); round-robin distribution (`TEAM-004`); a member seeing only their own figures (every operator is an owner until `OPER-001`, so that step is not claimed). Revenue, fees, refunds and net read `PAY-001` payments and `PAY-003` money movements.
+Gap: Built for today's single-host install and proved on a seeded month: bookings created, rescheduled and canceled with reasons, no-show and attendance rates, lead time, popular days and hours in the host's zone across a daylight-saving change, bookings by the UTM and source values of `LINK-003` and by chosen duration (`EVENT-011`), and revenue, fees and refunds, each figure stating its definition and drilling through to exactly the bookings it counts; imported move-in bookings count by their source creation time and start and are shown separately. Open: choosing a host or a team (one host and no teams until `TEAM-001` and `TEAM-002`); routing drill-through to individual submissions and bookings (`ROUTE-001`), with aggregate conversion counts available under `ROUTE-005`; round-robin distribution (`TEAM-004`); a member seeing only their own figures (every operator is an owner until `OPER-001`, so that step is not claimed). Revenue, fees, refunds and net read `PAY-001` payments and `PAY-003` money movements.
 
 REPORT-002 is partial: Host calendar view and booking workspace.
 

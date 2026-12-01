@@ -1,5 +1,6 @@
 import { groupClaimPredicate, slotLedgerPredicate } from "../group-events";
 import { conversionStatements } from "../analytics";
+import { routingConversionStatement, routingSubmissionForSelection } from "../routing/conversion";
 import { entitlementGuard, redeemStatements, restoreEntitlementStatements } from "../payments";
 import { ApprovalsRepository } from "./approvals";
 import { GuestsRepository } from "./guests";
@@ -51,6 +52,7 @@ export class BookingsRepository {
   async createNonce(input: {
     nonceHash: string;
     linkId?: string;
+    routing?: { nonceHash: string; hostId: string };
     purpose: "confirm" | "reschedule";
     eventTypeId: string;
     bookingId?: string;
@@ -60,8 +62,10 @@ export class BookingsRepository {
   }) {
     const id = createId();
     await this.binding
-      .prepare("INSERT INTO booking_nonces (id, nonce_hash, purpose, event_type_id, booking_id, selection_start_at, selection_end_at, invitee_timezone, expires_at, created_at, link_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
-      .bind(id, input.nonceHash, input.purpose, input.eventTypeId, input.bookingId ?? null, input.selection.startAt, input.selection.endAt, input.selection.inviteeTimezone, input.expiresAt, input.now, input.linkId ?? null)
+      .prepare(`INSERT INTO booking_nonces (id, nonce_hash, purpose, event_type_id, booking_id, selection_start_at, selection_end_at, invitee_timezone, expires_at, created_at, link_id, routing_submission_id)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ${routingSubmissionForSelection})`)
+      .bind(id, input.nonceHash, input.purpose, input.eventTypeId, input.bookingId ?? null, input.selection.startAt, input.selection.endAt, input.selection.inviteeTimezone, input.expiresAt, input.now, input.linkId ?? null,
+        input.routing?.nonceHash ?? null, input.now, input.eventTypeId, input.routing?.hostId ?? null)
       .run();
     return id;
   }
@@ -108,6 +112,7 @@ export class BookingsRepository {
       ).bind(createId(), input.bookingId, input.occurrenceId, input.selection.startAt, input.now, input.bookingId),
       ...outboxStatements(this.binding, input.bookingId, input.occurrenceId, input.calendarPayload, input.emails, input.now),
       ...conversionStatements(this.binding, input),
+      routingConversionStatement(this.binding, input.bookingId, input.nonceId, input.now),
       this.binding.prepare("UPDATE booking_links SET consumed_at=?,consumed_booking_id=?,updated_at=? WHERE id=(SELECT link_id FROM booking_nonces WHERE id=?) AND consumed_at IS NULL AND EXISTS(SELECT 1 FROM bookings WHERE id=?)").bind(input.now,input.bookingId,input.now,input.nonceId,input.bookingId),
       payment || approval
         // The hold consumed the nonce when the slot was held; the paid booking becomes its replay result.

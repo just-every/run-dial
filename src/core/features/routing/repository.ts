@@ -31,16 +31,16 @@ export class RoutingRepository {
   const row=await this.db.prepare("SELECT result_json AS result FROM routing_submissions WHERE id=?").bind(id).first<{result:string}>();
   return row ? JSON.parse(row.result) as SubmissionResult : undefined;
  }
- async submit(form:FormRow,capabilityId:string,payloadHash:string,rule:RoutingForm["rules"][number]|undefined,result:SubmissionResult) {
+ async submit(form:FormRow,capabilityId:string,payloadHash:string,rule:RoutingForm["rules"][number]|undefined,result:SubmissionResult,source:string|null) {
   const now=nowIso();
   // The first insert wins only while this capability is unconsumed. Its exact
   // submission then authorizes consumption in the same atomic D1 batch.
   await this.db.batch([
-   this.db.prepare(`INSERT INTO routing_submissions(id,form_id,event_type_id,team_id,host_id,rule_id,state,result_json,created_at,updated_at)
-    SELECT ?,?,?,?,?,?,?,?,?,? FROM routing_capabilities c WHERE c.id=? AND c.form_id=? AND c.consumed_at IS NULL AND c.expires_at>?
+   this.db.prepare(`INSERT INTO routing_submissions(id,form_id,event_type_id,team_id,host_id,rule_id,state,result_json,created_at,updated_at,conversion_tracked,source)
+    SELECT ?,?,?,?,?,?,?,?,?,?,1,? FROM routing_capabilities c WHERE c.id=? AND c.form_id=? AND c.consumed_at IS NULL AND c.expires_at>?
     AND (? IS NULL OR EXISTS(SELECT 1 FROM event_types e WHERE e.id=? AND e.status='published'))
     AND (? IS NULL OR EXISTS(SELECT 1 FROM team_event_types m JOIN teams t ON t.id=m.team_id WHERE m.team_id=? AND m.event_type_id=? AND t.host_id=?))`)
-    .bind(result.submissionId,form.id,rule?.eventTypeId??null,rule?.teamId??null,form.hostId,rule?.id??null,rule?"matched":"disqualified",JSON.stringify(result),now,now,capabilityId,form.id,now,rule?.eventTypeId??null,rule?.eventTypeId??null,rule?.teamId??null,rule?.teamId??null,rule?.eventTypeId??null,form.hostId),
+    .bind(result.submissionId,form.id,rule?.eventTypeId??null,rule?.teamId??null,form.hostId,rule?.id??null,rule?"matched":"disqualified",JSON.stringify(result),now,now,source,capabilityId,form.id,now,rule?.eventTypeId??null,rule?.eventTypeId??null,rule?.teamId??null,rule?.teamId??null,rule?.eventTypeId??null,form.hostId),
    this.db.prepare("UPDATE routing_capabilities SET consumed_at=?,submission_id=?,payload_hash=?,updated_at=? WHERE id=? AND consumed_at IS NULL AND EXISTS(SELECT 1 FROM routing_submissions WHERE id=?)").bind(now,result.submissionId,payloadHash,now,capabilityId,result.submissionId),
   ]);
   return this.result(result.submissionId);

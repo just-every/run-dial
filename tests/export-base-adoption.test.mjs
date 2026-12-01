@@ -77,7 +77,10 @@ contract('DATA-001', 'the actual Base cancellation ledger survives the full popu
     assert.ok(copiedWorkflow, 'the actual event duplication creates an attached workflow');
     assert.equal(copiedWorkflow.enabled, 1, 'local duplication preserves explicit enablement');
     assert.notEqual(copiedWorkflow.id, source.db.prepare("SELECT id FROM workflow_rules WHERE event_type_id='event_types-1'").get().id);
+    const conversion = source.db.prepare(`UPDATE routing_submissions SET conversion_tracked=1, source='conference',
+      booked_at='2026-10-07T00:00:00.000Z', booking_id='bookings-1' WHERE id='routing_submissions-1' RETURNING *`).get();
     const archive = await createArchive(testPlatform(source.db));
+    assert.deepEqual(archive.tables.find(table => table.name === 'routing_submissions').rows[0], { ...conversion });
     const archivedCopy = archive.tables.find(table => table.name === 'workflow_rules').rows.find(row => row.id === copiedWorkflow.id);
     assert.deepEqual({ ...archivedCopy, enabled: copiedWorkflow.enabled, enabled_at: copiedWorkflow.enabled_at }, { ...copiedWorkflow }, 'archive preserves the complete copied configuration with only outbound authority disabled');
     assert.equal(archivedCopy.enabled, 0); assert.equal(archivedCopy.enabled_at, null);

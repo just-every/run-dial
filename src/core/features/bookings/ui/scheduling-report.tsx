@@ -11,6 +11,7 @@ import { countingNotes } from "../../reports/client";
 import type { SchedulingReport } from "../../reports/client";
 import type { BookingFilters } from "./booking-filters";
 import { ReportTileCard } from "./report-tile";
+import { RoutingConversionReport } from "./routing-conversion-report";
 
 const fieldLabel = "grid content-start gap-2 text-sm font-[650] text-ink";
 
@@ -40,6 +41,7 @@ export function SchedulingReportView({ filters, eventTypes, onChange }: { filter
     </fieldset></Card>
     {error || loading ? <WorkspaceLoadState error={error} label="Loading the report…" onRetry={() => { setError(""); return load(); }} /> : null}
     {!loading && report ? <p className="text-sm font-semibold text-soft" role="status" aria-live="polite">{`Period ${operatorDay(report.period.fromDate)} to ${operatorDay(report.period.throughDate)} in ${report.period.timezone}`}</p> : null}
+    {!loading && report ? <RoutingConversionReport rows={report.routingConversions} /> : null}
     {!loading && empty ? <EmptyState title="No bookings in this period" description="Choose a longer period or another event type. Figures appear as bookings are created, moved, cancelled and paid." /> : null}
     <section aria-labelledby="report-counting-title" className="grid gap-2 text-sm leading-6 text-soft">
       <h2 id="report-counting-title" className="font-semibold text-ink">How these are counted</h2>

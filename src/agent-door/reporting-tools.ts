@@ -23,7 +23,8 @@ export function reportingTools(services: AppServices): ToolDefinition[] {
       async run(args) {
         const result = await services.reports.report(args);
         if (result.kind !== "report") throw new ToolRefusal(result.kind);
-        return { result: { ...result.report, tiles: await Promise.all(result.report.tiles.map(async tile => ({ ...tile,
+        const { period, eventTypeId, tiles } = result.report;
+        return { result: { period, eventTypeId, tiles: await Promise.all(tiles.map(async tile => ({ ...tile,
           groups: await Promise.all(tile.groups.map(async group => ({ ...group, rows: await Promise.all(group.rows.map(async row => ({
             ...row, label: resourceText(row.label), bucket: await bucketHandle(row.bucket),
           }))) }))) }))) } };

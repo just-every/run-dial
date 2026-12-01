@@ -2,7 +2,7 @@
 
 # Dial acceptance
 
-Counts: 189 clauses — 90 done, 36 partial, 63 missing.
+Counts: 189 clauses — 90 done, 37 partial, 62 missing.
 
 CONTRACT.md is the source of requirements, acceptance and status. Every row below retains its acceptance text; provider and role boundaries remain in the source clause.
 
@@ -57,7 +57,7 @@ CONTRACT.md is the source of requirements, acceptance and status. Every row belo
 | ROUTE-002 — Routing rules and outcomes | Public and operator journey: three answer sets reach three routes as the preview predicted, a disqualifying answer shows the custom message and books nothing, the submission record names the matched rule, and a route with a redirect lands the booked invitee on it with the fields `BOOK-013` selects. | missing |
 | ROUTE-003 — CRM-owner routing and lookup | Integration test with HubSpot and Salesforce sandboxes and an Orbit instance: an existing contact routes to its owner, an unknown domain routes to the pool, and a timed-out lookup uses the fallback with the reason recorded. | missing |
 | ROUTE-004 — Routing from existing website forms | Browser journey on a test page with a HubSpot form and a plain HTML form: each submission opens the routed booking page with answers prefilled, and the submission is recorded once in Dial. | missing |
-| ROUTE-005 — Routing outcomes and follow-up | Public journey: an abandoned qualified submission receives exactly one follow-up after the delay, booking within the delay cancels it, an opted-out submitter receives none, and the conversion report counts each outcome once. | missing |
+| ROUTE-005 — Routing outcomes and follow-up | Public journey: an abandoned qualified submission receives exactly one follow-up after the delay, booking within the delay cancels it, an opted-out submitter receives none, and the conversion report counts each outcome once. The routing conversion browser journey in `tests/external-routing.test.mjs` submits one of each outcome, verifies the counts by form, route and source, and replays the booking confirmation without changing the report. | partial |
 | HOME-001 — Product landing | `tests/booking-axe.test.mjs` (public-site stage) and `tests/runtime.test.mjs`: Lobby states, run-site content, no cookies, no storage and no third-party requests. | done |
 | DOCS-001 — Public documentation | `tests/booking-axe.test.mjs` (public-site stage): built documentation pages, manifest completeness, 404s and no cookies or analytics. | done |
 | PUBLIC-001 — Event presentation | `tests/booking-axe.test.mjs` and `tests/booking-axe/day-picker.mjs`: day-first presentation, recommendations with reasons, week navigation bounds and policy windows. | done |

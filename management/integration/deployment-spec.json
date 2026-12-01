@@ -636,6 +636,12 @@
       "name": "0104_confirmation_language.sql",
       "sha256": "519d02ef06ca59680a388d21b0422d9b138e8b251dbe75b5965501a6cc1616e9",
       "sql": "-- Existing event types retain the English built-in confirmation until explicitly changed.\nALTER TABLE event_types ADD COLUMN confirmation_language TEXT NOT NULL DEFAULT 'en'\n CHECK(confirmation_language IN ('en', 'es'));\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0105_routing_conversion.sql",
+      "sha256": "5190ef6f85b89b4730be0f8716e9303a0f8a6038afe23cfa6c5590bcb6db06ce",
+      "sql": "-- Historical matches predate booking attribution and cannot be classified.\nALTER TABLE routing_submissions ADD COLUMN conversion_tracked INTEGER NOT NULL DEFAULT 0 CHECK (conversion_tracked IN (0, 1));\nALTER TABLE routing_submissions ADD COLUMN source TEXT;\nALTER TABLE routing_submissions ADD COLUMN booked_at TEXT;\nALTER TABLE routing_submissions ADD COLUMN booking_id TEXT REFERENCES bookings(id) ON DELETE SET NULL;\nCREATE INDEX routing_submissions_report_idx ON routing_submissions(host_id, created_at);\nCREATE INDEX routing_submissions_booking_idx ON routing_submissions(booking_id) WHERE booking_id IS NOT NULL;\n\nALTER TABLE booking_nonces ADD COLUMN routing_submission_id TEXT REFERENCES routing_submissions(id) ON DELETE SET NULL;\n"
     }
   ],
   "compatibilityDate": "2026-09-08",
