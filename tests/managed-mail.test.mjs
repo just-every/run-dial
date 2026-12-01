@@ -228,8 +228,8 @@ test('NOTIFY-005: the emitted Worker sends Managed sign-in mail, refuses redirec
   t.diagnostic('1440/390: login_hint survives SSR and hydration, bare/invalid hints stay empty, explicit submission succeeds, owner sees credential recovery');
 });
 
-// Both emitted-Worker journeys own a build. Keep their registrations in this
-// file so Node runs them sequentially, including each journey's cleanup.
+// Keep both agent journeys in this file so they share one emitted Worker build
+// and Node runs them sequentially, including each journey's cleanup.
 let agentWorkerBuild;
 const buildAgentWorker = () => agentWorkerBuild ??= buildDocumentationWorker();
 

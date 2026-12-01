@@ -142,6 +142,27 @@ export async function preMeetingBriefJourney() {
     assert.equal(errorCode(await tool('dial.bookings.brief', { id: next.id }, existingRead)), 'insufficient_scope');
     const foreignBusiness = await accessToken(context, { business: 'another-company' });
     assert.equal((await tool('dial.bookings.brief', { id: next.id }, foreignBusiness)).status, 401);
+
+    // Move-in preserves answer text with provider-specific keys. It cannot establish current question privacy.
+    await fixtureDb.prepare('UPDATE bookings SET imported=1 WHERE id=?').bind(future.id).run();
+    await fixtureDb.prepare('UPDATE booking_answers SET question_key=? WHERE booking_id=? AND question_key=?')
+      .bind('imported_0', future.id, agenda.key).run();
+    const importedPath = `/app/bookings/${future.id}`;
+    const importedBrief = { answers: [], missingAnswers: [], intakeUnavailable: { reason: 'imported', source: importedPath } };
+    const importedAgent = await tool('dial.bookings.brief', { id: future.id }, restricted);
+    assert.deepEqual(importedAgent.result?.structuredContent, importedBrief);
+    const importedPage = await context.personRequest(importedPath);
+    assert.equal(importedPage.status, 200);
+    const importedHtml = await importedPage.text();
+    assert.match(importedHtml, /Dial can’t check imported answers against the current questions/);
+    assert.match(importedHtml, /id="intake-answer-imported_0"[^>]*>.*Future appointment/);
+    assert.doesNotMatch(importedHtml, /Missing intake answers/);
+
+    await write(eventPath, undefined, { method: 'DELETE', status: 204 });
+    const orphan = await context.personJson(`/api${bookingPath}`);
+    assert.deepEqual(orphan.answers, record.answers, 'event deletion preserves the original booking answers');
+    assert.deepEqual(orphan.preMeetingBrief, { answers: [], missingAnswers: [],
+      intakeUnavailable: { reason: 'event_type_missing', source: bookingPath }, previousAppointments: brief.previousAppointments });
   } finally {
     await hosted.close();
   }

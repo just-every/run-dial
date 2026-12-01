@@ -887,7 +887,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "0876a9cf3f162702e4ff6b2536db132d8fe68b8e5e2636e68740a31d7cd1eb59",
+      "sha256": "9ec3947dfc3582a455bd9983799c9e31d6858d78365b4672b3d403e73091351e",
       "executable": false
     },
     "ADAPTERS.md": {
@@ -923,7 +923,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "19d3968eaf6e177932b5d17105a6dbe43cd25ba1de1d62a84155d1e12828203c",
+      "sha256": "5437ee433b59db4d23b00cad48cbe381339864452b59413b5cfe8843f62aa6af",
       "executable": false
     },
     "DEMO.md": {
@@ -971,7 +971,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "46aa7178e8a1c38e9f3dde6e15fa6ddb00bd8b065b6666fc76a85ac8b0e42dbb",
+      "sha256": "466011da30302dc982af8eb4b2814c1273b859ab148e24b47190f8c09678f10a",
       "executable": false
     },
     "docs/getting-started.md": {
@@ -2116,6 +2116,10 @@
     },
     "migrations/core/0104_confirmation_language.sql": {
       "sha256": "519d02ef06ca59680a388d21b0422d9b138e8b251dbe75b5965501a6cc1616e9",
+      "executable": false
+    },
+    "migrations/core/0105_booking_invitee_history.sql": {
+      "sha256": "9a2134e3a938bfeeaba80a01d8ec8d13b44d40cd3d7be3d1fd0a09d0853ae34c",
       "executable": false
     },
     "modules/agent-door/admission.ts": {
@@ -4483,7 +4487,7 @@
       "executable": false
     },
     "scripts/archive/prior-schemas.mjs": {
-      "sha256": "de7288e72ce39aca1818f225a53cfdd3f11659910a3746994afdd5eed571d3d4",
+      "sha256": "5eed696bad6a82f309b2b490545d1eed0999d914c45b9c3f11fb0765de6bfc0c",
       "executable": false
     },
     "scripts/archive/private-links.mjs": {
@@ -5219,7 +5223,7 @@
       "executable": false
     },
     "src/agent-door/booking-tools.ts": {
-      "sha256": "54f3d782f355bc1c8f862bfddee2b8f7192cfe1d08c5d152f6fb38f6a7cba9ac",
+      "sha256": "b56514ab737dcf4c73276cdcee92f05f5392be641ad9b15744b65e3c32ff9796",
       "executable": false
     },
     "src/agent-door/brand-tools.ts": {
@@ -5311,7 +5315,7 @@
       "executable": false
     },
     "src/agent-door/README.md": {
-      "sha256": "7096777a53c4d174d7f44604fae4912ad4183e793d507bb70f2c306692b06eb1",
+      "sha256": "d7e1f0e3bd350422905d5fb59e7dfc181f75b1ca569129bc19d0f1cc30a068dc",
       "executable": false
     },
     "src/agent-door/registry-metadata.ts": {
@@ -6083,7 +6087,7 @@
       "executable": false
     },
     "src/core/features/bookings/pre-meeting-brief.ts": {
-      "sha256": "366463c35214ef1d59dc8d255789f690f450fab26896cfcddcb02ce9b33f52eb",
+      "sha256": "50bbbafcacf61bc7eef8c0fff5766e8c6329293397822528924f163cbb986cda",
       "executable": false
     },
     "src/core/features/bookings/reminder-commands.ts": {
@@ -6131,7 +6135,7 @@
       "executable": false
     },
     "src/core/features/bookings/ui/booking-brief.tsx": {
-      "sha256": "8cfe2581c361bfe27297006f25c0a8fafb56cb0814c3448b8fb9705acc6d7101",
+      "sha256": "2b725705c51a7b2fd4035ae9d9f112773dfb15b45aa03fe6669d6bf183036d5b",
       "executable": false
     },
     "src/core/features/bookings/ui/booking-changes.tsx": {
@@ -9059,7 +9063,7 @@
       "executable": false
     },
     "tests/agent-door/pre-meeting-brief-journey.mjs": {
-      "sha256": "99963afd6ba8dc1cba6dd2f9569d9a9aa4d15a85ae52d999fe221030389d8c25",
+      "sha256": "6a64bb27665bf85b1c60ea0cb90e12ef909a4853e776309de41489dcdce6a34e",
       "executable": false
     },
     "tests/agent-door/provider-edge.mjs": {
@@ -10215,7 +10219,7 @@
       "executable": false
     },
     "tests/managed-mail.test.mjs": {
-      "sha256": "d402bca0cc1a269cb9c94ccabd61e95cfabde2b35580bdeeab2361d7dda5c982",
+      "sha256": "09eee0532b63d21ccad1d284efb49757376f05557e68bf36665e091cfa85e0a0",
       "executable": false
     },
     "tests/move-in-booking-actions.test.mjs": {
@@ -10235,7 +10239,7 @@
       "executable": false
     },
     "tests/move-in-portability.test.mjs": {
-      "sha256": "b2c15c472084fe969029c83db52f5802dfa6a3adcff5d8faabe186762825ed8f",
+      "sha256": "ea7b0c0b233fe105d200c533058499263c9337ccb7c3fef0fb616e0405ed8d1c",
       "executable": false
     },
     "tests/move-in-runtime.test.mjs": {

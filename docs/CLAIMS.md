@@ -1040,9 +1040,9 @@ Gap: No implementing code yet.
 
 AGENT-008 is partial: Pre-meeting brief.
 
-Evidence: `src/core/features/bookings/pre-meeting-brief.ts`, `src/agent-door/booking-tools.ts`, `tests/agent-door/pre-meeting-brief-journey.mjs`
+Evidence: `src/core/features/bookings/pre-meeting-brief.ts`, `src/agent-door/booking-tools.ts`, `tests/agent-door/pre-meeting-brief-journey.mjs`, `tests/move-in-portability.test.mjs`
 
-Gap: The booking record and agent tool cite permitted intake, missing answers and recent primary-invitee Dial appointments. A brief-only grant omits previous appointments. Follow-through, routing and CRM sources and approved requests for missing materials remain open.
+Gap: The booking record and agent tool cite permitted intake, missing answers and recent primary-invitee Dial appointments. A brief-only grant omits previous appointments. Intake is reported as unavailable for moved-in bookings and when the event type has been removed. Follow-through, routing and CRM sources and approved requests for missing materials remain open.
 
 AGENT-009 is missing: Scheduling assistant in email threads.
 

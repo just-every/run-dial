@@ -7,6 +7,9 @@ const linkClass = "font-semibold text-ink underline underline-offset-4";
 export function BookingBrief({ brief, timezone }: { brief: PreMeetingBrief; timezone: string }) {
   return <section className="mt-6 grid gap-3 border-b border-line-soft pb-5" aria-labelledby="pre-meeting-brief">
     <h2 id="pre-meeting-brief" className="font-bold text-ink">Pre-meeting brief</h2>
+    {brief.intakeUnavailable && <p className="text-sm text-soft">
+      {brief.intakeUnavailable.reason === "imported" ? "Dial can’t check imported answers against the current questions." : "The event type is no longer available to check intake."}
+    </p>}
     {brief.answers.length > 0 && <div>
       <h3 className="text-sm font-semibold">Intake answers</h3>
       <ul className="mt-1 grid gap-1 text-sm text-soft">{brief.answers.map(answer =>

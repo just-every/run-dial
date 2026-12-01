@@ -12,11 +12,14 @@ export type PreMeetingBrief = Awaited<ReturnType<typeof readPreMeetingBrief>>;
 /** A live projection, so edits, alias merges and erasure follow the source records. */
 export async function readPreMeetingBrief(services: BriefReads, booking: BookingRecord, includeHistory: boolean) {
   const { eventTypeId, id } = booking;
+  const bookingSource = `/app/bookings/${encodeURIComponent(id)}`;
   const now = nowIso();
   const [event, prior] = await Promise.all([
-    eventTypeId ? services.eventTypes.getEventType(eventTypeId) : undefined,
+    eventTypeId && !booking.imported ? services.eventTypes.getEventType(eventTypeId) : undefined,
     includeHistory ? services.clients.previousAppointments(booking.inviteeEmail, id, booking.occurrence.startAt < now ? booking.occurrence.startAt : now, briefHistoryLimit) : undefined,
   ]);
+  // Move-in answers have source-specific keys. A label match cannot establish question identity or privacy.
+  const intakeUnavailable = booking.imported ? "imported" : !event ? "event_type_missing" : undefined;
   const submitted = new Map(booking.answers.map(answer => [answer.key, answer]));
   const answers = [];
   const missingAnswers = [];
@@ -27,7 +30,7 @@ export async function readPreMeetingBrief(services: BriefReads, booking: Booking
     if (answer && (Array.isArray(answer.value) ? answer.value.some(value => value.trim()) : answer.value.trim())) {
       answers.push({
         key: answer.key, label: answer.label, value: answer.value,
-        source: `/app/bookings/${encodeURIComponent(id)}#${encodeURIComponent(bookingAnswerAnchor(answer.key))}`,
+        source: `${bookingSource}#${encodeURIComponent(bookingAnswerAnchor(answer.key))}`,
       });
     } else {
       missingAnswers.push({
@@ -38,6 +41,7 @@ export async function readPreMeetingBrief(services: BriefReads, booking: Booking
   }
   return {
     answers, missingAnswers,
+    ...(intakeUnavailable && { intakeUnavailable: { reason: intakeUnavailable, source: bookingSource } }),
     ...(prior && { previousAppointments: prior.map(({ id: appointmentId, ...facts }) => ({
       ...facts, source: `/app/bookings/${encodeURIComponent(appointmentId)}`,
     })) }),

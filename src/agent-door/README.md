@@ -101,7 +101,9 @@ are explicit clause-backed `notTools`.
 operator-page citations. Grant `dial:brief:read` for intake, and include
 `dial:read` to include up to five past appointments booked by the same primary
 invitee or their merged aliases. Question privacy and missing answers use the
-current event configuration. The brief is read-only and uses Dial records.
+current event configuration. The brief reports intake as unavailable for moved-in
+bookings and when the event type has been removed. Saved answers remain on the
+booking record. The brief is read-only and uses Dial records.
 
 `tests/agent-door/native-owner.mjs` drives signed owner claim, rejects raw setup
 and replay, completes native session-bound OAuth, and creates native fixture

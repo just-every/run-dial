@@ -45,11 +45,12 @@ export function bookingTools(services: AppServices): ToolDefinition[] {
       classify: (_args, ctx) => bookingReadClass(ctx.scopes.includes("dial:read") ? 1 + briefHistoryLimit : 1),
       async run({ id }, ctx) {
         const booking = required(await services.bookings.getForOperator(id));
-        const { answers, missingAnswers, previousAppointments } = await readPreMeetingBrief(services, booking, ctx.scopes.includes("dial:read"));
+        const { answers, missingAnswers, intakeUnavailable, previousAppointments } = await readPreMeetingBrief(services, booking, ctx.scopes.includes("dial:read"));
         return { result: {
           answers: answers.map(answer => ({ ...answer, label: resourceText(answer.label),
             value: Array.isArray(answer.value) ? answer.value.map(resourceText) : resourceText(answer.value) })),
           missingAnswers: missingAnswers.map(answer => ({ ...answer, label: resourceText(answer.label) })),
+          ...(intakeUnavailable && { intakeUnavailable }),
           ...(previousAppointments && { previousAppointments: previousAppointments.map(appointment => ({ ...appointment, title: resourceText(appointment.title) })) }),
         } };
       },
