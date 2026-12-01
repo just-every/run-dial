@@ -1,4 +1,5 @@
 import { bookingLocale, defaultBookingPreferences, type BookingPreferences } from "../../locales/client";
+import { formatTimezoneLabel } from "../../../shared/timezone-lock";
 
 function parts(value: string, timezone: string, preferences: BookingPreferences) {
   const instant = new Date(value);
@@ -56,8 +57,12 @@ export function formatLockedTime(value: string, timeZone: string, preferences: B
   }).format(new Date(value));
 }
 export function formatWeeklyRange(time: { startAt: string; endAt: string }, timezone: string, lockedTimezone?: string | null, preferences = defaultBookingPreferences) {
-  if (lockedTimezone) return `${formatLockedTime(time.startAt, lockedTimezone, preferences, true)} – ${formatLockedTime(time.endAt, lockedTimezone, preferences, true)}`;
-  return formatRange(time.startAt, time.endAt, timezone, preferences);
+  if (!lockedTimezone) return formatRange(time.startAt, time.endAt, timezone, preferences);
+  const startZone = formatTimezoneLabel(time.startAt, lockedTimezone);
+  const endZone = formatTimezoneLabel(time.endAt, lockedTimezone);
+  const start = formatLockedTime(time.startAt, lockedTimezone, preferences, true);
+  const end = formatLockedTime(time.endAt, lockedTimezone, preferences, true);
+  return startZone === endZone ? `${start} – ${end} · ${startZone}` : `${start} · ${startZone} – ${end} · ${endZone}`;
 }
 export function formatWindow(dateValue: string, startMinute: number, endMinute: number) {
   const instant = (minute: number) => new Date(Date.parse(`${dateValue}T00:00:00Z`) + minute * 60_000).toISOString();

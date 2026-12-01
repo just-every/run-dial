@@ -6,6 +6,18 @@ function inviteeDate(value) {
   const part = type => parts.find(value => value.type === type).value;
   return `${part("year")}-${part("month")}-${part("day")}`;
 }
+async function loadPicker(page, origin) {
+  const path = "/api/public/book/dial-host/intro/availability";
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const availability = page.waitForResponse(response => new URL(response.url()).pathname === path && response.status() === 200);
+    await page.goto(origin + "/book/dial-host/intro");
+    const initial = await (await availability).json();
+    const expected = await (await page.request.get(origin + `${path}?week=${initial.week}&inviteeTimezone=America%2FNew_York`)).json();
+    // A slot may pass its notice cut-off between the two native reads.
+    if (JSON.stringify(initial.slots) === JSON.stringify(expected.slots)) return expected;
+  }
+  assert.fail("Could not compare recommendation rankings for the same offered slots");
+}
 export async function dayPickerJourney(browser, origin, scans, errors) {
   for (const schedule of ["all-day", "working-day"]) {
     assert.equal((await fetch(origin + "/__fixtures/setup", { method: "POST" })).status, 200);
@@ -15,8 +27,7 @@ export async function dayPickerJourney(browser, origin, scans, errors) {
       try {
         const page = await context.newPage(); trackPage(page, errors);
         const reads = []; page.on("request", request => { if (request.url().includes("/availability")) reads.push(new URL(request.url())); });
-        const initialAvailability = page.waitForResponse(response => new URL(response.url()).pathname === "/api/public/book/dial-host/intro/availability" && response.status() === 200);
-        await page.goto(origin + "/book/dial-host/intro");
+        const expected = await loadPicker(page, origin);
         await page.locator(".pb-slot-button").first().waitFor();
         assert.equal(await page.getByText("Thirty minutes to talk through your goals and choose a useful next step.", { exact: true }).filter({ visible: true }).count(), 1, "the event description is visible when opening the picker directly");
         assert.equal(await page.getByText("Google Meet", { exact: true }).filter({ visible: true }).count(), 1, "the public location is visible when opening the picker directly");
@@ -40,8 +51,6 @@ export async function dayPickerJourney(browser, origin, scans, errors) {
         assert.equal(await page.getByRole("button", { name: "Previous week", exact: true }).isDisabled(), true);
         const input = page.getByLabel("View in timezone", { exact: true });
         assert.equal(await input.inputValue(), "America/New_York");
-        const initial = await (await initialAvailability).json();
-        const expected = await (await page.request.get(origin + `/api/public/book/dial-host/intro/availability?week=${initial.week}&inviteeTimezone=America%2FNew_York`)).json();
         assert.equal(expected.rankedSlots.length, expected.slots.length);
         assert.deepEqual(expected.recommendations, expected.rankedSlots.slice(0, 5));
         const actual = [];

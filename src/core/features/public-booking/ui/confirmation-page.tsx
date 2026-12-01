@@ -58,7 +58,7 @@ export function BookingConfirmationPage({ token, embedded = false }: { token: st
       <p>{series.members.filter(member => member.state !== "cancelled").length} of {series.members.length} occurrences confirmed.</p>
       <ol className="grid gap-2">{series.members.map(member => <li key={member.position}>
         Week {member.position} · {formatWeeklyRange(member, booking.inviteeTimezone, booking.lockedTimezone, preferences)}{member.state === "cancelled" ? " · Cancelled" : ""}
-        {booking.lockedTimezone && browserTimezone && browserTimezone !== booking.lockedTimezone ? <p>Your browser time: {formatWeeklyRange(member, browserTimezone)}</p> : null}
+        {booking.lockedTimezone && browserTimezone && browserTimezone !== booking.lockedTimezone ? <p>{t("Your browser time")}: {formatWeeklyRange(member, browserTimezone, undefined, preferences)}</p> : null}
       </li>)}</ol>
     </> : booking.lockedTimezone ? <><LockedTimezoneNotice timezone={booking.lockedTimezone} /><LockedBookingTime startAt={booking.occurrence.startAt} endAt={booking.occurrence.endAt} timezone={booking.lockedTimezone} browserTimezone={browserTimezone} /><p>{booking.event.durationMinutes} {t("minutes")}</p></> : <><p>{formatRange(booking.occurrence.startAt, booking.occurrence.endAt, booking.inviteeTimezone, preferences)} · {booking.event.durationMinutes} {t("minutes")}</p><p>{t("Times in")} <strong>{booking.inviteeTimezone}</strong></p></>}
     {booking.payment ? <PaymentSummary payment={booking.payment} timezone={booking.lockedTimezone ?? booking.inviteeTimezone} open={!cancelled} /> : null}

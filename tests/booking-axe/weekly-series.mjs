@@ -80,6 +80,12 @@ try {
       const chosen = await alternate.locator("option").nth(1).getAttribute("value");
       assert.ok(chosen && chosen !== blocked);
       await alternate.selectOption(chosen);
+      const firstWeek = page.getByRole("list", { name: "Weekly times" }).getByRole("listitem").first();
+      await expect(firstWeek).toContainText(/[AP]M/u);
+      await page.getByLabel("Time format", { exact: true }).selectOption("24");
+      await expect(firstWeek).toContainText(/\d{2}:\d{2}/u);
+      await expect(firstWeek).not.toContainText(/[AP]M/u);
+      await expect(alternate).toHaveValue(chosen);
       const visitorEmail = `weekly-visitor-${width}@example.test`;
       await page.getByRole("textbox", { name: "Name", exact: true }).fill("Weekly visitor");
       await page.getByRole("textbox", { name: "Email", exact: true }).fill(visitorEmail);
@@ -95,6 +101,7 @@ try {
       await page.getByRole("link", { name: "Manage weekly series" }).click();
       const series = page.getByRole("region", { name: "Weekly series" });
       await expect(series.getByRole("listitem")).toHaveCount(6);
+      await expect(series.getByRole("listitem").first()).not.toContainText(/[AP]M/u);
       await audit("manage-weekly-series");
       await series.getByRole("button", { name: "Cancel only week 3" }).click();
       await series.getByRole("button", { name: "Confirm cancellation" }).click();
