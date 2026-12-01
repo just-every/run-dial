@@ -1004,7 +1004,7 @@ Gap: No implementing code yet.
 
 AGENT-002 is partial: Exception negotiator.
 
-Evidence: `tests/booking-wire.test.mjs` (`[AGENT-002]`) — hosts approve and email only selected request times and the booked link releases unused holds.
+Evidence: `tests/booking-wire.test.mjs` — "hosts approve and email only selected request times and the booked link releases unused holds".
 
 Gap: The single-host Requests inbox suggests up to three options in the invitee’s windows for free, automatic one-on-one events, flags published-hours exceptions, and emails only approved options on a private link held for up to 24 hours. Reply and urgent-routing triggers, movable holds and travel-aware decisions, delegated agent grants and multi-host negotiation remain open.
 
