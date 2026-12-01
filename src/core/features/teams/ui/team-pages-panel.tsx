@@ -13,6 +13,7 @@ export function TeamPagesPanel({ events, publicOrigin }: { events: EventTypeReco
   const [error, setError] = useState("");
   const [selected, setSelected] = useState("");
   const [notice, setNotice] = useState("");
+  const [saving, setSaving] = useState(false);
   const load = useCallback(async () => {
     setError("");
     try {
@@ -39,7 +40,7 @@ export function TeamPagesPanel({ events, publicOrigin }: { events: EventTypeReco
     {teams ? <>
       {teams.length ? <div className="grid gap-2">
         <label htmlFor="team-page-selector" className="text-sm font-semibold">Team</label>
-        <Select id="team-page-selector" value={selected} disabled={!hydrated} onChange={event => { setSelected(event.target.value); setNotice(""); }}>
+        <Select id="team-page-selector" value={selected} disabled={!hydrated || saving} onChange={event => { setSelected(event.target.value); setNotice(""); }}>
           <option value="">New team</option>
           {teams.map(item => <option key={item.id} value={item.id}>{item.name}{item.handle ? ` (${item.handle})` : ""}</option>)}
         </Select>
@@ -52,7 +53,7 @@ export function TeamPagesPanel({ events, publicOrigin }: { events: EventTypeReco
           Open team booking page
         </Link>
       </div> : null}
-      <TeamPageForm key={selected} team={team} events={events} onSave={saved} />
+      <TeamPageForm key={selected} team={team} events={events} saving={saving} setSaving={setSaving} onSave={saved} />
       {notice ? <p role="status" className="text-sm text-soft">{notice}</p> : null}
     </> : <WorkspaceLoadState label="Loading team booking pages…" error={error} onRetry={load} />}
   </Card>;

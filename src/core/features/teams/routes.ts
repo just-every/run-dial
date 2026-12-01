@@ -6,6 +6,7 @@ import { validate } from "../../shared/validation";
 import { validTeamHandle } from "./handle";
 
 const recordId = z.string().regex(/^[0-9A-Z]{26}$/);
+const personalEventSlug = /^[a-z0-9-]{1,80}$/;
 const inputSchema = z.object({
   name: z.string().trim().min(1).max(120),
   handle: z.string().refine(validTeamHandle).nullable(),
@@ -27,6 +28,7 @@ export const teamRoutes = new Hono<AppEnvironment>()
   .get("/api/public/teams/:handle", async context => {
     const handle = context.req.param("handle");
     const page = validTeamHandle(handle) ? await context.get("services").teamPages.read(handle) : undefined;
+    context.header("Cache-Control", "no-store");
     return page ? context.json(page) : apiError(context, 404, "team_not_found", "This team booking page is unavailable.");
   })
   .get("/book/team/:handle", async (context, next) => {
@@ -36,7 +38,7 @@ export const teamRoutes = new Hono<AppEnvironment>()
       return spaSurface.serve(context.req.raw, 200, { blockFraming: true });
     }
     // A workspace using "team" as its personal handle retains its direct event routes.
-    if (await hostProfile.getPublicProfile("team")) {
+    if (personalEventSlug.test(handle) && await hostProfile.getPublicProfile("team")) {
       await next();
       return;
     }

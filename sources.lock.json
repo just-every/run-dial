@@ -923,7 +923,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "770b5abf26bb33c75f72e29e13460620cfbdbcd30ef2510a18a2605bae8debab",
+      "sha256": "45bb2df54f29986862b97c190afd21a965d6e527612c3469b9b0237873c3f0b6",
       "executable": false
     },
     "DEMO.md": {
@@ -971,7 +971,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "2f7226bbb8c377e683ba6c51bf293b31e7018da76b2500fd4fede60a7562b218",
+      "sha256": "e92e7dc90c22116ee6d4b895329d722a12e35c703a3bc7ade3b843590fcc8612",
       "executable": false
     },
     "docs/getting-started.md": {
@@ -5175,7 +5175,7 @@
       "executable": false
     },
     "scripts/verify-team-booking-pages.mjs": {
-      "sha256": "8580c12bc57cc105902078ab5d4c5c563b2c5b4ce62df81a9cbf877f985e4c1d",
+      "sha256": "71872674d794b546b80fb0e7bfecd234f396196d05d7dfb5384fbd85ba32ed40",
       "executable": false
     },
     "scripts/verify-ux-simplification.mjs": {
@@ -8195,7 +8195,7 @@
       "executable": false
     },
     "src/core/features/teams/routes.ts": {
-      "sha256": "77856d95cd9a26e40c6e2344ed262624ea71b580c9616636f0a7f7e6216cda75",
+      "sha256": "354f5551db7d2c4e618bf4710f6c6d82a564a8e8a9e1641acfb02436487bf483",
       "executable": false
     },
     "src/core/features/teams/ui/public-team-page.tsx": {
@@ -8203,11 +8203,11 @@
       "executable": false
     },
     "src/core/features/teams/ui/team-page-form.tsx": {
-      "sha256": "c3acf20d483cbfdba5efa514b04af9812ebcba1ab4e491ec631aec0adec5e34f",
+      "sha256": "24c09d068e0cfbaab48ad7da1e6b747f19a8d01c7d737eff0b7b7cf90d2d7d42",
       "executable": false
     },
     "src/core/features/teams/ui/team-pages-panel.tsx": {
-      "sha256": "092cb0095f55422975541acb61dc331692979213f27a92e28800c9dd593ee6b9",
+      "sha256": "a740cc3b5ffae98fa4cdc256140c9b0e8c7126c007c149da759d84d43090b52c",
       "executable": false
     },
     "src/core/features/webhooks/booking-scope.ts": {
@@ -9939,7 +9939,7 @@
       "executable": false
     },
     "tests/export-base-adoption.test.mjs": {
-      "sha256": "7a89881f4da1a0e15bf70a0f4f868250e7c8cbd8599b5b55fc59e4a85bd9cc79",
+      "sha256": "1a466e6be6ac19a95fc651f48e5a0b04e142cf5bb094d1ccd5fef0f0bb729fc1",
       "executable": false
     },
     "tests/export-creation-guards.test.mjs": {

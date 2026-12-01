@@ -110,7 +110,7 @@ Gap: No implementing code yet.
 
 TEAM-002 is partial: Teams and team pages.
 
-Evidence: `tests/team-booking-pages.test.mjs` exercises owner setup, published and listed filtering, direct unlisted links and unknown-handle 404s in a browser.
+Evidence: `tests/team-booking-pages.test.mjs` exercises owner setup, published and listed filtering, direct unlisted links, unpublishing and unknown-handle 404s in a browser. `tests/export-base-adoption.test.mjs` verifies the round trip of team handles and event assignments.
 
 Gap: Team members and managers, member removal with booking history, and team-specific branding, routing, workflows and reporting remain open.
 

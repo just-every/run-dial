@@ -66,6 +66,11 @@ try {
 
   const legacy = await call("/api/app/teams", { status: 201, data: { name: "Workshop", eventTypeIds: [other.id] } });
   assert.equal(legacy.handle, null);
+  const beforeInvalid = await call("/api/app/teams");
+  await call("/api/app/teams", { status: 400, data: {
+    name: "Invalid public handle", handle: "consulting\n", eventTypeIds: [eventId],
+  } });
+  assert.deepEqual(await call("/api/app/teams"), beforeInvalid);
 
   await setHost("team");
   const guest = await visitor.newPage();
@@ -73,6 +78,7 @@ try {
   guest.on("pageerror", error => pageErrors.push(error.message));
   assert.equal((await guest.goto(origin + "/book/team/by-invitation")).status(), 200);
   await expect(guest.getByRole("heading", { name: unlisted.title, exact: true })).toBeVisible();
+  assert.equal((await guest.goto(origin + "/book/team/Invalid_Handle")).status(), 404);
   const conflict = await call("/api/app/teams", { status: 409, data: {
     name: "Consulting", handle: "consulting", eventTypeIds: [eventId],
   } });
@@ -97,7 +103,9 @@ try {
   await expect(teamLink).toHaveAttribute("href", "/book/team/consulting");
   await expect(app.getByLabel("Shareable link")).toHaveValue(origin + "/book/team/consulting");
 
-  const projection = await (await visitor.request.get(origin + "/api/public/teams/consulting")).json();
+  const projectionResponse = await visitor.request.get(origin + "/api/public/teams/consulting");
+  assert.equal(projectionResponse.headers()["cache-control"], "no-store");
+  const projection = await projectionResponse.json();
   assert.deepEqual(projection, {
     team: { name: "Consulting", handle: "consulting" }, hostHandle: profile.handle,
     eventTypes: [{
@@ -115,6 +123,8 @@ try {
   await expect(sessionLink).toHaveAttribute("href", `/book/${profile.handle}/intro`);
   await sessionLink.click();
   await expect(guest).toHaveURL(origin + `/book/${profile.handle}/intro`);
+  await expect(guest.getByRole("heading", { name: "A focused introduction", exact: true })).toBeVisible();
+  await expect(guest.locator(".pb-slot-button").first()).toBeVisible();
 
   assert.equal((await guest.goto(origin + `/book/${profile.handle}/${unlisted.slug}`)).status(), 200);
   await expect(guest.getByRole("heading", { name: unlisted.title, exact: true })).toBeVisible();
@@ -131,13 +141,29 @@ try {
   assert.equal((await setHost("team", 409)).error.code, "team_page_namespace_in_use");
 
   await app.goto(origin + "/app/event-types");
-  await app.getByLabel("Team", { exact: true }).selectOption({ label: "Consulting (consulting)" });
+  const selector = app.getByLabel("Team", { exact: true });
+  await selector.selectOption({ label: "Consulting (consulting)" });
   await form.getByRole("checkbox", { name: /A focused introduction/ }).uncheck();
+  const { promise: finishSave, resolve: releaseSave } = Promise.withResolvers();
+  await app.route("**/api/app/teams/*", async route => {
+    await finishSave;
+    await route.continue();
+  }, { times: 1 });
   await form.getByRole("button", { name: "Save team", exact: true }).click();
+  try {
+    await expect(selector).toBeDisabled();
+  } finally {
+    releaseSave();
+  }
   await expect(app.getByRole("status").filter({ hasText: "Team booking page saved." })).toBeVisible();
   assert.equal((await guest.goto(origin + "/book/team/consulting")).status(), 200);
   await expect(guest.getByText("No sessions are currently open.")).toBeVisible();
   assert.equal((await visitor.request.get(origin + `/book/${profile.handle}/intro`)).status(), 200);
+  await form.getByLabel("Public handle").clear();
+  await form.getByRole("button", { name: "Save team", exact: true }).click();
+  await expect(app.getByRole("status").filter({ hasText: "Team saved." })).toBeVisible();
+  await expect(teamLink).toHaveCount(0);
+  assert.equal((await guest.goto(origin + "/book/team/consulting")).status(), 404);
   assert.deepEqual(pageErrors, []);
   console.log("Team booking page creation, editing, visibility, direct links and public 404s passed.");
 } finally {
