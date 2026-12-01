@@ -26,11 +26,12 @@ CREATE TABLE round_robin_assignments (
 CREATE INDEX round_robin_assignments_window ON round_robin_assignments(pool_host_id, assigned_at DESC, booking_id DESC);
 
 -- The audit event is also the reset marker. Both facts are committed by one insert.
+-- Operator erasure clears the actor attribution explicitly and preserves the reset.
 CREATE TABLE workspace_audit (
   id TEXT PRIMARY KEY NOT NULL,
   action TEXT NOT NULL CHECK (action IN ('round_robin_window_reset')),
   subject_id TEXT NOT NULL,
-  actor_id TEXT REFERENCES oa_operators(id) ON DELETE SET NULL,
+  actor_id TEXT,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );

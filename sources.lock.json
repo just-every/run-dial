@@ -1703,7 +1703,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "b78259127b3e9fe8cf0f702629e0c8bfc9327d9eebe60c3127c8b267a40b64b8",
+      "sha256": "782b603c20924905ca61f2275a2fd22bd29f4879ad74e8a84a9396c8b5469a12",
       "executable": false
     },
     "migrations/core/0001_configuration_spine.sql": {
@@ -2119,7 +2119,7 @@
       "executable": false
     },
     "migrations/core/0105_round_robin_fairness.sql": {
-      "sha256": "f6bec418ff248281d6268b682c61391e33a361d5d282558f6be6c7bdd00cd93b",
+      "sha256": "6518ed32ff413e552e5bc9eac4750ba2f2007735b391c16124f846b6fc554a8f",
       "executable": false
     },
     "modules/agent-door/admission.ts": {
@@ -10963,7 +10963,7 @@
       "executable": false
     },
     "tests/round-robin-fairness.test.mjs": {
-      "sha256": "8519595e87f425ed62b8a3ecfe120b05f5c7343da766c9a1e5fd5584c9a2144f",
+      "sha256": "933d19ab573bb26fbb653c02e6db279d1914c05dc851150e6695b1e3034dbdbd",
       "executable": false
     },
     "tests/round-robin/browser.mjs": {

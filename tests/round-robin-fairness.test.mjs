@@ -168,6 +168,12 @@ contract(["TEAM-004", "REPORT-001"], "an admin sees weighted round-robin reports
     await runtime.data(`/api/app/bookings/${next}`, undefined, 202, "DELETE");
     assert.equal((await report(7)).total, 0);
     await json(`${reportPath}/bookings/${next}`, 404);
+
+    const removed = await runtime.api(`/api/app/operators/${admin.id}/remove`, { method: "POST" });
+    assert.equal(removed.status, 204);
+    assert.deepEqual((await runtime.data(auditPath)).entries, [{
+      id: reset.id, action: "round_robin_window_reset", poolId: pool.id, actorId: null, at: reset.at,
+    }]);
   } finally {
     await runtime.close();
   }
