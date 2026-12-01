@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { errorMessage, publicApi } from "../../../api/client";
 import { formatUsd } from "../../../shared/event-price";
-import { completePendingAnalytics } from "./analytics";
-import { safePostBookingRedirect } from "./booking-completion";
+import { completePendingAnalytics, hasPendingConfirmation, rememberPendingAnalytics } from "./analytics";
+import { approvalCompletionUrl, safePostBookingRedirect } from "./booking-completion";
 import { format, formatRange } from "./flow-shell";
 import { manageToken } from "./navigation";
 import { PublicFooter, PublicHeader, PublicTheme } from "./public-shell";
@@ -26,9 +26,13 @@ export function PaymentReturnPage({ handle, slug, token }: { handle: string; slu
   }, [token]);
   useEffect(() => { void read(); }, [read]);
   useEffect(() => {
-    if (status?.approvalUrl) { window.location.replace(status.approvalUrl); return; }
+    const confirmed = `/book/${handle}/${slug}/confirmed`;
+    if (status?.approvalUrl) {
+      if (hasPendingConfirmation(confirmed)) rememberPendingAnalytics(status.approvalUrl);
+      window.location.replace(approvalCompletionUrl(status.approvalUrl));
+      return;
+    }
     if (status?.state === "confirmed" && status.manageUrl) {
-      const confirmed = `/book/${handle}/${slug}/confirmed`;
       const redirect = safePostBookingRedirect(status.postBookingRedirectUrl);
       if (redirect) {
         let active = true;

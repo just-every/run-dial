@@ -73,8 +73,10 @@ export const publicBookingRoutes = new Hono<AppEnvironment>()
     if (result.kind === "not_taxed") return apiError(context, 409, "tax_not_enabled", "This booking does not collect sales tax.");
     return result.kind === "expired" ? apiError(context, 410, "booking_nonce_expired", "This booking selection has expired. Choose a new time.") : apiError(context, 404, "booking_nonce_not_found", "This booking selection is not valid.");
   })
-  .get("/api/public/manage/:token", validate("param", recoverySchema), async (context) => {
-    const result = await context.get("services").bookings.getManageBooking(context.req.valid("param").token);
+  .get("/api/public/manage/:token", validate("param", recoverySchema), validate("query", z.object({ approvalCompletion: z.literal("1").optional() })), async (context) => {
+    const initialApproval = context.req.valid("query").approvalCompletion === "1";
+    if (initialApproval) context.header("Cache-Control", "private, no-store");
+    const result = await context.get("services").bookings.getManageBooking(context.req.valid("param").token, initialApproval);
     if (result.kind === "found") return context.json(result.booking);
     return result.kind === "expired"
       ? apiError(context, 410, "manage_token_expired", "This management link has expired. Start a new booking or contact the host.")

@@ -3,6 +3,12 @@ import type { Confirmation } from "./types";
 
 export type CommittedConfirmation = Confirmation & { bookingReference?: string; postBookingRedirectUrl?: string };
 
+export function approvalCompletionUrl(value: string) {
+  const url = new URL(value);
+  url.searchParams.set("approvalCompletion", "1");
+  return url.href;
+}
+
 export function safePostBookingRedirect(value?: string) {
   if (!value) return undefined;
   try {

@@ -77,6 +77,18 @@ contract('DATA-001', 'the actual Base cancellation ledger survives the full popu
     assert.ok(copiedWorkflow, 'the actual event duplication creates an attached workflow');
     assert.equal(copiedWorkflow.enabled, 1, 'local duplication preserves explicit enablement');
     assert.notEqual(copiedWorkflow.id, source.db.prepare("SELECT id FROM workflow_rules WHERE event_type_id='event_types-1'").get().id);
+    const postBookingRedirect = { url: 'https://studio.example.test/booked', fields: ['event', 'utm_source'] };
+    const conditional = {
+      title: 'Planning route', questions: [{ key: 'intent', label: 'Intent', required: true }],
+      rules: [{ id: 'consultation', mode: 'all', groups: [{ mode: 'any', conditions: [{ questionKey: 'intent', operator: 'equals', value: 'consult' }] }],
+        outcome: { kind: 'event', eventTypeId: 'event_types-1', postBookingRedirect } }],
+      fallback: { kind: 'url', url: 'https://studio.example.test/resources' },
+    };
+    source.db.prepare('UPDATE routing_forms SET config_json=?').run(JSON.stringify(conditional));
+    source.db.prepare('UPDATE routing_submissions SET rule_id=?').run(conditional.rules[0].id);
+    const handoffHash = 'synthetic-routing-handoff-hash';
+    source.db.prepare('UPDATE routing_capabilities SET booking_handoff_hash=?,booking_handoff_expires_at=?,booking_redirect_json=?')
+      .run(handoffHash, '2026-10-07T02:00:00.000Z', JSON.stringify(postBookingRedirect));
     const archive = await createArchive(testPlatform(source.db));
     const archivedCopy = archive.tables.find(table => table.name === 'workflow_rules').rows.find(row => row.id === copiedWorkflow.id);
     assert.deepEqual({ ...archivedCopy, enabled: copiedWorkflow.enabled, enabled_at: copiedWorkflow.enabled_at }, { ...copiedWorkflow }, 'archive preserves the complete copied configuration with only outbound authority disabled');
@@ -84,6 +96,11 @@ contract('DATA-001', 'the actual Base cancellation ledger survives the full popu
     const archivedAudit = archive.tables.find(table => table.name === 'agent_door_audit')?.rows;
     assert.deepEqual(archivedAudit, audit, 'owner export retains every agent audit field in sequence order');
     assert.equal(archive.tables.some(table => table.name === 'routing_capabilities'), false, 'routing replay authority stays local');
+    assert.equal(JSON.stringify(archive).includes(handoffHash), false, 'the routing booking handoff hash stays local');
+    for (const table of ['routing_forms', 'routing_submissions']) {
+      const archived = archive.tables.find(entry => entry.name === table).rows;
+      assert.deepEqual(archived, source.db.prepare(`SELECT * FROM ${table} ORDER BY id`).all().map(row => ({ ...row })));
+    }
     const archivedWorkflow = archive.tables.find(table => table.name === 'workflow_rules').rows[0];
     assert.equal(archivedWorkflow.enabled, 0, 'restored workflow configuration never carries live outbound authority');
     assert.equal(archivedWorkflow.enabled_at, null);
@@ -156,6 +173,9 @@ contract('DATA-001', 'the actual Base cancellation ledger survives the full popu
     assert.equal(target.db.prepare("SELECT count(*) AS n FROM webhook_subscriptions WHERE enabled=1 OR secret_ciphertext IS NOT NULL").get().n, 0, 'restore never enables outbound authority');
     assert.equal(target.db.prepare("SELECT count(*) AS n FROM webhook_deliveries WHERE state IN ('pending','sending')").get().n, 0, 'restore never resumes historical webhook commands');
     assert.equal(target.db.prepare('SELECT count(*) AS n FROM routing_capabilities').get().n, 0);
+    for (const table of ['routing_forms', 'routing_submissions']) {
+      assert.deepEqual(target.db.prepare(`SELECT * FROM ${table} ORDER BY id`).all(), source.db.prepare(`SELECT * FROM ${table} ORDER BY id`).all());
+    }
     assert.equal(target.db.prepare('SELECT count(*) AS n FROM client_remember_links').get().n,0,'restoring never recreates saved-details authority');
     assert.equal(target.db.prepare("SELECT count(*) AS n FROM meeting_polls WHERE state='open'").get().n,0,'restored poll configuration cannot schedule more reminders');
     assert.equal(target.db.prepare('SELECT count(*) AS n FROM poll_vote_tokens').get().n,0,'restored participants have no live voting authority');

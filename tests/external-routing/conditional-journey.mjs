@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { expect } from "@playwright/test";
+import { parentOrigin } from "./parent-page.mjs";
 import { call, data, origin } from "./runtime.mjs";
 
 const forms = "/api/app/routing-forms";
@@ -198,6 +199,53 @@ export async function conditionalJourney(owner, browser, client) {
     }, 409);
     assert.equal(refused.error.code, "invalid_routing_handoff", "a route handoff cannot configure a different event");
     assert.equal((await data("/__fixtures/external-routing/state")).bookings, initial.bookings + 1);
+
+    await json(owner.request, `/api/app/event-types/${event.id}/approval`, { method: "PUT", payload: { required: true, windowHours: 24 } });
+    await page.goto(origin + path);
+    await page.getByLabel("Intake intent").fill("consult");
+    await page.getByLabel("Team size").fill("12");
+    await page.getByLabel("Intake goal").fill("Approval journey");
+    await page.getByRole("button", { name: "Continue" }).click();
+    await page.locator(".pb-slot-button").first().click();
+    await page.getByLabel("Name", { exact: true }).fill("Approval guest");
+    await page.getByLabel("Email", { exact: true }).fill("approval-guest@dial.test");
+    await page.getByRole("button", { name: "Request booking", exact: true }).click();
+    const refresh = page.getByRole("button", { name: "Check approval status" });
+    await expect(refresh).toBeEnabled();
+    assert.equal(confirmationStatus, 202);
+    assert.equal(confirmation.postBookingRedirectUrl, undefined);
+    assert.equal((await data("/__fixtures/external-routing/state")).bookings, initial.bookings + 1);
+    const managePath = new URL(page.url()).pathname.replace("/manage/", "/api/public/manage/");
+    assert.equal((await data(managePath + "?approvalCompletion=1")).postBookingRedirectUrl, undefined);
+    const [request] = await json(owner.request, "/api/app/booking-approvals");
+    await json(owner.request, `/api/app/booking-approvals/${request.id}/decision`, { payload: { decision: "approve" } });
+    const ordinary = await data(managePath);
+    assert.equal(ordinary.postBookingRedirectUrl, undefined);
+    assert.equal((await data(new URL(ordinary.manageUrl).pathname.replace("/manage/", "/api/public/manage/") + "?approvalCompletion=1")).postBookingRedirectUrl, undefined);
+    await refresh.click();
+    await page.waitForURL(url => url.origin + url.pathname === thanks);
+    assert.equal(new URL(page.url()).searchParams.get("name"), "Approval guest");
+    assert.equal(beforeRedirect.bookings, initial.bookings + 2, "approval commits before browser navigation");
+
+    await json(owner.request, `/api/app/event-types/${event.id}/approval`, { method: "PUT", payload: { required: false, windowHours: 24 } });
+    await json(owner.request, "/api/app/embed-settings", { method: "PUT", payload: { allowedOrigins: [parentOrigin] } });
+    const door = await data(route);
+    const embeddedRoute = await data(route + "/submit", { nonce: door.capability.nonce, answers }, 201);
+    const embedQuery = new URLSearchParams({ slug: event.slug, routing: embeddedRoute.routeToken });
+    await page.goto(`${parentOrigin}/embedded-booking?${embedQuery}`);
+    const frame = page.frameLocator("iframe");
+    await frame.locator(".pb-slot-button").first().click();
+    await frame.getByLabel("Booking goal").fill("Embedded consultation");
+    await frame.getByLabel("Name", { exact: true }).fill("Embedded guest");
+    await frame.getByLabel("Email", { exact: true }).fill("embedded-guest@dial.test");
+    await frame.getByRole("button", { name: "Confirm booking", exact: true }).click();
+    await page.waitForURL(url => url.origin + url.pathname === thanks);
+    const embedDestination = new URL(page.url());
+    assert.deepEqual([...embedDestination.searchParams.keys()].sort(), [`answer.${publicKey}`, "campaign", "event", "name", "start_time"].sort());
+    assert.equal(embedDestination.searchParams.get("name"), "Embedded guest");
+    assert.equal(beforeRedirect.bookings, initial.bookings + 3);
+    await page.goto(parentOrigin);
+    assert.deepEqual(await page.evaluate(() => JSON.parse(sessionStorage.getItem("dial:booked"))), { bookingReference: confirmation.bookingReference });
   } finally {
     await visitor.close();
     await operator.close();

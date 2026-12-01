@@ -335,9 +335,13 @@ export class BookingsService {
     return due === shownTaxCents ? { kind: "ready" as const, quote: taxed.quote } : { kind: "tax_changed" as const, taxCents: due };
   }
 
-  async getManageBooking(token: string) {
-    const result = await this.repository.findManageToken(await hashToken(token, this.runtime.SESSION_SECRET), nowIso());
-    if (!result) { const approval=await this.repository.approvals.byToken(await hashToken(token,this.runtime.SESSION_SECRET)); return approval ? this.approvals.confirmation(approval,token) : {kind:"not_found" as const}; }
+  async getManageBooking(token: string, initialApproval = false) {
+    const hash = await hashToken(token, this.runtime.SESSION_SECRET);
+    const result = await this.repository.findManageToken(hash, nowIso());
+    if (!result) {
+      const approval = await this.repository.approvals.byToken(hash);
+      return approval ? this.approvals.confirmation(approval, token, initialApproval) : { kind: "not_found" as const };
+    }
     if (result.status !== "active") return { kind: "expired" as const };
     const profile = await this.profiles.getProfile();
     if (!profile) return { kind: "not_found" as const };

@@ -29,7 +29,7 @@ import { forgetRecoveryDraft, readRecoveryDraft, rememberRecoveryDraft } from ".
 import { dateInZone } from "./day-picker-model";
 import { forgetRoutingAnswers, readRoutingAnswers, routingTokenFromSearch } from "../../routing/client";
 import { prefilledAnswers, readLinkContext } from "./link-context";
-import { completeBooking, type CommittedConfirmation } from "./booking-completion";
+import { approvalCompletionUrl, completeBooking, type CommittedConfirmation } from "./booking-completion";
 import type { PublicEventPayload } from "./types";
 import type { BookingDetailsCapability, PublicSelection } from "./selection-types";
 
@@ -167,7 +167,11 @@ function BookingDetailsContent({ handle, slug, capability, embedded }: { handle:
         const step = await response.json() as unknown as { payment?: { checkoutUrl: string }; approvalRequired?: boolean; approval?: {url:string} };
         if (!currentSubmission()) return;
         forgetRecoveryDraft(handle, slug);
-        if(step.approvalRequired&&step.approval){if (!embedded) rememberPendingAnalytics(step.approval.url);window.location.assign(step.approval.url);return;}
+        if (step.approvalRequired && step.approval) {
+          if (!embedded) rememberPendingAnalytics(step.approval.url);
+          window.location.assign(embedded ? step.approval.url : approvalCompletionUrl(step.approval.url));
+          return;
+        }
         if(!step.payment)throw new Error("Confirmation result is missing its next step");
         if (!embedded) rememberPendingAnalytics(`/book/${handle}/${slug}/confirmed`);
         window.location.assign(step.payment.checkoutUrl);
