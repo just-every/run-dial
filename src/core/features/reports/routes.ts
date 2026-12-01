@@ -22,7 +22,7 @@ export function reportRoutes() {
     context.header("Cache-Control", "no-store");
     context.header("X-Content-Type-Options", "nosniff");
     if (query.timezone) context.header("X-Host-Timezone", query.timezone);
-    return context.body(bookingCsv(rows));
+    return context.body(bookingCsv(rows, query.filters.questionKey));
   })
   .get("/api/app/reports/scheduling", validate("query", periodSchema), async context => {
     const result = await context.get("services").reports.report(context.req.valid("query"));
@@ -31,7 +31,8 @@ export function reportRoutes() {
   });
 }
 
-export function reportRefusal(context: Parameters<typeof apiError>[0], kind: "host_profile_required" | "invalid_period" | "period_too_long") {
+export function reportRefusal(context: Parameters<typeof apiError>[0], kind: "host_profile_required" | "invalid_period" | "period_too_long" | "booking_question_unavailable") {
+  if (kind === "booking_question_unavailable") return apiError(context, 400, kind, "Choose a non-private Pick one or Dropdown question from this event type.");
   if (kind === "host_profile_required") return apiError(context, 409, kind, "Set up the host profile before running the scheduling report.");
   return apiError(context, 400, kind, kind === "invalid_period" ? "The end of the period must not precede its start." : "Choose a period of at most one year.");
 }

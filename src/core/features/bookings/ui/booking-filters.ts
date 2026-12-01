@@ -1,5 +1,6 @@
 import type { BookingRecord } from "../types";
 import { reportTileKeys, type ReportTileKey } from "../../reports/client";
+import { bookingQuestionKey } from "../booking-question-filter";
 
 export type BookingFilters = {
   attendance?: "attended" | "no_show" | "unmarked";
@@ -11,6 +12,8 @@ export type BookingFilters = {
   deliveryFailed?: "true" | "false";
   rescheduleRequest?: "open" | "picked" | "expired" | "cancelled";
   query?: string;
+  questionKey?: string;
+  answerValue?: string;
   /** A drill-through from the scheduling report: the tile, its bucket and the report's period (REPORT-001). */
   report?: ReportTileKey;
   bucket?: string;
@@ -18,7 +21,7 @@ export type BookingFilters = {
   periodThrough?: string;
 };
 
-const filterKeys = ["attendance", "state", "time", "eventTypeId", "from", "to", "deliveryFailed", "rescheduleRequest", "query", "report", "bucket", "periodFrom", "periodThrough"] as const;
+const filterKeys = ["attendance", "state", "time", "eventTypeId", "from", "to", "deliveryFailed", "rescheduleRequest", "query", "questionKey", "answerValue", "report", "bucket", "periodFrom", "periodThrough"] as const;
 const bookingStates = ["confirmed", "rescheduled", "cancelled"] as const;
 export const bookingPageSize = 100;
 
@@ -44,6 +47,8 @@ export function readBookingFilters(search: string): BookingFilters {
   const attendance = params.get("attendance");
   const time = params.get("time");
   const eventTypeId = params.get("eventTypeId");
+  const questionKey = params.get("questionKey");
+  const answerValue = params.get("answerValue");
   const from = dateValue(params.get("from"));
   const to = dateValue(params.get("to"));
   const deliveryFailed = params.get("deliveryFailed");
@@ -58,7 +63,13 @@ export function readBookingFilters(search: string): BookingFilters {
     ...(["attended","no_show","unmarked"].includes(attendance??"") ? {attendance:attendance as BookingFilters["attendance"]} : {}),
     ...(bookingStates.includes(state as BookingRecord["state"]) ? { state: state as BookingRecord["state"] } : {}),
     ...(time === "future" || time === "past" ? { time } : {}),
-    ...(eventTypeId && eventTypeId.length === 26 ? { eventTypeId } : {}),
+    ...(eventTypeId && eventTypeId.length === 26 ? {
+      eventTypeId,
+      ...(questionKey && bookingQuestionKey.test(questionKey) ? {
+        questionKey,
+        ...(answerValue && answerValue.length <= 120 ? { answerValue } : {}),
+      } : {}),
+    } : {}),
     ...(from ? { from } : {}),
     ...(to ? { to } : {}),
     ...(deliveryFailed === "true" || deliveryFailed === "false" ? { deliveryFailed } : {}),
@@ -73,6 +84,8 @@ export function bookingListQuery(filters: BookingFilters, page = 1) {
     ...(filters.attendance ? {attendance:filters.attendance} : {}),
     ...(filters.time ? { time: filters.time } : {}),
     ...(filters.eventTypeId ? { eventTypeId: filters.eventTypeId } : {}),
+    ...(filters.questionKey ? { questionKey: filters.questionKey } : {}),
+    ...(filters.answerValue ? { answerValue: filters.answerValue } : {}),
     ...(filters.from ? { fromDate: filters.from } : {}),
     ...(filters.to ? { throughDate: filters.to } : {}),
     ...(filters.deliveryFailed ? { deliveryFailed: filters.deliveryFailed } : {}),

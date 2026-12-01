@@ -1,0 +1,6 @@
+{
+  "description": "Scheduling you run yourself.",
+  "privacyNoticeUrl": "/privacy",
+  "theme": { "primary": "#1d1c1a", "accent": "#f4f1ea", "radius": "999px" },
+  "showPoweredBy": true
+}
