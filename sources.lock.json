@@ -7595,7 +7595,7 @@
       "executable": false
     },
     "src/core/features/public-booking/ui/booking-details-page.tsx": {
-      "sha256": "810dda34c87361374a1afb2873ff58524ceb80757b1e5a9bd27558014ef60071",
+      "sha256": "a3d9132926f30094eed2d0426289119ca108295549d76453e6ec5776f140c9f7",
       "executable": false
     },
     "src/core/features/public-booking/ui/booking-location.tsx": {

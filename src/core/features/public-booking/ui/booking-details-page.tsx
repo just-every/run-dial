@@ -66,7 +66,7 @@ function BookingDetailsContent({ handle, slug, capability, embedded }: { handle:
   const [appliedCredit, setAppliedCredit] = useState<AppliedCredit>();
   const credit = appliedCredit?.email === email ? appliedCredit : undefined;
   const tax = useTaxQuote({ handle, slug, nonce, startAt, inviteeTimezone, ...(link ? { link } : {}) }, Boolean(selection?.payment?.taxRequired));
-  const initializeAnswers = useCallback((questions: PublicSelection["event"]["questions"]) => {
+  const initializeAnswers = useCallback((questions: PublicEventPayload["eventType"]["questions"]) => {
     const routed = readRoutingAnswers(routeToken);
     if (routed?.name && !linkContext.name) setName(routed.name.slice(0, 160));
     if (routed?.email && !linkContext.email) setEmail(routed.email.slice(0, 320));
