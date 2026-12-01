@@ -44,7 +44,7 @@ contract('MIGRATE-002', 'the owner previews and imports an Acuity CSV silently, 
     assert.equal((await rt.upload('preview', files, { uploadIdentity: 'invalid' })).status, 400);
     const preview = await rt.upload('preview', files);
     assert.equal(preview.headers.get('cache-control'), 'no-store');
-    const { report, acuityIntake } = await result(preview);
+    const { report, acuityIntake, uploadIdentity } = await result(preview);
     assertReport(report);
     assert.equal(report.sourceUser.name, 'Acuity Scheduling CSV');
     assert.equal(report.hostZone, 'UTC');
@@ -89,6 +89,18 @@ contract('MIGRATE-002', 'the owner previews and imports an Acuity CSV silently, 
       ['Consultation', 'draft', 30], ['Follow-up', 'draft', 45],
     ]);
     await assertSilent(rt);
+
+    const otherWorkspace = await runtime();
+    try {
+      const denied = await result(await otherWorkspace.upload('preview', files, { uploadIdentity }), 400);
+      assert.equal(denied.acuityIntake, undefined);
+      assert.equal(denied.uploadIdentity, undefined);
+      assert.equal((await otherWorkspace.api(`/api/app/move-in/jobs/${applied.job.id}`)).status, 400);
+      assert.deepEqual((await result(await otherWorkspace.api('/api/app/move-in/jobs'))).jobs, []);
+      assert.deepEqual(await result(await otherWorkspace.api('/api/app/bookings')), []);
+    } finally {
+      await otherWorkspace.close();
+    }
 
     const renamed = [{ ...files[0], name: 'Acuity Appointments (1).csv' }];
     const repeated = await result(await rt.upload('preview', renamed));
@@ -141,7 +153,7 @@ contract('MIGRATE-002', 'Acuity CSV fields described in its export guide are map
     assertReport(report);
     assert.equal(report.bookingCounts.toImport, 1);
     assert.equal(report.bookingCounts.invalid, 1);
-    assert.ok(report.items.some(item => item.name === 'Cancellation status' && /export again/u.test(item.reason)));
+    assert.ok(report.items.some(item => item.name === 'Cancellation status' && /Rows without a cancellation status: 2.*export again/u.test(item.reason)));
     assert.ok(report.items.some(item => item.bookingOutcome === 'invalid' && /valid Acuity time zone/u.test(item.reason)));
     for (const name of headers.slice(5, 17).filter(field => !['Email address', 'Appointment type', 'Date scheduled'].includes(field))) {
       assert.ok(report.items.some(item => item.name === name && item.outcome === 'skipped' && /60101/u.test(item.reason)), name);

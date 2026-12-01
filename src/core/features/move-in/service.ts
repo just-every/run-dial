@@ -54,9 +54,9 @@ export class MoveInService{
   const upload=uploadIdentity?await verifyUploadIdentity(uploadIdentity,this.secret,binding):await issueUploadIdentity(this.secret,{...binding,asOf:existing?reportFromPlan(existing).asOf:asOf});
   if(existing){const report=reportFromPlan(existing,'already here');report.items=report.items.map(item=>({...item,reason:`Already here. ${item.reason}`}));return {plan:existing,report,uploadIdentity:upload.identity,generation,operationKey,acuityIntake:source.provider==='acuity'&&!applying?intakeReview(existing):undefined};}
   const mode=await captureMode(this.db,source.data);
-  if(source.provider==='acuity'&&mode.mode==='catch-up')throw new Error('A different Acuity CSV cannot update a saved import. Review or undo the saved import before applying a different export.');
+  if(source.provider==='acuity'&&mode.mode==='catch-up')throw new Error('This workspace already has an Acuity CSV import. The importing operator can reapply the same export or undo the saved import before importing another file.');
   const catchUp=mode.mode==='catch-up'?{known:mode.known,imported:await importedBookings(this.db)}:undefined;
-  const {plan}=await planMoveIn(files,choices,asOf,await this.snapshot(),context,this.secret,upload.nonces,catchUp);
+  const {plan}=await planMoveIn(source,choices,asOf,await this.snapshot(),context,this.secret,upload.nonces,catchUp);
   await guardErasedSources(plan,this.db);await reserveSourceContext(plan,context);
   return {plan,report:reportFromPlan(plan,'preview',await describeDifferences(this.db,captureFacts(plan).differences)),uploadIdentity:upload.identity,generation,acuityIntake:source.provider==='acuity'&&!applying?intakeReview(plan):undefined};
  }

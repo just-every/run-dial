@@ -87,7 +87,10 @@ export async function schedulerConnections(){
   const denied=await result(await api('/api/app/move-in/connections/calcom',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({token:'synthetic-dial-700'})}),403);assert.equal(denied.error.code,'role_forbidden');
   const preview=await result(await upload('preview',genericFiles()),403);assert.equal(preview.error.code,'role_forbidden');assert.equal(preview.uploadIdentity,undefined);
   const acuityFiles=[{name:'appointments.csv',bytes:await readFile(new URL('./fixtures/acuity-appointments.csv',import.meta.url))}];
-  const acuityDenied=await result(await upload('preview',acuityFiles),403);assert.equal(acuityDenied.error.code,'role_forbidden');assert.equal(acuityDenied.acuityIntake,undefined);
+  for(const action of ['preview','apply']){
+   const acuityDenied=await result(await upload(action,acuityFiles),403);
+   assert.equal(acuityDenied.error.code,'role_forbidden');assert.equal(acuityDenied.acuityIntake,undefined);assert.equal(acuityDenied.uploadIdentity,undefined);
+  }
   for(const path of ['/auth/operators','/api/app/bookings','/api/editor/config','/app'])assert.equal((await api(path)).status,403,'Import role foundation grants no other workspace authority');
   assert.equal(rt.calls.length,calls,'Member cannot contact a provider');assert.deepEqual(await snapshot(rt),before,'Refusals write nothing');
   await rt.db.prepare("UPDATE oa_operators SET role='admin' WHERE id='synthetic-dial-701'").run();
@@ -96,6 +99,13 @@ export async function schedulerConnections(){
   const adminApplied=await complete({api:admin},await result(await adminUpload('apply',adminFiles,{fingerprint:review.report.fingerprint,acknowledged:true})));
   assert.equal((await result(await admin('/api/app/move-in/jobs'))).jobs.length,1,'Native admin owns the completed import');
   await complete({api:admin},await result(await admin(`/api/app/move-in/jobs/${adminApplied.job.id}/undo`,{method:'POST'})),'undone');
+  await result(await rt.api('/api/app/profile',{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({
+   handle:'dial-host',name:'Dial Host',title:'Example',biography:'Independent scheduling practice.',timezone:'UTC',focusAreas:[],socialProof:[],
+  })}));
+  const acuityReview=await result(await adminUpload('preview',acuityFiles));
+  assert.equal(acuityReview.acuityIntake.length,2);
+  const acuityApplied=await complete({api:admin},await result(await adminUpload('apply',acuityFiles,{fingerprint:acuityReview.report.fingerprint,acknowledged:true})));
+  await complete({api:admin},await result(await admin(`/api/app/move-in/jobs/${acuityApplied.job.id}/undo`,{method:'POST'})),'undone');
   await rt.db.prepare("UPDATE oa_operators SET role='member' WHERE id='synthetic-dial-701'").run();
   assert.equal((await savedUploader(admin,instant)('preview',genericFiles())).status,401,'Role change invalidates prior native authority');
  }finally{await rt.close();}

@@ -41,10 +41,10 @@ function appointmentStatus(row: CsvRow) {
 
 export function readAcuityAppointments(rows: CsvRow[]): ExternalSource {
   if (!rows.length) throw new Error('The Acuity appointments CSV has no appointments.');
-  if (rows.length > importLimits.bookings) throw new Error('The Acuity appointments CSV exceeds the 500-appointment limit.');
+  if (rows.length > importLimits.bookings) throw new Error(`The Acuity appointments CSV exceeds the ${importLimits.bookings}-appointment limit.`);
   const headers = Object.keys(rows[0]).map(header => ({ header, key: column(header) }));
   const keys = new Set(headers.map(({ key }) => key));
-  if (keys.size !== headers.length || required.some(key => !keys.has(key))) {
+  if (keys.has('') || keys.size !== headers.length || required.some(key => !keys.has(key))) {
     throw new Error('Select an Acuity appointments CSV with distinct columns for Appointment ID, Type, Start Time, End Time, First Name, Last Name and Email.');
   }
 
@@ -58,11 +58,10 @@ export function readAcuityAppointments(rows: CsvRow[]): ExternalSource {
   }
   loss('user', userId, 'Host assignment', 'Review the host profile and calendar assignment. Appointments use this Dial workspace’s host.');
   loss('user', userId, 'Client list, packages, gift certificates and coupons', 'The appointments CSV has no separate client list or balances. Review them in Acuity.');
-  if (!keys.has('status') && !keys.has('canceled')) {
-    loss('user', userId, 'Cancellation status', 'Dial treats these rows as scheduled. If your export included canceled appointments, export again with “Include canceled appointments” turned off before applying.');
-  }
+  let missingStatus = 0;
   for (const original of rows) {
     const row = Object.fromEntries(headers.map(({ header, key }) => [key, original[header].trim()]));
+    if (!row.status && !row.canceled) missingStatus++;
     if (!/^\d{1,32}$/u.test(row['appointment id']) || seen.has(row['appointment id'])) {
       throw new Error('Every Acuity appointment needs a distinct numeric Appointment ID.');
     }
@@ -119,6 +118,9 @@ export function readAcuityAppointments(rows: CsvRow[]): ExternalSource {
       uri: `${uri}/invitee`, event: uri, name, email: row.email, timezone: zone ?? 'UTC',
       status: status ?? 'unknown', created_at: created, questions_and_answers: answers,
     });
+  }
+  if (missingStatus) {
+    loss('user', userId, 'Cancellation status', `Rows without a cancellation status: ${missingStatus}. Dial treats those rows as scheduled. If your export included canceled appointments, export again with “Include canceled appointments” turned off before applying.`);
   }
   const sourceZone = zones.size === 1 ? [...zones][0] : 'UTC';
   data.user.push({ uri: userId, name: 'Acuity Scheduling CSV', slug: 'acuity-csv', timezone: sourceZone });
