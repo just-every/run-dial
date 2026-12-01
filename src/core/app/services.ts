@@ -1,5 +1,6 @@
 import { EventConfirmationLanguages } from "../features/locales";
 import { MailBrandReader } from "../features/delivery/mail-brand";
+import { ManagedTemplatesRepository } from "../features/teams/managed-templates";
 import { TeamsRepository } from "../features/teams";
 import { RoutingRepository } from "../features/routing";
 import { WebhookSubscriptions } from "../features/webhooks/subscriptions";
@@ -91,6 +92,7 @@ export function createServices(binding: D1Database, runtime: RuntimeEnvironment,
     rememberedDetails: new RememberedDetails(binding,runtime.SESSION_SECRET,runtime.APP_URL,bookings),
     notices,
     teams: new TeamsRepository(binding),
+    managedTemplates: new ManagedTemplatesRepository(binding),
     routing: new RoutingRepository(binding),
     webhooks: { subscriptions: new WebhookSubscriptions(binding, runtime.SESSION_SECRET, webhookTransport), delivery: new WebhookDelivery(binding, runtime.SESSION_SECRET, webhookTransport) },
     analytics,

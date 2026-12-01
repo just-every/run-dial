@@ -157,7 +157,9 @@ export function createApp(documents?: { fetch(request: Request): Promise<Respons
 
 /** Keep native error envelopes identical for HTTP and private document reads. */
 export const appError: ErrorHandler<AppEnvironment> = (error, context) => {
-    if (error instanceof ArchiveMaintenance) return maintenanceResponse();
+    if (String(error).includes("managed_template_field_locked")) return apiError(context, 409, "managed_template_field_locked", "This field is locked by the managed event template.");
+  if (String(error).includes("managed_template_has_copies")) return apiError(context, 409, "managed_template_has_copies", "Remove the managed copies before deleting this template.");
+  if (error instanceof ArchiveMaintenance) return maintenanceResponse();
     if (error instanceof ErasureError) {
       if (error.code.startsWith("unclassified_table:") || error.code.startsWith("missing_table:")) return apiError(context, error.status as 409 | 503, "erasure_census_incomplete", "Some stored data has no erasure rule. Ask the person who maintains Dial to update this workspace.");
       return apiError(context, error.status as 400, error.code, error.code === "native_session_required" ? "Sign in with your operator sign-in link to erase personal data." : error.code === "erasure_preview_changed" ? "The preview expired or matching records changed. Preview again before confirming." : error.code === "erasure_import_value_too_long" ? "Some imported data cannot be erased safely. Ask the person who maintains Dial to review it." : "Erasure stopped before it finished. Preview this email again to resume.");
