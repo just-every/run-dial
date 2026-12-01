@@ -16,13 +16,15 @@ import { ChangesAndCancellations } from "./advanced-groups/changes-and-cancellat
 import { EmailsAndCalendarInvite } from "./advanced-groups/emails-and-calendar-invite";
 import { NoShowRebooking } from "./advanced-groups/no-show-rebooking";
 import { CustomReminderEditor } from "./custom-reminder-editor";
+import type { ConfirmationLanguage } from "../../locales/client";
+import { BookingLanguage } from "./advanced-groups/booking-language";
 import { TimeZone } from "./advanced-groups/time-zone";
 import { AfterBooking } from "./advanced-groups/after-booking";
 import { AddressAndListing } from "./advanced-groups/address-and-listing";
 import { readSetting, SettingReadState } from "../../../app/ui/autosave-setting";
 import "./advanced-sheet.css";
 
-type Data = { price: EventPrice; terms: PaymentTerms; guests: { guestLimit: number }; approval: { required: boolean; windowHours: number }; policy: EventBookingPolicy; correspondence: CorrespondenceConfig; operators: { operators: { id: string; email: string; status: string }[] }; fields: { id: string }[] };
+type Data = { language: { confirmationLanguage: ConfirmationLanguage }; price: EventPrice; terms: PaymentTerms; guests: { guestLimit: number }; approval: { required: boolean; windowHours: number }; policy: EventBookingPolicy; correspondence: CorrespondenceConfig; operators: { operators: { id: string; email: string; status: string }[] }; fields: { id: string }[] };
 type Props = { event: EventTypeRecord; details: EventDetailsSave; onSaved(): void; hostName: string; hostTimezone: string };
 
 /** The event's existing reads run together. Folding a group keeps its form mounted. */
@@ -45,7 +47,8 @@ export function AdvancedSettings(props: Props) {
       initialGuests ?? readSetting<Data["guests"]>(`${prefix}/guests`), initialApproval ?? readSetting<Data["approval"]>(`${prefix}/approval`),
       initialPolicy ?? readSetting<EventBookingPolicy>(`${prefix}/booking-policy`), initialCorrespondence ?? readSetting<CorrespondenceConfig>(`${prefix}/correspondence`),
       initialOperators ?? readSetting<Data["operators"]>("/api/app/operators"), readSetting<Data["fields"]>(`/api/app/custom-fields/eventType/${props.event.id}`),
-    ]).then(([price, terms, guests, approval, policy, correspondence, operators, fields]) => { if (active) { setData({ price, terms, guests, approval, policy, correspondence, operators, fields }); setError(""); } }).catch(() => { if (active) setError("Advanced settings could not be loaded."); });
+      readSetting<Data["language"]>(`${prefix}/confirmation-language`),
+    ]).then(([price, terms, guests, approval, policy, correspondence, operators, fields, language]) => { if (active) { setData({ price, terms, guests, approval, policy, correspondence, operators, fields, language }); setError(""); } }).catch(() => { if (active) setError("Advanced settings could not be loaded."); });
     return () => { active = false; };
   }, [prefix, props.event.id, initialPrice, initialTerms, initialGuests, initialApproval, initialPolicy, initialCorrespondence, initialOperators, attempt]);
   return data ? <AdvancedGroups {...props} data={data} /> : <SettingReadState error={error} retry={() => setAttempt(value => value + 1)} />;
@@ -118,6 +121,10 @@ function AdvancedGroups({ event, details, onSaved, hostName, hostTimezone, data 
     { name: "No-show rebooking", icon: "restore", summary: "Send a new booking link", content: <NoShowRebooking key={event.id} eventId={event.id} /> },
     { name: "Custom invitee reminder", icon: "bell", summary: "Choose when to send and what to say", content: <CustomReminderEditor key={event.id} eventId={event.id} hostTimezone={hostTimezone} /> },
     { name: "Time zone", icon: "daylight", summary: policy.lockedTimezone ? `Times stay in ${policy.lockedTimezone}` : "Times show in each invitee’s own zone", content: <TimeZone {...changed} policy={data.policy} /> },
+    { name: "Booking language", icon: "message", summary: current.language.confirmationLanguage === "es" ? "Spanish" : "English", content: <BookingLanguage eventId={event.id} initial={data.language.confirmationLanguage} onSaved={confirmationLanguage => {
+      setCurrent(value => ({ ...value, language: { confirmationLanguage } }));
+      onSaved();
+    }} /> },
     { name: "After booking", icon: "link", summary: details.savedValues.postBookingRedirect ? "Open your thank-you page" : "Show the booking confirmation", content: <AfterBooking details={details} /> },
     { name: "Address and listing", icon: "file", summary: `${details.values.slug} · ${details.values.listed ? "on your public profile" : "link only"}`, content: <AddressAndListing details={details} live={event.status === "published"} /> },
     ...(data.fields.length ? [{ name: "Private fields", icon: "shield" as const, summary: `${data.fields.length} private field${data.fields.length === 1 ? "" : "s"}`, content: <ExtensionSlot id="event-type.settings.after.v1" entityId={event.id} autosave onSaved={onSaved} /> }] : []),

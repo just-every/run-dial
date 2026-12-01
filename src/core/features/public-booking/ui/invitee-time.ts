@@ -1,10 +1,10 @@
-import { formatZonedTime } from "../../../shared/timezone-lock";
+import { bookingLocale, defaultBookingPreferences, type BookingPreferences } from "../../locales/client";
 
-function parts(value: string, timezone: string) {
+function parts(value: string, timezone: string, preferences: BookingPreferences) {
   const instant = new Date(value);
-  const formatter = new Intl.DateTimeFormat("en-US", { timeZone: timezone, year: "numeric", month: "short", day: "numeric", weekday: "short", hour: "numeric", minute: "2-digit", hour12: true, timeZoneName: "shortOffset" });
+  const formatter = new Intl.DateTimeFormat(bookingLocale(preferences.language), { timeZone: timezone, year: "numeric", month: "short", day: "numeric", weekday: "short", hour: preferences.timeFormat === "24" ? "2-digit" : "numeric", minute: "2-digit", ...hourOptions(preferences), timeZoneName: "shortOffset" });
   const values = formatter.formatToParts(instant);
-  const part = (type: Intl.DateTimeFormatPartTypes) => values.find(item => item.type === type)!.value;
+  const part = (type: Intl.DateTimeFormatPartTypes) => values.find(item => item.type === type)?.value ?? "";
   const offset = part("timeZoneName");
   const wallTime = (items: Intl.DateTimeFormatPart[]) => items.filter(item => item.type !== "timeZoneName").map(item => item.value).join("");
   // Try the surrounding offsets, then verify the other instant really has the
@@ -19,30 +19,46 @@ function parts(value: string, timezone: string) {
   return { offset: ambiguous ? offset : "", year: part("year"), month: part("month"), day: part("day"), weekday: part("weekday"), hour: part("hour"), minute: part("minute"), period: part("dayPeriod") };
 }
 function offsetMinutes(offset: string) {
-  if (offset === "GMT") return 0;
-  const [, sign, hours, minutes = "0"] = /^GMT([+-])(\d{1,2})(?::(\d{2}))?$/.exec(offset)!;
-  return (sign === "-" ? -1 : 1) * (Number(hours) * 60 + Number(minutes));
+  if (offset === "GMT" || offset === "UTC") return 0;
+  const [, sign, hours, minutes = "0"] = /^(?:GMT|UTC)([+−-])(\d{1,2})(?::(\d{2}))?$/.exec(offset)!;
+  return (sign === "+" ? 1 : -1) * (Number(hours) * 60 + Number(minutes));
 }
 function clock(value: ReturnType<typeof parts>, period = true) {
-  return `${value.hour}${value.minute === "00" ? "" : `:${value.minute}`}${period ? ` ${value.period}` : ""}${value.offset ? ` ${value.offset}` : ""}`;
+  return `${value.hour}${value.minute === "00" && value.period ? "" : `:${value.minute}`}${period && value.period ? ` ${value.period}` : ""}${value.offset ? ` ${value.offset}` : ""}`;
 }
 function date(value: ReturnType<typeof parts>, timezone: string) {
   const year = new Intl.DateTimeFormat("en-US", { timeZone: timezone, year: "numeric" }).format(new Date());
   return `${value.weekday} ${value.day} ${value.month}${value.year === year ? "" : ` ${value.year}`}`;
 }
-export function formatTime(value: string, timezone: string) { return clock(parts(value, timezone)); }
-export function format(value: string, timezone: string) { const valueParts = parts(value, timezone); return `${date(valueParts, timezone)}, ${clock(valueParts)}`; }
-export function formatRange(startAt: string, endAt: string, timezone: string) {
-  const start = parts(startAt, timezone), end = parts(endAt, timezone);
+function hourOptions(preferences: BookingPreferences) {
+  return preferences.timeFormat === "24" ? { hourCycle: "h23" as const } : { hour12: true };
+}
+export function formatTime(value: string, timezone: string, preferences = defaultBookingPreferences) {
+  return clock(parts(value, timezone, preferences));
+}
+export function format(value: string, timezone: string, preferences = defaultBookingPreferences) {
+  const valueParts = parts(value, timezone, preferences);
+  return `${date(valueParts, timezone)}, ${clock(valueParts)}`;
+}
+export function formatRange(startAt: string, endAt: string, timezone: string, preferences = defaultBookingPreferences) {
+  const start = parts(startAt, timezone, preferences), end = parts(endAt, timezone, preferences);
   const sameDay = start.year === end.year && start.month === end.month && start.day === end.day;
   const repeated = Boolean(start.offset || end.offset);
-  return sameDay ? `${date(start, timezone)}, ${clock(start, repeated || start.period !== end.period)}${repeated ? " – " : "-"}${clock(end)}` : `${format(startAt, timezone)}-${format(endAt, timezone)}`;
+  return sameDay ? `${date(start, timezone)}, ${clock(start, repeated || start.period !== end.period)}${repeated ? " – " : "-"}${clock(end)}` : `${format(startAt, timezone, preferences)}-${format(endAt, timezone, preferences)}`;
 }
-export function formatWeeklyRange(time: { startAt: string; endAt: string }, timezone: string, lockedTimezone?: string | null) {
-  if (lockedTimezone) return `${formatZonedTime(time.startAt, lockedTimezone)} – ${formatZonedTime(time.endAt, lockedTimezone)}`;
-  return formatRange(time.startAt, time.endAt, timezone);
+export function formatDay(value: string, preferences = defaultBookingPreferences) {
+  return date(parts(`${value}T12:00:00Z`, "UTC", preferences), "UTC");
 }
-export function formatDay(value: string) { return date(parts(`${value}T12:00:00Z`, "UTC"), "UTC"); }
+export function formatLockedTime(value: string, timeZone: string, preferences: BookingPreferences, date = false) {
+  return new Intl.DateTimeFormat(bookingLocale(preferences.language), {
+    timeZone, hour: "numeric", minute: "2-digit", ...hourOptions(preferences),
+    ...(date ? { year: "numeric", month: "short", day: "numeric" } as const : { timeZoneName: "longOffset" }),
+  }).format(new Date(value));
+}
+export function formatWeeklyRange(time: { startAt: string; endAt: string }, timezone: string, lockedTimezone?: string | null, preferences = defaultBookingPreferences) {
+  if (lockedTimezone) return `${formatLockedTime(time.startAt, lockedTimezone, preferences, true)} – ${formatLockedTime(time.endAt, lockedTimezone, preferences, true)}`;
+  return formatRange(time.startAt, time.endAt, timezone, preferences);
+}
 export function formatWindow(dateValue: string, startMinute: number, endMinute: number) {
   const instant = (minute: number) => new Date(Date.parse(`${dateValue}T00:00:00Z`) + minute * 60_000).toISOString();
   return formatRange(instant(startMinute), instant(endMinute), "UTC");

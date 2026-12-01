@@ -3,6 +3,7 @@ import { confirmWeeklySeries } from "./weekly-confirmation";
 import { hashConfirmationPayload } from "./confirmation-payload";
 import { GroupWaitlists } from "../group-events";
 import { spanishConfirmation, type EventConfirmationLanguages } from "../locales";
+import { defaultBookingPreferences, type BookingPreferences } from "../locales/client";
 import { clickIdsSchema, type ClickIds } from "../analytics";
 import { ApprovalService } from "./approval-service";
 import type { ApprovalSettings } from "./approvals";
@@ -173,7 +174,7 @@ export class BookingsService {
     };
   }
 
-  async confirmPublic(input: { clickIds?: ClickIds; embedded?: boolean; redemption?:{code?:string}; handle: string; slug: string; nonce: string; startAt: string; inviteeTimezone: string; name: string; email: string; answers: unknown; guests?: string[]; durationMinutes?: number; attribution?: BookingAttribution; link?: string; locationId?: string; locationInput?: string; cardConsent?: { accepted: boolean; version: string }; billingAddress?: BillingAddress; shownTaxCents?: number; shownPriceCents?:number; shownPaymentCents?:number }): Promise<BookingConfirmationResult> {
+  async confirmPublic(input: { preferences?: BookingPreferences; clickIds?: ClickIds; embedded?: boolean; redemption?:{code?:string}; handle: string; slug: string; nonce: string; startAt: string; inviteeTimezone: string; name: string; email: string; answers: unknown; guests?: string[]; durationMinutes?: number; attribution?: BookingAttribution; link?: string; locationId?: string; locationInput?: string; cardConsent?: { accepted: boolean; version: string }; billingAddress?: BillingAddress; shownTaxCents?: number; shownPriceCents?:number; shownPaymentCents?:number }): Promise<BookingConfirmationResult> {
     if (!isIsoInstant(input.startAt) || !isCanonicalIanaTimeZone(input.inviteeTimezone)) return { kind: "invalid_answers" };
     const nonceHash = await hashToken(input.nonce, this.runtime.SESSION_SECRET);
     const nonce = await this.repository.getNonce(nonceHash);
@@ -184,7 +185,7 @@ export class BookingsService {
     const clicks = clickIdsSchema.safeParse(input.clickIds ?? {});
     if (!clicks.success) return { kind: "invalid_answers" };
     const clickIds = clicks.data;
-    const payloadHash = await hashConfirmationPayload({ ...(Object.keys(clickIds).length ? {clickIds} : {}), ...(input.embedded ? {embedded:true} : {}), ...(input.redemption?{redemption:input.redemption}:{}), ...(input.shownPriceCents===undefined?{}:{shownPriceCents:input.shownPriceCents}), ...(input.shownPaymentCents===undefined?{}:{shownPaymentCents:input.shownPaymentCents}), ...(input.guests === undefined ? {} : { guests: input.guests }), startAt: input.startAt, inviteeTimezone: input.inviteeTimezone, name: input.name.trim(), email: input.email.trim().toLowerCase(), answers: input.answers, ...(Object.keys(attribution).length ? { attribution } : {}), ...(input.durationMinutes === undefined ? {} : { durationMinutes: input.durationMinutes }), ...(input.locationId === undefined ? {} : { locationId: input.locationId }), ...(input.locationInput === undefined ? {} : { locationInput: input.locationInput }), ...(input.cardConsent === undefined ? {} : { cardConsent: input.cardConsent }), ...(input.billingAddress === undefined ? {} : { billingAddress: input.billingAddress, shownTaxCents: input.shownTaxCents }) });
+    const payloadHash = await hashConfirmationPayload({ ...(input.preferences ? { preferences: input.preferences } : {}), ...(Object.keys(clickIds).length ? {clickIds} : {}), ...(input.embedded ? {embedded:true} : {}), ...(input.redemption?{redemption:input.redemption}:{}), ...(input.shownPriceCents===undefined?{}:{shownPriceCents:input.shownPriceCents}), ...(input.shownPaymentCents===undefined?{}:{shownPaymentCents:input.shownPaymentCents}), ...(input.guests === undefined ? {} : { guests: input.guests }), startAt: input.startAt, inviteeTimezone: input.inviteeTimezone, name: input.name.trim(), email: input.email.trim().toLowerCase(), answers: input.answers, ...(Object.keys(attribution).length ? { attribution } : {}), ...(input.durationMinutes === undefined ? {} : { durationMinutes: input.durationMinutes }), ...(input.locationId === undefined ? {} : { locationId: input.locationId }), ...(input.locationInput === undefined ? {} : { locationInput: input.locationInput }), ...(input.cardConsent === undefined ? {} : { cardConsent: input.cardConsent }), ...(input.billingAddress === undefined ? {} : { billingAddress: input.billingAddress, shownTaxCents: input.shownTaxCents }) });
     const profile = await this.profiles.getPublicProfile(input.handle);
     if (!profile) return { kind: "invalid_nonce" };
     const offer = this.bookingLinks ? await this.bookingLinks.resolve(input.slug, input.link) : undefined;
@@ -234,8 +235,9 @@ export class BookingsService {
     const manageTokenId = createId();
     const hostDate = hostDateForInstant(selection.slot.startAt, profile.timezone);
     const expiresAt = new Date(Date.parse(selection.slot.startAt) + manageTokenLifetimeMs).toISOString();
+    const preferences = input.preferences ?? { ...defaultBookingPreferences, language: event.confirmationLanguage };
     const claimBase = {
-      clickIds, embedded: input.embedded ?? false,
+      preferences, clickIds, embedded: input.embedded ?? false,
       attribution,
       postBookingRedirectUrl: bookingRedirect({ event, selection: { startAt: selection.slot.startAt, endAt: selection.slot.endAt, inviteeTimezone: input.inviteeTimezone }, invitee, hostName: profile.name, bookingId, attribution }),
       bookingId, occurrenceId, nonceId: nonce.id, nonceHash, payloadHash, manageTokenId, manageTokenExpiresAt: expiresAt, event, invitee,
@@ -268,7 +270,7 @@ export class BookingsService {
       if (priced.kind !== "ready") return paymentApproval.required && quote.mode==="payment" && priced.kind==="tax_changed" ? {kind:"payment_terms_changed"} : priced;
       if (paymentApproval.required && quote.mode==="payment" && (input.shownPaymentCents!==priced.quote.amountCents || input.shownPriceCents!==priced.quote.snapshot.priceCents))return {kind:"payment_terms_changed"};
       const approvalToken=paymentApproval.required ? await this.approvals.token(input.nonce) : undefined;
-      const paid = await beginPaidConfirmation({ repository: this.repository, payments: this.payments, runtime: this.runtime, confirmationEmails: (manageToken, payment) => this.confirmationEmails({ profile, event, invitee, startAt: selection.slot.startAt, endAt: selection.slot.endAt, inviteeTimezone: input.inviteeTimezone, manageToken, bookingId, calendarRequired: selection.calendarRequired, payment }) },
+      const paid = await beginPaidConfirmation({ repository: this.repository, payments: this.payments, runtime: this.runtime, confirmationEmails: (manageToken, payment) => this.confirmationEmails({ profile, event, invitee, preferences, startAt: selection.slot.startAt, endAt: selection.slot.endAt, inviteeTimezone: input.inviteeTimezone, manageToken, bookingId, calendarRequired: selection.calendarRequired, payment }) },
         { claim: {...claimBase,entitlement}, nonce: input.nonce, handle: input.handle, slug: input.slug, quote: priced.quote, durationMinutes: selectedDuration, consent: quote.saveCard ? { version: cardConsentVersion(quote.snapshot) } : undefined,...(approvalToken?{approval:{windowHours:paymentApproval.windowHours,tokenHash:await hashToken(approvalToken,this.runtime.SESSION_SECRET),url:new URL(`/manage/${approvalToken}`,this.runtime.APP_URL).toString()}}:{}) });
       if(paid.kind==="slot_taken" && entitlement) {
         const credit=await this.payments.entitlements.resolve(event.id,invitee.email,input.redemption?.code,entitlement.discountCents??entitlement.units);
@@ -278,31 +280,8 @@ export class BookingsService {
     }
     const manageToken = await this.managedTokenFromNonce(input.nonce);
     const manageTokenHash = await hashToken(manageToken, this.runtime.SESSION_SECRET);
-    const emails = await this.confirmationEmails({ profile, event, invitee, startAt: selection.slot.startAt, endAt: selection.slot.endAt, inviteeTimezone: input.inviteeTimezone, manageToken, bookingId, calendarRequired: selection.calendarRequired });
-    const claimInput: BookingClaim = {
-      clickIds, embedded: input.embedded ?? false,
-      entitlement,
-      attribution,
-      postBookingRedirectUrl: bookingRedirect({ event, selection: { startAt: selection.slot.startAt, endAt: selection.slot.endAt, inviteeTimezone: input.inviteeTimezone }, invitee, hostName: profile.name, bookingId, attribution }),
-      bookingId,
-      occurrenceId,
-      nonceId: nonce.id,
-      nonceHash,
-      payloadHash,
-      manageTokenId,
-      manageTokenHash,
-      manageTokenExpiresAt: expiresAt,
-      event,
-      invitee,
-      selection: { startAt: selection.slot.startAt, endAt: selection.slot.endAt, inviteeTimezone: input.inviteeTimezone },
-      hostTimezone: profile.timezone,
-      hostDate,
-      occupiedStartAt: new Date(Date.parse(selection.slot.startAt) - event.beforeBufferMinutes * 60_000).toISOString(),
-      occupiedEndAt: new Date(Date.parse(selection.slot.endAt) + event.afterBufferMinutes * 60_000).toISOString(),
-      now,
-      calendarPayload: selection.calendarRequired !== false ? { bookingId, occurrenceId, icalUid: `dial-${bookingId}@dial`, eventTitle: event.title, startAt: selection.slot.startAt, endAt: selection.slot.endAt, hostTimezone: profile.timezone, lockedTimezone: event.bookingPolicy?.lockedTimezone, invitee: { name: invitee.name, email: invitee.email }, location: event.locationValue, locationType: event.locationType } : undefined,
-      emails,
-    };
+    const emails = await this.confirmationEmails({ profile, event, invitee, preferences, startAt: selection.slot.startAt, endAt: selection.slot.endAt, inviteeTimezone: input.inviteeTimezone, manageToken, bookingId, calendarRequired: selection.calendarRequired });
+    const claimInput: BookingClaim = { ...claimBase, entitlement, manageTokenHash, emails };
     const approvalSettings=await this.repository.approvals.settings(event.id);
     if(approvalSettings.required){
       const token=await this.approvals.token(input.nonce),url=new URL(`/manage/${token}`,this.runtime.APP_URL).toString();
@@ -328,7 +307,7 @@ export class BookingsService {
     return confirmWeeklySeries({
       repository: this.repository, secret: this.runtime.SESSION_SECRET, manageLifetimeMs: manageTokenLifetimeMs, profile, preview,
       emails: (claim, manageToken) => this.confirmationEmails({
-        profile, event: claim.event, invitee: claim.invitee, ...claim.selection, manageToken, bookingId: claim.bookingId, calendarRequired: false,
+        profile, event: claim.event, invitee: claim.invitee, ...claim.selection, manageToken, bookingId: claim.bookingId, calendarRequired: false, preferences: claim.preferences,
       }),
       receipt: (booking, token) => this.toInitialConfirmation(booking, profile, token),
     }, input);
@@ -749,6 +728,7 @@ export class BookingsService {
     return {
       ...(position === undefined ? {} : { series: { position, members: members.map(({ position, startAt, endAt, state, cancellationAllowed }) => ({ position, startAt, endAt, state, cancellationAllowed })) } }),
       bookingReference: booking.id,
+      ...(booking.preferences ? { preferences: booking.preferences } : {}),
       guests: await this.repository.guests.list(booking.id), guestLimit: await this.repository.guests.bookingLimit(booking.id),
       ...(booking.rescheduleRequest ? { rescheduleRequest: booking.rescheduleRequest } : {}),
       ...(booking.lockedTimezone ? { lockedTimezone: booking.lockedTimezone, browserTimezone: booking.browserTimezone ?? null } : {}),
@@ -768,11 +748,12 @@ export class BookingsService {
     };
   }
 
-  private async confirmationEmails(input: { profile: ProfileRecord; event: EventTypeRecord; invitee: { name: string; email: string; answers: Record<string, string | string[]>; guests?: string[] }; startAt: string; endAt: string; inviteeTimezone: string; browserTimezone?: string | null; manageToken: string; bookingId: string; calendarRequired?: boolean; payment?: PaymentMailFacts }): Promise<BookingEmail[]> {
+  private async confirmationEmails(input: { preferences?: BookingPreferences; profile: ProfileRecord; event: EventTypeRecord; invitee: { name: string; email: string; answers: Record<string, string | string[]>; guests?: string[] }; startAt: string; endAt: string; inviteeTimezone: string; browserTimezone?: string | null; manageToken: string; bookingId: string; calendarRequired?: boolean; payment?: PaymentMailFacts }): Promise<BookingEmail[]> {
     const { profile, event, invitee, startAt, endAt, inviteeTimezone, manageToken, bookingId } = input;
-    const languageConfiguration = await this.confirmationLanguages.read(event.id);
-    if (!languageConfiguration) throw new Error("Event disappeared before confirmation content was queued.");
-    const { confirmationLanguage } = languageConfiguration;
+    // Older pending claims were serialized before the event record included its language.
+    const confirmationLanguage = input.preferences?.language ?? event.confirmationLanguage
+      ?? (await this.confirmationLanguages.read(event.id))?.confirmationLanguage;
+    if (!confirmationLanguage) throw new Error("Event disappeared before confirmation content was queued.");
     const manageUrl = new URL(`/manage/${manageToken}`, this.runtime.APP_URL).toString();
     const location = event.locationType === "google_meet" ? "Google Meet link pending" : event.locationValue;
     const answerDetails = event.questions.flatMap((question) => {
@@ -792,7 +773,7 @@ export class BookingsService {
       ...(input.payment ? { payment: input.payment } : {}),
     };
     return [
-      { to: invitee.email, recipientRole: "invitee", messageKind: "confirmation", confirmationLanguage, manageUrl, subject: `${confirmationLanguage === "es" ? spanishConfirmation.subject : "Confirmed"}: ${event.title}`, ...bookingConfirmationMail({ ...details, confirmationLanguage, recipientRole: "invitee", manageUrl }), ...calendarFile },
+      { to: invitee.email, recipientRole: "invitee", messageKind: "confirmation", confirmationLanguage, timeFormat: input.preferences?.timeFormat, manageUrl, subject: `${confirmationLanguage === "es" ? spanishConfirmation.subject : "Confirmed"}: ${event.title}`, ...bookingConfirmationMail({ ...details, confirmationLanguage, timeFormat: input.preferences?.timeFormat, recipientRole: "invitee", manageUrl }), ...calendarFile },
       ...(invitee.guests ?? []).map(to => guestNotice({ eventTitle: event.title, startAt, endAt, location: event.locationType === "google_meet" ? undefined : event.locationValue }, to, "confirmation")),
       ...operators.map(({ email: to, id, generation }) => ({ to, operatorAccess: { id, generation }, recipientRole: "operator" as const, subject: `New booking: ${event.title}`, ...bookingConfirmationMail({ ...details, recipientRole: "operator" }) })),
     ];

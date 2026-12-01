@@ -12,6 +12,7 @@ const json = new DatabaseSync(':memory:');
 const confirmation = json.prepare("SELECT CASE WHEN json_type(?1, '$.inviteeConfirmationEnabled') IS NULL THEN json_set(?1, '$.inviteeConfirmationEnabled', json('true')) ELSE ?1 END AS templates_json");
 const invitation = json.prepare("SELECT CASE WHEN json_type(?1, '$.invitationManageLinkEnabled') IS NULL THEN json_set(?1, '$.invitationManageLinkEnabled', json('true')) ELSE ?1 END AS templates_json");
 export const rowUpgrades = {
+  'core/0116_booking_preferences.sql': (table, row) => table === 'bookings' ? { ...row, invitee_language: 'en', invitee_time_format: '12' } : row,
   'core/0115_availability_request_offers.sql': (table, row) => table === 'booking_links' ? { ...row, availability_request_id: null } : row,
   'core/0114_poll_booking.sql': (table, row) => table === 'meeting_polls' ? { ...row, booked_candidate_id: null, booking_id: null } : row,
   "core/0113_custom_booking_reminders.sql": (table, row) => table === "workflow_rules" ? { ...row, reminder_offset_minutes: null } : row,

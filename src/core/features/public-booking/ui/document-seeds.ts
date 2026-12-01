@@ -1,3 +1,4 @@
+import { bookingLanguage, defaultBookingPreferences } from "../../locales/client";
 import type { PublicEvent, PublicEventPayload, PublicProfile, SelectionPayment } from "./types";
 import type { BookingDetailsCapability, PublicSelectionLookup } from "./selection-types";
 
@@ -25,7 +26,7 @@ function profile(value: PublicProfile): PublicProfile {
     focusAreas: value.focusAreas.map(({ label }) => ({ label })), socialProof: value.socialProof.map(({ quote, attribution }) => ({ quote, attribution })) };
 }
 function event(value: PublicEvent): PublicEvent {
-  return { bookingPolicy: value.bookingPolicy, requestOnly: value.requestOnly, slug: value.slug, title: value.title, description: value.description, bookingHorizonDays: value.bookingHorizonDays, bookingHorizonMode: value.bookingHorizonMode, bookingStartDate: value.bookingStartDate, bookingEndDate: value.bookingEndDate, durationMinutes: value.durationMinutes, durationOptionsMinutes: value.durationOptionsMinutes, color: value.color,
+  return { confirmationLanguage: bookingLanguage(value.confirmationLanguage) ?? defaultBookingPreferences.language, bookingPolicy: value.bookingPolicy, requestOnly: value.requestOnly, slug: value.slug, title: value.title, description: value.description, bookingHorizonDays: value.bookingHorizonDays, bookingHorizonMode: value.bookingHorizonMode, bookingStartDate: value.bookingStartDate, bookingEndDate: value.bookingEndDate, durationMinutes: value.durationMinutes, durationOptionsMinutes: value.durationOptionsMinutes, color: value.color,
     locations: value.locations?.map(({ key, label, input, prompt }) => ({ key, label, input, prompt })),
     locationLabel: value.locationLabel, alternativeRequestsEnabled: value.alternativeRequestsEnabled,
     questions: value.questions.map(({ key, kind, label, required, options }) => ({ key, kind, label, required, options: options.map(({ value, label }) => ({ value, label })) })) };

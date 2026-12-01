@@ -23,7 +23,7 @@ function sourceRows(table:string,rows:Row[]){
   if(source.group_waitlist_enabled===0)delete source.group_waitlist_enabled;
   return source;
  });
- if(table==='bookings')return rows.map(row=>{const source={...row};delete source.invitee_name_folded;delete source.invitee_email_folded;return source;});
+ if(table==='bookings')return rows.map(row=>{const source={...row};delete source.invitee_name_folded;delete source.invitee_email_folded;if(source.invitee_language==='en')delete source.invitee_language;if(source.invitee_time_format==='12')delete source.invitee_time_format;return source;});
  // Saved source profiles have no avatar. Absent additive defaults are not an
  // authored change, while a later uploaded avatar remains visible to undo.
  if(table==='host_profiles')return rows.map(row=>{if(row.avatar_key!==null||row.avatar_content_type!==null)return row;const source={...row};delete source.avatar_key;delete source.avatar_content_type;return source;});
@@ -72,6 +72,8 @@ function exact(table:string,where:string,id:string,rows:Row[]):D1Sql{
   const index=columns.indexOf('calendar_required');if(index!==-1)predicates.splice(index,1);
   predicates.push(`actual.calendar_required IS CASE WHEN json_type(wanted.value,'$.calendar_required') IS NULL THEN 1 ELSE json_extract(wanted.value,'$.calendar_required') END`);
   if(!columns.includes('guest_limit'))predicates.push('actual.guest_limit IS 0');
+  if(!columns.includes('invitee_language'))predicates.push("actual.invitee_language IS 'en'");
+  if(!columns.includes('invitee_time_format'))predicates.push("actual.invitee_time_format IS '12'");
   if(!columns.includes('attribution_json'))predicates.push("actual.attribution_json IS '{}'");
   if(!columns.includes('post_booking_redirect_url'))predicates.push('actual.post_booking_redirect_url IS NULL');
  }

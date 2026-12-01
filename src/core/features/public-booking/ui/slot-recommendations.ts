@@ -17,5 +17,5 @@ export function inviteeRecommendations(slots: RankedSlot[], inviteeZone: string,
   });
   return slots.map(slot => ({ slot, working: inWorkingDay(slot) }))
     .sort((a, b) => Number(b.working) - Number(a.working) || a.slot.freeTimeRank - b.slot.freeTimeRank)
-    .slice(0, 5).map(({ slot, working }) => ({ ...slot, reason: working ? "Inside both working days" : slot.hasFreeTime ? "More uninterrupted free time" : "Earliest available time" }));
+    .slice(0, 5).map(({ slot, working }) => ({ ...slot, reason: working ? "Inside both working days" as const : slot.hasFreeTime ? "More uninterrupted free time" as const : "Earliest available time" as const }));
 }

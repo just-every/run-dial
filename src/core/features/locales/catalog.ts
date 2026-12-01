@@ -1,5 +1,3 @@
-export type ConfirmationLanguage = "en" | "es";
-
 /** Built-in confirmation text only; operator content is never translated. */
 export const spanishConfirmation = {
   subject: "Reserva confirmada",

@@ -31,6 +31,7 @@ export async function confirmWeeklySeries(deps: Dependencies, input: RecurringCo
   const payloadHash = await hashConfirmationPayload({
     flow: "weekly", slug: input.slug, startAt: input.startAt, starts: input.starts, inviteeTimezone: input.inviteeTimezone,
     name: input.name.trim(), email: input.email.trim().toLowerCase(), answers: input.answers,
+    ...(input.preferences ? { preferences: input.preferences } : {}),
     ...(Object.keys(attribution).length ? { attribution } : {}),
     ...(input.clickIds && Object.keys(input.clickIds).length ? { clickIds: input.clickIds } : {}),
   });
@@ -73,7 +74,7 @@ export async function confirmWeeklySeries(deps: Dependencies, input: RecurringCo
       manageTokenExpiresAt: new Date(Date.parse(time.startAt) + deps.manageLifetimeMs).toISOString(),
       attribution,
       ...(index === 0 ? { clickIds: input.clickIds, postBookingRedirectUrl: bookingRedirect({ event, selection, invitee, hostName: profile.name, bookingId, attribution }) } : {}),
-      event, invitee, selection,
+      event, invitee, selection, preferences: input.preferences,
       hostTimezone: profile.timezone, hostDate: hostDateForInstant(time.startAt, profile.timezone),
       occupiedStartAt: new Date(Date.parse(time.startAt) - event.beforeBufferMinutes * 60_000).toISOString(),
       occupiedEndAt: new Date(Date.parse(time.endAt) + event.afterBufferMinutes * 60_000).toISOString(),

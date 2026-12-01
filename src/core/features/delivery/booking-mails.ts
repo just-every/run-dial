@@ -1,4 +1,5 @@
 import { spanishConfirmationMail, type ConfirmationLanguage } from "../locales";
+import type { BookingTimeFormat } from "../locales/client";
 import { calendarStatus } from "../../shared/booking-status";
 import { inviteeCalendarUrl, renderBrandedMail, type BrandedMailAction, type BrandedMailFact, type BrandedMailInput } from "./branded-layout";
 import { mailJoinActions } from "./mail-action-url";
@@ -7,6 +8,7 @@ export { formatTimeRange } from "./booking-mail-times";
 
 export type BookingMailDetails = {
   confirmationLanguage?: ConfirmationLanguage;
+  timeFormat?: BookingTimeFormat;
   hostName: string;
   eventTitle: string;
   startAt: string;
@@ -70,7 +72,7 @@ export function bookingConfirmationMail(input: BookingMailDetails & {
   if (input.recipientRole === "invitee" && !input.manageUrl) throw new TypeError("Invitee confirmation requires its manage capability");
   if (input.recipientRole === "invitee" && input.confirmationLanguage === "es") return spanishConfirmationMail({ ...input, manageUrl: input.manageUrl!, renderedLocation: locationText(input), joinUrl: bookingJoinUrl(input), paymentFacts: paymentFacts(input), paymentText: paymentText(input) });
   const location = locationText(input);
-  const timeFacts = bookingTimeFacts(input);
+  const timeFacts = bookingTimeFacts(input, "", "en", input.recipientRole === "invitee" ? input.timeFormat : undefined);
   const facts: BrandedMailFact[] = [
     { label: "Event", value: input.eventTitle },
     ...timeFacts,

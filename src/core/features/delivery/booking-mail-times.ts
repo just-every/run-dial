@@ -1,4 +1,5 @@
 import { spanishConfirmation, type ConfirmationLanguage } from "../locales";
+import { bookingLocale, type BookingTimeFormat } from "../locales/client";
 import type { BrandedMailFact } from "./branded-layout";
 
 type BookingMailTimes = {
@@ -10,9 +11,9 @@ type BookingMailTimes = {
   browserTimezone?: string | null;
 };
 
-export function formatTimeRange(startAt: string, endAt: string, timeZone: string, numericUtcOffset = false, language: ConfirmationLanguage = "en") {
-  const formatter = new Intl.DateTimeFormat(language === "es" ? "es-US" : "en-US", {
-    hour12: true,
+export function formatTimeRange(startAt: string, endAt: string, timeZone: string, numericUtcOffset = false, language: ConfirmationLanguage = "en", timeFormat: BookingTimeFormat = "12") {
+  const formatter = new Intl.DateTimeFormat(bookingLocale(language), {
+    ...(timeFormat === "24" ? { hourCycle: "h23" as const } : { hour12: true }),
     timeZone, year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
     timeZoneName: numericUtcOffset ? "longOffset" : "shortOffset",
   });
@@ -24,19 +25,19 @@ export function formatTimeRange(startAt: string, endAt: string, timeZone: string
   return `${format(startAt)}–${format(endAt)} (${timeZone})`;
 }
 
-export function bookingTimeFacts(input: BookingMailTimes, prefix = "", language: ConfirmationLanguage = "en"): BrandedMailFact[] {
+export function bookingTimeFacts(input: BookingMailTimes, prefix = "", language: ConfirmationLanguage = "en", timeFormat: BookingTimeFormat = "12"): BrandedMailFact[] {
   const labels = language === "es" ? spanishConfirmation : { time: "Time", browserTime: "Browser time", browserZone: "Invitee browser zone", missingZone: "Zone not provided by invitee", inviteeTime: "Invitee time", hostTime: "Host time" };
   if (input.lockedTimezone) {
     return [
-      { label: prefix ? `${prefix} time` : labels.time, value: formatTimeRange(input.startAt, input.endAt, input.lockedTimezone, true, language) },
+      { label: prefix ? `${prefix} time` : labels.time, value: formatTimeRange(input.startAt, input.endAt, input.lockedTimezone, true, language, timeFormat) },
       ...(input.browserTimezone && input.browserTimezone !== input.lockedTimezone
-        ? [{ label: prefix ? `${prefix} browser time` : labels.browserTime, value: formatTimeRange(input.startAt, input.endAt, input.browserTimezone, true, language) }]
+        ? [{ label: prefix ? `${prefix} browser time` : labels.browserTime, value: formatTimeRange(input.startAt, input.endAt, input.browserTimezone, true, language, timeFormat) }]
         : input.browserTimezone ? [] : [{ label: labels.browserZone, value: labels.missingZone }]),
     ];
   }
   return [
-    { label: prefix ? `${prefix} invitee time` : labels.inviteeTime, value: formatTimeRange(input.startAt, input.endAt, input.inviteeTimezone, false, language) },
-    { label: prefix ? `${prefix} host time` : labels.hostTime, value: formatTimeRange(input.startAt, input.endAt, input.hostTimezone, false, language) },
+    { label: prefix ? `${prefix} invitee time` : labels.inviteeTime, value: formatTimeRange(input.startAt, input.endAt, input.inviteeTimezone, false, language, timeFormat) },
+    { label: prefix ? `${prefix} host time` : labels.hostTime, value: formatTimeRange(input.startAt, input.endAt, input.hostTimezone, false, language, timeFormat) },
   ];
 }
 

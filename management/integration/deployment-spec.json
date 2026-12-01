@@ -702,6 +702,12 @@
       "name": "0115_availability_request_offers.sql",
       "sha256": "668aa68de4ee6fdd4cec0905fbadd84bea699b1ab7a4978d9e02f70c3a21128f",
       "sql": "ALTER TABLE booking_links ADD COLUMN availability_request_id TEXT REFERENCES availability_requests(id) ON DELETE CASCADE;\nCREATE INDEX booking_links_request_idx ON booking_links(availability_request_id) WHERE availability_request_id IS NOT NULL;\n\n-- Resolving a request revokes any unclaimed offer. A booking consumes its link before handling the request.\nCREATE TRIGGER availability_request_revoke_offers\nAFTER UPDATE OF state ON availability_requests\nWHEN NEW.state <> 'submitted' AND OLD.state = 'submitted'\nBEGIN\n  UPDATE booking_links SET revoked_at = NEW.updated_at, updated_at = NEW.updated_at\n  WHERE availability_request_id = NEW.id AND revoked_at IS NULL AND consumed_at IS NULL;\nEND;\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0116_booking_preferences.sql",
+      "sha256": "eec8dad177236b97d303556658dbeb7af807e1bc16680e1ac7be6f0c85a7164a",
+      "sql": "-- Existing bookings retain the English, 12-hour presentation they had before.\nALTER TABLE bookings ADD COLUMN invitee_language TEXT NOT NULL DEFAULT 'en'\n CHECK(invitee_language IN ('en', 'es'));\n\nALTER TABLE bookings ADD COLUMN invitee_time_format TEXT NOT NULL DEFAULT '12'\n CHECK(invitee_time_format IN ('12', '24'));\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

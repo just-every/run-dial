@@ -3,20 +3,21 @@ import { field } from "./keyboard-controls.mjs";
 
 export async function timezoneKeyboardJourney(page, keys, width, checks) {
   const timezone = field(page, "View in timezone");
+  const results = page.getByRole("listbox", { name: "Matching timezones", exact: true });
   const original = await timezone.inputValue();
   const slots = await page.locator(".pb-slot-button").evaluateAll(elements => elements.map(el => el.dataset.startAt));
   await keys.type(timezone, "Mars/Olympus", "Search timezone without matches");
   const empty = page.getByRole("status").filter({ hasText: "No matching timezones" }); await empty.waitFor();
   assert.equal(await timezone.getAttribute("aria-expanded"), "true");
   assert.equal(await timezone.getAttribute("aria-describedby"), await empty.getAttribute("id"));
-  assert.equal(await page.getByRole("listbox", { name: "Matching timezones", exact: true }).getByRole("option").count(), 0);
+  assert.equal(await results.getByRole("option").count(), 0);
   await keys.screenshot("timezone-no-results");
   await page.keyboard.press("Enter"); await page.keyboard.press("Tab");
   assert.equal(await timezone.inputValue(), original);
   assert.deepEqual(await page.locator(".pb-slot-button").evaluateAll(elements => elements.map(el => el.dataset.startAt)), slots);
   await keys.type(timezone, "america", "Search timezone");
-  await page.getByRole("listbox", { name: "Matching timezones", exact: true }).waitFor();
-  const selected = page.getByRole("option", { selected: true });
+  await results.waitFor();
+  const selected = results.getByRole("option", { selected: true });
   const first = await selected.getAttribute("id");
   await page.keyboard.press("ArrowDown");
   assert.notEqual(await selected.getAttribute("id"), first);

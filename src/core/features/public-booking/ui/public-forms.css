@@ -74,3 +74,35 @@
 .pb-consent { display: flex !important; gap: 10px; align-items: flex-start; margin-top: 12px; color: var(--ink) !important; font-size: 14px; font-weight: 650; line-height: 1.5; }
 .pb-consent input { flex: none; width: 18px; height: 18px; margin-top: 2px; }
 .pb-tax-line { margin: 4px 0 0; color: var(--ink) !important; font-size: 14px; font-weight: 650; line-height: 1.5; }
+
+.pb-booking-preferences {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.25rem;
+  margin-block: 1rem;
+}
+
+.pb-booking-preferences label {
+  display: grid;
+  gap: 0.25rem;
+  font-weight: 600;
+}
+
+.pb-booking-preferences select {
+  min-height: 44px;
+  padding: 0.35rem 0.55rem;
+  border: 1px solid currentColor;
+  border-radius: 0.375rem;
+  background: transparent;
+  font: inherit;
+}
+
+@media (max-width: 839px) {
+  .pb-event-flow > .pb-booking-preferences {
+    margin-block: 0.75rem 0.5rem;
+  }
+
+  .pb-booking-preferences ~ .dial-timezone-control {
+    margin-block: 0.5rem 0.75rem;
+  }
+}

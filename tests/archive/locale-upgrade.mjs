@@ -11,8 +11,9 @@ export async function localeUpgrade(source) {
   try {
     const migrations = await migrationFiles();
     const added = migrations.find(row => row.file === 'core/0104_confirmation_language.sql');
-    assert.ok(added, 'the confirmation-language migration exists');
-    for (const migration of migrations.filter(row => row !== added)) prior.exec(migration.sql);
+    const bookingPreferences = migrations.find(row => row.file === 'core/0116_booking_preferences.sql');
+    assert.ok(added && bookingPreferences, 'both locale migrations exist');
+    for (const migration of migrations.filter(row => row !== added && row !== bookingPreferences)) prior.exec(migration.sql);
     prior.exec('PRAGMA foreign_keys=OFF');
     const triggers = prior.prepare("SELECT name,sql FROM sqlite_master WHERE type='trigger'").all();
     for (const trigger of triggers) prior.exec(`DROP TRIGGER ${quote(trigger.name)}`);
@@ -30,11 +31,14 @@ export async function localeUpgrade(source) {
     assert.ok(before.get('bookings').rows.length, 'the upgrade starts with existing booking data');
     for (const trigger of triggers) prior.exec(trigger.sql);
     prior.exec(added.sql);
+    prior.exec(bookingPreferences.sql);
     for (const [name, { selected, rows }] of before) assert.deepEqual(prior.prepare(`SELECT ${selected} FROM ${quote(name)}`).all(), rows, `${name}: locale upgrade preserves every prior value`);
     assert.ok(prior.prepare('SELECT confirmation_language FROM event_types').all().every(row => row.confirmation_language === 'en'), 'existing events keep English confirmations');
+    assert.ok(prior.prepare('SELECT invitee_language,invitee_time_format FROM bookings').all().every(row => row.invitee_language === 'en' && row.invitee_time_format === '12'), 'existing bookings retain their presentation');
     assert.deepEqual(prior.prepare('PRAGMA foreign_key_check').all(), []);
   } finally { prior.close(); }
   source.prepare("UPDATE event_types SET confirmation_language='es' WHERE id='event_types-1'").run();
+  source.prepare("UPDATE bookings SET invitee_language='es',invitee_time_format='24' WHERE id='bookings-1'").run();
 }
 
 export async function localeProjectionRestored(source, target, duplicateId) {
@@ -42,6 +46,8 @@ export async function localeProjectionRestored(source, target, duplicateId) {
   assert.deepEqual(language(target), language(source), 'feature-scoped restoration preserves every configured confirmation language');
   assert.equal(target.prepare("SELECT confirmation_language FROM event_types WHERE id='event_types-1'").get().confirmation_language, 'es');
   assert.equal(target.prepare('SELECT confirmation_language FROM event_types WHERE id=?').get(duplicateId).confirmation_language, 'es', 'the actual draft duplicate retains Spanish through restoration');
+  const preferences = target.prepare("SELECT invitee_language,invitee_time_format FROM bookings WHERE id='bookings-1'").get();
+  assert.deepEqual({ ...preferences }, { invitee_language: 'es', invitee_time_format: '24' }, 'restoration preserves the booked presentation');
   const compiled = await build({ stdin: { contents: `
     import { Hono } from 'hono';
     import { createServices } from './src/core/app/services';

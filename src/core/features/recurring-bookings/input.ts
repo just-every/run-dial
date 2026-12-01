@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { bookingPreferencesSchema } from "../locales";
 import { clickIdsSchema } from "../analytics";
 import { attributionSchema } from "../bookings";
 import { hasSupportedInstantPrecision } from "../../shared/instants";
@@ -32,6 +33,7 @@ export const recurringConfirmationSchema = recurringPreviewSchema.extend({
   answers: z.record(z.string().max(100), z.union([z.string().max(4_000), z.array(z.string().max(500)).max(50)])),
   attribution: attributionSchema.optional(),
   clickIds: clickIdsSchema.optional(),
+  preferences: bookingPreferencesSchema.optional(),
 }).refine(value => value.starts.length === value.count, { path: ["starts"], message: "Choose a time for every week." });
 
 export const seriesCancelSchema = z.object({

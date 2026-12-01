@@ -80,7 +80,7 @@ export type EventTypeInput = {
 };
 export type EventDetailsInput = Omit<EventTypeInput, "availability" | "alternativeRequestsEnabled">;
 
-export type EventTypeRecord = EventTypeInput & { bookingPolicy?: EventBookingPolicy; id: string; requestOnly?: boolean; status: EventStatus; createdAt: string; updatedAt: string };
+export type EventTypeRecord = EventTypeInput & { confirmationLanguage: import("../locales/client").ConfirmationLanguage; bookingPolicy?: EventBookingPolicy; id: string; requestOnly?: boolean; status: EventStatus; createdAt: string; updatedAt: string };
 export type { PublicEventTypeRecord } from "./public";
 
 const nextEventTimestamp = (timestamp: string) => sql`max(${timestamp}, ${sql.raw(afterPersistedTimestampSql)})`;

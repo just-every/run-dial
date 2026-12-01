@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
-import { canonicalTimezone, formatZonedTime } from "../../../shared/timezone-lock";
+import { useBookingPresentation } from "./booking-preferences";
+import { formatLockedTime } from "./invitee-time";
+import { canonicalTimezone, formatTimezoneLabel } from "../../../shared/timezone-lock";
 
 /** Detection is local to the hydrated client; callers send it only with an action. */
 export function useBrowserTimezone() {
@@ -9,10 +11,15 @@ export function useBrowserTimezone() {
 }
 
 export function LockedTimezoneNotice({ timezone }: { timezone: string }) {
-  return <section className="pb-timezone-bar pb-locked-timezone" aria-label="Displayed timezone"><p>Times are shown in <strong>{timezone}</strong> because the meeting happens there.</p></section>;
+  const { preferences, t } = useBookingPresentation();
+  return <section className="pb-timezone-bar pb-locked-timezone" aria-label={t("Displayed timezone")}><p>{preferences.language === "es"
+    ? <>Los horarios se muestran en <strong>{timezone}</strong> porque la reunión se realiza allí.</>
+    : <>Times are shown in <strong>{timezone}</strong> because the meeting happens there.</>}</p></section>;
 }
 
 export function LockedBookingTime({ startAt, endAt, timezone, browserTimezone }: { startAt: string; endAt?: string; timezone: string; browserTimezone?: string | null }) {
-  const range = (zone: string) => <>{formatZonedTime(startAt, zone)}{endAt ? <> – {formatZonedTime(endAt, zone)}</> : null}</>;
-  return <><p>{range(timezone)}</p>{browserTimezone && browserTimezone !== timezone ? <p>Your browser time: {range(browserTimezone)}</p> : null}</>;
+  const { preferences, t } = useBookingPresentation();
+  const display = (value: string, zone: string) => `${formatLockedTime(value, zone, preferences, true)} · ${formatTimezoneLabel(value, zone)}`;
+  const range = (zone: string) => <>{display(startAt, zone)}{endAt ? <> – {display(endAt, zone)}</> : null}</>;
+  return <><p>{range(timezone)}</p>{browserTimezone && browserTimezone !== timezone ? <p>{t("Your browser time")}: {range(browserTimezone)}</p> : null}</>;
 }

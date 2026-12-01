@@ -4,6 +4,10 @@ import { appendLinkContext } from "./link-context";
 export function bookingPath(handle: string, slug: string, suffix: "" | "/details" | "/confirmed" | "/request", embedded: boolean, params: Record<string, string> = {}, currentSearch = "") {
   const search = new URLSearchParams(params);
   const current = new URLSearchParams(currentSearch);
+  for (const key of ["lang", "clock"]) {
+    const value = current.get(key);
+    if (value && !search.has(key)) search.set(key, value);
+  }
   if (suffix !== "/confirmed") {
     const link = current.get("link");
     if (link) search.set("link",link);
