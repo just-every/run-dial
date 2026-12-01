@@ -2,7 +2,7 @@
 
 # Dial acceptance
 
-Counts: 189 clauses — 90 done, 36 partial, 63 missing.
+Counts: 189 clauses — 90 done, 37 partial, 62 missing.
 
 CONTRACT.md is the source of requirements, acceptance and status. Every row below retains its acceptance text; provider and role boundaries remain in the source clause.
 
@@ -175,7 +175,7 @@ CONTRACT.md is the source of requirements, acceptance and status. Every row belo
 | CUSTOM-002 — Annotation privacy and portability | `tests/custom-fields.test.mjs`: values absent from public documents and mail, archive round-trip and deletion rules. | done |
 | AGENT-001 — Agent authority, limits and audit | Native test: an agent without a grant proposes but sends nothing; an expired grant stops the next action; pausing stops queued sends within one scheduled pass; every action appears in the admin audit log (`ADMIN-002`) with its approver. | missing |
 | AGENT-002 — Exception negotiator | Native test on a seeded host: an alternative request outside hours yields three proposals that each satisfy every constraint, the host approves two, the invitee receives exactly those two, accepting one books it and releases the other. | missing |
-| AGENT-003 — Unanswered-thread follow-up | Native test: an unanswered offer gets one follow-up after 2 days and a final one after 5, booking in between cancels the rest, a decline closes the thread with one note to the host, and the contact limit is never exceeded. | missing |
+| AGENT-003 — Unanswered-thread follow-up | Native test: an unanswered offer gets one follow-up after 2 days and a final one after 5, booking in between cancels the rest, a decline closes the thread with one note to the host, and the contact limit is never exceeded. | partial |
 | AGENT-004 — Calendar drift reconciler | Native test with provider fixtures: a duplicate created by a lost response is removed, a missing Zoom meeting is re-created with one link-ready email, an external time edit yields a proposal and adopting it after approval sends one change notice. Today `CAL-008` sync conflicts and `CAL-004` idempotent reconciliation are proven by `tests/booking-wire.test.mjs`. | partial |
 | AGENT-005 — Meeting happened check | Native test: a Zoom report with the invitee present proposes attended, an empty report proposes no-show with the evidence listed, and only the host's confirmation writes `BOOK-011`. Today hosts mark attendance by hand under `BOOK-011`. | missing |
 | AGENT-006 — No-show recovery | Native test: a no-show produces one approved message with valid times, a rebooking closes the recovery, an opt-out prevents any message, and no fee is charged without the host's confirmation. | missing |

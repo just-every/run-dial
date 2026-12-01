@@ -13,7 +13,9 @@
       "height": 1000
     }
   ],
-  "contractChanges": {},
+  "contractChanges": {
+    "AGENT-003": "Implements the standalone offered-times workflow with explicit host opt-in, two scheduled follow-ups while the offer is open, and a decline action scoped to the original booking-link capability. A decline releases the holds and queues one notice for the sending host. No schema migration is required. The wider unanswered-thread clause remains partial."
+  },
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,

@@ -527,8 +527,8 @@ Done means implemented with a test exercising the clause through its public or o
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 70 | 6 | 0 | 76 |
-| Target and push further | 20 | 30 | 63 | 113 |
-| All | 90 | 36 | 63 | 189 |
+| Target and push further | 20 | 31 | 62 | 113 |
+| All | 90 | 37 | 62 | 189 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -699,7 +699,7 @@ Done means implemented with a test exercising the clause through its public or o
 | `CUSTOM-002` | Annotation privacy and portability | published | done | `tests/custom-fields.test.mjs` |  |
 | `AGENT-001` | Agent authority, limits and audit | push-further | missing |  | No implementing code yet. |
 | `AGENT-002` | Exception negotiator | push-further | missing |  | No agent constraint solver, exception proposals or approval-to-offered-times flow ships; alternative requests are handled manually. |
-| `AGENT-003` | Unanswered-thread follow-up | push-further | missing |  | No implementing code yet. |
+| `AGENT-003` | Unanswered-thread follow-up | push-further | partial | `tests/booking-wire.test.mjs` (`[AGENT-003]`), `tests/offered-times.test.mjs` | The standalone offered-times panel can email an offer and opt into follow-ups after two and five days while the offer is open and still has future times. Booking stops later sends. The recipient can decline from the offer page, releasing holds and queuing one notice for the sending host. Other thread types, custom grants, inbound replies and host notices for other stop reasons remain outstanding. |
 | `AGENT-004` | Calendar drift reconciler | push-further | partial | `src/core/features/bookings/calendar-reconciliation.ts`, `src/core/features/calendar-connection/external-sync.ts`, `tests/booking-wire.test.mjs`; `tests/booking-wire/google-duplicate-recovery-journey.mjs` — Google owned outage duplicates recover only for a current authorized booking and verified provider pair | Native recovery of a current authorized Google upsert for a single-host, free, unapproved fixed-location booking without guests removes one exhaustively identified owned duplicate and verifies the deterministic canonical event; ambiguous markers, facts, pagination, ETags and stale or archived commands refuse cleanup. Continuous and autonomous reconciliation with AGENT-001 grants, approvals, pause and ADMIN-002 audit integration, held UI qualification, Zoom recreation and link-ready mail, external-edit proposals and approved adoption, broader attendee, conference, account and host drift, revoked-token and lapsed-subscription handling remain unproved. Existing API and payment custody, CAL-010 and CAL-011 custody, MEET-002 and CAL-012 prerequisites and release holds remain unchanged. |
 | `AGENT-005` | Meeting happened check | push-further | missing |  | No agent evidence assembly, attendance proposals or host-confirmation flow ships; BOOK-011 supports manual attendance marks only. |
 | `AGENT-006` | No-show recovery | push-further | missing |  | No implementing code yet. |

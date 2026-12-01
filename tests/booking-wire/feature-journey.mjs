@@ -22,7 +22,7 @@ const phase=process.env.DIAL_POLL_PHASE;
 const persisted=phase==="after-restart"?JSON.parse(await readFile(process.env.DIAL_POLL_RESTART_STATE,"utf8")):undefined;
 async function call(path, body, expected = 200, method = body === undefined ? "GET" : "POST") {
   const response = await fetch(origin + path, { method, headers: { origin, "content-type": "application/json", ...(cookie ? { cookie } : {}) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }), redirect: "manual" });
-  assert.ok((Array.isArray(expected) ? expected : [expected]).includes(response.status), `${method} ${path.replace(/\/manage\/[^/?]+/gu, "/manage/[redacted]")}: ${response.status}`);
+  assert.ok((Array.isArray(expected) ? expected : [expected]).includes(response.status), `${method} ${path.replace(/\/manage\/[^/?]+/gu, "/manage/[redacted]").replace(/([?&]link=)[^&]+/gu, "$1[redacted]")}: ${response.status}`);
   return response;
 }
 const data = async (...args) => (await call(...args)).json();

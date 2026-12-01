@@ -34,7 +34,7 @@ export async function offerFollowUpJourney({ data, call, state, future, checks }
 
   const clock = (offer, days, adjustment = 0) => new Date(Date.parse(offer.createdAt) + days * dayMs + adjustment).toISOString();
   const cron = async instant => {
-    const result = await data("/__fixtures/poll-cron", { now: instant });
+    const result = await data("/__fixtures/delivery-cron", { now: instant });
     assert.equal(result.acknowledged, result.enqueued);
   };
   const offerMessages = (snapshot, offer) => wireMail(snapshot).filter(message =>

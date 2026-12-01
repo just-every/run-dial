@@ -58,8 +58,8 @@ export function OfferedTimesPanel({ events }: { events: EventTypeRecord[] }) {
       <p role="status" className="font-semibold">{created.queued ? "Offer email queued. Dial will follow up if the offer stays open." : "Your offered-times link is ready. Copy it before leaving this page."}</p>
       <label className={fieldLabel}>Offer link<Input readOnly value={created.url} onFocus={event => event.target.select()} /></label>
       <div><Button type="button" variant="secondary" onClick={() => void copy(created.url)}>Copy offer link</Button></div>
-      <label className={fieldLabel}>Email text<Textarea readOnly rows={8} value={created.email} onFocus={event => event.target.select()} /></label>
-      <div><Button type="button" variant="secondary" onClick={() => void copy(created.email)}>Copy email text</Button></div>
+      {!created.queued ? <><label className={fieldLabel}>Email text<Textarea readOnly rows={8} value={created.email} onFocus={event => event.target.select()} /></label>
+      <div><Button type="button" variant="secondary" onClick={() => void copy(created.email)}>Copy email text</Button></div></> : null}
       {copyNotice ? <p role="status" className="text-sm text-soft">{copyNotice}</p> : null}
     </div> : null}
   </Card>;

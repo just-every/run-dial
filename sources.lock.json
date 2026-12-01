@@ -887,7 +887,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "ddd47f5c0b9b46b527ae36703bc10bf92904ba2ec2d83318cd07a0480317848b",
+      "sha256": "a6b8026a9bcd0421816319cfde7a2ff0e8be2317fb3e284dad0838b9e04806e2",
       "executable": false
     },
     "ADAPTERS.md": {
@@ -923,7 +923,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "50773a4e180c0d29f205316fb91173fd52da7f5997a7c55141f2ecce26d5f654",
+      "sha256": "5940efa7a130403630e99d2fd73210d3c8c25dfab2f2936c8536ac336e5b6188",
       "executable": false
     },
     "DEMO.md": {
@@ -963,7 +963,7 @@
       "executable": false
     },
     "docs/booking-page.md": {
-      "sha256": "ee0eaaec29c1941830845f29b1f61ca5f314892295930974cd3175441b540702",
+      "sha256": "05cd3622c1e87d455d4d25d7d6ffe5f4256349189d3a28115ad531bb7c733b8e",
       "executable": false
     },
     "docs/calendar-and-email.md": {
@@ -971,7 +971,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "5009c361eb9f7cd2e76462f20786e71cca06623169f87caec15a679365d649e2",
+      "sha256": "c5f42114e25753e4f56290494a73fae90ae66a523e2518bdcbd456911fc79b93",
       "executable": false
     },
     "docs/getting-started.md": {
@@ -4375,7 +4375,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "cdafb62ef71bc98352185fcc7dc6ceea79bd6c5adff2411a61ae23a3e97d3120",
+      "sha256": "b2b52e427751a38763eee0631cce73a54aafee8b7f7ef8e2b7a3ad97a4720ca0",
       "executable": false
     },
     "RELEASE.md": {
@@ -5922,28 +5922,32 @@
       "sha256": "ca044d9354d02be37b7c559fac68069f619b56f80d152b34bcc429d65753c5fc",
       "executable": false
     },
+    "src/core/features/booking-links/offer-mail.ts": {
+      "sha256": "75723022d2d74df33aed6679ba22a28a8993bb1a0720cae28942cfc7da9e56f4",
+      "executable": false
+    },
     "src/core/features/booking-links/offered-time-choices.tsx": {
       "sha256": "958f7b1e789ac30f6929d6ac2611a417079b2d9fde5477d0cf355cd911f7038b",
       "executable": false
     },
     "src/core/features/booking-links/offered-times-ui.tsx": {
-      "sha256": "9f613e3e9a9dc568937f624a1495b6f110ed957f85652dcd2acf90ee4b10f13f",
+      "sha256": "b36faacb8e79b459fb52da1c43fbe3e14f884e96197f65d514907bb07cda163b",
       "executable": false
     },
     "src/core/features/booking-links/repository.ts": {
-      "sha256": "f2d375c4ffa38c34aae5a88a6ba2a03c28b8236e6adc20cf5a0ca996b92e4a21",
+      "sha256": "d0e104356a7cb41f21830bbd19a51ecac3158c58fcb91bec87efc1b7be989bee",
       "executable": false
     },
     "src/core/features/booking-links/routes.ts": {
-      "sha256": "28d8b39820ad58084916e6b89543f4f33fb0b0d9167e6c121dfd411adc24a389",
+      "sha256": "8cb46f9f71693e54d089b0f3c7ff772b54acd974379695897ccba87bf3d08f32",
       "executable": false
     },
     "src/core/features/booking-links/service.ts": {
-      "sha256": "fbc9d340f24f8702ac27c99610eb95c66a28828734fd167df71f0d1f788cd522",
+      "sha256": "819e94ee17a4b1c185cfb30ed86706aadc2f8e00dd352ea0464a15a84d4c3320",
       "executable": false
     },
     "src/core/features/booking-links/types.ts": {
-      "sha256": "fafba89c675043d549b00fd77173fedd623025a6b6b5e67d90c40c6c77cb92e0",
+      "sha256": "c3f2cb17eb20dd3e967bf35d34e5804048a76ea584e5aa65008b3a9cfdf31526",
       "executable": false
     },
     "src/core/features/booking-links/ui.tsx": {
@@ -6398,6 +6402,10 @@
       "sha256": "f90ded5ad8308180e5302738ec3e29e070fc5a131c0c2fc03bf871f191282d5d",
       "executable": false
     },
+    "src/core/features/delivery/offer-mail.ts": {
+      "sha256": "d45c4e62546bb02c704f9aec49f6a4266a74df163bad045d20fa21fcb29af339",
+      "executable": false
+    },
     "src/core/features/delivery/operator-invocation.ts": {
       "sha256": "3e9347b85b501cf1ee7eac7c62527ebc64ca239cd4461da11aae3cc2794fc19a",
       "executable": false
@@ -6427,7 +6435,7 @@
       "executable": false
     },
     "src/core/features/delivery/repository.ts": {
-      "sha256": "1f470995bbc8a2eed22eb96a6ff086a642e2ccd33a037d3db65622c9674e9561",
+      "sha256": "7db43fc6e608e8d56286d30b0e69dff7dc129b660606cfaea3c65ca926f70a37",
       "executable": false
     },
     "src/core/features/delivery/request-mails.ts": {
@@ -6443,7 +6451,7 @@
       "executable": false
     },
     "src/core/features/delivery/service.ts": {
-      "sha256": "8a65335a3f8993ac5eb88bd9925635d0c8c7db47519a133ccfad70e7b1c636e2",
+      "sha256": "e3ff0218da6793b20d3318f7fae9794e25ec9b40ec6a41503497399c10df1c92",
       "executable": false
     },
     "src/core/features/delivery/ui/mail-preferences.tsx": {
@@ -6675,7 +6683,7 @@
       "executable": false
     },
     "src/core/features/event-types/routes.ts": {
-      "sha256": "5717f220492db447b984efbff43903c39fa78b938a47e93a242e58b493b45c12",
+      "sha256": "6dc0f2fcc8d1c4ed0c009bd97eaade6a61fbcc6429a59dae8cf037edf10a71f4",
       "executable": false
     },
     "src/core/features/event-types/service.ts": {
@@ -7555,7 +7563,7 @@
       "executable": false
     },
     "src/core/features/public-booking/routes.ts": {
-      "sha256": "3c8ab36fdbbc393e27f65ea00b4ee19b4bca9ff08717c1bd1c8da8029d047c1e",
+      "sha256": "517c03454594ec3f5d13c79ef83d40cf8d7e6e7c7995276fa16a1c52864cbc86",
       "executable": false
     },
     "src/core/features/public-booking/ui/analytics.ts": {
@@ -7607,7 +7615,7 @@
       "executable": false
     },
     "src/core/features/public-booking/ui/choose-time.tsx": {
-      "sha256": "5b1a8f12309e6fe3bf756668ba6d98d6ac727b456d5efbd6067dbddf2d55858f",
+      "sha256": "8a67b7238c538f9970d89e702b352229359d34029e5be6b67d1e47da9b1a5d1a",
       "executable": false
     },
     "src/core/features/public-booking/ui/confirmation-attempt.ts": {
@@ -7635,7 +7643,7 @@
       "executable": false
     },
     "src/core/features/public-booking/ui/document-seeds.ts": {
-      "sha256": "7275ddd1e896326846dfb072e6d22d89dbcac6308a34808c9be9d7b34eb3c1de",
+      "sha256": "a902438f022c2c00075598d22c776125f6e2c1bcaf5259786d9aa53e1ebe3f3f",
       "executable": false
     },
     "src/core/features/public-booking/ui/duration-choice.tsx": {
@@ -7704,6 +7712,10 @@
     },
     "src/core/features/public-booking/ui/navigation.ts": {
       "sha256": "fd1bbb96059a3b6d0ebcfc685365bc9319f925f54eb442004285b69b25b47746",
+      "executable": false
+    },
+    "src/core/features/public-booking/ui/offer-decline.tsx": {
+      "sha256": "8d45934a688b83f29d714891f2dd1352bb32437ae4083337601ecb4603b6de86",
       "executable": false
     },
     "src/core/features/public-booking/ui/pay-step.tsx": {
@@ -7775,7 +7787,7 @@
       "executable": false
     },
     "src/core/features/public-booking/ui/types.ts": {
-      "sha256": "d3ac029fa9408490296af3c4bfc12fb7904bd5c19ecdde8c0426cfac36fc3937",
+      "sha256": "e015c728616636ce0b5fccf09e4df8b59d2efc89b42eefe4479acdd60da36084",
       "executable": false
     },
     "src/core/features/public-site/chrome/context.ts": {
@@ -8319,7 +8331,7 @@
       "executable": false
     },
     "src/core/platform/calendar/types.ts": {
-      "sha256": "b56803c522281ff5edaf1b9f20e28846a0b3e741a193455eee3b363af3e69391",
+      "sha256": "148d590d3a98a8838ce7a7817159395dd7dba87ad33243234b75caf3e552a4cd",
       "executable": false
     },
     "src/core/platform/crypto/sealed.ts": {
@@ -9387,7 +9399,7 @@
       "executable": false
     },
     "tests/booking-wire.test.mjs": {
-      "sha256": "4a10ccf15fb06d3a02bf5bf9d6328f70c07d337a090f1e2d23b647c62b7ebd35",
+      "sha256": "a5a9a11b0249a2106a3f5b27781a4c8ccae6480d71877b9ba7bd4d0dd6205b2b",
       "executable": false
     },
     "tests/booking-wire/accounting-wire.ts": {
@@ -9438,12 +9450,16 @@
       "sha256": "33867787bf05b73490e23543131f694079eea19c46811691c9d5a6c1d12a6da4",
       "executable": false
     },
+    "tests/booking-wire/delivery-cron-fixture.ts": {
+      "sha256": "9c225506f874b993acf1e2e4cd3a6896aacf25d2c40c3beebfffddcc7fb86d8b",
+      "executable": false
+    },
     "tests/booking-wire/duration-journey.mjs": {
       "sha256": "db877a9d871bc7b861297e4b726d28987829dc88ffcc001ca5dcda3fdf049b15",
       "executable": false
     },
     "tests/booking-wire/feature-journey.mjs": {
-      "sha256": "9988d0fbe204f7802f6910547d9a4ab676f011c764adf6ea5910e53ce8d38a4e",
+      "sha256": "cabad39182ec740a6787e1cb1a7ad6992624bd109d3ada4ef44a30531ad88e50",
       "executable": false
     },
     "tests/booking-wire/google-duplicate-fixtures.ts": {
@@ -9512,6 +9528,10 @@
     },
     "tests/booking-wire/occurrence-duration-journey.mjs": {
       "sha256": "79ee2445d04f07220a297eda9c1578a117780df27c8e95d44835e7e2a7da940f",
+      "executable": false
+    },
+    "tests/booking-wire/offer-follow-up-journey.mjs": {
+      "sha256": "8f0aadf58cb27257dd04457f6909562de2afb46247ea940f75c38f0d1bcda685",
       "executable": false
     },
     "tests/booking-wire/offered-times-journey.mjs": {
@@ -9615,11 +9635,11 @@
       "executable": false
     },
     "tests/booking-wire/poll-reminder-capacity.mjs": {
-      "sha256": "5f30a3f1c3bfdee2fee15abc024608b2291d598b70db01ccc80fee890736bd77",
+      "sha256": "7102004e9c6857a9f3ee186ffd72500431903740149001ef2d550e051c14900b",
       "executable": false
     },
     "tests/booking-wire/poll-reminder-fixtures.ts": {
-      "sha256": "32dd26c48d75108fbace39603b819f66938706502ca0ef2de5ba02d5a1bc08c9",
+      "sha256": "7815b076291c80d4da8e4c8768289e92b061cd963e581670e5f42179d405da6c",
       "executable": false
     },
     "tests/booking-wire/poll-reminder-journey.mjs": {
@@ -9695,7 +9715,7 @@
       "executable": false
     },
     "tests/booking-wire/worker.ts": {
-      "sha256": "131dfa5360caa07c79d6123547ed89e1247d414579f14f91b241bdb22fc91858",
+      "sha256": "1af5eca2bf023f196422a4a2c054372a2577dc96ce541678216fb3d492bb5f98",
       "executable": false
     },
     "tests/booking-wire/worker.wrangler.toml": {
@@ -10623,7 +10643,7 @@
       "executable": false
     },
     "tests/offered-times.test.mjs": {
-      "sha256": "b19e61a768d62d3a4233b9e9decd65f39f5bfcf874f7abb029bc98489ff0c1d2",
+      "sha256": "97a59d7f0bae848cad35be5167afe655d6f3ec101a40ac483c706c083061d3bf",
       "executable": false
     },
     "tests/offered-times/worker.wrangler.toml": {

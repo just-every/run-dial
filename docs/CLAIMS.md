@@ -2,7 +2,7 @@
 
 # Implemented contract claims
 
-The contract census is 90 done / 36 partial / 63 missing (189 clauses).
+The contract census is 90 done / 37 partial / 62 missing (189 clauses).
 
 Read each claim with its full requirement and acceptance in [CONTRACT.md](../CONTRACT.md). A partial or missing claim keeps its remaining work explicit.
 
@@ -1008,11 +1008,11 @@ Evidence: None.
 
 Gap: No agent constraint solver, exception proposals or approval-to-offered-times flow ships; alternative requests are handled manually.
 
-AGENT-003 is missing: Unanswered-thread follow-up.
+AGENT-003 is partial: Unanswered-thread follow-up.
 
-Evidence: None.
+Evidence: `tests/booking-wire.test.mjs` (`[AGENT-003]`), `tests/offered-times.test.mjs`
 
-Gap: No implementing code yet.
+Gap: The standalone offered-times panel can email an offer and opt into follow-ups after two and five days while the offer is open and still has future times. Booking stops later sends. The recipient can decline from the offer page, releasing holds and queuing one notice for the sending host. Other thread types, custom grants, inbound replies and host notices for other stop reasons remain outstanding.
 
 AGENT-004 is partial: Calendar drift reconciler.
 

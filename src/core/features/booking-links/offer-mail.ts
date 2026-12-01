@@ -9,7 +9,7 @@ export type OfferMail = {
   url: string;
 };
 
-export const offerDayMs = 86_400_000;
+const offerDayMs = 86_400_000;
 
 export function queueOfferMail(db: D1Database, linkId: string, offer: OfferMail, now: string) {
   return [0, 2, 5].map(day => {
@@ -20,7 +20,7 @@ export function queueOfferMail(db: D1Database, linkId: string, offer: OfferMail,
     const dueAt = new Date(Date.parse(now) + day * offerDayMs).toISOString();
     const payload = JSON.stringify({
       to: offer.recipient, replyTo: offer.host.email, subject, text,
-      bookingOfferId: linkId, offerDay: day, offerHostId: offer.host.id,
+      bookingOfferId: linkId, offerHostId: offer.host.id,
     });
     return db.prepare(`INSERT INTO delivery_outbox
       (id,kind,idempotency_key,payload_json,state,attempts,next_attempt_at,created_at,updated_at)
