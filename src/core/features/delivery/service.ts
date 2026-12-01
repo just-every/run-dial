@@ -180,10 +180,9 @@ export class ProviderDeliveryService {
         if (released) event = {...event,title:`Reschedule requested: ${event.title}`,transparency:"transparent"};
       }
       event = { ...event, guestEmails: record.bookingId ? await this.repository.guestEmails(record.bookingId) : [] };
-      if (record.bookingId && await this.repository.isPollBooking(record.bookingId)) {
-        event = { ...event, hideAttendees: true, description: "Dial booking invitation. The invitee manages this booking." };
-      } else if (record.bookingId && await this.repository.guestsEnabled(record.bookingId)) {
-        event = { ...event, description: "Dial booking invitation. The invitee manages this booking." };
+      const guestPolicy = record.bookingId ? await this.repository.calendarGuestPolicy(record.bookingId) : null;
+      if (guestPolicy?.poll || guestPolicy?.guestLimit) {
+        event = { ...event, hideAttendees: Boolean(guestPolicy.poll), description: "Dial booking invitation. The invitee manages this booking." };
       }
       const result = await this.calendar.upsertManagedEvent(event, beginCleanup => this.repository.calendarDuplicateRecoveryAdmitted(record, beginCleanup));
       const delivered = await this.repository.markCalendarDelivered(record, result);

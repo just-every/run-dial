@@ -4,8 +4,15 @@ import type { EventQuestionInput, EventTypeRecord } from "../event-types";
 import type { MailAttachment } from "../../platform/mail";
 import type { BookingCancellationTemplate } from "../delivery";
 import { normalizePhoneNumber } from "../../shared/phone";
+import { z } from "zod";
 
 export type InviteeAnswers = Record<string, string | string[]>;
+export const operatorBookingDetailsSchema = z.object({
+  locationId: z.string().max(80).optional(),
+  locationInput: z.string().max(1000).optional(),
+  answers: z.record(z.string().max(100), z.union([z.string().max(4_000), z.array(z.string().max(500)).max(50)])),
+});
+export type OperatorBookingDetails = z.infer<typeof operatorBookingDetailsSchema>;
 export type ValidatedInvitee = { name: string; email: string; answers: InviteeAnswers; guests?: string[] };
 export type BookingState = "confirmed" | "cancelled" | "rescheduled";
 export type DeliveryState = "pending" | "succeeded" | "failed";

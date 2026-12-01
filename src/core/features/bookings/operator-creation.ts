@@ -8,7 +8,8 @@ import { createOpaqueToken, hashToken } from "../../platform/auth/tokens";
 import { createId, nowIso } from "../../shared/ids";
 import { isCanonicalIanaTimeZone } from "../../shared/scheduling";
 import type { RuntimeEnvironment } from "../../shared/runtime-env";
-import type { PollBookingSource } from "../polls";
+import type { PollBookingSource } from "./poll-claim";
+import { intervalDuration } from "./duration";
 import { operatorCreationIdentity, type OperatorCreationPayload } from "./operator-creation-receipts";
 import type { BookingsRepository } from "./repository";
 import { foldBookingSearch } from "./search/case-fold.mjs";
@@ -41,10 +42,14 @@ export async function createOperatorBooking(dependencies: CreationDependencies, 
   const prior = await recoverOperatorBooking(dependencies, input);
   if (prior) return prior;
   const creationIdentity = await operatorCreationIdentity(input, dependencies.runtime.SESSION_SECRET);
-  const selection = await dependencies.availability.verifyOperatorSelection(input.eventTypeId, input.startAt, { overrideNoticeAndHorizon: input.overrideNoticeAndHorizon }, new Date(), undefined, input.durationMinutes, undefined, poll?.holdLinkId ?? undefined);
+  const duration = poll ? intervalDuration(poll.candidate.startAt, poll.candidate.endAt) : input.durationMinutes;
+  const selection = await dependencies.availability.verifyOperatorSelection(input.eventTypeId, input.startAt, { overrideNoticeAndHorizon: input.overrideNoticeAndHorizon }, new Date(), undefined, duration, undefined, poll?.holdLinkId ?? undefined);
   if (selection.kind !== "valid") return await recoverOperatorBooking(dependencies, input) ?? selection;
   if (poll && (selection.event.status !== "published" || selection.slot.endAt !== poll.candidate.endAt)) return { kind: "slot_taken" };
-  const event = resolveBookingLocation(selection.event, poll ? { locationId: offeredLocations(selection.event)[0]?.id } : input);
+  const event = resolveBookingLocation(selection.event, {
+    locationId: input.locationId ?? (poll ? offeredLocations(selection.event)[0]?.id : undefined),
+    locationInput: input.locationInput,
+  });
   if (!event) return { kind: "invalid_answers" };
   const invitee = validateInvitee(event, { name: input.name, email: input.email, answers: input.answers }, poll ? 180 : undefined);
   if (!invitee) return await recoverOperatorBooking(dependencies, input) ?? { kind: "invalid_answers" };

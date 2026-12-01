@@ -27,8 +27,10 @@ export type DeliveryOutboxRecord = {
 };
 
 export class DeliveryRepository {
-  async isPollBooking(bookingId: string) { return Boolean(await this.binding.prepare("SELECT 1 FROM meeting_polls WHERE booking_id = ?").bind(bookingId).first()); }
-  async guestsEnabled(bookingId: string) { return Boolean((await this.binding.prepare("SELECT guest_limit AS n FROM bookings WHERE id=?").bind(bookingId).first<{n:number}>())?.n); }
+  calendarGuestPolicy(bookingId: string) {
+    return this.binding.prepare(`SELECT guest_limit AS guestLimit, EXISTS (SELECT 1 FROM meeting_polls WHERE booking_id = b.id) AS poll
+      FROM bookings b WHERE b.id = ?`).bind(bookingId).first<{ guestLimit: number; poll: number }>();
+  }
   async guestEmails(bookingId: string) { return (await this.binding.prepare("SELECT email FROM booking_guests WHERE booking_id=? ORDER BY email").bind(bookingId).all<{email:string}>()).results.map(row=>row.email); }
   private readonly db;
   readonly confirmations: ConfirmationDeliveryRepository;

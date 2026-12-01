@@ -79,5 +79,25 @@ export async function pollJourney({data,call,state,deliver,future,checks}){
    assert.deepEqual(recipient(notices[0]), [person.email]);
    if (index > 0) assert.ok(!textBody(notices[0]).includes('/manage/'), 'guest mail grants no booking authority');
  }
+ const fullRoster = Array.from({ length: 50 }, (_, index) => ({
+   name: `Planning attendee ${index + 1}`, email: `synthetic-dial-poll-attendee-${index + 1}@example.test`,
+ }));
+ const full = await data('/api/app/polls', pollInput(event, slots.slice(8), fullRoster), 201);
+ const fullPoll = await data(`/api/app/polls/${full.id}`);
+ await data('/__fixtures/poll-reminders', { action: 'expire', id: full.id, now: new Date(Date.now() - 60_000).toISOString() });
+ const fullBooking = await data(`/api/app/polls/${full.id}/book`, { candidateId: fullPoll.candidates[0].id }, 201);
+ const fullState = await state();
+ assert.equal(fullState.booking_guests.filter(row => row.booking_id === fullBooking.bookingId).length, 49);
+ const queued = fullState.delivery_outbox.filter(row => row.booking_id === fullBooking.bookingId && row.kind === 'mail_send')
+   .map(row => JSON.parse(row.payload_json)).filter(payload => payload.recipientRole === 'invitee');
+ assert.deepEqual(queued.map(payload => payload.to).sort(), fullRoster.map(person => person.email).sort(),
+   'an unheld poll with ended voting can still queue all 50 participant invitations');
+ const deletion = await call(`/api/app/bookings/${bookingId}`, undefined, [202, 409], 'DELETE');
+ assert.equal(deletion.status, 202, 'the native erasure graph can clear the poll association');
+ const erased = await data(`/api/app/polls/${created.id}`);
+ assert.equal(erased.bookingId, null);
+ assert.equal(erased.bookedCandidateId, winner.id);
+ assert.equal(erased.state, 'closed');
+ await call(path, confirmation, 409);
  checks.push('POLL-001 private rotating votes, optional counts, fresh refusal of a newly busy candidate, atomic held-time conversion and release, one booking and one calendar invite and confirmation per participant on concurrent replay.');
 }

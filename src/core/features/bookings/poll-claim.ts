@@ -1,10 +1,8 @@
-import type { Candidate, Participant } from "./types";
-
 export type PollBookingSource = {
   pollId: string;
-  candidate: Candidate;
+  candidate: { id: string; startAt: string; endAt: string };
   holdLinkId: string | null;
-  participants: Participant[];
+  participants: { id: string; email: string }[];
 };
 
 export const pollEventRequiresPayment = (eventId: string) => `
@@ -12,6 +10,7 @@ export const pollEventRequiresPayment = (eventId: string) => `
   OR EXISTS (SELECT 1 FROM event_type_payment_terms WHERE event_type_id = ${eventId}
     AND (deposit_kind <> 'none' OR late_cancel_fee_cents > 0 OR no_show_fee_cents > 0))`;
 
+/** A closed poll is the receipt. The winner and the participant snapshot must still match at the slot claim. */
 export function pollBookingAdmission(source: PollBookingSource, event: { id: string; updatedAt: string }) {
   const { pollId, candidate, holdLinkId, participants } = source;
   return {

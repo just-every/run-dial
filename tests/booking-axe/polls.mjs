@@ -3,10 +3,19 @@ import { chromium } from '@playwright/test';
 import { auditor,trackPage } from './audit.mjs';
 import { pollEvent,pollLinks } from '../polls/fixture.mjs';
 import { completeEmptyWorkspace } from './first-run-fixture.mjs';
+import { bootstrapTestOwner } from '../auth-client.mjs';
 export async function pollScreens(browser,owner,origin,scans,errors){
  const request=async(method,path,data,status=200)=>{const response=await owner.request[method](origin+path,{headers:{Origin:origin},data});assert.equal(response.status(),status,`${method} ${path}: poll door`);return response.json();};
  const data=(path,body,status=200,method=body===undefined?'get':'post')=>request(method,path,body,status);
- const event=await pollEvent(data,'synthetic-dial-1014'),storageState=await owner.storageState();
+ const meetingPlace = 'Studio meeting room';
+ const event = await pollEvent(data, 'synthetic-dial-1014', {
+   locations: [
+     { id: 'room', type: 'fixed_link', label: 'Meeting room', value: 'https://meet.example.test/planning' },
+     { id: 'studio', type: 'in_person', label: 'Studio', value: meetingPlace },
+   ],
+   questions: [{ key: 'q_0000001014', kind: 'text', label: 'Planning topic', required: true, private: true, options: [] }],
+ });
+ const storageState = await owner.storageState();
  const rows=async()=>(await data('/__fixtures/status')).delivery_outbox;
  for(const width of [1440,390]){
   const week = new Date(Date.now() + (width === 1440 ? 6 : 14) * 86400000).toISOString().slice(0,10);
@@ -49,12 +58,18 @@ export async function pollScreens(browser,owner,origin,scans,errors){
    const visible=await (await participants[0].request.get(`${origin}/api/public/polls/${id}?token=${new URL(publicPage.url()).searchParams.get('token')}`)).json();assert.equal(visible.tally.length,2);assert.ok(visible.tally.every(t=>Object.keys(t).sort().join(',')==='candidateId,ifNeeded,no,yes'));
    await auditor(publicPage,width,scans)('poll-tally');
    await page.getByRole('group', { name: 'Choose a time to book' }).getByRole('radio').nth(1).check();
+   await data(`/api/app/polls/${id}/book`, { candidateId: read.candidates[1].id }, 409);
+   await page.getByRole('combobox', { name: /Meeting location/ }).selectOption('studio');
+   await page.getByLabel('Planning topic', { exact: false }).fill('Review the next milestone');
    const booked = page.waitForResponse(r => r.url().endsWith(`/polls/${id}/book`) && r.request().method() === 'POST');
    await page.getByRole('button', { name: 'Confirm booking', exact: true }).click();
    const confirmation = await booked;
    assert.equal(confirmation.status(), 201);
    const { bookingId, candidateId } = await confirmation.json();
    assert.equal(candidateId, read.candidates[1].id);
+   const record = await data(`/api/app/bookings/${bookingId}`);
+   assert.equal(record.locationValue, meetingPlace);
+   assert.equal(record.answers.find(answer => answer.key === 'q_0000001014').value, 'Review the next milestone');
    await page.getByRole('status').filter({ hasText: 'The winning time was booked' }).waitFor();
    await audit('poll-host-booked');
    const released = await data(`${publicBase}/availability?week=${week}`);
@@ -73,11 +88,11 @@ const origin = process.env.DIAL_REVIEW_ORIGIN;
 const browser = await chromium.launch({ headless: true, args: ['--use-mock-keychain', '--password-store=basic'] });
 try {
  const owner = await browser.newContext();
- const bootstrap = await owner.request.post(origin + '/auth/bootstrap', {
-   headers: { Origin: origin }, maxRedirects: 0,
-   data: { token: 'dial-test-only-setup-token-at-least-32', displayName: 'Synthetic Dial Owner', returnTo: '/setup' },
- });
- assert.equal(bootstrap.status(), 303);
+ const bootstrap = await bootstrapTestOwner(origin);
+ assert.equal(bootstrap.status, 303);
+ const cookie = bootstrap.headers.get('set-cookie').split(';')[0];
+ const separator = cookie.indexOf('=');
+ await owner.addCookies([{ name: cookie.slice(0, separator), value: cookie.slice(separator + 1), url: origin, httpOnly: true, sameSite: 'Lax' }]);
  await completeEmptyWorkspace(owner, origin);
  assert.equal((await owner.request.post(origin + '/__fixtures/setup')).status(), 200);
  const scans = [], errors = [];

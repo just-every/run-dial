@@ -4,7 +4,7 @@ import { ApprovalService } from "./approval-service";
 import type { ApprovalSettings } from "./approvals";
 import { guestNotice, normalizedGuests } from "./guests";
 import type { BookingLinksService } from "../booking-links";
-import type { PollBookingSource } from "../polls";
+import type { PollBookingSource } from "./poll-claim";
 import { resolveBookingLocation } from "../event-types";
 import { suppressesMail } from "../../platform/mail/development";
 import type { RescheduleRequestInput } from "./reschedule-requests";

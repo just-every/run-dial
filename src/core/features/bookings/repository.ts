@@ -4,7 +4,6 @@ import { entitlementGuard, redeemStatements, restoreEntitlementStatements } from
 import { ApprovalsRepository } from "./approvals";
 import { GuestsRepository } from "./guests";
 import { offeredHoldPredicate } from "../booking-links";
-import { closePollStatements, pollBookingAdmission, type PollBookingSource } from "../polls";
 import { RescheduleRequestsRepository } from "./reschedule-requests";
 import { bookingCorrespondenceStatements } from "./booking-correspondence";
 import { contactHost } from "./contact-host";
@@ -22,6 +21,7 @@ import { readOperatorCreation, isErasedOperatorCreation, operatorCreationStateme
 import { hydrateOperatorBooking, hydrateOperatorBookings, type OperatorBookingRow } from "./operator-booking-hydration";
 import { createId } from "../../shared/ids";
 import { blockedProbe, holdAdmission, nonceAdmission, slotClaimGuard } from "./claim-guard";
+import { closePollStatements, pollBookingAdmission, type PollBookingSource } from "./poll-claim";
 import { activeHoldIntervals, paymentHoldPredicate, PaymentsRepository } from "../payments";
 import type { BookingClaim, BookingEmail, BookingRecord, BookingSelection } from "./types";
 

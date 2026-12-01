@@ -1,5 +1,9 @@
 # Dial handover
 
+## Winning-time poll booking
+
+`tests/booking-wire.test.mjs` exercises the host confirmation on local workerd with native D1 and synthetic calendar and mail providers. It checks a fresh provider conflict, concurrent duplicate requests, invitation delivery, release of the other holds and the closed outcome after erasure. Its Chromium journey exercises private voting and host booking details at 1440 and 390 pixels. Migration 0105 adds nullable outcome fields, and `tests/export-base-adoption.test.mjs` checks the populated upgrade and archive relationship.
+
 ## Release 0.5.0 (20 Oct 2026)
 
 - 0.5.0 carries AUTH-001, DATA-003, NOTIFY-008 and REQUEST-004 (per-event alternative-request routing) to done, with NOTIFY-001, NOTIFY-009's invitation manage link (migrations 0064 and 0065), PUBLIC-006, BOOK-009, BOOK-011, BOOK-012, REQUEST-003, OPER-002, CUSTOM-001 and EDITOR-001 landed since 0.4.2. Pins rer 0.2.68.

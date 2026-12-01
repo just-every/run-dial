@@ -636,6 +636,12 @@
       "name": "0104_confirmation_language.sql",
       "sha256": "519d02ef06ca59680a388d21b0422d9b138e8b251dbe75b5965501a6cc1616e9",
       "sql": "-- Existing event types retain the English built-in confirmation until explicitly changed.\nALTER TABLE event_types ADD COLUMN confirmation_language TEXT NOT NULL DEFAULT 'en'\n CHECK(confirmation_language IN ('en', 'es'));\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0105_poll_booking.sql",
+      "sha256": "266acd326bc705432f1d56a889d5c6810ff65083765c27bda7a62ed12015fadb",
+      "sql": "-- A closed poll can keep its winning time even after the booking is erased.\nALTER TABLE meeting_polls ADD COLUMN booked_candidate_id TEXT REFERENCES poll_candidates(id) ON DELETE SET NULL;\nALTER TABLE meeting_polls ADD COLUMN booking_id TEXT REFERENCES bookings(id);\nCREATE UNIQUE INDEX meeting_polls_booking_idx ON meeting_polls(booking_id) WHERE booking_id IS NOT NULL;\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

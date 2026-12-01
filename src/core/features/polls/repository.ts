@@ -3,7 +3,7 @@ import { renderBrandedMail } from "../delivery/mail";
 import { createId, nowIso } from "../../shared/ids";
 import { createOpaqueToken, hashToken } from "../../platform/auth/tokens";
 import { foldEmail } from "../erasure";
-import { closePollStatements } from "./booking-claim";
+import { closePollStatements } from "../bookings";
 import type { Candidate, Participant, Poll, PollInput, Vote } from "./types";
 const pollFields="id,event_type_id AS eventTypeId,title,closes_at AS closesAt,state,show_tally AS showTally,hold_link_id AS holdLinkId,reminder_offsets_json AS reminderOffsetsJson,booking_id AS bookingId,booked_candidate_id AS bookedCandidateId";
 export class PollsRepository {
