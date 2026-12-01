@@ -236,9 +236,9 @@ Gap: Owner-created polls take up to 50 participants and 2–12 live times for un
 
 BRAND-001 is partial: Branding and custom domain.
 
-Evidence: `src/core/features/host-profile/profile-writes.ts`, `src/core/features/event-types/details-writes.ts`, `tests/avatar-upload.test.mjs`; `tests/booking-mail-branding.test.mjs` ("workspace branding reaches built-in and edited confirmations once with frozen retries and plain look"), `tests/booking-wire/correspondence-journey.mjs` (confirmationBrandJourney) prove native invitee and host confirmation branding, escaped text, authorized local marks, contrast-safe light and dark HTML colours, plain look and frozen retries.
+Evidence: `src/core/features/host-profile/profile-writes.ts`, `src/core/features/event-types/details-writes.ts`, `tests/avatar-upload.test.mjs`; `tests/booking-mail-branding.test.mjs` ("workspace branding reaches built-in and edited confirmations once with frozen retries and plain look"), `tests/booking-wire/correspondence-journey.mjs` (confirmationBrandJourney) prove native invitee and host confirmation branding, escaped text, authorized local marks, contrast-safe light and dark HTML colours, plain look and frozen retries. `tests/embed-document-authorization.test.mjs` ("owner Settings saves a logo, accessible colours and booking button text for public booking and inline embeds") proves workspace brand settings, persisted public and inline rendering at desktop and mobile widths, contrast and refused writes.
 
-Gap: The cited paths cover part of the clause; the rest is still to build.  Confirmation mail evidence is bounded to the native invitee and host path; booking-page and embed qualification, remaining controls, credit removal, other mail families, team branding and additional hostname isolation and live-account proof remain unproved.
+Gap: The booking label is verified on free bookings without approval. Credit removal across surfaces, other mail families, team branding, additional hostname isolation and live-account proof remain open.
 
 LOCALE-001 is partial: Languages and time formats.
 

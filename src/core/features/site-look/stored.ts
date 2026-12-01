@@ -11,7 +11,15 @@ export interface Adjustment { role: PaletteRole; read: string; used: string }
 export interface StoredColours { read: ReadPalette; used: Palette; adjusted: Adjustment[] }
 
 /** The owner's changes, value by value; an absent key means "as the site gave it". */
-export interface Overrides { name?: string; line?: string; colours?: Partial<Palette>; mark?: "none"; face?: "plain" }
+export interface Overrides {
+  name?: string;
+  line?: string;
+  colours?: Partial<Palette>;
+  mark?: "none";
+  face?: "plain";
+  logoAsset?: string | null;
+  bookingButtonText?: string;
+}
 
 export interface ReadError { url: string; at: string; reason: string; message: string }
 

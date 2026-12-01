@@ -42,7 +42,7 @@ export function brandTools(services: AppServices): ToolDefinition[] {
       classify: () => standard(0), run: async () => ({ result: await services.siteLook.state() }),
     }),
     nativeTool({
-      name: "dial.site_look.change", title: "Change booking page look", description: "Change native stored branding values, hide the mark, select plain type or switch site/plain look. Null restores a value from the site's read. Requires a successful previous site read except selecting plain by itself.",
+      name: "dial.site_look.change", title: "Change booking page look", description: "Change native stored branding values, hide the mark, select plain type or switch site/plain look. Null restores a value from the site's read. Requires an existing website look or a brand saved in Settings, except selecting plain by itself.",
       scope: "dial:write", readOnly: false, input: change, outputSchema: objectOutput, classes: ["live"], clauses: ["BRAND-001"],
       classify: () => [live("public booking page branding")], revisionType: "integer", revision,
       summary: async args => ({ target: { name: "Public booking page branding" }, items: Object.entries(args).map(([key, value]) => `${key}: ${value === null ? "restore site value" : value}`) }),
@@ -57,7 +57,7 @@ export function brandTools(services: AppServices): ToolDefinition[] {
       scope: "dial:write", readOnly: false, input: z.object({}).strict(), outputSchema: objectOutput, classes: ["standard", "live", "destructive"], clauses: ["BRAND-001"],
       classify: async (_args, ctx) => {
         const stored = await current(ctx);
-        return stored ? [live("public booking page branding"), { class: "destructive", facts: { measure: 1 + Number(Boolean(stored.markAsset)) + Number(Boolean(stored.fontAsset)) } }] : standard(0);
+        return stored ? [live("public booking page branding"), { class: "destructive", facts: { measure: 1 + Number(Boolean(stored.markAsset)) + Number(Boolean(stored.fontAsset)) + Number(Boolean(stored.overrides.logoAsset)) } }] : standard(0);
       },
       revisionType: "integer", revision,
       summary: async (_args, ctx) => {

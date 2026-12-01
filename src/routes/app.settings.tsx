@@ -11,6 +11,7 @@ import { SwitchOverCard } from "../core/features/move-in/ui/switch-over-card";
 import { withEditorLeaf } from "../core/features/editor/editor-leaf";
 import { createFileRoute } from "@tanstack/react-router";
 import { EmbedSettingsCard } from "../core/features/embeds/ui/embed-settings";
+import { BrandingSettingsCard } from "../core/features/site-look/ui/branding-settings";
 import { SettingsPage } from "../core/features/operators/ui/settings-page";
 import { BlockedAddressesCard } from "../core/features/public-abuse/ui/blocked-addresses";
 import { MailPreferencesCard } from "../core/features/delivery/ui/mail-preferences";
@@ -21,5 +22,5 @@ export const Route = createFileRoute('/app/settings' )({ codeSplitGroupings: [],
 
 function SettingsRoute() {
   const { shell } = Route.useRouteContext();
-  return <><SettingsPage paymentSettings={timezone => <><StripeConnectionCard timezone={timezone} /><EntitlementsCard timezone={timezone} /><AccountingCard /><NoticeDestinationsCard /><WebhookSettingsCard /><ApiCredentialsCard /><AnalyticsSettingsCard /></>} privacySettings={<PersonErasureCard />} embedSettings={<EmbedSettingsCard publicOrigin={shell.publicOrigin} />} blockingSettings={<BlockedAddressesCard />} mailPreferences={<MailPreferencesCard />} />{shell.canInspectArchive ? <ArchiveStatusCard /> : null}<div className="mt-7"><MoveInCard /></div><SwitchOverCard className="mt-7" /></>;
+  return <><SettingsPage paymentSettings={timezone => <><StripeConnectionCard timezone={timezone} /><EntitlementsCard timezone={timezone} /><AccountingCard /><NoticeDestinationsCard /><WebhookSettingsCard /><ApiCredentialsCard /><AnalyticsSettingsCard /></>} privacySettings={<PersonErasureCard />} brandingSettings={<BrandingSettingsCard />} embedSettings={<EmbedSettingsCard publicOrigin={shell.publicOrigin} />} blockingSettings={<BlockedAddressesCard />} mailPreferences={<MailPreferencesCard />} />{shell.canInspectArchive ? <ArchiveStatusCard /> : null}<div className="mt-7"><MoveInCard /></div><SwitchOverCard className="mt-7" /></>;
 }

@@ -10,6 +10,7 @@ import type { AppBindings } from "./bindings";
 import { parseRuntimeEnvironment } from "../shared/runtime-env";
 import { routingId } from "../features/routing/types";
 import { canReadEmbedDocument } from "./embed-document-policy";
+import { bookingLookFrom, publicLookStatement, type BookingLook } from "../features/site-look";
 
 const bindings = () => env as unknown as AppBindings;
 
@@ -47,13 +48,14 @@ export async function readPrivateShell(setup = false, path = "/app") {
   };
 }
 
-export async function readPublicDocument(path: string): Promise<{ status: number; payloadJson: string | null }> {
+export async function readPublicDocument(path: string): Promise<{ status: number; payloadJson: string | null; bookingLook?: BookingLook }> {
   const url = new URL(path, "http://dial.invalid");
   if (url.origin !== "http://dial.invalid") throw new Error("Invalid document path");
   if ((url.pathname === "/embed" || url.pathname.startsWith("/embed/")) && !await canReadEmbedDocument(url, publicServices().embeds)) {
     return { status: 404, payloadJson: null };
   }
   const pieces = url.pathname.split("/").filter(Boolean);
+  const booking = pieces[0] === "book" || pieces[0] === "embed" || pieces[0] === "manage";
   let endpoint: string | undefined;
   if (url.pathname === "/") endpoint = "/api/public/home/profile";
   else if (pieces[0] === "routing" && pieces.length === 2) {
@@ -68,7 +70,9 @@ export async function readPublicDocument(path: string): Promise<{ status: number
     else if (step === "details") endpoint = `/api/public/book/${encodeURIComponent(handle)}/${encodeURIComponent(slug)}/selection?${url.searchParams}`;
     else if (step === "confirmed") {
       const result = await publicServices().bookings.getPublicConfirmation({ handle, slug, token: url.searchParams.get("token") ?? "" });
-      return result.kind === "found" ? { status: 200, payloadJson: JSON.stringify(result.booking) } : { status: result.kind === "expired" ? 410 : 404, payloadJson: null };
+      return result.kind === "found"
+        ? { status: 200, payloadJson: JSON.stringify(result.booking), bookingLook: await readBookingLook(bindings().DB) }
+        : { status: result.kind === "expired" ? 410 : 404, payloadJson: null };
     } else if (!step || step === "request") endpoint = `/api/public/events/${encodeURIComponent(handle)}/${encodeURIComponent(slug)}${url.searchParams.has("link") ? `?link=${encodeURIComponent(url.searchParams.get("link")!)}` : ""}`;
   } else if (pieces[0] === "poll" && pieces.length === 2) endpoint = `/api/public/polls/${encodeURIComponent(pieces[1])}?${url.searchParams}`;
   else if (pieces[0] === "intake" && pieces.length === 2) endpoint = `/api/public/routing/${encodeURIComponent(pieces[1])}/form`;
@@ -86,7 +90,13 @@ export async function readPublicDocument(path: string): Promise<{ status: number
   const response = await app.fetch(new Request(new URL(endpoint, origin)), bound);
   // HOME-001: the landing renders without a host profile; a 404 there only means no booking-profile link.
   if (url.pathname === "/" && response.status === 404) return { status: 200, payloadJson: null };
-  return { status: pieces[0] === "intake" && response.status === 400 ? 404 : response.status, payloadJson: response.ok ? await response.text() : null };
+  if (!response.ok) return { status: pieces[0] === "intake" && response.status === 400 ? 404 : response.status, payloadJson: null };
+  const [payloadJson, bookingLook] = await Promise.all([response.text(), booking ? readBookingLook(bound.DB) : undefined]);
+  return { status: response.status, payloadJson, bookingLook };
+}
+
+async function readBookingLook(db: D1Database): Promise<BookingLook> {
+  return bookingLookFrom(await publicLookStatement(db).all());
 }
 
 function publicServices() { const bound = bindings(); return createServices(bound.DB, parseRuntimeEnvironment(bound), bound.ASSETS, { files: bound.FILES }); }

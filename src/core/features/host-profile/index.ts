@@ -4,6 +4,7 @@ export type { HostProfileService } from "./service";
 export type { HostProfileRepository } from "./repository";
 export { toPublicProfile } from "./public";
 export { readProfile } from "./read-profile";
+export { avatarTypes, matchesAvatarType } from "./avatar-validation";
 export type { ProfileInput, ProfileRecord } from "./repository";
 export type { PublicProfileRecord } from "./public";
 

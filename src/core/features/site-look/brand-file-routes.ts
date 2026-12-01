@@ -9,14 +9,14 @@ import { faceTypes } from "./public-look";
 export const brandFileRoutes = new Hono<AppEnvironment>()
   .get("/media/brand/:file", async (context) => {
     const name = context.req.param("file");
-    const file = /^[a-f0-9]{64}\.[a-z0-9]+$/.test(name) ? await context.get("services").siteLook.publicFile(name) : null;
+    const file = await context.get("services").siteLook.publicFile(name);
     if (!file) return context.notFound();
     return new Response(file.object.body, { headers: {
       "Content-Type": file.contentType,
       "Content-Disposition": "inline",
       "X-Content-Type-Options": "nosniff",
       "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox",
-      // The name is the content's own hash, so the bytes behind it never change.
+      // The name includes the content hash, so the bytes behind it never change.
       "Cache-Control": "public, max-age=31536000, immutable",
       ...(faceTypes.includes(file.contentType) ? { "Access-Control-Allow-Origin": "*" } : {}),
     } });

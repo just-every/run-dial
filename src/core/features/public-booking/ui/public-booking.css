@@ -120,3 +120,35 @@
 
 .pb-locked-timezone { display: block; }
 .pb-locked-timezone > p { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
+
+/* Booking chrome uses the workspace palette. Cards and fields retain their own foreground and surface pairs. */
+.pb-brand-logo { display: block; width: auto; max-width: min(10rem, 100%); height: 36px; object-fit: contain; object-position: left center; }
+.pb-theme :is(.pb-primary-button, .pb-primary-link) { overflow-wrap: anywhere; }
+.pb-theme[data-workspace-brand] {
+  background: var(--pb-brand-background);
+  color: var(--pb-brand-ink);
+  font-family: var(--pb-brand-font, var(--font)), sans-serif;
+}
+.pb-theme[data-workspace-brand] :is(.pb-header, .pb-footer) { background: var(--pb-brand-background); color: inherit; }
+.pb-theme[data-workspace-brand] .pb-header { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+.pb-theme[data-workspace-brand] .pb-header-simple { grid-template-columns: minmax(0, 1fr) auto; }
+.pb-theme[data-workspace-brand] .pb-brand { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.pb-theme[data-workspace-brand] .pb-brand-logo:not(:only-child) { max-width: min(4rem, 40%); }
+.pb-theme[data-workspace-brand] :is(.pb-brand, .pb-progress, .pb-progress [aria-current="step"], .pb-header-links, .pb-header-links a:hover, .pb-footer a:hover) { color: inherit; }
+.pb-theme[data-workspace-brand] :is(.pb-session, .pb-event-card, .pb-empty-sessions, .pb-request-form, .pb-unavailable, .pb-recovery > section) { color: var(--ink); }
+.pb-theme[data-workspace-brand] :is(.pb-profile-title, .pb-profile-bio, .pb-profile-section blockquote, .pb-profile-section cite, .pb-profile-events > .pb-eyebrow, .pb-profile-intro > .pb-eyebrow, .pb-event-heading .pb-eyebrow, .pb-event-heading > div > p:not(.pb-eyebrow), .pb-loading) { color: var(--pb-brand-ink); }
+.pb-theme[data-workspace-brand] .pb-event-flow > :is(.pb-week-navigation, .pb-locked-timezone) p,
+.pb-theme[data-workspace-brand] .pb-event-flow > .dial-timezone-control .dial-timezone-picker > label,
+.pb-theme[data-workspace-brand] .pb-event-flow > .pb-day-picker :is(.pb-picker-host-zone, .pb-slot-empty) { color: var(--pb-brand-ink); }
+.pb-theme[data-workspace-brand] .pb-event-flow > .pb-day-picker :is(.pb-picker-day, .pb-suggested-times .pb-slot-button):focus-visible { outline-color: var(--pb-brand-ink); }
+.pb-theme[data-workspace-brand] :is(.pb-primary-link, .pb-primary-button) {
+  background: var(--pb-brand-button);
+  color: var(--pb-brand-button-ink);
+  box-shadow: 0 0 0 1px var(--pb-brand-button-ink), 0 0 0 2px var(--pb-brand-button);
+  white-space: normal;
+}
+.pb-theme[data-workspace-brand] :is(.pb-primary-link, .pb-primary-button):hover:not(:disabled) { filter: none; text-decoration: underline; }
+.pb-theme[data-workspace-brand] :is(.pb-primary-link, .pb-primary-button):focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
+@media (max-width: 839px) {
+  .pb-theme[data-workspace-brand] .pb-header { grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; }
+}

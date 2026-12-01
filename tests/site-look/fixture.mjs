@@ -34,11 +34,14 @@ export async function fixture(internet) {
       for (const name of files.filter(name => name.endsWith('.sql')).sort()) await db.batch(splitSqlQuery(await readFile(new URL(name, folder), 'utf8')).map(sql => db.prepare(sql)));
     }
     let cookie;
-    const send = (path, { body, method = body === undefined ? 'GET' : 'POST', anonymous = false } = {}) => worker.dispatchFetch('http://localhost/test-envelope', { method: 'POST', redirect: 'manual', body: JSON.stringify({
-      url: origin + path, method,
-      headers: { host: new URL(origin).host, origin, 'cf-connecting-ip': '198.18.0.2', 'content-type': 'application/json', ...(!anonymous && cookie ? { cookie } : {}) },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    }) });
+    const send = async (path, { body, method = body === undefined ? 'GET' : 'POST', anonymous = false } = {}) => {
+      const multipart = body instanceof FormData ? new Response(body) : null;
+      return worker.dispatchFetch('http://localhost/test-envelope', { method: 'POST', redirect: 'manual', body: JSON.stringify({
+        url: origin + path, method,
+        headers: { host: new URL(origin).host, origin, 'cf-connecting-ip': '198.18.0.2', 'content-type': multipart?.headers.get('content-type') ?? 'application/json', ...(!anonymous && cookie ? { cookie } : {}) },
+        ...(body === undefined ? {} : { body: multipart ? Array.from(new Uint8Array(await multipart.arrayBuffer())) : JSON.stringify(body) }),
+      }) });
+    };
     const bootstrap = await send('/auth/bootstrap', { body: { token: runtime.SETUP_TOKEN, displayName: 'Site Owner' } });
     assert.equal(bootstrap.status, 303);
     cookie = bootstrap.headers.get('set-cookie')?.split(';')[0];

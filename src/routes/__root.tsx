@@ -26,10 +26,16 @@ const DocumentRecovery = withEditorLeaf(() => <PublicRecoveryPage kind="booking"
 function Root() {
   const result = Route.useLoaderData();
   const location = useRouterState({ select: state => state.location });
-  const data = { renderInstant: result.renderInstant, status: result.status, payload: result.payloadJson ? JSON.parse(result.payloadJson) : null };
+  const data = {
+    renderInstant: result.renderInstant, status: result.status,
+    payload: result.payloadJson ? JSON.parse(result.payloadJson) : null,
+    bookingLook: "bookingLook" in result ? result.bookingLook : undefined,
+  };
+
   const event = data.payload?.eventType ?? data.payload?.event;
   const language = result.status === 200 && event && !event.requestOnly && !location.pathname.endsWith("/request")
     ? bookingLanguage(new URLSearchParams(location.searchStr).get("lang"))
       ?? bookingLanguage(event.confirmationLanguage ?? data.payload?.preferences?.language)
     : undefined;
-  return <html lang={language ?? "en"}><head><HeadContent /></head><body><div id="root"><SiteDeploymentContext.Provider value={clientMount.deploymentConfig}><DocumentData.Provider value={data}>{data.status >= 400 ? <DocumentRecovery /> : <Outlet />}</DocumentData.Provider></SiteDeploymentContext.Provider></div><Scripts /></body></html>; }
+  return <html lang={language ?? "en"}><head><HeadContent /></head><body><div id="root"><SiteDeploymentContext.Provider value={clientMount.deploymentConfig}><DocumentData.Provider value={data}>{data.status >= 400 ? <DocumentRecovery /> : <Outlet />}</DocumentData.Provider></SiteDeploymentContext.Provider></div><Scripts /></body></html>;
+}

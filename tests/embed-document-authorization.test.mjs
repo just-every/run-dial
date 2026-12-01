@@ -3,6 +3,7 @@ import { before, after } from "node:test";
 import { contract } from "./contract.mjs";
 import { stripComments } from "./html-text.mjs";
 import { call, data, origin, read, start, stop } from "./embed-document-authorization/runtime.mjs";
+import { workspaceBrandingJourney } from "./embed-document-authorization/branding.mjs";
 import { parentFrame } from "./embed-document-authorization/parent-frame.mjs";
 
 import { embedBrowserJourney } from "./embed-document-authorization/browser.mjs";
@@ -145,3 +146,4 @@ contract("PUBLIC-004", "authorized embed manage keeps native reschedule, token e
 });
 
 contract(["EMBED-001", "BOOK-013"], "two origins exercise copied floating, text and inline embeds with cookie-free lifecycle events and post-booking navigation", () => embedBrowserJourney(eventId));
+contract("BRAND-001", "owner Settings saves a logo, accessible colours and booking button text for public booking and inline embeds", () => workspaceBrandingJourney(origin));
