@@ -19,7 +19,8 @@ test(contractTitle("OPER-005", "local dev identity signs in as the owner and a p
   const state = await mkdtemp(resolve(tmpdir(), "dial-dev-identity-"));
   const varsDir = resolve(state, "vars");
   const server = spawn(process.execPath, ["tests/runtime-server.mjs"], {
-    cwd: new URL("../", import.meta.url), stdio: ["ignore", "pipe", "pipe", "ipc"], detached: true,
+    // Vite treats EOF on stdin as the parent shutting down.
+    cwd: new URL("../", import.meta.url), stdio: ["pipe", "pipe", "pipe", "ipc"], detached: true,
     env: { ...process.env, OWNER_EMAIL: "operator@dial.test", SETUP_TOKEN: "dial-test-only-setup-token-at-least-32", MAIL_FROM: "no-reply@dial.test", DIAL_PORT: String(port),
       DIAL_PERSIST_STATE_DIR: resolve(state, "d1"), DIAL_DEV_VARS_DIR: varsDir, DIAL_WRANGLER_CONFIG_PATH: resolve(varsDir, "wrangler.toml"), DIAL_INSPECTOR_PORT: "15805",
       RER_DEV_ORIGIN: origin, RER_DEV_KEY: TEST_DEV_KEY, RER_DEV_IDENTITY: "on" },
