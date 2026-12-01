@@ -1,7 +1,7 @@
 import { useHydrated } from "../../../app/use-hydrated";
 import type { EventTypeRecord } from "../../event-types";
-import { Button, Card, Input, Segmented, Select, buttonClassName } from "../../../app/ui/primitives";
-import { bookingListQuery, hasBookingFilters, type BookingFilters } from "./booking-filters";
+import { Button, Card, Input, Segmented, Select } from "../../../app/ui/primitives";
+import { hasBookingFilters, type BookingFilters } from "./booking-filters";
 import { BookingChoiceFilter } from "./booking-choice-filter";
 
 type LifecycleState = NonNullable<BookingFilters["state"]> | "all";
@@ -23,9 +23,6 @@ export function BookingsFilterBar({
 }) {
   const hydrated = useHydrated();
   const deliverySelection = filters.deliveryFailed === "true" ? "failed" : filters.deliveryFailed === "false" ? "clear" : "any";
-  const exportQuery = new URLSearchParams(bookingListQuery(filters));
-  exportQuery.delete("limit");
-  exportQuery.delete("offset");
 
   return <Card className="p-4 sm:p-5"><fieldset disabled={!hydrated} aria-busy={!hydrated} className="grid min-w-0 gap-5 border-0 p-0">
     <Segmented<LifecycleState> stacked label="Lifecycle state" name="booking-lifecycle-state" value={filters.state ?? "all"} options={stateOptions} onChange={(state) => onChange({ state: state === "all" ? undefined : state })} />
@@ -77,9 +74,8 @@ export function BookingsFilterBar({
         <Input type="date" value={filters.to ?? ""} min={filters.from} onChange={(event) => onChange({ to: event.currentTarget.value || undefined })} />
       </label>
       <div className={fieldLabel}><label htmlFor="booking-attendance">Attendance</label><Select id="booking-attendance" value={filters.attendance??"all"} onChange={e=>onChange({attendance:e.target.value==="all"?undefined:e.target.value as BookingFilters["attendance"]})}><option value="all">Any attendance</option><option value="attended">Attended</option><option value="no_show">No-show</option><option value="unmarked">Not marked</option></Select></div>
-      <div className="flex flex-wrap items-end gap-2">
+      <div className="flex items-end">
         <Button type="button" variant="quiet" onClick={onClear} disabled={!hasBookingFilters(filters)}>Clear filters</Button>
-        <a className={buttonClassName("secondary")} href={`/api/app/reports/bookings.csv?${exportQuery}`}>Download bookings CSV</a>
       </div>
     </div>
   </fieldset></Card>;

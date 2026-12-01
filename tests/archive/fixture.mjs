@@ -31,6 +31,8 @@ const correspondence = JSON.stringify({ inviteeConfirmationEnabled: false, invit
 const overrides = {
   report_schedules: { operator_id: 'owner', operator_generation: 0, cadence: 'weekly', event_type_id: 'event_types-1', next_on: '2026-10-12', disabled_at: null },
   report_schedule_recipients: { operator_id: 'owner', operator_generation: 0, schedule_id: 'report_schedules-1' },
+  managed_event_templates: { source_event_type_id: 'managed-template-source', locked_fields_json: '["title"]' },
+  managed_event_copies: { id: 'managed-template-copy' },
   workflow_rules: {name:"Synthetic Dial booking workflow",operator_id:"owner",enabled:1,enabled_at:instant,subject:"Booking preparation",text:"Please review the agreed preparation."},
   api_oauth_grants: {operator_id:"owner",scopes_json:'["bookings:read"]',expires_at:end,revoked_at:null},
   api_credential_audit: {actor_id:"owner",action:"consent_approved",subject_id:"api_oauth_grants-1"},
@@ -54,7 +56,7 @@ const overrides = {
   booking_links: { kind:'single_use',overrides_json:null,expires_at:end,consumed_at:instant,consumed_booking_id:'bookings-1',revoked_at:null },
   booking_reschedule_requests: { state:'open',message:'Please choose a new time.',release_time:1,actor_id:'owner',expires_at:end,reminder_at:null,reminded_at:null },
   booking_request_history: {action:'reschedule_requested',actor_type:'operator',actor_id:'owner',reason:'Please choose a new time.'},
-  calendar_free_hosts: { handle: 'west-coast', name: 'West Coast Host', title: 'Advisor', biography: 'West coast scheduler', timezone: 'America/Los_Angeles' },
+  calendar_free_hosts: { id: calendarFreeHostId, schedule_id: calendarFreeHoursId, handle: 'west-coast', name: 'West Coast Host', title: 'Advisor', biography: 'West coast scheduler', timezone: 'America/Los_Angeles' },
   availability_schedules: { name: 'Working hours', windows_json: '[{"weekday":1,"startMinute":540,"endMinute":600}]', block_us_holidays: 1, reopened_holidays_json: '["2026-11-11"]', time_off_json: '[{"startDate":"2026-12-23","endDate":"2026-12-27"}]' },
   booking_limit_policies: { scope: 'host', limits_json: '{"dayCount":null,"weekCount":null,"monthCount":10,"dayMinutes":null,"weekMinutes":240,"monthMinutes":null,"inviteeGapMinutes":120}' },
   event_booking_policies: { locked_timezone: 'Australia/Brisbane', reschedule_cutoff_minutes: 120, cancellation_cutoff_minutes: 60, reschedule_cap: 3 },
@@ -151,6 +153,14 @@ export async function fixture() {
     db.prepare(`INSERT INTO ${quote(name)} (${Object.keys(row).map(quote)}) VALUES (${Object.keys(row).map(() => '?')})`).run(...Object.values(row));
   }
   db.prepare("INSERT INTO availability_schedules(id,name,windows_json,created_at,updated_at) VALUES (?,'Calendar-free hours','[]',?,?)").run(calendarFreeHoursId, instant, instant);
+  const event = db.prepare("SELECT * FROM event_types WHERE id='event_types-1'").get();
+  const eventColumns = Object.keys(event);
+  const insertEvent = db.prepare(`INSERT INTO event_types (${eventColumns.map(quote).join(',')}) VALUES (${eventColumns.map(() => '?').join(',')})`);
+  for (const id of ['managed-template-source', 'managed-template-copy']) {
+    const draft = { ...event, id, slug: id, title: 'Archive template', status: 'draft' };
+    insertEvent.run(...eventColumns.map(column => draft[column]));
+  }
+  db.prepare("INSERT INTO api_event_hosts(event_type_id,host_id) VALUES('managed-template-copy','api_hosts-1')").run();
   for (const row of healthChanges.slice(1)) db.prepare(`INSERT INTO calendar_connection_health_changes (${Object.keys(row).map(quote)}) VALUES (${Object.keys(row).map(() => '?')})`).run(...Object.values(row));
   for (const trigger of triggers) db.exec(trigger.sql);
   db.exec("INSERT INTO oa_operators VALUES ('zz-cancelled','cancelled@example.test','Cancelled invite','owner','inactive',2,1791331200000)");

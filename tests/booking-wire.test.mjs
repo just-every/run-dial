@@ -9,7 +9,7 @@ import { resolve } from "node:path";
 import { evidencePath } from "../scripts/evidence-path.mjs";
 import { createServer } from "node:net";
 
-async function webhookPorts() {
+async function wirePorts() {
   const reservations = await Promise.all(Array.from({ length: 3 }, async () => {
     const server = createServer();
     await new Promise((resolve, reject) => { server.once("error", reject); server.listen(0, "127.0.0.1", resolve); });
@@ -22,7 +22,7 @@ async function webhookPorts() {
 
 async function wireJourney(t, feature) {
   const state = await mkdtemp(resolve(tmpdir(), "dial-booking-wire-"));
-  const [port, inspector, receiver] = ["webhooks", "calendar-free-hosts"].includes(feature) ? await webhookPorts() : [15754, 15755, 15756];
+  const [port, inspector, receiver] = await wirePorts();
   const origin = `http://127.0.0.1:${port}`, config = "tests/booking-wire/worker.wrangler.toml";
   const env = { ...process.env, CI: "1", DIAL_REVIEW_ORIGIN: origin, DIAL_WEBHOOK_RECEIVER_PORT: String(receiver), ...(feature==="poll-reminders"?{DIAL_POLL_PHASE:"before-restart",DIAL_POLL_RESTART_STATE:resolve(state,"poll-restart.json")}: {}) };
   let server, nativeRuntime, output = "";
@@ -55,7 +55,7 @@ async function wireJourney(t, feature) {
         .bind("synthetic-dial-1600", "https://studio.example.test", "2026-01-01T12:00:00.000Z", "Synthetic Studio", JSON.stringify({ read: colours, used: colours, adjusted: [] }), "2026-01-01T12:00:00.000Z", "2026-01-01T12:00:00.000Z").run();
     }
   } else {
-    server = spawn("pnpm", ["exec", "wrangler", "dev", "--local", "--persist-to", state, "--config", config, "--ip", "127.0.0.1", "--port", String(port), "--inspector-port", String(inspector), ...microsoft], { env, stdio: "pipe", detached: true });
+    server = spawn("pnpm", ["exec", "wrangler", "dev", "--local", "--persist-to", state, "--config", config, "--ip", "127.0.0.1", "--port", String(port), "--inspector-port", String(inspector), "--var", `APP_URL:${origin}`, ...microsoft], { env, stdio: "pipe", detached: true });
     server.stdout.on("data", chunk => { output += chunk; }); server.stderr.on("data", chunk => { output += chunk; });
   }
   for (let attempt = 0; ; attempt++) { if ((server && server.exitCode !== null) || attempt > 480) throw new Error(output.slice(-15000)); try { if ((await fetch(origin + "/health")).ok) break; } catch { /* starting */ } await new Promise(done => setTimeout(done, 125)); }
@@ -67,7 +67,7 @@ async function wireJourney(t, feature) {
   if(feature==="poll-reminders") {
     const stopped=new Promise(done=>server.once("exit",done));process.kill(-server.pid,"SIGTERM");await stopped;
     env.DIAL_POLL_PHASE="after-restart";
-    server=spawn("pnpm",["exec","wrangler","dev","--local","--persist-to",state,"--config",config,"--ip","127.0.0.1","--port",String(port),"--inspector-port",String(inspector)],{env,stdio:"pipe",detached:true});
+    server=spawn("pnpm",["exec","wrangler","dev","--local","--persist-to",state,"--config",config,"--ip","127.0.0.1","--port",String(port),"--inspector-port",String(inspector),"--var",`APP_URL:${origin}`],{env,stdio:"pipe",detached:true});
     server.stdout.on("data",chunk=>{output+=chunk;});server.stderr.on("data",chunk=>{output+=chunk;});
     for(let attempt=0;;attempt++){if(server.exitCode!==null||attempt>480)throw new Error(output.slice(-15000));try{if((await fetch(origin+"/health")).ok)break;}catch{/* starting */}await new Promise(done=>setTimeout(done,125));}
     console.log((await run(["node","tests/booking-wire/feature-journey.mjs",feature])).trim());

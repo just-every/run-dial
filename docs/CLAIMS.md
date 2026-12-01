@@ -1010,7 +1010,7 @@ Gap: The single-host Requests inbox suggests up to three options in the inviteeâ
 
 AGENT-003 is partial: Unanswered-thread follow-up.
 
-Evidence: `tests/booking-wire.test.mjs` (`[AGENT-003]`), `tests/offered-times.test.mjs`, `tests/export-base-adoption.test.mjs`
+Evidence: `tests/booking-wire.test.mjs` â€” "time offers follow up twice and stop after booking, decline or expiry", `tests/offered-times.test.mjs`, `tests/export-base-adoption.test.mjs`
 
 Gap: The standalone offered-times panel can email an offer and opt into follow-ups after two and five days while the offer is open and still has future times. Late sends preserve the spacing, and a failed delivery stops later follow-ups. Booking stops later sends. Declining releases holds and queues one notice for the sending host. Recipient erasure removes the offer capability and queued mail. Archives preserve offer history with no live capabilities or pending sends. Other thread types, custom grants, inbound replies and host notices for other stop reasons remain outstanding.
 

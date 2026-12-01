@@ -923,7 +923,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "a7830001aa189d3d3894e61c1c451d489a3ba2e2b58d2b822d0cae8c614de965",
+      "sha256": "3649ac6f1c5237d197767359ca548f1564f48881bf28a1731757496ab24e08e1",
       "executable": false
     },
     "DEMO.md": {
@@ -975,7 +975,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "b40b86d2ceb1cb5c73c7f712b237078b60a1c76f832216df0af654c35a54ab75",
+      "sha256": "f34eacb50f50fe51598f520d119598a4a9c72cda5c4de443f3abb7c964e3fb38",
       "executable": false
     },
     "docs/customizing.md": {
@@ -6371,7 +6371,7 @@
       "executable": false
     },
     "src/core/features/bookings/ui/bookings-filter-bar.tsx": {
-      "sha256": "f75cf66563b50befe947cd3ad1c1859b3ee951108b4b61ec12668b6fdf32be41",
+      "sha256": "266fa5c3563e1ffc72c2a284b42975dc962ad180363535365384e9696fdd04dd",
       "executable": false
     },
     "src/core/features/bookings/ui/bookings-page.tsx": {
@@ -9731,7 +9731,7 @@
       "executable": false
     },
     "tests/archive/fixture.mjs": {
-      "sha256": "73a8a1ffa1b53a2251df1e34e21710bc2a83bd60648bba95aa471fd01b90d87b",
+      "sha256": "9ac92cee4bab51925320f91217cd4362963883aa06dbd533ca987afbee4ae802",
       "executable": false
     },
     "tests/archive/group-upgrade.mjs": {
@@ -10055,7 +10055,7 @@
       "executable": false
     },
     "tests/booking-wire.test.mjs": {
-      "sha256": "fdf491c4ca9513b47259748b8f5e53d37861f46248e0a7eecd63e7076d4c6719",
+      "sha256": "0d7521f55ef011f71eed8304f929b75488fc056f5e38ad42f9d0906a06f20bc8",
       "executable": false
     },
     "tests/booking-wire/accounting-wire.ts": {
