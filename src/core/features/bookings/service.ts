@@ -228,6 +228,7 @@ export class BookingsService {
     if (!guests || (event.groupCapacity != null && guests.length > 0)) return { kind: "invalid_answers" };
     invitee.guests = guests;
     if (await this.repository.isBlocked(invitee.email)) return await this.confirmationReplay(nonceHash, payloadHash, profile, input.nonce) ?? { kind: "blocked" };
+    const preferences = input.preferences ?? { ...defaultBookingPreferences, language: event.confirmationLanguage };
     if (event.roundRobin) {
       if (input.redemption) return { kind: "entitlement_refused", reason: "credit_payment_terms_unsupported", balance: 0 };
       const manageToken = await this.managedTokenFromNonce(input.nonce);
@@ -236,9 +237,9 @@ export class BookingsService {
         event: { ...event, durationMinutes: selectedDuration }, invitee, selection, nonceId: nonce.id, nonceHash, payloadHash,
         manageTokenId: createId(), manageTokenHash: await hashToken(manageToken, this.runtime.SESSION_SECRET),
         manageTokenExpiresAt: new Date(Date.parse(selection.startAt) + manageTokenLifetimeMs).toISOString(),
-        attribution, clickIds, embedded: input.embedded ?? false,
+        attribution, clickIds, preferences, embedded: input.embedded ?? false,
       }, (assigned, bookingId) => this.confirmationEmails({
-        profile: assigned, event, invitee, ...selection, manageToken, bookingId, calendarRequired: false,
+        profile: assigned, event, invitee, preferences, ...selection, manageToken, bookingId, calendarRequired: false,
       }), async (booking, assigned) => ({ kind: "created", booking: await this.toInitialConfirmation(booking, assigned, manageToken) }));
       return result.kind === "slot_taken" || result.kind === "blocked"
         ? await this.confirmationReplay(nonceHash, payloadHash, profile, input.nonce) ?? result : result;
@@ -261,7 +262,6 @@ export class BookingsService {
     const manageTokenId = createId();
     const hostDate = hostDateForInstant(selection.slot.startAt, profile.timezone);
     const expiresAt = new Date(Date.parse(selection.slot.startAt) + manageTokenLifetimeMs).toISOString();
-    const preferences = input.preferences ?? { ...defaultBookingPreferences, language: event.confirmationLanguage };
     const postBookingRedirectUrl = bookingRedirect({
       event, redirect: route ? route.redirect : undefined,
       selection: { startAt: selection.slot.startAt, endAt: selection.slot.endAt, inviteeTimezone: input.inviteeTimezone },

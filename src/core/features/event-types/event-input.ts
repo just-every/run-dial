@@ -3,7 +3,7 @@ import { hostDateSchema, timeWindowSchema, validateNonOverlappingWindows } from 
 import { locationTypes, locationIssue, offeredLocations, type EventLocationOption } from "./locations";
 import { postBookingRedirectSchema, validateEventRedirect } from "./redirect-validation";
 import { defaultEventQuestions } from "./defaults";
-import { validateGroupShape } from "../group-events";
+import { validateGroupShape } from "../group-events/client";
 
 const optionSchema = z.object({ value: z.string().min(1).max(120), label: z.string().min(1).max(200) });
 const questionSchema = z

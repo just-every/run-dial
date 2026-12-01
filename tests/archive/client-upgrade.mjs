@@ -55,7 +55,7 @@ export async function clientProjectionRestored(source, target, { guest, solo }) 
     assert.equal(response.status, 200, 'restored native client route'); return response.json();
   };
   const clients = await read(target, '/api/app/clients');
-  assert.equal(clients.totalCount, 2);
+  assert.equal(clients.totalCount, 3, "the separately booked round-robin invitee is also a client");
   assert.deepEqual(clients, await read(source, '/api/app/clients'));
   for (const email of [guest, solo]) {
     const path = '/api/app/clients/history?' + new URLSearchParams({ email });

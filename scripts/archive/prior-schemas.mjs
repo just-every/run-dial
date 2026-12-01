@@ -12,6 +12,8 @@ const json = new DatabaseSync(':memory:');
 const confirmation = json.prepare("SELECT CASE WHEN json_type(?1, '$.inviteeConfirmationEnabled') IS NULL THEN json_set(?1, '$.inviteeConfirmationEnabled', json('true')) ELSE ?1 END AS templates_json");
 const invitation = json.prepare("SELECT CASE WHEN json_type(?1, '$.invitationManageLinkEnabled') IS NULL THEN json_set(?1, '$.invitationManageLinkEnabled', json('true')) ELSE ?1 END AS templates_json");
 export const rowUpgrades = {
+  // Existing workflows remain independent, and older archives have no managed assignments.
+  'core/0125_managed_event_templates.sql': (table, row) => table === 'workflow_rules' ? { ...row, managed_source_rule_id: null } : row,
   'core/0124_round_robin.sql': (table, row) => table === 'event_types' ? { ...row, round_robin_json: null, round_robin_sequence: 0 } : table === 'bookings' ? { ...row, round_robin_public_host_id: null } : row,
   // The history index changes no archived row or field.
   'core/0123_booking_invitee_history.sql': (_table, row) => row,

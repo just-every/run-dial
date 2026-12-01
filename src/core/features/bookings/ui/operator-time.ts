@@ -1,5 +1,5 @@
 import { operatorDateTime, operatorTimeRange } from "../../../shared/operator-format";
-import { wallClockInstants, zonedParts, zonedOffsetLabel } from "../../availability";
+import { wallClockInstants, zonedParts, zonedOffsetLabel } from "../../availability/client";
 
 export function localInput(instant: string, timezone: string) {
   const parts = zonedParts(new Date(instant), timezone);

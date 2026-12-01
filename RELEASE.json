@@ -3,7 +3,7 @@
   "previousVersion": "0.5.2",
   "rer": "0.2.140",
   "date": "2026-12-01",
-  "publicReleaseNotes": "Dial 0.5.3 stops sending a probe to the managed-mail relay every minute. It pins rer 0.2.140.\n\nDial used to send an empty `{}` message to the managed-mail relay once a minute to check the relay's health, and the relay refused each one. That probe is removed. With `MAIL_PROVIDER=rer`, the mail check now reads Dial's own settings (the key, the relay URL and the sender) and the last refusal a real send recorded, and calls nothing. Mail health comes from real sends: an accepted send, a 401, a 402 or 403, or a 5xx is recorded, and only a real accepted send clears a recorded refusal. The Resend and SendGrid checks are unchanged.\n\nEvent types can now schedule a custom email after the meeting and wait for an attendance mark. The update adds migration 0105 for follow-up settings. An in-place update keeps the Worker's held key and sender. Dial 0.5.3 stops sending a probe to the managed-mail relay every minute. It pins rer 0.2.140.\n\nDial used to send an empty `{}` message to the managed-mail relay once a minute to check the relay's health, and the relay refused each one. That probe is removed. With `MAIL_PROVIDER=rer`, the mail check now reads Dial's own settings (the key, the relay URL and the sender) and the last refusal a real send recorded, and calls nothing. Mail health comes from real sends: an accepted send, a 401, a 402 or 403, or a 5xx is recorded, and only a real accepted send clears a recorded refusal. The Resend and SendGrid checks are unchanged.\n\nThis update also adds held offers for alternative requests. Migration 0105 preserves existing requests and booking links. Update in place to keep the stored mail settings. Dial 0.5.3 stops sending a probe to the managed-mail relay every minute. It pins rer 0.2.140.\n\nDial used to send an empty `{}` message to the managed-mail relay once a minute to check the relay's health, and the relay refused each one. That probe is removed. With `MAIL_PROVIDER=rer`, the mail check now reads Dial's own settings (the key, the relay URL and the sender) and the last refusal a real send recorded, and calls nothing. Mail health comes from real sends: an accepted send, a 401, a 402 or 403, or a 5xx is recorded, and only a real accepted send clears a recorded refusal. The Resend and SendGrid checks are unchanged.\n\nThis candidate adds English and Spanish booking and a 12-hour or 24-hour clock. Migration 0105 stores the invitee's choices on new bookings. Update in place to keep the Worker's held key and sender.",
+  "publicReleaseNotes": "Dial 0.5.3 stops sending a probe to the managed-mail relay every minute. It pins rer 0.2.140.\n\nDial used to send an empty `{}` message to the managed-mail relay once a minute to check the relay's health, and the relay refused each one. That probe is removed. With `MAIL_PROVIDER=rer`, the mail check now reads Dial's own settings (the key, the relay URL and the sender) and the last refusal a real send recorded, and calls nothing. Mail health comes from real sends: an accepted send, a 401, a 402 or 403, or a 5xx is recorded, and only a real accepted send clears a recorded refusal. The Resend and SendGrid checks are unchanged.\n\nEvent types can now schedule a custom email after the meeting and wait for an attendance mark. The update adds migration 0105 for follow-up settings. An in-place update keeps the Worker's held key and sender. Dial 0.5.3 stops sending a probe to the managed-mail relay every minute. It pins rer 0.2.140.\n\nDial used to send an empty `{}` message to the managed-mail relay once a minute to check the relay's health, and the relay refused each one. That probe is removed. With `MAIL_PROVIDER=rer`, the mail check now reads Dial's own settings (the key, the relay URL and the sender) and the last refusal a real send recorded, and calls nothing. Mail health comes from real sends: an accepted send, a 401, a 402 or 403, or a 5xx is recorded, and only a real accepted send clears a recorded refusal. The Resend and SendGrid checks are unchanged.\n\nThis update also adds held offers for alternative requests. Migration 0105 preserves existing requests and booking links. Update in place to keep the stored mail settings. Dial 0.5.3 stops sending a probe to the managed-mail relay every minute. It pins rer 0.2.140.\n\nDial used to send an empty `{}` message to the managed-mail relay once a minute to check the relay's health, and the relay refused each one. That probe is removed. With `MAIL_PROVIDER=rer`, the mail check now reads Dial's own settings (the key, the relay URL and the sender) and the last refusal a real send recorded, and calls nothing. Mail health comes from real sends: an accepted send, a 401, a 402 or 403, or a 5xx is recorded, and only a real accepted send clears a recorded refusal. The Resend and SendGrid checks are unchanged.\n\nThis candidate adds English and Spanish booking and a 12-hour or 24-hour clock. Migration 0105 stores the invitee's choices on new bookings. Update in place to keep the Worker's held key and sender.\n\nOwners can distribute managed event drafts and lock the name, duration, questions, locations, and email workflows. Edits to locked settings reach future offers. Existing bookings retain their saved details.",
   "screenshots": [
     {
       "path": ".github/assets/screenshots/bookings-1600.webp",
@@ -30,7 +30,8 @@
     "BRAND-001": "The optional public deployment owner name appears in the customer booking header.",
     "OPER-003": "The operator can display and filter one current non-private choice question for the selected event type. Only answers known to have been non-private when collected are reportable.",
     "PUBLIC-001": "The compact time picker shows the event description and public location.",
-    "AGENT-003": "Implements the standalone offered-times workflow with explicit host opt-in and two spaced follow-ups while the offer is open. Decline releases holds and queues one notice for the sending host. Erasure removes the live offer capability and personal mail. Archives retain offer history with the existing capability exclusions. The wider unanswered-thread clause remains partial."
+    "AGENT-003": "Implements the standalone offered-times workflow with explicit host opt-in and two spaced follow-ups while the offer is open. Decline releases holds and queues one notice for the sending host. Erasure removes the live offer capability and personal mail. Archives retain offer history with the existing capability exclusions. The wider unanswered-thread clause remains partial.",
+    "TEAM-006": "Partial. Owners can distribute drafts to selected active owner-hosts and lock name, duration, questions, location options and email workflows."
   },
   "extensionPointChanges": [
     "src/ext/public-brand.json accepts public browser-safe overrides for the existing deployment configuration."
@@ -95,6 +96,30 @@
     {
       "id": "0119_booking_answer_privacy.sql",
       "buyerSteps": "Preserves historical answers. Choice reports omit answers whose collection privacy is unknown."
+    },
+    {
+      "id": "0120_calendar_free_hosts.sql",
+      "buyerSteps": "Adds calendar-free host profiles while keeping existing links and bookings with the primary host."
+    },
+    {
+      "id": "0121_calendar_free_host_authority.sql",
+      "buyerSteps": "Scopes API ownership and booking webhook deliveries to the host assigned to each record."
+    },
+    {
+      "id": "0122_routed_webhook_host_authority.sql",
+      "buyerSteps": "Scopes poll and routing webhook deliveries to the host assigned to the event."
+    },
+    {
+      "id": "0123_booking_invitee_history.sql",
+      "buyerSteps": "Adds an index for bounded invitee history reads."
+    },
+    {
+      "id": "0124_round_robin.sql",
+      "buyerSteps": "Adds calendar-free host pools. Existing events keep their single-host scheduling."
+    },
+    {
+      "id": "0125_managed_event_templates.sql",
+      "buyerSteps": "Adds managed copies and locks. Existing events and workflow rules stay independent."
     }
   ],
   "breaking": false,

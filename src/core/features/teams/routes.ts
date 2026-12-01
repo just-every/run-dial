@@ -1,6 +1,7 @@
 import { roundRobinConfigMessage } from "./round-robin-repository";
 import { roundRobinSchema } from "./round-robin-settings";
 import { Hono, type Context } from "hono";
+import { managedTemplateFields } from "../../shared/managed-template-fields";
 import { z } from "zod";
 import type { AppEnvironment } from "../../app/context";
 import { apiError } from "../../shared/http";
@@ -15,7 +16,29 @@ const inputSchema = z.object({
   eventTypeIds: z.array(recordId).max(50),
 }).strict();
 
+const eventParam = z.object({ id: z.string().regex(/^[0-9A-Z]{26}$/) });
+const distinct = <T>(values: T[]) => new Set(values).size === values.length;
+const distribution = z.object({
+  operatorIds: z.array(z.string().min(1).max(128)).min(1).max(300).refine(distinct),
+  lockedFields: z.array(z.enum(managedTemplateFields)).min(1).refine(distinct),
+}).strict();
+
 export const teamRoutes = new Hono<AppEnvironment>()
+ .get("/api/app/teams/templates/:id", validate("param", eventParam), async context => {
+  const { id } = context.req.valid("param");
+  const services = context.get("services");
+  if (!await services.eventTypes.getEventType(id)) return apiError(context,404,"event_not_found","Choose an existing event type.");
+  return context.json(await services.managedTemplates.settings(id));
+ })
+ .post("/api/app/teams/templates/:id", validate("param", eventParam), validate("json", distribution), async context => {
+  const { id } = context.req.valid("param");
+  const { operatorIds, lockedFields } = context.req.valid("json");
+  const result = await context.get("services").managedTemplates.distribute(id, operatorIds, lockedFields);
+  if (result.kind === "distributed") return context.json(result, 201);
+  if (result.kind === "event_not_found") return apiError(context,404,result.kind,"Choose an existing event type.");
+  if (result.kind === "managed_copy") return apiError(context,409,result.kind,"Distribute from the source event type.");
+  return apiError(context,409,result.kind,"Use the lock settings already distributed with this template.");
+ })
  .put("/api/app/event-types/:id/round-robin", validate("param", z.object({ id: z.string().length(26) })), validate("json", z.object({ settings: roundRobinSchema.nullable() }).strict()), async context => {
   const services = context.get("services");
   const { id } = context.req.valid("param");

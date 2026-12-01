@@ -1,6 +1,7 @@
 import { createId, nowIso } from "../../shared/ids";
 import type { ClickIds } from "../analytics";
 import type { AvailabilityService } from "../availability";
+import type { BookingPreferences } from "../locales/client";
 import type { LinkEvent } from "../booking-links";
 import type { ProfileRecord } from "../host-profile";
 import { bookingRedirect, type BookingAttribution } from "./link-context";
@@ -21,6 +22,7 @@ type Input = {
   attribution: BookingAttribution;
   clickIds: ClickIds;
   embedded?: boolean;
+  preferences: BookingPreferences;
 };
 
 export async function confirmRoundRobin(

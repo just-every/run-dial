@@ -46,7 +46,7 @@ export async function workspaceBrandingJourney(origin) {
       await expect(surface.getByRole("heading", { name: "Choose a day and time." })).toBeVisible();
       await expect(surface.locator(".pb-brand-logo")).toHaveCount(0);
     }
-    const defaultBackground = await publicPage.locator(".pb-theme").evaluate(element => getComputedStyle(element).backgroundColor);
+    const defaultBackground = await publicPage.locator(".pb-theme").evaluate(element => globalThis.getComputedStyle(element).backgroundColor);
 
     const settings = await owner.newPage();
     const pageErrors = [];

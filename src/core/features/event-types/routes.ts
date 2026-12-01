@@ -53,7 +53,11 @@ export const eventTypeRoutes = new Hono<AppEnvironment>()
         ...(offer?.event.bookingLink?.declinable ? { offerDeclinable: true as const } : {}),
       });
     })
-    .get("/api/app/event-types", async (context) => context.json(await context.get("services").eventTypes.listEventTypes()))
+    .get("/api/app/event-types", async (context) => {
+      const { eventTypes, managedTemplates } = context.get("services");
+      const [events, names] = await Promise.all([eventTypes.listEventTypes(), managedTemplates.assignedHosts()]);
+      return context.json(events.map(event => names.has(event.id) ? { ...event, managedHostName: names.get(event.id) } : event));
+    })
     .post("/api/app/event-types", validate("json", eventTypeCreationSchema), async (context) => {
       const input = context.req.valid("json");
       if (input.calendarFreeHostId && !await context.get("services").hostProfile.getForHost(input)) return apiError(context, 404, "host_not_found", "This host does not exist.");
@@ -66,8 +70,10 @@ export const eventTypeRoutes = new Hono<AppEnvironment>()
       return event ? context.json(event, 201) : apiError(context, 404, "event_not_found", "The event type does not exist.");
     })
     .get("/api/app/event-types/:id", validate("param", z.object({ id: z.string().min(1).max(200) })), async (context) => {
-      const eventType = await context.get("services").eventTypes.getEventType(context.req.valid("param").id);
-      return eventType ? context.json(eventType) : apiError(context, 404, "event_not_found", "The event type does not exist.");
+      const { id } = context.req.valid("param");
+      const services = context.get("services");
+      const [eventType, managedTemplate] = await Promise.all([services.eventTypes.getEventType(id), services.managedTemplates.managedEvent(id)]);
+      return eventType ? context.json(managedTemplate ? { ...eventType, managedTemplate } : eventType) : apiError(context, 404, "event_not_found", "The event type does not exist.");
     })
     .patch("/api/app/event-types/:id/details", validate("param", idSchema), validate("json", eventDetailsInputSchema), async (context) => {
       const issue = await context.get("services").eventTypes.groupConfigurationIssue(context.req.valid("json"), context.req.valid("param").id);

@@ -1,0 +1,1 @@
+export { validateGroupShape } from "./configuration";

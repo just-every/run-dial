@@ -8,6 +8,7 @@ export type {
   DateAvailabilityOverrideInput,
   DateAvailabilityOverrideRecord,
   DateAvailabilityWindowInput,
+  EventDetailsInput,
   EventQuestionInput,
   EventTypeInput,
   EventTypeRecord,
@@ -23,3 +24,5 @@ export type { EventLocationOption, PublicLocationOption } from "./locations";
 export { eventTypeCreationSchema, eventTypeInputSchema, recurringAvailabilitySchema } from "./event-input";
 
 export { redirectConfigIssue, redirectUrlIssue } from "./redirect-policy.mjs";
+export { prepareEventCopy } from "./duplicate";
+export { EventCorrespondenceRepository } from "./correspondence-repository";

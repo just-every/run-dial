@@ -4,19 +4,22 @@ import { useId, useState, type ReactNode } from "react";
 import { FieldFailed, FieldSaved, type EventFieldSaving } from "./event-field-saving";
 import { Card, IconTile, Input, Select, Textarea } from "../../../app/ui/primitives";
 import { SectionHeading } from "../../../app/ui/page-header";
+import type { ManagedTemplateField } from "../../../shared/managed-template-fields";
 import type { IconName } from "../../../shared/drawing/icons";
 import type { EventDetailsInput, EventTypeInput } from "../repository";
 
-type Props = EventFieldSaving & { mode?: "essentials"; event: EventTypeInput; update<K extends keyof EventDetailsInput>(key: K, value: EventDetailsInput[K]): void };
+type Props = EventFieldSaving & { mode?: "essentials"; lockedFields?: ManagedTemplateField[]; event: EventTypeInput; update<K extends keyof EventDetailsInput>(key: K, value: EventDetailsInput[K]): void };
 
-export function EventFields({ event, update, mode, ...saving }: Props) {
+export function EventFields({ event, update, mode, lockedFields = [], ...saving }: Props) {
   const [more, setMore] = useState(false);
   const id = useId();
   if (mode === "essentials") return <div className="grid min-w-0 gap-4">
-    <div className="grid gap-2"><div className="flex items-center justify-between gap-3 text-sm font-[650]"><label htmlFor={`${id}-name`}>Name</label><FieldSaved saving={saving} field="title" /></div><Input aria-label="Name" id={`${id}-name`} value={event.title} onChange={entry => update("title", entry.target.value)} onBlur={() => saving.onLeave?.("title")} aria-describedby={saving.state?.("title").failed ? `${id}-name-failed` : undefined} required /><FieldFailed saving={saving} field="title" id={`${id}-name-failed`} what="the name" /></div>
+    <div className="grid gap-2"><div className="flex items-center justify-between gap-3 text-sm font-[650]"><label htmlFor={`${id}-name`}>Name</label><FieldSaved saving={saving} field="title" /></div><Input aria-label="Name" id={`${id}-name`} readOnly={lockedFields.includes("title")} value={event.title} onChange={entry => update("title", entry.target.value)} onBlur={() => saving.onLeave?.("title")} aria-describedby={saving.state?.("title").failed ? `${id}-name-failed` : undefined} required /><FieldFailed saving={saving} field="title" id={`${id}-name-failed`} what="the name" /></div>
     <div className="grid gap-2"><div className="flex items-center justify-between gap-3 text-sm font-[650]"><label htmlFor={`${id}-description`}>Description</label><FieldSaved saving={saving} field="description" /></div><Textarea className="event-essentials-description" aria-label="Description" id={`${id}-description`} value={event.description} onChange={entry => update("description", entry.target.value)} onBlur={() => saving.onLeave?.("description")} aria-describedby={saving.state?.("description").failed ? `${id}-description-failed` : undefined} required /><FieldFailed saving={saving} field="description" id={`${id}-description-failed`} what="the description" /></div>
-    <DurationFields compact event={event} update={update} {...saving} />
-    <LocationFields compact event={event} update={update} {...saving} />
+    {lockedFields.includes("duration") ? <fieldset disabled className="min-w-0 border-0 p-0"><DurationFields compact event={event} update={update} {...saving} /></fieldset>
+      : <DurationFields compact event={event} update={update} {...saving} />}
+    {lockedFields.includes("location") ? <fieldset disabled className="min-w-0 border-0 p-0"><LocationFields compact event={event} update={update} {...saving} /></fieldset>
+      : <LocationFields compact event={event} update={update} {...saving} />}
     <GroupFields event={event} update={update} {...saving} />
   </div>;
   return <>

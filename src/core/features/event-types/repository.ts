@@ -1,4 +1,6 @@
 import type { RoundRobinSettings } from "../teams";
+import { changedManagedEventFields, enforceManagedFields, readManagedEvent, scopedManagedWriteGuard } from "../teams";
+import { prepareManagedQuestionWrite } from "../teams/server";
 import { groupConfigurationIssue } from "../group-events";
 import type { EventBookingPolicy } from "../../shared/booking-policy";
 import { duplicateEvent } from "./duplicate";
@@ -179,24 +181,35 @@ export class EventTypesRepository {
 
   duplicate(id: string) { return duplicateEvent(this.binding, id); }
 
-  async update(id: string, input: EventTypeInput): Promise<EventTypeRecord | undefined> {
+  async update(id: string, input: EventTypeInput, scoped = false): Promise<EventTypeRecord | undefined> {
     const existing = await this.get(id);
     if (!existing) return undefined;
     const timestamp = nowIso();
+    const locks = (await readManagedEvent(this.binding, id))?.lockedFields ?? [];
+    const changed = changedManagedEventFields(existing, input);
+    enforceManagedFields(changed, locks);
+    const scopeGuard = scoped ? [
+      this.binding.prepare(`INSERT INTO managed_event_assertions(value)
+        SELECT 0 WHERE NOT EXISTS (SELECT 1 FROM event_types WHERE id=? AND updated_at=?)`).bind(id, existing.updatedAt),
+      ...scopedManagedWriteGuard(this.binding, id, changed),
+    ] : [];
+    const questions = await prepareManagedQuestionWrite(this.binding, existing, input.questions, timestamp, locks);
     const { groupCapacity, groupWaitlistEnabled, ...columns } = eventColumns(input);
     const keepsHours = JSON.stringify(existing.availability) === JSON.stringify([...input.availability].sort((a, b) => a.weekday - b.weekday || a.startMinute - b.startMinute));
-    await this.db.batch([
+    const writes = [
       this.db.update(eventTypes).set({ ...columns, ...(input.groupCapacity === undefined ? {} : { groupCapacity }), ...(input.groupWaitlistEnabled === undefined && input.groupCapacity !== null ? {} : { groupWaitlistEnabled }), updatedAt: nextEventTimestamp(timestamp) }).where(eq(eventTypes.id, id)),
       ...(keepsHours ? [] : [this.db.delete(eventScheduleBindings).where(eq(eventScheduleBindings.eventTypeId, id))]),
-      this.db.delete(eventQuestions).where(eq(eventQuestions.eventTypeId, id)),
+      ...(questions.replace ? [this.db.delete(eventQuestions).where(eq(eventQuestions.eventTypeId, id))] : []),
       this.db.delete(recurringAvailabilityWindows).where(eq(recurringAvailabilityWindows.eventTypeId, id)),
-      ...childWrites(this.db, id, input, timestamp),
-    ]);
+      ...childWrites(this.db, id, questions.replace ? input : { ...input, questions: [] }, timestamp),
+    ].map(write => write.toSQL()).map(({ sql: text, params }) => this.binding.prepare(text).bind(...params));
+    await this.binding.batch([...scopeGuard, ...questions.before, ...writes, ...questions.after]);
     return this.get(id);
   }
 
   async updateDetails(id: string, input: EventDetailsInput) {
-    return await replaceEventDetails(this.binding, id, input) ? this.get(id) : undefined;
+    const event = await this.get(id);
+    return event && await replaceEventDetails(this.binding, event, input) ? this.get(id) : undefined;
   }
 
   async replaceRecurringAvailability(id: string, windows: AvailabilityWindowInput[]) {

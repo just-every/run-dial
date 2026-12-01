@@ -2,7 +2,7 @@
 
 # Implemented contract claims
 
-The contract census is 90 done / 51 partial / 48 missing (189 clauses).
+The contract census is 90 done / 52 partial / 47 missing (189 clauses).
 
 Read each claim with its full requirement and acceptance in [CONTRACT.md](../CONTRACT.md). A partial or missing claim keeps its remaining work explicit.
 
@@ -264,11 +264,11 @@ Evidence: None.
 
 Gap: No implementing code yet.
 
-TEAM-006 is missing: Managed event templates.
+TEAM-006 is partial: Managed event templates.
 
-Evidence: None.
+Evidence: `tests/managed-event-templates.test.mjs`, `src/core/features/teams/managed-templates.ts`, `src/core/features/event-types/ui/managed-template-panel.tsx`
 
-Gap: No implementing code yet.
+Gap: Owners can distribute to individually selected active owner-hosts and lock name, duration, questions, location options and email workflows. Payment locks, whole-team distribution, admin and team-manager authority, member-only access and the five-member run remain.
 
 TEAM-007 is missing: Reassignment, absence and delegation.
 

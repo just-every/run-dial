@@ -18,11 +18,13 @@ import { hostSetupChanged } from "../../host-setup";
 import { TeamPagesPanel } from "../../teams/client";
 import type { EventTypeRecord } from "../repository";
 
+type OperatorEvent = EventTypeRecord & { managedHostName?: string | null };
+
 export function EventTypesPage(props: { publicOrigin: string; workspace?: "/app" } | { workspace: "/setup" }) {
   const workspace = props.workspace ?? "/app";
   const setup = useHostSetup();
-  const initialEvents = useWorkspaceRead<EventTypeRecord[]>("/api/app/event-types");
-  const [eventTypes, setEventTypes] = useState<EventTypeRecord[] | undefined>(initialEvents);
+  const initialEvents = useWorkspaceRead<OperatorEvent[]>("/api/app/event-types");
+  const [eventTypes, setEventTypes] = useState<OperatorEvent[] | undefined>(initialEvents);
   const [error, setError] = useState("");
 
   const [revision, setRevision] = useState(0);
@@ -47,7 +49,7 @@ export function EventTypesPage(props: { publicOrigin: string; workspace?: "/app"
   );
 }
 
-function EventTypeRow({ eventType, link, workspace }: { workspace: "/app" | "/setup"; eventType: EventTypeRecord; link?: BookingLink }) {
+function EventTypeRow({ eventType, link, workspace }: { workspace: "/app" | "/setup"; eventType: OperatorEvent; link?: BookingLink }) {
   const navigate = useNavigate(), hydrated = useHydrated(), inFlight = useRef(false);
   const [duplicating, setDuplicating] = useState(false), [error, setError] = useState("");
   const [actionsOpen, setActionsOpen] = useState(false);
@@ -71,6 +73,9 @@ function EventTypeRow({ eventType, link, workspace }: { workspace: "/app" | "/se
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="text-[19px] font-[750] tracking-[-.01em]">{eventType.title}</h2>
+          {eventType.managedHostName !== undefined ? <span className="text-sm text-soft">
+            {eventType.managedHostName ? `Managed for ${eventType.managedHostName}` : "Managed copy"}
+          </span> : null}
           {status ? <span className="text-sm text-soft">{status}</span> : null}
         </div>
         <p className="mt-1 truncate text-sm leading-6 text-soft">{eventType.durationMinutes} minutes · {offeredLocations(eventType).map(location => location.label).join(" or ")} · {eventType.listed ? "Listed on profile" : "Unlisted link only"}</p>

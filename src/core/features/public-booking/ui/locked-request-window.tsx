@@ -1,4 +1,4 @@
-import { wallClockInstants } from "../../availability";
+import { wallClockInstants } from "../../availability/client";
 import { formatZonedTime } from "../../../shared/timezone-lock";
 
 export function LockedRequestWindow({ date, startMinute, endMinute, timezone, browserTimezone }: { date: string; startMinute: number; endMinute: number; timezone: string; browserTimezone: string | null }) {

@@ -5,3 +5,6 @@ export { RoundRobinRepository, forRoundRobinHost, roundRobinClaimPredicate } fro
 export type { RoundRobinAssignment, RoundRobinHost } from "./round-robin-repository";
 export { roundRobinPriorities, roundRobinSchema } from "./round-robin-settings";
 export type { RoundRobinSettings } from "./round-robin-settings";
+export { managedWriteConflict } from "./managed-template-errors";
+export { changedManagedEventFields, enforceManagedFields, readManagedEvent, scopedManagedWriteGuard } from "./managed-template-locks";
+export { managedWorkflowCreation, managedWorkflowUpdate } from "./managed-template-workflows";

@@ -22,7 +22,7 @@ export const applicationTables = [
 
   "analytics_settings", "analytics_connections", "analytics_deliveries",
   "dial_portability_admission",
-  "teams", "team_event_types", "routing_forms", "routing_submissions", "routing_capabilities",
+  "teams", "team_event_types", "managed_event_templates", "managed_event_copies", "managed_event_assertions", "routing_forms", "routing_submissions", "routing_capabilities",
   "webhook_subscriptions", "webhook_deliveries",
   "anonymized_audit",
   "availability_date_override_windows",
@@ -65,7 +65,6 @@ export const applicationTables = [
   "calendar_connection_health_changes",
   "calendar_connections",
   "calendar_deletion_probes",
-  "calendar_free_hosts",
   "calendar_oauth_states",
   "calendar_push_channels",
   "delivery_attempts",

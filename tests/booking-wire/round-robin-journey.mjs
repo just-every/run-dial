@@ -71,7 +71,7 @@ export async function roundRobinJourney({ call, data, future, state, checks }) {
   const longBody = payload(await select("10:30", 60), "long");
   const long = await confirm(longBody);
   assert.deepEqual(long.host, { name: second.name, timezone: eastern, avatarKey: null });
-  assert.deepEqual(long.occurrence, { startAt: start("10:30"), endAt: start("11:30") });
+  assert.deepEqual(long.occurrence, { startAt: start("10:30"), endAt: start("11:30"), sequence: 0 });
   assert.equal(long.calendarState, "not_required");
   const detail = await data(`/api/app/bookings/${long.bookingReference}`);
   assert.equal(detail.assignedHostName, second.name);

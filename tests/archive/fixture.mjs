@@ -79,7 +79,6 @@ const overrides = {
   oc_owner_claims: { email: 'owner@example.test', operator_id: 'owner', issued_at: 1791331200000, consumed_at: 1791331201000, expires_at: 1791331500000, completed: 1 },
   operator_setup_identity: { operator_id: 'owner', onboarding_completed_at: instant },
   host_profiles: { singleton_key: 'default', handle: 'host', timezone: 'UTC' },
-  calendar_free_hosts: { id: calendarFreeHostId, handle: 'calendar-free', timezone: 'UTC', schedule_id: calendarFreeHoursId },
   host_link_copy_reports: copyReport,
   event_types: { calendar_free_host_id: null, status: 'published', duration_minutes: 30, location_type: 'google_meet', slot_increment_minutes: 15, minimum_notice_minutes: 0, booking_horizon_days: 60, duration_options_json: '[30,60]', post_booking_redirect_json: JSON.stringify({ url: 'https://studio.example.test/thank-you', fields: ['event', 'utm_source'] }) },
   event_questions: { kind: 'text', options_json: '[]' },
