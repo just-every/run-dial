@@ -320,3 +320,8 @@ contract("ROUTE-004", "the handoff leaks no capability or answer and cannot be s
   assert.ok(!(await response.text()).includes(formId));
   await context.close();
 });
+
+contract(["ROUTE-001", "AUTH-001", "AUTH-007", "INTEG-006"], "an owner publishes a hosted intake form and an account-free invitee routes once and books with the mapped answer", async () => {
+  const { hostedIntakeJourney } = await import("./external-routing/hosted-journey.mjs");
+  await hostedIntakeJourney(browser, client, eventId, formId);
+});

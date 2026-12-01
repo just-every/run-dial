@@ -95,7 +95,7 @@ export const resourceRoutes=new Hono<ApiEnvironment>()
   return idempotent(c,input,async()=>{
    const nonce=createOpaqueToken(),secret=c.get("runtime").SESSION_SECRET;
    await repository.issue(form.id,await hashToken(nonce,secret),new Date(Date.now()+15*60000).toISOString());
-   const response=await submitRoutingForm(c,form.id,{nonce,answers:input.answers});
+   const response=await submitRoutingForm(c,form.id,{nonce,answers:input.answers},false);
    return {status:response.status,body:await response.json()};
   });
  })

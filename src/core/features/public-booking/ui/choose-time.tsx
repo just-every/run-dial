@@ -11,7 +11,7 @@ import { horizonLastDate } from "../../../shared/booking-horizon";
 import { useRouterState } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { RequestOrder } from "./request-order";
-import { bookingPath } from "./navigation";
+import { bookingPath, intakeReference } from "./navigation";
 import { errorMessage, publicApi } from "../../../api/client";
 import { TimezoneControl } from "./timezone-control";
 import { deviceTimezone } from "../../../shared/timezone-choices";
@@ -48,7 +48,7 @@ export function ChooseTime({ data, embedded = false, preview = false }: { data: 
   useEffect(() => {
     const restore = () => {
       const query = new URLSearchParams(window.location.search);
-      setHasRecoveryDraft(Boolean(readRecoveryDraft(data.profile.handle, data.eventType.slug)));
+      setHasRecoveryDraft(Boolean(readRecoveryDraft(data.profile.handle, data.eventType.slug, intakeReference(query))));
       const savedDuration = Number(query.get("durationMinutes"));
       setDurationMinutes(eventDurationOptions(data.eventType).includes(savedDuration) ? savedDuration : data.eventType.durationMinutes);
       const savedZone = lockedTimezone ? null : query.get("timezone");

@@ -13,7 +13,9 @@
       "height": 1000
     }
   ],
-  "contractChanges": {},
+  "contractChanges": {
+    "ROUTE-001": "Partial. Owners can publish and edit hosted, account-free text intake forms with required questions, event routing, a fallback message and editable booking answer mappings."
+  },
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,

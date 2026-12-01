@@ -14,7 +14,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useHydrated } from "../../../app/use-hydrated";
 import { useDocumentData } from "../../../app/document-data";
 import { errorMessage, publicApi } from "../../../api/client";
-import { bookingPath, manageToken } from "./navigation";
+import { bookingPath, intakeReference, manageToken } from "./navigation";
 import { PublicHeader, PublicTheme } from "./public-shell";
 import { PublicRecoveryPage } from "./recovery-page";
 import { FlowShell, formatRange } from "./flow-shell";
@@ -55,7 +55,9 @@ function BookingDetailsContent({ handle, slug, capability, embedded }: { handle:
   const [email, setEmail] = useState(linkContext.email ?? "");
   const [locationId, setLocationId] = useState(initial?.event.locations?.length === 1 ? initial.event.locations[0].key : "");
   const [locationInput, setLocationInput] = useState("");
-  const link = new URLSearchParams(search).get("link") || undefined;
+  const query = new URLSearchParams(search);
+  const link = query.get("link") || undefined;
+  const intake = intakeReference(query);
   const [notice, setNotice] = useState("");
   const [saving, setSaving] = useState(false);
   const [selectionError, setSelectionError] = useState("");
@@ -89,11 +91,11 @@ function BookingDetailsContent({ handle, slug, capability, embedded }: { handle:
   }, [handle, inviteeTimezone, nonce, slug, startAt, linkContext, link]);
   useEffect(() => {
     const reads = order.current, writes = submissions.current;
-    const draft = readRecoveryDraft(handle, slug);
+    const draft = readRecoveryDraft(handle, slug, intake);
     if (draft) { initializedQuestions.current = true; setName(draft.name); setEmail(draft.email); setLocationId(draft.locationId || (initial?.event.locations?.length === 1 ? initial.event.locations[0].key : "")); setLocationInput(draft.locationInput ?? ""); setAnswers(initial ? retainConfiguredAnswers(initial.event.questions, draft.answers) : draft.answers); }
     void refreshSelection();
     return () => { reads.invalidate(); writes.invalidate(); };
-  }, [handle, slug, refreshSelection]);
+  }, [handle, slug, refreshSelection, intake]);
   if (missing) return <PublicRecoveryPage kind="booking" />;
   if (!selection || !data) return <PublicTheme><PublicHeader embedded={embedded} step={2} /><main className="pb-loading">{selectionError ? <><p>{selectionError}</p><button type="button" className="pb-secondary-button" disabled={!hydrated} onClick={() => void refreshSelection()}>Reload selected time</button></> : "Loading your details…"}</main></PublicTheme>;
   const currentSelection = selection;
@@ -129,7 +131,7 @@ function BookingDetailsContent({ handle, slug, capability, embedded }: { handle:
         const refused = attempt.current.refuse(response.status, failure?.error?.code);
         setPending(attempt.current.pending);
         if (refused && ((response.status === 409 && ["slot_taken", "slot_unavailable"].includes(failure?.error?.code ?? "")) || failure?.error?.code === "invalid_duration")) {
-          if (!rememberRecoveryDraft(handle, slug, { name: input.name, email: input.email, answers: input.answers, locationId: input.locationId, locationInput: input.locationInput })) {
+          if (!rememberRecoveryDraft(handle, slug, { name: input.name, email: input.email, answers: input.answers, intake, locationId: input.locationId, locationInput: input.locationInput })) {
             setNotice("That choice is no longer available. Your browser could not save your details. Allow session storage, then confirm again to choose another time.");
             return;
           }
@@ -158,7 +160,7 @@ function BookingDetailsContent({ handle, slug, capability, embedded }: { handle:
         // PAY-001: the slot is held while the invitee pays; Stripe's signed event confirms the booking.
         const step = await response.json() as unknown as { payment?: { checkoutUrl: string }; approvalRequired?: boolean; approval?: {url:string} };
         if (!currentSubmission()) return;
-        forgetRecoveryDraft(handle, slug);
+        forgetRecoveryDraft(handle, slug, intake);
         if(step.approvalRequired&&step.approval){if (!embedded) rememberPendingAnalytics(step.approval.url);window.location.assign(step.approval.url);return;}
         if(!step.payment)throw new Error("Confirmation result is missing its next step");
         if (!embedded) rememberPendingAnalytics(`/book/${handle}/${slug}/confirmed`);
@@ -167,7 +169,7 @@ function BookingDetailsContent({ handle, slug, capability, embedded }: { handle:
       }
       const confirmation = await response.json() as CommittedConfirmation;
       if (!currentSubmission()) return;
-      forgetRecoveryDraft(handle, slug);
+      forgetRecoveryDraft(handle, slug, intake);
       if (await completeBooking(confirmation, embedded, search)) return;
       const token = manageToken(confirmation.manageUrl);
       if (!token) { setNotice("Your booking was recorded, but its receipt could not be opened. Check your confirmation email."); return; }
