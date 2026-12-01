@@ -83,7 +83,7 @@ export class AvailabilityService {
     if (!profile || !event || event.status !== "published") return undefined;
     const selectedDuration = resolveEventDuration(event, durationMinutes ?? retainedDurationMinutes, retainedDurationMinutes);
     if (selectedDuration === undefined) return { kind: "invalid_duration" };
-    return this.listEventWeek({ ...event, durationMinutes: selectedDuration }, profile.timezone, week ?? hostDateAt(now, profile.timezone), inviteeTimeZone, now, "cached", excludedBookingId);
+    return this.listEventWeek({ ...event, durationMinutes: selectedDuration }, profile.timezone, week ?? hostDateAt(now, profile.timezone), inviteeTimeZone, now, excludedBookingId);
   }
 
   private async resolveManagedEvent(eventTypeId:string,bookingId:string) {
@@ -129,7 +129,7 @@ export class AvailabilityService {
     const loaded = await this.loadInput({ ...event, durationMinutes: selectedDuration }, profile.timezone, hostDateForInstant(startAt, profile.timezone), 1, now, "fresh", options);
     if (!loaded) return { kind: "calendar_unavailable" as const };
     const diagnosis = diagnoseAvailability(loaded.input, startAt, now);
-    if (diagnosis.valid && loaded.matcher && !loaded.matcher({ ...diagnosis, hostOffset: "" })) {
+    if (diagnosis.valid && loaded.matcher && !loaded.matcher(diagnosis)) {
       diagnosis.valid = false;
       diagnosis.exclusions.push("collective_hosts");
     }
@@ -142,16 +142,13 @@ export class AvailabilityService {
     firstDate: string,
     inviteeTimeZone: string | undefined,
     now: Date,
-    freshness: "cached" | "fresh" = "cached",
     excludedBookingId?: string,
-    operatorOverride: OperatorAvailabilityOptions = { overrideNoticeAndHorizon: false },
-    days = 7,
   ): Promise<AvailabilityResult> {
-    const loaded = await this.loadInput(event, hostTimeZone, firstDate, days, now, freshness, operatorOverride, excludedBookingId);
+    const loaded = await this.loadInput(event, hostTimeZone, firstDate, 7, now, "cached", { overrideNoticeAndHorizon: false }, excludedBookingId);
     if (!loaded) return { state: "temporarily_unavailable", provider: "calendar_provider_unavailable", slots: [] };
     const { input, range } = loaded;
     const slots = listAvailableSlots(input).filter(slot => (!event.bookingLink?.offeredStarts || event.bookingLink.offeredStarts.includes(slot.startAt)) && (!loaded.matcher || loaded.matcher(slot)));
-    const rankedSlots = slots.length && operatorOverride.includeRecommendations !== false
+    const rankedSlots = slots.length
       ? rankSlots(slots, buildRecommendationContext(input, range, inviteeTimeZone), slots.length) : [];
     return { state: "available", calendarRequired: loaded.calendarRequired, week: firstDate, slots, recommendations: rankedSlots.slice(0, 5), rankedSlots };
   }

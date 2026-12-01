@@ -3,6 +3,7 @@ import { collectiveEventSupported, type CollectiveAssignment } from "../teams";
 
 type Placement = {
   eventId: string;
+  hostTimezone: string;
   collective?: CollectiveAssignment;
   occupiedStartAt: string;
   occupiedEndAt: string;
@@ -23,6 +24,7 @@ export function collectiveClaimPredicate(input: Placement) {
       SELECT 1 FROM collective_events configuration JOIN event_types event ON event.id = configuration.id
       WHERE event.id = ? AND event.updated_at = ? AND configuration.revision = ?
         AND event.status = 'published' AND ${collectiveEventSupported}
+        AND EXISTS (SELECT 1 FROM host_profiles WHERE singleton_key = 'default' AND timezone = ?)
     ) AND NOT EXISTS (
       SELECT 1 FROM json_each(?) selected LEFT JOIN collective_hosts host ON host.id = json_extract(selected.value, '$.id')
       WHERE host.id IS NULL OR host.revision <> json_extract(selected.value, '$.revision')
@@ -35,7 +37,7 @@ export function collectiveClaimPredicate(input: Placement) {
             AND occurrence.occupied_start_at < ? AND occurrence.occupied_end_at > ?
         )
     )`,
-    params: [input.eventId, eventUpdatedAt, revision, JSON.stringify(hosts), bookingId, input.occupiedEndAt, input.occupiedStartAt],
+    params: [input.eventId, eventUpdatedAt, revision, input.hostTimezone, JSON.stringify(hosts), bookingId, input.occupiedEndAt, input.occupiedStartAt],
   };
 }
 

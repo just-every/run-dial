@@ -15,6 +15,7 @@ type GuardInput = Pick<BookingClaim, "event" | "hostTimezone" | "selection" | "i
 export async function slotClaimGuard(binding: D1Database, input: GuardInput, admission: Admission, linkId?: string | null, exceptHoldId?: string, exceptApprovalId?: string) {
   const placement = await placementGuard(binding, {
     eventId: input.event.id, capacity: input.event.groupCapacity, collective: input.collective,
+    hostDayBookingLimit: input.event.hostDayBookingLimit,
     hostTimezone: input.hostTimezone, hostDate: input.hostDate, selection: input.selection,
     inviteeEmail: input.invitee.email, occupiedStartAt: input.occupiedStartAt, occupiedEndAt: input.occupiedEndAt,
     linkId: linkId ?? undefined, exceptHoldId, exceptApprovalId,
@@ -28,6 +29,7 @@ export async function slotClaimGuard(binding: D1Database, input: GuardInput, adm
 type PlacementInput = Pick<GuardInput, "hostTimezone" | "selection" | "occupiedStartAt" | "occupiedEndAt" | "hostDate" | "collective"> & {
   eventId: string;
   capacity?: number | null;
+  hostDayBookingLimit?: number | null;
   inviteeEmail: string;
   excludedBookingId?: string;
   linkId?: string;
@@ -38,13 +40,22 @@ type PlacementInput = Pick<GuardInput, "hostTimezone" | "selection" | "occupiedS
 export async function placementGuard(binding: D1Database, input: PlacementInput): Promise<Admission> {
   const { eventId, hostTimezone, hostDate, selection, occupiedStartAt, occupiedEndAt, excludedBookingId } = input;
   const limits = await new BookingLimits(binding).predicate(eventId, hostTimezone, selection.startAt, selection.endAt, input.inviteeEmail, excludedBookingId);
-  const hostDay = `NOT EXISTS (SELECT 1 FROM event_types event WHERE event.id = ? AND event.host_day_booking_limit IS NOT NULL AND (
-    SELECT count(*) FROM booking_occurrences o JOIN bookings b ON b.id = o.booking_id
-    WHERE o.is_current = 1 AND o.blocks_time = 1 AND b.state IN ('confirmed', 'rescheduled') AND b.id IS NOT ? AND o.host_date = ?
-      AND ${input.collective ? "b.event_type_id = event.id" : "NOT EXISTS (SELECT 1 FROM collective_booking_hosts assigned WHERE assigned.booking_id = b.id)"}
-  ) >= event.host_day_booking_limit)`;
+  const limit = input.hostDayBookingLimit === undefined
+    ? { sql: "SELECT host_day_booking_limit AS cap FROM event_types WHERE id = ?", params: [eventId] }
+    : { sql: "SELECT ? AS cap", params: [input.hostDayBookingLimit] };
+  const hostScope = input.collective
+    ? { sql: "b.event_type_id = ?", params: [eventId] }
+    : { sql: "NOT EXISTS (SELECT 1 FROM collective_booking_hosts assigned WHERE assigned.booking_id = b.id)", params: [] };
+  const hostDay = {
+    sql: `NOT EXISTS (SELECT 1 FROM (${limit.sql}) WHERE cap IS NOT NULL AND (
+      SELECT count(*) FROM booking_occurrences o JOIN bookings b ON b.id = o.booking_id
+      WHERE o.is_current = 1 AND o.blocks_time = 1 AND b.state IN ('confirmed', 'rescheduled') AND b.id IS NOT ? AND o.host_date = ?
+        AND ${hostScope.sql}
+    ) >= cap)`,
+    params: [...limit.params, excludedBookingId ?? null, hostDate, ...hostScope.params],
+  };
   const collective = collectiveClaimPredicate(input);
-  const checks = [limits, { sql: hostDay, params: [eventId, excludedBookingId ?? null, hostDate] }, collective];
+  const checks = [limits, hostDay, collective];
   if (!input.collective) {
     checks.push(
       groupClaimPredicate(eventId, input.capacity),

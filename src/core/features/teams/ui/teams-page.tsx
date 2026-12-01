@@ -60,7 +60,7 @@ export function TeamsPage() {
       <Card className="p-5">
         <form onSubmit={createTeam}>
           <fieldset disabled={locked} className="flex flex-wrap items-end gap-3">
-            <legend className="mb-3 text-lg font-bold">Teams</legend>
+            <legend className="mb-3 text-lg font-bold">Create a team</legend>
             <label className="grid gap-2 text-sm font-semibold">Team name<Input required maxLength={120} value={name} onChange={event => setName(event.target.value)} /></label>
             <Button type="submit">Create team</Button>
           </fieldset>

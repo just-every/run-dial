@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 import { Button, Card, Input, Select } from "../../../app/ui/primitives";
 import type { EventTypeRecord } from "../../event-types";
 import type { CollectiveEvent, CollectiveEventInput, CollectiveHost } from "../collective-input";
@@ -14,6 +14,7 @@ export function CollectiveEventEditor({ hosts, teams, events, configuration, bus
   busy: boolean;
   onSave(teamId: string, eventId: string, input: CollectiveEventInput): Promise<boolean>;
 }) {
+  const formId = useId();
   const [teamId, setTeam] = useState(configuration?.teamId ?? "");
   const [eventId, setEvent] = useState(configuration?.eventTypeId ?? "");
   const [requiredHostIds, setRequired] = useState(configuration?.requiredHostIds ?? []);
@@ -41,14 +42,27 @@ export function CollectiveEventEditor({ hosts, teams, events, configuration, bus
       <fieldset disabled={busy} className="grid min-w-0 gap-4">
         <legend className="mb-3 text-lg font-bold">{configuration ? "Edit host assignment" : "Set up a collective event"}</legend>
         {!configuration ? <div className="grid gap-4 sm:grid-cols-2">
-          <label className="grid gap-2 text-sm font-semibold">Team<Select required value={teamId} onChange={event => setTeam(event.target.value)}><option value="">Choose a team</option>{teams.map(team => <option key={team.id} value={team.id}>{team.name}</option>)}</Select></label>
-          <label className="grid gap-2 text-sm font-semibold">Event draft<Select required value={eventId} onChange={event => setEvent(event.target.value)}><option value="">Choose a draft</option>{events.map(event => <option key={event.id} value={event.id}>{event.title}</option>)}</Select></label>
+          <div className="grid gap-2 text-sm font-semibold">
+            <label htmlFor={`${formId}-team`}>Team</label>
+            <Select id={`${formId}-team`} required value={teamId} onChange={event => setTeam(event.target.value)}>
+              <option value="">Choose a team</option>{teams.map(team => <option key={team.id} value={team.id}>{team.name}</option>)}
+            </Select>
+          </div>
+          <div className="grid gap-2 text-sm font-semibold">
+            <label htmlFor={`${formId}-event`}>Event draft</label>
+            <Select id={`${formId}-event`} required value={eventId} onChange={event => setEvent(event.target.value)}>
+              <option value="">Choose a draft</option>{events.map(event => <option key={event.id} value={event.id}>{event.title}</option>)}
+            </Select>
+          </div>
         </div> : null}
         <fieldset className="grid gap-2">
           <legend className="mb-2 text-sm font-semibold">Host participation</legend>
-          {hosts.map(host => <label key={host.id} className="grid gap-1 sm:grid-cols-[1fr_auto] sm:items-center"><span>{host.name} <span className="text-sm text-muted">({host.timezone})</span></span><Select value={requiredHostIds.includes(host.id) ? "required" : optionalHostIds.includes(host.id) ? "optional" : ""} onChange={event => assign(host.id, event.target.value)}>
-            <option value="">Excluded</option><option value="required">Required</option><option value="optional">Optional</option>
-          </Select></label>)}
+          {hosts.map(host => <div key={host.id} className="grid gap-1 sm:grid-cols-[1fr_auto] sm:items-center">
+            <label htmlFor={`${formId}-${host.id}`}>{host.name} <span className="text-sm text-muted">({host.timezone})</span></label>
+            <Select id={`${formId}-${host.id}`} value={requiredHostIds.includes(host.id) ? "required" : optionalHostIds.includes(host.id) ? "optional" : ""} onChange={event => assign(host.id, event.target.value)}>
+              <option value="">Excluded</option><option value="required">Required</option><option value="optional">Optional</option>
+            </Select>
+          </div>)}
         </fieldset>
         <label className="grid max-w-fit gap-2 text-sm font-semibold">Minimum optional hosts<Input required type="number" min={0} max={optionalHostIds.length} value={minimumOptional} onChange={event => setMinimum(Number(event.target.value))} /></label>
         <Button className="justify-self-start" type="submit" disabled={!requiredHostIds.length || requiredHostIds.length + minimumOptional < 2}>Save host assignment</Button>

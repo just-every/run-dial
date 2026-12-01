@@ -260,7 +260,7 @@ Gap: No implementing code yet.
 
 TEAM-005 is partial: Collective events.
 
-Evidence: `tests/collective-events.test.mjs`, `tests/booking-wire/collective-journey.mjs`
+Evidence: `tests/collective-events.test.mjs`, `tests/booking-axe/collective.mjs`
 
 Gap: Calendar-free workspace hosts have weekly hours in their own zones. A free published event uses the selected duration, required hosts and an optional minimum. The booking transaction claims the assigned hosts and subsequent moves recheck the same hosts. Connected calendars and meeting delivery, participant mail and its location privacy are still open.
 

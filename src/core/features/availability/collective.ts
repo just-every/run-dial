@@ -20,7 +20,7 @@ export function matchCollectiveSlots(
   const optional = rescheduling ? [] : configuration.optionalHostIds;
   const minimum = rescheduling ? 0 : configuration.minimumOptional;
 
-  return (slot: AvailableSlot): CollectiveAssignment | undefined => {
+  return (slot: Pick<AvailableSlot, "startAt" | "endAt" | "hostDate">): CollectiveAssignment | undefined => {
     if (event.hostDayBookingLimit !== null && (hostDayCounts.get(slot.hostDate) ?? 0) >= event.hostDayBookingLimit) return undefined;
     // An existing collective booking must retain its entire original assignment.
     if (required.length < 1 || hosts.length < 2 || required.length + optional.length !== schedules.size) return undefined;

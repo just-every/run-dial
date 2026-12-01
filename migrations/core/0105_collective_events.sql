@@ -59,3 +59,11 @@ CREATE TRIGGER collective_terms_update BEFORE UPDATE ON event_type_payment_terms
 WHEN (NEW.deposit_kind <> 'none' OR NEW.late_cancel_fee_cents > 0 OR NEW.no_show_fee_cents > 0)
   AND EXISTS (SELECT 1 FROM collective_events WHERE id = NEW.event_type_id)
 BEGIN SELECT RAISE(ABORT, 'collective_configuration_unsupported'); END;
+
+CREATE TRIGGER collective_no_private_link BEFORE INSERT ON booking_links
+WHEN EXISTS (SELECT 1 FROM collective_events WHERE id = NEW.event_type_id)
+BEGIN SELECT RAISE(ABORT, 'collective_configuration_unsupported'); END;
+
+CREATE TRIGGER collective_no_poll BEFORE INSERT ON meeting_polls
+WHEN EXISTS (SELECT 1 FROM collective_events WHERE id = NEW.event_type_id)
+BEGIN SELECT RAISE(ABORT, 'collective_configuration_unsupported'); END;

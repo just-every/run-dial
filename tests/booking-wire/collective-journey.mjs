@@ -113,6 +113,10 @@ export async function collectiveJourney(rt) {
   }));
   assert.equal(independent.length, 2);
 
+  await save(team, collective, { ...firstConfig, optionalHostIds: [eastern.id, other.id] });
+  await rt.data(roster + '/' + eastern.id, { ...hostInputs[2], windows: [] }, 200, 'PUT');
+  assert.ok((await availability(collective, 60)).includes(at(2, 13)), 'a second optional host can meet the minimum by themselves');
+  await rt.data(roster + '/' + eastern.id, hostInputs[2], 200, 'PUT');
   const original = at(2, 13);
   const booking = (await confirm(collective, payload(await select(door(collective), original, 20, 60), original, 20, 60), 201, 20)).body;
   assert.equal(booking.calendarState, 'not_required');
@@ -146,4 +150,10 @@ export async function collectiveJourney(rt) {
   await publicData(manage + '/cancel', {}, 200, 40);
   assert.ok((await availability(contender, 60)).includes(newTime), 'cancellation releases the shared host');
   assert.equal((await rt.db.prepare("SELECT count(*) AS count FROM delivery_outbox WHERE kind = 'calendar_upsert'").first()).count, 0);
+  const preview = await rt.data('/api/app/privacy/preview', { email: 'collective-20@example.test' });
+  const erased = await rt.data('/api/app/privacy/erase', { email: 'collective-20@example.test', confirmation: preview.confirmation, expiresAt: preview.expiresAt });
+  assert.equal(erased.localComplete, true);
+  assert.equal((await rt.db.prepare('SELECT count(*) AS count FROM collective_booking_hosts WHERE booking_id = ?').bind(booking.bookingReference).first()).count, 0);
+  assert.equal((await rt.data('/api/app/teams/collective')).hosts.length, 4);
+
 }
