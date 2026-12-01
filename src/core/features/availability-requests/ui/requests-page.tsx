@@ -111,7 +111,7 @@ export function RequestsInboxPage() {
   const record = open ? <div className="grid min-w-0 gap-5">
     <RecordBack href={list} label="Requests" className="xl:hidden" />
     {errorLine}{noticeLine}
-    {active ? <RequestDetail key={active.id} hostTimezone={hostTimezone} working={working} request={active} onTransition={transition} onErase={erase} />
+    {active ? <RequestDetail key={active.id} hostTimezone={active.hostTimezone} working={working} request={active} onTransition={transition} onErase={erase} />
       : requests === undefined && error ? <WorkspaceLoadState error={error} onRetry={() => { setError(""); return load(); }} /> : error ? null : <p role="status" className="text-sm text-muted">Loading request…</p>}
   </div> : undefined;
 

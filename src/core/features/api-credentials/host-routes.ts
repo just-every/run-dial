@@ -24,7 +24,9 @@ export const credentialHostRoutes=new Hono<AppEnvironment>()
   const db=c.get("apiDatabase"),host=(await apiHosts(db)).find(host=>host.id===c.req.param("id"));
   if(!host)return apiError(c,404,"host_not_found","Choose an active host.");
   const {eventTypeId}=c.req.valid("json");
-  if(!await db.prepare("SELECT id FROM event_types WHERE id=?").bind(eventTypeId).first())return apiError(c,404,"event_not_found","Choose an existing event type.");
+  const event=await c.get("services").eventTypes.getEventType(eventTypeId);
+  if(!event)return apiError(c,404,"event_not_found","Choose an existing event type.");
+  if(event.calendarFreeHostId)return apiError(c,409,"host_transfer_unavailable","This event is assigned to a calendar-free booking host.");
   if(await db.prepare("SELECT id FROM api_hosts WHERE id=?").bind(host.id).first()){
     await db.prepare("INSERT INTO api_event_hosts(event_type_id,host_id) VALUES(?,?) ON CONFLICT(event_type_id) DO UPDATE SET host_id=excluded.host_id").bind(eventTypeId,host.id).run();
   }else await db.prepare("DELETE FROM api_event_hosts WHERE event_type_id=?").bind(eventTypeId).run();

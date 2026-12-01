@@ -11,8 +11,8 @@ export class RoutingRepository {
   return await this.db.prepare("SELECT id,title,host_id AS hostId,config_json AS configJson FROM routing_forms WHERE id=?").bind(id).first<FormRow>();
  }
  async target(eventId:string,teamId?:string) {
-  return this.db.prepare(`SELECT e.slug,p.handle FROM event_types e JOIN host_profiles p ON p.singleton_key='default'
-   WHERE e.id=? AND e.status='published' AND (? IS NULL OR EXISTS(SELECT 1 FROM team_event_types m JOIN teams t ON t.id=m.team_id WHERE m.team_id=? AND m.event_type_id=e.id AND t.host_id=p.id))`)
+  return this.db.prepare(`SELECT e.slug,p.handle FROM event_types e JOIN scheduling_host_profiles p ON p.calendar_free_host_id IS e.calendar_free_host_id
+   WHERE e.id=? AND e.status='published' AND (? IS NULL OR EXISTS(SELECT 1 FROM team_event_types m JOIN teams t ON t.id=m.team_id WHERE m.team_id=? AND m.event_type_id=e.id AND t.host_id=(SELECT id FROM host_profiles WHERE singleton_key='default')))`)
    .bind(eventId,teamId??null,teamId??null).first<{slug:string;handle:string}>();
  }
  async create(input:RoutingForm,hostId:string) {

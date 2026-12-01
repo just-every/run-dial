@@ -12,6 +12,8 @@ const json = new DatabaseSync(':memory:');
 const confirmation = json.prepare("SELECT CASE WHEN json_type(?1, '$.inviteeConfirmationEnabled') IS NULL THEN json_set(?1, '$.inviteeConfirmationEnabled', json('true')) ELSE ?1 END AS templates_json");
 const invitation = json.prepare("SELECT CASE WHEN json_type(?1, '$.invitationManageLinkEnabled') IS NULL THEN json_set(?1, '$.invitationManageLinkEnabled', json('true')) ELSE ?1 END AS templates_json");
 export const rowUpgrades = {
+  // Ownership views and webhook guards preserve existing archive rows.
+  'core/0106_calendar_free_host_authority.sql': (_table, row) => row,
   'core/0105_calendar_free_hosts.sql': (table, row) => ['event_types', 'bookings'].includes(table) ? { ...row, calendar_free_host_id: null } : row,
   // Older events retain the same English confirmation after restoration.
   'core/0104_confirmation_language.sql': (table, row) => table === 'event_types' ? { ...row, confirmation_language: 'en' } : row,

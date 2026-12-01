@@ -22,7 +22,7 @@ async function webhookPorts() {
 
 async function wireJourney(t, feature) {
   const state = await mkdtemp(resolve(tmpdir(), "dial-booking-wire-"));
-  const [port, inspector, receiver] = feature === "webhooks" ? await webhookPorts() : [15754, 15755, 15756];
+  const [port, inspector, receiver] = ["webhooks", "calendar-free-hosts"].includes(feature) ? await webhookPorts() : [15754, 15755, 15756];
   const origin = `http://127.0.0.1:${port}`, config = "tests/booking-wire/worker.wrangler.toml";
   const env = { ...process.env, CI: "1", DIAL_REVIEW_ORIGIN: origin, DIAL_WEBHOOK_RECEIVER_PORT: String(receiver), ...(feature==="poll-reminders"?{DIAL_POLL_PHASE:"before-restart",DIAL_POLL_RESTART_STATE:resolve(state,"poll-restart.json")}: {}) };
   let server, nativeRuntime, output = "";

@@ -7,6 +7,7 @@ import { api, errorMessage } from "../../../api/client";
 import { useHydrated } from "../../../app/use-hydrated";
 import { PageHeader } from "../../../app/ui/page-header";
 import { Button, Card, Input, Select, buttonClassName, noticeClassName, PlainLink } from "../../../app/ui/primitives";
+import { useCalendarFreeHosts } from "../../host-profile/client";
 import type { EventTypeRecord } from "../../event-types";
 import type { OperatorRequest } from "../../availability-requests";
 import { OperatorQuestion } from "./operator-question";
@@ -23,7 +24,8 @@ function CreateBookingForm({ requestId }: { requestId?: string }) {
   const navigate = useNavigate();
   const [timezone, setTimezone] = useState("UTC");
   const [inviteeTimezone, setInviteeTimezone] = useState("UTC");
-  const [hostTimezone, setHostTimezone] = useState<string | null>();
+  const [primaryTimezone, setPrimaryTimezone] = useState<string | null>();
+  const { hosts, error: hostsError, load: loadHosts } = useCalendarFreeHosts();
   const [events, setEvents] = useState<EventTypeRecord[]>();
   const [request, setRequest] = useState<OperatorRequest>();
   const [eventTypeId, setEventTypeId] = useState("");
@@ -47,7 +49,7 @@ function CreateBookingForm({ requestId }: { requestId?: string }) {
         const next = await eventResponse.json();
         setEvents(next); setEventTypeId((current) => current || next[0]?.id || "");
         const profile = await profileResponse.json();
-        setHostTimezone(profile?.timezone ?? null);
+        setPrimaryTimezone(profile?.timezone ?? null);
         if (profile) { setTimezone(profile.timezone); if (!requestId) setInviteeTimezone(profile.timezone); }
         if (requestId) {
           const response = await api.api.app["availability-requests"][":id"].$get({ param: { id: requestId } });
@@ -60,6 +62,7 @@ function CreateBookingForm({ requestId }: { requestId?: string }) {
     })();
   }, [requestId]);
   const event = events?.find((entry) => entry.id === eventTypeId);
+  const hostTimezone = event?.calendarFreeHostId ? hosts?.find(host => host.id === event.calendarFreeHostId)?.timezone : primaryTimezone;
   const options = event ? offeredLocations(event) : [];
   const selectedLocation = locationId || (options.length === 1 ? options[0].id : "");
   const candidates = useMemo(() => resolveOperatorTime(startLocal, timezone), [startLocal, timezone]);
@@ -83,6 +86,7 @@ function CreateBookingForm({ requestId }: { requestId?: string }) {
   return <div className="grid gap-7">
     <PageHeader title={request ? `Book time with ${request.inviteeName}` : "Create booking"} description={request ? `This will link the agreed booking to ${request.eventTitle} and notify the invitee once.` : "Calendar availability is checked before the booking is written."} />
     {notice ? <p role="alert" className={noticeClassName("error", "font-semibold")}>{notice}</p> : null}
+    {event?.calendarFreeHostId && hostsError ? <p role="alert" className={noticeClassName("error")}>{hostsError} <button type="button" className="underline" onClick={() => void loadHosts()}>Reload booking hosts</button></p> : null}
     {hostTimezone === null ? <p role="status" className={noticeClassName("warning")}>Set up the host profile before creating a booking. <Link to="/app/profile" className="font-semibold underline">Set up host profile</Link></p> : null}
     {events && !events.length ? <p role="status" className={noticeClassName("warning")}>Create an event type before creating a booking.</p> : null}
     {request && !event ? <p role="status" className={noticeClassName("warning")}>This request’s event type is no longer available. Return to requests to review it.</p> : null}

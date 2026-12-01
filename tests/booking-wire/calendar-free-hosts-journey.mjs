@@ -1,9 +1,19 @@
 import assert from "node:assert/strict";
+import { recipient, textBody, wireMail } from "./mail-contracts.mjs";
+import { webhookReceiver } from "./webhook-receiver.mjs";
 
 const everyDay = (startMinute, endMinute) => Array.from({ length: 7 }, (_, weekday) => ({ weekday, startMinute, endMinute }));
 
-export async function calendarFreeHostsJourney({ call, data, future, state, checks }) {
-  await call("/api/app/calendar/connection", undefined, 204, "DELETE");
+export async function calendarFreeHostsJourney(harness) {
+  const receiver = await webhookReceiver();
+  try {
+    await runCalendarFreeHosts(harness, receiver);
+  } finally {
+    await receiver.close();
+  }
+}
+
+async function runCalendarFreeHosts({ call, data, future, state, deliver, checks }, receiver) {
   const primary = { handle: "dial-host", name: "Dial Host", title: "Host", biography: "Primary scheduler", timezone: "UTC", focusAreas: [], socialProof: [] };
   await data("/api/app/profile", primary, 200, "PATCH");
   const host = { handle: "west-coast", name: "West Coast Host", title: "Advisor", biography: "West coast scheduler", timezone: "America/Los_Angeles", windows: everyDay(360, 480) };
@@ -13,6 +23,7 @@ export async function calendarFreeHostsJourney({ call, data, future, state, chec
   await anonymous.arrayBuffer();
   assert.equal((await data("/api/app/calendar-free-hosts", { ...host, handle: primary.handle }, 409)).error.code, "host_handle_taken");
   const secondary = await data("/api/app/calendar-free-hosts", host, 201);
+  const primaryProfile = await data("/api/app/profile");
   assert.equal((await data("/api/app/profile", { ...primary, handle: host.handle }, 409, "PATCH")).error.code, "host_handle_taken");
 
   const create = async (slug, options) => {
@@ -30,7 +41,7 @@ export async function calendarFreeHostsJourney({ call, data, future, state, chec
   const shiftHours = Number(new Intl.DateTimeFormat("en-GB", { timeZone: host.timezone, hour: "2-digit", hourCycle: "h23" }).format(morningUtc));
   const firstCommonStart = (13 + 6 - shiftHours) * 60;
   const a = await create("first-host-consult", { availability: everyDay(firstCommonStart - 60, firstCommonStart + 60) });
-  const b = await create("second-host-consult", { calendarFreeHostId: secondary.id });
+  const b = await create("second-host-consult", { calendarFreeHostId: secondary.id, alternativeRequestsEnabled: true });
   const bOther = await create("second-host-follow-up", { calendarFreeHostId: secondary.id });
   assert.deepEqual(b.availability, host.windows);
 
@@ -51,11 +62,44 @@ export async function calendarFreeHostsJourney({ call, data, future, state, chec
   await call(`/api/public/events/${host.handle}/${a.slug}`, undefined, 404);
   await call(`/api/public${pathFor(primary.handle, b)}/availability?week=${future}`, undefined, 404);
 
-  const aBefore = await availability(aPage), bBefore = await availability(bPage);
   const startAt = new Date(Date.parse(`${future}T00:00:00.000Z`) + firstCommonStart * 60_000).toISOString();
+  // A connected primary calendar may suppress the time only on the primary page.
+  await data("/wire/event", { id: "primary-calendar-conflict", payload: {
+    id: "primary-calendar-conflict", status: "confirmed", transparency: "opaque",
+    start: { dateTime: startAt }, end: { dateTime: new Date(Date.parse(startAt) + 1800_000).toISOString() },
+  } });
+  await call("/__fixtures/calendar-cache-expired", undefined, 204);
+  assert.equal((await availability(aPage)).slots.some(slot => slot.startAt === startAt), false);
+  assert.equal((await availability(bPage)).slots.some(slot => slot.startAt === startAt), true);
+  await data("/wire/event", { id: "primary-calendar-conflict", remove: true });
+  await call("/api/app/calendar/connection", undefined, 204, "DELETE");
+  const aBefore = await availability(aPage), bBefore = await availability(bPage);
   assert.equal(bBefore.slots[0].startAt, startAt, "B’s 06:00 starts at the corresponding UTC instant");
   assert.ok(aBefore.slots.some(slot => slot.startAt === startAt));
   assert.equal(aBefore.slots[0].startAt, new Date(Date.parse(startAt) - 3600_000).toISOString());
+
+  const correspondence = `/api/app/event-types/${b.id}/correspondence`;
+  const currentMail = await data(correspondence);
+  await data(correspondence, { ...currentMail, templates: {
+    ...currentMail.templates, reminderSubject: "Reminder from {host name}",
+    reminderBody: "You are meeting {host name}.\n{manage link}",
+  } }, 200, "PUT");
+  const subscribe = (scope, scopeId) => data("/api/app/webhooks", {
+    endpoint: `https://receiver.synthetic.test/${scope}`, events: ["booking.created.v1"], scope, scopeId,
+  }, 201);
+  const [workspaceWebhook, primaryWebhook] = await Promise.all([subscribe("workspace", null), subscribe("host", primaryProfile.id)]);
+  const issueCredential = scope => data("/api/app/api-credentials", {
+    name: "Calendar-free host regression", expiresAt: new Date(Date.now() + 86_400_000).toISOString(),
+    scopes: ["bookings:read", "event-types:manage"], ...scope,
+  }, 201);
+  const [workspaceCredential, primaryCredential] = await Promise.all([issueCredential({}), issueCredential({ hostId: primaryProfile.id })]);
+  const machine = (path, session) => fetch(origin + "/api/v1" + path, { headers: { authorization: "Bearer " + session.secret } });
+  assert.equal((await machine(`/event-types/${b.id}`, primaryCredential)).status, 404);
+  assert.equal((await machine(`/availability?eventTypeId=${b.id}&week=${future}`, workspaceCredential)).status, 200);
+  const hours = await data(`/api/app/hours?eventId=${b.id}`);
+  assert.deepEqual(hours.yours.windows, host.windows);
+  await call(`/api/app/event-types/${a.id}/hours`, { uses: hours.yours.id }, 404, "PUT");
+  assert.ok(!(await data("/api/app/availability-schedules")).some(schedule => schedule.id === hours.yours.id));
 
   const selection = page => data(`/api/public${page}/selection`, { startAt, inviteeTimezone: "UTC" }, 201);
   const payload = (selected, name) => ({ nonce: selected.nonce, startAt, inviteeTimezone: "UTC", name, email: `${name}@example.test`, answers: {} });
@@ -81,6 +125,39 @@ export async function calendarFreeHostsJourney({ call, data, future, state, chec
   assert.deepEqual(guestBookings.map(booking => booking.calendar_free_host_id).sort(), [secondary.id, null].sort());
   assert.ok(!rows.delivery_outbox.some(job => job.kind === "calendar_upsert" && guestBookings.some(booking => booking.id === job.booking_id)));
 
+  assert.equal((await machine(`/bookings/${receipt.bookingReference}`, primaryCredential)).status, 404);
+  assert.equal((await machine(`/bookings/${receipt.bookingReference}`, workspaceCredential)).status, 200);
+  const scopedBookings = await (await machine("/bookings", primaryCredential)).json();
+  assert.deepEqual(scopedBookings.data.map(booking => booking.id), [sameTime.bookingReference]);
+  const deliveriesFor = id => rows.webhook_deliveries.filter(row => row.booking_id === id).map(row => row.subscription_id).sort();
+  assert.deepEqual(deliveriesFor(receipt.bookingReference), [workspaceWebhook.id]);
+  assert.deepEqual(deliveriesFor(sameTime.bookingReference), [workspaceWebhook.id, primaryWebhook.id].sort());
+  await data("/__fixtures/webhooks/process", {});
+  const receivedFor = id => receiver.captures.filter(capture => JSON.parse(capture.body).data.bookingId === id).map(capture => capture.path).sort();
+  assert.deepEqual(receivedFor(receipt.bookingReference), ["/workspace"]);
+  assert.deepEqual(receivedFor(sameTime.bookingReference), ["/host", "/workspace"]);
+
+  const requestPath = `/api/public/events/${host.handle}/${b.slug}/request`;
+  const request = { inviteeName: "Another guest", inviteeEmail: "request-guest@example.test", inviteeTimezone: "UTC",
+    windows: [{ date: future, startMinute: 720, endMinute: 780 }] };
+  const review = await data(requestPath + "/review", request, 201);
+  assert.equal(review.request.hostName, host.name);
+  await data(requestPath + "?" + new URLSearchParams({ nonce: review.nonce }), request, 201);
+  const requestRecord = (await data("/api/app/availability-requests")).find(record => record.eventTypeId === b.id);
+  assert.equal(requestRecord.hostTimezone, host.timezone);
+  await data(`/api/app/availability-requests/${requestRecord.id}/state`, { state: "closed" });
+
+  const reminder = rows.delivery_outbox.find(row => row.booking_id === receipt.bookingReference && row.kind === "reminder"
+    && JSON.parse(row.payload_json).recipientRole === "invitee");
+  assert.ok(reminder);
+  await call("/__fixtures/due", { id: reminder.id }, 204);
+  await deliver();
+  const sent = wireMail(await state());
+  const reminderMail = sent.find(mail => mail.subject.startsWith("Reminder from ") && recipient(mail).includes(bPayload.email));
+  assert.equal(reminderMail?.subject, `Reminder from ${host.name}`);
+  assert.match(textBody(reminderMail), /You are meeting West Coast Host/);
+  assert.ok(sent.some(mail => recipient(mail).includes(request.inviteeEmail) && mail.subject === `Update on your time request for ${b.title}` && textBody(mail).includes(host.name)));
+
   await data(`${manage}/cancel`, {});
   assert.equal((await availability(bOtherPage)).slots.some(slot => slot.startAt === startAt), true);
   assert.equal((await availability(aPage)).slots.some(slot => slot.startAt === startAt), false);
@@ -91,5 +168,5 @@ export async function calendarFreeHostsJourney({ call, data, future, state, chec
     const response = await availability(page);
     assert.equal(response.slots[0].startAt, new Date(Date.parse(startAt) + 7200_000).toISOString());
   }
-  checks.push("TEAM-001: owner-created calendar-free host, separate public profiles and local hours, crossed routes refused, same-host conflict, cross-host concurrent times, cancellation and weekly hours isolated.");
+  checks.push("TEAM-001: owner-created calendar-free host, separate public profiles and local hours, crossed routes refused, same-host conflict, cross-host concurrent times, primary calendar, API and webhook authority, reminders, requests, cancellation and weekly hours isolated.");
 }

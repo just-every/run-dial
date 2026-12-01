@@ -104,7 +104,7 @@ Gap: No implementing code yet.
 
 TEAM-001 is partial: Hosts as independent schedulers.
 
-Evidence: `tests/booking-wire.test.mjs`, `tests/booking-wire/calendar-free-hosts-journey.mjs`, `tests/booking-axe/calendar-free-hosts.mjs`
+Evidence: `tests/booking-wire.test.mjs`, `tests/booking-wire/calendar-free-hosts-journey.mjs`, `tests/booking-axe/calendar-free-hosts.mjs`, `tests/export-base-adoption.test.mjs`
 
 Gap: Owner-managed calendar-free hosts have separate handles, timezones, weekly schedules, event offers and booking conflicts. Open: member invitations and access, per-host connected calendars and conferencing, host removal, team size and routing journeys, separate host-wide limit configuration, per-host holidays and time off, and report filtering.
 

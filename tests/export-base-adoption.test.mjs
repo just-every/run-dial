@@ -281,3 +281,29 @@ contract('OPER-005', 'whole-install transfer preserves unfinished first-run stat
     assert.equal(target.db.prepare('SELECT browser_timezone FROM booking_presentation').get().browser_timezone, 'America/New_York', 'AVAIL-012 booking preserves its independent invitee observation');
   } finally { source.db.close(); target.db.close(); }
 });
+
+contract(['TEAM-001', 'DATA-001'], 'portable archives preserve a calendar-free host, their hours and booking ownership', async () => {
+  const source = await fixture(), target = await schemaModel();
+  try {
+    source.db.exec(`
+      UPDATE event_types SET calendar_free_host_id='calendar_free_hosts-1', location_type='fixed_link';
+      UPDATE bookings SET calendar_free_host_id='calendar_free_hosts-1', calendar_required=0,
+        host_timezone='America/Los_Angeles', location_type='fixed_link';
+    `);
+    const archive = await createArchive(testPlatform(source.db));
+    const destination = testPlatform(target.db);
+    await restoreArchive(destination, archive);
+    assert.deepEqual(await createArchive(destination), archive);
+    const projection = `SELECT h.*, s.windows_json, e.id AS eventId, b.id AS bookingId
+      FROM calendar_free_hosts h JOIN availability_schedules s ON s.id=h.schedule_id
+      JOIN event_schedule_bindings es ON es.schedule_id=s.id JOIN event_types e ON e.id=es.event_type_id
+      JOIN bookings b ON b.calendar_free_host_id=h.id AND b.event_type_id=e.id
+      WHERE e.calendar_free_host_id=h.id`;
+    const restored = target.db.prepare(projection).get();
+    assert.ok(restored);
+    assert.deepEqual(restored, source.db.prepare(projection).get());
+    assert.equal(restored.handle, 'west-coast');
+    assert.equal(restored.timezone, 'America/Los_Angeles');
+    assert.deepEqual(JSON.parse(restored.windows_json), [{ weekday: 1, startMinute: 540, endMinute: 600 }]);
+  } finally { source.db.close(); target.db.close(); }
+});

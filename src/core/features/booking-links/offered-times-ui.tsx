@@ -13,7 +13,7 @@ type CreatedOffer = { url: string; email: string };
 const fieldLabel = "grid gap-2 text-sm font-[650] text-ink";
 
 export function OfferedTimesPanel({ events }: { events: EventTypeRecord[] }) {
-  const [host, setHost] = useState<Host>();
+  const [profileRead, setProfileRead] = useState<{ eventId: string; host: Host }>();
   const [profileError, setProfileError] = useState("");
   const [retry, setRetry] = useState(0);
   const [eventId, setEventId] = useState("");
@@ -21,23 +21,26 @@ export function OfferedTimesPanel({ events }: { events: EventTypeRecord[] }) {
   const [copyNotice, setCopyNotice] = useState("");
   const eligible = events.filter(event => event.status === "published" && !event.requestOnly);
   const selectedEvent = eligible.find(event => event.id === eventId) ?? eligible[0];
+  const selectedId = selectedEvent?.id;
+  const host = profileRead?.eventId === selectedId ? profileRead?.host : undefined;
 
   useEffect(() => {
+    if (!selectedId) return;
     const controller = new AbortController();
     setProfileError("");
     void (async () => {
       try {
-        const response = await fetch("/api/app/profile", { credentials: "same-origin", cache: "no-store", signal: controller.signal });
+        const response = await fetch(`/api/app/event-types/${selectedId}/preview`, { credentials: "same-origin", cache: "no-store", signal: controller.signal });
         if (!response.ok) throw new Error(await errorMessage(response));
-        const profile = await response.json() as Host | null;
+        const { profile } = await response.json() as { profile: Host };
         if (!profile?.handle || !profile.timezone) throw new Error("Complete your host profile before offering times.");
-        if (!controller.signal.aborted) setHost(profile);
+        if (!controller.signal.aborted) setProfileRead({ eventId: selectedId, host: profile });
       } catch (error) {
         if (!controller.signal.aborted) setProfileError(error instanceof Error ? error.message : "The host profile could not be loaded.");
       }
     })();
     return () => controller.abort();
-  }, [retry]);
+  }, [retry, selectedId]);
 
   async function copy(text: string) {
     setCopyNotice("");

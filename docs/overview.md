@@ -1,6 +1,6 @@
 # Overview
 
-Dial is a self-hosted scheduler for one business or one independent host. Clients pick a time on your booking page, and Dial records the booking, emails everyone and gives the client a private link to move or cancel it. If you connect Google Calendar, Dial also creates a calendar event. It runs on your own Cloudflare account. Bookings are stored there, and Dial sends booking details to your own SendGrid account and, when connected, Google account, not to a service Dial's authors run. Think of it as a Calendly alternative that you own.
+Dial is a self-hosted scheduler for independent hosts and businesses. Clients pick a time on your booking page, and Dial records the booking, emails everyone and gives the client a private link to move or cancel it. If you connect Google Calendar, Dial also creates a calendar event. It runs on your own Cloudflare account. Bookings are stored there, and Dial sends booking details to your own SendGrid account and, when connected, Google account, not to a service Dial's authors run. Think of it as a Calendly alternative that you own.
 
 ## Who it is for
 
