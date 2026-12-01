@@ -19,7 +19,14 @@ export async function delegatedCredentialJourney({origin,call,json,issue,week,db
  const adminTokenResponse=await adminCall("/api/app/api-credentials",{body:{name:"Synthetic Dial admin token",scopes:["bookings:read"],expiresAt,hostId:profile.id}});
  assert.equal(adminTokenResponse.status,201);const adminToken=await adminTokenResponse.json();
  assert.equal((await call(`/api/v1/bookings/${other.id}`,{secret:adminToken.secret})).status,200,"a native admin issues usable personal authority");
- for(const path of ["/api/app/operators","/api/app/privacy/erase","/app"]){assert.equal((await adminCall(path)).status,403,"API administration does not widen an admin into owner-only doors");}
+ const home = await adminCall("/app");
+ assert.equal(home.status, 302, "the native API administrator gets the dedicated landing redirect");
+ assert.equal(home.headers.get("location"), "/app/api-access");
+ assert.match(home.headers.get("cache-control"), /no-store/);
+ for (const path of ["/api/app/operators", "/api/app/privacy/erase", "/app/settings", "/app/bookings", "/api/app/reports/bookings.csv"]) {
+  assert.equal((await adminCall(path)).status, 403, `API administration cannot open ${path}`);
+ }
+ assert.equal((await adminCall("/app", { method: "POST" })).status, 403, "the landing redirect grants no mutation");
  const second=await invite("synthetic-dial-1702","owner");
  const host=await json("/api/app/api-hosts",{session:true,body:{operatorId:second.id}},201);
  const editor=await issue(["event-types:manage"]);
