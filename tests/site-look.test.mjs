@@ -84,3 +84,22 @@ contract('BRAND-001', 'a read never drops what was there: a site that refuses or
     assert.deepEqual([taken.shown.name, taken.shown.colours.accent], [other.read.name, '#5b2a86']);
   } finally { await f.close(); await Promise.all([site.close(), blank.close()]); }
 });
+
+contract('BRAND-001', 'removing a website logo in Settings keeps the imported mark available for restoration', async () => {
+  const site = await acmeSite();
+  const f = await fixture(internet({ 'acme.example': site.port }));
+  try {
+    const read = await json(await f.send('/api/app/site-look/read', { body: { url: 'acme.example' } }));
+    const body = new FormData();
+    for (const [key, value] of Object.entries({
+      version: read.version, look: 'site', background: '', ink: '', accent: '', buttonInk: '',
+      bookingButtonText: 'Reserve a time', removeLogo: 'on',
+    })) body.set(key, value);
+    const removed = await json(await f.send('/api/app/site-look/brand', { method: 'PUT', body }));
+    assert.equal(removed.shown.mark, null);
+    assert.deepEqual(removed.read.mark, read.read.mark);
+    const restored = await json(await f.send('/api/app/site-look', { method: 'PUT', body: { mark: 'site' } }));
+    assert.deepEqual(restored.shown.mark, read.shown.mark);
+    assert.equal(restored.shown.bookingButtonText, 'Reserve a time');
+  } finally { await f.close(); await site.close(); }
+});

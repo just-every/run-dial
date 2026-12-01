@@ -102,8 +102,13 @@ export class SiteLookService {
     else delete overrides.bookingButtonText;
 
     const uploaded = logo ? await this.files.put(logo.bytes, logo.contentType, true) : null;
-    if (logo !== undefined) overrides.logoAsset = uploaded;
-    if (uploaded) delete overrides.mark;
+    if (uploaded) {
+      overrides.logoAsset = uploaded;
+      delete overrides.mark;
+    } else if (logo === null) {
+      delete overrides.logoAsset;
+      overrides.mark = "none";
+    }
     try {
       if (!await this.repository.saveChanges(previous, {
         look, overrides, colours: coloursFor(previous?.colours?.read ?? noReadColours, overrides),
@@ -135,7 +140,10 @@ export class SiteLookService {
     }
     if (!Object.keys(overrides.colours!).length) delete overrides.colours;
     if (change.mark === "none") overrides.mark = "none";
-    if (change.mark === "site") delete overrides.mark;
+    if (change.mark === "site") {
+      delete overrides.mark;
+      if (overrides.logoAsset === null) delete overrides.logoAsset;
+    }
     if (change.face === "plain") overrides.face = "plain";
     if (change.face === "site") delete overrides.face;
     const saved = await this.repository.saveChanges(previous, { look: change.look ?? previous.look, overrides, colours: coloursFor(previous.colours.read, overrides) });

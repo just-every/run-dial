@@ -887,7 +887,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "7647028f9f5b5a670e77e9111aff4d1059d4c10fa280b689ea2229dc56745c93",
+      "sha256": "0991cf48dfef21ca29fd69f459926db74cdd7503b25d407330686e3a4577284b",
       "executable": false
     },
     "ADAPTERS.md": {
@@ -923,7 +923,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "3aefd5dbc8f93dd8f4c42de118edca6728a5374df89a00c98cff38759c1a1b97",
+      "sha256": "558e3b617ef7f4af8cd6c6e3c96bc542a7f5139977231f3b3889bd8fd5308f72",
       "executable": false
     },
     "DEMO.md": {
@@ -5503,7 +5503,7 @@
       "executable": false
     },
     "src/core/app/documents.server.ts": {
-      "sha256": "e8ee77dbd9a99b72e96200cfe6d3a3a4ff83ffc08ad292473b783f2279c9fa81",
+      "sha256": "a2aae170e69d59def5f1c39c67a5cae1fafd3c461781411c3e36d80865f73d0c",
       "executable": false
     },
     "src/core/app/embed-document-policy.ts": {
@@ -7723,7 +7723,7 @@
       "executable": false
     },
     "src/core/features/public-booking/ui/public-booking.css": {
-      "sha256": "94de1a0a8731d3cc782a029b7cd28f8589ee46ae5d003aadcf822125f823c3a8",
+      "sha256": "d1545a6467b88b062b20e5e9dc15bf86ba759ef8951f3758341de545d932a448",
       "executable": false
     },
     "src/core/features/public-booking/ui/public-forms.css": {
@@ -7735,7 +7735,7 @@
       "executable": false
     },
     "src/core/features/public-booking/ui/public-shell.tsx": {
-      "sha256": "18fad8814dadb4a8dcfea0d09aa6115d038fb49db1b3ca6e9c627cb143bcdf0d",
+      "sha256": "c0afb886bcf061fb3550d5690c2ac15beaff96d699fa21823717f8ad73fc143c",
       "executable": false
     },
     "src/core/features/public-booking/ui/recovery-page.tsx": {
@@ -8139,11 +8139,11 @@
       "executable": false
     },
     "src/core/features/site-look/index.ts": {
-      "sha256": "98de894c3e6cea91c1cdc76344a08e131d1d1ac04fc07f487be72833d7268749",
+      "sha256": "8930c1d2fb70e927cf94daa3cd777c3fa051ecc68d9e78b63a4fcf0a021a5eb6",
       "executable": false
     },
     "src/core/features/site-look/public-look.ts": {
-      "sha256": "cb996e25af8a695011521f18e50b69eaf5c63d3ef1e8057b954d3fd59442efbb",
+      "sha256": "c19dcf889e914618f1067ae13c3a5dbfd2bf9ccd87abffabdee4e026908fbffd",
       "executable": false
     },
     "src/core/features/site-look/repository.ts": {
@@ -8155,7 +8155,7 @@
       "executable": false
     },
     "src/core/features/site-look/service.ts": {
-      "sha256": "3eb92dbdcc7e1ba72e4f678b9d0df8785262ed0561c1c8cc5293ffa7c2ae174b",
+      "sha256": "dcb057c67df6bf3916f40ee98e3da267554fffc4f6fb2238344b398aac71f12c",
       "executable": false
     },
     "src/core/features/site-look/state.ts": {
@@ -9843,7 +9843,7 @@
       "executable": false
     },
     "tests/embed-document-authorization/branding.mjs": {
-      "sha256": "1e42876cefba9b7212fbc2aa494e99bdff2ea2e5dcd595ecfcfb731d057c3ef2",
+      "sha256": "c932edf341ddd6108cf0aa28837d175d15feaf6b29f1d359e8dd912716cf3e97",
       "executable": false
     },
     "tests/embed-document-authorization/parent-frame.mjs": {
@@ -9911,7 +9911,7 @@
       "executable": false
     },
     "tests/export-base-adoption.test.mjs": {
-      "sha256": "7a89881f4da1a0e15bf70a0f4f868250e7c8cbd8599b5b55fc59e4a85bd9cc79",
+      "sha256": "5c065fd7cba42d7447396bb371b13be5851188406ddeebcfac4b0439ae70091a",
       "executable": false
     },
     "tests/export-creation-guards.test.mjs": {
@@ -10947,11 +10947,11 @@
       "executable": false
     },
     "tests/site-look.test.mjs": {
-      "sha256": "2d71080bfcc7b99499087d176285513c933577f231194dc942d237879513316a",
+      "sha256": "01c89a5bd468e6b6d012f2bbf4b7c1313fa97d16a47397061697d07138ea7ebb",
       "executable": false
     },
     "tests/site-look/fixture.mjs": {
-      "sha256": "7f7a1c2593a6598fec35dbc5843ba6d73b166a4a8c9f4605d723a4a72eb6fdac",
+      "sha256": "f0daaacac18590c3df7bf787aa937f3284d256e3afca20f21f97ea151a1a144d",
       "executable": false
     },
     "tests/site-look/site.mjs": {
@@ -10959,7 +10959,7 @@
       "executable": false
     },
     "tests/site-look/worker.mjs": {
-      "sha256": "9050de13ce5a696d021c048af03ebb06294ee8514b281471ba571000841fcfc0",
+      "sha256": "7d42a125d70f75b3e1311858ab9187c9e91eb4759508730b0bd722a53cad1bf2",
       "executable": false
     },
     "tests/start-transport.mjs": {

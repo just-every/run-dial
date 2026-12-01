@@ -46,6 +46,7 @@ export async function workspaceBrandingJourney(origin) {
       await expect(surface.getByRole("heading", { name: "Choose a day and time." })).toBeVisible();
       await expect(surface.locator(".pb-brand-logo")).toHaveCount(0);
     }
+    const defaultBackground = await publicPage.locator(".pb-theme").evaluate(element => getComputedStyle(element).backgroundColor);
 
     const settings = await owner.newPage();
     const pageErrors = [];
@@ -56,18 +57,27 @@ export async function workspaceBrandingJourney(origin) {
     try { await expect(save).toBeEnabled(); }
     catch (error) { throw new Error(`Settings did not hydrate. Browser errors: ${pageErrors.join("; ") || "none"}`, { cause: error }); }
     await panel.getByLabel("Workspace logo", { exact: true }).setInputFiles({ name: "workspace.png", mimeType: "image/png", buffer: png });
+    await panel.getByLabel("Booking button text", { exact: true }).fill(label);
+    await save.click();
+    await expect(panel.getByRole("status")).toHaveText("Booking branding saved.");
+    const logoPath = await panel.getByRole("img", { name: "Current workspace logo" }).getAttribute("src");
+    assert.match(logoPath, /^\/media\/brand\//);
+    await Promise.all([publicPage.reload(), embedPage.reload()]);
+    for (const surface of [publicPage, embed]) {
+      await expect(surface.locator(".pb-brand-logo")).toHaveAttribute("src", logoPath);
+      await expect(surface.locator(".pb-theme")).toHaveCSS("background-color", defaultBackground);
+    }
+
     await panel.getByLabel("Page background", { exact: true }).fill("#152233");
     await panel.getByLabel("Page text color", { exact: true }).fill("#152233");
     await panel.getByLabel("Button color", { exact: true }).fill("#f3ce69");
     await panel.getByLabel("Button text color", { exact: true }).fill("#f3ce69");
-    await panel.getByLabel("Booking button text", { exact: true }).fill(label);
     await save.click();
     await expect(panel.getByRole("status")).toHaveText("Booking branding saved.");
     await expect(panel.getByText(/Adjusted for contrast/)).toContainText("Page text color uses #ffffff. Button text color uses #1d1c1a.");
     await settings.reload();
     await expect(panel.getByLabel("Booking button text", { exact: true })).toHaveValue(label);
-    const logoPath = await panel.getByRole("img", { name: "Current workspace logo" }).getAttribute("src");
-    assert.match(logoPath, /^\/media\/brand\//);
+    await expect(panel.getByRole("img", { name: "Current workspace logo" })).toHaveAttribute("src", logoPath);
     const logo = await invitee.request.get(origin + logoPath);
     assert.equal(logo.status(), 200);
     assert.equal(logo.headers()["x-content-type-options"], "nosniff");
@@ -76,6 +86,13 @@ export async function workspaceBrandingJourney(origin) {
     await Promise.all([publicPage.reload(), embedPage.reload()]);
     await checkBookingSurface(publicPage, publicPage, colours, logoPath);
     await checkBookingSurface(embedPage, embed, colours, logoPath);
+    await publicPage.getByRole("textbox", { name: "Name", exact: true }).fill("Branding test invitee");
+    await publicPage.getByRole("textbox", { name: "Email", exact: true }).fill("branding-invitee@dial.test");
+    await publicPage.getByRole("textbox", { name: /What would you like to discuss/ }).fill("Booking branding");
+    await publicPage.getByRole("button", { name: label, exact: true }).click();
+    await expect(publicPage).toHaveURL(/\/confirmed\?/);
+    await expect(publicPage.locator(".pb-brand-logo")).toHaveAttribute("src", logoPath);
+    await scanContrast(publicPage, false);
     await assertBrandWriteBoundary(owner, invitee, origin);
 
     await panel.getByLabel("Remove current logo").check();
@@ -85,7 +102,8 @@ export async function workspaceBrandingJourney(origin) {
     await expect(panel.getByRole("status")).toHaveText("Booking branding saved.");
     const removed = await invitee.request.get(origin + logoPath);
     assert.equal(removed.status(), 404, "a replaced file loses public authority");
-    await publicPage.reload();
+    await publicPage.goto(origin + "/book/dial-host/intro");
+    await publicPage.locator(".pb-slot-button:not(:disabled)").first().click();
     await expect(publicPage.getByRole("button", { name: "Confirm booking", exact: true })).toBeEnabled();
     await expect(publicPage.locator(".pb-brand-logo")).toHaveCount(0);
   } finally {
@@ -147,6 +165,7 @@ async function assertBrandWriteBoundary(owner, invitee, origin) {
   const invalid = { name: "logo.png", mimeType: "image/png", buffer: Buffer.from("not an image") };
   const headers = { Origin: origin };
   assert.equal((await invitee.request.put(path + "/brand", { headers, multipart })).status(), 401);
+  assert.equal((await owner.request.put(path + "/brand", { headers: { Origin: "https://unrelated.example.test" }, multipart })).status(), 403);
   assert.equal((await owner.request.put(path + "/brand", { headers, multipart: { ...multipart, logo: invalid } })).status(), 415);
   assert.equal((await owner.request.put(path + "/brand", { headers, multipart: { ...multipart, version: "new" } })).status(), 409);
   assert.deepEqual(await (await owner.request.get(path)).json(), state, "refused saves leave all brand values and the logo intact");

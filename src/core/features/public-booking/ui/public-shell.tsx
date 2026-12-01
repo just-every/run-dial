@@ -10,7 +10,7 @@ import { Icon } from "../../../shared/drawing/icons";
 export function PublicTheme({ children }: PropsWithChildren) {
   const { theme } = clientMount.deploymentConfig;
   const look = useBookingLook();
-  const colours = look?.kind === "site" ? look.colours : undefined;
+  const colours = look?.colours;
   const style = {
     "--dial-primary": theme.primary,
     "--dial-accent": theme.accent,

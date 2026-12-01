@@ -19,7 +19,8 @@ export interface PublicLook {
   face: ShownFace | null;
 }
 
-export type BookingLook = Pick<PublicLook, "kind" | "name" | "mark" | "colours" | "bookingButtonText"> & {
+export type BookingLook = Pick<PublicLook, "name" | "mark" | "bookingButtonText"> & {
+  colours: Palette | null;
   fontFamily: string | null;
 };
 
@@ -67,3 +68,16 @@ export function publicLook(stored: StoredLook | null): PublicLook {
  * look in the same request. */
 export const publicLookStatement = (binding: D1Database) => binding.prepare(selectStoredLook);
 export const publicLookFrom = (result: D1Result) => publicLook(storedLook(result.results[0] as Record<string, unknown> | undefined));
+
+export function bookingLookFrom(result: D1Result): BookingLook {
+  const stored = storedLook(result.results[0] as Record<string, unknown> | undefined);
+  const look = publicLook(stored);
+  const usesPalette = look.kind === "site" && (stored?.readAt || Object.keys(stored?.overrides.colours ?? {}).length > 0);
+  return {
+    name: look.name,
+    mark: look.mark,
+    bookingButtonText: look.bookingButtonText,
+    colours: usesPalette ? look.colours : null,
+    fontFamily: look.face?.family ?? null,
+  };
+}

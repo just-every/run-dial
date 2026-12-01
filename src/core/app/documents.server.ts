@@ -9,7 +9,7 @@ import { createServices } from "./services";
 import type { AppBindings } from "./bindings";
 import { parseRuntimeEnvironment } from "../shared/runtime-env";
 import { canReadEmbedDocument } from "./embed-document-policy";
-import { publicLookFrom, publicLookStatement, type BookingLook } from "../features/site-look";
+import { bookingLookFrom, publicLookStatement, type BookingLook } from "../features/site-look";
 
 const bindings = () => env as unknown as AppBindings;
 
@@ -83,8 +83,7 @@ export async function readPublicDocument(path: string): Promise<{ status: number
 }
 
 async function readBookingLook(db: D1Database): Promise<BookingLook> {
-  const { kind, name, mark, colours, face, bookingButtonText } = publicLookFrom(await publicLookStatement(db).all());
-  return { kind, name, mark, colours, bookingButtonText, fontFamily: face?.family ?? null };
+  return bookingLookFrom(await publicLookStatement(db).all());
 }
 
 function publicServices() { const bound = bindings(); return createServices(bound.DB, parseRuntimeEnvironment(bound), bound.ASSETS, { files: bound.FILES }); }

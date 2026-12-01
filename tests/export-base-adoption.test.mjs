@@ -4,6 +4,7 @@ import { groupSeatArchiveJourney } from './archive/group-upgrade.mjs';
 import { pollUpgrade } from './archive/poll-upgrade.mjs';
 import { localeUpgrade, localeProjectionRestored } from './archive/locale-upgrade.mjs';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { contract } from './contract.mjs';
 import { fixture, testPlatform, sqliteBinding } from './archive/fixture.mjs';
@@ -77,7 +78,17 @@ contract('DATA-001', 'the actual Base cancellation ledger survives the full popu
     assert.ok(copiedWorkflow, 'the actual event duplication creates an attached workflow');
     assert.equal(copiedWorkflow.enabled, 1, 'local duplication preserves explicit enablement');
     assert.notEqual(copiedWorkflow.id, source.db.prepare("SELECT id FROM workflow_rules WHERE event_type_id='event_types-1'").get().id);
-    const archive = await createArchive(testPlatform(source.db));
+    const sourcePlatform = testPlatform(source.db);
+    const logo = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aZ1sAAAAASUVORK5CYII=', 'base64');
+    const digest = createHash('sha256').update(logo).digest('hex');
+    const logoKey = `brand/${digest}-${'1'.repeat(32)}.png`;
+    const palette = { background: '#152233', ink: '#ffffff', accent: '#f3ce69', buttonInk: '#1d1c1a' };
+    const overrides = { logoAsset: logoKey, colours: palette, bookingButtonText: 'Reserve my session' };
+    source.db.prepare("UPDATE site_looks SET look = 'site', colours_json = ?, overrides_json = ?")
+      .run(JSON.stringify({ read: { background: null, ink: null, accent: null, buttonInk: null }, used: palette, adjusted: [] }), JSON.stringify(overrides));
+    sourcePlatform.objects.set(logoKey, { bytes: logo, contentType: 'image/png' });
+    const archive = await createArchive(sourcePlatform);
+    assert.deepEqual(archive.objects, [{ key: logoKey, size: logo.length, sha256: digest, contentType: 'image/png' }]);
     const archivedCopy = archive.tables.find(table => table.name === 'workflow_rules').rows.find(row => row.id === copiedWorkflow.id);
     assert.deepEqual({ ...archivedCopy, enabled: copiedWorkflow.enabled, enabled_at: copiedWorkflow.enabled_at }, { ...copiedWorkflow }, 'archive preserves the complete copied configuration with only outbound authority disabled');
     assert.equal(archivedCopy.enabled, 0); assert.equal(archivedCopy.enabled_at, null);
@@ -121,21 +132,23 @@ contract('DATA-001', 'the actual Base cancellation ledger survives the full popu
     }
     const ledger = source.db.prepare('SELECT * FROM oa_invitation_cancellations').all();
     const destination = testPlatform(target.db);
-    const forged = await createArchive(testPlatform(source.db), undefined, { transformRow: (name, row) => name === 'bookings' ? { ...row, invitee_name_folded: 'attacker supplied unrelated match' } : row });
+    const forged = await createArchive(sourcePlatform, undefined, { transformRow: (name, row) => name === 'bookings' ? { ...row, invitee_name_folded: 'attacker supplied unrelated match' } : row });
     await assert.rejects(restoreArchive(destination, forged), /archive-invalid-search-values/);
     assert.equal(target.db.prepare('SELECT count(*) AS n FROM bookings').get().n, 0, 'forged derived search data cannot cross the atomic restore boundary');
     for (const table of ['rer_erasure_operations', 'person_erasure_receipts']) {
-      const pending = await createArchive(testPlatform(source.db), undefined, { transformRow: (name, row) => name === table ? { ...row, completed_at: null } : row });
+      const pending = await createArchive(sourcePlatform, undefined, { transformRow: (name, row) => name === table ? { ...row, completed_at: null } : row });
       await assert.rejects(restoreArchive(destination, pending), /archive-erasure-incomplete/);
       assert.equal(target.db.prepare('SELECT count(*) AS n FROM bookings').get().n, 0, 'unfinished erasure cannot publish through restore');
     }
     source.db.exec("INSERT INTO operator_erasure_subjects VALUES('unfinished-subject')");
-    await assert.rejects(createArchive(testPlatform(source.db)), /archive-erasure-incomplete/);
+    await assert.rejects(createArchive(sourcePlatform), /archive-erasure-incomplete/);
     source.db.exec('DELETE FROM operator_erasure_subjects');
-    const changedOwner=await createArchive(testPlatform(source.db),undefined,{transformRow:(name,row)=>name==='oa_operators'&&row.id==='owner'?{...row,role:'admin'}:row});
+    const changedOwner=await createArchive(sourcePlatform,undefined,{transformRow:(name,row)=>name==='oa_operators'&&row.id==='owner'?{...row,role:'admin'}:row});
     await assert.rejects(restoreArchive(destination,changedOwner),/archive-missing-bootstrap-authority/);
     assert.equal(target.db.prepare('SELECT count(*) AS n FROM bookings').get().n,0,'an archive cannot demote the protected bootstrap owner');
     await restoreArchive(destination, archive);
+    assert.deepEqual(target.db.prepare('SELECT * FROM site_looks').get(), source.db.prepare('SELECT * FROM site_looks').get());
+    assert.deepEqual(destination.objects.get(logoKey), { bytes: logo, contentType: 'image/png' });
     await localeProjectionRestored(source.db, target.db, workflowCopyId);
     await clientProjectionRestored(source.db, target.db, remembered);
     assert.equal(target.db.prepare("SELECT role FROM oa_operators WHERE id='synthetic-dial-archive-admin'").get().role,'admin','native API administrators retain their role without inheriting owner authority');
