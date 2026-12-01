@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
-import { deliveryOutbox } from "../../platform/db/provider-schema";
-import { blockedAddressSql, blockedAddressValues } from "../public-abuse";
-import type { DeliveryOutboxRecord } from "./repository";
+import { deliveryOutbox } from "../../../platform/db/provider-schema";
+import { blockedAddressSql, blockedAddressValues } from "../../public-abuse";
+import type { DeliveryOutboxRecord } from "../repository";
 
 function offerStep(key: string) {
   return key.endsWith(":day-5") ? 5 : key.endsWith(":day-2") ? 2 : 0;

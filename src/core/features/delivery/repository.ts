@@ -1,5 +1,5 @@
 import type { ManagedCalendarCommandAdmission, ManagedCalendarRecoveryPair } from "../../platform/calendar/types";
-import { offerMailAuthorized, offerMailDue } from "./offer-mail";
+import { offerMailAuthorized, offerMailDue } from "./offer-mail/repository";
 import { duePollReminderIds, pollReminderAuthorized } from "./poll-reminders";
 import { ConfirmationDeliveryRepository } from "./confirmation-repository";
 import { BookingCorrespondenceRepository } from "./correspondence-repository";

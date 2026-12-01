@@ -6402,8 +6402,8 @@
       "sha256": "f90ded5ad8308180e5302738ec3e29e070fc5a131c0c2fc03bf871f191282d5d",
       "executable": false
     },
-    "src/core/features/delivery/offer-mail.ts": {
-      "sha256": "69a1639dda0f34859b07c0fbfb4fcbffaffe6ad4338aef503e50f9a6d8bba358",
+    "src/core/features/delivery/offer-mail/repository.ts": {
+      "sha256": "15c51f0fca63f51dab5a80a1e49ab9807eaecc811d8ab51ac338bc751c982cb3",
       "executable": false
     },
     "src/core/features/delivery/operator-invocation.ts": {
@@ -6435,7 +6435,7 @@
       "executable": false
     },
     "src/core/features/delivery/repository.ts": {
-      "sha256": "bddce7272c194f6c5297ea625ebdf2c2692870a3f146a663ca8b502c2967dd65",
+      "sha256": "28b51e6c915cc18864f8a47c7023ac7dfdf0613b347139c2fe1a5d7d4d2f93bd",
       "executable": false
     },
     "src/core/features/delivery/request-mails.ts": {
