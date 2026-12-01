@@ -318,7 +318,7 @@ export class BookingsService {
     const profile = await this.profiles.getPublicProfile(input.handle);
     if (!profile) return { kind: "not_found" as const };
     return confirmWeeklySeries({
-      repository: this.repository, secret: this.runtime.SESSION_SECRET, manageLifetimeMs: manageTokenLifetimeMs, profile, preview,
+      repository: this.repository, secret: this.runtime.SESSION_SECRET, manageLifetimeMs: manageTokenLifetimeMs, profile, preview, routing: this.routing,
       emails: (claim, manageToken) => this.confirmationEmails({
         profile, event: claim.event, invitee: claim.invitee, ...claim.selection, manageToken, bookingId: claim.bookingId, calendarRequired: false, preferences: claim.preferences,
       }),

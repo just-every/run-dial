@@ -1,15 +1,23 @@
 import { fixtureVite } from "../native-process/vite.mjs";
 import { spawn } from "node:child_process";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { createServer } from "node:net";
 import { tmpdir } from "node:os";
-import { basename, resolve } from "node:path";
+import { basename, dirname, resolve } from "node:path";
 import { evidencePath } from "../../scripts/evidence-path.mjs";
 
 export async function runAxe(t, journey) {
   const state = await mkdtemp(resolve(tmpdir(), "dial-booking-axe-"));
-  const origin = "http://127.0.0.1:15752";
-  const config = resolve("tests/booking-axe/worker.wrangler.toml");
-  const env = { ...process.env, CI: "1", DIAL_WRANGLER_CONFIG_PATH: config, DIAL_PERSIST_STATE_DIR: state, DIAL_INSPECTOR_PORT: "15753", DIAL_REVIEW_ORIGIN: origin, DIAL_APPROVAL_SCREENS:evidencePath("approval-screens"), DIAL_MONEY_SCREENS:evidencePath("money-screens") };
+  const template = resolve("tests/booking-axe/worker.wrangler.toml");
+  const config = resolve(state, "worker.wrangler.toml");
+  const reservation = createServer();
+  await new Promise((done, reject) => {
+    reservation.once("error", reject);
+    reservation.listen(0, "127.0.0.1", done);
+  });
+  const port = reservation.address().port;
+  const origin = `http://127.0.0.1:${port}`;
+  const env = { ...process.env, CI: "1", DIAL_WRANGLER_CONFIG_PATH: config, DIAL_PERSIST_STATE_DIR: state, DIAL_DISABLE_INSPECTOR: "1", DIAL_REVIEW_ORIGIN: origin, DIAL_APPROVAL_SCREENS:evidencePath("approval-screens"), DIAL_MONEY_SCREENS:evidencePath("money-screens") };
   // This rig exercises the production Worker with provider adapters, not the
   // local dev identity entry. Inherited rer launch bindings would replace the
   // configured review entry in Vite and silently remove its calendar fixtures.
@@ -18,6 +26,7 @@ export async function runAxe(t, journey) {
   delete env.RER_DEV_ORIGIN;
   let server, output = "";
   t.after(async () => {
+    if (reservation.listening) await new Promise(done => reservation.close(done));
     if (server?.exitCode === null) {
       const stopped = new Promise(done => server.once("exit", done));
       try { process.kill(-server.pid, "SIGTERM"); } catch { server.kill("SIGTERM"); }
@@ -31,8 +40,14 @@ export async function runAxe(t, journey) {
     child.stdout.on("data", chunk => { log += chunk; }); child.stderr.on("data", chunk => { log += chunk; });
     child.on("error", reject); child.on("exit", code => code === 0 ? done(log) : reject(new Error(log.replace(/\/manage\/(?:invite\/)?[^/?\s"'<>]+/gu, "/manage/[redacted]"))));
   });
+  const source = (await readFile(template, "utf8"))
+    .replace(/^(main|directory|migrations_dir) = "([^"]+)"$/gm, (_, field, relative) =>
+      `${field} = ${JSON.stringify(resolve(dirname(template), relative))}`)
+    .replace(/^APP_URL = .+$/m, `APP_URL = ${JSON.stringify(origin)}`);
+  await writeFile(config, source);
   await run(["pnpm", "exec", "wrangler", "d1", "migrations", "apply", "dial-booking-axe-test", "--local", "--persist-to", state, "--config", config]);
-  server = spawn("pnpm", [...fixtureVite, "--host", "127.0.0.1", "--port", "15752", "--strictPort"], { env, stdio: "pipe", detached: true });
+  await new Promise((done, reject) => reservation.close(error => error ? reject(error) : done()));
+  server = spawn("pnpm", [...fixtureVite, "--host", "127.0.0.1", "--port", String(port), "--strictPort"], { env, stdio: "pipe", detached: true });
   server.stdout.on("data", chunk => { output += chunk; }); server.stderr.on("data", chunk => { output += chunk; });
   for (let attempt = 0; ; attempt++) {
     if (server.exitCode !== null || attempt > 480) throw new Error(output.slice(-15000));

@@ -130,7 +130,7 @@ function BookingDetailsContent({ handle, slug, capability, embedded }: { handle:
   async function confirmSeries() {
     if (!weeklyChoices) { setNotice("Check the weekly times and choose an alternate for each unavailable week."); return; }
     const input = seriesAttempt.current.begin({
-      ...weeklyChoices, nonce, startAt, inviteeTimezone, name, email, answers, preferences,
+      ...weeklyChoices, nonce, startAt, inviteeTimezone, name, email, answers, preferences, routeToken,
       attribution: linkContext.attribution, clickIds: linkContext.clickIds,
     });
     const currentSubmission = submissions.current.begin();
@@ -159,7 +159,8 @@ function BookingDetailsContent({ handle, slug, capability, embedded }: { handle:
       if (!currentSubmission()) return;
       const token = manageToken(confirmation.manageUrl);
       if (!token) throw new Error("Weekly confirmation did not return a manage link");
-      forgetRecoveryDraft(handle, slug);
+      forgetRecoveryDraft(handle, slug, intake);
+      forgetRoutingAnswers(routeToken);
       forgetSelection(handle, slug, capability);
       if (await completeBooking(confirmation, false)) return;
       window.location.assign(bookingPath(handle, slug, "/confirmed", false, { token }, window.location.search));

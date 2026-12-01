@@ -40,12 +40,28 @@
       "buyerSteps": "Back up the database and apply this additive migration in order through the normal upgrade runner. Existing bookings remain individual appointments."
     },
     {
+      "id": "0106_team_booking_pages.sql",
+      "buyerSteps": "Existing team assignments are kept. Team pages remain private until a public handle is configured."
+    },
+    {
       "id": "0107_workflow_follow_ups.sql",
       "buyerSteps": "Back up and apply in filename order. Existing booking-created workflow rules keep their triggers. Follow-ups are off until configured in an event type’s email settings."
     },
     {
+      "id": "0108_group_waitlists.sql",
+      "buyerSteps": "Existing group events start with the waitlist disabled."
+    },
+    {
+      "id": "0109_group_waitlist_reservations.sql",
+      "buyerSteps": "Adds a reservation for a live claim without changing existing bookings."
+    },
+    {
+      "id": "0110_group_waitlist_signup_nonces.sql",
+      "buyerSteps": "Adds single-use signup authority. Historical waitlist entries remain in place."
+    },
+    {
       "id": "0111_no_show_rebooking.sql",
-      "buyerSteps": "Back up and apply in filename order after 0104. Existing workflow rules still trigger on booking creation. No-show rebooking starts off for every event type."
+      "buyerSteps": "Back up and apply in filename order. Existing workflow rules retain their trigger. No-show rebooking starts off for every event type."
     },
     {
       "id": "0112_scheduled_reports.sql",
@@ -56,6 +72,10 @@
       "buyerSteps": "Apply in order with the normal migration runner. Existing booking-created workflows keep a null offset and continue to run as before."
     },
     {
+      "id": "0114_poll_booking.sql",
+      "buyerSteps": "Existing polls keep their state and remain unlinked to a booking until a winning time is booked."
+    },
+    {
       "id": "0115_availability_request_offers.sql",
       "buyerSteps": "Apply in filename order. The new nullable request link and request lifecycle trigger preserve existing links and requests."
     },
@@ -64,11 +84,18 @@
       "buyerSteps": "Apply in filename order. Existing bookings retain English and 12-hour time. New bookings record the invitee’s choices."
     },
     {
+      "id": "0117_routing_booking_handoff.sql",
+      "buyerSteps": "Existing routing configuration and submissions remain usable. New booking handoffs are issued under separate authority."
+    },
+    {
       "id": "0118_routing_conversion.sql",
       "buyerSteps": "Apply the additive migration through the normal upgrade. Old disqualifications remain countable. Older matches lack verified booking attribution and stay outside the conversion totals."
     },
-    "migrations/core/0119_booking_answer_privacy.sql"
+    {
+      "id": "0119_booking_answer_privacy.sql",
+      "buyerSteps": "Preserves historical answers. Choice reports omit answers whose collection privacy is unknown."
+    }
   ],
   "breaking": false,
-  "agentUpdateInstructions": "Update Dial 0.5.2 in place with the pinned rer 0.2.140; apply the additive weekly-series migration before redeploying. On redeploy, the held MAIL_API_KEY and MAIL_FROM are kept, and no env-file or --set-secret change is needed. After the update Dial no longer sends a {} probe to the managed-mail relay each minute; mail health comes from real sends. Update Dial 0.5.2 in place with the pinned rer 0.2.140. Back up before applying migration 0105. Existing workflows keep their booking-created trigger and every event type starts with follow-up emails off. Configure follow-ups in the event type’s email settings. The deployment retains the existing mail relay configuration and reads relay health from real sends. Update Dial 0.5.2 in place with the pinned rer 0.2.140. Redeploy as usual: the held MAIL_API_KEY and MAIL_FROM are kept, and no env-file or --set-secret change is needed. After the update Dial no longer sends a {} probe to the managed-mail relay each minute; mail health comes from real sends. Apply migration 0105 for email schedules. Archived schedules are restored disabled. Update in place with the pinned rer 0.2.140. Apply 0113_custom_booking_reminders.sql before running the updated Worker. Keep the existing MAIL_API_KEY and MAIL_FROM. Configure custom reminders in Event Types under Advanced settings. Managed-mail health continues to come from real sends. Update Dial 0.5.2 in place with the pinned rer 0.2.140; apply migration 0105 in filename order. Redeploy as usual: the held MAIL_API_KEY and MAIL_FROM are kept, and no env-file or --set-secret change is needed. After the update Dial no longer sends a {} probe to the managed-mail relay each minute; mail health comes from real sends. Update in place with the pinned rer 0.2.140 and apply 0116_booking_preferences.sql in migration order. With the normal redeploy, the held MAIL_API_KEY and MAIL_FROM are kept without an env-file or --set-secret change. After the update Dial no longer sends a {} probe to the managed-mail relay each minute; mail health comes from real sends. Update Dial 0.5.2 in place with the pinned rer 0.2.140 for the 0.5.3 mail change. The held MAIL_API_KEY and MAIL_FROM are kept. Mail health comes from real sends. For source revisions with ROUTE-005 conversion reporting, apply migration 0105 in filename order using the standard migration runner. Update Dial 0.5.2 in place with the pinned rer 0.2.140; the additive migration records question privacy on new booking answers and preserves all historical answers in their booking records and archives. Redeploy as usual: the held MAIL_API_KEY and MAIL_FROM are kept, and no env-file or --set-secret change is needed. After the update Dial no longer sends a {} probe to the managed-mail relay each minute; mail health comes from real sends. Merge public brand overrides into your existing owner configuration. Ordinary booking CSVs keep their columns; selecting a choice question adds choiceAnswer for answers known to have been non-private at collection."
+  "agentUpdateInstructions": "Back up the database and use the pinned rer 0.2.140. Apply the integration migrations in filename order before running the updated Worker. Update the installation in place with its existing mail relay configuration. Merge either example’s public brand settings into the installation’s owner configuration. The CSV includes a choice column only when a question is selected and the answer was public at collection and remains reportable."
 }

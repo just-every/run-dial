@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { routingToken } from "../routing";
 import { bookingPreferencesSchema } from "../locales";
 import { clickIdsSchema } from "../analytics";
 import { attributionSchema } from "../bookings";
@@ -34,6 +35,7 @@ export const recurringConfirmationSchema = recurringPreviewSchema.extend({
   attribution: attributionSchema.optional(),
   clickIds: clickIdsSchema.optional(),
   preferences: bookingPreferencesSchema.optional(),
+  routeToken: routingToken.optional(),
 }).refine(value => value.starts.length === value.count, { path: ["starts"], message: "Choose a time for every week." });
 
 export const seriesCancelSchema = z.object({

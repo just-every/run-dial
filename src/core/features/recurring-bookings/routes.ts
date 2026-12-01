@@ -30,6 +30,7 @@ export const recurringBookingRoutes = new Hono<AppEnvironment>()
       case "replayed": return context.json(result.booking);
       case "invalid_nonce": return apiError(context, 404, "booking_nonce_not_found", "This booking selection is not valid.");
       case "expired_nonce": return apiError(context, 410, "booking_nonce_expired", "This booking selection has expired. Choose a new time.");
+      case "invalid_routing_handoff": return apiError(context, 400, "invalid_routing_handoff", "Open the routing form again to book this event.");
       case "invalid_answers": return apiError(context, 400, "invalid_answers", "Review the required booking details.");
       case "payload_mismatch": return apiError(context, 409, "booking_replay_mismatch", "This booking selection was already used with different details.");
       case "slot_taken": return apiError(context, 409, "series_times_changed", "One or more times changed. Check the weeks again before confirming.");

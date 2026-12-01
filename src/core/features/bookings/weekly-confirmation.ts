@@ -2,6 +2,7 @@ import { deriveOpaqueToken, hashToken } from "../../platform/auth/tokens";
 import { createId } from "../../shared/ids";
 import { hostDateForInstant } from "../availability";
 import { resolveBookingLocation } from "../event-types";
+import type { RoutingRepository } from "../routing";
 import type { ProfileRecord } from "../host-profile";
 import type { RecurringConfirmationInput, WeeklyPreviewResult } from "../recurring-bookings";
 import { hashConfirmationPayload } from "./confirmation-payload";
@@ -14,6 +15,7 @@ type Dependencies = {
   secret: string;
   manageLifetimeMs: number;
   profile: ProfileRecord;
+  routing?: RoutingRepository;
   preview: (now: Date) => Promise<WeeklyPreviewResult>;
   emails: (claim: Omit<BookingClaim, "emails">, token: string) => Promise<BookingClaim["emails"]>;
   receipt: (booking: BookingRecord, token: string) => Promise<BookingConfirmation>;
@@ -31,6 +33,7 @@ export async function confirmWeeklySeries(deps: Dependencies, input: RecurringCo
   const payloadHash = await hashConfirmationPayload({
     flow: "weekly", slug: input.slug, startAt: input.startAt, starts: input.starts, inviteeTimezone: input.inviteeTimezone,
     name: input.name.trim(), email: input.email.trim().toLowerCase(), answers: input.answers,
+    ...(input.routeToken ? { routeToken: input.routeToken } : {}),
     ...(input.preferences ? { preferences: input.preferences } : {}),
     ...(Object.keys(attribution).length ? { attribution } : {}),
     ...(input.clickIds && Object.keys(input.clickIds).length ? { clickIds: input.clickIds } : {}),
@@ -55,6 +58,8 @@ export async function confirmWeeklySeries(deps: Dependencies, input: RecurringCo
   const event = resolveBookingLocation(preview.event, {});
   const invitee = event && validateInvitee(event, input);
   if (!event || !invitee) return { kind: "invalid_answers" as const };
+  const route = input.routeToken && await deps.routing?.bookingHandoff(await hashToken(input.routeToken, secret), event.id, profile.id, timestamp);
+  if (input.routeToken && !route) return { kind: "invalid_routing_handoff" as const };
 
   const starts = input.starts.map(value => new Date(value).toISOString());
   if (preview.occurrences[0].proposed.endAt !== nonce.selectionEndAt) return { kind: "invalid_nonce" as const };
@@ -73,7 +78,7 @@ export async function confirmWeeklySeries(deps: Dependencies, input: RecurringCo
       manageTokenHash: await hashToken(token, secret),
       manageTokenExpiresAt: new Date(Date.parse(time.startAt) + deps.manageLifetimeMs).toISOString(),
       attribution,
-      ...(index === 0 ? { clickIds: input.clickIds, postBookingRedirectUrl: bookingRedirect({ event, selection, invitee, hostName: profile.name, bookingId, attribution }) } : {}),
+      ...(index === 0 ? { clickIds: input.clickIds, postBookingRedirectUrl: bookingRedirect({ event, selection, redirect: route ? route.redirect : undefined, invitee, hostName: profile.name, bookingId, attribution }) } : {}),
       event, invitee, selection, preferences: input.preferences,
       hostTimezone: profile.timezone, hostDate: hostDateForInstant(time.startAt, profile.timezone),
       occupiedStartAt: new Date(Date.parse(time.startAt) - event.beforeBufferMinutes * 60_000).toISOString(),

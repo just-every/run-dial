@@ -22,7 +22,7 @@ Owners can configure one follow-up email per event type under **Advanced setting
 ## Routing conversion
 
 - Bookings → Reports counts public routing outcomes by submission date, form, matched rule and source. Explicit source takes precedence over UTM source. Qualified submissions without tracking are excluded because their conversion history is unknown. The booked count survives cancellation and is recorded in the same write as confirmation. A routed visit carries a browser-only fragment that selects the attribution capability held in that tab. Direct visits to the same event do not inherit it.
-- Migration 0105 preserves existing rows. Archive export retains the reporting facts and excludes the capability hashes. Booking erasure clears the booking association and submitted source text from the conversion record.
+- Migration 0118 preserves existing rows. Archive export retains the reporting facts and excludes the capability hashes. Booking erasure clears the booking association and submitted source text from the conversion record.
 - ROUTE-005 remains partial pending follow-up mail, disclosure and opt-out. REPORT-001 still needs routing drill-through. Verification uses local Workerd and synthetic providers.
 - The ROUTE-005 browser journey and the ROUTE-004 handoff regressions passed locally. Booking authorization, scheduling and CSV reporting, populated migration replay, and the current-schema archive census also passed. The retained prior-release archive CLI restore exceeded its fixture timeout. Full seed verification reached the test phase within the ten-minute budget.
 
