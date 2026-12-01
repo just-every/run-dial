@@ -50,7 +50,12 @@ export async function groupSeatJourney(rt, context) {
   assert.equal(anonymous.status, 401); await anonymous.arrayBuffer();
   assert.equal((await rt.data(`/api/app/event-types/${group.id}`)).groupCapacity, 3);
   const publicCall = async (path, body, expected = 200, client = 1, method = body === undefined ? 'GET' : 'POST') => {
-    const response = await rt.api(path, { method, headers: { cookie: '', 'CF-Connecting-IP': `192.0.2.${client}`, 'content-type': 'application/json' }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+    // Independent clients avoid reusing aged loopback connections between the selection and confirmation bursts.
+    const response = await rt.api(path, {
+      method,
+      headers: { cookie: '', connection: 'close', 'CF-Connecting-IP': `192.0.2.${client}`, 'content-type': 'application/json' },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
     assert.ok((Array.isArray(expected) ? expected : [expected]).includes(response.status), `${method} native group door: expected ${expected}, received ${response.status}`);
     return response;
   };

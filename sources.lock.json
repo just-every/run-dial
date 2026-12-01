@@ -9479,7 +9479,7 @@
       "executable": false
     },
     "tests/booking-wire/group-seat-journey.mjs": {
-      "sha256": "67a043eeab159ebe9ab3ad14c0e1546f550974e9f781a880484a53473c9b70ca",
+      "sha256": "2457b70c1e294e2c3fff772251f905e9399d7703952ba8c71c1a5eb1d5f0408d",
       "executable": false
     },
     "tests/booking-wire/guest-journey.mjs": {
