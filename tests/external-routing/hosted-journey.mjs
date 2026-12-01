@@ -93,6 +93,16 @@ export async function hostedIntakeJourney(browser, client, eventId, foreignFormI
     await call("/__fixtures/external-routing/expire", {}, 204);
     await submit(expired.capability.nonce, "Consultation", 410);
     assert.equal((await state()).submissions.length, before.submissions.length);
+
+    const live = await data(door);
+    await call("/__fixtures/external-routing/goal-kind", { id: eventId, kind: "phone" }, 204);
+    const staleDestination = await call(`${door}/submit`, {
+      nonce: live.capability.nonce, answers: { [answerKey]: "Consultation", [projection.questions[1].key]: goal },
+    }, 409);
+    assert.equal((await staleDestination.json()).error.code, "routing_target_unavailable");
+    assert.deepEqual((await state()).submissions, before.submissions);
+    await call("/__fixtures/external-routing/goal-kind", { id: eventId, kind: "text" }, 204);
+
     await page.getByLabel("What do you need?").fill("Something else");
     await page.getByRole("button", { name: "Continue", exact: true }).click();
     await expect(page.getByRole("link", { name: "Reload form", exact: true })).toBeVisible();

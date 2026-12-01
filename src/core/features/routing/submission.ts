@@ -58,12 +58,13 @@ export async function submitRoutingForm(context: Context<AppEnvironment>, formId
   const submissionId = createId();
   let result: StoredSubmission = { submissionId, message: config.defaultMessage };
   if (rule) {
-    const target = await repository.target(rule.eventTypeId, rule.teamId, Boolean(config.hosted));
+    const bookingMappings = config.hosted ? rule.bookingMappings : undefined;
+    const target = await repository.target(rule.eventTypeId, rule.teamId, Boolean(config.hosted), bookingMappings);
     if (!target) {
       return apiError(context, 409, "routing_target_unavailable", "The selected booking destination is no longer available.");
     }
     result = { submissionId, eventTypeId: rule.eventTypeId, bookingPath: `/book/${target.handle}/${target.slug}`,
-      ...(config.hosted && rule.bookingMappings?.length ? { bookingMappings: rule.bookingMappings } : {}),
+      ...(bookingMappings?.length ? { bookingMappings } : {}),
     };
   }
   const stored = await repository.submit(form, capability.id, payloadHash, rule, result, Boolean(config.hosted));

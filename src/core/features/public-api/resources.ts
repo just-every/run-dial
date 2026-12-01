@@ -13,6 +13,9 @@ import { apiTeamSchema as teamInput, apiRoutingSubmissionSchema as routingSubmis
 import { eventAllowed, hostAllowed, hasRequestReceipt, idempotent, page, parsePage, pageResult, refusal, type ApiEnvironment } from "./support";
 
 const fail=(code:string)=>({error:{code,message:"This request cannot be completed.",request_id:createId()}});
+const routingFormInScope = (form: RoutingForm, teamId: string | null) =>
+  !teamId || (form.rules.length > 0 && form.rules.every(rule => rule.teamId === teamId));
+
 export const resourceRoutes=new Hono<ApiEnvironment>()
  .get("/api/v1/event-types",async c=>{
   const credential=c.get("apiCredential"),rows=[];
@@ -75,23 +78,26 @@ export const resourceRoutes=new Hono<ApiEnvironment>()
  })
  .get("/api/v1/routing-forms",async c=>{
   const credential=c.get("apiCredential"),host=await hostAllowed(c,credential);
-  const rows=(await c.get("services").routing.list()).filter(form=>form.hostId===host?.id&&(!credential.teamId||form.rules.every(rule=>rule.teamId===credential.teamId)));
+  const rows=host?(await c.get("services").routing.list(host.id)).filter(form=>routingFormInScope(form,credential.teamId)):[];
   return page(c,rows);
  })
  .post("/api/v1/routing-forms",validate("json",formSchema),async c=>{
   const credential=c.get("apiCredential"),host=await hostAllowed(c,credential),body=c.req.valid("json"),routing=c.get("services").routing;
   if(!host)return refusal(c,404,"not_found","This host does not exist.");
-  for(const rule of body.rules)if(!await eventAllowed(c,credential,rule.eventTypeId)||credential.teamId&&rule.teamId!==credential.teamId||!await routing.target(rule.eventTypeId,rule.teamId))return refusal(c,404,"not_found","This routing target does not exist.");
+  if(!routingFormInScope(body,credential.teamId))return refusal(c,404,"not_found","This routing target does not exist.");
+  for(const rule of body.rules)if(!await eventAllowed(c,credential,rule.eventTypeId)||!await routing.target(rule.eventTypeId,rule.teamId))return refusal(c,404,"not_found","This routing target does not exist.");
   return idempotent(c,body,async()=>({status:201,body:await routing.create(body,host.id)}));
  })
  .post("/api/v1/routing-submissions",validate("json",routingSubmission),async c=>{
   const input=c.req.valid("json"),credential=c.get("apiCredential"),repository=c.get("services").routing;
   const host=await hostAllowed(c,credential),form=await repository.get(input.formId);
   if(!host||!form||form.hostId!==host.id)return refusal(c,404,"not_found","This routing form does not exist.");
-  const config=JSON.parse(form.configJson) as RoutingForm,{invalid,rule}=routingAnswerDecision(config,input.answers);
+  const config=JSON.parse(form.configJson) as RoutingForm;
+  if(!routingFormInScope(config,credential.teamId))return refusal(c,404,"not_found","This routing form does not exist.");
+  const {invalid,rule}=routingAnswerDecision(config,input.answers);
   if(invalid.length)return apiError(c,400,"invalid_answers","Complete the named routing questions.",invalid);
   if(rule&&(!await eventAllowed(c,credential,rule.eventTypeId)||credential.teamId&&rule.teamId!==credential.teamId))return refusal(c,404,"not_found","This routing target does not exist.");
-  if(rule&&!await repository.target(rule.eventTypeId,rule.teamId,Boolean(config.hosted)))return refusal(c,409,"routing_target_unavailable","The selected booking destination is no longer available.");
+  if(rule&&!await repository.target(rule.eventTypeId,rule.teamId,Boolean(config.hosted),config.hosted?rule.bookingMappings:undefined))return refusal(c,409,"routing_target_unavailable","The selected booking destination is no longer available.");
   return idempotent(c,input,async()=>{
    const nonce=createOpaqueToken(),secret=c.get("runtime").SESSION_SECRET;
    await repository.issue(form.id,await hashToken(nonce,secret),new Date(Date.now()+15*60000).toISOString(),await formRevision(form,secret));

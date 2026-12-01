@@ -923,7 +923,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "9610be344bfb312966c8731b82107a41536935cde93970b504d80853e9057b80",
+      "sha256": "a7cc6172cae014b3a521705c4431d570afb8ec037a11b0211a1bd09ddf038e8e",
       "executable": false
     },
     "DEMO.md": {
@@ -971,7 +971,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "e74e2b0a8330ea485120e2d0b92d12a67e948e996d73721781576c9ef2b89e88",
+      "sha256": "4e46ce996ccb7d7a194871fa2230bd7e7d3afd289e719ec2cf0e884af25b209f",
       "executable": false
     },
     "docs/getting-started.md": {
@@ -7531,7 +7531,7 @@
       "executable": false
     },
     "src/core/features/public-api/resources.ts": {
-      "sha256": "e061b0a1bdb1571afc0c70f8ff26d38a199200a4ff8f4c57a8d2cefbd4b5a533",
+      "sha256": "fee4be76014b7828b3b2f1c1da58e17d68d5814c3d62587ae97b157346912a71",
       "executable": false
     },
     "src/core/features/public-api/routes.ts": {
@@ -8099,7 +8099,7 @@
       "executable": false
     },
     "src/core/features/routing/repository.ts": {
-      "sha256": "f04cfd8b1db7526e5b70066339f331e3b5eb93d83141269145d42bf0ea3cbbac",
+      "sha256": "341e7cbc30d70c45abca1ae15195ea419ac9dd9fad323ba9a5eb722702b0978b",
       "executable": false
     },
     "src/core/features/routing/routes.ts": {
@@ -8107,7 +8107,7 @@
       "executable": false
     },
     "src/core/features/routing/submission.ts": {
-      "sha256": "39495323a8c53c1e224c8fed2d90a3c8dd8115104520bb48849c8b89373d9df2",
+      "sha256": "3364531aaadf4148ceb16ba615108e1d6c37b00280265f07c736b2fa83416f4b",
       "executable": false
     },
     "src/core/features/routing/types.ts": {
@@ -9951,7 +9951,7 @@
       "executable": false
     },
     "tests/external-routing/hosted-journey.mjs": {
-      "sha256": "3d26a929145c11b5581a69e9c44d18b40030d068640c39f3aeb4f84564eb271b",
+      "sha256": "1d1c2d606a2b583fa97469048eddcb1c5f480824ce84297753ebed1e0f66848c",
       "executable": false
     },
     "tests/external-routing/parent-page.mjs": {
@@ -9963,7 +9963,7 @@
       "executable": false
     },
     "tests/external-routing/worker.ts": {
-      "sha256": "7e6b4d631bbc22ce6539358fc448499dc56cba509fd9a923f4c2d117aba1c30f",
+      "sha256": "6cea61a5cb24b05c61ff9fafea7e0e2c061c6a36e99b56129db9d2dd8e4b78e1",
       "executable": false
     },
     "tests/external-routing/worker.wrangler.toml": {
@@ -10851,7 +10851,7 @@
       "executable": false
     },
     "tests/public-api/resources.mjs": {
-      "sha256": "a406f8eb2bff8dfb31480e3786b3be68064cb1c5ba5b713c139bb45297131fad",
+      "sha256": "24665859dcd0f773d83ee920b1a0b1a474d89473143dbe715e6242573c5c46b3",
       "executable": false
     },
     "tests/public-api/workflows.mjs": {
