@@ -168,7 +168,7 @@ function BookingDetailsContent({ handle, slug, capability, embedded }: { handle:
       const confirmation = await response.json() as CommittedConfirmation;
       if (!currentSubmission()) return;
       forgetRecoveryDraft(handle, slug);
-      if (await completeBooking(confirmation, embedded, search)) return;
+      if (await completeBooking(confirmation, embedded)) return;
       const token = manageToken(confirmation.manageUrl);
       if (!token) { setNotice("Your booking was recorded, but its receipt could not be opened. Check your confirmation email."); return; }
       window.location.assign(bookingPath(handle, slug, "/confirmed", embedded, { token }, search));
