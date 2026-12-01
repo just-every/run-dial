@@ -672,6 +672,12 @@
       "name": "0110_group_waitlist_signup_nonces.sql",
       "sha256": "6a6dd707e8a39aa75fcb50bec05099c73286320647aff4d16bacd27efe83d0bb",
       "sql": "CREATE TABLE group_waitlist_signup_nonces (\n  id TEXT PRIMARY KEY,\n  nonce_hash TEXT NOT NULL UNIQUE,\n  event_type_id TEXT NOT NULL REFERENCES event_types(id) ON DELETE CASCADE,\n  start_at TEXT NOT NULL,\n  expires_at TEXT NOT NULL,\n  created_at TEXT NOT NULL,\n  updated_at TEXT NOT NULL\n);\nCREATE INDEX group_waitlist_signup_expiry ON group_waitlist_signup_nonces(expires_at);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0111_no_show_rebooking.sql",
+      "sha256": "11829d7608bf85ff6e23993816d191b067ce49654eb6745c06cfb8d8dd5790b9",
+      "sql": "ALTER TABLE workflow_rules ADD COLUMN trigger_kind TEXT NOT NULL DEFAULT 'booking-created'\n  CHECK (trigger_kind IN ('booking-created', 'no-show-rebooking'));\n\nCREATE UNIQUE INDEX workflow_rules_no_show_event ON workflow_rules(event_type_id)\n  WHERE trigger_kind = 'no-show-rebooking';\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

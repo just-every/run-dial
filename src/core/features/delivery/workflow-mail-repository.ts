@@ -13,7 +13,13 @@ const activeDispatch = `
     AND r.operator_id=json_extract(delivery_outbox.payload_json,'$.workflowCreatorId')
     AND r.enabled=1 AND r.removed_at IS NULL
     AND owner.status='active' AND owner.role='owner'
-    AND ${workflowBookingEligible}`;
+    AND ((r.trigger_kind='booking-created' AND ${workflowBookingEligible})
+      OR (r.trigger_kind='no-show-rebooking' AND b.state IN ('confirmed','rescheduled')
+        AND EXISTS (
+          SELECT 1 FROM event_types event JOIN booking_attendance attendance ON attendance.booking_id=b.id
+          WHERE event.id=r.event_type_id AND event.status='published' AND event.request_only=0
+            AND attendance.status='no_show'
+        ) AND EXISTS (SELECT 1 FROM host_profiles WHERE singleton_key='default')))`;
 
 export const waitingForWorkflowMail = "workflow_waiting";
 export const workflowMailReady = `EXISTS (SELECT 1 FROM (SELECT ? AS now) clock

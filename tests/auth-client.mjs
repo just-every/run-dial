@@ -12,6 +12,7 @@ export async function confirmAuthLink(link) {
 export async function bootstrapTestOwner(origin) {
   const response = await fetch(`${origin}/auth/bootstrap`, { method: "POST", redirect: "manual", headers: { Origin: origin, "content-type": "application/json" }, body: JSON.stringify({ token: "dial-test-only-setup-token-at-least-32", displayName: "Test operator", returnTo: "/app" }) });
   assert.ok([303,409].includes(response.status), `Test bootstrap: ${response.status}: ${await response.clone().text()}`);
+  return response;
 }
 
 /** Messages from a test-owned mail adapter, never an application outbox. */

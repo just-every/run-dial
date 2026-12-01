@@ -269,6 +269,23 @@ export class ProviderDeliveryService {
     }
     const message = toMailMessage(frozen ?? payload, providerKey);
     if (!message) throw new ProviderFailure("invalid_delivery_payload", false);
+    if (payload.messageKind === "workflow") {
+      const { workflowId, workflowVersion, workflowCreatorId } = payload;
+      const admission = typeof workflowId === "string" && typeof workflowVersion === "number" && typeof workflowCreatorId === "string"
+        ? await this.repository.workflowMailAdmission(workflowId, workflowVersion, workflowCreatorId, record)
+        : null;
+      if (!admission) throw new ProviderFailure("workflow_authority_revoked", false);
+      if (!frozen && admission.triggerKind === "no-show-rebooking" && admission.handle) {
+        const path = `/book/${encodeURIComponent(admission.handle)}/${encodeURIComponent(admission.slug)}`;
+        const link = new URL(path, this.runtime.APP_URL).href;
+        const label = "Choose a new time";
+        message.html = renderBrandedMail({
+          heading: message.subject, intro: message.text, brand: await this.mailBrand?.read(),
+          actions: [{ label, href: link }],
+        });
+        message.text += `\n\n${label}: ${link}`;
+      }
+    }
     if (await this.repository.operatorMailRevoked(record)) throw new ProviderFailure("operator_removed", false);
     if (isOperatorBookingMail(record, payload) && await this.repository.bookingMailMuted(message.to)) return undefined;
     const workflowTime = payload.messageKind === "workflow" ? now.toISOString() : undefined;

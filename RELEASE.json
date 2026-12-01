@@ -18,7 +18,9 @@
     "BOOK-006": "A weekly-series member link also permits listing times and canceling occurrences for the same invitee and event in that series. Each link expires and rotates independently.",
     "EVENT-010": "PARTIAL (unreleased): invitees can book 2 to 24 weeks on eligible free single-host events without a calendar connection. Weekly confirmation rechecks all selected times and commits the whole series. Each occurrence has reminders and can be cancelled alone or with all following occurrences from the private manage page.",
     "ROUTE-001": "Partial. Owners can publish and edit hosted, account-free text intake forms with required questions, event routing, a fallback message and editable booking answer mappings.",
-    "FLOW-003": "PARTIAL. The owner can configure one custom follow-up per event type with a delay and optional attendance requirement. The native journey proves rescheduling, cancellation and one delivery after an attendance correction. Automatic outstanding-balance links and assigned-host sender identity remain open."
+    "FLOW-003": "PARTIAL. The owner can configure one custom follow-up per event type with a delay and optional attendance requirement. The native journey proves rescheduling, cancellation and one delivery after an attendance correction. Automatic outstanding-balance links and assigned-host sender identity remain open.",
+    "BOOK-011": "A no-show mark can queue one invitee email when the event type has opted in under FLOW-004.",
+    "FLOW-004": "Partial. Owners can enable a per-event rebooking email for ended no-shows. The email links to the event type’s public booking page. Repeated marks and job retries keep one delivery per booking. Unchanged saves preserve queued mail, and opting out withdraws queued mail. Archive restore requires a fresh opt-in."
   },
   "extensionPointChanges": [],
   "migrations": [
@@ -29,6 +31,10 @@
     {
       "id": "0107_workflow_follow_ups.sql",
       "buyerSteps": "Back up and apply in filename order. Existing booking-created workflow rules keep their triggers. Follow-ups are off until configured in an event type’s email settings."
+    },
+    {
+      "id": "0111_no_show_rebooking.sql",
+      "buyerSteps": "Back up and apply in filename order after 0104. Existing workflow rules still trigger on booking creation. No-show rebooking starts off for every event type."
     }
   ],
   "breaking": false,

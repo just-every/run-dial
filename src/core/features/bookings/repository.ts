@@ -19,6 +19,7 @@ import { restoreCalendarConflict, closeCalendarConflicts } from "./calendar-conf
 import { cancellationOutboxStatements, outboxStatements } from "./write-commands";
 import { readOperatorCreation, isErasedOperatorCreation, operatorCreationStatement, type OperatorCreationIdentity } from "./operator-creation-receipts";
 import { hydrateOperatorBooking, hydrateOperatorBookings, type OperatorBookingRow } from "./operator-booking-hydration";
+import { NoShowRebookingRepository } from "../workflows";
 import { createId } from "../../shared/ids";
 import { blockedProbe, holdAdmission, nonceAdmission, slotClaimGuard } from "./claim-guard";
 import { activeHoldIntervals, paymentHoldPredicate, PaymentsRepository } from "../payments";
@@ -351,7 +352,11 @@ export class BookingsRepository {
   }
 
   async markAttendance(booking: BookingRecord, operatorId: string, status: "attended" | "no_show", note: string, now: string) {
+    const workflow = status === "no_show"
+      ? new NoShowRebookingRepository(this.binding).queueOnMark(booking.id, booking.occurrence.id, now)
+      : [];
     await this.binding.batch([
+      ...workflow,
       this.binding.prepare("INSERT INTO booking_attendance (booking_id, status, note, marked_by_operator_id, marked_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(booking_id) DO UPDATE SET status = excluded.status, note = excluded.note, marked_by_operator_id = excluded.marked_by_operator_id, marked_at = excluded.marked_at").bind(booking.id, status, note, operatorId, now),
       this.binding.prepare("INSERT INTO booking_history (id, booking_id, occurrence_id, action, actor_type, actor_id, reason, created_at) VALUES (?, ?, ?, 'attendance_marked', 'operator', ?, ?, ?)").bind(createId(), booking.id, booking.occurrence.id, operatorId, status, now),
     ]);

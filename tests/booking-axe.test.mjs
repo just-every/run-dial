@@ -6,3 +6,4 @@ contract(["PUBLIC-001", "AVAIL-005", "BOOK-005", "BOOK-007", "BOOK-008", "BOOK-0
 
 contract("EVENT-010", "invitees choose a weekly alternate and cancel from the hydrated manage page", context =>
   runAxe(context, "tests/booking-axe/weekly-series.mjs"));
+contract("FLOW-004", "the event editor saves the no-show setting and the emailed link opens the public picker", t => runAxe(t, "tests/booking-axe/no-show-rebooking.mjs"));
