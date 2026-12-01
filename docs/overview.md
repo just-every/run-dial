@@ -22,6 +22,8 @@ Here is the whole journey, first from your client's side and then from yours.
 4. Sees a receipt, gets a confirmation email, and can add the booking to their calendar.
 5. Uses a private link to reschedule or cancel, with no account needed.
 
+For a free single-host event with a fixed duration and location and no connected calendar, clients can select **Repeat weekly** on the details screen. They can book 2 to 24 weeks, choose an alternate for a blocked week, and use their private link to cancel one occurrence or all starting from a chosen week. Dial sends reminders for each occurrence.
+
 If nothing suits them, they can send you a request with other dates and times instead.
 
 **You:**
@@ -43,7 +45,8 @@ Dial stays small on purpose. It does not offer:
 - Extra guests on a booking.
 - Bookings that wait for your approval before they are confirmed.
 - Packages, coupons and payment reconciliation. Paid bookings through your own Stripe account, with deposits, refunds, cancellation or no-show fees, sales tax, receipts and invoices, are included.
-- Recurring booking series or scheduling polls.
+- Biweekly or monthly series, and recurring events on a connected calendar.
+- Scheduling polls.
 - A marketplace, ratings or reviews from clients.
 - Text messages, WhatsApp, phone automation, a CRM or marketing campaigns.
 - Changing reminder times. Reminders always go out 24 hours and 1 hour before a booking.

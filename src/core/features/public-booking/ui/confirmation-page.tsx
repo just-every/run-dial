@@ -5,6 +5,7 @@ import { PaymentSummary } from "./pay-step";
 import { LockedBookingTime, LockedTimezoneNotice, useBrowserTimezone } from "./locked-timezone";
 import { HostAvatar } from "../../host-profile";
 import { formatRange } from "./flow-shell";
+import { formatWeeklyRange } from "./invitee-time";
 import { useRouterState } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { useDocumentData } from "../../../app/document-data";
@@ -38,6 +39,7 @@ export function BookingConfirmationPage({ token, embedded = false }: { token: st
   if (unavailable) return <PublicRecoveryPage kind="booking" />;
   if (!booking) return <PublicTheme><PublicHeader embedded={embedded} step={3} /><main className="pb-loading">{refreshError ? <><p>Your receipt could not be loaded.</p><button className="pb-secondary-button" onClick={() => void refreshReceipt()}>Reload receipt</button></> : "Retrieving your booking receipt…"}</main></PublicTheme>;
   const cancelled = booking.state === "cancelled";
+  const series = booking.series;
   const manage = embedded ? embedManageUrl(booking.manageUrl, search) : booking.manageUrl;
   const joinUrl = safeJoiningUrl(booking.location.value);
   const setupNotice = booking.calendarState === "failed" || booking.meetingState === "failed"
@@ -45,10 +47,17 @@ export function BookingConfirmationPage({ token, embedded = false }: { token: st
     : isPending(booking) ? "Your booking is confirmed. Calendar and joining details are still being prepared. Your joining link will arrive by email." : undefined;
   return <PublicTheme><PublicHeader embedded={embedded} step={cancelled ? undefined : 3} /><main className="pb-recovery"><section>
     <HostAvatar name={booking.host.name} avatarKey={booking.host.avatarKey} className="pb-avatar" />
-    <p className="pb-eyebrow">{cancelled ? "Booking cancelled" : "Booking receipt"}</p>
-    <h1>{cancelled ? "This booking is cancelled." : "Booking confirmed."}</h1>
+    <p className="pb-eyebrow">{cancelled && !series ? "Booking cancelled" : "Booking receipt"}</p>
+    <h1>{series ? "Weekly series" : cancelled ? "This booking is cancelled." : "Booking confirmed."}</h1>
     <p>{booking.event.eventTitle} with {booking.host.name}</p>
-    {booking.lockedTimezone ? <><LockedTimezoneNotice timezone={booking.lockedTimezone} /><LockedBookingTime startAt={booking.occurrence.startAt} endAt={booking.occurrence.endAt} timezone={booking.lockedTimezone} browserTimezone={browserTimezone} /><p>{booking.event.durationMinutes} minutes</p></> : <><p>{formatRange(booking.occurrence.startAt, booking.occurrence.endAt, booking.inviteeTimezone)} · {booking.event.durationMinutes} minutes</p><p>Times in <strong>{booking.inviteeTimezone}</strong></p></>}
+    {series ? <>
+      {booking.lockedTimezone ? <LockedTimezoneNotice timezone={booking.lockedTimezone} /> : <p>Times in <strong>{booking.inviteeTimezone}</strong></p>}
+      <p>{series.members.filter(member => member.state !== "cancelled").length} of {series.members.length} occurrences confirmed.</p>
+      <ol className="grid gap-2">{series.members.map(member => <li key={member.position}>
+        Week {member.position} · {formatWeeklyRange(member, booking.inviteeTimezone, booking.lockedTimezone)}{member.state === "cancelled" ? " · Cancelled" : ""}
+        {booking.lockedTimezone && browserTimezone && browserTimezone !== booking.lockedTimezone ? <p>Your browser time: {formatWeeklyRange(member, browserTimezone)}</p> : null}
+      </li>)}</ol>
+    </> : booking.lockedTimezone ? <><LockedTimezoneNotice timezone={booking.lockedTimezone} /><LockedBookingTime startAt={booking.occurrence.startAt} endAt={booking.occurrence.endAt} timezone={booking.lockedTimezone} browserTimezone={browserTimezone} /><p>{booking.event.durationMinutes} minutes</p></> : <><p>{formatRange(booking.occurrence.startAt, booking.occurrence.endAt, booking.inviteeTimezone)} · {booking.event.durationMinutes} minutes</p><p>Times in <strong>{booking.inviteeTimezone}</strong></p></>}
     {booking.payment ? <PaymentSummary payment={booking.payment} timezone={booking.lockedTimezone ?? booking.inviteeTimezone} open={!cancelled} /> : null}
     {booking.entitlement ? <EntitlementSummary credit={booking.entitlement} timezone={booking.lockedTimezone ?? booking.inviteeTimezone} /> : null}
     <BookingChangeTerms policy={booking.changePolicy?.effectivePolicy} />
@@ -56,7 +65,7 @@ export function BookingConfirmationPage({ token, embedded = false }: { token: st
     {!cancelled && booking.location.state === "ready" && joinUrl ? <a className="pb-primary-link" href={joinUrl}>Join session</a> : null}
     {!cancelled && isPending(booking) && !(booking.location.state === "ready" && joinUrl) ? <button className="pb-primary-link" disabled aria-disabled="true">Join session (pending)</button> : null}
     {(!cancelled && setupNotice) || refreshError ? <p className="pb-request-notice" role="status">{!cancelled ? setupNotice : null}{refreshError ? <> These are your last verified details. <button className="pb-quiet-button" onClick={() => void refreshReceipt()}>Reload receipt</button></> : null}</p> : null}
-    <p className="pb-receipt-actions"><a className="pb-receipt-link" href={booking.icsUrl}>{cancelled ? "Download cancellation" : "Add to calendar"}</a> · <a className="pb-receipt-link" href={manage}>Manage booking</a></p>
+    <p className="pb-receipt-actions"><a className="pb-receipt-link" href={booking.icsUrl}>{cancelled ? "Download cancellation" : series ? `Add week ${series.position} to calendar` : "Add to calendar"}</a> · <a className="pb-receipt-link" href={manage}>{series ? "Manage weekly series" : "Manage booking"}</a></p>
   </section></main><PublicFooter embedded={embedded} /></PublicTheme>;
 }
 

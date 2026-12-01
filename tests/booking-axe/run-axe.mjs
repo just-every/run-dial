@@ -2,7 +2,7 @@ import { fixtureVite } from "../native-process/vite.mjs";
 import { spawn } from "node:child_process";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { resolve } from "node:path";
+import { basename, resolve } from "node:path";
 import { evidencePath } from "../../scripts/evidence-path.mjs";
 
 export async function runAxe(t, journey) {
@@ -23,7 +23,7 @@ export async function runAxe(t, journey) {
       try { process.kill(-server.pid, "SIGTERM"); } catch { server.kill("SIGTERM"); }
       await stopped;
     }
-    await writeFile(evidencePath("booking-axe-worker.log"), output);
+    await writeFile(evidencePath(journey ? `${basename(journey, ".mjs")}-worker.log` : "booking-axe-worker.log"), output);
     await rm(state, { recursive: true, force: true });
   });
   const run = args => new Promise((done, reject) => {

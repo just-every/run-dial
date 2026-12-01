@@ -1,3 +1,5 @@
+import { formatZonedTime } from "../../../shared/timezone-lock";
+
 function parts(value: string, timezone: string) {
   const instant = new Date(value);
   const formatter = new Intl.DateTimeFormat("en-US", { timeZone: timezone, year: "numeric", month: "short", day: "numeric", weekday: "short", hour: "numeric", minute: "2-digit", hour12: true, timeZoneName: "shortOffset" });
@@ -35,6 +37,10 @@ export function formatRange(startAt: string, endAt: string, timezone: string) {
   const sameDay = start.year === end.year && start.month === end.month && start.day === end.day;
   const repeated = Boolean(start.offset || end.offset);
   return sameDay ? `${date(start, timezone)}, ${clock(start, repeated || start.period !== end.period)}${repeated ? " – " : "-"}${clock(end)}` : `${format(startAt, timezone)}-${format(endAt, timezone)}`;
+}
+export function formatWeeklyRange(time: { startAt: string; endAt: string }, timezone: string, lockedTimezone?: string | null) {
+  if (lockedTimezone) return `${formatZonedTime(time.startAt, lockedTimezone)} – ${formatZonedTime(time.endAt, lockedTimezone)}`;
+  return formatRange(time.startAt, time.endAt, timezone);
 }
 export function formatDay(value: string) { return date(parts(`${value}T12:00:00Z`, "UTC"), "UTC"); }
 export function formatWindow(dateValue: string, startMinute: number, endMinute: number) {

@@ -25,6 +25,8 @@ import { seedSelection } from "./document-seeds";
 import { forgetSelection, rememberSelection } from "./selection-storage";
 import { detailsErrors, questionErrorKey } from "./details-validation";
 import { Question } from "./public-question";
+import { WeeklyChoices, type WeeklyChoicesValue } from "./weekly-choices";
+import type { RecurringConfirmationInput } from "../../recurring-bookings";
 import { forgetRecoveryDraft, readRecoveryDraft, rememberRecoveryDraft } from "./booking-recovery-draft";
 import { dateInZone } from "./day-picker-model";
 import { prefilledAnswers, readLinkContext } from "./link-context";
@@ -41,6 +43,11 @@ function BookingDetailsContent({ handle, slug, capability, embedded }: { handle:
   const browserTimezone = useBrowserTimezone();
   const order = useRef(new RequestOrder()), attempt = useRef(new ConfirmationAttempt()), submissions = useRef(new RequestOrder()), submitting = useRef(false);
   const [pending, setPending] = useState(false);
+  const seriesAttempt = useRef(new ConfirmationAttempt<RecurringConfirmationInput>());
+  const [weekly, setWeekly] = useState(false);
+  const [weeklyChoices, setWeeklyChoices] = useState<WeeklyChoicesValue>();
+  const [previewVersion, setPreviewVersion] = useState(0);
+  const [weeks, setWeeks] = useState("6");
   const search = useRouterState({ select: (state) => state.location.searchStr });
   const { nonce, startAt, inviteeTimezone } = capability;
   const initial = seedSelection(useDocumentData<unknown>(), handle, slug, capability);
@@ -65,7 +72,7 @@ function BookingDetailsContent({ handle, slug, capability, embedded }: { handle:
   const credit = appliedCredit?.email === email ? appliedCredit : undefined;
   const tax = useTaxQuote({ handle, slug, nonce, startAt, inviteeTimezone, ...(link ? { link } : {}) }, Boolean(selection?.payment?.taxRequired));
   const refreshSelection = useCallback(async () => {
-    if (attempt.current.pending) return;
+    if (attempt.current.pending || seriesAttempt.current.pending) return;
     const currentRead = order.current.begin();
     setSelectionError("");
     try {
@@ -100,9 +107,59 @@ function BookingDetailsContent({ handle, slug, capability, embedded }: { handle:
   const chosenLocationId = data.eventType.locations?.length === 1 ? data.eventType.locations[0].key : locationId;
   const lockedTimezone = resolveLockedTimezone(data.eventType.bookingPolicy?.lockedTimezone);
 
+  const seriesAvailable = currentSelection.weeklySeriesAvailable === true && !embedded;
+  const recurring = weekly && (seriesAvailable || pending);
+
+  async function confirmSeries() {
+    if (!weeklyChoices) { setNotice("Check the weekly times and choose an alternate for each unavailable week."); return; }
+    const input = seriesAttempt.current.begin({
+      ...weeklyChoices, nonce, startAt, inviteeTimezone, name, email, answers,
+      attribution: linkContext.attribution, clickIds: linkContext.clickIds,
+    });
+    const currentSubmission = submissions.current.begin();
+    submitting.current = true;
+    order.current.invalidate();
+    setPending(true);
+    setSaving(true);
+    setNotice("");
+    try {
+      const response = await publicApi.api.public.book[":handle"][":slug"]["recurring-confirm"].$post({ param: { handle, slug }, json: input });
+      if (!currentSubmission()) return;
+      if (!response.ok) {
+        const failure = await response.clone().json().catch(() => undefined) as { error?: { code?: string } } | undefined;
+        if (!currentSubmission()) return;
+        const refused = seriesAttempt.current.refuse(response.status, failure?.error?.code);
+        setPending(seriesAttempt.current.pending);
+        if (refused && failure?.error?.code === "series_times_changed") {
+          setWeeklyChoices(undefined);
+          setPreviewVersion(version => version + 1);
+        }
+        const message = await errorMessage(response);
+        if (currentSubmission()) setNotice(message);
+        return;
+      }
+      const confirmation = await response.json() as CommittedConfirmation;
+      if (!currentSubmission()) return;
+      const token = manageToken(confirmation.manageUrl);
+      if (!token) throw new Error("Weekly confirmation did not return a manage link");
+      forgetRecoveryDraft(handle, slug);
+      forgetSelection(handle, slug, capability);
+      if (await completeBooking(confirmation, false, search)) return;
+      window.location.assign(bookingPath(handle, slug, "/confirmed", false, { token }, window.location.search));
+    } catch {
+      if (currentSubmission()) {
+        seriesAttempt.current.unknown();
+        setNotice("The result could not be received. Confirm again to retrieve the same series.");
+      }
+    } finally {
+      submitting.current = false;
+      setSaving(false);
+    }
+  }
+
   async function confirm() {
     if (submitting.current) return;
-    if (!attempt.current.pending) {
+    if (!attempt.current.pending && !seriesAttempt.current.pending) {
       const invalid = detailsErrors(name, email, data!.eventType.questions, answers);
       const locationError = bookingLocationError(data!.eventType.locations, chosenLocationId, locationInput);
       if (locationError) invalid.location = locationError;
@@ -111,6 +168,7 @@ function BookingDetailsContent({ handle, slug, capability, embedded }: { handle:
       setFields(invalid);
       if (Object.keys(invalid).length) { setNotice("Complete the highlighted fields before confirming."); return; }
     }
+    if (recurring) { await confirmSeries(); return; }
     submitting.current = true; order.current.invalidate();
     const currentSubmission = submissions.current.begin();
     const input = attempt.current.begin({ ...(credit ? { redemption: credit.redemption, shownPriceCents: currentSelection.payment?.priceCents, shownPaymentCents: credit.dueNowCents } : {}), clickIds: linkContext.clickIds, embedded, ...(currentSelection.guestLimit ? {guests:guestEmails(guests)} : {}), nonce: currentSelection.nonce, startAt: currentSelection.selection.startAt, inviteeTimezone: currentSelection.selection.inviteeTimezone, name, email, answers, ...(chosenLocationId ? { locationId: chosenLocationId } : {}), ...(locationInput ? { locationInput } : {}), ...(link ? { link } : {}), ...(Object.keys(linkContext.attribution).length ? { attribution: linkContext.attribution } : {}), ...(currentSelection.payment?.consent ? { cardConsent: { accepted: consented, version: currentSelection.payment.consent.version } } : {}), ...(currentSelection.approval && currentSelection.payment?.mode === "payment" ? { shownPriceCents:currentSelection.payment.priceCents, shownPaymentCents: tax.quote?.dueNowTotalCents ?? currentSelection.payment.amountCents } : {}), ...(currentSelection.payment?.taxRequired && tax.address && tax.quote ? { billingAddress: tax.address, shownTaxCents: tax.quote.dueNowTaxCents } : {}) });
@@ -176,5 +234,9 @@ function BookingDetailsContent({ handle, slug, capability, embedded }: { handle:
     finally { submitting.current = false; setSaving(false); }
   }
 
-  return <FlowShell data={data} embedded={embedded} step={2}><section className="pb-request-form"><p className="pb-eyebrow">Your details</p><h1>{currentSelection.approval?"Request this time.":"Confirm this time."}</h1>{currentSelection.approval?<p>The host must approve this request within {currentSelection.approval.windowHours} hours, or before the meeting starts if sooner. Your time is held while the host decides. The booking and calendar invitation are confirmed only after approval and, for a priced request, Stripe confirms the capture.</p>:null}{lockedTimezone ? <><LockedTimezoneNotice timezone={lockedTimezone} /><LockedBookingTime startAt={currentSelection.selection.startAt} endAt={currentSelection.selection.endAt} timezone={lockedTimezone} browserTimezone={browserTimezone} /></> : <><p>{formatRange(currentSelection.selection.startAt, currentSelection.selection.endAt, currentSelection.selection.inviteeTimezone)}</p><p>Times in <strong>{currentSelection.selection.inviteeTimezone}</strong></p></>}<p>Your details are shared for this booking. <a href="/privacy" target={embedded ? "_blank" : undefined} rel={embedded ? "noreferrer" : undefined}>Privacy notice</a>.</p><BookingChangeTerms policy={data.eventType.bookingPolicy} />{currentSelection.payment ? <PayStepNotice credit={credit} approval={Boolean(currentSelection.approval)} payment={currentSelection.payment} timezone={lockedTimezone ?? currentSelection.selection.inviteeTimezone} consented={consented} error={fields.cardConsent} onConsent={value => { setConsented(value); setFields(current => ({ ...current, cardConsent: "" })); }} /> : null}{currentSelection.payment?.taxRequired ? <BillingTax tax={tax} disabled={!hydrated || saving || pending} error={fields.billingAddress} /> : null}<form noValidate onSubmit={(event) => { event.preventDefault(); void confirm(); }}><fieldset className="pb-request-fields" disabled={!hydrated || saving || pending} aria-busy={!hydrated || saving}><legend>About you</legend><p>Fields marked * are required.</p><label><span className="pb-label-text">Name<span aria-hidden="true"> *</span></span><input aria-label="Name" aria-invalid={Boolean(fields.name)} aria-describedby={fields.name ? "booking-name-error" : undefined} required maxLength={160} autoComplete="name" value={name} onChange={(event) => { setName(event.target.value); setFields(current => ({ ...current, name: "" })); }} />{fields.name ? <p id="booking-name-error" className="pb-field-error">{fields.name}</p> : null}</label><label><span className="pb-label-text">Email<span aria-hidden="true"> *</span></span><input aria-label="Email" aria-invalid={Boolean(fields.email)} aria-describedby={fields.email ? "booking-email-error" : undefined} required maxLength={320} type="email" autoComplete="email" value={email} onChange={(event) => { setEmail(event.target.value); setFields(current => ({ ...current, email: "" })); }} />{fields.email ? <p id="booking-email-error" className="pb-field-error">{fields.email}</p> : null}</label><RememberDetails handle={handle} slug={slug} email={email} disabled={!hydrated || saving || pending} onDetails={details => { setName(details.name); setEmail(details.email); setAnswers(retainConfiguredAnswers(data.eventType.questions,details.answers)); if(details.phone && data.eventType.locations?.some(location => location.key === chosenLocationId && location.input === "phone")) setLocationInput(details.phone); setFields({}); }} /><GuestFields limit={currentSelection.guestLimit??0} value={guests} onChange={setGuests} /><BookingLocation locations={data.eventType.locations} id={chosenLocationId} value={locationInput} onChoose={value => { setLocationId(value); setLocationInput(""); setFields(current => ({ ...current, location: "" })); }} onInput={value => { setLocationInput(value); setFields(current => ({ ...current, location: "" })); }} error={fields.location} />{data.eventType.questions.map((question) => <Question key={question.key} question={question} error={fields[questionErrorKey(question.key)]} value={answers[question.key] ?? ""} onChange={(value) => { setAnswers((current) => ({ ...current, [question.key]: value })); setFields(current => ({ ...current, [questionErrorKey(question.key)]: "" })); }} />)}</fieldset>{currentSelection.payment ? <BookingCredit key={`${handle}:${slug}:${data.eventType.durationMinutes}`} handle={handle} slug={slug} email={email} durationMinutes={data.eventType.durationMinutes} disabled={!hydrated || saving || pending} applied={credit} onApply={setAppliedCredit} /> : null}{selectionError ? <p className="pb-request-notice" role="alert">{selectionError} <button type="button" className="pb-quiet-button" disabled={!hydrated || saving || pending} onClick={() => void refreshSelection()}>Reload selected time</button></p> : null}{pending && !saving ? <p className="pb-request-notice" role="status">Your confirmation is unconfirmed. Retry the original details to retrieve its result.</p> : null}{notice ? <p className="pb-request-notice" role="alert">{notice}</p> : null}<button className="pb-primary-button mt-5" disabled={!hydrated || saving}>{credit && credit.dueNowCents === 0 ? saving ? "Confirming…" : pending ? "Retry confirmation" : "Confirm with appointment credit" : currentSelection.payment ? saving ? "Opening Stripe…" : pending ? "Retry payment" : currentSelection.payment.mode === "setup" ? "Continue to save your card" : `${currentSelection.approval ? "Authorize payment" : "Continue to payment"} · ${formatUsd(credit?.dueNowCents ?? tax.quote?.dueNowTotalCents ?? currentSelection.payment.amountCents)}` : saving ? "Confirming…" : pending ? "Retry confirmation" : currentSelection.approval ? "Request booking" : "Confirm booking"}</button></form></section></FlowShell>;
+  return <FlowShell data={data} embedded={embedded} step={2}><section className="pb-request-form"><p className="pb-eyebrow">Your details</p><h1>{recurring ? "Confirm weekly series." : currentSelection.approval ? "Request this time." : "Confirm this time."}</h1>{currentSelection.approval?<p>The host must approve this request within {currentSelection.approval.windowHours} hours, or before the meeting starts if sooner. Your time is held while the host decides. The booking and calendar invitation are confirmed only after approval and, for a priced request, Stripe confirms the capture.</p>:null}{lockedTimezone ? <><LockedTimezoneNotice timezone={lockedTimezone} /><LockedBookingTime startAt={currentSelection.selection.startAt} endAt={currentSelection.selection.endAt} timezone={lockedTimezone} browserTimezone={browserTimezone} /></> : <><p>{formatRange(currentSelection.selection.startAt, currentSelection.selection.endAt, currentSelection.selection.inviteeTimezone)}</p><p>Times in <strong>{currentSelection.selection.inviteeTimezone}</strong></p></>}<p>Your details are shared for this booking. <a href="/privacy" target={embedded ? "_blank" : undefined} rel={embedded ? "noreferrer" : undefined}>Privacy notice</a>.</p><BookingChangeTerms policy={data.eventType.bookingPolicy} />{currentSelection.payment ? <PayStepNotice credit={credit} approval={Boolean(currentSelection.approval)} payment={currentSelection.payment} timezone={lockedTimezone ?? currentSelection.selection.inviteeTimezone} consented={consented} error={fields.cardConsent} onConsent={value => { setConsented(value); setFields(current => ({ ...current, cardConsent: "" })); }} /> : null}{currentSelection.payment?.taxRequired ? <BillingTax tax={tax} disabled={!hydrated || saving || pending} error={fields.billingAddress} /> : null}<form noValidate onSubmit={(event) => { event.preventDefault(); void confirm(); }}>{seriesAvailable ? <label className="pb-consent"><input type="checkbox" disabled={!hydrated || saving || pending} checked={weekly} onChange={event => {
+    setWeekly(event.target.checked); setWeeklyChoices(undefined); setNotice("");
+  }} /> Repeat weekly</label> : null}
+  {recurring ? <WeeklyChoices key={previewVersion} handle={handle} slug={slug} startAt={startAt} inviteeTimezone={inviteeTimezone} lockedTimezone={lockedTimezone} count={weeks} onCount={setWeeks} disabled={!hydrated || saving || pending} onChange={setWeeklyChoices} /> : null}
+  <fieldset className="pb-request-fields" disabled={!hydrated || saving || pending} aria-busy={!hydrated || saving}><legend>About you</legend><p>Fields marked * are required.</p><label><span className="pb-label-text">Name<span aria-hidden="true"> *</span></span><input aria-label="Name" aria-invalid={Boolean(fields.name)} aria-describedby={fields.name ? "booking-name-error" : undefined} required maxLength={160} autoComplete="name" value={name} onChange={(event) => { setName(event.target.value); setFields(current => ({ ...current, name: "" })); }} />{fields.name ? <p id="booking-name-error" className="pb-field-error">{fields.name}</p> : null}</label><label><span className="pb-label-text">Email<span aria-hidden="true"> *</span></span><input aria-label="Email" aria-invalid={Boolean(fields.email)} aria-describedby={fields.email ? "booking-email-error" : undefined} required maxLength={320} type="email" autoComplete="email" value={email} onChange={(event) => { setEmail(event.target.value); setFields(current => ({ ...current, email: "" })); }} />{fields.email ? <p id="booking-email-error" className="pb-field-error">{fields.email}</p> : null}</label><RememberDetails handle={handle} slug={slug} email={email} disabled={!hydrated || saving || pending} onDetails={details => { setName(details.name); setEmail(details.email); setAnswers(retainConfiguredAnswers(data.eventType.questions,details.answers)); if(details.phone && data.eventType.locations?.some(location => location.key === chosenLocationId && location.input === "phone")) setLocationInput(details.phone); setFields({}); }} /><GuestFields limit={currentSelection.guestLimit??0} value={guests} onChange={setGuests} /><BookingLocation locations={data.eventType.locations} id={chosenLocationId} value={locationInput} onChoose={value => { setLocationId(value); setLocationInput(""); setFields(current => ({ ...current, location: "" })); }} onInput={value => { setLocationInput(value); setFields(current => ({ ...current, location: "" })); }} error={fields.location} />{data.eventType.questions.map((question) => <Question key={question.key} question={question} error={fields[questionErrorKey(question.key)]} value={answers[question.key] ?? ""} onChange={(value) => { setAnswers((current) => ({ ...current, [question.key]: value })); setFields(current => ({ ...current, [questionErrorKey(question.key)]: "" })); }} />)}</fieldset>{currentSelection.payment ? <BookingCredit key={`${handle}:${slug}:${data.eventType.durationMinutes}`} handle={handle} slug={slug} email={email} durationMinutes={data.eventType.durationMinutes} disabled={!hydrated || saving || pending} applied={credit} onApply={setAppliedCredit} /> : null}{selectionError ? <p className="pb-request-notice" role="alert">{selectionError} <button type="button" className="pb-quiet-button" disabled={!hydrated || saving || pending} onClick={() => void refreshSelection()}>Reload selected time</button></p> : null}{pending && !saving ? <p className="pb-request-notice" role="status">Your confirmation is unconfirmed. Retry the original details to retrieve its result.</p> : null}{notice ? <p className="pb-request-notice" role="alert">{notice}</p> : null}<button className="pb-primary-button mt-5" disabled={!hydrated || saving}>{recurring ? saving ? "Confirming…" : pending ? "Retry confirmation" : "Confirm weekly series" : credit && credit.dueNowCents === 0 ? saving ? "Confirming…" : pending ? "Retry confirmation" : "Confirm with appointment credit" : currentSelection.payment ? saving ? "Opening Stripe…" : pending ? "Retry payment" : currentSelection.payment.mode === "setup" ? "Continue to save your card" : `${currentSelection.approval ? "Authorize payment" : "Continue to payment"} · ${formatUsd(credit?.dueNowCents ?? tax.quote?.dueNowTotalCents ?? currentSelection.payment.amountCents)}` : saving ? "Confirming…" : pending ? "Retry confirmation" : currentSelection.approval ? "Request booking" : "Confirm booking"}</button></form></section></FlowShell>;
 }

@@ -1,3 +1,6 @@
+import type { RecurringConfirmationInput, SeriesCancellationScope, WeeklyPreviewResult } from "../recurring-bookings";
+import { confirmWeeklySeries } from "./weekly-confirmation";
+import { hashConfirmationPayload } from "./confirmation-payload";
 import { spanishConfirmation, type EventConfirmationLanguages } from "../locales";
 import { clickIdsSchema, type ClickIds } from "../analytics";
 import { ApprovalService } from "./approval-service";
@@ -60,6 +63,7 @@ export type PublicSelectionLookupResult =
     selection: {
       nonce: string;
       guestLimit: number;
+      weeklySeriesAvailable?: true;
       approval?: {windowHours:number;allowedPaymentMethods:["card","link"];paymentMethodReason:"approval_requires_card_or_link"};
       expiresAt: string;
       selection: { startAt: string; endAt: string; hostTimezone: string; inviteeTimezone: string };
@@ -145,6 +149,7 @@ export class BookingsService {
       kind: "found",
       selection: {
         nonce: input.nonce,
+        ...(!input.link && await this.repository.supportsWeeklySeries(event.event) ? { weeklySeriesAvailable: true as const } : {}),
         guestLimit: await this.repository.guests.limit(event.event.id),
         ...((await this.repository.approvals.settings(event.event.id)).required ? {approval:{windowHours:(await this.repository.approvals.settings(event.event.id)).windowHours,allowedPaymentMethods:["card","link"] as ["card","link"],paymentMethodReason:"approval_requires_card_or_link" as const}} : {}),
         expiresAt: nonce.expiresAt,
@@ -167,7 +172,7 @@ export class BookingsService {
     const clicks = clickIdsSchema.safeParse(input.clickIds ?? {});
     if (!clicks.success) return { kind: "invalid_answers" };
     const clickIds = clicks.data;
-    const payloadHash = await hashPayload({ ...(Object.keys(clickIds).length ? {clickIds} : {}), ...(input.embedded ? {embedded:true} : {}), ...(input.redemption?{redemption:input.redemption}:{}), ...(input.shownPriceCents===undefined?{}:{shownPriceCents:input.shownPriceCents}), ...(input.shownPaymentCents===undefined?{}:{shownPaymentCents:input.shownPaymentCents}), ...(input.guests === undefined ? {} : { guests: input.guests }), startAt: input.startAt, inviteeTimezone: input.inviteeTimezone, name: input.name.trim(), email: input.email.trim().toLowerCase(), answers: input.answers, ...(Object.keys(attribution).length ? { attribution } : {}), ...(input.durationMinutes === undefined ? {} : { durationMinutes: input.durationMinutes }), ...(input.locationId === undefined ? {} : { locationId: input.locationId }), ...(input.locationInput === undefined ? {} : { locationInput: input.locationInput }), ...(input.cardConsent === undefined ? {} : { cardConsent: input.cardConsent }), ...(input.billingAddress === undefined ? {} : { billingAddress: input.billingAddress, shownTaxCents: input.shownTaxCents }) });
+    const payloadHash = await hashConfirmationPayload({ ...(Object.keys(clickIds).length ? {clickIds} : {}), ...(input.embedded ? {embedded:true} : {}), ...(input.redemption?{redemption:input.redemption}:{}), ...(input.shownPriceCents===undefined?{}:{shownPriceCents:input.shownPriceCents}), ...(input.shownPaymentCents===undefined?{}:{shownPaymentCents:input.shownPaymentCents}), ...(input.guests === undefined ? {} : { guests: input.guests }), startAt: input.startAt, inviteeTimezone: input.inviteeTimezone, name: input.name.trim(), email: input.email.trim().toLowerCase(), answers: input.answers, ...(Object.keys(attribution).length ? { attribution } : {}), ...(input.durationMinutes === undefined ? {} : { durationMinutes: input.durationMinutes }), ...(input.locationId === undefined ? {} : { locationId: input.locationId }), ...(input.locationInput === undefined ? {} : { locationInput: input.locationInput }), ...(input.cardConsent === undefined ? {} : { cardConsent: input.cardConsent }), ...(input.billingAddress === undefined ? {} : { billingAddress: input.billingAddress, shownTaxCents: input.shownTaxCents }) });
     const profile = await this.profiles.getPublicProfile(input.handle);
     if (!profile) return { kind: "invalid_nonce" };
     const offer = this.bookingLinks ? await this.bookingLinks.resolve(input.slug, input.link) : undefined;
@@ -299,6 +304,42 @@ export class BookingsService {
     }
     const booking = await this.repository.getById(bookingId);
     return booking ? { kind: "created", booking: await this.toInitialConfirmation(booking, profile, manageToken) } : { kind: "slot_taken" };
+  }
+
+  async confirmWeekly(input: RecurringConfirmationInput & { handle: string; slug: string }, preview: (now: Date) => Promise<WeeklyPreviewResult>) {
+    const profile = await this.profiles.getPublicProfile(input.handle);
+    if (!profile) return { kind: "not_found" as const };
+    return confirmWeeklySeries({
+      repository: this.repository, secret: this.runtime.SESSION_SECRET, manageLifetimeMs: manageTokenLifetimeMs, profile, preview,
+      emails: (claim, manageToken) => this.confirmationEmails({
+        profile, event: claim.event, invitee: claim.invitee, ...claim.selection, manageToken, bookingId: claim.bookingId, calendarRequired: false,
+      }),
+      receipt: (booking, token) => this.toInitialConfirmation(booking, profile, token),
+    }, input);
+  }
+
+  async cancelWeekly(token: string, position: number, scope: SeriesCancellationScope) {
+    const now = nowIso();
+    const tokenHash = await hashToken(token, this.runtime.SESSION_SECRET);
+    const access = await this.repository.findManageToken(tokenHash, now);
+    if (!access) return { kind: "not_found" as const };
+    if (access.status !== "active") return { kind: "expired" as const };
+    const profile = await this.profiles.getProfile();
+    const members = await this.repository.seriesMembers(access.booking.id, now);
+    if (!profile || !members.some(member => member.position === position)) return { kind: "not_found" as const };
+    const selected = members.filter(member => member.state !== "cancelled" && (scope === "one" ? member.position === position : member.position >= position));
+    if (selected.some(member => !member.cancellationAllowed)) return { kind: "policy_blocked" as const };
+    const targets = await Promise.all(selected.map(async member => {
+      const booking = await this.repository.getById(member.bookingId);
+      if (!booking || booking.state === "cancelled") return;
+      return { booking, emails: await this.changeEmails(profile, booking, "booking_cancelled") };
+    }));
+    await this.repository.cancelWeeklySeries({ bookingId: access.booking.id, tokenHash, now, members: targets.filter(target => target !== undefined) });
+    const current = await this.getManageBooking(token);
+    if (current.kind === "found" && current.booking.series?.members.some(member => member.state !== "cancelled" && (scope === "one" ? member.position === position : member.position >= position))) {
+      return { kind: "policy_blocked" as const };
+    }
+    return current;
   }
 
   /** PAY-005: the sales tax Stripe Tax calculates at the invitee's billing address, shown before anything is held. */
@@ -626,7 +667,7 @@ export class BookingsService {
     if (!nonce) return { kind: "invalid_nonce" as const };
     if (nonce.purpose !== "reschedule" || nonce.bookingId !== access.booking.id || nonce.selectionStartAt !== input.startAt || nonce.inviteeTimezone !== input.inviteeTimezone) return { kind: "invalid_nonce" as const };
     if (nonce.expiresAt <= now && !nonce.consumedAt) return { kind: "expired_nonce" as const };
-    const payloadHash = await hashPayload({ startAt: input.startAt, inviteeTimezone: input.inviteeTimezone, name: "", email: "", answers: { reason: input.reason?.trim() ?? "" }, ...(input.durationMinutes === undefined ? {} : { durationMinutes: input.durationMinutes }) });
+    const payloadHash = await hashConfirmationPayload({ startAt: input.startAt, inviteeTimezone: input.inviteeTimezone, name: "", email: "", answers: { reason: input.reason?.trim() ?? "" }, ...(input.durationMinutes === undefined ? {} : { durationMinutes: input.durationMinutes }) });
     const profile = await this.profiles.getProfile();
     if (!profile) return { kind: "not_found" as const };
     if (nonce.consumedAt) {
@@ -683,7 +724,10 @@ export class BookingsService {
     const locationValue = booking.locationType === "google_meet" ? booking.meetingUrl ?? undefined : booking.locationValue;
     const locationState = locationValue ? "ready" as const : "pending" as const;
     const manageUrl = new URL(`/manage/${manageToken}`, this.runtime.APP_URL).toString();
+    const members = await this.repository.seriesMembers(booking.id, nowIso());
+    const position = members.find(member => member.bookingId === booking.id)?.position;
     return {
+      ...(position === undefined ? {} : { series: { position, members: members.map(({ position, startAt, endAt, state, cancellationAllowed }) => ({ position, startAt, endAt, state, cancellationAllowed })) } }),
       bookingReference: booking.id,
       guests: await this.repository.guests.list(booking.id), guestLimit: await this.repository.guests.bookingLimit(booking.id),
       ...(booking.rescheduleRequest ? { rescheduleRequest: booking.rescheduleRequest } : {}),
@@ -792,21 +836,6 @@ function formatUsdAmount(cents: number) { return `$${(cents / 100).toFixed(2)} U
 
 function isIsoInstant(value: string) {
   return Number.isFinite(Date.parse(value)) && value.endsWith("Z");
-}
-
-async function hashPayload(payload: { startAt: string; inviteeTimezone: string; name: string; email: string; answers: unknown; durationMinutes?: number; attribution?: BookingAttribution }) {
-  const source = new TextEncoder().encode(stableJson(payload));
-  const digest = await crypto.subtle.digest("SHA-256", source);
-  return btoa(String.fromCharCode(...new Uint8Array(digest))).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
-}
-
-function stableJson(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(stableJson).join(",")}]`;
-  if (typeof value === "object" && value !== null) {
-    const record = value as Record<string, unknown>;
-    return `{${Object.keys(record).sort().map((key) => `${JSON.stringify(key)}:${stableJson(record[key])}`).join(",")}}`;
-  }
-  return JSON.stringify(value);
 }
 
 function base64(value: string) {

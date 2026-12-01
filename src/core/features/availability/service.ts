@@ -62,6 +62,13 @@ export class AvailabilityService {
     return !result || result.kind === "expired" && result.event.bookingLink?.kind === "one_off" ? undefined : result.kind === "active" ? result.event : { kind: result.kind === "used" ? "link_used" : "link_expired" };
   }
 
+  /** Reuse a resolved event across the series' weeks without ranking recommendations. */
+  listResolvedPublicWeek(event: LinkEvent, hostTimezone: string, firstDate: string, now: Date) {
+    return this.listEventWeek(event, hostTimezone, firstDate, undefined, now, "cached", undefined, {
+      overrideNoticeAndHorizon: false, includeRecommendations: false,
+    });
+  }
+
   async verifyResolvedPublicSelection(profile: NonNullable<Awaited<ReturnType<HostProfileService["getPublicProfile"]>>>, event: LinkEvent, startAt: string, now = new Date(), excludedBookingId?: string, durationMinutes?: number, retainedDurationMinutes?: number) {
     const selectedDuration = resolveEventDuration(event, durationMinutes ?? retainedDurationMinutes, retainedDurationMinutes);
     if (selectedDuration === undefined) return { kind: "invalid_duration" as const };

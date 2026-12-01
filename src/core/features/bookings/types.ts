@@ -134,6 +134,7 @@ export type BookingSelection = { startAt: string; endAt: string; inviteeTimezone
 export type BookingNonce = { nonce: string; expiresAt: string; selection: BookingSelection };
 export type BookingActor = { type: "invitee" } | { type: "operator"; operatorId: string } | { type: "calendar_provider" };
 export type BookingConfirmation = {
+  series?: { position: number; members: import("../recurring-bookings").SeriesMember[] };
   entitlement?: Awaited<ReturnType<import("../payments/entitlements").Entitlements["forBooking"]>>;
   guests?: string[]; guestLimit?: number;
   rescheduleRequest?: import("./reschedule-requests").RescheduleRequest;

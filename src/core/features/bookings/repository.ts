@@ -22,6 +22,8 @@ import { hydrateOperatorBooking, hydrateOperatorBookings, type OperatorBookingRo
 import { createId } from "../../shared/ids";
 import { blockedProbe, holdAdmission, nonceAdmission, slotClaimGuard } from "./claim-guard";
 import { activeHoldIntervals, paymentHoldPredicate, PaymentsRepository } from "../payments";
+import { supportsWeeklySeries } from "../recurring-bookings";
+import { seriesAdmission, seriesMembers, seriesMembershipStatement, seriesCancellationAdmission } from "./series-statements";
 import type { BookingClaim, BookingEmail, BookingRecord, BookingSelection } from "./types";
 
 type OperatorBookingClaim = Omit<BookingClaim, "nonceId" | "nonceHash" | "payloadHash"> & { hostName: string; requestId?: string; creationIdentity?: OperatorCreationIdentity };
@@ -78,7 +80,6 @@ export class BookingsRepository {
    * whose own statements (payment record, hold confirmation) commit in the same transaction. */
   async claim(input: BookingClaim, payment?: { holdId: string; statements: D1PreparedStatement[] }, approval?: {id:string;operatorId:string}): Promise<"claimed" | "slot_taken" | "blocked"> {
     const event = input.event;
-    const meetingState = event.locationType === "google_meet" ? "pending" : "not_required";
     const nonce = await this.getNonce(input.nonceHash);
     const approvalAdmission = approval && payment ? {sql:"EXISTS(SELECT 1 FROM booking_approval_requests WHERE id=? AND state='pending' AND claim_json IS NOT NULL AND json_extract(payment_json,'$.holdId')=? AND ((json_extract(payment_json,'$.mode')='payment' AND json_extract(payment_json,'$.state')='capture_pending') OR (json_extract(payment_json,'$.mode')='setup' AND json_extract(payment_json,'$.state')='authorized' AND expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now')))) AND EXISTS(SELECT 1 FROM payment_holds WHERE id=? AND state IN ('held','processing') AND claim_json IS NOT NULL)",params:[approval.id,payment.holdId,payment.holdId]} : undefined;
     const guard = await slotClaimGuard(this.binding, input, approvalAdmission ?? (approval ? {sql:"EXISTS(SELECT 1 FROM booking_approval_requests WHERE id=? AND state='pending' AND expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now')) AND EXISTS(SELECT 1 FROM booking_nonces n WHERE n.id=? AND (n.link_id IS NULL OR EXISTS(SELECT 1 FROM booking_links l WHERE l.id=n.link_id AND l.consumed_at IS NULL AND l.revoked_at IS NULL AND l.expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now'))))",params:[approval.id,input.nonceId]} : payment ? holdAdmission(payment.holdId) : nonceAdmission(input.nonceId, input.nonceHash, input.now)), nonce?.linkId, payment?.holdId, approval?.id);
@@ -87,6 +88,55 @@ export class BookingsRepository {
       guard.sql+=` AND ${credit.sql}`;guard.params.push(...credit.params);
     }
     const statements: D1PreparedStatement[] = [
+      ...this.confirmedBookingStatements(input, guard),
+      this.binding.prepare("UPDATE booking_links SET consumed_at=?,consumed_booking_id=?,updated_at=? WHERE id=(SELECT link_id FROM booking_nonces WHERE id=?) AND consumed_at IS NULL AND EXISTS(SELECT 1 FROM bookings WHERE id=?)").bind(input.now,input.bookingId,input.now,input.nonceId,input.bookingId),
+      payment || approval
+        // The hold consumed the nonce when the slot was held; the paid booking becomes its replay result.
+        ? this.binding.prepare("UPDATE booking_nonces SET result_booking_id = ? WHERE id = ? AND nonce_hash = ? AND EXISTS (SELECT 1 FROM bookings WHERE id = ?)").bind(input.bookingId, input.nonceId, input.nonceHash, input.bookingId)
+        : this.binding.prepare(
+          "UPDATE booking_nonces SET consumed_at = ?, payload_hash = ?, result_booking_id = ? WHERE id = ? AND nonce_hash = ? AND consumed_at IS NULL AND EXISTS (SELECT 1 FROM bookings WHERE id = ?)",
+        ).bind(input.now, input.payloadHash, input.bookingId, input.nonceId, input.nonceHash, input.bookingId),
+      ...(input.entitlement ? redeemStatements(this.binding,input.bookingId,input.entitlement,input.now) : []),
+      ...(payment?.statements ?? []),
+      ...(approval ? [this.approvals.approvedStatement(approval.id,input.bookingId,approval.operatorId,input.now)] : []),
+    ];
+    statements.push(blockedProbe(this.binding, input.invitee.email));
+    const results = await this.binding.batch(statements);
+    // D1 includes search-trigger writes in meta.changes; any successful insert wins.
+    return results[0].meta.changes > 0 ? "claimed" : (results.at(-1)?.results[0] as { blocked: number }).blocked ? "blocked" : "slot_taken";
+  }
+
+  supportsWeeklySeries(event: BookingClaim["event"]) {
+    return supportsWeeklySeries(this.binding, event);
+  }
+
+  seriesMembers(bookingId: string, now: string) {
+    return seriesMembers(this.binding, bookingId, now);
+  }
+
+  async claimWeeklySeries(claims: BookingClaim[], handle: string, closureRevision: string | null) {
+    const first = claims[0];
+    const admission = seriesAdmission(first, handle, closureRevision);
+    const guards = await Promise.all(claims.map(claim => slotClaimGuard(this.binding, claim, admission)));
+    try {
+      await this.binding.batch([
+        // Each guard sees the earlier members, so shared limits apply to the series as a whole.
+        ...claims.flatMap((claim, index) => this.confirmedBookingStatements(claim, guards[index])),
+        seriesMembershipStatement(this.binding, claims),
+        this.binding.prepare(`UPDATE booking_nonces SET consumed_at=?, payload_hash=?, result_booking_id=?
+          WHERE id=? AND nonce_hash=? AND consumed_at IS NULL`).bind(first.now, first.payloadHash, first.bookingId, first.nonceId, first.nonceHash),
+      ]);
+      return true;
+    } catch (error) {
+      if (error instanceof Error && error.message.includes("NOT NULL constraint failed: booking_series_members.booking_id")) return false;
+      throw error;
+    }
+  }
+
+  private confirmedBookingStatements(input: BookingClaim, guard: {sql: string; params: unknown[]}) {
+    const event = input.event;
+    const meetingState = event.locationType === "google_meet" ? "pending" : "not_required";
+    return [
       this.binding.prepare(
         `INSERT INTO bookings (id, event_type_id, event_slug, event_title, duration_minutes, location_type, location_label, location_value, invitee_name, invitee_email, host_timezone, invitee_timezone, state, ical_uid, calendar_required, calendar_state, meeting_state, meeting_url, created_at, updated_at, attribution_json, post_booking_redirect_url)
          SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'confirmed', ?, ?, 'pending', ?, NULL, ?, ?, ?, ?
@@ -108,21 +158,7 @@ export class BookingsRepository {
       ).bind(createId(), input.bookingId, input.occurrenceId, input.selection.startAt, input.now, input.bookingId),
       ...outboxStatements(this.binding, input.bookingId, input.occurrenceId, input.calendarPayload, input.emails, input.now),
       ...conversionStatements(this.binding, input),
-      this.binding.prepare("UPDATE booking_links SET consumed_at=?,consumed_booking_id=?,updated_at=? WHERE id=(SELECT link_id FROM booking_nonces WHERE id=?) AND consumed_at IS NULL AND EXISTS(SELECT 1 FROM bookings WHERE id=?)").bind(input.now,input.bookingId,input.now,input.nonceId,input.bookingId),
-      payment || approval
-        // The hold consumed the nonce when the slot was held; the paid booking becomes its replay result.
-        ? this.binding.prepare("UPDATE booking_nonces SET result_booking_id = ? WHERE id = ? AND nonce_hash = ? AND EXISTS (SELECT 1 FROM bookings WHERE id = ?)").bind(input.bookingId, input.nonceId, input.nonceHash, input.bookingId)
-        : this.binding.prepare(
-          "UPDATE booking_nonces SET consumed_at = ?, payload_hash = ?, result_booking_id = ? WHERE id = ? AND nonce_hash = ? AND consumed_at IS NULL AND EXISTS (SELECT 1 FROM bookings WHERE id = ?)",
-        ).bind(input.now, input.payloadHash, input.bookingId, input.nonceId, input.nonceHash, input.bookingId),
-      ...(input.entitlement ? redeemStatements(this.binding,input.bookingId,input.entitlement,input.now) : []),
-      ...(payment?.statements ?? []),
-      ...(approval ? [this.approvals.approvedStatement(approval.id,input.bookingId,approval.operatorId,input.now)] : []),
     ];
-    statements.push(blockedProbe(this.binding, input.invitee.email));
-    const results = await this.binding.batch(statements);
-    // D1 includes search-trigger writes in meta.changes; any successful insert wins.
-    return results[0].meta.changes > 0 ? "claimed" : (results.at(-1)?.results[0] as { blocked: number }).blocked ? "blocked" : "slot_taken";
   }
 
   /** PAY-001: hold the slot for one payer through the same atomic guard, consuming the selection nonce so a
@@ -322,12 +358,24 @@ export class BookingsRepository {
   /** `money` holds PAY-003's pending refund or fee movements, each conditioned on this cancellation winning. */
   async cancel(booking: BookingRecord, actor: { type: "invitee" | "operator" | "calendar_provider" | "system"; id?: string }, reason: string | undefined, now: string, emails: BookingEmail[], money: D1PreparedStatement[] = []) {
     if (booking.state === "cancelled") return booking;
+    await this.binding.batch(this.cancellationStatements(booking, actor, reason, now, emails, money));
+    return this.getById(booking.id);
+  }
+
+  async cancelWeeklySeries(input: { bookingId: string; tokenHash: string; now: string; members: Array<{ booking: BookingRecord; emails: BookingEmail[] }> }) {
+    if (!input.members.length) return;
+    const admission = seriesCancellationAdmission(input);
+    await this.binding.batch(input.members.flatMap(({ booking, emails }) =>
+      this.cancellationStatements(booking, { type: "invitee" }, undefined, input.now, emails, [], admission)));
+  }
+
+  private cancellationStatements(booking: BookingRecord, actor: { type: "invitee" | "operator" | "calendar_provider" | "system"; id?: string }, reason: string | undefined, now: string, emails: BookingEmail[], money: D1PreparedStatement[], admission: { sql: string; params: (string | number)[] } = { sql: "1", params: [] }) {
     const policy = actor.type === "invitee" ? inviteeChangePolicyPredicate({ bookingId: booking.id, action: "cancel", now }) : { sql: "1", params: [] };
     // This transaction deliberately selects `current_occurrence_id` after it wins the
     // cancellation update. A concurrent reschedule therefore cancels its replacement,
     // instead of closing the stale occurrence supplied by the caller.
-    const statements: D1PreparedStatement[] = [
-      this.binding.prepare(`UPDATE bookings SET state = 'cancelled', calendar_state = CASE WHEN calendar_required=0 THEN calendar_state WHEN imported=1 AND calendar_provider_event_id IS NULL THEN 'succeeded' ELSE 'pending' END, cancelled_at = ?, cancelled_reason = ?, updated_at = ? WHERE id = ? AND state IN ('confirmed', 'rescheduled') AND ${policy.sql}`).bind(now, reason ?? null, now, booking.id, ...policy.params),
+    return [
+      this.binding.prepare(`UPDATE bookings SET state = 'cancelled', calendar_state = CASE WHEN calendar_required=0 THEN calendar_state WHEN imported=1 AND calendar_provider_event_id IS NULL THEN 'succeeded' ELSE 'pending' END, cancelled_at = ?, cancelled_reason = ?, updated_at = ? WHERE id = ? AND state IN ('confirmed', 'rescheduled') AND ${policy.sql} AND ${admission.sql}`).bind(now, reason ?? null, now, booking.id, ...policy.params, ...admission.params),
       this.binding.prepare(`UPDATE booking_occurrences
         SET state = 'cancelled', closed_at = ?
         WHERE booking_id = ? AND is_current = 1
@@ -357,8 +405,6 @@ export class BookingsRepository {
       closeCalendarConflicts(this.binding, booking.id, now),
       ...money,
     ];
-    await this.binding.batch(statements);
-    return this.getById(booking.id);
   }
 
   async reschedule(input: {
