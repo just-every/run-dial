@@ -34,22 +34,30 @@ export async function invitationBookingId(token: string, runtime: InvitationRunt
 }
 
 export type InvitationAction = "reschedule" | "cancel";
-const actionMaterial = (action: InvitationAction, bookingId: string, occurrenceId: string) =>
-  `dial.invitation-action.v1:${action}:${bookingId}:${occurrenceId}`;
+const actionMaterial = (action: InvitationAction, bookingId: string, occurrenceId: string, anchor: string, runtime: InvitationRuntime) =>
+  `dial.invitation-action.v1:${new URL(runtime.APP_URL).origin}:${action}:${bookingId}:${occurrenceId}:${anchor}`;
 
-export async function invitationActionUrls(bookingId: string, occurrenceId: string, runtime: InvitationRuntime) {
+/** The first manage-token row survives rotation and is excluded from archives. Its ID is never a manage credential. */
+export async function invitationActionAnchor(db: D1Database, bookingId: string) {
+  const row = await db.prepare("SELECT id FROM booking_manage_tokens WHERE booking_id = ? ORDER BY created_at, id LIMIT 1")
+    .bind(bookingId).first<{ id: string }>();
+  return row?.id;
+}
+
+export async function invitationActionUrls(bookingId: string, occurrenceId: string, anchor: string, runtime: InvitationRuntime) {
   async function url(action: InvitationAction) {
-    const signature = await sign(actionMaterial(action, bookingId, occurrenceId), runtime);
+    const signature = await sign(actionMaterial(action, bookingId, occurrenceId, anchor, runtime), runtime);
     return new URL(`/manage/calendar/${action}/${bookingId}.${occurrenceId}.${signature}`, runtime.APP_URL).toString();
   }
   const [reschedule, cancel] = await Promise.all([url("reschedule"), url("cancel")]);
   return { reschedule, cancel };
 }
 
-export async function readInvitationAction(action: InvitationAction, token: string, runtime: InvitationRuntime) {
+export async function readInvitationAction(action: InvitationAction, token: string, runtime: InvitationRuntime, anchorFor: (bookingId: string) => Promise<string | undefined>) {
   const parts = /^([0-9A-HJKMNP-TV-Z]{26})\.([0-9A-HJKMNP-TV-Z]{26})\.([A-Za-z0-9_-]{43})$/u.exec(token);
   if (!parts) return undefined;
   const [, bookingId, occurrenceId, signature] = parts;
-  if (await verify(actionMaterial(action, bookingId, occurrenceId), signature, runtime)) return { bookingId, occurrenceId };
+  const anchor = await anchorFor(bookingId);
+  if (anchor && await verify(actionMaterial(action, bookingId, occurrenceId, anchor, runtime), signature, runtime)) return { bookingId, occurrenceId };
   return undefined;
 }

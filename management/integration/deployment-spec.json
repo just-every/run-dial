@@ -636,6 +636,12 @@
       "name": "0104_confirmation_language.sql",
       "sha256": "519d02ef06ca59680a388d21b0422d9b138e8b251dbe75b5965501a6cc1616e9",
       "sql": "-- Existing event types retain the English built-in confirmation until explicitly changed.\nALTER TABLE event_types ADD COLUMN confirmation_language TEXT NOT NULL DEFAULT 'en'\n CHECK(confirmation_language IN ('en', 'es'));\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0105_calendar_action_lookup.sql",
+      "sha256": "a591608fa293d828610af839a8341d3086d89cbb10128fc68c2bde287dca55af",
+      "sql": "CREATE INDEX booking_manage_tokens_booking_order_idx\n  ON booking_manage_tokens(booking_id, created_at, id);\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

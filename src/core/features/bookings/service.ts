@@ -251,7 +251,7 @@ export class BookingsService {
       if (priced.kind !== "ready") return paymentApproval.required && quote.mode==="payment" && priced.kind==="tax_changed" ? {kind:"payment_terms_changed"} : priced;
       if (paymentApproval.required && quote.mode==="payment" && (input.shownPaymentCents!==priced.quote.amountCents || input.shownPriceCents!==priced.quote.snapshot.priceCents))return {kind:"payment_terms_changed"};
       const approvalToken=paymentApproval.required ? await this.approvals.token(input.nonce) : undefined;
-      const paid = await beginPaidConfirmation({ repository: this.repository, payments: this.payments, runtime: this.runtime, confirmationEmails: (manageToken, payment) => this.confirmationEmails({ profile, event, invitee, startAt: selection.slot.startAt, endAt: selection.slot.endAt, inviteeTimezone: input.inviteeTimezone, manageToken, bookingId, occurrenceId, calendarRequired: selection.calendarRequired, payment }) },
+      const paid = await beginPaidConfirmation({ repository: this.repository, payments: this.payments, runtime: this.runtime, confirmationEmails: (manageToken, payment) => this.confirmationEmails({ profile, event, invitee, startAt: selection.slot.startAt, endAt: selection.slot.endAt, inviteeTimezone: input.inviteeTimezone, manageToken, bookingId, occurrenceId, manageTokenId, calendarRequired: selection.calendarRequired, payment }) },
         { claim: {...claimBase,entitlement}, nonce: input.nonce, handle: input.handle, slug: input.slug, quote: priced.quote, durationMinutes: selectedDuration, consent: quote.saveCard ? { version: cardConsentVersion(quote.snapshot) } : undefined,...(approvalToken?{approval:{windowHours:paymentApproval.windowHours,tokenHash:await hashToken(approvalToken,this.runtime.SESSION_SECRET),url:new URL(`/manage/${approvalToken}`,this.runtime.APP_URL).toString()}}:{}) });
       if(paid.kind==="slot_taken" && entitlement) {
         const credit=await this.payments.entitlements.resolve(event.id,invitee.email,input.redemption?.code,entitlement.discountCents??entitlement.units);
@@ -261,7 +261,7 @@ export class BookingsService {
     }
     const manageToken = await this.managedTokenFromNonce(input.nonce);
     const manageTokenHash = await hashToken(manageToken, this.runtime.SESSION_SECRET);
-    const emails = await this.confirmationEmails({ profile, event, invitee, startAt: selection.slot.startAt, endAt: selection.slot.endAt, inviteeTimezone: input.inviteeTimezone, manageToken, bookingId, occurrenceId, calendarRequired: selection.calendarRequired });
+    const emails = await this.confirmationEmails({ profile, event, invitee, startAt: selection.slot.startAt, endAt: selection.slot.endAt, inviteeTimezone: input.inviteeTimezone, manageToken, bookingId, occurrenceId, manageTokenId, calendarRequired: selection.calendarRequired });
     const claimInput: BookingClaim = {
       clickIds, embedded: input.embedded ?? false,
       entitlement,
@@ -356,7 +356,7 @@ export class BookingsService {
 
   private async changeAccess(token: string, action: InvitationAction, scope?: "invitation") {
     if (!scope) return this.repository.findManageToken(await hashToken(token, this.runtime.SESSION_SECRET), nowIso());
-    const claim = await readInvitationAction(action, token, this.runtime);
+    const claim = await readInvitationAction(action, token, this.runtime, id => this.repository.invitationActionAnchor(id));
     const booking = claim && await this.repository.getById(claim.bookingId);
     if (!booking) return undefined;
     const active = booking.occurrence.id === claim.occurrenceId && booking.state !== "cancelled"
@@ -597,7 +597,8 @@ export class BookingsService {
     if (result.status !== "active") return { kind: "expired" as const };
     const { booking } = result;
     const direct = booking.state !== "cancelled" && await this.repository.directInvitationLinksEnabled(booking.id, booking.occurrence.id);
-    const description = direct ? invitationActionDescription(await invitationActionUrls(booking.id, booking.occurrence.id, this.runtime)) : undefined;
+    const anchor = direct ? await this.repository.invitationActionAnchor(booking.id) : undefined;
+    const description = anchor ? invitationActionDescription(await invitationActionUrls(booking.id, booking.occurrence.id, anchor, this.runtime)) : undefined;
     return { kind: "found" as const, ics: bookingIcs(booking, description) };
   }
 
@@ -635,7 +636,8 @@ export class BookingsService {
     const plan = result.booking.state === "cancelled" ? undefined : await this.payments?.money.inviteeCancellationPlan(result.booking.id, result.booking.occurrence.startAt, now, cancelledAt(result.booking.id, now));
     const emails = await this.changeEmails(profile, result.booking, "booking_cancelled", reason, { actor: "the invitee", money: await this.cancellationMoney(result.booking, plan) });
     const booking = await this.repository.cancel(result.booking, { type: "invitee" }, reason?.trim() || undefined, now, emails, plan?.statements, scope ? result.booking.occurrence.id : undefined);
-    if (scope && booking && booking.occurrence.id !== result.booking.occurrence.id) return { kind: "expired" as const };
+    if (scope && booking && (booking.occurrence.id !== result.booking.occurrence.id
+      || booking.state !== "cancelled" && !await this.repository.directInvitationLinksEnabled(booking.id, result.booking.occurrence.id))) return { kind: "expired" as const };
     if (booking && booking.state !== "cancelled") return { kind: "policy_blocked" as const, reason: booking.changePolicy?.cancellationReason ?? "cancellation_cutoff" };
     if (booking && plan?.statements.length) await this.payments?.money.afterCancellation(booking.id);
     return booking ? { kind: "cancelled" as const, booking, profile } : { kind: "not_found" as const };
@@ -711,7 +713,7 @@ export class BookingsService {
     const manageUrl = existingManageUrl ?? new URL(`/manage/${replacement}`, this.runtime.APP_URL).toString();
     const emails = await this.changeEmails(profile, access.booking, "booking_changed", input.reason, { actor: "the invitee", newStartAt: verified.slot.startAt, newEndAt: verified.slot.endAt, newInviteeTimezone: input.inviteeTimezone, manageUrl, calendarRequired: verified.calendarRequired });
     const outcome = await this.repository.reschedule({
-      booking: access.booking, manageCapability, nonceId: nonce.id, nonceHash, payloadHash, reason: input.reason?.trim() || undefined,
+      booking: access.booking, invitation: Boolean(scope), manageCapability, nonceId: nonce.id, nonceHash, payloadHash, reason: input.reason?.trim() || undefined,
       selection: { startAt: verified.slot.startAt, endAt: verified.slot.endAt, inviteeTimezone: input.inviteeTimezone },
       hostDate: hostDateForInstant(verified.slot.startAt, profile.timezone),
       hostTimezone: profile.timezone,
@@ -723,7 +725,7 @@ export class BookingsService {
     });
     if (outcome === "slot_taken") {
       const current = await this.repository.getById(access.booking.id);
-      if (scope && current && (current.occurrence.id !== access.booking.occurrence.id || current.state === "cancelled")) return { kind: "expired" as const };
+      if (scope && current && (current.state === "cancelled" || !await this.repository.directInvitationLinksEnabled(current.id, access.booking.occurrence.id))) return { kind: "expired" as const };
       if (current?.changePolicy?.rescheduleReason) return { kind: "policy_blocked" as const, reason: current.changePolicy.rescheduleReason };
       return { kind: "slot_taken" as const };
     }
@@ -769,7 +771,7 @@ export class BookingsService {
     };
   }
 
-  private async confirmationEmails(input: { profile: ProfileRecord; event: EventTypeRecord; invitee: { name: string; email: string; answers: Record<string, string | string[]>; guests?: string[] }; startAt: string; endAt: string; inviteeTimezone: string; browserTimezone?: string | null; manageToken: string; bookingId: string; occurrenceId: string; calendarRequired?: boolean; payment?: PaymentMailFacts }): Promise<BookingEmail[]> {
+  private async confirmationEmails(input: { profile: ProfileRecord; event: EventTypeRecord; invitee: { name: string; email: string; answers: Record<string, string | string[]>; guests?: string[] }; startAt: string; endAt: string; inviteeTimezone: string; browserTimezone?: string | null; manageToken: string; bookingId: string; occurrenceId: string; manageTokenId: string; calendarRequired?: boolean; payment?: PaymentMailFacts }): Promise<BookingEmail[]> {
     const { profile, event, invitee, startAt, endAt, inviteeTimezone, manageToken, bookingId } = input;
     const languageConfiguration = await this.confirmationLanguages.read(event.id);
     if (!languageConfiguration) throw new Error("Event disappeared before confirmation content was queued.");
@@ -783,7 +785,7 @@ export class BookingsService {
     // Managed mail carries the private Add to calendar link in both mail parts;
     // its relay does not accept attachments. Direct providers also carry the file.
     const direct = this.runtime.MAIL_PROVIDER !== "rer" && await this.repository.eventDirectInvitationLinksEnabled(event.id);
-    const actionDescription = direct ? invitationActionDescription(await invitationActionUrls(bookingId, input.occurrenceId, this.runtime)) : undefined;
+    const actionDescription = direct ? invitationActionDescription(await invitationActionUrls(bookingId, input.occurrenceId, input.manageTokenId, this.runtime)) : undefined;
     const calendarFile = this.runtime.MAIL_PROVIDER === "rer" ? {} : { attachments: [{ filename: "booking.ics", contentBase64: base64(initialBookingIcs({ bookingId, lockedTimezone: event.bookingPolicy?.lockedTimezone ?? undefined, eventTitle: event.title, startAt, endAt, location, createdAt: nowIso(), actionDescription })), contentType: "text/calendar" }] };
     const operators = await this.repository.listOperatorRecipients();
     const details = {

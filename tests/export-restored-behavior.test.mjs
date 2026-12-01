@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import { contract } from './contract.mjs';
 import { fixture, healthChanges, testPlatform } from './archive/fixture.mjs';
-import { schemaModel } from '../scripts/archive/schema.mjs';
+import { quote, schemaModel } from '../scripts/archive/schema.mjs';
 import { restoreArchive } from './archive/artifact.mjs';
 async function load(path) {
   const result = await build({ entryPoints: [new URL(path, import.meta.url).pathname], bundle: true, write: false, platform: 'node', format: 'esm' });
@@ -82,5 +82,62 @@ contract(['BASE-OPS-003', 'NOTIFY-009'], 'Invitation link choice and NOTIFY-001 
     target.db.exec("UPDATE delivery_outbox SET state='pending'");
     assert.deepEqual(await repository.dueIds(now, 100), []);
     assert.equal(await repository.claim('delivery_outbox-1', now), undefined);
+  } finally { source.db.close(); target.db.close(); }
+});
+
+contract(['DATA-001', 'AUTH-007', 'NOTIFY-009'], 'calendar action links and their attachments never travel or regain authority on archive restore', async () => {
+  const source = await fixture();
+  const target = await schemaModel();
+  try {
+    const { invitationActionAnchor, invitationActionUrls, readInvitationAction } = await load('../src/core/features/bookings/invitation-capability.ts');
+    const { initialBookingIcs } = await load('../src/core/features/bookings/calendar-file.ts');
+    const bookingId = '01K6Z21FDK9C9E2RVFQDBCGD53';
+    const occurrenceId = '01K6Z21FDK9C9E2RVFQDBCGD54';
+    const anchor = 'source-fixture-capability-row';
+    const runtime = { APP_URL: 'https://dial.example.test', SESSION_SECRET: 'synthetic-calendar-action-session-secret' };
+    const startAt = '2098-01-01T10:00:00.000Z', endAt = '2098-01-01T10:30:00.000Z';
+    const insertCopy = (table, fields) => {
+      const row = { ...source.db.prepare(`SELECT * FROM ${quote(table)} LIMIT 1`).get(), ...fields };
+      const columns = Object.keys(row).map(quote);
+      source.db.prepare(`INSERT INTO ${quote(table)} (${columns.join(',')}) VALUES (${columns.map(() => '?').join(',')})`).run(...Object.values(row));
+    };
+    source.db.exec('BEGIN; PRAGMA defer_foreign_keys=ON');
+    insertCopy('bookings', { id: bookingId, ical_uid: `dial-${bookingId}@dial`, current_occurrence_id: occurrenceId });
+    insertCopy('booking_occurrences', { id: occurrenceId, booking_id: bookingId, start_at: startAt, end_at: endAt, occupied_start_at: startAt, occupied_end_at: endAt, host_date: '2098-01-01' });
+    source.db.prepare("INSERT INTO booking_manage_tokens VALUES (?,?,'source-fixture-hash','2099',NULL,NULL,?,?)").run(anchor, bookingId, startAt, startAt);
+    source.db.exec('COMMIT');
+
+    const sourcePlatform = testPlatform(source.db);
+    const destination = testPlatform(target.db);
+    const links = await invitationActionUrls(bookingId, occurrenceId, anchor, runtime);
+    const icsInput = { bookingId, eventTitle: 'Planning', startAt, endAt, location: 'Studio', createdAt: startAt };
+    const attachment = actionDescription => ({ filename: 'booking.ics', contentBase64: Buffer.from(initialBookingIcs({ ...icsInput, actionDescription })).toString('base64'), contentType: 'text/calendar' });
+    const privateAttachment = attachment(`Reschedule: ${links.reschedule}\nCancel: ${links.cancel}`);
+    const plainAttachment = attachment();
+    source.db.prepare("UPDATE delivery_outbox SET payload_json=json_set(payload_json,'$.attachments',json(?),'$.diagnostic',?)")
+      .run(JSON.stringify([privateAttachment, plainAttachment]), `See ${links.cancel}`);
+    const lookUp = (platform, action, link, config = runtime) =>
+      readInvitationAction(action, new URL(link).pathname.split('/').at(-1), config, id => invitationActionAnchor(platform.binding, id));
+    for (const [action, link] of Object.entries(links)) {
+      assert.deepEqual(await lookUp(sourcePlatform, action, link), { bookingId, occurrenceId });
+      assert.equal(await lookUp(sourcePlatform, action, link, { ...runtime, APP_URL: 'https://other-workspace.example.test' }), undefined);
+    }
+
+    const archive = await createArchive(sourcePlatform);
+    const payload = JSON.parse(archive.tables.find(table => table.name === 'delivery_outbox').rows[0].payload_json);
+    assert.deepEqual(payload.attachments, [plainAttachment], 'only capability-bearing calendar attachments are removed');
+    assert.ok(!JSON.stringify(archive).includes(links.cancel), 'no raw calendar authority is exported');
+    assert.ok(!JSON.stringify(archive).includes(privateAttachment.contentBase64), 'no encoded calendar authority is exported');
+    await restoreArchive(destination, archive);
+    assert.deepEqual(await createArchive(destination), archive);
+    assert.ok(target.db.prepare('SELECT 1 FROM bookings WHERE id=? AND current_occurrence_id=?').get(bookingId, occurrenceId));
+    for (const [action, link] of Object.entries(links)) assert.equal(await lookUp(destination, action, link), undefined);
+    const freshAnchor = 'destination-fixture-capability-row';
+    target.db.prepare("INSERT INTO booking_manage_tokens VALUES (?,?,'destination-fixture-hash','2099',NULL,NULL,?,?)").run(freshAnchor, bookingId, startAt, startAt);
+    const current = await invitationActionUrls(bookingId, occurrenceId, freshAnchor, runtime);
+    for (const [action, link] of Object.entries(links)) {
+      assert.equal(await lookUp(destination, action, link), undefined);
+      assert.deepEqual(await lookUp(destination, action, current[action]), { bookingId, occurrenceId });
+    }
   } finally { source.db.close(); target.db.close(); }
 });

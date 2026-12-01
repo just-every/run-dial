@@ -12,7 +12,7 @@ export { foldBookingSearch } from "./search/case-fold.mjs";
 
 export { attributionSchema } from "./link-context";
 
-export { invitationActionUrls, invitationManageUrl, type InvitationAction } from "./invitation-capability";
+export { invitationActionAnchor, invitationActionUrls, invitationManageUrl, type InvitationAction } from "./invitation-capability";
 
 export { operatorListSchema, resolveOperatorBookingQuery } from "./operator-query";
 export type { BookingExportRow } from "./operator-export";

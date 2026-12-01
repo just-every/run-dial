@@ -1,6 +1,7 @@
 import { foldBookingSearch } from '../../src/core/features/bookings/search/case-fold.mjs';
 import { importExported } from './import-policy.mjs';
 import { scrub } from './redaction.mjs';
+import { hasCalendarActionAttachment } from './private-links.mjs';
 import { parseJsonText } from './json-values.mjs';
 export { scrub, collectSecrets } from './redaction.mjs';
 // Exhaustive application-table policy. Unknown tables stop export and restore.
@@ -86,6 +87,11 @@ export function canonicalRow(name, source, secrets = []) {
   if(name==='booking_approval_requests') { row.claim_json=null; if(row.state==='pending'){row.state='expired';row.reason='Restored historical request; create a fresh request to reserve a time.';} }
   if (name === 'delivery_outbox') {
     const payload = parseJsonText(row.payload_json);
+    if (Array.isArray(payload.attachments)) {
+      const safe = payload.attachments.filter(attachment => !hasCalendarActionAttachment(attachment));
+      if (safe.length) payload.attachments = safe;
+      else if (payload.attachments.length) delete payload.attachments;
+    }
     row.payload_json = JSON.stringify({ ...payload, archiveHistorical: true });
     if (['pending', 'processing'].includes(row.state)) { row.state = 'failed'; row.last_error_code = 'restored_historical_command'; }
   }

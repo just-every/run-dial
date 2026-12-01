@@ -6,6 +6,7 @@ import { GuestsRepository } from "./guests";
 import { offeredHoldPredicate } from "../booking-links";
 import { RescheduleRequestsRepository } from "./reschedule-requests";
 import { bookingCorrespondenceStatements } from "./booking-correspondence";
+import { invitationActionAnchor } from "./invitation-capability";
 import { contactHost } from "./contact-host";
 import { inviteeChangePolicyPredicate } from "../event-types";
 import { bookingPresentationStatements } from "./booking-presentation";
@@ -25,6 +26,12 @@ import { activeHoldIntervals, paymentHoldPredicate, PaymentsRepository } from ".
 import type { BookingClaim, BookingEmail, BookingRecord, BookingSelection } from "./types";
 
 type OperatorBookingClaim = Omit<BookingClaim, "nonceId" | "nonceHash" | "payloadHash"> & { hostName: string; requestId?: string; creationIdentity?: OperatorCreationIdentity };
+
+const directInvitationLinksSql = `SELECT 1 FROM bookings b
+  LEFT JOIN event_correspondence current ON current.event_type_id=b.event_type_id
+  LEFT JOIN booking_correspondence retained ON retained.booking_id=b.id
+  WHERE b.id=? AND b.current_occurrence_id=?
+    AND json_extract(COALESCE(current.templates_json,retained.templates_json),'$.invitationDirectLinksEnabled')=1`;
 
 type NonceRecord = {
   id: string;
@@ -320,13 +327,13 @@ export class BookingsRepository {
   }
 
   /** `money` holds PAY-003's pending refund or fee movements, each conditioned on this cancellation winning. */
-  async cancel(booking: BookingRecord, actor: { type: "invitee" | "operator" | "calendar_provider" | "system"; id?: string }, reason: string | undefined, now: string, emails: BookingEmail[], money: D1PreparedStatement[] = [], expectedOccurrenceId?: string) {
+  async cancel(booking: BookingRecord, actor: { type: "invitee" | "operator" | "calendar_provider" | "system"; id?: string }, reason: string | undefined, now: string, emails: BookingEmail[], money: D1PreparedStatement[] = [], invitationOccurrenceId?: string) {
     if (booking.state === "cancelled") return booking;
     const policy = actor.type === "invitee" ? inviteeChangePolicyPredicate({ bookingId: booking.id, action: "cancel", now }) : { sql: "1", params: [] };
     // Ordinary cancellation applies to the occurrence current at commit time.
     // A calendar action supplies its signed occurrence and can only cancel that one.
     const statements: D1PreparedStatement[] = [
-      this.binding.prepare(`UPDATE bookings SET state = 'cancelled', calendar_state = CASE WHEN calendar_required=0 THEN calendar_state WHEN imported=1 AND calendar_provider_event_id IS NULL THEN 'succeeded' ELSE 'pending' END, cancelled_at = ?, cancelled_reason = ?, updated_at = ? WHERE id = ? AND state IN ('confirmed', 'rescheduled') AND (? IS NULL OR current_occurrence_id = ?) AND ${policy.sql}`).bind(now, reason ?? null, now, booking.id, expectedOccurrenceId ?? null, expectedOccurrenceId ?? null, ...policy.params),
+      this.binding.prepare(`UPDATE bookings SET state = 'cancelled', calendar_state = CASE WHEN calendar_required=0 THEN calendar_state WHEN imported=1 AND calendar_provider_event_id IS NULL THEN 'succeeded' ELSE 'pending' END, cancelled_at = ?, cancelled_reason = ?, updated_at = ? WHERE id = ? AND state IN ('confirmed', 'rescheduled') AND (? IS NULL OR EXISTS (${directInvitationLinksSql})) AND ${policy.sql}`).bind(now, reason ?? null, now, booking.id, invitationOccurrenceId ?? null, booking.id, invitationOccurrenceId ?? null, ...policy.params),
       this.binding.prepare(`UPDATE booking_occurrences
         SET state = 'cancelled', closed_at = ?
         WHERE booking_id = ? AND is_current = 1
@@ -362,6 +369,7 @@ export class BookingsRepository {
 
   async reschedule(input: {
     booking: BookingRecord;
+    invitation?: boolean;
     manageCapability?: { id: string; hash: string };
     nonceId: string;
     nonceHash: string;
@@ -390,8 +398,9 @@ export class BookingsRepository {
          SELECT ?, ?, ?, ?, ?, ?, ?, ?, 'current', 0, ?
          WHERE EXISTS (SELECT 1 FROM booking_nonces WHERE id = ? AND nonce_hash = ? AND consumed_at IS NULL AND expires_at > ? AND booking_id = ?)
            AND EXISTS (SELECT 1 FROM bookings WHERE id = ? AND state IN ('confirmed', 'rescheduled') AND current_occurrence_id = ?)
+           AND (? = 0 OR EXISTS (${directInvitationLinksSql}))
            AND ${group.sql} AND ${ledger.sql} AND NOT EXISTS (SELECT 1 FROM event_types et WHERE et.id = ? AND et.host_day_booking_limit IS NOT NULL AND (SELECT count(*) FROM booking_occurrences o JOIN bookings b ON b.id = o.booking_id WHERE o.is_current = 1 AND o.blocks_time = 1 AND b.state IN ('confirmed', 'rescheduled') AND b.id <> ? AND o.host_date = ?) >= et.host_day_booking_limit) AND ${holds.sql} AND ${limits.sql} AND ${paid.sql} AND ${approvalHold.sql} AND ${policy.sql}`,
-      ).bind(occurrenceId, input.booking.id, nextSequence, input.selection.startAt, input.selection.endAt, input.occupiedStartAt, input.occupiedEndAt, input.hostDate, input.now, input.nonceId, input.nonceHash, input.now, input.booking.id, input.booking.id, input.booking.occurrence.id, ...group.params, ...ledger.params, input.booking.eventTypeId, input.booking.id, input.hostDate, ...holds.params, ...limits.params, ...paid.params, ...approvalHold.params, ...policy.params),
+      ).bind(occurrenceId, input.booking.id, nextSequence, input.selection.startAt, input.selection.endAt, input.occupiedStartAt, input.occupiedEndAt, input.hostDate, input.now, input.nonceId, input.nonceHash, input.now, input.booking.id, input.booking.id, input.booking.occurrence.id, input.invitation ? 1 : 0, input.booking.id, input.booking.occurrence.id, ...group.params, ...ledger.params, input.booking.eventTypeId, input.booking.id, input.hostDate, ...holds.params, ...limits.params, ...paid.params, ...approvalHold.params, ...policy.params),
       this.binding.prepare("UPDATE booking_occurrences SET state = 'rescheduled', is_current = 0, replaced_by_occurrence_id = ?, closed_at = ? WHERE id = ? AND EXISTS (SELECT 1 FROM booking_occurrences WHERE id = ? AND booking_id = ?)").bind(occurrenceId, input.now, input.booking.occurrence.id, occurrenceId, input.booking.id),
       this.binding.prepare("UPDATE delivery_outbox SET state = 'failed', last_error_code = 'superseded_occurrence', updated_at = ? WHERE booking_id = ? AND occurrence_id = ? AND kind IN ('calendar_upsert', 'reminder') AND state = 'pending' AND EXISTS (SELECT 1 FROM booking_occurrences WHERE id = ? AND booking_id = ?)").bind(input.now, input.booking.id, input.booking.occurrence.id, occurrenceId, input.booking.id),
       this.binding.prepare("UPDATE booking_occurrences SET is_current = 1 WHERE id = ? AND EXISTS (SELECT 1 FROM booking_occurrences WHERE id = ? AND is_current = 0 AND state = 'rescheduled')").bind(occurrenceId, input.booking.occurrence.id),
@@ -468,12 +477,12 @@ export class BookingsRepository {
     return row?.enabled === 1;
   }
 
+  invitationActionAnchor(bookingId: string) {
+    return invitationActionAnchor(this.binding, bookingId);
+  }
+
   async directInvitationLinksEnabled(bookingId: string, occurrenceId: string) {
-    const row = await this.binding.prepare(`SELECT json_extract(COALESCE(current.templates_json,retained.templates_json),'$.invitationDirectLinksEnabled') AS enabled
-      FROM bookings b LEFT JOIN event_correspondence current ON current.event_type_id=b.event_type_id
-      LEFT JOIN booking_correspondence retained ON retained.booking_id=b.id
-      WHERE b.id=? AND b.current_occurrence_id=?`).bind(bookingId, occurrenceId).first<{ enabled: number | null }>();
-    return row?.enabled === 1;
+    return Boolean(await this.binding.prepare(directInvitationLinksSql).bind(bookingId, occurrenceId).first());
   }
 
   async storedManageUrl(bookingId: string) {

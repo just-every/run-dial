@@ -3,6 +3,7 @@ import { createHmac } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { paymentFetch } from "./payment-request.mjs";
 import { bookingMail, recipient } from "./mail-contracts.mjs";
+import { invitationActionLinks } from "./direct-invitation-journey.mjs";
 
 // Exercise paid invitee changes through native HTTP; only provider transports are synthetic.
 const origin = process.env.DIAL_REVIEW_ORIGIN;
@@ -16,7 +17,7 @@ async function call(path, body, expected = 200, method = body === undefined ? "G
     headers: { origin, "content-type": "application/json", ...(!anonymous && cookie ? { cookie } : {}), ...headers },
     ...(body === undefined ? {} : { body: typeof body === "string" ? body : JSON.stringify(body) }),
   });
-  assert.equal(response.status, expected, `${method} ${path.replace(/\/manage\/[^/]+/u, "/manage/[redacted]")}`);
+  assert.equal(response.status, expected, `${method} ${path.replace(/\/manage\/(?:calendar\/(?:reschedule|cancel)\/)?[^/]+/u, "/manage/[redacted]")}`);
   return response;
 }
 const data = async (...args) => (await call(...args)).json();
@@ -49,6 +50,8 @@ await data(`/api/app/event-types/${event.id}/payment-terms`, {
   deposit: { kind: "none" }, balanceDueHours: 24, freeWindowHours: 24, lateCancelFeeCents: 0, noShowFeeCents: 0,
 }, 200, "PUT");
 await data(`/api/app/event-types/${event.id}/publish`, {});
+const correspondencePath = `/api/app/event-types/${event.id}/correspondence`;
+await data(correspondencePath, { ...await data(correspondencePath), invitationDirectLinksEnabled: true }, 200, "PUT");
 const base = `/api/public/book/dial-host/${event.slug}`;
 // Select relative intervals with ample margin from the cut-off, independent of the UTC date or local midnight.
 const now = Date.now(), week = new Date(now).toISOString().slice(0, 10);
@@ -83,6 +86,12 @@ const allowed = await book(outside, 153);
 await deliver();
 const initial = await state(), persisted = await rows();
 const original = await data(blocked.manage, undefined, 200, "GET", true);
+const calendar = await call(`${blocked.manage}/calendar.ics`, undefined, 200, "GET", true);
+const direct = invitationActionLinks(await calendar.text());
+const reschedule = '/api/public' + direct.reschedule.pathname, cancel = '/api/public' + direct.cancel.pathname;
+const action = await data(cancel, undefined, 200, "GET", true);
+assert.equal(action.event.eventTitle, event.title);
+assert.ok(!Object.hasOwn(action, "payment"), "calendar action does not disclose the booking's payment");
 assert.equal(original.occurrence.startAt, near.startAt);
 assert.equal(original.payment.paidCents, 9000);
 assert.deepEqual([original.changePolicy.rescheduleReason, original.changePolicy.cancellationReason], ["reschedule_cutoff", "cancellation_cutoff"]);
@@ -102,6 +111,10 @@ for (let attempt = 0; attempt < 2; attempt++) {
     ["/cancel", { reason: "Synthetic change" }, "cancellation_cutoff"],
   ]) assert.equal((await data(blocked.manage + suffix, body, 409, "POST", true)).error.code, reason);
 }
+const directAttempt = { startAt: target.startAt, inviteeTimezone: "UTC" };
+assert.equal((await data(`${reschedule}/selection`, directAttempt, 409, "POST", true)).error.code, "reschedule_cutoff");
+assert.equal((await data(reschedule, { ...directAttempt, nonce: "synthetic-dial-155" }, 409, "POST", true)).error.code, "reschedule_cutoff");
+assert.equal((await data(cancel, {}, 409, "POST", true)).error.code, "cancellation_cutoff");
 await deliver();
 const after = await state(), afterRows = await rows();
 for (const table of [

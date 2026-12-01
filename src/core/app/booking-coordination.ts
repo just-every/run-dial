@@ -1,5 +1,5 @@
 import { getPath } from "hono/utils/url";
-import { invitationBookingId, readInvitationAction } from "../features/bookings/invitation-capability";
+import { invitationActionAnchor, invitationBookingId, readInvitationAction } from "../features/bookings/invitation-capability";
 import type { AppBindings } from "./bindings";
 import { BookingsRepository, CalendarDeletionProbesRepository } from "../features/bookings";
 import { hashToken } from "../platform/auth/tokens";
@@ -39,7 +39,7 @@ export async function bookingMutationTarget(request: Request, env: AppBindings) 
   if (invitationAction) {
     const [, action, token, selection] = invitationAction;
     if (action === "cancel" && selection) return undefined;
-    const claim = await readInvitationAction(action === "cancel" ? "cancel" : "reschedule", token, parseRuntimeEnvironment(env));
+    const claim = await readInvitationAction(action === "cancel" ? "cancel" : "reschedule", token, parseRuntimeEnvironment(env), id => invitationActionAnchor(env.DB, id));
     return claim?.bookingId;
   }
   const capability = /^\/api\/public\/manage\/([^/]+)(?:\/|$)/.exec(path);

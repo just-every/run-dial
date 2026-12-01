@@ -1,7 +1,7 @@
 import { defaultCorrespondenceConfig, type CorrespondenceConfig, type CorrespondenceQuestion, type CorrespondenceValues } from "../../shared/correspondence";
 import { formatTimeRange } from "./booking-mail-times";
 import type { RuntimeEnvironment } from "../../shared/runtime-env";
-import { invitationActionUrls, invitationManageUrl } from "../bookings";
+import { invitationActionAnchor, invitationActionUrls, invitationManageUrl } from "../bookings";
 
 type BookingTemplateRow = {
   config: string | null; eventTypeId: string | null; eventTitle: string; inviteeName: string; hostName: string;
@@ -42,9 +42,10 @@ export class BookingCorrespondenceRepository {
     for (const question of metadata) if (!Object.hasOwn(answerValues, question.key)) answerValues[question.key] = "Not answered";
     const zone = row.lockedTimezone ?? row.inviteeTimezone;
     const config = row.config === null ? defaultCorrespondenceConfig() : JSON.parse(row.config) as CorrespondenceConfig;
+    const anchor = runtime && config.invitationDirectLinksEnabled ? await invitationActionAnchor(this.binding, bookingId) : undefined;
     return { config, configured: row.config !== null,
       invitationManageUrl: runtime && !config.invitationDirectLinksEnabled && config.invitationManageLinkEnabled ? await invitationManageUrl(bookingId, runtime) : undefined,
-      actionUrls: runtime && config.invitationDirectLinksEnabled ? await invitationActionUrls(bookingId, occurrenceId, runtime) : undefined,
+      actionUrls: runtime && anchor ? await invitationActionUrls(bookingId, occurrenceId, anchor, runtime) : undefined,
       questions: metadata, values: {
       "invitee full name": row.inviteeName, "invitee first name": row.inviteeName.trim().split(/\s+/u)[0],
       "host name": row.hostName, "event name": row.eventTitle,

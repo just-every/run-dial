@@ -3,7 +3,7 @@
   "previousVersion": "0.5.2",
   "rer": "0.2.140",
   "date": "2026-12-01",
-  "publicReleaseNotes": "Dial 0.5.3 stops sending a probe to the managed-mail relay every minute. It pins rer 0.2.140.\n\nDial used to send an empty `{}` message to the managed-mail relay once a minute to check the relay's health, and the relay refused each one. That probe is removed. With `MAIL_PROVIDER=rer`, the mail check now reads Dial's own settings (the key, the relay URL and the sender) and the last refusal a real send recorded, and calls nothing. Mail health comes from real sends: an accepted send, a 401, a 402 or 403, or a 5xx is recorded, and only a real accepted send clears a recorded refusal. The Resend and SendGrid checks are unchanged.\n\nThere are no migrations. Update in place: a redeploy keeps the Worker's held key and sender.",
+  "publicReleaseNotes": "Dial 0.5.3 stops sending a probe to the managed-mail relay every minute. It pins rer 0.2.140.\n\nDial used to send an empty `{}` message to the managed-mail relay once a minute to check the relay's health, and the relay refused each one. That probe is removed. With `MAIL_PROVIDER=rer`, the mail check now reads Dial's own settings (the key, the relay URL and the sender) and the last refusal a real send recorded, and calls nothing. Mail health comes from real sends: an accepted send, a 401, a 402 or 403, or a 5xx is recorded, and only a real accepted send clears a recorded refusal. The Resend and SendGrid checks are unchanged.\n\nThe update adds an index for calendar action links without changing existing booking data. Update in place: a redeploy keeps the Worker's held key and sender.",
   "screenshots": [
     {
       "path": ".github/assets/screenshots/bookings-1600.webp",
@@ -14,10 +14,12 @@
     }
   ],
   "contractChanges": {
-    "NOTIFY-009": "Event types can opt into separate Reschedule and Cancel links in managed Google and Microsoft invitations and calendar files. Each link authorizes one action for the current occurrence and stops working after a move."
+    "NOTIFY-009": "Event types can opt into separate Reschedule and Cancel links in managed Google and Microsoft invitations and calendar files. Each link authorizes one action for the current occurrence and stops working after a move or archive restore."
   },
   "extensionPointChanges": [],
-  "migrations": [],
+  "migrations": [
+    "core/0105_calendar_action_lookup.sql"
+  ],
   "breaking": false,
-  "agentUpdateInstructions": "Update Dial 0.5.2 in place with the pinned rer 0.2.140; there are no migrations. Redeploy as usual: the held MAIL_API_KEY and MAIL_FROM are kept, and no env-file or --set-secret change is needed. After the update Dial no longer sends a {} probe to the managed-mail relay each minute; mail health comes from real sends."
+  "agentUpdateInstructions": "Update Dial 0.5.2 in place with the pinned rer 0.2.140; apply the calendar-action lookup index migration. Redeploy as usual: the held MAIL_API_KEY and MAIL_FROM are kept, and no env-file or --set-secret change is needed. After the update Dial no longer sends a {} probe to the managed-mail relay each minute; mail health comes from real sends."
 }

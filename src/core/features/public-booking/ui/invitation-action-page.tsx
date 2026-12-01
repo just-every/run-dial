@@ -62,7 +62,7 @@ function InvitationCancel({ token, onResult }: { token: string; onResult: (messa
     }
   }
   return <div aria-busy={working}>
-    <ManageCancel disabled={!hydrated || working} onConfirm={reason => void cancel(reason)} onKeep={() => onResult("Your booking was kept.")} />
+    <ManageCancel invitation disabled={!hydrated || working} onConfirm={reason => void cancel(reason)} onKeep={() => onResult("Your booking was kept.")} />
     {error ? <p role="alert">{error}</p> : null}
   </div>;
 }

@@ -68,6 +68,7 @@ try {
   }
   const cancel = await openStep(oldLinks.cancel, "Cancel booking");
   await expect(cancel.getByRole("button", { name: "Confirm cancellation" })).toBeEnabled();
+  await expect(cancel.getByText("Any fees or refunds follow the cancellation terms shown when the booking was made.", { exact: true })).toBeVisible();
   await expect(cancel.getByRole("heading", { name: "Choose a new day and time" })).toHaveCount(0);
 
   const crossAction = oldLinks.cancel.href.replace("/calendar/cancel/", "/calendar/reschedule/");

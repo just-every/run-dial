@@ -10,7 +10,7 @@ export function templatedCalendar<T extends { title: string; description: string
   const values = { ...data.values, "date and time": formatTimeRange(event.startAt, event.endAt, event.timeZone, true), answers: Object.fromEntries(Object.entries(data.values.answers).filter(([key]) => publicKeys.has(key))) };
   const rendered = data.configured ? renderCalendarCorrespondence(data.config, values, data.questions) : event;
   if (data.actionUrls) return { ...event, ...rendered, description: `${rendered.description}\n\n${invitationActionDescription(data.actionUrls)}` };
-  if (!data.config.invitationManageLinkEnabled) return { ...event, ...rendered };
+  if (data.config.invitationDirectLinksEnabled || !data.config.invitationManageLinkEnabled) return { ...event, ...rendered };
   if (!data.invitationManageUrl) throw new TypeError("Calendar correspondence requires an invitation manage URL.");
   return { ...event, ...rendered, description: appendInvitationManageLink(rendered.description, data.invitationManageUrl) };
 }

@@ -9,7 +9,7 @@ export function invitationActionLinks(text) {
   return { reschedule: new URL(reschedule), cancel: new URL(cancel) };
 }
 
-export async function directInvitationJourney({ origin, provider, base, future, event, goal, budget, state, deliver, calendarWrites }) {
+export async function directInvitationJourney({ origin, provider, base, future, event, goal, budget, state, deliver, calendarWrites, setDirectLinks }) {
   async function call(path, body, status = 200) {
     const response = await fetch(new URL(path, origin), {
       redirect: "manual", credentials: "omit",
@@ -98,6 +98,11 @@ export async function directInvitationJourney({ origin, provider, base, future, 
   const manageSelection = await data(`${manage}/reschedule/selection`, newTime, 201);
   await call(api("reschedule"), { ...newTime, nonce: manageSelection.nonce }, 404);
   const payload = { ...newTime, nonce: newSelection.nonce };
+  await setDirectLinks(false);
+  await call(api("reschedule"), payload, 410);
+  await call(api("cancel"), {}, 410);
+  assert.ok(!(await (await call(receipt.icsUrl)).text()).includes("/manage/calendar/"), "downloads stop offering the disabled links");
+  await setDirectLinks(true);
   assert.deepEqual(await data(api("reschedule"), payload), { rescheduled: true });
   await deliver();
 
