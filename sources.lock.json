@@ -10419,7 +10419,7 @@
       "executable": false
     },
     "tests/external-routing.test.mjs": {
-      "sha256": "e739a2cc47b4e69933ea13b9572b77646394bd9d08e906826e4a509f8919b130",
+      "sha256": "b87e749e1f497ff74d75087d9b4810bd4436b90433733deb57d26fb61d5e70c8",
       "executable": false
     },
     "tests/external-routing/conditional-journey.mjs": {

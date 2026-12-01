@@ -419,9 +419,11 @@ contract("ROUTE-005", "the operator report counts routed visits once, excludes d
       await page.goto(origin + "/app/bookings?view=report");
       const table = page.getByRole("table", { name: "Routing conversion" });
       await table.waitFor();
+      const formRows = table.getByRole("row").filter({ has: page.getByRole("rowheader", { name: form.title, exact: true }) });
+      assert.equal(await formRows.count(), beforeReplay.length);
       for (const row of beforeReplay) {
-        const visible = table.getByRole("row").filter({ has: page.getByRole("cell", { name: row.source, exact: true }) });
-        assert.deepEqual(await visible.getByRole("rowheader").allTextContents(), [form.title]);
+        const visible = formRows.filter({ has: page.getByRole("cell", { name: row.source, exact: true }) });
+        assert.equal(await visible.count(), 1);
         assert.deepEqual(await visible.getByRole("cell").allTextContents(), [
           row.route ?? "Default outcome", row.source, String(row.booked), String(row.disqualified), String(row.abandoned),
         ]);
