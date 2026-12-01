@@ -9139,7 +9139,7 @@
       "executable": false
     },
     "tests/archive/fixture.mjs": {
-      "sha256": "5896f0c76557c2a477c39e1e5fb7eb799b54d9878332f050102e65b44fc4c40d",
+      "sha256": "bbcb779ab40d1219a69a1b656d957f8e2ef634e1699e21e8eea4c5d10b65e39c",
       "executable": false
     },
     "tests/archive/group-upgrade.mjs": {
@@ -9943,7 +9943,7 @@
       "executable": false
     },
     "tests/export-base-adoption.test.mjs": {
-      "sha256": "7a89881f4da1a0e15bf70a0f4f868250e7c8cbd8599b5b55fc59e4a85bd9cc79",
+      "sha256": "7c2fef5499f4e0bbefc70720bcbf226f2575e463c968c6140211de973abd1dc3",
       "executable": false
     },
     "tests/export-creation-guards.test.mjs": {

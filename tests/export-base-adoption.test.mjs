@@ -136,6 +136,11 @@ contract('DATA-001', 'the actual Base cancellation ledger survives the full popu
     await assert.rejects(restoreArchive(destination,changedOwner),/archive-missing-bootstrap-authority/);
     assert.equal(target.db.prepare('SELECT count(*) AS n FROM bookings').get().n,0,'an archive cannot demote the protected bootstrap owner');
     await restoreArchive(destination, archive);
+    for (const table of ['round_robin_pools', 'round_robin_pool_hosts', 'round_robin_assignments', 'workspace_audit']) {
+      const original = source.db.prepare(`SELECT * FROM ${table} ORDER BY id`).all();
+      assert.ok(original.length, `${table} is populated before export`);
+      assert.deepEqual(target.db.prepare(`SELECT * FROM ${table} ORDER BY id`).all(), original, `TEAM-004 restores every ${table} field`);
+    }
     await localeProjectionRestored(source.db, target.db, workflowCopyId);
     await clientProjectionRestored(source.db, target.db, remembered);
     assert.equal(target.db.prepare("SELECT role FROM oa_operators WHERE id='synthetic-dial-archive-admin'").get().role,'admin','native API administrators retain their role without inheriting owner authority');
