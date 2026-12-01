@@ -239,7 +239,10 @@ migration ledger.
 The archive excludes credentials and live authority: OAuth tokens, sessions,
 sign-in and invitation links, setup/webhook secrets, booking and request
 capabilities, development sign-in authority, callback authority, and ephemeral
-admission state. Restored reschedule requests retain their choices and history with `archive_historical=1`; they do not grant policy bypasses, send reminders or expire bookings. A host may send a fresh request after restoring. Pending or historical provider commands cannot replay after
+admission state. Waitlist configuration and entry history are exported. Entries
+that are waiting or offered are exported as closed with their recorded dates
+preserved. Restoring the archive leaves those entries closed, and invitees can
+join again when the session is full. Restored reschedule requests retain their choices and history with `archive_historical=1`; they do not grant policy bypasses, send reminders or expire bookings. A host may send a fresh request after restoring. Pending or historical provider commands cannot replay after
 restore. The source SESSION_SECRET remains private; the archive contains only
 a non-secret continuity digest needed to protect retry and erasure guards.
 

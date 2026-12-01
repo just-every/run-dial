@@ -2,10 +2,11 @@ import type { z } from "zod";
 import { offeredLocations } from "../event-types/client";
 import type { EventTypeInput } from "../event-types";
 
-type GroupShape = Pick<EventTypeInput, "groupCapacity" | "durationMinutes" | "durationOptionsMinutes" | "locationType" | "locationLabel" | "locationValue" | "locations">;
+type GroupShape = Pick<EventTypeInput, "groupCapacity" | "groupWaitlistEnabled" | "durationMinutes" | "durationOptionsMinutes" | "locationType" | "locationLabel" | "locationValue" | "locations">;
 const fixedLocations = new Set(["fixed_link", "in_person", "custom", "phone"]);
 
 export function groupShapeIssue(input: GroupShape) {
+  if (input.groupWaitlistEnabled && input.groupCapacity === null) return "Enable group seats before turning on the waitlist.";
   if (input.groupCapacity == null) return undefined;
   const locations = offeredLocations(input);
   if (locations.length !== 1 || !fixedLocations.has(locations[0].type)) return "Group seats require one fixed location.";
@@ -19,12 +20,13 @@ export function validateGroupShape(input: GroupShape, context: z.RefinementCtx) 
 }
 
 export const groupConfigurationMessages = {
+  group_waitlist_requires_capacity: "Enable group seats before turning on the waitlist.",
   group_configuration_unsupported: "Group seats require one fixed location and one fixed duration.",
   group_calendar_unsupported: "Disconnect the calendar before configuring group seats. Shared-slot calendar delivery is not available yet.",
   group_payment_unsupported: "Group seats currently support free events without saved-card fees only.",
   group_approval_unsupported: "Group seats currently support immediate confirmation only.",
   group_guest_unsupported: "Each group seat must be booked by its own invitee. Additional guests are not available for group seats.",
-  group_capacity_conflict: "Keep the event's active seat configuration and a capacity large enough for every occupied slot.",
+  group_capacity_conflict: "Keep the event’s active seat configuration and enough capacity for booked seats and active offers.",
 } as const;
 export type GroupConfigurationIssue = keyof typeof groupConfigurationMessages;
 
@@ -32,6 +34,7 @@ export type GroupConfigurationIssue = keyof typeof groupConfigurationMessages;
 export async function groupConfigurationIssue(binding: D1Database, input: GroupShape, eventId?: string): Promise<GroupConfigurationIssue | undefined> {
   const existing = eventId ? await binding.prepare("SELECT group_capacity AS capacity FROM event_types WHERE id=?").bind(eventId).first<{ capacity: number | null }>() : undefined;
   const capacity = input.groupCapacity === undefined ? existing?.capacity : input.groupCapacity;
+  if (input.groupWaitlistEnabled && capacity == null) return "group_waitlist_requires_capacity";
   if (capacity != null) {
     if (groupShapeIssue({ ...input, groupCapacity: capacity })) return "group_configuration_unsupported";
     if (await binding.prepare("SELECT 1 FROM calendar_connections WHERE status<>'disconnected' LIMIT 1").first()) return "group_calendar_unsupported";

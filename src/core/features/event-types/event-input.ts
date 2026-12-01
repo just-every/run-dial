@@ -40,6 +40,7 @@ export const eventTypeInputSchema = z
     description: z.string().min(1).max(4000),
     durationMinutes: z.number().int().min(5).max(480),
     groupCapacity: z.number().int().min(2).max(1000).nullable().optional(),
+    groupWaitlistEnabled: z.boolean().optional(),
     durationOptionsMinutes: z.array(z.number().int().min(5).max(480)).min(1).max(4).optional(),
     color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
     locationType: z.enum(locationTypes),

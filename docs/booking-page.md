@@ -34,6 +34,8 @@ Open **Event types** and choose **New event type**. Each has an **Event name**, 
 
 A buffer keeps free time around a booking without changing the times clients see. A host day is one date in your host timezone.
 
+**Group seats and waitlists.** Set **Seats per session** to 2–1,000 for a free, immediately confirmed event with one duration and a fixed location. Group events currently use Dial availability with the calendar disconnected. Turn on **Offer a waitlist when a session fills** to let invitees join from the public picker. When a seat opens, Dial emails the next person in signup order. They have up to 30 minutes to finish booking before Dial offers the seat to the next person.
+
 **Visibility.** Tick **List this event on the public profile**, or leave it off for an unlisted event reached only by its link. Disabling or deleting an event type removes its public page but keeps existing bookings.
 
 **Publishing.** The **Event type readiness** panel names anything missing: an open availability window, a saved location and a passing mail check. If a calendar is connected, it must pass its checks; Google Meet also requires a destination calendar that supports Meet. Fixed-link, phone and in-person events can be published without a calendar. **Publish event type** turns on real bookings from your saved weekly availability and existing Dial bookings. Without a connected calendar, Dial does not check external calendar conflicts. Keep commitments outside Dial out of your weekly windows or close those times with date overrides before publishing.

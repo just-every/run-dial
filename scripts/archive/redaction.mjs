@@ -22,6 +22,7 @@ const credentialColumns = {
   booking_link_tokens: ['token_hash'],
   poll_vote_tokens: ['token_hash'],
   client_remember_links: ['token_hash'],
+  group_waitlist_signup_nonces: ['nonce_hash'],
 };
 // Exact field names in structured user data still identify embedded credentials.
 // Normalize naming conventions only; secretary/tokenizer/cookieRecipe are data.

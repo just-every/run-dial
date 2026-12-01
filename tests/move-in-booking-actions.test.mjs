@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { contract } from './contract.mjs';
 import { saved } from './move-in/runtime.mjs';
 import { bookingRuntime } from './move-in/booking-runtime.mjs';
@@ -10,6 +11,41 @@ contract('BOOK-009', '[DATA-002] import stays inert; native reschedule authority
     const rows = async (table, bookingId) => (await (table.startsWith("wire_") ? rt.providerDb : rt.db).prepare(`SELECT * FROM ${table}${bookingId ? ' WHERE booking_id = ?' : ''}`).bind(...(bookingId ? [bookingId] : [])).all()).results;
     const complete = async current => { for (let n = 0; !['completed', 'undone'].includes(current.job.state) && n < 60; n++) current = await rt.data(`/api/app/move-in/jobs/${current.job.id}/resume`, {}); assert.ok(['completed', 'undone'].includes(current.job.state)); return current; };
     const files = await saved('solo');
+    const heldFiles = files.map(file => ({ ...file }));
+    const scheduleFile = heldFiles.find(file => file.name === 'scheduled_events-1.json');
+    const schedule = JSON.parse(scheduleFile.bytes);
+    const sourceBooking = schedule.collection[0];
+    const start = new Date(Math.max(Date.now(), Date.parse(sourceBooking.start_time)) + 30 * 86_400_000);
+    sourceBooking.start_time = start.toISOString();
+    sourceBooking.end_time = new Date(start.getTime() + 30 * 60_000).toISOString();
+    for (const membership of sourceBooking.event_memberships) {
+      membership.buffered_start_time = sourceBooking.start_time;
+      membership.buffered_end_time = sourceBooking.end_time;
+    }
+    scheduleFile.bytes = Buffer.from(JSON.stringify(schedule));
+    const manifestFile = heldFiles.find(file => file.name === 'manifest.json');
+    const manifest = JSON.parse(manifestFile.bytes);
+    const manifestEntry = manifest.files.find(file => file.name === scheduleFile.name);
+    manifestEntry.size = scheduleFile.bytes.length;
+    manifestEntry.sha256 = createHash('sha256').update(scheduleFile.bytes).digest('hex');
+    manifestFile.bytes = Buffer.from(JSON.stringify(manifest));
+    const group = await rt.data('/api/app/event-types', {
+      slug: 'synthetic-import-waitlist', title: 'Group workshop', description: 'A reserved group seat.', durationMinutes: 30,
+      groupCapacity: 2, groupWaitlistEnabled: true, color: '#176b5a', locationType: 'fixed_link', locationLabel: 'Workshop',
+      locationValue: 'https://meet.example.test/workshop', listed: true, alternativeRequestsEnabled: false, slotIncrementMinutes: 30,
+      minimumNoticeMinutes: 0, bookingHorizonDays: 90, beforeBufferMinutes: 0, afterBufferMinutes: 0,
+      hostDayBookingLimit: null, questions: [], availability: [],
+    }, 201);
+    const now = new Date().toISOString(), expiry = new Date(Date.now() + 30 * 60_000).toISOString();
+    await rt.db.batch([
+      rt.db.prepare("UPDATE event_types SET status='published' WHERE id=?").bind(group.id),
+      rt.db.prepare(`INSERT INTO group_waitlist_entries VALUES ('synthetic-import-offer',?,?,?,?,?,'waiting@example.test','UTC','offered',?,?,?)`)
+        .bind(group.id, sourceBooking.start_time, sourceBooking.end_time, sourceBooking.start_time, sourceBooking.end_time, expiry, now, now),
+    ]);
+    const heldPreview = await rt.upload('preview', heldFiles);
+    assert.equal(heldPreview.report.items.find(item => item.sourceId === sourceBooking.uri).bookingOutcome, 'overlapping');
+    assert.equal((await rows('bookings')).length, 0);
+    await rt.db.prepare('DELETE FROM event_types WHERE id=?').bind(group.id).run();
     const preview = await rt.upload('preview', files);
     const applied = await complete(await rt.upload('apply', files, { fingerprint: preview.report.fingerprint, acknowledged: true }));
     for (const table of ['delivery_outbox', 'delivery_attempts', 'base_mail_dispatch', 'wire_calls', 'calendar_connections']) assert.equal((await rows(table)).length, 0, `import must not create ${table}`);

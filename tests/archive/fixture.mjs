@@ -36,6 +36,7 @@ const overrides = {
   webhook_deliveries: {event_type:'booking.created.v1',body_json:'{"id":"synthetic-dial-1501","type":"booking.created.v1","data":{"bookingId":"bookings-1"}}',state:'pending',lease_id:null,lease_until:null,response_code:null,last_error:null,retry_until:end},
   routing_forms: {config_json:'{"title":"Planning route","questions":[],"rules":[],"defaultMessage":"Contact the host"}'},
   routing_submissions: {state:'matched',result_json:'{"submissionId":"routing_submissions-1","eventTypeId":"event_types-1","bookingPath":"/book/host/event"}'},
+  group_waitlist_entries: { state: 'offered', email: 'waitlisted@example.test', timezone: 'UTC', start_at: instant, end_at: end, occupied_start_at: instant, occupied_end_at: end, expires_at: end },
   meeting_polls:{state:'open',title:'Project planning',closes_at:end,show_tally:0},
   poll_participants:{name:'Alex Rivera',email:'invitee@example.test'},
   poll_votes:{choice:'yes'},

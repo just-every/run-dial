@@ -50,7 +50,12 @@ export async function groupSeatJourney(rt, context) {
   assert.equal(anonymous.status, 401); await anonymous.arrayBuffer();
   assert.equal((await rt.data(`/api/app/event-types/${group.id}`)).groupCapacity, 3);
   const publicCall = async (path, body, expected = 200, client = 1, method = body === undefined ? 'GET' : 'POST') => {
-    const response = await rt.api(path, { method, headers: { cookie: '', 'CF-Connecting-IP': `192.0.2.${client}`, 'content-type': 'application/json' }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+    // Independent clients avoid reusing aged loopback connections between the selection and confirmation bursts.
+    const response = await rt.api(path, {
+      method,
+      headers: { cookie: '', connection: 'close', 'CF-Connecting-IP': `192.0.2.${client}`, 'content-type': 'application/json' },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
     assert.ok((Array.isArray(expected) ? expected : [expected]).includes(response.status), `${method} native group door: expected ${expected}, received ${response.status}`);
     return response;
   };
@@ -214,6 +219,119 @@ export async function groupSeatJourney(rt, context) {
   const fresh = await select(startAt, 213);
   await publicData(`${base}/confirm`, composition(group, fresh.nonce, startAt, 621), 201, 213);
   assert.equal(await offered(startAt), false);
+  const waitlistSlot = initialSlots.find(slot => slot.hostDate > week);
+  const waitlistStart = waitlistSlot.startAt;
+  await publicData(`${base}/waitlist-selection`, { startAt: waitlistStart }, 409, 223);
+  const enabled = await rt.data(`/api/app/event-types/${group.id}`, { ...input, questions: group.questions, groupWaitlistEnabled: true }, 200, 'PATCH');
+  assert.equal(enabled.groupWaitlistEnabled, true);
+  const workshop = await rt.data(`/api/app/event-types/${group.id}/duplicate`, {}, 201);
+  assert.equal(workshop.groupWaitlistEnabled, true, 'duplicating an event copies the waitlist setting');
+  assert.equal((await rt.db.prepare('SELECT count(*) AS n FROM group_waitlist_entries WHERE event_type_id=?').bind(workshop.id).first()).n, 0);
+  await rt.data(`/api/app/event-types/${workshop.id}/publish`, {});
+  const workshopBase = `/api/public/book/dial-host/${workshop.slug}`;
+  const workshopOffers = () => publicData(`${workshopBase}/availability?week=${week}`, undefined, 200, 220);
+  const waitingSelections = await Promise.all(Array.from({ length: 4 }, (_, index) => select(waitlistStart, 150 + index, workshopBase)));
+  const waitingSeats = [];
+  for (let index = 0; index < 3; index++) {
+    waitingSeats.push(await publicData(`${workshopBase}/confirm`, composition(workshop, waitingSelections[index].nonce, waitlistStart, 790 + index), 201, 150 + index));
+  }
+  assert.equal((await workshopOffers()).slots.some(slot => slot.startAt === waitlistStart), false);
+  assert.ok((await workshopOffers()).waitlistSlots.some(slot => slot.startAt === waitlistStart), 'the picker distinguishes full sessions with a waitlist');
+  const signup = { startAt: waitlistStart, inviteeTimezone: 'UTC', email: address(800) };
+  await publicData(`${workshopBase}/waitlist`, signup, 400, 223);
+  await publicData(`${workshopBase}/waitlist`, { ...signup, nonce: 'x'.repeat(43) }, 409, 223);
+  const signupSelection = client => publicData(`${workshopBase}/waitlist-selection`, { startAt: waitlistStart }, 201, client);
+  const firstSignup = await signupSelection(223);
+  const submitSignup = (number, nonce, client, status = 202) => publicData(`${workshopBase}/waitlist`, { ...signup, email: address(number), nonce }, status, client);
+  await publicData(`${base}/waitlist`, { ...signup, startAt, nonce: firstSignup.nonce }, 409, 230);
+  assert.deepEqual(await submitSignup(800, firstSignup.nonce, 223), { joined: true });
+  await submitSignup(799, firstSignup.nonce, 223, 409);
+  assert.equal((await rt.db.prepare('SELECT count(*) AS n FROM group_waitlist_entries WHERE email=?').bind(address(799)).first()).n, 0);
+  const expiredSignup = await signupSelection(224);
+  await rt.db.prepare("UPDATE group_waitlist_signup_nonces SET expires_at='2000-01-01T00:00:00.000Z' WHERE event_type_id=?").bind(workshop.id).run();
+  await submitSignup(799, expiredSignup.nonce, 224, 409);
+  const join = async (number, client) => submitSignup(number, (await signupSelection(client)).nonce, client);
+  await join(800, 229);
+  await join(801, 224);
+  await join(802, 225);
+  assert.deepEqual(await join(790, 226), { joined: true }, 'signup does not reveal if an address already has a seat');
+  assert.equal((await rt.db.prepare('SELECT count(*) AS n FROM group_waitlist_entries WHERE email=?').bind(address(790)).first()).n, 0);
+  const waitlistMail = async () => wireMail(await rt.data('/wire/state')).filter(mail => /^A seat opened for /.test(mail.subject));
+  assert.equal((await waitlistMail()).length, 0);
+  const release = `/api/public/manage/${tokenOf(waitingSeats[0])}/cancel`;
+  await publicData(release, {}, 200, 150);
+  await publicData(release, {}, 200, 150);
+  assert.equal((await workshopOffers()).slots.some(slot => slot.startAt === waitlistStart), false, 'an ordinary selection cannot take a reserved seat');
+  await publicData(`${workshopBase}/confirm`, composition(workshop, waitingSelections[3].nonce, waitlistStart, 793), 409, 153);
+  const capacityEdit = { ...input, slug: workshop.slug, title: workshop.title, questions: workshop.questions, groupWaitlistEnabled: true, groupCapacity: 2 };
+  assert.equal((await rt.data(`/api/app/event-types/${workshop.id}`, capacityEdit, 409, 'PATCH')).error.code, 'group_capacity_conflict', 'capacity cannot be cut below booked seats plus active offers');
+  assert.equal((await rt.data(`/api/app/event-types/${workshop.id}`)).groupCapacity, 3);
+  await rt.data('/__fixtures/deliver', {}); await rt.data('/__fixtures/deliver', {});
+  let waitlistMessages = await waitlistMail();
+  assert.equal(waitlistMessages.length, 1, 'cancellation and delivery replays send one offer');
+  assert.deepEqual(recipient(waitlistMessages[0]), [address(800)]);
+  const offerOf = mail => {
+    const matched = textBody(mail).match(/https?:\/\/[^\s]+/);
+    assert.ok(matched, 'the offer message carries a public booking link');
+    const url = new URL(matched[0]);
+    assert.equal(url.pathname, `/book/dial-host/${workshop.slug}`);
+    return new URLSearchParams(url.hash.slice(1)).get('offer');
+  };
+  const firstOffer = offerOf(waitlistMessages[0]);
+  const inspectOffer = (offer, status, client) => publicData(`${workshopBase}/waitlist-offer`, { offer }, status, client);
+  const selectOffer = (offer, status, client, at = waitlistStart) => publicData(`${workshopBase}/selection`, { offer, startAt: at, inviteeTimezone: 'UTC' }, status, client);
+  const first = await inspectOffer(firstOffer, 200, 223);
+  assert.equal(first.startAt, waitlistStart);
+  assert.ok(Date.parse(first.expiresAt) > Date.now() && Date.parse(first.expiresAt) - Date.now() <= 30 * 60_000, 'the offer has a 30-minute response window');
+  await publicData(`${base}/waitlist-offer`, { offer: firstOffer }, 404, 223);
+  await publicData(`${workshopBase.replace('/dial-host/', '/another-host/')}/waitlist-offer`, { offer: firstOffer }, 404, 223);
+  await selectOffer(firstOffer, 404, 223, initialSlots[22].startAt);
+  const expiringSelection = await selectOffer(firstOffer, 201, 223);
+  assert.equal(expiringSelection.expiresAt, first.expiresAt);
+  // Expire only the authority, then run the real scheduled and Queue handlers.
+  await rt.db.prepare("UPDATE group_waitlist_entries SET expires_at='2000-01-01T00:00:00.000Z' WHERE event_type_id=? AND start_at=? AND email=?").bind(workshop.id, waitlistStart, address(800)).run();
+  await inspectOffer(firstOffer, 410, 223);
+  await publicData(`${workshopBase}/confirm`, composition(workshop, expiringSelection.nonce, waitlistStart, 800), 410, 223);
+  const runCron = () => rt.data('/__fixtures/poll-cron', { now: new Date().toISOString() });
+  await runCron(); await runCron();
+  waitlistMessages = await waitlistMail();
+  assert.equal(waitlistMessages.length, 2, 'expiry advances the queue once');
+  assert.deepEqual(recipient(waitlistMessages[1]), [address(801)]);
+  const secondOffer = offerOf(waitlistMessages[1]);
+  const wrongEmail = await selectOffer(secondOffer, 201, 224);
+  await publicData(`${workshopBase}/confirm`, composition(workshop, wrongEmail.nonce, waitlistStart, 899), 400, 224);
+  const contenders = await Promise.all(Array.from({ length: 50 }, (_, index) => selectOffer(secondOffer, 201, 100 + index)));
+  const claims = await Promise.all(contenders.map((item, index) => publicCall(`${workshopBase}/confirm`, composition(workshop, item.nonce, waitlistStart, 801), [201, 409, 410], 100 + index)));
+  assert.equal(claims.filter(response => response.status === 201).length, 1, 'fifty distinct nonces for one offer claim at most one seat');
+  const claimedSeat = await claims.find(response => response.status === 201).json();
+  for (const response of claims.filter(response => response.status !== 201)) await response.arrayBuffer();
+  await inspectOffer(secondOffer, 410, 224);
+  const seatCount = await rt.db.prepare("SELECT count(*) AS n FROM bookings b JOIN booking_occurrences o ON o.id=b.current_occurrence_id WHERE b.event_type_id=? AND b.state IN ('confirmed','rescheduled') AND o.start_at=?").bind(workshop.id, waitlistStart).first();
+  assert.equal(seatCount.n, 3);
+  await runCron();
+  assert.equal((await waitlistMail()).length, 2, 'later entries do not receive an offer while the session is full');
+  const queuedPreview = await rt.data('/api/app/privacy/preview', { email: address(802) });
+  assert.equal(queuedPreview.waitlists, 1);
+  const erasedWaitlist = await rt.data('/api/app/privacy/erase', { email: address(802), confirmation: queuedPreview.confirmation, expiresAt: queuedPreview.expiresAt });
+  assert.equal(erasedWaitlist.localComplete, true);
+  assert.equal((await rt.db.prepare('SELECT count(*) AS n FROM group_waitlist_entries WHERE email=?').bind(address(802)).first()).n, 0);
+  await join(803, 225);
+  const beforeSignup = await rt.data('/api/app/privacy/preview', { email: address(804) });
+  await join(804, 226);
+  await rt.data('/api/app/privacy/erase', { email: address(804), confirmation: beforeSignup.confirmation, expiresAt: beforeSignup.expiresAt }, 409);
+  await publicData(`/api/public/manage/${tokenOf(waitingSeats[1])}/cancel`, {}, 200, 227);
+  await rt.data(`/api/app/event-types/${workshop.id}/availability-overrides/${waitlistSlot.hostDate}`, { mode: 'closed', windows: [] }, 200, 'PUT');
+  for (const seat of [waitingSeats[2], claimedSeat]) await publicData(`/api/public/manage/${tokenOf(seat)}/cancel`, {}, 200, 227);
+  await rt.data('/api/app/booking-links', { kind: 'single_use', eventTypeId: ordinary.id, expiresAt: new Date(Date.now() + 3_600_000).toISOString(), offeredStarts: [waitlistStart], holdHours: 1 }, 409);
+  const expiredPending = await rt.db.prepare("UPDATE group_waitlist_entries SET expires_at='2000-01-01T00:00:00.000Z' WHERE event_type_id=? AND state='offered' AND email=?").bind(workshop.id, address(803)).run();
+  assert.equal(expiredPending.meta.changes, 1, 'the other event was blocked by the active offer alone');
+  assert.equal(await offered(waitlistStart), true, 'waiting for a closed group session does not occupy the host’s time for other events');
+  const reopened = await select(waitlistStart, 228, ordinaryBase);
+  await publicData(`${ordinaryBase}/confirm`, composition(ordinary, reopened.nonce, waitlistStart, 805), 201, 228);
+  await runCron();
+  assert.equal((await waitlistMail()).length, 2, 'a closed session does not issue another offer');
+
+  context.diagnostic('PROBE EVENT-007 waitlist: full-session signup, exactly one cancellation offer, expiry and FIFO advancement in Cron and Queue, and fifty distinct selections for one offer stay within capacity.');
   context.diagnostic('PROBE EVENT-007 configuration: owner native event creation -> capacities 2 and 1000 round-trip, out-of-range 400, anonymous edit 401, connected calendar 409 without writes.');
   context.diagnostic('PROBE EVENT-007 claims: public native selection and confirmation -> three independent seats, fourth claim 409 unchanged, fifty concurrent confirmations admit exactly three, nonce replay returns its original seat.');
   context.diagnostic('PROBE EVENT-007 privacy and delivery: own manage capability -> own booking only; native synthetic mail edge -> one confirmation and two reminders per admitted invitee, no other seat answers or capabilities.');

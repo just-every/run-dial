@@ -6,7 +6,7 @@ import { ProcessorRequestList } from "./processor-request-list";
 import { SectionHeading } from "../../../app/ui/page-header";
 
 type ExternalRequest = {id?:string;kind:string;processorRef:string;state:string;reason:string|null;requested:boolean};
-type Preview = { externalRequests:ExternalRequest[]; bookings: number; requests: number; payments: number; pending: boolean; operatorIdentityRetained: boolean; expiresAt: number; confirmation: string };
+type Preview = { externalRequests:ExternalRequest[]; bookings: number; requests: number; waitlists: number; payments: number; pending: boolean; operatorIdentityRetained: boolean; expiresAt: number; confirmation: string };
 type Receipt = { externalRequests:ExternalRequest[]; operatorIdentityRetained: boolean; id: string; bookings: number; requests: number; completedAt: string | null; localComplete: boolean; calendarCleanup: string; calendarFailures: (string | null)[];
   savedCardsDetached: number; savedCardFailures: number; stripeCustomersRetained: number | null; stripeSessionsRetained: number | null };
 
@@ -79,6 +79,7 @@ export function PersonErasureCard() {
     {preview ? <div className="mt-4 rounded-[14px] border border-danger-line bg-danger-wash p-4 text-ink">
       {preview.pending ? <p role="status" className="mb-2">An earlier erasure did not finish. Confirm to continue. New records for this email are blocked until it completes.</p> : null}
       <p role="status">{preview.bookings} bookings and {preview.requests} requests match this email.</p>
+      {preview.waitlists > 0 ? <p className="mt-2">{preview.waitlists} waitlist {preview.waitlists === 1 ? "entry matches" : "entries match"} this email.</p> : null}
       {preview.payments ? <p className="mt-2">{preview.payments} pending Checkout {preview.payments === 1 ? "payment" : "payments"} will be closed before erasure. Any captured payment is refunded first.</p> : null}
       {preview.operatorIdentityRetained ? <p className="mt-2">This email also has operator access. Their account and sign-in will stay active. Remove access separately in Operator access.</p> : null}
       <ProcessorRequestList items={preview.externalRequests} />

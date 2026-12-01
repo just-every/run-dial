@@ -66,6 +66,7 @@ export const excluded = {
   payment_redemptions: "Live entitlement balances and booking redemption history are not portable yet; export refuses populated entitlement data",
   payment_entitlement_events: "Stripe entitlement replay authority is installation-local; export refuses populated entitlement data",
   poll_vote_tokens: 'Poll participant capabilities and hashes; restore never recreates voting authority',
+  group_waitlist_signup_nonces: 'Ephemeral single-use waitlist signup capabilities',
   client_remember_links: 'Single-use saved-details capabilities and their hashes; a restore never recreates remembered-details authority',
   notice_oauth_states: "Session-bound single-use Slack OAuth capabilities; never restored.",
   booking_approval_tokens: 'Live approval request capabilities; restored requests are historical and never reserve time',

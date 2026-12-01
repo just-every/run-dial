@@ -12,6 +12,9 @@ const json = new DatabaseSync(':memory:');
 const confirmation = json.prepare("SELECT CASE WHEN json_type(?1, '$.inviteeConfirmationEnabled') IS NULL THEN json_set(?1, '$.inviteeConfirmationEnabled', json('true')) ELSE ?1 END AS templates_json");
 const invitation = json.prepare("SELECT CASE WHEN json_type(?1, '$.invitationManageLinkEnabled') IS NULL THEN json_set(?1, '$.invitationManageLinkEnabled', json('true')) ELSE ?1 END AS templates_json");
 export const rowUpgrades = {
+  'core/0110_group_waitlist_signup_nonces.sql': (_table, row) => row,
+  'core/0109_group_waitlist_reservations.sql': (_table, row) => row,
+  'core/0108_group_waitlists.sql': (table, row) => table === 'event_types' ? { ...row, group_waitlist_enabled: 0 } : row,
   // Existing workflows keep their booking-created trigger after restoration.
   'core/0107_workflow_follow_ups.sql': (table, row) => table === 'workflow_rules' ? { ...row, delay_minutes: null, requires_attendance: 0 } : row,
   'core/0106_team_booking_pages.sql': (table, row) => table === 'teams' ? { ...row, handle: null } : row,

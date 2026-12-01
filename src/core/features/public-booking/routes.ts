@@ -13,6 +13,8 @@ const eventSchema = handleSchema.extend({ slug: z.string().regex(/^[a-z0-9-]+$/)
 const recoverySchema = z.object({ token: z.string().min(1).max(512) });
 const availabilityQuerySchema = z.object({ link:z.string().max(200).optional(), week: hostDateSchema.optional(), inviteeTimezone: ianaTimeZoneSchema.optional(), durationMinutes: z.coerce.number().int().min(5).max(480).optional() });
 const selectionSchema = z.object({ link:z.string().max(200).optional(), startAt: z.string().datetime({ offset: true }), inviteeTimezone: ianaTimeZoneSchema, durationMinutes: z.number().int().min(5).max(480).optional() });
+const waitlistOfferSchema = z.string().max(80);
+const waitlistJoinSchema = z.object({ startAt: selectionSchema.shape.startAt, inviteeTimezone: ianaTimeZoneSchema, email: z.string().trim().max(320).email().transform(email => email.toLowerCase()), nonce: z.string().regex(/^[A-Za-z0-9_-]{43}$/) }).strict();
 // Capability recovery must answer 404 for an absent or incomplete query, before
 // parsing selection values that an unauthorised caller is not entitled to validate.
 const selectionLookupSchema = z.object({
@@ -47,9 +49,28 @@ export const publicBookingRoutes = new Hono<AppEnvironment>()
     if ("kind" in result) return result.kind === "invalid_duration" ? invalidDuration(context) : apiError(context,410,result.kind,result.kind === "link_used" ? "This link has already been used." : "This booking link has expired.");
     return context.json(result);
   })
-  .post("/api/public/book/:handle/:slug/selection", validate("param", eventSchema), validate("json", selectionSchema), async (context) => {
-    const result = await context.get("services").bookings.issuePublicSelection(context.req.valid("param").handle, context.req.valid("param").slug, context.req.valid("json").startAt, context.req.valid("json").inviteeTimezone, context.req.valid("json").durationMinutes, context.req.valid("json").link);
+  .post("/api/public/book/:handle/:slug/selection", validate("param", eventSchema), validate("json", selectionSchema.extend({ offer: waitlistOfferSchema.optional() })), async (context) => {
+    const result = await context.get("services").bookings.issuePublicSelection(context.req.valid("param").handle, context.req.valid("param").slug, context.req.valid("json").startAt, context.req.valid("json").inviteeTimezone, context.req.valid("json").durationMinutes, context.req.valid("json").link, context.req.valid("json").offer);
     return selectionResult(context, result);
+  })
+  .post("/api/public/book/:handle/:slug/waitlist-selection", validate("param", eventSchema), validate("json", waitlistJoinSchema.pick({ startAt: true })), async (context) => {
+    const { handle, slug } = context.req.valid("param");
+    context.header("Cache-Control", "private, no-store");
+    const selection = await context.get("services").bookings.waitlists.issueSignup(handle, slug, context.req.valid("json").startAt);
+    return selection ? context.json(selection, 201) : waitlistUnavailable(context);
+  })
+  .post("/api/public/book/:handle/:slug/waitlist", validate("param", eventSchema), validate("json", waitlistJoinSchema), async (context) => {
+    const { handle, slug } = context.req.valid("param");
+    const { startAt, email, inviteeTimezone, nonce } = context.req.valid("json");
+    const joined = await context.get("services").bookings.waitlists.join(handle, slug, startAt, email, inviteeTimezone, nonce);
+    return joined ? context.json({ joined: true }, 202) : waitlistUnavailable(context);
+  })
+  .post("/api/public/book/:handle/:slug/waitlist-offer", validate("param", eventSchema), validate("json", z.object({ offer: waitlistOfferSchema }).strict()), async (context) => {
+    const { handle, slug } = context.req.valid("param");
+    context.header("Cache-Control", "private, no-store");
+    const result = await context.get("services").bookings.waitlists.resolve(handle, slug, context.req.valid("json").offer);
+    if (result.kind === "active") return context.json({ startAt: result.entry.startAt, endAt: result.entry.endAt, expiresAt: result.entry.expiresAt });
+    return result.kind === "expired" ? waitlistExpired(context) : apiError(context, 404, "waitlist_offer_not_found", "This waitlist offer is unavailable.");
   })
   .get("/api/public/book/:handle/:slug/selection", validate("param", eventSchema), validate("query", selectionLookupSchema), async (context) => {
     const query = context.req.valid("query");
@@ -180,6 +201,7 @@ function selectionResult(context: Context<AppEnvironment>, result: Awaited<Retur
   if (result.kind === "invalid_duration") return invalidDuration(context);
   if (result.kind === "policy_blocked") return apiError(context, 409, result.reason ?? "reschedule_window_closed", "This booking can no longer be rescheduled online.");
   if (result.kind === "issued") return context.json(result.nonce, 201);
+  if (result.kind === "waitlist_expired") return waitlistExpired(context);
   if (result.kind === "not_found") return apiError(context, 404, "event_not_available", "This booking link is not available.");
   if (result.kind === "expired") return apiError(context, 410, "manage_token_expired", "This management link has expired. Start a new booking or contact the host.");
   if (result.kind === "calendar_unavailable") return context.json(availabilityResponseSchema.parse({ state: "temporarily_unavailable", provider: "calendar_provider_unavailable", slots: [] }), 503);
@@ -219,6 +241,14 @@ function rescheduleResult(context: Context<AppEnvironment>, result: Awaited<Retu
   if (result.kind === "calendar_unavailable") return context.json(availabilityResponseSchema.parse({ state: "temporarily_unavailable", provider: "calendar_provider_unavailable", slots: [] }), 503);
   if (result.kind === "payload_mismatch") return apiError(context, 409, "booking_replay_mismatch", "This booking selection was already used with different details.");
   return apiError(context, 409, result.kind === "slot_taken" ? "slot_taken" : "slot_unavailable", "That time is no longer available. Choose another time.");
+}
+
+function waitlistExpired(context: Context<AppEnvironment>) {
+  return apiError(context, 410, "waitlist_offer_expired", "This waitlist offer expired or was used. Check the current times.");
+}
+
+function waitlistUnavailable(context: Context<AppEnvironment>) {
+  return apiError(context, 409, "waitlist_unavailable", "The waitlist is unavailable for this time. Check the current times or contact the host.");
 }
 
 function paymentsUnavailable(context: Context<AppEnvironment>, reason: string) {

@@ -1,4 +1,4 @@
-import { groupClaimPredicate, slotLedgerPredicate } from "../group-events";
+import { GroupWaitlistRepository, groupClaimPredicate, slotLedgerPredicate } from "../group-events";
 import { conversionStatements } from "../analytics";
 import { entitlementGuard, redeemStatements, restoreEntitlementStatements } from "../payments";
 import { ApprovalsRepository } from "./approvals";
@@ -31,6 +31,7 @@ type OperatorBookingClaim = Omit<BookingClaim, "nonceId" | "nonceHash" | "payloa
 type NonceRecord = {
   id: string;
   linkId: string | null;
+  waitlistEntryId: string | null;
   purpose: "confirm" | "reschedule";
   eventTypeId: string;
   bookingId: string | null;
@@ -45,14 +46,16 @@ type NonceRecord = {
 
 type ManageTokenLookup = { booking: BookingRecord; status: "active" | "expired" | "rotated" | "invalidated" };
 export class BookingsRepository {
+  readonly waitlists: GroupWaitlistRepository;
   readonly requests: RescheduleRequestsRepository;
   readonly guests: GuestsRepository;
   readonly approvals: ApprovalsRepository;
-  constructor(private readonly binding: D1Database) { this.requests = new RescheduleRequestsRepository(binding); this.guests = new GuestsRepository(binding); this.approvals = new ApprovalsRepository(binding); }
+  constructor(private readonly binding: D1Database) { this.waitlists = new GroupWaitlistRepository(binding); this.requests = new RescheduleRequestsRepository(binding); this.guests = new GuestsRepository(binding); this.approvals = new ApprovalsRepository(binding); }
 
   async createNonce(input: {
     nonceHash: string;
     linkId?: string;
+    waitlistEntryId?: string;
     purpose: "confirm" | "reschedule";
     eventTypeId: string;
     bookingId?: string;
@@ -61,16 +64,19 @@ export class BookingsRepository {
     now: string;
   }) {
     const id = createId();
-    await this.binding
-      .prepare("INSERT INTO booking_nonces (id, nonce_hash, purpose, event_type_id, booking_id, selection_start_at, selection_end_at, invitee_timezone, expires_at, created_at, link_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
-      .bind(id, input.nonceHash, input.purpose, input.eventTypeId, input.bookingId ?? null, input.selection.startAt, input.selection.endAt, input.selection.inviteeTimezone, input.expiresAt, input.now, input.linkId ?? null)
-      .run();
-    return id;
+    const waitlistEntryId = input.waitlistEntryId ?? null;
+    const result = await this.binding.prepare(`INSERT INTO booking_nonces
+      (id, nonce_hash, purpose, event_type_id, booking_id, selection_start_at, selection_end_at, invitee_timezone, expires_at, created_at, link_id, group_waitlist_entry_id)
+      SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+      WHERE ? IS NULL OR EXISTS (SELECT 1 FROM active_group_waitlist WHERE id=? AND state='offered')`)
+      .bind(id, input.nonceHash, input.purpose, input.eventTypeId, input.bookingId ?? null, input.selection.startAt, input.selection.endAt,
+        input.selection.inviteeTimezone, input.expiresAt, input.now, input.linkId ?? null, waitlistEntryId, waitlistEntryId, waitlistEntryId).run();
+    return result.meta.changes ? id : undefined;
   }
 
   async getNonce(nonceHash: string): Promise<NonceRecord | undefined> {
     const row = await this.binding
-      .prepare("SELECT id, link_id AS linkId, purpose, event_type_id AS eventTypeId, booking_id AS bookingId, selection_start_at AS selectionStartAt, selection_end_at AS selectionEndAt, invitee_timezone AS inviteeTimezone, expires_at AS expiresAt, consumed_at AS consumedAt, payload_hash AS payloadHash, result_booking_id AS resultBookingId FROM booking_nonces WHERE nonce_hash = ?")
+      .prepare("SELECT id, link_id AS linkId, group_waitlist_entry_id AS waitlistEntryId, purpose, event_type_id AS eventTypeId, booking_id AS bookingId, selection_start_at AS selectionStartAt, selection_end_at AS selectionEndAt, invitee_timezone AS inviteeTimezone, expires_at AS expiresAt, consumed_at AS consumedAt, payload_hash AS payloadHash, result_booking_id AS resultBookingId FROM booking_nonces WHERE nonce_hash = ?")
       .bind(nonceHash)
       .first<NonceRecord>();
     return row ?? undefined;
@@ -82,7 +88,8 @@ export class BookingsRepository {
     const event = input.event;
     const nonce = await this.getNonce(input.nonceHash);
     const approvalAdmission = approval && payment ? {sql:"EXISTS(SELECT 1 FROM booking_approval_requests WHERE id=? AND state='pending' AND claim_json IS NOT NULL AND json_extract(payment_json,'$.holdId')=? AND ((json_extract(payment_json,'$.mode')='payment' AND json_extract(payment_json,'$.state')='capture_pending') OR (json_extract(payment_json,'$.mode')='setup' AND json_extract(payment_json,'$.state')='authorized' AND expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now')))) AND EXISTS(SELECT 1 FROM payment_holds WHERE id=? AND state IN ('held','processing') AND claim_json IS NOT NULL)",params:[approval.id,payment.holdId,payment.holdId]} : undefined;
-    const guard = await slotClaimGuard(this.binding, input, approvalAdmission ?? (approval ? {sql:"EXISTS(SELECT 1 FROM booking_approval_requests WHERE id=? AND state='pending' AND expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now')) AND EXISTS(SELECT 1 FROM booking_nonces n WHERE n.id=? AND (n.link_id IS NULL OR EXISTS(SELECT 1 FROM booking_links l WHERE l.id=n.link_id AND l.consumed_at IS NULL AND l.revoked_at IS NULL AND l.expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now'))))",params:[approval.id,input.nonceId]} : payment ? holdAdmission(payment.holdId) : nonceAdmission(input.nonceId, input.nonceHash, input.now)), nonce?.linkId, payment?.holdId, approval?.id);
+    const waitlistEntryId = nonce?.waitlistEntryId ?? undefined;
+    const guard = await slotClaimGuard(this.binding, { ...input, waitlistEntryId }, approvalAdmission ?? (approval ? {sql:"EXISTS(SELECT 1 FROM booking_approval_requests WHERE id=? AND state='pending' AND expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now')) AND EXISTS(SELECT 1 FROM booking_nonces n WHERE n.id=? AND (n.link_id IS NULL OR EXISTS(SELECT 1 FROM booking_links l WHERE l.id=n.link_id AND l.consumed_at IS NULL AND l.revoked_at IS NULL AND l.expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now'))))",params:[approval.id,input.nonceId]} : payment ? holdAdmission(payment.holdId) : nonceAdmission(input.nonceId, input.nonceHash, input.now)), nonce?.linkId, payment?.holdId, approval?.id);
     if(input.entitlement) {
       const credit=entitlementGuard(input.entitlement.id,input.entitlement.units,event.id,input.entitlement.at,payment?.holdId);
       guard.sql+=` AND ${credit.sql}`;guard.params.push(...credit.params);

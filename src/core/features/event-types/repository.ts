@@ -56,6 +56,7 @@ export type EventTypeInput = {
   durationMinutes: number;
   durationOptionsMinutes?: number[];
   groupCapacity?: number | null;
+  groupWaitlistEnabled?: boolean;
   color: string;
   locations?: EventLocationOption[];
   locationType: EventLocationType;
@@ -181,10 +182,10 @@ export class EventTypesRepository {
     const existing = await this.get(id);
     if (!existing) return undefined;
     const timestamp = nowIso();
-    const { groupCapacity, ...columns } = eventColumns(input);
+    const { groupCapacity, groupWaitlistEnabled, ...columns } = eventColumns(input);
     const keepsHours = JSON.stringify(existing.availability) === JSON.stringify([...input.availability].sort((a, b) => a.weekday - b.weekday || a.startMinute - b.startMinute));
     await this.db.batch([
-      this.db.update(eventTypes).set({ ...columns, ...(input.groupCapacity === undefined ? {} : { groupCapacity }), updatedAt: nextEventTimestamp(timestamp) }).where(eq(eventTypes.id, id)),
+      this.db.update(eventTypes).set({ ...columns, ...(input.groupCapacity === undefined ? {} : { groupCapacity }), ...(input.groupWaitlistEnabled === undefined && input.groupCapacity !== null ? {} : { groupWaitlistEnabled }), updatedAt: nextEventTimestamp(timestamp) }).where(eq(eventTypes.id, id)),
       ...(keepsHours ? [] : [this.db.delete(eventScheduleBindings).where(eq(eventScheduleBindings.eventTypeId, id))]),
       this.db.delete(eventQuestions).where(eq(eventQuestions.eventTypeId, id)),
       this.db.delete(recurringAvailabilityWindows).where(eq(recurringAvailabilityWindows.eventTypeId, id)),
@@ -297,6 +298,7 @@ function eventColumns(input: EventTypeInput) {
     description: input.description,
     durationMinutes: input.durationMinutes,
     groupCapacity: input.groupCapacity ?? null,
+    groupWaitlistEnabled: input.groupWaitlistEnabled ?? false,
     durationOptionsJson: JSON.stringify(input.durationOptionsMinutes ?? [input.durationMinutes]),
     color: input.color,
     locationsJson: input.locations ? JSON.stringify(input.locations) : null,

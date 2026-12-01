@@ -24,6 +24,8 @@ Here is the whole journey, first from your client's side and then from yours.
 
 For a free single-host event with a fixed duration and location and no connected calendar, clients can select **Repeat weekly** on the details screen. They can book 2 to 24 weeks, choose an alternate for a blocked week, and use their private link to cancel one occurrence or all starting from a chosen week. Dial sends reminders for each occurrence.
 
+When a group session is full and you have enabled its waitlist, invitees can join from the booking page. A freed seat goes to the next person in line by email. They have up to 30 minutes to finish booking.
+
 If nothing suits them, they can send you a request with other dates and times instead.
 
 **You:**
@@ -41,7 +43,7 @@ Dial stays small on purpose. It does not offer:
 
 - Multiple hosts or workspaces, or roles and permissions.
 - Team round-robin or collective scheduling.
-- Group events, classes, waitlists or resource capacity.
+- Shared group calendar events, class memberships or resource capacity.
 - Extra guests on a booking.
 - Bookings that wait for your approval before they are confirmed.
 - Packages, coupons and payment reconciliation. Paid bookings through your own Stripe account, with deposits, refunds, cancellation or no-show fees, sales tax, receipts and invoices, are included.

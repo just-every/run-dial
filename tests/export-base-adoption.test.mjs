@@ -95,6 +95,9 @@ contract('DATA-001', 'the actual Base cancellation ledger survives the full popu
       SELECT ?,name,event_type_id,operator_id,enabled,enabled_at,'Follow-up notes','Synthetic resources',75,1,created_at,updated_at
       FROM workflow_rules WHERE id=?`).run(followUpId, copiedWorkflow.id);
     const sourceFollowUp = source.db.prepare('SELECT * FROM workflow_rules WHERE id=?').get(followUpId);
+    source.db.exec(`INSERT INTO group_waitlist_signup_nonces
+      SELECT 'synthetic-dial-waitlist-selection','synthetic-dial-waitlist-hash',event_type_id,start_at,expires_at,created_at,updated_at
+      FROM group_waitlist_entries LIMIT 1`);
     const archive = await createArchive(testPlatform(source.db));
     for (const table of ['teams', 'team_event_types']) {
       const rows = source.db.prepare(`SELECT * FROM ${table}`).all().map(row => ({ ...row }));
@@ -133,8 +136,14 @@ contract('DATA-001', 'the actual Base cancellation ledger survives the full popu
     assert.ok(!archive.tables.some(table=>['payment_products','payment_entitlements','payment_redemptions','payment_entitlement_events'].includes(table.name)),'live entitlement and redemption authority never leave an archive');
     assert.equal(archive.tables.some(table=>table.name==='client_remember_links'),false);
     assert.equal(archive.tables.some(table=>table.name==='poll_vote_tokens'),false);
+    assert.equal(archive.tables.some(table=>table.name==='group_waitlist_signup_nonces'),false);
+    assert.equal(JSON.stringify(archive).includes('synthetic-dial-waitlist-hash'), false);
     assert.equal(JSON.stringify(archive).includes(poll.token),false);assert.equal(JSON.stringify(archive).includes(poll.hash),false);
     assert.ok(archive.tables.find(t=>t.name==='meeting_polls').rows.every(row=>row.state==='closed'));
+    const archivedWaitlist = archive.tables.find(table => table.name === 'group_waitlist_entries').rows;
+    const originalWaitlist = source.db.prepare('SELECT * FROM group_waitlist_entries ORDER BY id').all();
+    assert.ok(originalWaitlist.some(row => row.state === 'offered'));
+    assert.deepEqual(archivedWaitlist, originalWaitlist.map(row => ({ ...row, state: 'closed' })), 'waitlist history preserves every field except closing live offers');
     assert.ok(archive.tables.find(t=>t.name==='meeting_polls').rows.every(row=>row.reminder_offsets_json==='[120,60]'),'the owner reminder configuration survives as closed history');
     assert.equal(archive.tables.find(t=>t.name==='poll_votes').rows[0].choice,'yes');
     assert.equal(JSON.stringify(archive).includes(remembered.token),false);
@@ -166,6 +175,8 @@ contract('DATA-001', 'the actual Base cancellation ledger survives the full popu
     for (const table of ['teams', 'team_event_types']) {
       assert.deepEqual(target.db.prepare(`SELECT * FROM ${table}`).all(), source.db.prepare(`SELECT * FROM ${table}`).all(), `${table}: restore keeps handles and assignments`);
     }
+    assert.deepEqual(target.db.prepare('SELECT * FROM group_waitlist_entries ORDER BY id').all().map(row => ({ ...row })), archivedWaitlist);
+    assert.equal(target.db.prepare('SELECT count(*) AS n FROM active_group_waitlist').get().n, 0, 'restored waitlists cannot reserve or send offers');
     await localeProjectionRestored(source.db, target.db, workflowCopyId);
     await clientProjectionRestored(source.db, target.db, remembered);
     assert.equal(target.db.prepare("SELECT role FROM oa_operators WHERE id='synthetic-dial-archive-admin'").get().role,'admin','native API administrators retain their role without inheriting owner authority');

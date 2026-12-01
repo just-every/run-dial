@@ -7,7 +7,7 @@ import { datePlus, firstInstantOfHostDate } from "./timezone";
 import { endOfHostDate } from "./date-bounds";
 import { withoutIntervals } from "./intervals";
 
-export type OperatorAvailabilityOptions = { overrideNoticeAndHorizon: boolean; overridePublishedAvailability?: boolean; includeRecommendations?: boolean };
+export type OperatorAvailabilityOptions = { overrideNoticeAndHorizon: boolean; overridePublishedAvailability?: boolean; includeRecommendations?: boolean; waitlistStart?: string; includeWaitlist?: boolean };
 /** One authoritative, bounded read context for offers, selection and private diagnostics. */
 export async function loadAvailabilityInput(
   dependencies: { repository: AvailabilityRepository; calendar: CalendarBusyReader; eventTypes: EventTypesService },
@@ -22,11 +22,12 @@ export async function loadAvailabilityInput(
   if (!rangeStart || !rangeEnd) return undefined;
   const busyStart = new Date(rangeStart.getTime() - event.beforeBufferMinutes * 60_000).toISOString();
   const busyEnd = new Date(rangeEnd.getTime() + event.afterBufferMinutes * 60_000).toISOString();
-  const [busy, internalClaims, overrides, limitExclusions] = await Promise.all([
+  const [busy, internalClaims, overrides, limitExclusions, waitlistClaims] = await Promise.all([
     dependencies.calendar.readBusy({ startAt: busyStart, endAt: busyEnd, freshness }),
     dependencies.repository.listInternalClaims(busyStart, busyEnd, excludedBookingId, event.hostDayBookingLimit === null ? [] : Array.from({ length: days }, (_, day) => datePlus(firstDate, day)), event.bookingLink?.id),
     event.bookingLink?.dates ? Promise.resolve(event.bookingLink.dates.map(date => ({ hostDate: date.hostDate, mode: "open" as const, windows: date.windows }))) : dependencies.eventTypes.effectiveDateOverrides(event.id, firstDate, days),
     dependencies.repository.limitsForRange(event.id, hostTimeZone, firstDate, days, excludedBookingId),
+    dependencies.repository.listWaitlistClaims(busyStart, busyEnd, operatorOverride.waitlistStart ? { eventId: event.id, startAt: operatorOverride.waitlistStart } : undefined),
   ]);
   if (busy.kind !== "ok" || !overrides || (event.locationType === "google_meet" && busy.calendarRequired === false)) return undefined;
   const ownEvents = await dependencies.repository.listOwnCalendarEvents(busyStart, busyEnd, busy.observedAt);
@@ -55,6 +56,7 @@ export async function loadAvailabilityInput(
     days,
     now,
     internalClaims,
+    waitlistClaims,
     // Dial's own managed events read back from the conflict calendars are bookings, not external busy time: the
     // internal claims hold live bookings, and a cancelled or moved booking's old event must not keep its time blocked.
     calendarBusy: withoutIntervals(busy.intervals, ownEvents),
