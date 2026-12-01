@@ -51,7 +51,7 @@ export function OperatorAccessCard() {
   }
   return <Card id="operator-access" className="p-5 sm:p-6 xl:col-span-2">
     <SectionHeading icon="people" title="Workspace access" />
-    <p className="mt-3 text-sm leading-6 text-soft">Owners share workspace access. Admins can manage API credentials and connected apps through authenticated API requests; workspace pages remain owner-only. Removal erases their identity, sessions, private links and local mail. Authored records remain anonymous and the shared calendar stays connected. Erase matching invitee bookings and requests from their detail pages before removing an operator.</p>
+    <p className="mt-3 text-sm leading-6 text-soft">Owners share workspace access. API administrators sign in to a dedicated page for API credentials and connected apps. Removal erases the operator’s identity, sessions, private links and local mail. Authored records remain anonymous and the shared calendar stays connected. Erase matching invitee bookings and requests from their detail pages before removing an operator.</p>
     {error ? <p role="alert" className={noticeClassName("error", "mt-3")}>{error}</p> : null}
     {notice ? <p role="status" className={noticeClassName("success", "mt-3")}>{notice}</p> : null}
     {!operators && !error ? <p className="mt-4">Loading operators…</p> : null}

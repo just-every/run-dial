@@ -41,7 +41,7 @@ book available time, manage a booking through its private link, or ask the host
 for another window. Operators manage event types, availability, bookings,
 requests, and calendar connections.
 
-Public source: [just-every/run-dial](https://github.com/just-every/run-dial).
+Public source: [just-every/run-dial](https://github.com/just-every/run-dial), release 0.5.3.
 Licensed under the [MIT License](LICENSE).
 
 ## Run it on your computer
@@ -53,11 +53,11 @@ curl -fsSL https://runeditrun.com/install.sh | sh -s -- dev just-every/run-dial
 ```
 
 Already have Node 22 or later? `npx -y @runeditrun/rer@0.2.140 dev just-every/run-dial` does the same. To start it again later, run the same line from the same folder, or `cd run-dial && rer dev`. The default clone follows
-`main`. To start from the tagged **v0.5.0** release instead, clone it yourself and
+`main`. To start from the tagged **v0.5.3** release instead, clone it yourself and
 run `rer dev` in the checkout:
 
 ```sh
-git clone --branch v0.5.0 https://github.com/just-every/run-dial.git run-dial
+git clone --branch v0.5.3 https://github.com/just-every/run-dial.git run-dial
 cd run-dial && rer dev
 ```
 
@@ -235,7 +235,7 @@ its non-secret continuity hash protects restored retry and erasure guards.
 Export refuses to overwrite an existing archive. Hosted export is supported
 through an authenticated owner session; remote restore is not exposed. See
 [Backups and export](docs/backups.md#export-from-a-hosted-install) for the hosted
-command and rehearse restoration into an empty local install using the same
+download steps and rehearse restoration into an empty local install using the same
 source revision that made the archive.
 
 Restore only to an empty destination. Keep a private copy of the original
@@ -258,6 +258,16 @@ compare the `contentHash` to confirm round-trip equivalence.
 For old `dial-export.v2` archives, use the original revision to restore into an
 isolated installation, then export with the current command. Existing migration
 files are preserved byte for byte.
+
+## Adapt and maintain your copy
+
+Use the [Brightpath Physio example](examples/brightpath-physio/) for a small
+adaptation that uses the existing public config, event types and booking rules.
+[Updating](docs/updating.md) shows how to merge a release into a restored
+candidate and verify your changes before switching the live installation.
+[Team access](docs/team-access.md) covers the API administrator's sign-in and
+permissions. The Bookings CSV follows the active filters. Use the full
+archive and the exact source revision to recover an installation.
 
 ## Deploy and release
 

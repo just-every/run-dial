@@ -25,6 +25,7 @@ import { Route as AppProfileRouteImport } from './routes/app.profile'
 import { Route as AppRequestsRouteImport } from './routes/app.requests'
 import { Route as AppRoutingFormsRouteImport } from './routes/app.routing-forms'
 import { Route as AppSettingsRouteImport } from './routes/app.settings'
+import { Route as AppApiAccessRouteImport } from './routes/app_.api-access'
 import { Route as BookHandleRouteImport } from './routes/book.$handle'
 import { Route as DocsIndexRouteImport } from './routes/docs.index'
 import { Route as DocsSlugRouteImport } from './routes/docs.$slug'
@@ -147,6 +148,11 @@ const AppSettingsRoute = AppSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
   getParentRoute: () => AppRoute,
+} as any)
+const AppApiAccessRoute = AppApiAccessRouteImport.update({
+  id: '/app_/api-access',
+  path: '/app/api-access',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const BookHandleRoute = BookHandleRouteImport.update({
   id: '/book/$handle',
@@ -380,6 +386,7 @@ export interface FileRoutesByFullPath {
   '/app/requests': typeof AppRequestsRouteWithChildren
   '/app/routing-forms': typeof AppRoutingFormsRoute
   '/app/settings': typeof AppSettingsRoute
+  '/app/api-access': typeof AppApiAccessRoute
   '/book/$handle': typeof BookHandleRoute
   '/docs/$slug': typeof DocsSlugRoute
   '/intake/$id': typeof IntakeIdRoute
@@ -438,6 +445,7 @@ export interface FileRoutesByTo {
   '/app/requests': typeof AppRequestsRouteWithChildren
   '/app/routing-forms': typeof AppRoutingFormsRoute
   '/app/settings': typeof AppSettingsRoute
+  '/app/api-access': typeof AppApiAccessRoute
   '/book/$handle': typeof BookHandleRoute
   '/docs/$slug': typeof DocsSlugRoute
   '/intake/$id': typeof IntakeIdRoute
@@ -499,6 +507,7 @@ export interface FileRoutesById {
   '/app/requests': typeof AppRequestsRouteWithChildren
   '/app/routing-forms': typeof AppRoutingFormsRoute
   '/app/settings': typeof AppSettingsRoute
+  '/app_/api-access': typeof AppApiAccessRoute
   '/book/$handle': typeof BookHandleRoute
   '/docs/$slug': typeof DocsSlugRoute
   '/intake/$id': typeof IntakeIdRoute
@@ -561,6 +570,7 @@ export interface FileRouteTypes {
     | '/app/requests'
     | '/app/routing-forms'
     | '/app/settings'
+    | '/app/api-access'
     | '/book/$handle'
     | '/docs/$slug'
     | '/intake/$id'
@@ -619,6 +629,7 @@ export interface FileRouteTypes {
     | '/app/requests'
     | '/app/routing-forms'
     | '/app/settings'
+    | '/app/api-access'
     | '/book/$handle'
     | '/docs/$slug'
     | '/intake/$id'
@@ -679,6 +690,7 @@ export interface FileRouteTypes {
     | '/app/requests'
     | '/app/routing-forms'
     | '/app/settings'
+    | '/app_/api-access'
     | '/book/$handle'
     | '/docs/$slug'
     | '/intake/$id'
@@ -730,6 +742,7 @@ export interface RootRouteChildren {
   PrivacyRoute: typeof PrivacyRoute
   SetupRoute: typeof SetupRouteWithChildren
   SigninRoute: typeof SigninRoute
+  AppApiAccessRoute: typeof AppApiAccessRoute
   BookHandleRoute: typeof BookHandleRoute
   DocsSlugRoute: typeof DocsSlugRoute
   IntakeIdRoute: typeof IntakeIdRoute
@@ -866,6 +879,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/app/settings'
       preLoaderRoute: typeof AppSettingsRouteImport
       parentRoute: typeof AppRoute
+    }
+    '/app_/api-access': {
+      id: '/app_/api-access'
+      path: '/app/api-access'
+      fullPath: '/app/api-access'
+      preLoaderRoute: typeof AppApiAccessRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/book/$handle': {
       id: '/book/$handle'
@@ -1309,6 +1329,7 @@ const rootRouteChildren: RootRouteChildren = {
   PrivacyRoute: PrivacyRoute,
   SetupRoute: SetupRouteWithChildren,
   SigninRoute: SigninRoute,
+  AppApiAccessRoute: AppApiAccessRoute,
   BookHandleRoute: BookHandleRoute,
   DocsSlugRoute: DocsSlugRoute,
   IntakeIdRoute: IntakeIdRoute,

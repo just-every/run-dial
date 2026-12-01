@@ -14,6 +14,12 @@ export const loadPrivateShell = createServerFn({ method: "GET" }).middleware([pa
   return readPrivateShell(false, data.path);
 });
 
+export const loadApiAccessPage = createServerFn({ method: "GET" }).middleware([pageLoadTransport]).handler(async () => {
+  const { requireApiAccessPage } = await import("./documents.server");
+  await requireApiAccessPage();
+  return null;
+});
+
 // Only public sign-in presentation leaves this server function. Bootstrap retains
 // its independent transactional first-owner guard.
 export const loadSigninOptions = createServerFn({ method: "GET" }).middleware([pageLoadTransport])

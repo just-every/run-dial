@@ -48,6 +48,10 @@ operation using `rer deploy --environment production`. These
 examples do not claim that a deployment or release occurred. See
 `OPERATIONS.md` and `SEED-COMMAND-CONTRACT.md` for the full effects and flags.
 
+For owner-copy updates, see [Updating](docs/updating.md). Rehearse with a
+same-revision restore in a separate worktree and verify owner behavior after
+applying the release. [Team access](docs/team-access.md) covers API administrators.
+
 This repo develops a **seed**: a complete, refined, self-hostable product that buyers install, customise with their own agents, and receive updates for. The requirements below describe the release target; check `HANDOVER.md`, `seed.json`, and `package.json` for current implementation and available commands.
 
 Read `CONTRACT.md` first. `AGENTS.consumer.md` supplies owner guidance where the actual distribution uses it; this file governs author work.

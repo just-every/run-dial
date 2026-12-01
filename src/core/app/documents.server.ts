@@ -14,6 +14,20 @@ import { bookingLookFrom, publicLookStatement, type BookingLook } from "../featu
 
 const bindings = () => env as unknown as AppBindings;
 
+/** The credentials workspace gets no owner shell, profile or workspace reads. */
+export async function requireApiAccessPage() {
+  const bound = bindings();
+  const runtime = parseRuntimeEnvironment(bound);
+  const services = privateRequestServices(bound) ?? createServices(bound.DB, runtime, bound.ASSETS, { files: bound.FILES });
+  const session = await nativeRequestSession(getRequest(), services.operators.auth);
+  if (!session) throw redirect({ to: "/signin" });
+  const role = session.operator.role;
+  if (role !== "admin" && role !== "owner") {
+    throw new Response(null, { status: 403, headers: { "cache-control": "no-store" } });
+  }
+  if (role === "owner" && !await services.hostSetup.completion()) throw redirect({ to: "/setup" });
+}
+
 export async function readPrivateShell(setup = false, path = "/app") {
   const bound = bindings();
   const runtime = parseRuntimeEnvironment(bound);

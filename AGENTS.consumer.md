@@ -70,6 +70,9 @@ No production mocks, hidden failures or semantic fallbacks.
 Read the release changes, provenance and recorded intent before updating. Prepare
 a candidate away from the live installation. Use update tooling only when the
 edition supplies it; choose merge, rebase, reapplication or rewriting as appropriate.
+See [Updating](docs/updating.md) for a restore-first candidate rehearsal, and
+[Brightpath Physio](examples/brightpath-physio/) for an owner-owned configuration
+and the behavior to check after updating.
 Never regenerate over the owner's fork or discard conflicting work wholesale.
 Verify applicable product guarantees, declared overrides and local intent tests
 before adoption. Record what changed, what passed and any remaining limitation.

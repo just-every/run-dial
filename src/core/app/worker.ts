@@ -12,6 +12,7 @@ import { lobbyResponse } from "../../base/lobby";
 import { openSessionHome, plainAddressRedirect } from "./app-entry-redirects";
 import { identity } from "../../identity";
 import { ownerClaim } from "../features/operators/owner-claim.server";
+import { isApiAccessPage } from "../features/api-credentials/access-page";
 import { createApp } from "./hono";
 import type { AppBindings } from "./bindings";
 import { createServices, type AppServices } from "./services";
@@ -107,7 +108,7 @@ return {
    }
    if (url.pathname.startsWith("/assets/")) return fetchBuildAsset(request, env.ASSETS);
    await admit();
-   if (request.method === "GET" && session && /^\/app(\/|$)/.test(url.pathname)) {
+   if (request.method === "GET" && session?.operator.role === "owner" && /^\/app(\/|$)/.test(url.pathname) && !isApiAccessPage(url.pathname)) {
     const services = servicesFor(env);
     // These independent fresh reads need no setup result. Keep authentication
     // and archive admission ahead of them, then overlap the setup check.

@@ -387,7 +387,9 @@ export class BookingsRepository {
   /** `money` holds PAY-003's pending refund or fee movements, each conditioned on this cancellation winning. */
   async cancel(booking: BookingRecord, actor: { type: "invitee" | "operator" | "calendar_provider" | "system"; id?: string }, reason: string | undefined, now: string, emails: BookingEmail[], money: D1PreparedStatement[] = [], expectedOccurrenceId?: string) {
     if (booking.state === "cancelled") return booking;
-    await this.binding.batch(this.cancellationStatements(booking, actor, reason, now, emails, money));
+    // A calendar action can only cancel the occurrence named in its signed link.
+    const admission = expectedOccurrenceId ? { sql: "current_occurrence_id = ?", params: [expectedOccurrenceId] } : undefined;
+    await this.binding.batch(this.cancellationStatements(booking, actor, reason, now, emails, money, admission));
     return this.getById(booking.id);
   }
 
@@ -400,10 +402,8 @@ export class BookingsRepository {
 
   private cancellationStatements(booking: BookingRecord, actor: { type: "invitee" | "operator" | "calendar_provider" | "system"; id?: string }, reason: string | undefined, now: string, emails: BookingEmail[], money: D1PreparedStatement[], admission: { sql: string; params: (string | number)[] } = { sql: "1", params: [] }) {
     const policy = actor.type === "invitee" ? inviteeChangePolicyPredicate({ bookingId: booking.id, action: "cancel", now }) : { sql: "1", params: [] };
-    // Ordinary cancellation applies to the occurrence current at commit time.
-    // A calendar action supplies its signed occurrence and can only cancel that one.
     return [
-      this.binding.prepare(`UPDATE bookings SET state = 'cancelled', calendar_state = CASE WHEN calendar_required=0 THEN calendar_state WHEN imported=1 AND calendar_provider_event_id IS NULL THEN 'succeeded' ELSE 'pending' END, cancelled_at = ?, cancelled_reason = ?, updated_at = ? WHERE id = ? AND state IN ('confirmed', 'rescheduled') AND (? IS NULL OR current_occurrence_id = ?) AND ${policy.sql} AND ${admission.sql}`).bind(now, reason ?? null, now, booking.id, expectedOccurrenceId ?? null, expectedOccurrenceId ?? null, ...policy.params, ...admission.params),
+      this.binding.prepare(`UPDATE bookings SET state = 'cancelled', calendar_state = CASE WHEN calendar_required=0 THEN calendar_state WHEN imported=1 AND calendar_provider_event_id IS NULL THEN 'succeeded' ELSE 'pending' END, cancelled_at = ?, cancelled_reason = ?, updated_at = ? WHERE id = ? AND state IN ('confirmed', 'rescheduled') AND ${policy.sql} AND ${admission.sql}`).bind(now, reason ?? null, now, booking.id, ...policy.params, ...admission.params),
       this.binding.prepare(`UPDATE booking_occurrences
         SET state = 'cancelled', closed_at = ?
         WHERE booking_id = ? AND is_current = 1

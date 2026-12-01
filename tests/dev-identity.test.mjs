@@ -7,10 +7,12 @@ import { createHmac } from "node:crypto";
 import test from "node:test";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
+import { chromium } from "@playwright/test";
 import { signInAs } from "../modules/operator-auth/dev/sign-in-as.mjs";
 import { bootstrapTestOwner } from "./auth-client.mjs";
 import { contractTitle } from "./contract.mjs";
-import { TEST_DEV_KEY, devKeyHeaders } from "./dev-key.mjs";
+import { TEST_DEV_KEY, devKeyHeaders, openGate } from "./dev-key.mjs";
+import { brightpathCsvJourney } from "./local-setup/brightpath.mjs";
 
 const port = 15804;
 const origin = `http://127.0.0.1:${port}`;
@@ -89,6 +91,72 @@ test(contractTitle("OPER-005", "local dev identity signs in as the owner and a p
   assert.deepEqual(operators.operators.map((operator) => operator.email).sort(), ["co-host@dev.localhost", "operator@dial.test"], "the persona is a real operator");
   const invited = await fetch(origin + "/api/app/operators", { method: "POST", headers: { cookie: persona.header, origin, "content-type": "application/json" }, body: JSON.stringify({ email: "invited@dial.test" }) });
   assert.equal(invited.status, 201, "a dev session can change data through the booking coordinator");
+
+  await context.test(contractTitle("AUTH-008", "an invited API administrator reaches credentials without owner workspace or archive access"), async () => {
+    const unfinishedOwner = await fetch(origin + "/app/api-access", { redirect: "manual", headers: { cookie: owner.header } });
+    assert.equal(unfinishedOwner.status, 302);
+    assert.equal(unfinishedOwner.headers.get("location"), "/setup");
+    const adminEmail = "integration-admin@dial.test";
+    const adminInvitation = await fetch(origin + "/api/app/api-administrators", {
+      method: "POST", headers: { cookie: owner.header, origin, "content-type": "application/json" }, body: JSON.stringify({ email: adminEmail }),
+    });
+    assert.equal(adminInvitation.status, 201);
+    const admin = await signInAs({ origin, key: TEST_DEV_KEY, as: adminEmail, returnTo: "/setup" });
+    const adminGet = path => fetch(origin + path, { redirect: "manual", headers: { cookie: admin.header } });
+    for (const path of ["/setup", "/app"]) {
+      const response = await adminGet(path);
+      assert.equal(response.status, 302);
+      assert.equal(response.headers.get("location"), "/app/api-access");
+    }
+    const accessPage = await adminGet("/app/api-access");
+    assert.equal(accessPage.status, 200);
+    assert.match(accessPage.headers.get("cache-control"), /no-store/);
+    assert.match(await accessPage.text(), /API credentials and connected apps/);
+    for (const path of ["/app/settings", "/app/bookings", "/app/api-access/extra", "/api/app/bookings", "/api/app/reports/bookings.csv", "/api/app/operators"]) {
+      assert.equal((await adminGet(path)).status, 403, path);
+    }
+    for (const path of ["/app", "/setup", "/app/api-access"]) {
+      const response = await fetch(origin + path, { method: "POST", redirect: "manual", headers: { cookie: admin.header, origin } });
+      assert.equal(response.status, 403, path);
+      assert.equal((await response.json()).error.code, "role_forbidden");
+    }
+    assert.equal((await adminGet("/api/portability/status")).status, 401);
+    const anonymousAccess = await fetch(origin + "/app/api-access", { redirect: "manual" });
+    assert.equal(anonymousAccess.status, 302);
+    assert.match(anonymousAccess.headers.get("location"), /^\/signin\?/);
+    const issued = await fetch(origin + "/api/app/api-credentials", {
+      method: "POST", headers: { cookie: admin.header, origin, "content-type": "application/json" },
+      body: JSON.stringify({ name: "Local integration", scopes: ["bookings:read"], expiresAt: new Date(Date.now() + 86400000).toISOString() }),
+    });
+    assert.equal(issued.status, 201);
+    await issued.body?.cancel();
+    const credentials = await (await adminGet("/api/app/api-credentials")).json();
+    assert.equal(credentials.credentials[0].name, "Local integration");
+
+    const browser = await chromium.launch({ headless: true });
+    try {
+      const operator = await browser.newContext({ viewport: { width: 390, height: 844 } });
+      await openGate(operator, origin);
+      const page = await operator.newPage();
+      await page.goto(origin + "/signin");
+      await page.locator(`a[href^="/auth/dev/enter?as=${encodeURIComponent(adminEmail)}&"]`).click();
+      await page.waitForURL(origin + "/app/api-access");
+      await page.getByRole("heading", { name: "API access", exact: true }).waitFor();
+      assert.equal(await page.evaluate(() => globalThis.document.documentElement.scrollWidth > globalThis.innerWidth), false);
+      const credential = page.getByRole("listitem").filter({ hasText: "Local integration" });
+      await credential.getByRole("button", { name: "Revoke access", exact: true }).click();
+      await credential.getByRole("button", { name: "Revoked", exact: true }).waitFor();
+      await page.getByRole("button", { name: "Sign out", exact: true }).click();
+      await page.waitForURL(origin + "/signin");
+      const signedOut = await page.request.get(origin + "/app/api-access", { maxRedirects: 0 });
+      assert.equal(signedOut.status(), 302);
+      assert.match(signedOut.headers().location, /^\/signin\?/);
+    } finally { await browser.close(); }
+  });
+
+  await context.test(contractTitle("REPORT-003", "the Brightpath booking list downloads exactly the matching appointment category"), async () => {
+    await brightpathCsvJourney(origin);
+  });
 
   const left = await fetch(origin + "/auth/dev/enter?as=signed-out", { redirect: "manual", headers: { cookie: persona.header } });
   assert.equal(left.status, 303);

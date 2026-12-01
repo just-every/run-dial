@@ -8,6 +8,7 @@
     ]},
     { "title": "Run it", "pages": [
       { "slug": "calendar-and-email", "source": "docs/calendar-and-email.md", "label": "Calendar and email" },
+      { "slug": "team-access", "source": "docs/team-access.md", "label": "Team access" },
       { "slug": "backups", "source": "docs/backups.md", "label": "Backups and export" },
       { "slug": "importing", "source": "docs/importing.md", "label": "Moving in" },
       { "slug": "importing-schedulers", "source": "docs/importing-schedulers.md", "label": "Capture a scheduler" },
