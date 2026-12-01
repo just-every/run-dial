@@ -36,15 +36,15 @@ test(contractTitle("OPER-005", "local dev identity signs in as the owner and a p
   const startup = new AbortController();
   const startupSignal = AbortSignal.any([startup.signal, context.signal, AbortSignal.timeout(180_000)]);
   try {
-    const message = await Promise.race([
+    const [message] = await Promise.race([
       once(server, "message", { signal: startupSignal }),
       once(server, "exit", { signal: startupSignal }).then(([code, signal]) => {
         throw new Error(`Runtime exited with ${signal ?? code}`);
       }),
     ]);
-    assert.deepEqual(message, ["ready"]);
+    assert.equal(message, "ready");
   } catch (cause) {
-    throw new Error(`The dev runtime did not start: ${output.slice(-4000)}`, { cause });
+    throw new Error(`The dev runtime did not start (${cause.message}): ${output.slice(-4000)}`, { cause });
   } finally {
     startup.abort();
   }

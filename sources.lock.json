@@ -9803,7 +9803,7 @@
       "executable": false
     },
     "tests/dev-identity.test.mjs": {
-      "sha256": "de52f69df9b3fdd544a6800204cfca1b8ec19a8a7fa20702b316391415cba94f",
+      "sha256": "e432fc5f4d2bfa1abfe395bee87658e95b1df672b6de59f521c490efc58412b8",
       "executable": false
     },
     "tests/dev-key.mjs": {
