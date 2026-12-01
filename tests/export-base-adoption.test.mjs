@@ -77,6 +77,13 @@ contract('DATA-001', 'the actual Base cancellation ledger survives the full popu
     assert.ok(copiedWorkflow, 'the actual event duplication creates an attached workflow');
     assert.equal(copiedWorkflow.enabled, 1, 'local duplication preserves explicit enablement');
     assert.notEqual(copiedWorkflow.id, source.db.prepare("SELECT id FROM workflow_rules WHERE event_type_id='event_types-1'").get().id);
+    const managedModule = await build({ entryPoints: ['src/core/features/teams/managed-templates.ts'], bundle: true, write: false, platform: 'node', format: 'esm' });
+    const { ManagedTemplatesRepository } = await import(`data:text/javascript;base64,${Buffer.from(managedModule.outputFiles[0].text).toString('base64')}`);
+    const sourceTemplates = new ManagedTemplatesRepository(sqliteBinding(source.db));
+    const distribution = await sourceTemplates.distribute('event_types-1', ['owner'], ['duration', 'workflows']);
+    assert.equal(distribution.kind, 'distributed');
+    assert.deepEqual(distribution.skipped, []);
+    const [{ eventId: managedCopyId }] = distribution.copies;
     const archive = await createArchive(testPlatform(source.db));
     const archivedCopy = archive.tables.find(table => table.name === 'workflow_rules').rows.find(row => row.id === copiedWorkflow.id);
     assert.deepEqual({ ...archivedCopy, enabled: copiedWorkflow.enabled, enabled_at: copiedWorkflow.enabled_at }, { ...copiedWorkflow }, 'archive preserves the complete copied configuration with only outbound authority disabled');
@@ -136,6 +143,11 @@ contract('DATA-001', 'the actual Base cancellation ledger survives the full popu
     await assert.rejects(restoreArchive(destination,changedOwner),/archive-missing-bootstrap-authority/);
     assert.equal(target.db.prepare('SELECT count(*) AS n FROM bookings').get().n,0,'an archive cannot demote the protected bootstrap owner');
     await restoreArchive(destination, archive);
+    const restoredTemplates = new ManagedTemplatesRepository(sqliteBinding(target.db));
+    assert.deepEqual(await restoredTemplates.settings('event_types-1'), await sourceTemplates.settings('event_types-1'));
+    assert.deepEqual(await restoredTemplates.managedEvent(managedCopyId), await sourceTemplates.managedEvent(managedCopyId));
+    assert.deepEqual({ ...target.db.prepare('SELECT managed_source_rule_id,enabled FROM workflow_rules WHERE event_type_id=?').get(managedCopyId) },
+      { ...source.db.prepare('SELECT managed_source_rule_id,enabled FROM workflow_rules WHERE event_type_id=?').get(managedCopyId), enabled: 0 });
     await localeProjectionRestored(source.db, target.db, workflowCopyId);
     await clientProjectionRestored(source.db, target.db, remembered);
     assert.equal(target.db.prepare("SELECT role FROM oa_operators WHERE id='synthetic-dial-archive-admin'").get().role,'admin','native API administrators retain their role without inheriting owner authority');

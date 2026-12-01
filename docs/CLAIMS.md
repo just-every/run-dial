@@ -268,7 +268,7 @@ TEAM-006 is partial: Managed event templates.
 
 Evidence: `tests/managed-event-templates.test.mjs`, `src/core/features/teams/managed-templates.ts`, `src/core/features/event-types/ui/managed-template-panel.tsx`
 
-Gap: Owners can distribute to individually selected active owner-hosts and lock name, duration, questions, location options and email workflows. Payment locks, whole-team distribution, admin and team-manager authority, member-only access and the five-member run remain.
+Gap: Five individually selected workspace owners can receive copies on the shared booking profile. Name, duration, questions, location options and email workflows can be locked. Archive restore preserves template and assignment links. Payment locks, whole-team distribution, admin and team-manager authority, member-only access and separate host booking profiles remain.
 
 TEAM-007 is missing: Reassignment, absence and delegation.
 

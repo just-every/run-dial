@@ -129,6 +129,8 @@ export async function fixture() {
   for (const name of exported) {
     // This semantic root exists only while erasure is incomplete; native archive policy requires it empty.
     if (name === "operator_erasure_subjects") continue;
+    // The full census test creates a real distribution with a separate source and copy.
+    if (name === "managed_event_templates" || name === "managed_event_copies") continue;
     const columns = db.prepare(`PRAGMA table_info(${quote(name)})`).all();
     const row = Object.fromEntries(columns.map(column => {
       let value = null;

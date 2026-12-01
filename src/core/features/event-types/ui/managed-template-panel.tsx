@@ -42,11 +42,11 @@ export function ManagedTemplatePanel({ eventId }: { eventId: string }) {
       const result = await response.json();
       setOperatorIds(result.skipped.filter(host => host.reason !== "host_unavailable").map(host => host.operatorId));
       const count = result.copies.length;
-      setNotice(count ? `Distributed to ${count} ${count === 1 ? "host" : "hosts"}.` : "");
+      setNotice(count ? `Distributed to ${count} ${count === 1 ? "operator" : "operators"}.` : "");
       await readSettings();
       if (result.skipped.length) setError(result.skipped.map(host => {
-        const name = settings.hosts.find(person => person.id === host.operatorId)?.name ?? "Selected host";
-        const reason = host.reason === "host_unavailable" ? "host is no longer available"
+        const name = settings.hosts.find(person => person.id === host.operatorId)?.name ?? "Selected operator";
+        const reason = host.reason === "host_unavailable" ? "operator is no longer available"
           : host.reason === "source_changed" ? "the source changed during distribution. Retry from the latest settings"
           : `${host.limitName === "event_types_per_host" ? "host" : "workspace"} event-type limit reached (${host.limit})`;
         return `${name}: ${reason}.`;
@@ -60,10 +60,10 @@ export function ManagedTemplatePanel({ eventId }: { eventId: string }) {
   }}>
     <summary className="cursor-pointer font-bold">Managed event template</summary>
     <div className="mt-4 grid gap-4">
-      <p className="text-sm text-soft">Give selected workspace hosts a draft copy. Changes you save to locked settings update their copies automatically.</p>
+      <p className="text-sm text-soft">Give selected workspace owners a draft copy. Copies use this installation’s shared booking profile and calendar. Changes to locked settings update every copy.</p>
       {error ? <p role="alert" className={noticeClassName("error")}>{error}</p> : null}
       {notice ? <p role="status" className={noticeClassName("success")}>{notice}</p> : null}
-      {!settings ? error ? <Button type="button" variant="secondary" onClick={load}>Reload hosts</Button> : <p role="status">Loading hosts…</p> : null}
+      {!settings ? error ? <Button type="button" variant="secondary" onClick={load}>Reload operators</Button> : <p role="status">Loading operators…</p> : null}
       {settings ? <form className="grid gap-4" onSubmit={distribute}>
         <fieldset disabled={working || !!settings.lockedFields} className="grid gap-2">
           <legend className="mb-2 font-semibold">Locked settings</legend>
@@ -74,7 +74,7 @@ export function ManagedTemplatePanel({ eventId }: { eventId: string }) {
           </label>)}
         </fieldset>
         <fieldset disabled={working} className="grid gap-2">
-          <legend className="mb-2 font-semibold">Hosts</legend>
+          <legend className="mb-2 font-semibold">Workspace owners</legend>
           {settings.hosts.map(host => {
             const assigned = settings.copies.find(copy => copy.operatorId === host.id);
             return <div key={host.id} className="flex flex-wrap items-center gap-x-3">

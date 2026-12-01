@@ -8,7 +8,7 @@ import { confirmAuthLink, localMagicLink } from "./auth-client.mjs";
 import { contract } from "./contract.mjs";
 import { startWebhookRuntime } from "./booking-wire/webhook-runtime.mjs";
 
-contract("TEAM-006", "an owner distributes a managed event to three hosts and updates future offers without changing bookings", async context => {
+contract("TEAM-006", "an owner distributes a managed event to five workspace operators and updates future offers without changing bookings", async context => {
   const reservation = createServer();
   await new Promise(resolve => reservation.listen(0, "127.0.0.1", resolve));
   const port = reservation.address().port;
@@ -39,7 +39,7 @@ contract("TEAM-006", "an owner distributes a managed event to three hosts and up
   const { eventId } = await json("/__fixtures/setup", { body: {} });
   await json("/wire/control", { body: { name: "google-conference", value: "success" } });
 
-  const hostIds = ["one", "two", "three"].map(suffix => `synthetic-template-host-${suffix}`);
+  const hostIds = ["one", "two", "three", "four", "five"].map(suffix => `synthetic-template-host-${suffix}`);
   for (const id of hostIds) {
     await db.prepare("INSERT INTO oa_operators(id,email,display_name,role,status,created_at) VALUES(?,?,?,'owner','active',?)")
       .bind(id, `${id}@example.test`, id, Date.now()).run();
@@ -74,7 +74,7 @@ contract("TEAM-006", "an owner distributes a managed event to three hosts and up
   const { copies, skipped } = await json(templatePath, { body: payload, expected: 201 });
   assert.deepEqual(skipped, []);
   assert.deepEqual(copies.map(copy => copy.operatorId), hostIds);
-  assert.equal(new Set(copies.map(copy => copy.eventId)).size, 3);
+  assert.equal(new Set(copies.map(copy => copy.eventId)).size, hostIds.length);
   assert.deepEqual((await json(templatePath, { body: payload, expected: 201 })).copies, copies, "retries reuse assigned copies");
   assert.equal((await json(templatePath, { body: { ...payload, lockedFields: ["title"] }, expected: 409 })).error.code, "locks_already_set");
   assert.equal((await json(eventPath(eventId), { method: "DELETE", expected: 409 })).error.code, "managed_template_has_copies");
@@ -135,7 +135,7 @@ contract("TEAM-006", "an owner distributes a managed event to three hosts and up
   await json(correspondencePath(first.id), { method: "PUT", session: hostSession, body: localCorrespondence });
   const rules = () => json("/api/v1/workflows", { machine: true }).then(result => result.data);
   const assignedRules = (await rules()).filter(rule => events.some(event => event.id === rule.eventTypeId));
-  assert.equal(assignedRules.length, 3);
+  assert.equal(assignedRules.length, hostIds.length);
   assert.ok(assignedRules.every(rule => rule.id !== initialRule.id && rule.text === initialRule.text));
   assert.equal((await json(`/api/v1/workflows/${assignedRules[0].id}`, { machine: true, method: "PATCH",
     body: { text: "Local workflow change" }, expected: 409 })).error.code, "managed_template_field_locked");
@@ -143,7 +143,7 @@ contract("TEAM-006", "an owner distributes a managed event to three hosts and up
   assert.ok((await rules()).filter(rule => assignedRules.some(copy => copy.id === rule.id))
     .every(rule => rule.text === "Revised shared instructions"));
   const extraRule = await workflow(eventId, "Follow-up");
-  assert.equal((await rules()).filter(rule => rule.name === extraRule.name).length, 4);
+  assert.equal((await rules()).filter(rule => rule.name === extraRule.name).length, hostIds.length + 1);
   await json(`/api/v1/workflows/${extraRule.id}`, { machine: true, method: "DELETE" });
   assert.equal((await rules()).filter(rule => rule.name === extraRule.name).length, 0);
   assert.equal(local.description, "Host one’s local description");

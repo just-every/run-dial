@@ -887,7 +887,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "36a3da220346d13ff0899ca6a8b7d1c57b3a9a277eebde94012f0b703c3db988",
+      "sha256": "cad24567e7660a1a9fd98df0de5dd5ce6b10aeb80863236725cbc656068f5736",
       "executable": false
     },
     "ADAPTERS.md": {
@@ -923,7 +923,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "4e4ed1784df9d41db2a6fd0af7ac1ca432a66765bbfb133d531beab4a2b575ae",
+      "sha256": "14367591ca2953ee575c06e84e0a99508bc5abb40ac826c685c24fed57082772",
       "executable": false
     },
     "DEMO.md": {
@@ -971,7 +971,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "a03e317afde389af2352fd3608ef5891531530e9ed4dc72d4975113e6503d0f8",
+      "sha256": "af21701ac760d4a184249398992f15c014d8c7fc5dc0b8732a46016e0bb4a58e",
       "executable": false
     },
     "docs/getting-started.md": {
@@ -5519,7 +5519,7 @@
       "executable": false
     },
     "src/core/app/hono.ts": {
-      "sha256": "0c0462b6372d3c09541525855e0a7e067ceb239fe1fea2bd580d97901823461c",
+      "sha256": "368156feee8d434f381a37b45de2fd9c4f9bcee7a1a48e98c235159ab76d61dc",
       "executable": false
     },
     "src/core/app/loaders.ts": {
@@ -6811,7 +6811,7 @@
       "executable": false
     },
     "src/core/features/event-types/ui/managed-template-panel.tsx": {
-      "sha256": "d16616e13827ed3dfdeaee876a17f72a89987741d937acafde9f9a8fccfda3b3",
+      "sha256": "24d7f48fffd72a17ec10f13550eb795756dd8a5ba11c1782c5021bb999991885",
       "executable": false
     },
     "src/core/features/event-types/ui/questions-editor.tsx": {
@@ -9127,7 +9127,7 @@
       "executable": false
     },
     "tests/archive/fixture.mjs": {
-      "sha256": "5896f0c76557c2a477c39e1e5fb7eb799b54d9878332f050102e65b44fc4c40d",
+      "sha256": "04b81fcb280de36c70e9680e766bfc080a3ff47f185b477d8b8b04a75486308a",
       "executable": false
     },
     "tests/archive/group-upgrade.mjs": {
@@ -9931,7 +9931,7 @@
       "executable": false
     },
     "tests/export-base-adoption.test.mjs": {
-      "sha256": "7a89881f4da1a0e15bf70a0f4f868250e7c8cbd8599b5b55fc59e4a85bd9cc79",
+      "sha256": "70999e3542ec76c92a4652cf251c392355000b8d4f1b0e7843c57732dab19039",
       "executable": false
     },
     "tests/export-creation-guards.test.mjs": {
@@ -10235,7 +10235,7 @@
       "executable": false
     },
     "tests/managed-event-templates.test.mjs": {
-      "sha256": "4de89a6bfbfa37b1f167b05dd8d2723b39315b6c8042a9b4cf05ad83545eba0f",
+      "sha256": "37668677e45b442e16126cd670e6d1ab82fce9fa3f5b9fca95fce48a9d2fefca",
       "executable": false
     },
     "tests/managed-mail.test.mjs": {
