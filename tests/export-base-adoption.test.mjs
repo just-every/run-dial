@@ -77,6 +77,9 @@ contract('DATA-001', 'the actual Base cancellation ledger survives the full popu
     assert.ok(copiedWorkflow, 'the actual event duplication creates an attached workflow');
     assert.equal(copiedWorkflow.enabled, 1, 'local duplication preserves explicit enablement');
     assert.notEqual(copiedWorkflow.id, source.db.prepare("SELECT id FROM workflow_rules WHERE event_type_id='event_types-1'").get().id);
+    source.db.exec(`INSERT INTO group_waitlist_signup_nonces
+      SELECT 'synthetic-dial-waitlist-selection','synthetic-dial-waitlist-hash',event_type_id,start_at,expires_at,created_at,updated_at
+      FROM group_waitlist_entries LIMIT 1`);
     const archive = await createArchive(testPlatform(source.db));
     const archivedCopy = archive.tables.find(table => table.name === 'workflow_rules').rows.find(row => row.id === copiedWorkflow.id);
     assert.deepEqual({ ...archivedCopy, enabled: copiedWorkflow.enabled, enabled_at: copiedWorkflow.enabled_at }, { ...copiedWorkflow }, 'archive preserves the complete copied configuration with only outbound authority disabled');
@@ -109,6 +112,8 @@ contract('DATA-001', 'the actual Base cancellation ledger survives the full popu
     assert.ok(!archive.tables.some(table=>['payment_products','payment_entitlements','payment_redemptions','payment_entitlement_events'].includes(table.name)),'live entitlement and redemption authority never leave an archive');
     assert.equal(archive.tables.some(table=>table.name==='client_remember_links'),false);
     assert.equal(archive.tables.some(table=>table.name==='poll_vote_tokens'),false);
+    assert.equal(archive.tables.some(table=>table.name==='group_waitlist_signup_nonces'),false);
+    assert.equal(JSON.stringify(archive).includes('synthetic-dial-waitlist-hash'), false);
     assert.equal(JSON.stringify(archive).includes(poll.token),false);assert.equal(JSON.stringify(archive).includes(poll.hash),false);
     assert.ok(archive.tables.find(t=>t.name==='meeting_polls').rows.every(row=>row.state==='closed'));
     const archivedWaitlist = archive.tables.find(table => table.name === 'group_waitlist_entries').rows;

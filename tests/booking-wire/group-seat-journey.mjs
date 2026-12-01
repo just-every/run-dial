@@ -221,7 +221,7 @@ export async function groupSeatJourney(rt, context) {
   assert.equal(await offered(startAt), false);
   const waitlistSlot = initialSlots.find(slot => slot.hostDate > week);
   const waitlistStart = waitlistSlot.startAt;
-  await publicData(`${base}/waitlist`, { startAt: waitlistStart, inviteeTimezone: 'UTC', email: address(800) }, 409, 223);
+  await publicData(`${base}/waitlist-selection`, { startAt: waitlistStart }, 409, 223);
   const enabled = await rt.data(`/api/app/event-types/${group.id}`, { ...input, questions: group.questions, groupWaitlistEnabled: true }, 200, 'PATCH');
   assert.equal(enabled.groupWaitlistEnabled, true);
   const workshop = await rt.data(`/api/app/event-types/${group.id}/duplicate`, {}, 201);
@@ -237,9 +237,21 @@ export async function groupSeatJourney(rt, context) {
   }
   assert.equal((await workshopOffers()).slots.some(slot => slot.startAt === waitlistStart), false);
   assert.ok((await workshopOffers()).waitlistSlots.some(slot => slot.startAt === waitlistStart), 'the picker distinguishes full sessions with a waitlist');
-  const join = (number, client) => publicData(`${workshopBase}/waitlist`, { startAt: waitlistStart, inviteeTimezone: 'UTC', email: address(number) }, 202, client);
-  assert.deepEqual(await join(800, 223), { joined: true });
-  await join(800, 223);
+  const signup = { startAt: waitlistStart, inviteeTimezone: 'UTC', email: address(800) };
+  await publicData(`${workshopBase}/waitlist`, signup, 400, 223);
+  await publicData(`${workshopBase}/waitlist`, { ...signup, nonce: 'x'.repeat(43) }, 409, 223);
+  const signupSelection = client => publicData(`${workshopBase}/waitlist-selection`, { startAt: waitlistStart }, 201, client);
+  const firstSignup = await signupSelection(223);
+  const submitSignup = (number, nonce, client, status = 202) => publicData(`${workshopBase}/waitlist`, { ...signup, email: address(number), nonce }, status, client);
+  await publicData(`${base}/waitlist`, { ...signup, startAt, nonce: firstSignup.nonce }, 409, 230);
+  assert.deepEqual(await submitSignup(800, firstSignup.nonce, 223), { joined: true });
+  await submitSignup(799, firstSignup.nonce, 223, 409);
+  assert.equal((await rt.db.prepare('SELECT count(*) AS n FROM group_waitlist_entries WHERE email=?').bind(address(799)).first()).n, 0);
+  const expiredSignup = await signupSelection(224);
+  await rt.db.prepare("UPDATE group_waitlist_signup_nonces SET expires_at='2000-01-01T00:00:00.000Z' WHERE event_type_id=?").bind(workshop.id).run();
+  await submitSignup(799, expiredSignup.nonce, 224, 409);
+  const join = async (number, client) => submitSignup(number, (await signupSelection(client)).nonce, client);
+  await join(800, 229);
   await join(801, 224);
   await join(802, 225);
   assert.deepEqual(await join(790, 226), { joined: true }, 'signup does not reveal if an address already has a seat');

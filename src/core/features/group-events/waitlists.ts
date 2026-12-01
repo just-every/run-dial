@@ -2,6 +2,7 @@ import type { AvailabilityService } from "../availability";
 import type { EventTypeRecord, EventTypesService } from "../event-types";
 import type { HostProfileService } from "../host-profile";
 import { hasSupportedInstantPrecision } from "../../shared/instants";
+import { createOpaqueToken, hashToken } from "../../platform/auth/tokens";
 import type { GroupWaitlistRepository, WaitlistSlot } from "./waitlist-repository";
 import { waitlistToken } from "./waitlist-mail";
 
@@ -24,14 +25,29 @@ export class GroupWaitlists {
     private readonly secret: string,
   ) {}
 
-  async join(handle: string, slug: string, startAt: string, email: string, timezone: string) {
-    if (!Number.isFinite(Date.parse(startAt)) || !hasSupportedInstantPrecision(startAt)) return false;
+  private async fullSlot(handle: string, slug: string, startAt: string, now: Date) {
+    if (!Number.isFinite(Date.parse(startAt)) || !hasSupportedInstantPrecision(startAt)) return undefined;
     startAt = new Date(startAt).toISOString();
     const [profile, event] = await Promise.all([this.profiles.getPublicProfile(handle), this.eventTypes.resolvePublishedEventForPublicRequest(slug)]);
-    if (!profile || !event?.groupWaitlistEnabled) return false;
-    const now = new Date();
+    if (!profile || !event?.groupWaitlistEnabled) return undefined;
     const slot = await this.availability.findWaitlistSlot(event, profile.timezone, startAt, now);
-    return Boolean(slot && await this.repository.join(placement(event, slot), email, timezone, now.toISOString()));
+    return slot ? placement(event, slot) : undefined;
+  }
+
+  async issueSignup(handle: string, slug: string, startAt: string) {
+    const now = new Date();
+    const slot = await this.fullSlot(handle, slug, startAt, now);
+    if (!slot) return undefined;
+    const nonce = createOpaqueToken();
+    const expiresAt = new Date(now.getTime() + 5 * 60_000).toISOString();
+    await this.repository.issueSignup(slot, await hashToken(nonce, this.secret), now.toISOString(), expiresAt);
+    return { nonce, expiresAt };
+  }
+
+  async join(handle: string, slug: string, startAt: string, email: string, timezone: string, nonce: string) {
+    const now = new Date();
+    const slot = await this.fullSlot(handle, slug, startAt, now);
+    return Boolean(slot && await this.repository.join(slot, email, timezone, await hashToken(nonce, this.secret), now.toISOString()));
   }
 
   async resolve(handle: string, slug: string, token: string) {
@@ -45,6 +61,7 @@ export class GroupWaitlists {
   }
 
   async advance(slot?: WaitlistSlot, now = new Date()) {
+    if (!slot) await this.repository.expireSignups(now.toISOString());
     const due = await this.repository.due(slot);
     if (!due.length) return;
     const host = await this.profiles.getProfile();

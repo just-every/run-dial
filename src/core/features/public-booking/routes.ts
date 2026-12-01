@@ -14,7 +14,7 @@ const recoverySchema = z.object({ token: z.string().min(1).max(512) });
 const availabilityQuerySchema = z.object({ link:z.string().max(200).optional(), week: hostDateSchema.optional(), inviteeTimezone: ianaTimeZoneSchema.optional(), durationMinutes: z.coerce.number().int().min(5).max(480).optional() });
 const selectionSchema = z.object({ link:z.string().max(200).optional(), startAt: z.string().datetime({ offset: true }), inviteeTimezone: ianaTimeZoneSchema, durationMinutes: z.number().int().min(5).max(480).optional() });
 const waitlistOfferSchema = z.string().max(80);
-const waitlistJoinSchema = z.object({ startAt: selectionSchema.shape.startAt, inviteeTimezone: ianaTimeZoneSchema, email: z.string().trim().max(320).email().transform(email => email.toLowerCase()) }).strict();
+const waitlistJoinSchema = z.object({ startAt: selectionSchema.shape.startAt, inviteeTimezone: ianaTimeZoneSchema, email: z.string().trim().max(320).email().transform(email => email.toLowerCase()), nonce: z.string().regex(/^[A-Za-z0-9_-]{43}$/) }).strict();
 // Capability recovery must answer 404 for an absent or incomplete query, before
 // parsing selection values that an unauthorised caller is not entitled to validate.
 const selectionLookupSchema = z.object({
@@ -53,11 +53,17 @@ export const publicBookingRoutes = new Hono<AppEnvironment>()
     const result = await context.get("services").bookings.issuePublicSelection(context.req.valid("param").handle, context.req.valid("param").slug, context.req.valid("json").startAt, context.req.valid("json").inviteeTimezone, context.req.valid("json").durationMinutes, context.req.valid("json").link, context.req.valid("json").offer);
     return selectionResult(context, result);
   })
+  .post("/api/public/book/:handle/:slug/waitlist-selection", validate("param", eventSchema), validate("json", waitlistJoinSchema.pick({ startAt: true })), async (context) => {
+    const { handle, slug } = context.req.valid("param");
+    context.header("Cache-Control", "private, no-store");
+    const selection = await context.get("services").bookings.waitlists.issueSignup(handle, slug, context.req.valid("json").startAt);
+    return selection ? context.json(selection, 201) : waitlistUnavailable(context);
+  })
   .post("/api/public/book/:handle/:slug/waitlist", validate("param", eventSchema), validate("json", waitlistJoinSchema), async (context) => {
     const { handle, slug } = context.req.valid("param");
-    const { startAt, email, inviteeTimezone } = context.req.valid("json");
-    const joined = await context.get("services").bookings.waitlists.join(handle, slug, startAt, email, inviteeTimezone);
-    return joined ? context.json({ joined: true }, 202) : apiError(context, 409, "waitlist_unavailable", "The waitlist is unavailable for this time. Check the current times or contact the host.");
+    const { startAt, email, inviteeTimezone, nonce } = context.req.valid("json");
+    const joined = await context.get("services").bookings.waitlists.join(handle, slug, startAt, email, inviteeTimezone, nonce);
+    return joined ? context.json({ joined: true }, 202) : waitlistUnavailable(context);
   })
   .post("/api/public/book/:handle/:slug/waitlist-offer", validate("param", eventSchema), validate("json", z.object({ offer: waitlistOfferSchema }).strict()), async (context) => {
     const { handle, slug } = context.req.valid("param");
@@ -239,6 +245,10 @@ function rescheduleResult(context: Context<AppEnvironment>, result: Awaited<Retu
 
 function waitlistExpired(context: Context<AppEnvironment>) {
   return apiError(context, 410, "waitlist_offer_expired", "This waitlist offer expired or was used. Check the current times.");
+}
+
+function waitlistUnavailable(context: Context<AppEnvironment>) {
+  return apiError(context, 409, "waitlist_unavailable", "The waitlist is unavailable for this time. Check the current times or contact the host.");
 }
 
 function paymentsUnavailable(context: Context<AppEnvironment>, reason: string) {

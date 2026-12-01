@@ -12,6 +12,7 @@ const json = new DatabaseSync(':memory:');
 const confirmation = json.prepare("SELECT CASE WHEN json_type(?1, '$.inviteeConfirmationEnabled') IS NULL THEN json_set(?1, '$.inviteeConfirmationEnabled', json('true')) ELSE ?1 END AS templates_json");
 const invitation = json.prepare("SELECT CASE WHEN json_type(?1, '$.invitationManageLinkEnabled') IS NULL THEN json_set(?1, '$.invitationManageLinkEnabled', json('true')) ELSE ?1 END AS templates_json");
 export const rowUpgrades = {
+  'core/0107_group_waitlist_signup_nonces.sql': (_table, row) => row,
   'core/0106_group_waitlist_reservations.sql': (_table, row) => row,
   'core/0105_group_waitlists.sql': (table, row) => table === 'event_types' ? { ...row, group_waitlist_enabled: 0 } : row,
   // Older events retain the same English confirmation after restoration.

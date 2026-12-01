@@ -11,21 +11,35 @@ export type WaitlistSlot = Pick<Placement, "eventId" | "startAt">;
 export class GroupWaitlistRepository {
   constructor(private readonly db: D1Database) {}
 
-  async join(slot: Placement, email: string, timezone: string, now: string) {
+  async issueSignup(slot: WaitlistSlot, nonceHash: string, now: string, expiresAt: string) {
+    await this.db.prepare(`INSERT INTO group_waitlist_signup_nonces
+      (id,nonce_hash,event_type_id,start_at,expires_at,created_at,updated_at) VALUES (?,?,?,?,?,?,?)`)
+      .bind(createId(), nonceHash, slot.eventId, slot.startAt, expiresAt, now, now).run();
+  }
+
+  async expireSignups(now: string) {
+    await this.db.prepare("DELETE FROM group_waitlist_signup_nonces WHERE expires_at<=?").bind(now).run();
+  }
+
+  async join(slot: Placement, email: string, timezone: string, nonceHash: string, now: string) {
     const ledger = slotLedgerPredicate(slot, "waiting", "full");
+    const signup = "nonce_hash=? AND event_type_id=? AND start_at=? AND expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now')";
+    const signupParams = [nonceHash, slot.eventId, slot.startAt];
     const joinable = `e.id=? AND e.status='published' AND e.group_waitlist_enabled=1 AND e.request_only=0
       AND ?>strftime('%Y-%m-%dT%H:%M:%fZ','now','+'||e.minimum_notice_minutes||' minutes')
       AND ?=strftime('%Y-%m-%dT%H:%M:%fZ',?,'+'||e.duration_minutes||' minutes')
       AND ?=strftime('%Y-%m-%dT%H:%M:%fZ',?,'-'||e.before_buffer_minutes||' minutes')
       AND ?=strftime('%Y-%m-%dT%H:%M:%fZ',?,'+'||e.after_buffer_minutes||' minutes')
       AND NOT EXISTS(SELECT 1 FROM calendar_connections WHERE status<>'disconnected')
+      AND EXISTS (SELECT 1 FROM group_waitlist_signup_nonces WHERE ${signup})
       AND ${ledger.sql}`;
     const slotParams = [slot.eventId, slot.startAt, slot.endAt, slot.startAt, slot.occupiedStartAt, slot.startAt,
-      slot.occupiedEndAt, slot.endAt, ...ledger.params];
+      slot.occupiedEndAt, slot.endAt, ...signupParams, ...ledger.params];
     const result = await this.db.batch([
       this.db.prepare(`UPDATE group_waitlist_entries SET state='closed',updated_at=?
-        WHERE event_type_id=? AND start_at=? AND email=? AND state='offered' AND expires_at<=?`)
-        .bind(now, slot.eventId, slot.startAt, email, now),
+        WHERE event_type_id=? AND start_at=? AND email=? AND state='offered' AND expires_at<=?
+          AND EXISTS(SELECT 1 FROM event_types e WHERE ${joinable})`)
+        .bind(now, slot.eventId, slot.startAt, email, now, ...slotParams),
       this.db.prepare(`INSERT INTO group_waitlist_entries
         (id,event_type_id,start_at,end_at,occupied_start_at,occupied_end_at,email,timezone,state,created_at,updated_at)
         SELECT ?,e.id,?,?,?,?,?,?,'waiting',?,? FROM event_types e WHERE ${joinable}
@@ -39,6 +53,7 @@ export class GroupWaitlistRepository {
       // The public response discloses slot availability only. It cannot reveal
       // whether the supplied address already booked, joined, or is blocked.
       this.db.prepare(`SELECT 1 FROM event_types e WHERE ${joinable}`).bind(...slotParams),
+      this.db.prepare(`DELETE FROM group_waitlist_signup_nonces WHERE ${signup}`).bind(...signupParams),
     ]);
     return result[2].results.length > 0;
   }

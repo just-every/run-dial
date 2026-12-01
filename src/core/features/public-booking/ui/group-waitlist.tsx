@@ -20,7 +20,14 @@ export function WaitlistSignup({ event, slot, timezone, refresh, onClose }: { ev
     setPending(true);
     setMessage("");
     try {
-      const response = await publicEvent.waitlist.$post({ param: event, json: { startAt: slot.startAt, inviteeTimezone: timezone, email } });
+      const selection = await publicEvent["waitlist-selection"].$post({ param: event, json: { startAt: slot.startAt } });
+      if (!selection.ok) {
+        setMessage(await errorMessage(selection));
+        if (selection.status === 409) refresh();
+        return;
+      }
+      const { nonce } = await selection.json();
+      const response = await publicEvent.waitlist.$post({ param: event, json: { startAt: slot.startAt, inviteeTimezone: timezone, email, nonce } });
       if (!response.ok) {
         setMessage(await errorMessage(response));
         if (response.status === 409) refresh();
