@@ -70,10 +70,7 @@ export function eventTools(services: AppServices): ToolDefinition[] {
     nativeTool({
       ...read, name: "dial.event.preview", title: "Read event preview", description: "Read the native public-shaped event preview with the configured host profile.",
       input: eventIdInput, outputSchema: objectOutput, clauses: ["EVENT-001", "PROFILE-001"],
-      run: async args => {
-        const [eventType, profile] = await Promise.all([services.eventTypes.getEventTypePreview(args.id), services.hostProfile.getProfile()]);
-        return { result: { profile: required(profile), eventType: required(eventType) } };
-      },
+      run: async args => ({ result: required(await services.eventTypes.getEventTypePreview(args.id)) }),
     }),
     eventWrite(services, {
       name: "dial.event.publish", title: "Publish event type", description: "Run native live mail/calendar readiness checks and publish the event for real bookings only when its requirements pass.",

@@ -92,10 +92,8 @@ export const eventTypeRoutes = new Hono<AppEnvironment>()
       return event ? context.json(event) : apiError(context, 404, "event_not_found", "The event type does not exist.");
     })
     .get("/api/app/event-types/:id/preview", validate("param", idSchema), async (context) => {
-      const event = await context.get("services").eventTypes.getEventType(context.req.valid("param").id);
-      const profile = event && await context.get("services").hostProfile.getForHost(event);
-      if (!event || !profile) return apiError(context, 404, "event_not_found", "The event type does not exist.");
-      return context.json({ profile, eventType: toPublicEventType(event) });
+      const preview = await context.get("services").eventTypes.getEventTypePreview(context.req.valid("param").id);
+      return preview ? context.json(preview) : apiError(context, 404, "event_not_found", "The event type does not exist.");
     })
     .get("/api/app/event-types/:id/availability-overrides", validate("param", idSchema), async (context) => {
       const overrides = await context.get("services").eventTypes.listDateAvailabilityOverrides(context.req.valid("param").id);

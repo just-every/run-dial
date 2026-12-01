@@ -46,8 +46,8 @@ export async function calendarFreeHostsJourney({ call, data, future, state, chec
   assert.ok(!aProfile.eventTypes.some(event => event.slug === b.slug));
   assert.deepEqual(bProfile.eventTypes.map(event => event.slug).sort(), [b.slug, bOther.slug].sort());
   assert.equal((await data("/api/app/host-setup")).links.find(link => link.eventTypeId === b.id).url, origin + bPage);
-  await call(bPage);
-  await call(pathFor(primary.handle, b), undefined, 404);
+  assert.equal((await data(`/api/public/events/${host.handle}/${b.slug}`)).profile.name, host.name);
+  await call(`/api/public/events/${primary.handle}/${b.slug}`, undefined, 404);
   await call(`/api/public/events/${host.handle}/${a.slug}`, undefined, 404);
   await call(`/api/public${pathFor(primary.handle, b)}/availability?week=${future}`, undefined, 404);
 
@@ -75,7 +75,7 @@ export async function calendarFreeHostsJourney({ call, data, future, state, chec
   const token = new URL(receipt.manageUrl).pathname.split("/").at(-1);
   const manage = `/api/public/manage/${token}`;
   assert.deepEqual((await data(manage)).host, receipt.host);
-  await call(`${pathFor(primary.handle, b)}/confirmed?token=${token}`, undefined, 404);
+  await call(`/api/public${pathFor(primary.handle, b)}/confirm`, bPayload, 404);
   const rows = await state();
   const guestBookings = rows.bookings.filter(booking => [receipt.bookingReference, sameTime.bookingReference].includes(booking.id));
   assert.deepEqual(guestBookings.map(booking => booking.calendar_free_host_id).sort(), [secondary.id, null].sort());

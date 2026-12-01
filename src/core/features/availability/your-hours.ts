@@ -40,7 +40,7 @@ export class YourHours {
       this.binding.prepare("SELECT id,name,windows_json,block_us_holidays,reopened_holidays_json,time_off_json,is_default FROM availability_schedules WHERE id IS ? OR (? IS NULL AND id NOT IN (SELECT schedule_id FROM calendar_free_hosts)) ORDER BY name,id").bind(scheduleId, hostId),
       this.binding.prepare("SELECT b.event_type_id AS eventId,b.schedule_id AS scheduleId FROM event_schedule_bindings b JOIN event_types e ON e.id=b.event_type_id WHERE e.calendar_free_host_id IS ? ORDER BY e.created_at,e.id").bind(hostId),
       this.binding.prepare("SELECT id,title FROM event_types WHERE calendar_free_host_id IS ? ORDER BY created_at,id").bind(hostId),
-      this.binding.prepare("SELECT limits_json AS limitsJson FROM booking_limit_policies WHERE scope='host'"),
+      this.binding.prepare("SELECT limits_json AS limitsJson FROM booking_limit_policies WHERE scope='host' AND ? IS NULL").bind(hostId),
     ]);
     const rows = schedules.results as ScheduleRow[], bound = bindings.results as { eventId: string; scheduleId: string }[];
     const yours = rows.find(row => scheduleId ? row.id === scheduleId : row.is_default === 1), limit = (limits.results as { limitsJson: string }[])[0];

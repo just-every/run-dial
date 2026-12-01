@@ -2,10 +2,14 @@ import { eventHostSql } from "../../shared/scheduling-host";
 
 /** Both diagnostics and atomic admission execute this same query against current policies. */
 export const bookingLimitViolationsSql = `
-WITH candidate AS (SELECT ? AS data),
+WITH input AS (SELECT ? AS data),
+candidate AS (
+  SELECT data, ${eventHostSql("json_extract(data, '$.eventId')")} AS host_id FROM input
+),
 policies AS (
   SELECT scope, limits_json FROM booking_limit_policies
-  WHERE scope = 'host' OR scope = (SELECT json_extract(data, '$.eventId') FROM candidate)
+  WHERE (scope = 'host' AND (SELECT host_id FROM candidate) IS NULL)
+    OR scope = (SELECT json_extract(data, '$.eventId') FROM candidate)
 ),
 periods AS (
   SELECT json_extract(value, '$.name') AS name,
@@ -25,7 +29,7 @@ totals AS MATERIALIZED (
      JOIN bookings booking ON booking.id = occurrence.booking_id
      WHERE occurrence.is_current = 1 AND occurrence.blocks_time = 1
        AND booking.state IN ('confirmed', 'rescheduled')
-       AND booking.calendar_free_host_id IS ${eventHostSql("json_extract(candidate.data, '$.eventId')")}
+       AND booking.calendar_free_host_id IS candidate.host_id
        AND occurrence.start_at >= periods.start_at
        AND occurrence.start_at < periods.end_at
        AND (policies.scope = 'host' OR booking.event_type_id = policies.scope)
@@ -57,7 +61,7 @@ WHERE invitee_gap.minutes > 0
     JOIN booking_occurrences occurrence ON occurrence.booking_id = booking.id
     WHERE lower(trim(booking.invitee_email)) = json_extract(candidate.data, '$.inviteeEmail')
       AND booking.state IN ('confirmed', 'rescheduled')
-      AND booking.calendar_free_host_id IS ${eventHostSql("json_extract(candidate.data, '$.eventId')")}
+      AND booking.calendar_free_host_id IS candidate.host_id
       AND occurrence.is_current = 1 AND occurrence.blocks_time = 1
       AND booking.id IS NOT json_extract(candidate.data, '$.excludedBookingId')
       AND unixepoch(occurrence.start_at, 'subsec') * 1000

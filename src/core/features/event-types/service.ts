@@ -10,7 +10,7 @@ export type NewEventHours = { uses: "yours" } | { uses: "own"; windows: Availabi
 export type NewEventType = Omit<EventTypeInput, "availability"> & { availability?: AvailabilityWindowInput[]; hours?: NewEventHours; calendarFreeHostId?: string };
 import { EventTypesRepository } from "./repository";
 
-export type HostTimezoneReader = { getHostTimezone(): Promise<string | undefined>; getProfile(): Promise<ProfileRecord | undefined>; getForHost?(host: SchedulingHost): Promise<ProfileRecord | undefined> };
+export type HostTimezoneReader = { getHostTimezone(): Promise<string | undefined>; getProfile(): Promise<ProfileRecord | undefined>; getForHost(host: SchedulingHost): Promise<ProfileRecord | undefined> };
 export type EventPublicationReadiness = {
   calendar: {
     checkConnection(): Promise<
@@ -61,8 +61,9 @@ export class EventTypesService {
   }
 
   async getEventTypePreview(id: string) {
-    const eventType = await this.repository.get(id);
-    return eventType ? toPublicEventType(eventType) : undefined;
+    const event = await this.repository.get(id);
+    const profile = event && await this.profileForEvent(event);
+    return event && profile ? { profile, eventType: toPublicEventType(event) } : undefined;
   }
 
   listPublicListedEventTypes(host: SchedulingHost = {}) {
@@ -135,8 +136,8 @@ export class EventTypesService {
     return (await this.repository.deleteDateAvailabilityOverride(eventTypeId, hostDate)) ? "deleted" as const : "not_found" as const;
   }
 
-  profileForEvent(event: SchedulingHost) {
-    return event.calendarFreeHostId ? this.hostTimezone.getForHost?.(event) : this.hostTimezone.getProfile();
+  private profileForEvent(event: SchedulingHost) {
+    return event.calendarFreeHostId ? this.hostTimezone.getForHost(event) : this.hostTimezone.getProfile();
   }
 
   async publishReadiness(eventType: EventTypeRecord) {
