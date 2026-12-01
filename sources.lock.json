@@ -4487,7 +4487,7 @@
       "executable": false
     },
     "scripts/archive/prior-schemas.mjs": {
-      "sha256": "e8d7f3841379d7a923bfb801f72fa32c8c1a65abc6e7225278cb821303912e01",
+      "sha256": "672b6f1778b6ef795bf4bfd0c5fb9da7785bafb5f259c70024ed8f68eeedd88b",
       "executable": false
     },
     "scripts/archive/private-links.mjs": {
