@@ -3,10 +3,11 @@ import { machineCredentialJourney } from "./public-api/journey.mjs";
 import assert from "node:assert/strict";
 import { contract } from "./contract.mjs";
 import { confirmAuthLink } from "./auth-client.mjs";
-import { origin, startRuntime } from "./operator-management/runtime.mjs";
+import { startRuntime } from "./operator-management/runtime.mjs";
 
 contract(["AUTH-001", "AUTH-008", "API-001"], "direct Base administrative aliases cannot mutate authority and fixture capture never returns stale or unrelated mail", async context => {
   const runtime = await startRuntime(context);
+  const { origin } = runtime;
   const call = (path, body, cookie) => fetch(origin + path, {
     method: body === undefined ? "GET" : "POST", redirect: "manual",
     headers: { Origin: origin, "content-type": "application/json", ...(cookie ? { cookie } : {}) },

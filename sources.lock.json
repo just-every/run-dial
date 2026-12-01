@@ -5227,7 +5227,7 @@
       "executable": false
     },
     "scripts/verify-operator-management-browser.mjs": {
-      "sha256": "7dd3d5d10efe151629125f3883c3cc5b25660fd3891abc30fc2dcd54977693da",
+      "sha256": "839b4e19711de3f5f8dd6d8f0aa1fdf01134b159403a29bdf213d7a876616090",
       "executable": false
     },
     "scripts/verify-operator-temporal.mjs": {
@@ -11163,7 +11163,7 @@
       "executable": false
     },
     "tests/operator-auth-boundary.test.mjs": {
-      "sha256": "5c68044dee62699b5a6d95f39714292252fab6a0c27803dfcae6c3fa55883905",
+      "sha256": "3e6b2f3f18424c47858f8c20e874d6c434a151ac195edf348bc3fe1aa1169a22",
       "executable": false
     },
     "tests/operator-change.test.mjs": {
@@ -11219,7 +11219,7 @@
       "executable": false
     },
     "tests/operator-management.test.mjs": {
-      "sha256": "67c224def15fb3ed99f3675dcd5ba554b23dc66bb8636efcde12a1f5b96f4f84",
+      "sha256": "c658be57e8ff7c7d01a14ac7d4c547c182a2e2afac6fbcfcddd9e557c421413c",
       "executable": false
     },
     "tests/operator-management/clock.ts": {
@@ -11227,7 +11227,7 @@
       "executable": false
     },
     "tests/operator-management/runtime.mjs": {
-      "sha256": "d4f1cef057728eb979023df237552a74fe02243a4196dadfb05fa60929fdd142",
+      "sha256": "9281a754a12c7cbec43b1f3874667733b3a0cfca5d02823147d8c034932fa29f",
       "executable": false
     },
     "tests/operator-management/worker.ts": {

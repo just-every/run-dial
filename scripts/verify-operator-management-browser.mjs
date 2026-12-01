@@ -3,14 +3,14 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdir, writeFile } from "node:fs/promises";
 import { chromium } from "@playwright/test";
-import { startRuntime, origin, root } from "../tests/operator-management/runtime.mjs";
+import { startRuntime, root } from "../tests/operator-management/runtime.mjs";
 const cleanup = [];
 const destination = new URL(`file://${evidencePath("operator-access-captures/manifest.json").replace(/manifest.json$/, "")}`);
 await mkdir(destination, { recursive: true });
 const manifest = { revision: execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim(), captures: [], scope: "Native local D1/session/operator settings; synthetic identities; no live mail/provider claim" };
 let browser;
 try {
-  await startRuntime({ after: (fn) => cleanup.push(fn) });
+  const { origin } = await startRuntime({ after: (fn) => cleanup.push(fn) });
   await fetch(origin + "/__test/setup", { method: "POST" });
   browser = await chromium.launch({ headless: true, args: ["--use-mock-keychain", "--password-store=basic"] });
   for (const width of [1440, 390]) {

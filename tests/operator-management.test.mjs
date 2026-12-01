@@ -1,11 +1,11 @@
 import { confirmAuthLink } from "./auth-client.mjs";
 import assert from "node:assert/strict";
 import { contract } from "./contract.mjs";
-import { origin, startRuntime } from "./operator-management/runtime.mjs";
+import { startRuntime } from "./operator-management/runtime.mjs";
 import { configure } from "../modules/operator-auth/config.mjs";
 
 // Read the same native defaults used by Dial's adapter, without changing limits.
-const { emailLimit: tokenLimit, limitWindowSeconds } = configure({ origin, local: true, OWNER_EMAIL: "operator@dial.test", SESSION_SECRET: "test-only-native-defaults-configuration" });
+const { emailLimit: tokenLimit, limitWindowSeconds } = configure({ origin: "http://127.0.0.1", local: true, OWNER_EMAIL: "operator@dial.test", SESSION_SECRET: "test-only-native-defaults-configuration" });
 const windowMs = limitWindowSeconds * 1000;
 // Choose an upcoming native-time bucket once, then pin the Worker clock around
 // it. A calendar-date anchor eventually expires sessions against SQLite time.
@@ -20,6 +20,7 @@ async function assertRejectedConfirmations(responses) {
 
 contract("OPER-002", "native destructive management preserves authorship and protects self and setup owner", async (context) => {
   const runtime = await startRuntime(context, { now: boundary - 1 });
+  const { origin } = runtime;
   const call = (path, { method = "GET", body, cookie, headers = {} } = {}) => fetch(origin + path, { method, redirect: "manual", headers: { Origin: origin, "CF-Connecting-IP": "198.18.0.2", ...(body ? { "content-type": "application/json" } : {}), ...(cookie ? { cookie } : {}), ...headers }, ...(body ? { body: JSON.stringify(body) } : {}) });
   let owner;
   async function link(email, actor = owner) { const response = await call("/__test/signin", { method: "POST", body: { email }, cookie: actor }); assert.equal(response.status, 200, await response.clone().text()); return (await response.json()).link; }
@@ -96,6 +97,7 @@ contract("OPER-002", "native destructive management preserves authorship and pro
 
 contract("OPER-002", "native confirmation limits reset at the bucket boundary without reviving a consumed link", async (context) => {
   const runtime = await startRuntime(context, { legacy: false, now: boundary - 1 });
+  const { origin } = runtime;
   await fetch(origin + "/__test/setup", { method: "POST" });
   const issued = await fetch(origin + "/__test/signin", { method: "POST", headers: { Origin: origin, "content-type": "application/json" }, body: JSON.stringify({ email: "setup@example.test" }) });
   assert.equal(issued.status, 200);
@@ -134,7 +136,7 @@ contract("OPER-002", "native confirmation limits reset at the bucket boundary wi
 });
 
 contract("AUTH-001", "clean native bootstrap installs only the setup-input identity and every private surface uses its Base session", async (context) => {
-  await startRuntime(context, { legacy: false });
+  const { origin } = await startRuntime(context, { legacy: false });
   const call = (path, body, headers = {}) => fetch(origin + path, { method: body === undefined ? "GET" : "POST", redirect: "manual", headers: { Origin: origin, "CF-Connecting-IP": "198.18.0.8", "content-type": "application/json", ...headers }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
   const input = { token: "dial-test-only-setup-token-at-least-32", displayName: "Setup input operator", returnTo: "/app" };
   assert.equal((await call("/auth/bootstrap", input, { Origin: "null" })).status, 403);
