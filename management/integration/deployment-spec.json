@@ -636,6 +636,12 @@
       "name": "0104_confirmation_language.sql",
       "sha256": "519d02ef06ca59680a388d21b0422d9b138e8b251dbe75b5965501a6cc1616e9",
       "sql": "-- Existing event types retain the English built-in confirmation until explicitly changed.\nALTER TABLE event_types ADD COLUMN confirmation_language TEXT NOT NULL DEFAULT 'en'\n CHECK(confirmation_language IN ('en', 'es'));\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0105_team_booking_pages.sql",
+      "sha256": "e58eb6a8bc3a81606c9d5567d8da76af9d64f05e96ed22b7cece10a582f96be1",
+      "sql": "-- Existing teams keep their event assignments and stay private until an owner adds a handle.\nALTER TABLE teams ADD COLUMN handle TEXT;\nCREATE UNIQUE INDEX teams_public_handle ON teams(handle) WHERE handle IS NOT NULL;\n\n-- /book/team/<handle> is also a direct event path for a personal host named \"team\".\n-- Keep that host's existing links valid and prevent concurrent writes from taking the namespace.\nCREATE TRIGGER team_page_namespace_insert BEFORE INSERT ON teams\nWHEN NEW.handle IS NOT NULL AND EXISTS (SELECT 1 FROM host_profiles WHERE handle = 'team')\nBEGIN\n  SELECT RAISE(ABORT, 'team_page_namespace_in_use');\nEND;\n\nCREATE TRIGGER team_page_namespace_update BEFORE UPDATE OF handle ON teams\nWHEN NEW.handle IS NOT NULL AND EXISTS (SELECT 1 FROM host_profiles WHERE handle = 'team')\nBEGIN\n  SELECT RAISE(ABORT, 'team_page_namespace_in_use');\nEND;\n\nCREATE TRIGGER host_team_page_namespace_update BEFORE UPDATE OF handle ON host_profiles\nWHEN NEW.handle = 'team' AND EXISTS (SELECT 1 FROM teams WHERE handle IS NOT NULL)\nBEGIN\n  SELECT RAISE(ABORT, 'team_page_namespace_in_use');\nEND;\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

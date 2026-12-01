@@ -49,6 +49,21 @@ try {
   assert.equal((await visitor.request.post(origin + "/api/app/teams", {
     headers, data: { name: "Consulting", handle: "consulting", eventTypeIds: [eventId] },
   })).status(), 401);
+  const integration = await call("/api/app/api-credentials", { status: 201, data: {
+    name: "Team integration test", scopes: ["event-types:manage"], expiresAt: new Date(Date.now() + 86400000).toISOString(),
+  } });
+  const apiHeaders = { Authorization: `Bearer ${integration.secret}`, "Idempotency-Key": "synthetic-team-api-create" };
+  const created = await visitor.request.post(origin + "/api/v1/teams", {
+    headers: apiHeaders, data: { name: "Integration team", eventTypeIds: [eventId] },
+  });
+  assert.equal(created.status(), 201);
+  const apiTeam = await created.json();
+  assert.deepEqual(apiTeam.eventTypeIds, [eventId]);
+  assert.equal(Object.hasOwn(apiTeam, "handle"), false, "the versioned API keeps its response shape");
+  const listed = await visitor.request.get(origin + "/api/v1/teams", { headers: apiHeaders });
+  assert.equal(listed.status(), 200);
+  assert.deepEqual((await listed.json()).data, [apiTeam]);
+
   const legacy = await call("/api/app/teams", { status: 201, data: { name: "Workshop", eventTypeIds: [other.id] } });
   assert.equal(legacy.handle, null);
 
@@ -80,6 +95,7 @@ try {
   await expect(app.getByRole("status").filter({ hasText: "Team booking page saved." })).toBeVisible();
   const teamLink = app.getByRole("link", { name: "Open team booking page" });
   await expect(teamLink).toHaveAttribute("href", "/book/team/consulting");
+  await expect(app.getByLabel("Shareable link")).toHaveValue(origin + "/book/team/consulting");
 
   const projection = await (await visitor.request.get(origin + "/api/public/teams/consulting")).json();
   assert.deepEqual(projection, {

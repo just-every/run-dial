@@ -1,13 +1,13 @@
 import { Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { api, errorMessage } from "../../../api/client";
-import { Card, Select } from "../../../app/ui/primitives";
+import { Card, Input, Select } from "../../../app/ui/primitives";
 import { WorkspaceLoadState } from "../../../app/ui/route-load-error";
 import { useHydrated } from "../../../app/use-hydrated";
 import type { EventTypeRecord } from "../../event-types";
 import { TeamPageForm, type TeamSettings } from "./team-page-form";
 
-export function TeamPagesPanel({ events }: { events: EventTypeRecord[] }) {
+export function TeamPagesPanel({ events, publicOrigin }: { events: EventTypeRecord[]; publicOrigin: string }) {
   const hydrated = useHydrated();
   const [teams, setTeams] = useState<TeamSettings[]>();
   const [error, setError] = useState("");
@@ -44,9 +44,14 @@ export function TeamPagesPanel({ events }: { events: EventTypeRecord[] }) {
           {teams.map(item => <option key={item.id} value={item.id}>{item.name}{item.handle ? ` (${item.handle})` : ""}</option>)}
         </Select>
       </div> : null}
-      {team?.handle ? <Link to="/book/team/$teamHandle" params={{ teamHandle: team.handle }} className="break-all text-sm font-semibold underline">
-        Open team booking page
-      </Link> : null}
+      {team?.handle ? <div className="grid gap-2">
+        <label htmlFor="team-public-link" className="text-sm font-semibold">Shareable link</label>
+        <Input id="team-public-link" readOnly value={new URL(`/book/team/${team.handle}`, publicOrigin).href}
+          onFocus={event => event.currentTarget.select()} />
+        <Link to="/book/team/$teamHandle" params={{ teamHandle: team.handle }} className="text-sm font-semibold underline">
+          Open team booking page
+        </Link>
+      </div> : null}
       <TeamPageForm key={selected} team={team} events={events} onSave={saved} />
       {notice ? <p role="status" className="text-sm text-soft">{notice}</p> : null}
     </> : <WorkspaceLoadState label="Loading team booking pages…" error={error} onRetry={load} />}

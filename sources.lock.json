@@ -1695,7 +1695,7 @@
       "executable": false
     },
     "HANDOVER.md": {
-      "sha256": "7abe7868535ea74a523b2672eccca78987b81b2483d50a9f4e870456bf9cf20a",
+      "sha256": "c7563f6f2eb26ac59774663ca1fb8b75b1fd3b96cfba432ac4781fcc7711e3a1",
       "executable": false
     },
     "LICENSE": {
@@ -1703,7 +1703,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "bd7bf84ad31835bc94464f5e412d0a65feadd05a8c04bbeea81985a56ec61fdc",
+      "sha256": "bcb84b894ebfc83c6ee264ea3ce475c9daedb43db6bd41c0e60567586a24ee84",
       "executable": false
     },
     "migrations/core/0001_configuration_spine.sql": {
@@ -4555,7 +4555,7 @@
       "executable": false
     },
     "scripts/check-boundaries.mjs": {
-      "sha256": "4365a97198697e0d889850b5808aa1045ecda8d266be6fa771fe7bfcd9454f4f",
+      "sha256": "f2fd6cea76ca4294298dd959fd89690f7673c90b19e7e3bf2c58b94c6c91a917",
       "executable": false
     },
     "scripts/check-migrations.mjs": {
@@ -5175,7 +5175,7 @@
       "executable": false
     },
     "scripts/verify-team-booking-pages.mjs": {
-      "sha256": "94bb42b54206f7cdf52c25a518b94968ae94d6b9256d56d4b38e0412cf9b02d3",
+      "sha256": "8580c12bc57cc105902078ab5d4c5c563b2c5b4ce62df81a9cbf877f985e4c1d",
       "executable": false
     },
     "scripts/verify-ux-simplification.mjs": {
@@ -6795,7 +6795,7 @@
       "executable": false
     },
     "src/core/features/event-types/ui/event-types-page.tsx": {
-      "sha256": "be2525b4deb959bf0ca5f00eef83fab821c8bafe18c147342686cd51c5cb4366",
+      "sha256": "4d7428ccf1ae3dc401b9b173b33378aacfc9c8303ada4ae04cf99ac424e01095",
       "executable": false
     },
     "src/core/features/event-types/ui/guest-settings.tsx": {
@@ -8174,12 +8174,16 @@
       "sha256": "022ac2e81650086ca856da691ba7dda22691670b9b696f7e489a3ee866f34d90",
       "executable": false
     },
+    "src/core/features/teams/client.ts": {
+      "sha256": "e8f3fa845531ad44d97ebf6890c16fc96badaf5d71866eec8e7f7620c4b3b75f",
+      "executable": false
+    },
     "src/core/features/teams/handle.ts": {
       "sha256": "ae06b49c9cd2c2192ff5cfef1df896012ca71f8469fa304b305a534e5178cbfa",
       "executable": false
     },
     "src/core/features/teams/index.ts": {
-      "sha256": "d3131075d4f096ca407ab237a35b5041e0fa0c2fd6f992fa135fa3b9412ec47a",
+      "sha256": "b65927c4a5cab79951d40febf22052a0c39a4af96d83f6be715e0302091fb2a3",
       "executable": false
     },
     "src/core/features/teams/public-page.ts": {
@@ -8203,7 +8207,7 @@
       "executable": false
     },
     "src/core/features/teams/ui/team-pages-panel.tsx": {
-      "sha256": "818507dfd51e77f4bd2baf88cc2e629d5f36be702e769b9b5be7e9ba7e25e36d",
+      "sha256": "092cb0095f55422975541acb61dc331692979213f27a92e28800c9dd593ee6b9",
       "executable": false
     },
     "src/core/features/webhooks/booking-scope.ts": {
@@ -8883,7 +8887,7 @@
       "executable": false
     },
     "src/routes/app.event-types.tsx": {
-      "sha256": "7e6a28c32eef1368de74edec5689634c35c79334cdb07fe4b266beaf6d0ef3bd",
+      "sha256": "0133d79efee45180a5b3be8ed141f491f59897c217e4f3266f02e1bfde3ff20d",
       "executable": false
     },
     "src/routes/app.index.tsx": {
@@ -10991,7 +10995,7 @@
       "executable": false
     },
     "tests/team-booking-pages.test.mjs": {
-      "sha256": "c9af4162d143935199a402e3c0abca54fc88f42f18c33def6ac783ce6cd3e884",
+      "sha256": "436cd9def201056a81fe683348574b8cf555dadda30f0437cfcc56c7d731d572",
       "executable": false
     },
     "tests/ux-simplification.test.mjs": {
