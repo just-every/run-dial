@@ -178,4 +178,16 @@ contract("FLOW-003", "post-meeting mail follows the replacement time, skips canc
   await tick(released.endAt + updatedSettings.delayMinutes * minute);
   assert.equal(await pendingFollowUp(released.id), undefined, "an occurrence released while the invitee picks a new time sends nothing");
   assert.equal((await sent()).length, 3);
+
+  // A booking-created rule enabled before the source date still cannot mail an imported booking.
+  const welcomeId = "synthetic-booking-created-rule";
+  await db.prepare(`INSERT INTO workflow_rules
+    (id, name, event_type_id, operator_id, enabled, enabled_at, subject, text, created_at, updated_at)
+    SELECT ?, 'Welcome', event_type_id, operator_id, 1, created_at, 'Welcome', 'Thanks for booking.', created_at, updated_at
+    FROM workflow_rules WHERE event_type_id=? AND delay_minutes IS NOT NULL`).bind(welcomeId, eventId).run();
+  await cron();
+  const welcomeBookings = (await db.prepare("SELECT booking_id FROM workflow_dispatches WHERE workflow_id=?")
+    .bind(welcomeId).all()).results.map(row => row.booking_id);
+  assert.ok(welcomeBookings.includes(moved.id), "booking-created rules still dispatch for eligible native bookings");
+  assert.ok(!welcomeBookings.includes(imported.id), "booking-created rules never dispatch for imported bookings");
 });

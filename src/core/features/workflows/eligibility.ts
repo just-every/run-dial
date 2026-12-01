@@ -2,8 +2,8 @@
 // A released reschedule request frees the old occurrence before there is a replacement.
 export const workflowBookingEligible = `
   b.created_at>=r.enabled_at AND b.created_at>=r.created_at
-  AND b.state IN ('confirmed','rescheduled')
-  AND (r.delay_minutes IS NULL OR (b.imported=0 AND o.blocks_time=1))`;
+  AND b.state IN ('confirmed','rescheduled') AND b.imported=0
+  AND (r.delay_minutes IS NULL OR o.blocks_time=1)`;
 
 // Shared by the scheduler's reads and writes and the outbox's final send check.
 // A BOOK-011 mark belongs to the occurrence recorded in its history entry.

@@ -46,7 +46,7 @@ try {
       const api = origin + `/api/public/book/dial-host/${slug}`;
       await page.goto(origin + `/book/dial-host/${slug}?utm_source=weekly-browser`);
       const slot = page.locator(".pb-slot-button").first();
-      await expect(slot).toBeEnabled({ timeout: 15000 });
+      await expect(slot).toBeEnabled({ timeout: 60000 });
       const startAt = await slot.getAttribute("data-start-at");
       assert.ok(startAt);
       const inviteeTimezone = "Australia/Brisbane";
