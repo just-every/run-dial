@@ -116,8 +116,9 @@ rer dev
 ```
 
 Use the original owner's address for setup. After migration, check the public
-booking page, existing booking data and settings, a new test booking, filtered
-CSV and each delegated role you use. Confirm that the new version still enforces
+booking page, existing booking data and settings, and a new test booking. Check
+the filtered CSV if your version offers it and sign in with each delegated role
+you use. Confirm that the new version still enforces
 the restrictions on those roles. Reconnect providers and check mail as needed
 after restore. Record which checks passed and which need the hosted
 environment before you change the live installation.

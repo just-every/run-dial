@@ -193,11 +193,12 @@ async function requireSession(context: Context<AppEnvironment>, next: Next) {
   const consent=/^\/api\/app\/oauth\//.test(context.req.path);
   const path = context.req.path.replace(/\/$/, "");
   const admin = authority?.role === "admin";
-  if (admin && (path === "/app" || path === "/setup")) {
+  const documentRead = document && (context.req.method === "GET" || context.req.method === "HEAD");
+  if (admin && documentRead && (path === "/app" || path === "/setup")) {
     context.header("Cache-Control", "no-store");
     return context.redirect(apiAccessPage, 302);
   }
-  const credentialDocument = isApiAccessPage(context.req.path);
+  const credentialDocument = documentRead && isApiAccessPage(context.req.path);
   if(authority?.role!=='owner'&&!(admin&&(importing||apiAdministration||consent||credentialDocument))){
     await discardRequestBody(context.req.raw);
     return apiError(context,403,'role_forbidden',`This role cannot perform ${importing?'move-in':context.req.path}.`);

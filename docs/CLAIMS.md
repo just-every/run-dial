@@ -2,7 +2,7 @@
 
 # Implemented contract claims
 
-The contract census is 90 done / 36 partial / 63 missing (189 clauses).
+The contract census is 90 done / 37 partial / 62 missing (189 clauses).
 
 Read each claim with its full requirement and acceptance in [CONTRACT.md](../CONTRACT.md). A partial or missing claim keeps its remaining work explicit.
 
@@ -50,7 +50,7 @@ Gap: Routing, poll, payment-return and workflow-unsubscribe capabilities are car
 
 AUTH-008 is partial: API credentials and connected apps.
 
-Evidence: `tests/operator-auth-boundary.test.mjs` — direct Base administrative aliases cannot mutate authority and fixture capture never returns stale or unrelated mail; `tests/public-api/journey.mjs` — machineCredentialJourney; `tests/public-api/consent.mjs` — delegatedCredentialJourney; `tests/dev-identity.test.mjs` — dedicated page and existing API rights for an invited administrator; owner pages and archive remain refused; `scripts/verify-api-credentials.mjs` — one-time secret, last use, revocation and explicit app consent in Settings; `tests/export-base-adoption.test.mjs` — the actual Base cancellation ledger survives the full populated census and unknown future schema remains refused.
+Evidence: `tests/operator-auth-boundary.test.mjs` — direct Base administrative aliases cannot mutate authority and fixture capture never returns stale or unrelated mail; `tests/public-api/journey.mjs` — machineCredentialJourney; `tests/public-api/consent.mjs` — delegatedCredentialJourney; `tests/dev-identity.test.mjs` — dedicated page, credential revocation and sign-out in Chromium for an invited administrator; owner pages and archive remain refused; `scripts/verify-api-credentials.mjs` — one-time secret, last use, revocation and explicit app consent in Settings; `tests/export-base-adoption.test.mjs` — the actual Base cancellation ledger survives the full populated census and unknown future schema remains refused.
 
 Gap: Owner-issued personal tokens and registered OAuth machine applications use hashed secrets, named scopes, expiry, last use and next-request revocation. Native API administrators manage credentials and apps on a dedicated page; the page runs without owner workspace reads. Broader workspace roles and native two-host authority proof remain. Current team-scoped reads and routing refusals are qualified; the explicit workflow grant uses the same conservative owner-only policy.
 
@@ -834,11 +834,11 @@ Evidence: `src/core/features/bookings/ui/calendar-workspace.tsx`, `src/core/feat
 
 Gap: Day, week and month share the list query, filters and paginated identity set in the viewer profile zone. Attendance filters are applied before count and pagination; the real single host is shown. Native and browser journeys cover the March spring-forward and February/March/April edges, imported placement, keyboard record opening and a real reschedule moving the calendar entry; month is an agenda at mobile width. Open: payment-state filtering, repeated-hour display proof, team filters, member columns and multi-host role scope. The complete mixed-subject acceptance sentence remains intact under ct’s conditional verbatim-carve form.
 
-REPORT-003 is missing: Exports and scheduled reports.
+REPORT-003 is partial: Exports and scheduled reports.
 
 Evidence: `tests/report-booking-csv.test.mjs` — owner CSV exports every filtered booking safely without changing booking, delivery or accounting custody: native HTTP filters, 503 matches beyond display pagination, Unicode and CSV escaping, literal spreadsheet cells, capability and credential exclusion, anonymous and revoked-session refusal, unchanged product rows.; `tests/report-booking-csv/lifecycle.mjs`; a publicly confirmed booking exports without capabilities, person erasure removes it, and replaying its captured confirmation restores no booking or CSV data while control bookings remain.
 
-Gap: Owners can download a booking CSV from the active list filters. Other reporting exports, role-scoped UI and scheduled deliveries are not established by this booking export.
+Gap: The owner’s filtered booking CSV is available in Bookings and exercised in Chromium by `tests/dev-identity.test.mjs`. Clients, routing submissions and payments exports, broader role scope and scheduled reports remain open.
 
 API-001 is partial: Public REST API.
 

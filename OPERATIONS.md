@@ -350,7 +350,7 @@ Native `rer deploy` claims the hosted owner after a healthy deploy and removes
 the one-time setup token. The owner then opens `/signin` and requests an email
 link. There is no browser first-operator step after that claim. Working SendGrid
 mail, a verified sender and an OWNER_EMAIL mailbox the owner can read are needed
-before deploying. Dial pins rer 0.2.20. For owner access without mail, run
+before deploying. Dial pins rer 0.2.140. For owner access without mail, run
 `rer signin --environment NAME` from the deploying checkout with its receipt and
 Cloudflare credentials (`production` is the default). Open the private, one-use
 link and confirm within 15 minutes; never copy it into logs or messages.

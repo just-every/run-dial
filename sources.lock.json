@@ -887,7 +887,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "075d3a4411f2e233ffa7a101336bcc1c106739e0428e482a32fc9e8e38901ec6",
+      "sha256": "0b5f9a01d808f367c3b3c0c547913dc4e51b895c680816974078218f0a75f99a",
       "executable": false
     },
     "ADAPTERS.md": {
@@ -923,7 +923,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "8c4dce2e41b9c9aa994de1682c9d64d4541f7e0cf128204c1d6a5b323ba01e88",
+      "sha256": "2d70db5116363fa925e20e747a64c7eb03cc1d513ab04224b823582d771be3e6",
       "executable": false
     },
     "DEMO.md": {
@@ -971,7 +971,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "b45f257ba985f1396cf113745084844f5bd86907fad561ad20d3e8dd1f45e4dd",
+      "sha256": "a8093da6e54b8ba397905902fab983be50a1258c470992893a6520e03d27b876",
       "executable": false
     },
     "docs/getting-started.md": {
@@ -991,7 +991,7 @@
       "executable": false
     },
     "docs/install.md": {
-      "sha256": "5676e7bf67c09fa3cd290da94079bb3d35636df13efbe88633ff16c5b013b44c",
+      "sha256": "a3e1d7ed1216cdd18a5635fa931dc57f49b5248b0b78e35ecddf1577bd8f5fc8",
       "executable": false
     },
     "docs/overview.md": {
@@ -1007,7 +1007,7 @@
       "executable": false
     },
     "docs/updating.md": {
-      "sha256": "ff525e1e30db962d332094152b2e41e5c36e9db6729b38bf03f2cfb0c222e4c8",
+      "sha256": "7ea1d92de1acc486973d89e90cbbb2ddf3c67c558a636f083310408c41f14e3d",
       "executable": false
     },
     "docs/WEBHOOKS.md": {
@@ -1699,7 +1699,7 @@
       "executable": false
     },
     "examples/brightpath-physio/README.md": {
-      "sha256": "be66e55e27971e4ef7ee19770784e46688b1e6070b127e5a398aa1e71aa8dcb9",
+      "sha256": "1b5c3463f51f0b9a44e380b07d045868f7863438f261a71f41a733478b717cad",
       "executable": false
     },
     "foundation/runtime/icon-head.ts": {
@@ -4343,7 +4343,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "b309b1b6be81fa47c0c0d17cb3038cacb565d7cce65a7c5de88b45385e9923ca",
+      "sha256": "a875fd9ad49ccba4f4064487aaba41b8dd17b91824c7b7663ebe4c1b94ffc033",
       "executable": false
     },
     "operations/operations.mjs": {
@@ -4387,7 +4387,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "c07c238d15572b4efb4e2c584a4107e81ac2369e533c431a21eb692e6014bc10",
+      "sha256": "980e81952ebc6e2ae14a7652530313bee57980f1877acf72bd3fa050c656207d",
       "executable": false
     },
     "RELEASE.json": {
@@ -5531,7 +5531,7 @@
       "executable": false
     },
     "src/core/app/hono.ts": {
-      "sha256": "38c9aff196f34b24d85d0b3bd0694a5c130586e2f7d0b37a4ef6094f2f743d39",
+      "sha256": "62aa8e1246d82e94bbd4318b8476f082b364575e2bb1ca19be72aacf0a3e299c",
       "executable": false
     },
     "src/core/app/loaders.ts": {
@@ -9827,7 +9827,7 @@
       "executable": false
     },
     "tests/dev-identity.test.mjs": {
-      "sha256": "e2d02705c0cab7e55b6479126af868cf91988cb36f43fa11e66a26dbaca34750",
+      "sha256": "fdac1b527c0f78b57744b23d32fe5973629523f59ecd654f0f3a10a3301103aa",
       "executable": false
     },
     "tests/dev-key.mjs": {
@@ -10056,6 +10056,10 @@
     },
     "tests/local-setup-journey.test.mjs": {
       "sha256": "a11dd8bfb0b6f2e1200023cb0a3cfe321e8e4742a5b350c17ef836dc475509b2",
+      "executable": false
+    },
+    "tests/local-setup/brightpath.mjs": {
+      "sha256": "e0771d698e337bd4f8ead20c6ef86831e1806aece2c47efab4b8bc7ff2aa0976",
       "executable": false
     },
     "tests/local-setup/browser-diagnostics.mjs": {

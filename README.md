@@ -41,7 +41,7 @@ book available time, manage a booking through its private link, or ask the host
 for another window. Operators manage event types, availability, bookings,
 requests, and calendar connections.
 
-Public source: [just-every/run-dial](https://github.com/just-every/run-dial), release 0.2.0.
+Public source: [just-every/run-dial](https://github.com/just-every/run-dial), release 0.5.3.
 Licensed under the [MIT License](LICENSE).
 
 ## Run it on your computer
@@ -53,11 +53,11 @@ curl -fsSL https://runeditrun.com/install.sh | sh -s -- dev just-every/run-dial
 ```
 
 Already have Node 22 or later? `npx -y @runeditrun/rer dev just-every/run-dial` does the same. To start it again later, run the same line from the same folder, or `cd run-dial && rer dev`. The default clone follows
-`main`. To start from the tagged **v0.5.0** release instead, clone it yourself and
+`main`. To start from the tagged **v0.5.3** release instead, clone it yourself and
 run `rer dev` in the checkout:
 
 ```sh
-git clone --branch v0.5.0 https://github.com/just-every/run-dial.git run-dial
+git clone --branch v0.5.3 https://github.com/just-every/run-dial.git run-dial
 cd run-dial && rer dev
 ```
 
@@ -206,7 +206,7 @@ adaptation that uses the existing public config, event types and booking rules.
 [Updating](docs/updating.md) shows how to merge a release into a restored
 candidate and verify your changes before switching the live installation.
 [Team access](docs/team-access.md) covers the API administrator's sign-in and
-permissions. The Bookings CSV follows the list's active filters. Use the full
+permissions. The Bookings CSV follows the active filters. Use the full
 archive and the exact source revision to recover an installation.
 
 ## Deploy and release

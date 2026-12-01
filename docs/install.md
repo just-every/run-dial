@@ -23,10 +23,10 @@ You need none of the provider accounts to try Dial on your computer. A deployed 
    ```
 
    Git is required; rer brings Node and pnpm. Already have Node 22 or later? `npx -y @runeditrun/rer dev just-every/run-dial` does the same. If the installer prints a line that puts `rer` on your PATH, run that line too. To start it again later, run the same line from the same folder, or `cd run-dial && rer dev`. The default clone follows
-   `main`. For the tagged **v0.5.0** release instead, clone it yourself:
+   `main`. For the tagged **v0.5.3** release instead, clone it yourself:
 
    ```bash
-   git clone --branch v0.5.0 https://github.com/just-every/run-dial.git run-dial
+   git clone --branch v0.5.3 https://github.com/just-every/run-dial.git run-dial
    cd run-dial
    ```
 
