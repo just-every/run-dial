@@ -1,12 +1,10 @@
-import type { AvailabilityService, RequestSlot } from "../availability";
-import { requestOfferHoldHours as holdHours, type BookingLinksService } from "../booking-links";
+import type { AvailabilityService } from "../availability";
+import { requestOfferHoldHours as holdHours, type ApprovedRequestSlot, type BookingLinksService } from "../booking-links";
 import type { EventTypesService } from "../event-types";
 import { requestOfferMail } from "../delivery/mail";
 import { operatorTimeRange } from "../../shared/operator-format";
 import type { AvailabilityRequestsRepository } from "./repository";
 import type { RequestProfileReader } from "./service";
-
-export type ApprovedRequestTime = Pick<RequestSlot, "startAt" | "endAt" | "outsidePublishedHours">;
 
 export class AvailabilityRequestOffers {
   constructor(
@@ -35,7 +33,7 @@ export class AvailabilityRequestOffers {
     };
   }
 
-  async send(id: string, approved: ApprovedRequestTime[]) {
+  async send(id: string, approved: ApprovedRequestSlot[]) {
     const context = await this.open(id);
     if (context.kind !== "open") return context;
     const { request, event, profile } = context;
@@ -47,8 +45,8 @@ export class AvailabilityRequestOffers {
     ))) return { kind: "slot_unavailable" as const };
 
     const expiresAt = new Date(Date.now() + holdHours * 3_600_000).toISOString();
-    const slots = result.slots.map(({ startAt, endAt }) => ({
-      startAt, endAt,
+    const slots = result.slots.map(({ startAt, endAt, outsidePublishedHours }) => ({
+      startAt, endAt, outsidePublishedHours,
       occupiedStartAt: new Date(Date.parse(startAt) - event.beforeBufferMinutes * 60_000).toISOString(),
       occupiedEndAt: new Date(Date.parse(endAt) + event.afterBufferMinutes * 60_000).toISOString(),
     }));

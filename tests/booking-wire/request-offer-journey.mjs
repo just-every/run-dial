@@ -79,6 +79,17 @@ export async function requestOfferJourney({ call, data, deliver, state, future, 
   const selection = await data(`${booking}/selection`, { link, startAt: exception.startAt, inviteeTimezone: request.inviteeTimezone }, 201);
   const claim = { link, nonce: selection.nonce, startAt: exception.startAt, inviteeTimezone: request.inviteeTimezone, name: request.inviteeName, email: request.inviteeEmail, answers: {} };
   await call(`${booking}/confirm`, { ...claim, email: "different@example.test" }, 400);
+  const dateOverride = `/api/app/event-types/${event.id}/availability-overrides/${future}`;
+  const ordinarySelection = await data(`${booking}/selection`, { link, startAt: alternative.startAt, inviteeTimezone: request.inviteeTimezone }, 201);
+  await data(dateOverride, { mode: "open", windows: [{ startMinute: 1080, endMinute: 1110 }] }, 200, "PUT");
+  assert.deepEqual((await data(`${booking}/availability?${url.searchParams}`)).slots.map(slot => slot.startAt), [exception.startAt], "changing published hours cannot turn an ordinary approval into a second exception");
+  await call(`${booking}/confirm`, { ...claim, startAt: alternative.startAt, nonce: ordinarySelection.nonce }, 409);
+  await data(dateOverride, { mode: "closed", windows: [] }, 200, "PUT");
+  await call(`${booking}/confirm`, claim, 409);
+  await call(dateOverride, undefined, 204, "DELETE");
+  await busy("conflict-after-approval", "07:30", "08:00");
+  await call(`${booking}/confirm`, claim, 409);
+  await data("/wire/event", { id: "conflict-after-approval", remove: true });
   const receipt = await data(`${booking}/confirm`, claim, 201);
   assert.equal(receipt.occurrence.startAt, exception.startAt);
   const handled = await data(requestPath);

@@ -1,5 +1,5 @@
 import type { RequestOfferWrite } from "./request-offer-write";
-import type { OfferedSlot } from "./holds";
+import type { OfferedSlot, RequestOfferSlot } from "./holds";
 import { createOpaqueToken, hashToken } from "../../platform/auth/tokens";
 import { nowIso } from "../../shared/ids";
 import type { EventTypesService } from "../event-types";
@@ -13,7 +13,7 @@ export class BookingLinksService {
     return (await this.repository.list()).map(record => ({ id: record.id, eventTypeId: record.eventTypeId, kind: record.kind, offeredStarts: record.offeredSlotsJson ? (JSON.parse(record.offeredSlotsJson) as OfferedSlot[]).map(slot=>slot.startAt) : undefined, holdUntil: record.holdUntil, expiresAt: record.expiresAt, createdAt: record.createdAt, state: state(record) }));
   }
   requestOfferStatus(id: string) { return this.repository.requestOfferStatus(id); }
-  async createRequestOffer(input: Omit<BookingLinkInput, "kind" | "holdHours">, slots: OfferedSlot[], hostHandle: string, origin: string, offer: Omit<RequestOfferWrite, "message">, message: (url: string) => RequestOfferWrite["message"]) {
+  async createRequestOffer(input: Omit<BookingLinkInput, "kind" | "holdHours">, slots: RequestOfferSlot[], hostHandle: string, origin: string, offer: Omit<RequestOfferWrite, "message">, message: (url: string) => RequestOfferWrite["message"]) {
     return this.create({ ...input, kind: "single_use", holdHours: requestOfferHoldHours }, slots, { ...offer, compose: (slug, token) => {
       const url = new URL(`/book/${hostHandle}/${slug}`, origin);
       url.searchParams.set("link", token);
@@ -58,7 +58,9 @@ export class BookingLinksService {
   private effectiveEvent(base:LinkEvent,link:BookingLinkRecord):LinkEvent {
     const overrides = link.overridesJson ? oneOffOverridesSchema.parse(JSON.parse(link.overridesJson)) : undefined;
     const offered = link.offeredSlotsJson ? JSON.parse(link.offeredSlotsJson) as OfferedSlot[] : undefined;
-    const requestSlots = link.requestId && offered ? offered.map(({ startAt, endAt }) => ({ startAt, endAt })) : undefined;
+    const requestSlots = link.requestId && offered ? offered.map(({ startAt, endAt, outsidePublishedHours }) => ({
+      startAt, endAt, outsidePublishedHours: outsidePublishedHours === true,
+    })) : undefined;
     const duration = requestSlots?.[0] ? (Date.parse(requestSlots[0].endAt) - Date.parse(requestSlots[0].startAt)) / 60_000 : base.durationMinutes;
     const event: LinkEvent = { ...applyOverrides(base,overrides), ...(offered ? { durationMinutes: duration, durationOptionsMinutes: [duration] } : {}), status: "published", requestOnly: false, alternativeRequestsEnabled: false,
       bookingLink: { id: link.id, kind: link.kind, offeredStarts: offered?.map(slot => slot.startAt), requestSlots, expiresAt: link.expiresAt, dates: overrides?.dates },

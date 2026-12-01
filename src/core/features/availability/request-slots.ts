@@ -1,3 +1,4 @@
+import type { ApprovedRequestSlot } from "../booking-links";
 import { diagnoseAvailability } from "./diagnostics";
 import { type AvailableSlot, type SlotEngineInput, listAvailableSlots } from "./engine";
 import { datePlus, hostDateAt, zonedOffsetLabel } from "./timezone";
@@ -6,7 +7,7 @@ import { windowsForDate } from "./windows";
 
 const allDayWindows = Array.from({ length: 7 }, (_, weekday) => ({ weekday, startMinute: 0, endMinute: 1440 }));
 
-export type RequestSlot = AvailableSlot & { outsidePublishedHours: boolean };
+export type RequestSlot = AvailableSlot & ApprovedRequestSlot;
 
 /** An approved exception can extend hours on an open day. Date closures, conflicts and booking limits still apply. */
 export function requestExceptionInput(input: SlotEngineInput): SlotEngineInput {
@@ -46,18 +47,19 @@ export function requestSlots(input: SlotEngineInput, requested: WindowSpan[]): R
     .sort((left, right) => left.startAt.localeCompare(right.startAt));
 }
 
-
 /** The private link rechecks live constraints for the exact approved intervals. */
-export function approvedRequestSlots(input: SlotEngineInput, approved: ReadonlyArray<{ startAt: string; endAt: string }>): AvailableSlot[] {
-  const exceptions = requestExceptionInput({ ...input, constraints: { ...input.constraints, slotIncrementMinutes: 1 } });
+export function approvedRequestSlots(input: SlotEngineInput, approved: readonly ApprovedRequestSlot[]): AvailableSlot[] {
+  const published = { ...input, constraints: { ...input.constraints, slotIncrementMinutes: 1 } };
+  const exceptions = requestExceptionInput(published);
   const endDate = datePlus(input.fromHostDate, input.days);
+  const now = input.now ?? new Date();
   return approved.flatMap(slot => {
     const start = new Date(slot.startAt);
     const hostDate = hostDateAt(start, input.hostTimeZone);
     if (hostDate < input.fromHostDate || hostDate >= endDate) return [];
-    const result = diagnoseAvailability(exceptions, slot.startAt, input.now ?? new Date());
+    const result = diagnoseAvailability(slot.outsidePublishedHours ? exceptions : published, slot.startAt, now);
     return result.valid && result.endAt === slot.endAt
-      ? [{ ...slot, hostDate, hostOffset: zonedOffsetLabel(start, input.hostTimeZone) }]
+      ? [{ startAt: slot.startAt, endAt: slot.endAt, hostDate, hostOffset: zonedOffsetLabel(start, input.hostTimeZone) }]
       : [];
   });
 }

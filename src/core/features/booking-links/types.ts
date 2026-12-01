@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { hostDateSchema, timeWindowSchema, validateNonOverlappingWindows } from "../../shared/scheduling";
 import type { EventTypeRecord } from "../event-types";
+import type { RequestOfferSlot } from "./holds";
 
 export const requestOfferHoldHours = 24;
 
@@ -38,4 +39,5 @@ export type BookingLinkRecord = {
   offeredSlotsJson: string | null; holdUntil: string | null;
   createdAt: string; updatedAt: string; tokenHash: string | null; requestId: string | null; inviteeEmail?: string; requestOfferSupported?: number;
 };
-export type LinkEvent = EventTypeRecord & { bookingLink?: { id: string; kind:BookingLinkInput["kind"]; expiresAt: string; offeredStarts?: string[]; requestSlots?: Array<{ startAt: string; endAt: string }>; dates?: z.infer<typeof oneOffOverridesSchema>["dates"] } };
+export type ApprovedRequestSlot = Pick<RequestOfferSlot, "startAt" | "endAt" | "outsidePublishedHours">;
+export type LinkEvent = EventTypeRecord & { bookingLink?: { id: string; kind:BookingLinkInput["kind"]; expiresAt: string; offeredStarts?: string[]; requestSlots?: ApprovedRequestSlot[]; dates?: z.infer<typeof oneOffOverridesSchema>["dates"] } };
