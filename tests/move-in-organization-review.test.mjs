@@ -219,3 +219,29 @@ contract('DATA-002', 'erasing a cancelled attendee removes their receipt details
     await rt.close();
   }
 });
+
+contract('DATA-002', 'a failed native booking deletion leaves the Calendly receipt and original files untouched', async () => {
+  const rt = await runtime({ownerEmail:'owner@example.com'});
+  try {
+    const job = await complete(rt, await company());
+    const booking = await rt.db.prepare('SELECT id,invitee_email FROM bookings').first();
+    const post = (path,body) => rt.api(path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
+    const custody = async () => {
+      const response = await rt.api('/__fixtures/import-custody/'+job.id);
+      assert.equal(response.status,200);
+      return response.json();
+    };
+    const before = await custody();
+    const review = await post('/api/app/privacy/preview',{email:booking.invitee_email});
+    assert.equal(review.status,200);
+    const {confirmation,expiresAt} = await review.json();
+    await rt.db.prepare("CREATE TRIGGER fail_native_delete AFTER DELETE ON bookings BEGIN SELECT RAISE(ABORT,'failed local deletion'); END").run();
+    const failed = await post('/api/app/privacy/erase',{email:booking.invitee_email,confirmation,expiresAt});
+    assert.ok(failed.status >= 500);
+    await failed.arrayBuffer();
+    assert.deepEqual(await rt.db.prepare('SELECT id,invitee_email FROM bookings').first(),booking);
+    assert.ok(JSON.stringify(await custody()) === JSON.stringify(before),'Import receipt and originals must survive a failed native erasure');
+  } finally {
+    await rt.close();
+  }
+});

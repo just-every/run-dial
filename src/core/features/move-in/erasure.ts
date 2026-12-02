@@ -27,12 +27,12 @@ export async function eraseImportedBooking(db: D1Database, id: string, session: 
 
 /** Rejected, past and undone sources still belong to the person even without a
  * live native booking. The stable booking identity is the importer's identity. */
-export async function erasePersonSourceCustody(db: D1Database, email: string, sources: string[], values: string[], session: SessionRecord) {
+export async function erasePersonSourceCustody(db: D1Database, email: string, sources: {sourceId:string; fields:D1FieldRedaction[]}[], values: string[], session: SessionRecord) {
   const context = { ...importContext(db, session), originalErasurePolicy: 'withdraw-all-job-artifacts' as const };
-  for (const sourceId of sources) {
+  for (const {sourceId,fields} of sources) {
     const fence = await erasurePortability(db);
     await retireD1ImportCustody({ target: { kind: 'booking', id: stableId(sourceId) }, values,
-      related: { source: source => source.sourceId === sourceId && personInvitees(source, email).length > 0 } }, [], context, (await fence.redactionStatements()).map(toD1Sql));
+      related: { fields, source: source => source.sourceId === sourceId && personInvitees(source, email).length > 0 } }, [], context, (await fence.redactionStatements()).map(toD1Sql));
   }
 }
 

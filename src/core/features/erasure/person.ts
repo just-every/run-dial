@@ -57,13 +57,13 @@ export class PersonErasure {
       await erasePendingPayments(this.db,alias,session,cleanupPending);
     }
     await this.processors?.retry(id);
+    for (const booking of records.bookings) await eraseEntity("bookings",booking);
+    for (const request of records.requests) await eraseEntity("availability-requests",request);
     for (const [index,alias] of records.emails.entries()) {
       const item=custody[index];
       await erasePersonSourceCustody(this.db, alias, item.custodyOnly, item.values, session);
-      await erasePersonSharedCustody(this.db, item.values, [...item.sharedFields,...item.receiptFields], item.sharedInvitees, session);
+      await erasePersonSharedCustody(this.db, item.values, item.sharedFields, item.sharedInvitees, session);
     }
-    for (const booking of records.bookings) await eraseEntity("bookings",booking);
-    for (const request of records.requests) await eraseEntity("availability-requests",request);
     const remaining=await this.records(email);
     if(remaining.bookings.length || remaining.requests.length || remaining.holds.length) throw new ErasureError("erasure_incomplete",503);
     const fence=await erasurePortability(this.db);

@@ -6607,7 +6607,7 @@
       "executable": false
     },
     "src/core/features/erasure/person.ts": {
-      "sha256": "dc37274f5bc71e5333ad13e2e55e8b65d2a91c45da3c3c8e7c68fc46fa6adb63",
+      "sha256": "0296387c410f5414e10853fa71570ece46c6dee30dd3a8365ffe47408186be06",
       "executable": false
     },
     "src/core/features/erasure/portability.ts": {
@@ -7063,7 +7063,7 @@
       "executable": false
     },
     "src/core/features/move-in/erasure.ts": {
-      "sha256": "1983a61c6f6d202d699dda5c050884ecca3fe4f74fe4774dec3f208e56bdfdf8",
+      "sha256": "5e5c20590ac8a965bc9bec34ae8641e939249ad20cc6c5a67edf46844b51afc0",
       "executable": false
     },
     "src/core/features/move-in/external-source.ts": {
@@ -7107,7 +7107,7 @@
       "executable": false
     },
     "src/core/features/move-in/person-values.ts": {
-      "sha256": "02010b5bed40b13fc6d5e68fe74e028026e6d4a49f55725f0d7e7876ce60eca9",
+      "sha256": "17e43499c1996a59c47e66a869e2a4bedd32aef9f0c6a78792b8c3b2a2cb2b4e",
       "executable": false
     },
     "src/core/features/move-in/planning.ts": {
@@ -10295,7 +10295,7 @@
       "executable": false
     },
     "tests/move-in-organization-review.test.mjs": {
-      "sha256": "b1e21e8ccbe143abef72121b0fff2a7b95e41ad172be32a9391f64b9037bb1bc",
+      "sha256": "758bb66b6d0c876fff2ea0adebb428c4dc34e5a78d6b25b21f09e6bcfcbf2cc9",
       "executable": false
     },
     "tests/move-in-organization.test.mjs": {

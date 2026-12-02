@@ -49,7 +49,8 @@ function sharedInviteeFields(plans: Iterable<ImportPlan>, candidates: D1FieldRed
  * Inside another person's imported booking only the person's invitee object is
  * theirs; `sharedFields` selects its leaves for field redaction. */
 export async function importPersonValues(db: D1Database, email: string, session: SessionRecord, bookingId?: string) {
-  const values = new Set<string>([email, foldEmail(email)]), custodyOnly = new Set<string>();
+  const values = new Set<string>([email, foldEmail(email)]);
+  const custodyOnly = new Map<string, Set<string>>();
   const receiptIds = new Set<string>();
   const candidates: D1FieldRedaction[] = [], sharedInvitees = new Set<string>();
   let hasCustody = false;
@@ -71,9 +72,6 @@ export async function importPersonValues(db: D1Database, email: string, session:
       if (invitees.length) {
         hasCustody = true;
         const id = stableId(entry.source.sourceId);
-        if (!bookingId || bookingId === id) {
-          for (const person of invitees) if (typeof person.uri === 'string') receiptIds.add(person.uri);
-        }
         const native = await db.prepare('SELECT invitee_email FROM bookings WHERE id=?').bind(id).first<{ invitee_email: string }>();
         // The event identity belongs to its active invitee, not every invitee in
         // the saved event. Also inspect retained effects: an undone or pending
@@ -85,14 +83,21 @@ export async function importPersonValues(db: D1Database, email: string, session:
           raw.forEach((invitee, index) => { if (invitees.includes(invitee)) leaves(invitee, ['raw', 'invitees', index], candidates); });
           for (const person of invitees) if (typeof person.uri === 'string') sharedInvitees.add(person.uri);
         } else {
-          if (!bookingId || bookingId === id) receiptIds.add(entry.source.sourceId);
-          if (!native) custodyOnly.add(entry.source.sourceId);
+          const sourceId = entry.source.sourceId;
+          const ids = [sourceId, ...invitees.flatMap(person => typeof person.uri === 'string' ? [person.uri] : [])];
+          if (!bookingId || bookingId === id) for (const identifier of ids) receiptIds.add(identifier);
+          if (!native) {
+            const retained = custodyOnly.get(sourceId) ?? new Set<string>();
+            for (const identifier of ids) retained.add(identifier);
+            custodyOnly.set(sourceId, retained);
+          }
         }
       }
     }
   }
   const guards = readonlyChecks(exactRows('ik_jobs', ['id', 'fingerprint'], jobs, { sql: 'destination=?', params: [context.destination] }));
   const receiptFields = receiptRedactions(plans.values(),receiptIds);
-  const sharedFields = sharedInviteeFields(plans.values(), candidates, email);
-  return { receiptFields, values: [...values], custodyOnly: [...custodyOnly], sharedFields, sharedInvitees: [...sharedInvitees], oversized: [...sharedFields,...receiptFields].some(field => field.value.length > selectorLimit), hasCustody, guards };
+  const sharedFields = [...sharedInviteeFields(plans.values(), candidates, email), ...receiptRedactions(plans.values(), sharedInvitees)];
+  const sources = [...custodyOnly].map(([sourceId, ids]) => ({sourceId, fields:receiptRedactions(plans.values(),ids)}));
+  return { receiptFields, values: [...values], custodyOnly: sources, sharedFields, sharedInvitees: [...sharedInvitees], oversized: [...sharedFields,...receiptFields].some(field => field.value.length > selectorLimit), hasCustody, guards };
 }
