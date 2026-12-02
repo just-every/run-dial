@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.5 — 2026-12-03
+
+Dial 0.5.5 opens filled for a business an agent sets up. `rer setup --answers` with a `company` (name, time zone, introduction, the people named on the page, services with their lengths, and weekly hours) becomes the public booking page at `/book/<name-as-handle>`: the host profile, Your hours, and one event type per service on those hours, published once as the installer. Each service takes place at the company's address, on its phone, or as a call to the invitee. The owner's own profile, hours and event types always win, a demo never applies it, and mail and calendar stay the owner's steps; the owner still copies the first link and finishes `/setup`. It pins rer 0.2.179, whose restore holds restored staff until the owner invites them again.
+
+There are no migrations.
+
 ## 0.5.4 — 2026-12-01
 
 Dial 0.5.4 shows the business name saved by rer setup, not "Dial", across the signed-in workspace: the navigation wordmark, the setup header, operator sign-in, browser titles and the page-not-found message. Long names wrap on narrow screens, and the Dev/Demo marker stays beside the name. It pins rer 0.2.163, whose rer setup writes that name to src/branding.json.

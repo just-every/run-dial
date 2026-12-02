@@ -1,23 +1,21 @@
 {
-  "version": "0.5.4",
-  "previousVersion": "0.5.3",
-  "rer": "0.2.163",
-  "date": "2026-12-01",
-  "publicReleaseNotes": "Dial 0.5.4 shows the business name saved by rer setup, not \"Dial\", across the signed-in workspace: the navigation wordmark, the setup header, operator sign-in, browser titles and the page-not-found message. Long names wrap on narrow screens, and the Dev/Demo marker stays beside the name. It pins rer 0.2.163, whose rer setup writes that name to src/branding.json.\n\nThere are no migrations.",
+  "version": "0.5.5",
+  "previousVersion": "0.5.4",
+  "rer": "0.2.179",
+  "date": "2026-12-03",
+  "publicReleaseNotes": "Dial 0.5.5 opens filled for a business an agent sets up: rer setup's company (its name, time zone, introduction, the people named on the page, services with their lengths, and weekly hours) becomes the public booking page at /book/<name-as-handle>, with each service published on Your hours, once, as the installer. The owner's own profile, hours and event types always win, a demo never applies it, and mail and calendar stay the owner's steps. It pins rer 0.2.179, whose restore holds restored staff until the owner invites them again.\n\nThere are no migrations.",
   "screenshots": [
     {
       "path": ".github/assets/screenshots/bookings-1600.webp",
-      "alt": "Dial’s Bookings workspace showing confirmed, rescheduled and cancelled bookings, with host and invitee times.",
+      "alt": "Dial\u2019s Bookings workspace showing confirmed, rescheduled and cancelled bookings, with host and invitee times.",
       "caption": "The Bookings workspace shows the booking state and time for each participant.",
       "width": 1600,
       "height": 1000
     }
   ],
-  "contractChanges": {
-    "EMBED-002": "Partial. Settings supplies an unpacked Chrome and Edge extension. Its host-scoped PKCE grant can hold three available times for 48 hours and copy individual booking links into a message. Disconnecting the grant blocks the next offer."
-  },
+  "contractChanges": {},
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Update Dial 0.5.3 in place with the pinned rer 0.2.163; there are no migrations. Keep the installation's src/branding.json if it holds the business name; if the installation has none, run rer setup (or write {\"name\": \"<business name>\", \"primaryColor\": \"#1d1c1a\"} to src/branding.json), then rebuild and redeploy as usual."
+  "agentUpdateInstructions": "Update Dial 0.5.4 in place with the pinned rer 0.2.179; there are no migrations. To fill a new installation for a business, give rer setup --answers a company (name, timeZone, address or phone, about, people, offers, hours) before its first start; an existing installation keeps its profile, hours and event types. Rebuild and redeploy as usual."
 }
