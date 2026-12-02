@@ -5,7 +5,7 @@ import { admitErasure, erasureAuthority } from "./admission";
 import { addressRemainders, deleteRows } from "./address";
 import { foldEmail, emailFoldSql } from "./identity";
 import { operatorGraph } from "./operator-graph";
-import { eraseImportedOperator } from "../move-in/erasure";
+import { eraseImportedOperator } from "../move-in";
 import { nowIso } from "../../shared/ids";
 
 /** Base has already authorized and revoked access inside the notification gate.
