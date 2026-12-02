@@ -907,7 +907,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "7faf9e53ffd570d1f56ba33a1dd56b3c6cc76e5b2d603be5f6198ca329aed6cf",
+      "sha256": "ff364e146496445d1f6a895f9603d81b1e34d404de8e41138c7f4a500855a85c",
       "executable": false
     },
     "BASELINE.md": {
@@ -4371,11 +4371,11 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "cfa753fb522bab4e7845006857bcd92b1e1912ff12986851f7edadabf388e9c4",
+      "sha256": "2f4e4ac0af270c28d4f6bef8a2dba1162bc89c62c1a0122aa66dc430ea436092",
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "c4182a275b7bb81c2d653b7b51384117e809a49e097ca5b29769b77fddca6d22",
+      "sha256": "566d0d015e8f48a11c71f035cc90f66ec9748bc9dd2aaf5ca95c66e30321a99f",
       "executable": false
     },
     "public/brand/band.svg": {
@@ -4399,7 +4399,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "37beab5515d189c70f4b19d344fbdfad6188e56f75b9d997cb2cd0ae805e7c49",
+      "sha256": "fa3037d1c0fb2033b1136b5340147c1dc1294caccb009cc1c353352759f69f0b",
       "executable": false
     },
     "RELEASE.json": {
@@ -4507,7 +4507,7 @@
       "executable": false
     },
     "scripts/archive/policy.mjs": {
-      "sha256": "f19fcc0bd1acef2c6b33684516348f35b9cf3911da9706e2c6bbaab5111fe81a",
+      "sha256": "5b59772203338d84c60c36c00bc21b95a7e30b5cdbc7c7755ee8a3aaacb88886",
       "executable": false
     },
     "scripts/archive/prior-schemas.mjs": {
@@ -5403,7 +5403,7 @@
       "executable": false
     },
     "src/base/deployment-health.ts": {
-      "sha256": "49f4dac80429ea7d9477b40799a6242f9af4870f3229df70d0ac1f635476b8b7",
+      "sha256": "91c415c88e78c5136f489f12b20582939187be59f7933ad7e218cd548c9e2f31",
       "executable": false
     },
     "src/base/dispatch.ts": {
@@ -5546,6 +5546,10 @@
       "sha256": "bbc6c2618cbe8b543679050591ed0b2cf666f56db62980260bf58367a923342c",
       "executable": false
     },
+    "src/core/app/first-run.ts": {
+      "sha256": "1e98daf50c7ee50ce94992f82c80434cfca781ca59b369a90fc6e4584f173949",
+      "executable": false
+    },
     "src/core/app/hono.ts": {
       "sha256": "cfbe5ff868bc138c3f5c98b7ceb1adb68cc415baa400d55405dc58de44b0541e",
       "executable": false
@@ -5683,7 +5687,7 @@
       "executable": false
     },
     "src/core/app/worker.ts": {
-      "sha256": "4eb871bb1f1ddd0b7b239cd30dffafb377c78d0246566977ee507bbe53f45432",
+      "sha256": "eaad5dda53fb90a81c2b039cae57d55ca01d8a3dff600e36787c9fc0bdce92ad",
       "executable": false
     },
     "src/core/app/workspace-reads.server.ts": {
@@ -6935,7 +6939,7 @@
       "executable": false
     },
     "src/core/features/host-profile/routes.ts": {
-      "sha256": "3e8e04e9b7bbc52017977192edc485945bc4c484d9fc8c8b4f4d1b2d2f0890eb",
+      "sha256": "14feadb7cde378d872bbb7f1032f11308531c5be3bff22b0c7b04bf3943e725e",
       "executable": false
     },
     "src/core/features/host-profile/service.ts": {
@@ -8754,6 +8758,10 @@
       "sha256": "3fa332099d96c2c43692287266233184a5ec1ff849ad8ecbe2474e5af2772e9d",
       "executable": false
     },
+    "src/first-run.json": {
+      "sha256": "eafbdba739420b1c1198e181a4954c6a1e6cb425bfcd75325a2f3fa29099d0cc",
+      "executable": false
+    },
     "src/identity.ts": {
       "sha256": "66c6e2713565c15d0a942cb28424460d646472434d5880bdde4c87d34d23e916",
       "executable": false
@@ -9995,15 +10003,15 @@
       "executable": false
     },
     "tests/first-run.test.mjs": {
-      "sha256": "6e24a39e77942271c5bf17d9400490947a04b795f918bde40c0ec5a869605e9f",
+      "sha256": "b3d06c2855777ad3ba0f95729f25a5df87bf8d964bc0ab75fa610320843f87a7",
       "executable": false
     },
     "tests/first-run/fixture.mjs": {
-      "sha256": "8476154d1dfb3e0e5816d616176772b95386b1df8200c311af110c6959235336",
+      "sha256": "7c7fca9fa28c0fc284163fc7f20ef51d2e9081e04d095a7d7f287ed132d070dd",
       "executable": false
     },
     "tests/first-run/worker.mjs": {
-      "sha256": "6422977e102f9558c4469f44bb326e215f92c012ff2113a4bce01846760a23a8",
+      "sha256": "564663db1ab3df1ff0c1b6dc6e3efe2cdca4f1dcc1db625d90aac3f1e6228fe5",
       "executable": false
     },
     "tests/fixtures/archive/listed-bb5d650f.rer": {
