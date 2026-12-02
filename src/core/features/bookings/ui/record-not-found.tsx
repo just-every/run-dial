@@ -1,3 +1,4 @@
+import branding from "../../../../branding.json";
 import { Link } from "@tanstack/react-router";
 import { EmptyState } from "../../../app/ui/empty-state";
 import { buttonClassName } from "../../../app/ui/primitives";
@@ -9,5 +10,5 @@ export function RecordNotFound({ kind, back }: { kind: keyof typeof lists; back:
 }
 
 export function AppNotFound() {
-  return <EmptyState title="Page not found" description="This address does not match a page in Dial." action={<Link to="/app" className={buttonClassName()}>Back to overview</Link>} />;
+  return <EmptyState title="Page not found" description={`This address does not match a page in ${branding.name}.`} action={<Link to="/app" className={buttonClassName()}>Back to overview</Link>} />;
 }

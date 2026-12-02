@@ -7,6 +7,10 @@
 @import "../features/event-types/ui/event-page.css";
 @import "../features/event-types/ui/advanced-sheet.css";
 
+.app-brand-name { display: inline-flex; align-items: baseline; min-width: 0; line-height: 1.08; }
+.app-brand-name > span { min-width: 0; overflow-wrap: anywhere; }
+.app-brand-name::after { flex: none; white-space: pre; }
+
 @theme inline {
   --color-paper: var(--paper);
   --color-sidebar: var(--sidebar);
