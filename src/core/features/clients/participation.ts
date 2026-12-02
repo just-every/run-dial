@@ -12,4 +12,4 @@ export const clientParticipationSql = `client_participation AS (
 
 /** The JSON address set is bound by the caller, including inside write batches. */
 export const clientExistsSql = `EXISTS(WITH ${clientParticipationSql}
-  SELECT 1 FROM client_participation WHERE email IN(SELECT value FROM json_each(?)))`;
+  SELECT 1 FROM (SELECT email FROM client_participation UNION ALL SELECT a.email FROM client_aliases a JOIN client_profiles c ON c.id=a.client_id WHERE c.name IS NOT NULL) WHERE email IN(SELECT value FROM json_each(?)))`;

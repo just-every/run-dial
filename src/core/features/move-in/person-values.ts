@@ -3,12 +3,15 @@ import { exactRows } from '../../../../modules/import-kit/src/d1/sets.ts';
 import { readonlyChecks } from '../../../../modules/import-kit/src/d1/database.ts';
 import type { SourceRecord, ImportPlan } from '../../../../modules/import-kit/src/types.ts';
 import type { D1FieldRedaction } from '../../../../modules/import-kit/src/d1/index.ts';
+import { isAcuityPlan } from './facts';
+import { acuityErasureUri } from './erased-invitees';
 import { importContext } from './service';
 import { stableId, type NativeValue } from './model';
 import { foldEmail, emailFoldSql } from '../erasure';
 import type { SessionRecord } from '../operators';
 
 type Invitee = { email?: unknown; uri?: unknown };
+export type PersonSource = {id:string;sourceId:string;erasureUris:string[]};
 export function personInvitees(source: SourceRecord, email: string): Invitee[] {
   if (source.kind !== 'booking') return [];
   const raw = (source.payload as { raw?: { invitees?: Invitee[] } })?.raw;
@@ -48,8 +51,8 @@ function sharedInviteeFields(plans: Iterable<ImportPlan>, candidates: D1FieldRed
  * Inside another person's imported booking only the person's invitee object is
  * theirs; `sharedFields` selects its leaves for field redaction. */
 export async function importPersonValues(db: D1Database, email: string, session: SessionRecord, bookingId?: string) {
-  const values = new Set<string>([email, foldEmail(email)]), custodyOnly = new Set<string>();
-  const candidates: D1FieldRedaction[] = [], sharedInvitees = new Set<string>();
+  const values = new Set<string>([email, foldEmail(email)]), custodyOnly = new Map<string,PersonSource>(), bookingErasureUris = new Set<string>();
+  const candidates: D1FieldRedaction[] = [], sharedInvitees = new Set<string>(), clients = new Map<string, PersonSource>();
   let hasCustody = false;
   const rows = (await db.prepare(`SELECT invitee_email FROM bookings WHERE ${bookingId ? 'id=?' : 'invitee_email_folded=?'}`).bind(bookingId ?? foldEmail(email)).all<{ invitee_email: string }>()).results;
   for (const row of rows) add(values, row.invitee_email);
@@ -61,14 +64,26 @@ export async function importPersonValues(db: D1Database, email: string, session:
   const jobs = (await db.prepare("SELECT * FROM ik_jobs WHERE destination='dial'").all<{ id: string; fingerprint: string; plan_json: string }>()).results;
   const plans = await loadPlans(jobs, db, context.storage.targets.planCodec);
   for (const job of jobs) {
-    const plan = plans.get(job.id)!;
+    const plan = plans.get(job.id)!, acuity = isAcuityPlan(plan);
     for (const entry of plan.entries) {
       if (entry.erased) continue;
+      if (!bookingId && entry.source.kind === 'client') {
+        const raw = (entry.source.payload as {raw?: {email?: unknown}})?.raw;
+        const address = raw?.email;
+        if (typeof address === 'string' && foldEmail(address) === foldEmail(email)) {
+          const sourceId = entry.source.sourceId;
+          const uri=acuityErasureUri(raw);
+          clients.set(sourceId,{sourceId,id:stableId(sourceId),erasureUris:uri?[uri]:[]});
+          add(values, address);
+        }
+      }
       const invitees = personInvitees(entry.source, email);
       for (const person of invitees) { add(values, person.email); add(values, person.uri); }
       if (invitees.length) {
         hasCustody = true;
-        const id = stableId(entry.source.sourceId);
+        const sourceId=entry.source.sourceId,id=stableId(sourceId);
+        const erasureUris=acuity?invitees.map(acuityErasureUri).filter((uri):uri is string=>Boolean(uri)):[];
+        if (bookingId===id) for (const uri of erasureUris) bookingErasureUris.add(uri);
         const native = await db.prepare('SELECT invitee_email FROM bookings WHERE id=?').bind(id).first<{ invitee_email: string }>();
         // The event identity belongs to its active invitee, not every invitee in
         // the saved event. Also inspect retained effects: an undone or pending
@@ -79,11 +94,11 @@ export async function importPersonValues(db: D1Database, email: string, session:
           const raw = (entry.source.payload as { raw?: { invitees?: Invitee[] } }).raw?.invitees ?? [];
           raw.forEach((invitee, index) => { if (invitees.includes(invitee)) leaves(invitee, ['raw', 'invitees', index], candidates); });
           for (const person of invitees) if (typeof person.uri === 'string') sharedInvitees.add(person.uri);
-        } else if (!native) custodyOnly.add(entry.source.sourceId);
+        } else if (!native) custodyOnly.set(sourceId,{sourceId,id,erasureUris});
       }
     }
   }
   const guards = readonlyChecks(exactRows('ik_jobs', ['id', 'fingerprint'], jobs, { sql: 'destination=?', params: [context.destination] }));
   const sharedFields = sharedInviteeFields(plans.values(), candidates, email);
-  return { values: [...values], custodyOnly: [...custodyOnly], sharedFields, sharedInvitees: [...sharedInvitees], oversized: sharedFields.some(field => field.value.length > selectorLimit), hasCustody, guards };
+  return { values: [...values], custodyOnly: [...custodyOnly.values()], bookingErasureUris: [...bookingErasureUris], clients: [...clients.values()], sharedFields, sharedInvitees: [...sharedInvitees], oversized: sharedFields.some(field => field.value.length > selectorLimit), hasCustody, guards };
 }

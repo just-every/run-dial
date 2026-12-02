@@ -3,7 +3,7 @@
   "previousVersion": "0.5.3",
   "rer": "0.2.163",
   "date": "2026-12-01",
-  "publicReleaseNotes": "Dial 0.5.4 shows the business name saved by rer setup, not \"Dial\", across the signed-in workspace: the navigation wordmark, the setup header, operator sign-in, browser titles and the page-not-found message. Long names wrap on narrow screens, and the Dev/Demo marker stays beside the name. It pins rer 0.2.163, whose rer setup writes that name to src/branding.json.\n\nThere are no migrations.",
+  "publicReleaseNotes": "Dial 0.5.4 shows the business name saved by rer setup, not \"Dial\", across the signed-in workspace: the navigation wordmark, the setup header, operator sign-in, browser titles and the page-not-found message. Long names wrap on narrow screens, and the Dev/Demo marker stays beside the name. It pins rer 0.2.163, whose rer setup writes that name to src/branding.json.\n\nThis candidate adds the Acuity CSV move-in and migrations 0105 for client name and phone and 0106 to keep imported booking creation silent.",
   "screenshots": [
     {
       "path": ".github/assets/screenshots/bookings-1600.webp",
@@ -18,15 +18,24 @@
     "OPER-005": "Company answers can complete a fresh booking workspace through an auditable installer receipt while preserving native owner admission and existing settings.",
     "EVENT-006": "The installer can publish appointments or request-only offers using offline readiness checks. Other mail configurations retain draft offers for manual publication.",
     "HOME-001": "A seeded installation with a listed published event takes signed-out visitors to the canonical booking profile.",
-    "EMBED-002": "Partial. Settings supplies an unpacked Chrome and Edge extension. Its host-scoped PKCE grant can hold three available times for 48 hours and copy individual booking links into a message. Disconnecting the grant blocks the next offer."
+    "EMBED-002": "Partial. Settings supplies an unpacked Chrome and Edge extension. Its host-scoped PKCE grant can hold three available times for 48 hours and copy individual booking links into a message. Disconnecting the grant blocks the next offer.",
+    "MIGRATE-002": "Partial. Acuity appointment and client CSVs use the reviewed move-in door with row dispositions, native client records and silent idempotent application."
   },
   "extensionPointChanges": [],
   "migrations": [
     {
       "id": "0105_first_content.sql",
       "buyerSteps": "Apply through the normal migration runner. Existing profiles, events and hours retain their values."
+    },
+    {
+      "id": "0106_imported_client_details.sql",
+      "buyerSteps": "Preserve a verified backup, then apply the additive migration in filename order with the existing Dial migration tooling."
+    },
+    {
+      "id": "0107_silent_import_webhooks.sql",
+      "buyerSteps": "Apply after migration 0106. Imported creation history stops queueing booking webhooks."
     }
   ],
   "breaking": false,
-  "agentUpdateInstructions": "Update Dial 0.5.3 in place with the pinned rer 0.2.174 and apply migration 0105_first_content.sql through the normal runner. Preserve the installation's src/branding.json and existing scheduling data. On a fresh installation, run rer setup --answers with the company's appointment offers and hours to initialise the workspace."
+  "agentUpdateInstructions": "Update Dial 0.5.3 in place with the pinned rer 0.2.174 and apply migrations 0105_first_content.sql, 0106_imported_client_details.sql and 0107_silent_import_webhooks.sql in filename order through the normal runner (preserve a verified backup first). Imported creation history stops queueing booking webhooks. Preserve the installation's src/branding.json and existing scheduling data. On a fresh installation, run rer setup --answers with the company's appointment offers and hours to initialise the workspace."
 }

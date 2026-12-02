@@ -1,5 +1,6 @@
 # Move in from saved scheduling data
 
+For Acuity Scheduling, use the [appointment and client CSV guide](importing-acuity.md).
 For Cal.com or SavvyCal, use the [scheduler API capture guide](importing-schedulers.md).
 For Doodle and other schedulers, use the [CSV and calendar templates](importing-templates.md).
 
@@ -29,7 +30,7 @@ catch-up can see cancellations and reschedules), and each event's `/invitees`,
 following every `pagination.next_page` including empty pages. Create
 manifest version 1 with capturedAt and files with name, resource, page, size,
 sha256 and capturedAt, matching the command's format. No token, request URL or
-cursor belongs in the manifest. CSV is not accepted because the reviewed public
+cursor belongs in the manifest. Calendly CSV is not accepted because the reviewed public
 help does not specify a complete stable export column schema.
 
 Select manifest.json and all response files together in **Settings → Move in**.

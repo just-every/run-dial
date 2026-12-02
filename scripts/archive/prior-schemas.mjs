@@ -12,6 +12,10 @@ const json = new DatabaseSync(':memory:');
 const confirmation = json.prepare("SELECT CASE WHEN json_type(?1, '$.inviteeConfirmationEnabled') IS NULL THEN json_set(?1, '$.inviteeConfirmationEnabled', json('true')) ELSE ?1 END AS templates_json");
 const invitation = json.prepare("SELECT CASE WHEN json_type(?1, '$.invitationManageLinkEnabled') IS NULL THEN json_set(?1, '$.invitationManageLinkEnabled', json('true')) ELSE ?1 END AS templates_json");
 export const rowUpgrades = {
+  // Import creation history no longer publishes webhooks. Archived rows keep their shape.
+  'core/0107_silent_import_webhooks.sql': (_table, row) => row,
+  // Archives before Acuity move-in have no curated client name or phone.
+  'core/0106_imported_client_details.sql': (table, row) => table === 'client_profiles' ? { ...row, name: null, phone: null } : row,
   // Earlier archives had no installer content receipt.
   'core/0105_first_content.sql': (_table, row) => row,
   // Older events retain the same English confirmation after restoration.

@@ -5,7 +5,7 @@ import type { SourceData } from './source';
 import { stableId, safeText, type Accounting, type Choices, type NativeValue, type Row, type Snapshot } from './model';
 import { mapLocations } from './map-locations';
 const questionKinds={string:'text',text:'textarea',single_select:'single_choice',multi_select:'multiple_choice'} as const;
-export function mapEvent(raw:SourceData['event_types'][number],data:SourceData,choices:Choices,snapshot:Snapshot,zone:string,asOf:string){
+export function mapEvent(raw:SourceData['event_types'][number],data:SourceData,choices:Choices,snapshot:Snapshot,zone:string,asOf:string,acuity=false){
  const id=stableId(raw.uri),accounting:Accounting[]=[];
  const add=(kind:Accounting['kind'],name:string,outcome:Accounting['outcome'],reason:string)=>accounting.push({kind,sourceId:raw.uri,name,outcome,reason});
  const association=data.event_availability.find(s=>s.event_type===raw.uri)?.availability_rule;
@@ -21,7 +21,7 @@ export function mapEvent(raw:SourceData['event_types'][number],data:SourceData,c
  if(!/^#[0-9a-f]{6}$/iu.test(raw.color))throw new Error('Colour must be a six-digit hexadecimal colour.');
  if(!raw.slug||!/^[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(raw.slug)||raw.slug.length>80)throw new Error('Choose a valid event slug in the source before saving again.');
  let slug=raw.slug,n=2;while(snapshot.slugs.includes(slug)&&!snapshot.existing.has(id))slug=`${raw.slug.slice(0,70)}-${n++}`;
- add('eventTypes',title,'changed',`Imported as draft${!raw.active?'; source inactive':''}${slug!==raw.slug?`; slug changed to ${slug}`:''}.`);
+ add('eventTypes',title,'changed',acuity?'Draft inferred from appointment title and first observed duration. The CSV has no service definitions or archive state.':`Imported as draft${!raw.active?'; source inactive':''}${slug!==raw.slug?`; slug changed to ${slug}`:''}.`);
  const {location,accounting:locations,eventReason}=mapLocations(raw.locations??[],choices.locations?.[raw.uri]);
  for(const item of locations)add('locations',item.name,item.outcome,item.reason);
  if(eventReason)accounting[0].reason+=` ${eventReason}`;

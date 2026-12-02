@@ -184,7 +184,9 @@
                   "availability",
                   "overrides",
                   "settings",
-                  "bookings"
+                  "bookings",
+                  "clients",
+                  "calendars"
                 ]
               },
               "sourceId": {
@@ -396,6 +398,11 @@
               "type": "integer",
               "minimum": 0,
               "maximum": 9007199254740991
+            },
+            "clients": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
             }
           },
           "required": [
@@ -452,6 +459,11 @@
               "type": "integer",
               "minimum": 0,
               "maximum": 9007199254740991
+            },
+            "alreadyHere": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
             }
           },
           "required": [
@@ -482,7 +494,9 @@
                   "availability",
                   "overrides",
                   "settings",
-                  "bookings"
+                  "bookings",
+                  "clients",
+                  "calendars"
                 ]
               },
               "sourceId": {
@@ -516,7 +530,8 @@
                   "skippedEvent",
                   "overlapping",
                   "invalid",
-                  "movedAtSource"
+                  "movedAtSource",
+                  "alreadyHere"
                 ]
               }
             },
