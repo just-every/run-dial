@@ -2924,13 +2924,16 @@
     {
       "path": "src/base/deployment-health.ts",
       "originPath": "foundation/runtime/deployment-health.ts",
-      "revision": "6d38b54a6401879989e8d1f7ab4a02ffbdb4c46c",
+      "revision": "a9f9e1b633d9db3334b045af9fc4b335e238ee4f",
       "files": {
-        "src/base/deployment-health.ts": "49f4dac80429ea7d9477b40799a6242f9af4870f3229df70d0ac1f635476b8b7"
+        "src/base/deployment-health.ts": "91c415c88e78c5136f489f12b20582939187be59f7933ad7e218cd548c9e2f31"
       },
       "modes": {
         "src/base/deployment-health.ts": "100644"
-      }
+      },
+      "originFiles": [
+        "foundation/runtime/deployment-health.ts"
+      ]
     },
     {
       "path": "src/base/dispatch.ts",
