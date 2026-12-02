@@ -9959,7 +9959,7 @@
       "executable": false
     },
     "tests/export-base-adoption.test.mjs": {
-      "sha256": "7a89881f4da1a0e15bf70a0f4f868250e7c8cbd8599b5b55fc59e4a85bd9cc79",
+      "sha256": "a9947bb45a04e78eba8b813677b494041bf5a054809018653c71be9734ad6945",
       "executable": false
     },
     "tests/export-creation-guards.test.mjs": {
