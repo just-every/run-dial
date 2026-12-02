@@ -27,12 +27,12 @@ const contentSchema = z.object({
   phone: z.string().trim().max(1000).optional(),
   offers: z.array(z.object({ name: z.string().trim().min(1).max(160), minutes: z.number().int().min(5).max(480).optional(), description: z.string().trim().max(4000).optional() })).min(1).max(25),
   people: z.array(z.object({ name: z.string().trim().min(1), role: z.string().trim().optional() })).optional(),
-  hours: z.record(z.enum(Object.keys(weekday) as [keyof typeof weekday]), ranges),
+  hours: z.object(Object.fromEntries(Object.keys(weekday).map(day => [day, ranges.optional()])) as Record<keyof typeof weekday, z.ZodOptional<typeof ranges>>),
 });
 
 const minute = (clock: string) => { const [h, m] = clock.split(":").map(Number); return h * 60 + m; };
 function windows(hours: z.infer<typeof contentSchema>["hours"]) {
-  return recurringAvailabilitySchema.parse(Object.entries(hours).flatMap(([day, value]) => (value === null || value === "closed" ? [] : Array.isArray(value) ? value : [value])
+  return recurringAvailabilitySchema.parse(Object.entries(hours).flatMap(([day, value]) => (value == null || value === "closed" ? [] : Array.isArray(value) ? value : [value])
     .map(range => { const [start, end] = range.split("-"); return { weekday: weekday[day as keyof typeof weekday], startMinute: minute(start), endMinute: minute(end) }; })));
 }
 const slug = (text: string, fallback: string) => text.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80).replace(/-+$/, "") || fallback;
