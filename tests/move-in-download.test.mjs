@@ -5,6 +5,7 @@ import { mkdtemp, readdir, readFile, stat, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { contract } from './contract.mjs';
+import { runtime } from './move-in/runtime.mjs';
 import { download } from '../scripts/move-in/download.mjs';
 import { schedulerImports, schedulerConnections } from './move-in/scheduler-journey.mjs';
 contract('MIGRATE-004','scheduler captures and CSV or calendar templates preview losses, import silently, undo and fence erased or revoked replays',schedulerImports);
@@ -77,5 +78,15 @@ contract('DATA-003','Calendly organization download walks memberships, schedules
   const manifest=JSON.parse(await readFile(join(out,'manifest.json'),'utf8'));
   assert.equal(manifest.files.length,requests.length);
   assert.equal(manifest.files.filter(file=>file.resource==='event_availability').length,7);
+  const files=await Promise.all((await readdir(out)).map(async name=>({name,bytes:await readFile(join(out,name))})));
+  const rt=await runtime({ownerEmail:'owner@example.com'});
+  try {
+   const response=await rt.upload('preview',files,{asOf:manifest.capturedAt});
+   assert.equal(response.status,200,'Downloader output is accepted unchanged by the native import door');
+   const {report}=await response.json();
+   assert.equal(report.counts.memberships.imported,24);
+   assert.equal(report.counts.bookings.imported,40);
+   assert.deepEqual(rt.calls,[]);
+  }finally{await rt.close();}
  }finally{await rm(root,{recursive:true,force:true});}
 });

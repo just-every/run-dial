@@ -7034,8 +7034,12 @@
       "sha256": "f8e514f1cc81209303dc14112dbacceadc182ceb861b5999ac5047ab1df34026",
       "executable": false
     },
+    "src/core/features/move-in/calendly-pages.ts": {
+      "sha256": "4ea8e2e82f8f71beeca948e1655fbce981392f9b7ce6826a27d01d65c60abe5a",
+      "executable": false
+    },
     "src/core/features/move-in/calendly-source.ts": {
-      "sha256": "54b15e7e1891057fab89a9f547d678992e89c69733de5dafe2d389cf5e68ad35",
+      "sha256": "56f310929b3f2ce062117a94bfefbf4944f9769605ea98210159abdb5f81a242",
       "executable": false
     },
     "src/core/features/move-in/catch-up.ts": {
@@ -7079,7 +7083,7 @@
       "executable": false
     },
     "src/core/features/move-in/map-events.ts": {
-      "sha256": "b9109eff81bfea1e8163a5b6aeed470838be84c5d9551446610f366a62e93e83",
+      "sha256": "f0148be946b3f78dae80e335ab09b32d95398f28b338ffce05200be5dc51bef7",
       "executable": false
     },
     "src/core/features/move-in/map-locations.ts": {
@@ -10287,11 +10291,11 @@
       "executable": false
     },
     "tests/move-in-download.test.mjs": {
-      "sha256": "4f526c253ce2122efc65e42a531e071161be0224c11e7a666cc6ba16dca268ff",
+      "sha256": "ee9bbc6a7f9f379066529429d80dfd8a766a39753afd528beceabaaec423ffd5",
       "executable": false
     },
     "tests/move-in-organization-review.test.mjs": {
-      "sha256": "7c339d2b35b16f104b14f8890f88f64f45fc7777d80b7d94218832cca995fb1b",
+      "sha256": "c445d292505b54f31c75a859350e613fe1de9d31248483485c74e1f986e2f194",
       "executable": false
     },
     "tests/move-in-organization.test.mjs": {

@@ -1,8 +1,10 @@
+import { verifyCollectionChains, type CollectionChain } from './calendly-pages';
 import { z } from 'zod';
 import { readFileSource } from '../../../../modules/import-kit/src/readers/index.ts';
 import type { Json, SourceBundle } from '../../../../modules/import-kit/src/types.ts';
 export const namespace = 'saved-schedule';
 export const importLimits = { maxBytes: 8 * 1024 * 1024, maxRecords: 2500, maxRecordBytes: 512 * 1024, files: 600, events: 100, bookings: 500 };
+const parentFields:Partial<Record<Resource,string>>={schedules:'user',event_availability:'event_type',invitees:'event'};
 const uri=z.string().url().max(512);
 const text=z.string();
 const rule=z.object({type:z.enum(['wday','date']),wday:z.string().optional(),date:z.string().optional(),intervals:z.array(z.object({from:z.string(),to:z.string()}))});
@@ -38,6 +40,7 @@ export async function readCalendlyFiles(files:SavedFile[]) {
  const bundle:SourceBundle={paginationCursorPolicy:'page-token-v1',records:[],artifacts:[],diagnostics:[]};
  const data:Required<SourceData>={user:[],memberships:[],invitations:[],event_types:[],schedules:[],event_availability:[],scheduled_events:[],invitees:[]};
  const origins=new Map<string,{name:string;sha256:string}>();
+ const chains:CollectionChain[]=[];
  const ids=new Set<string>();const listed=new Set<string>();
  const organization=manifest.files.some(file=>file.resource==='memberships'||file.resource==='invitations');
  for(const [index,item] of manifest.files.entries()){
@@ -49,6 +52,7 @@ export async function readCalendlyFiles(files:SavedFile[]) {
     const root=z.object({resource:z.unknown().optional(),collection:z.array(z.unknown()).optional(),pagination:z.object({next_page:z.string().nullable().optional()}).passthrough().optional()}).passthrough().parse(value);
     const rows=item.resource==='user'?[root.resource]:root.collection;if(!rows)throw new Error('shape');
     if(organization&&item.resource!=='user'){
+     if(item.page===1)chains.push({resource:item.resource,parents:new Set()});
      const previous=manifest.files[index-1];
      if(item.page!==1&&(previous?.resource!==item.resource||previous.page+1!==item.page))throw new Error('incomplete pagination');
      if(root.pagination?.next_page===undefined||Boolean(root.pagination.previous_page)!==(item.page>1))throw new Error('incomplete pagination');
@@ -56,7 +60,16 @@ export async function readCalendlyFiles(files:SavedFile[]) {
      const continuation=next?.resource===item.resource&&next.page===item.page+1;
      if(Boolean(root.pagination?.next_page)!==continuation)throw new Error('incomplete pagination');
     }
-    for(const raw of rows){const row=sourceSchemas[item.resource].parse(raw);const id=sourceRecordId(row);const key=`${item.resource}:${id}`;if(ids.has(key))throw new Error('duplicate source identifier');ids.add(key);origins.set(key,{name:item.name,sha256:item.sha256});(data[item.resource] as unknown[]).push(row);}
+    for(const raw of rows){
+     const row=sourceSchemas[item.resource].parse(raw);
+     const parent=parentFields[item.resource];
+     if(organization&&parent)chains.at(-1)!.parents.add(String(row[parent]));
+     const id=sourceRecordId(row),key=`${item.resource}:${id}`;
+     if(ids.has(key))throw new Error('duplicate source identifier');
+     ids.add(key);
+     origins.set(key,{name:item.name,sha256:item.sha256});
+     (data[item.resource] as unknown[]).push(row);
+    }
     return {kind:'page',sourceId:item.name,payload:value};
    }},importLimits);
    if(read.artifacts[0].sha256!==item.sha256||read.artifacts[0].size!==item.size)throw new Error('manifest hash or size mismatch');
@@ -65,6 +78,8 @@ export async function readCalendlyFiles(files:SavedFile[]) {
  }
  if(data.user.length!==1)throw new Error('The saved data must contain exactly one user.');
  if(organization){
+  if(data.memberships.length>300)throw new Error('Over capacity: the capture exceeds the 300-person Dial workspace limit.');
+  verifyCollectionChains(chains,data);
   const org=data.user[0].current_organization;
   if(!org||!data.memberships.some(row=>row.user.uri===data.user[0].uri)||[...data.memberships,...data.invitations].some(row=>row.organization!==org)){
    throw new Error('Organization captures need memberships and must match the current user’s organization.');

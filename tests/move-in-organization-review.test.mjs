@@ -20,7 +20,8 @@ async function company(edit = () => {}) {
     }
   }
   edit(pages);
-  manifest.files = manifest.files.filter(entry => pages[entry.resource] === byName[entry.name]);
+  const schedules = new Set(pages.memberships.collection.map(member=>member.user.uri));
+  manifest.files = manifest.files.filter(entry => entry.resource === 'schedules' ? schedules.has(byName[entry.name].collection[0].user) : pages[entry.resource] === byName[entry.name]);
   return refreshManifest([...manifest.files.map(entry => entry.name), 'manifest.json'].map(name => ({name, bytes:Buffer.from(JSON.stringify(byName[name]))})));
 }
 
@@ -94,6 +95,26 @@ contract(['DATA-003','MIGRATE-001'], 'organization review preserves price and sc
       manifest.bytes = Buffer.from(JSON.stringify(value));
       const response = await rt.upload('preview', files, {asOf});
       assert.equal(response.status, 400);
+    });
+    for (const omitted of ['invitations-1.json','schedules-02.json']) {
+      await t.test('missing an entire response file blocks the company move: '+omitted, async () => {
+        const files = (await company()).filter(file=>file.name!==omitted);
+        const manifest = files.find(file=>file.name==='manifest.json');
+        const value = JSON.parse(manifest.bytes);
+        value.files = value.files.filter(entry=>entry.name!==omitted);
+        manifest.bytes = Buffer.from(JSON.stringify(value));
+        assert.equal((await rt.upload('preview',files,{asOf})).status,400);
+      });
+    }
+    await t.test('an event cannot copy another host’s schedule', async () => {
+      const response = await preview(pages => {
+        pages.event_availability.collection[0].availability_rule.uri = 'https://api.calendly.com/user_availability_schedules/cedar-02';
+      });
+      assert.equal(response.status,200);
+      const {report} = await response.json();
+      assert.equal(report.events[0].mapped,null);
+      assert.equal(report.counts.bookings.imported,0);
+      assert.match(report.items.find(item=>item.kind==='eventTypes').reason,/host/i);
     });
     await t.test('availability rule type selects the weekday in the published response example', async () => {
       const response = await preview(pages => {pages.schedules.collection[0].rules = [

@@ -10,7 +10,8 @@ export function mapEvent(raw:SourceData['event_types'][number],data:SourceData,c
  const add=(kind:Accounting['kind'],name:string,outcome:Accounting['outcome'],reason:string)=>accounting.push({kind,sourceId:raw.uri,name,outcome,reason});
  const associations=data.event_availability.filter(s=>s.event_type===raw.uri);
  const association=(organization?associations.find(s=>s.availability_rule.user===data.user[0].uri):associations[0])?.availability_rule;
- const schedule=association?.rules?association:data.schedules.find(s=>s.uri===association?.uri);
+ const namedSchedule=data.schedules.find(s=>s.uri===association?.uri);
+ const schedule=association?.rules?association:namedSchedule;
  function skipSchedule(reason:string){for(const unknownRule of schedule?.rules??[]){const rule=unknownRule as SourceData['schedules'][number]['rules'][number];if(rule.type==='date')add('overrides',rule.date??'Date override','skipped',reason);else for(const interval of rule.intervals??[])add('availability',`${rule.wday??'Window'} ${interval.from}–${interval.to}`,'skipped',reason);}}
  function skipChildren(reason:string){for(const q of raw.custom_questions)add('questions',q.name,'skipped',reason);for(const loc of raw.locations??[])add('locations',loc.kind??'Location','skipped',reason);skipSchedule(reason);}
  if(raw.is_paid===true){
@@ -21,7 +22,9 @@ export function mapEvent(raw:SourceData['event_types'][number],data:SourceData,c
  if(choices.skipEvents?.includes(raw.uri)||raw.kind!=='solo'||raw.pooling_type||raw.type!=='StandardEventType'||raw.booking_method==='poll'){add('eventTypes',raw.name??raw.uri,'skipped','Owner choice or unsupported group, pooled, poll or ad hoc event.');skipChildren('Parent event is skipped.');return {id,accounting};}
  if(organization){
   const owner=(raw.profile as {owner?:string}|undefined)?.owner;
-  if(associations.length>1||(owner?owner!==data.user[0].uri:!association)){
+  const wrongHost=associations.some(row=>row.availability_rule.user&&row.availability_rule.user!==data.user[0].uri)
+   ||(namedSchedule&&namedSchedule.user!==data.user[0].uri);
+  if(wrongHost||associations.length>1||(owner?owner!==data.user[0].uri:!association)){
    add('eventTypes',raw.name??raw.uri,'skipped','Dial cannot assign this event type to its original host or host pool.');
    skipChildren('The original event host cannot be assigned in Dial.');
    return {id,accounting};
