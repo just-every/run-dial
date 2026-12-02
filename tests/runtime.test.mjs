@@ -27,11 +27,18 @@ test("operator authentication is non-enumerating, local-only, replay-safe, and r
 
   const output = captureOutput(server);
   await waitForHealth(server, output);
-  await context.test("local HTTP refuses the installer answer files and their module imports", async () => {
-    for (const name of ["first-run.json", "branding.json"]) for (const suffix of ["", "?import"]) {
-      const response = await fetch(`${origin}/src/${name}${suffix}`);
-      assert.equal(response.ok, false, `${name}${suffix} must stay private`);
+  await context.test("local HTTP keeps company inputs private and exposes only the public name", async () => {
+    for (const path of ["first-run.json", "first-run.json?import", "branding.json"]) {
+      const response = await fetch(`${origin}/src/${path}`);
+      assert.equal(response.ok, false, `${path} must stay private`);
     }
+    const response = await fetch(`${origin}/src/branding.json?import`);
+    assert.equal(response.status, 200);
+    const module = await response.text();
+    const publicData = module.match(/^export default (.+);$/m);
+    assert.ok(publicData, "the branding module has a public projection");
+    assert.deepEqual(Object.keys(JSON.parse(publicData[1])), ["name"]);
+    assert.doesNotMatch(module, /\bexport\s+(?:const|let|var)\b/);
   });
   await context.test(contractTitle("HOME-001", "a fresh installation serves the unclaimed Lobby and setup state without a session"), async () => {
     const fresh = await fetch(`${origin}/`);
