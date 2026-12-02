@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { contract } from "./contract.mjs";
 import { fixture, origin } from "./first-run/fixture.mjs";
 
-contract("OPER-005", "native D1 setup gates documents and completes request-only through genuine auth and development mail", async t => {
+contract("OPER-005", "native D1 setup gates documents and completes request-only through genuine auth and development mail; rer setup's company opens the booking page once", async t => {
   const { db, send, runtime, setCookie } = await fixture(t);
   const call = (path, body, headers) => send(path, { body, headers });
   assert.equal((await call("/setup")).status, 302);
@@ -69,4 +69,17 @@ contract("OPER-005", "native D1 setup gates documents and completes request-only
   assert.deepEqual(await (await call("/api/app/host-setup/complete", {})).json(), completed);
   assert.equal((await call("/setup")).headers.get("location"), "/app");
   assert.equal((await call("/app")).status, 200);
+
+  // rer setup's company (src/first-run.json content) publishes its services on its hours, and leaves the owner's profile.
+  const company = await fixture(t, { FIRST_RUN_CONTENT: JSON.stringify({ name: "Kestrel Bay Coaching", timeZone: "America/Halifax", address: "1550 Hollis Street, Halifax",
+    offers: [{ name: "Strategy call", minutes: 45 }, { name: "Resume review", minutes: 30 }], hours: { mon: "08:00-20:00", tue: ["08:00-12:00", "13:00-20:00"], sun: null } }) });
+  const workingWeek = (await company.send("/api/public/book/kestrel-bay-coaching/strategy-call/availability", { anonymous: true }));
+  assert.equal(workingWeek.status, 200, "the company's booking page is open after the first request");
+  assert.deepEqual((await company.db.prepare("SELECT slug,status,duration_minutes AS minutes,location_type AS place FROM event_types ORDER BY slug").all()).results,
+    [{ slug: "resume-review", status: "published", minutes: 30, place: "in_person" }, { slug: "strategy-call", status: "published", minutes: 45, place: "in_person" }]);
+  assert.equal((await company.db.prepare("SELECT windows_json FROM availability_schedules WHERE is_default=1").first()).windows_json, JSON.stringify([{ weekday: 1, startMinute: 480, endMinute: 1200 }, { weekday: 2, startMinute: 480, endMinute: 720 }, { weekday: 2, startMinute: 780, endMinute: 1200 }]));
+  const owned = await fixture(t, { FIRST_RUN_CONTENT: JSON.stringify({ name: "Installer name", timeZone: "UTC", offers: [{ name: "Call" }], hours: { mon: "09:00-17:00" } }) });
+  await owned.db.prepare("INSERT INTO host_profiles (id,singleton_key,handle,name,title,biography,timezone,created_at,updated_at) VALUES ('owner','default','owner','Owner name','Host','Mine','Europe/Paris',?,?)").bind(new Date().toISOString(), new Date().toISOString()).run();
+  assert.equal((await owned.send("/api/public/book/owner/call/availability", { anonymous: true })).status, 200);
+  assert.deepEqual(await owned.db.prepare("SELECT handle,name,timezone FROM host_profiles").first(), { handle: "owner", name: "Owner name", timezone: "Europe/Paris" }, "the owner's profile wins");
 });

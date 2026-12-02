@@ -10,12 +10,12 @@ const require = createRequire(import.meta.resolve('wrangler'));
 const { Miniflare } = await import(pathToFileURL(require.resolve('miniflare')));
 export const origin = 'http://127.0.0.1:15766';
 
-export async function fixture(t) {
+export async function fixture(t, extra = {}) {
   const state = await mkdtemp(join(tmpdir(), 'dial-first-run-'));
   const runtime = { ENVIRONMENT: 'development', APP_URL: origin, OWNER_EMAIL: 'owner@dial.test',
     SESSION_SECRET: 'synthetic-first-run-native-test-session-secret-at-least-32',
     SETUP_TOKEN: 'synthetic-first-run-native-test-setup-token-at-least-32',
-    MAIL_PROVIDER: 'development', MAIL_FROM: 'noreply@dial.test' };
+    MAIL_PROVIDER: 'development', MAIL_FROM: 'noreply@dial.test', ...extra };
   let worker;
   t.after(async () => { try { await worker?.dispose(); } finally { await rm(state, { recursive: true, force: true }); } });
   const compiled = await build({ entryPoints: [new URL('./worker.mjs', import.meta.url).pathname], bundle: true, format: 'esm', platform: 'browser', external: ['node:*', 'cloudflare:workers'], write: false });
