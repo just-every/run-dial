@@ -63,7 +63,7 @@ export class PersonErasure {
     for (const [index,alias] of records.emails.entries()) {
       const item=custody[index];
       await erasePersonSourceCustody(this.db, alias, item.custodyOnly, item.values, session);
-      await erasePersonSourceCustody(this.db, alias, item.clients.filter(client=>client.id!==clientTarget?.id).map(client=>client.sourceId), item.values, session, 'client');
+      await erasePersonSourceCustody(this.db, alias, item.clients.filter(client=>client.id!==clientTarget?.id), item.values, session, 'client');
       await erasePersonSharedCustody(this.db, item.values, item.sharedFields, item.sharedInvitees, session);
     }
     for (const booking of records.bookings) await eraseEntity("bookings",booking);

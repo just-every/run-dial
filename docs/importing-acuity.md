@@ -21,7 +21,7 @@ continue until the job says completed.
 | Client name, email, phone, notes | Private client record even with zero bookings. Dial uses its normalized email identity. Duplicate, existing and invalid-address rows receive individual dispositions. |
 | Appointment ID, title, client name and email, start, end, date scheduled | Stable booking identity, title and invitee, exact instants, duration, and source creation time. A daylight-saving fold or gap without an offset is rejected. |
 | Source appointment zone | The booking displays the host and source zones. The CSV provides no separate invitee zone. |
-| Appointment state | Upcoming scheduled appointments reserve time. Past and explicitly canceled rows are stored as history and do not reserve time. An unknown state without a confirmed export setting is rejected. |
+| Appointment state | Upcoming scheduled appointments reserve time when it is free of Dial bookings and holds. Past, explicitly canceled and no-show rows are stored as history without reserving time. Explicit no-shows keep their attendance mark. An unknown state without a confirmed export setting is rejected. |
 | Calendar and appointment title | Calendar names are reported. Private drafts are inferred from observed title and duration because service definitions are outside the CSV. Upcoming bookings from unassigned or deleted calendars are rejected. |
 | Intake answers | Text is carried in column order within Dial’s limits. Attachment and private file links are reported and are never fetched. |
 | Payments, codes, appointment notes, appointment phone, labels, scheduler, reschedule dates, relative client appointment age | Supplied values are reported as unmapped. Client phone and notes come from the client export. |
@@ -29,8 +29,8 @@ continue until the job says completed.
 Acuity’s order report, connected API, staff identities and login roles,
 recurring hours, service definitions and live entitlement balances fall
 outside this import. Clients have no Dial login requirement. Import sends no
-invitations, confirmations or reminders and creates no external calendar
-entries or payments. Future bookings get a private Dial manage capability
+invitations, confirmations, reminders or booking webhooks and creates no
+external calendar entries or payments. Future bookings get a private Dial manage capability
 that import never sends. Original manage links still depend on Acuity.
 
 ## Agent HTTP door
@@ -53,10 +53,15 @@ name and bytes as one multipart `files` field per CSV.
    `GET /api/app/move-in/jobs/{id}`. Undo unchanged records via
    `POST /api/app/move-in/jobs/{id}/undo`.
 
-An identical upload reuses the original job. Subsequent files use appointment
-ID and normalized email to recognize existing records and leave them as they
-are. Use one Acuity account per installation and a complete appointment date
-range for comparisons. Undo before reapplying an import with a corrected
-mapping for previously rejected rows. The limit is 8 MiB, 500 appointment
+The same files and choices reuse the original job. Catch-up reports rows
+already in Dial under `alreadyHere` and includes them in the read totals as
+skipped rows with opaque source references. A corrected export or changed
+choice can carry previously rejected rows while keeping earlier imports
+unchanged. Appointment comparisons cover rows present in the upload. Acuity
+exports can be filtered by date, calendar or form, so the absence of an
+appointment does not establish its source state.
+
+Use one Acuity account per installation. The limit is 8 MiB, 500 appointment
 rows, 100 inferred event types and 2,500 source records, including invitees
-and clients. Verification used synthetic copies of Acuity’s CSVs and local Dial.
+and clients. Verification used synthetic CSVs based on Acuity’s public
+export documentation and ran against local Dial.

@@ -22,7 +22,7 @@ const field=(row:object,key:string)=>(row as Record<string,unknown>)[key];
 /** Compare every still-future imported booking with a newer capture. Nothing is
  * changed here; a source reschedule (the old event cancelled with a rescheduled
  * invitee pointing at a new event) is one move, not a new booking. */
-export function sourceDifferences(data:SourceData,imported:ImportedBooking[],asOf:string){
+export function sourceDifferences(data:SourceData,imported:ImportedBooking[],asOf:string,completeCapture=true){
  const byId=new Map(data.scheduled_events.map(event=>[stableId(event.uri),event]));
  const eventsByUri=new Map(data.scheduled_events.map(event=>[event.uri,event]));
  const inviteesByUri=new Map(data.invitees.map(invitee=>[invitee.uri,invitee]));
@@ -31,8 +31,8 @@ export function sourceDifferences(data:SourceData,imported:ImportedBooking[],asO
   if(!['confirmed','rescheduled'].includes(booking.state)||Date.parse(booking.startAt)<=Date.parse(asOf))continue;
   const add=(kind:DifferenceKind,start:string|null=null,end:string|null=null)=>differences.push({bookingId:booking.id,kind,sourceStartAt:start&&iso(start),sourceEndAt:end&&iso(end)});
   const raw=byId.get(booking.id);
-  if(!raw){add('missing');continue;}
-  if((raw.acuity as {reason?:string}|undefined)?.reason)continue;
+  if(!raw){if(completeCapture)add('missing');continue;}
+  if(!completeCapture&&((raw.acuity as {reason?:string}).reason||raw.status==='no-show'))continue;
   const invitees=data.invitees.filter(invitee=>invitee.event===raw.uri),active=invitees.filter(invitee=>invitee.status==='active');
   if(raw.status!=='active'||!active.length){
    const next=invitees.map(invitee=>field(invitee,'rescheduled')===true&&typeof field(invitee,'new_invitee')==='string'?inviteesByUri.get(field(invitee,'new_invitee') as string):undefined).find(Boolean);

@@ -11,17 +11,17 @@ const key = (header: string) => header.trim().toLowerCase().replace(/[?_-]/gu, '
 const columns = {
   start: ['start time', 'start time and date'], end: ['end time', 'end time and date'], zone: ['time zone', 'timezone'],
   first: ['first name', 'client first name'], last: ['last name', 'client last name'], name: ['name', 'client name'],
-  email: ['email', 'email address', 'client email', 'client email address'], phone: ['phone', 'phone number', 'client phone'],
+  email: ['email', 'email address', 'client email', 'client email address'], phone: ['phone', 'phone number', 'client phone', 'client phone number'],
   type: ['type', 'appointment type'], calendar: ['calendar'], created: ['date scheduled'], id: ['appointment id'],
-  notes: ['notes', 'client notes'], age: ['days since last appointment'], status: ['status', 'appointment status'],
+  notes: ['notes', 'client notes', 'notes on the client file'], age: ['days since last appointment'], status: ['status', 'appointment status'],
   cancelled: ['canceled', 'cancelled'], noShow: ['no show'],
-  price: ['appointment price', 'price'], paid: ['paid'], amount: ['amount paid online'],
+  price: ['appointment price', 'price'], paid: ['paid', 'if the appointment was paid'], amount: ['amount paid online'],
   discount: ['certificate code', 'discount code', 'discount codes', 'discount codes used'], label: ['label'],
-  scheduledBy: ['scheduled by'], rescheduled: ['date rescheduled'],
+  scheduledBy: ['scheduled by', 'if the appointment was scheduled by a client or an acuity user'], rescheduled: ['date rescheduled'],
 } as const;
 type Column = keyof typeof columns;
 type Table = {name: string; headers: string[]; records: Record<string, string>[]};
-export type AcuityClient = {id: string; file: string; email: string; name: string; phone: string; notes: string; original: Record<string,string>};
+export type AcuityClient = {id: string; rowId: string; file: string; email: string; name: string; phone: string; notes: string; original: Record<string,string>; unmapped: string[]};
 export type AcuitySource = {clients: AcuityClient[]; reports: {id: string; file: string; items: Accounting[]}[]; origins: Map<string, string>; appointmentFiles: boolean};
 const appointmentColumns = ['start','end','first','last','email','type','calendar','created','id'] as const;
 const emailSchema = z.email().max(320);
@@ -63,6 +63,8 @@ export function readAcuityCsv(tables: Table[], choices: Choices, hostZone?: stri
     const clients = !appointments && mapped.has('email') && mapped.has('age') && (mapped.has('name') || mapped.has('first') && mapped.has('last'));
     if (!appointments && !clients) throw new Error(`Unrecognized Acuity CSV columns in ${file}. Choose an English appointment or client export downloaded from Acuity.`);
     acuity.appointmentFiles ||= appointments;
+    const knownHeaders = new Set(mapped.values());
+    const clientFields = new Set((['name','first','last','email','phone','notes'] as const).map(field=>mapped.get(field)));
     for (const [index, row] of records.entries()) {
       const get = (field: Column) => row[mapped.get(field) ?? ''] ?? '';
       const rowId = `${base}/rows/${encodeURIComponent(file)}/${index + 2}`;
@@ -70,7 +72,7 @@ export function readAcuityCsv(tables: Table[], choices: Choices, hostZone?: stri
       const email = get('email').trim();
       if (clients) {
         const id = validAcuityEmail(email) ? `${base}/clients/${sha256(foldEmail(email))}` : rowId;
-        acuity.clients.push({id, file, email, name, phone: get('phone'), notes: get('notes'), original: row});
+        acuity.clients.push({id, rowId, file, email, name, phone: get('phone'), notes: get('notes'), original: row, unmapped: headers.filter(header=>row[header] && !clientFields.has(header))});
         continue;
       }
 
@@ -103,7 +105,7 @@ export function readAcuityCsv(tables: Table[], choices: Choices, hostZone?: stri
         if (!drafts.has(eventId)) {
           const slug = type.normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/gu, '-').replace(/^-|-$/gu, '');
           const draft = {uri:eventId, name:type, slug:`${slug.slice(0, 61).replace(/-$/u, '') || 'acuity'}-${sha256(type).slice(0, 10)}`, duration, color:'#536174',
-            active:false, secret:true, kind:'solo', type:'StandardEventType', pooling_type:null, description_plain:null, custom_questions:[], locations:[], duration_options:null, acuity:true};
+            active:false, secret:true, kind:'solo', type:'StandardEventType', pooling_type:null, description_plain:null, custom_questions:[], locations:[], duration_options:null};
           drafts.set(eventId, draft);
           data.event_types.push(draft);
           acuity.origins.set(`event_types:${eventId}`, file);
@@ -117,7 +119,6 @@ export function readAcuityCsv(tables: Table[], choices: Choices, hostZone?: stri
       // reaches its retained source and originals. Duplicate rows get their own IDs.
       const uri = duplicate ? rowId : id;
       const answers: SourceData['invitees'][number]['questions_and_answers'] = [];
-      const knownHeaders = new Set(mapped.values());
       for (const [header, value] of Object.entries(row)) {
         if (!value.trim() || knownHeaders.has(header)) continue;
         if (/https?:\/\//iu.test(value) && (/file|upload|attachment|document/iu.test(header) || /acuityscheduling\.com\//iu.test(value))) {
@@ -142,12 +143,12 @@ export function readAcuityCsv(tables: Table[], choices: Choices, hostZone?: stri
       for (const field of Object.keys(unsupported) as Column[]) if (get(field).trim()) {
         losses.push({resource:'scheduled_events',sourceId:uri,field:mapped.get(field)!,reason:unsupported[field]!});
       }
-      if (status==='no-show') losses.push({resource:'scheduled_events',sourceId:uri,field:'No-show',reason:'Stored as canceled history. The CSV does not supply the native attendance actor or timestamp.'});
+      if (status==='no-show') losses.push({resource:'scheduled_events',sourceId:uri,field:'No-show actor and time',reason:'The CSV does not supply the original actor or timestamp. Dial records who imported the mark and the reviewed import time.'});
       if (!calendar && start) losses.push({resource:'scheduled_events',sourceId:uri,field:'Calendar',reason:'The row has no calendar name. Acuity leaves this field empty for a deleted calendar.'});
       if (!get('zone').trim() && zone) losses.push({resource:'scheduled_events',sourceId:uri,field:'Time zone',reason:`The CSV has no row time zone. Read the wall time in ${zone}.`});
       data.scheduled_events.push({uri,event_type:`${base}/types/${sha256(type)}`,name:type.slice(0,120),status,start_time:start,end_time:end,created_at:created,location:{},invitees_counter:{active:1,total:1,limit:1},event_memberships:[],event_guests:[],
         acuity:{reason,calendar}});
-      data.invitees.push({uri:`${uri}/invitee`,event:uri,name:name.slice(0,4000),email,timezone:zone || null,status:'active',created_at:created,questions_and_answers:answers,acuityRow:row});
+      data.invitees.push({uri:`${uri}/invitee`,event:uri,name:name.slice(0,4000),email,timezone:zone || null,status:'active',created_at:created,questions_and_answers:answers,acuityErasureUri:validAcuityEmail(email)?`${id}/person/${sha256(foldEmail(email))}`:undefined,acuityRow:row});
       acuity.origins.set(`scheduled_events:${uri}`, file);
     }
   }

@@ -2,7 +2,7 @@
 export function csvTable(text:string, maxHeaderLength=100) {
  const rows:string[][]=[];let row:string[]=[],cell='',quoted=false,closed=false;
  const field=()=>{row.push(cell);cell='';closed=false;};
- const record=()=>{field();if(row.some(value=>value.length))rows.push(row);row=[];};
+ const record=()=>{if(row.length||cell||closed){field();rows.push(row);}row=[];};
  for(let i=0;i<text.length;i++){
   const char=text[i];
   if(quoted){if(char==='"'){if(text[i+1]==='"'){cell+='"';i++;}else{quoted=false;closed=true;}}else cell+=char;continue;}

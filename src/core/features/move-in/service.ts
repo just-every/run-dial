@@ -1,6 +1,7 @@
 import { createD1ImportJob, readD1ImportJob, resumeD1Import, undoD1Import, readD1ImportUndoReport, type D1ImportContext, type ImportPlan, canonicalJson, sha256, readD1PersistedImport } from '../../../../modules/import-kit/src/d1/index.ts';
 import { guardErasedSources } from '../../../../modules/import-kit/src/d1/erasure-claims.ts';
 import { stored } from '../../../../modules/import-kit/src/d1/jobs.ts';
+import { AvailabilityRepository } from '../availability';
 import type { SessionRecord } from '../operators';
 import { importTargets } from './targets';
 import { planMoveIn, reportFromPlan, captureIdentity } from './planning';
@@ -8,12 +9,12 @@ import { readSavedFiles, type SavedFile } from './source';
 import { reviewedApplication } from './application';
 import { issueUploadIdentity, verifyUploadIdentity } from './upload-identity.mjs';
 import { uploadGeneration, fenceUploadGeneration } from './upload-generation';
-import { guardErasedInvitees, fenceErasedInvitees } from './erased-invitees';
+import { acuityErasureUri, guardErasedInvitees, fenceErasedInvitees } from './erased-invitees';
 import { reserveSourceContext } from './source-claims';
 import type { Choices, Row, Snapshot } from './model';
 import { captureMode } from './catch-up';
 import { importedBookings } from './differences';
-import { captureFacts, recordFacts, forgetFacts } from './facts';
+import { captureFacts, recordFacts, forgetFacts, captureChoices } from './facts';
 import { describeDifferences, storedDifferences } from './difference-report';
 export function importContext(db:D1Database,session:SessionRecord):D1ImportContext{
  return {destination:'dial',namespace:'saved-schedule',mappingVersion:'1',storage:{database:db,targets:importTargets},batchSize:2,maxBatches:1,reversalPolicy:'preserve-conflicts',
@@ -23,20 +24,29 @@ export function importContext(db:D1Database,session:SessionRecord):D1ImportConte
 }
 export class MoveInService{
  constructor(private readonly db:D1Database,private readonly secret:string){}
- async snapshot(includeClients=false):Promise<Snapshot>{
+ async snapshot(acuityRange?:{start:string;end:string}|null):Promise<Snapshot>{
   const profile=await this.db.prepare("SELECT * FROM host_profiles WHERE singleton_key='default'").first<Row>();
   const slugs=(await this.db.prepare('SELECT slug FROM event_types').all<{slug:string}>()).results.map(r=>r.slug);
-  const busy=(await this.db.prepare("SELECT b.id,o.occupied_start_at AS start,o.occupied_end_at AS end FROM bookings b JOIN booking_occurrences o ON o.id=b.current_occurrence_id WHERE b.state IN ('confirmed','rescheduled') AND o.is_current=1 AND o.blocks_time=1").all<{id:string;start:string;end:string}>()).results;
+  const busy=acuityRange===undefined
+   ? (await this.db.prepare("SELECT b.id,o.occupied_start_at AS start,o.occupied_end_at AS end FROM bookings b JOIN booking_occurrences o ON o.id=b.current_occurrence_id WHERE b.state IN ('confirmed','rescheduled') AND o.is_current=1 AND o.blocks_time=1").all<{id:string;start:string;end:string}>()).results
+   : acuityRange
+    ? (await new AvailabilityRepository(this.db).listInternalClaims(acuityRange.start,acuityRange.end)).map(claim=>({id:'',start:claim.startAt,end:claim.endAt}))
+    : [];
   const existing=new Set((await this.db.prepare('SELECT id FROM move_in_targets').all<{id:string}>()).results.map(r=>r.id));
   const events=new Map((await this.db.prepare('SELECT * FROM event_types').all<Row>()).results.map(row=>[String(row.id),row]));
-  const clients=includeClients?new Set((await this.db.prepare('SELECT email FROM client_aliases').all<{email:string}>()).results.map(row=>row.email)):undefined;
+  const clients=acuityRange!==undefined?new Set((await this.db.prepare('SELECT email FROM client_aliases').all<{email:string}>()).results.map(row=>row.email)):undefined;
   return {profile,slugs,busy,existing,events,clients};
  }
  async preview(files:SavedFile[],choices:Choices,asOf:string,session:SessionRecord,uploadIdentity?:string,applying=false){
   const profile=await this.db.prepare("SELECT timezone FROM host_profiles WHERE singleton_key='default'").first<{timezone:string}>();
   const source=await readSavedFiles(files,choices,profile?.timezone),context=importContext(this.db,session);
   if(source.acuity?.appointmentFiles&&source.data.scheduled_events.length&&!profile)throw new Error('Save a Dial host profile before importing Acuity appointments.');
-  await guardErasedInvitees(context.destination,source.data.invitees.map(invitee=>invitee.uri),this.db);
+  const inviteeUris=source.data.invitees.flatMap(invitee=>{
+   const uri=source.acuity&&acuityErasureUri(invitee);
+   return uri?[invitee.uri,uri]:[invitee.uri];
+  });
+  const clientUris=source.acuity?.clients.map(client=>client.id)??[];
+  await guardErasedInvitees(context.destination,[...inviteeUris,...clientUris],this.db);
   const previous=(await this.db.prepare("SELECT id,operation_key FROM ik_jobs WHERE principal_id=? AND destination='dial' ORDER BY rowid DESC").bind(session.id).all<{id:string;operation_key:string}>()).results;
   const identity=(artifacts:typeof source.bundle.artifacts)=>canonicalJson(artifacts.map(a=>({name:a.name,sha256:a.sha256,size:a.size})).sort((a,b)=>a.name.localeCompare(b.name)));
   let existing:ImportPlan|undefined,operationKey:string|undefined;
@@ -47,6 +57,7 @@ export class MoveInService{
     if(undo.dispositions.some(item=>item.disposition==='retained'))throw new Error(`This import retained edited records or their required parents during undo. Reimport is blocked to preserve them. Open saved import ${job.id} to review retained conflicts; no new source copy was saved.`);
     continue;
    }
+   if(source.acuity&&canonicalJson(captureChoices(plan))!==canonicalJson(choices))continue;
    existing=plan;operationKey=row.operation_key;break;
   }
   if(applying&&!uploadIdentity)throw new Error('Review an uploaded source before applying.');
@@ -56,7 +67,11 @@ export class MoveInService{
   if(existing){const report=reportFromPlan(existing,'already here');report.items=report.items.map(item=>({...item,reason:`Already here. ${item.reason}`}));return {plan:existing,report,uploadIdentity:upload.identity,generation,operationKey};}
   const mode=await captureMode(this.db,source.data,source.acuity?.clients.map(client=>client.id));
   const catchUp=mode.mode==='catch-up'?{known:mode.known,imported:await importedBookings(this.db)}:undefined;
-  const {plan}=await planMoveIn(source,choices,asOf,await this.snapshot(Boolean(source.acuity)),context,this.secret,upload.nonces,catchUp);
+  const upcoming=source.acuity?source.data.scheduled_events.filter(event=>event.status==='active'&&event.start_time>asOf):[];
+  const starts=upcoming.map(event=>event.start_time).sort(),ends=upcoming.map(event=>event.end_time).sort();
+  const range=starts.length?{start:starts[0],end:ends.at(-1)!}:null;
+  const snapshot=await this.snapshot(source.acuity?range:undefined);
+  const {plan}=await planMoveIn(source,choices,asOf,snapshot,context,this.secret,upload.nonces,catchUp);
   await guardErasedSources(plan,this.db);await reserveSourceContext(plan,context);
   return {plan,report:reportFromPlan(plan,'preview',await describeDifferences(this.db,captureFacts(plan).differences)),uploadIdentity:upload.identity,generation};
  }

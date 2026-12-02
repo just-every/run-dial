@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { contract } from './contract.mjs';
-import { runtime } from './move-in/runtime.mjs';
+import { runtime, saved } from './move-in/runtime.mjs';
+import { refreshManifest } from './move-in/capacity.mjs';
 import { assertReport } from './move-in/report-validator.mjs';
 
 const sourceFiles = await Promise.all(['appointments.csv','clients.csv'].map(async name =>
@@ -157,5 +158,205 @@ contract(['MIGRATE-002','DATA-002'], 'Acuity cancellation is inert and erasing a
     assert.ok(!JSON.stringify(originals).includes('A private note for removal'));
     assert.ok(!JSON.stringify(originals).includes(email));
     assert.equal((await rt.upload('preview',files)).status,400,'the erased original cannot be replayed');
+  } finally { await rt.close(); }
+});
+
+const appointmentHeader = 'Start time and date,End time and date,Time zone,Client first name,Client last name,Phone number,Email address,Appointment type,Calendar,Price,If the appointment was paid,Amount paid online,Discount codes used,Notes,Date scheduled,Label,If the appointment was scheduled by a client or an Acuity user,Appointment ID';
+const clientHeader = 'Client name,Client email address,Client phone number,Notes on the client file,Days since last appointment';
+const csv = (name, header, rows) => ({name,bytes:Buffer.from([header,...rows].join('\r\n')+'\r\n')});
+const appointment = (id, hour, calendar='North Studio', name='Ada') =>
+  `4/${id-81003000}/2027 ${hour}:00 AM,4/${id-81003000}/2027 ${hour}:30 AM,America/New_York,${name},Marin,,${name.toLowerCase()}@example.test,Review,${calendar},$82.37,Yes,$62.37,SPRING,Staff note,1/5/2027 9:00 AM,Returning,Client,${id}`;
+const appts = (...rows) => csv('Appointments.csv',appointmentHeader,rows);
+const clientsCsv = (...rows) => csv('Clients.csv',clientHeader,rows);
+const saveHost = rt => json(rt.api('/api/app/profile',{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({
+  handle:'north-studio',name:'North Studio',title:'Design',biography:'A fictional studio.',timezone:'America/New_York',focusAreas:[],socialProof:[],
+})}));
+const preview = async (rt,files,selected=choices) => (await json(rt.upload('preview',files,{choices:selected}))).report;
+async function applyReview(rt,files,report,selected=choices) {
+  let result=await json(rt.upload('apply',files,{choices:selected,acknowledged:true,fingerprint:report.fingerprint}));
+  for(let attempts=0;result.job.state!=='completed';attempts++){
+    assert.ok(attempts<30);
+    result=await json(rt.api(`/api/app/move-in/jobs/${result.job.id}/resume`,{method:'POST'}));
+  }
+  return result;
+}
+
+contract('MIGRATE-002','documented export headings preserve client details and account for paid-state and scheduler columns',async()=>{
+  const rt=await runtime();
+  try {
+    await saveHost(rt);
+    const files=[appts(appointment(81003001,9)),clientsCsv('Ada Marin,ada@example.test,+1 202 555 0112,Private client note,',',,,,')];
+    const {report}=await applyReview(rt,files,await preview(rt,files));
+    assert.deepEqual(report.counts.clients,{read:2,imported:1,changed:0,skipped:0,rejected:1});
+    const {phone,notes}=await json(rt.api(clientPath('ada@example.test')));
+    assert.equal(phone,'+1 202 555 0112');
+    assert.deepEqual(notes.map(note=>note.body),['Private client note']);
+    assert.equal(await count(rt,'booking_answers'),0);
+    assert.equal(await count(rt,'booking_payments'),0);
+    assert.equal(await count(rt,'payment_movements'),0);
+    const losses=by(report,81003001).filter(item=>item.kind==='settings'&&item.outcome==='skipped').map(item=>item.name);
+    assert.ok(losses.includes('If the appointment was paid'));
+    assert.ok(losses.includes('If the appointment was scheduled by a client or an Acuity user'));
+  } finally { await rt.close(); }
+});
+
+contract('MIGRATE-002','Acuity apply leaves enabled booking webhook subscriptions silent and keeps booking history',async()=>{
+  const rt=await runtime();
+  try {
+    await saveHost(rt);
+    await rt.db.prepare("INSERT INTO webhook_subscriptions(id,endpoint,events_json,scope,secret_ciphertext,enabled,created_at,updated_at) VALUES('fixture-hook','https://receiver.example.test/','[\"booking.created.v1\"]','workspace','fixture-ciphertext',1,'2027-01-01','2027-01-01')").run();
+    const files=[appts(appointment(81003001,9))];
+    await applyReview(rt,files,await preview(rt,files));
+    assert.equal(await count(rt,'booking_history'),1);
+    assert.equal(await count(rt,'webhook_deliveries'),0);
+    assert.equal(await count(rt,'webhook_subscriptions'),1);
+  } finally { await rt.close(); }
+});
+
+async function paidHold(rt) {
+  await rt.db.prepare(`INSERT INTO payment_holds(id,nonce_id,event_type_id,account_id,state,start_at,end_at,occupied_start_at,occupied_end_at,host_date,amount_cents,return_token_hash,return_expires_at,expires_at,created_at,updated_at)
+    VALUES('fixture-hold','fixture-nonce','fixture-event','fixture-account','processing',?,?,?,?,'2027-04-01',8237,'fixture-hash','2027-04-01','2027-04-01','2027-01-01','2027-01-01')`)
+    .bind('2027-04-01T13:00:00.000Z','2027-04-01T13:30:00.000Z','2027-04-01T13:00:00.000Z','2027-04-01T13:30:00.000Z').run();
+}
+
+contract('MIGRATE-002','a live checkout is counted as a conflict and the completed receipt leaves its payment hold intact',async()=>{
+  const rt=await runtime();
+  try {
+    await saveHost(rt);
+    await paidHold(rt);
+    const files=[appts(appointment(81003001,9))];
+    const report=await preview(rt,files);
+    assert.equal(report.bookingCounts.overlapping,1);
+    const hold=await rt.db.prepare('SELECT * FROM payment_holds').first();
+    await applyReview(rt,files,report);
+    assert.equal(await count(rt,'bookings'),0);
+    assert.deepEqual(await rt.db.prepare('SELECT * FROM payment_holds').first(),hold);
+  } finally { await rt.close(); }
+});
+
+contract('MIGRATE-002','a checkout started during a paused import keeps the slot on resume',async()=>{
+  const rt=await runtime();
+  try {
+    await saveHost(rt);
+    const files=[appts(appointment(81003001,9))];
+    const report=await preview(rt,files);
+    const {job}=await json(rt.upload('apply',files,{choices,acknowledged:true,fingerprint:report.fingerprint}));
+    assert.equal(await count(rt,'bookings'),0,'booking is still pending');
+    await paidHold(rt);
+    let state=job.state;
+    for(let attempts=0;attempts<10&&state!=='completed';attempts++){
+      const response=await rt.api(`/api/app/move-in/jobs/${job.id}/resume`,{method:'POST'});
+      if(!response.ok)break;
+      state=(await response.json()).job.state;
+      assert.notEqual(state,'completed','a newer checkout still holds the appointment time');
+    }
+    assert.equal(await count(rt,'bookings'),0);
+    assert.equal((await rt.db.prepare('SELECT state FROM payment_holds').first()).state,'processing');
+  } finally { await rt.close(); }
+});
+
+contract('MIGRATE-002','catch-up reports every uploaded row and can carry a previously rejected row without changing kept records',async()=>{
+  const rt=await runtime();
+  try {
+    await saveHost(rt);
+    const files=[appts(appointment(81003001,9),appointment(81003002,10,'South Studio','Ben')),clientsCsv('Ada Marin,ada@example.test,,,','Ben Marin,ben@example.test,,,')];
+    const first=await applyReview(rt,files,await preview(rt,files));
+    assert.equal(first.report.counts.bookings.rejected,1);
+    const north=await rt.db.prepare("SELECT * FROM bookings WHERE invitee_email='ada@example.test'").first();
+    const southChoices={...choices,acuityCalendar:'South Studio'};
+    const report=await preview(rt,files,southChoices);
+    assertReport(report);
+    assert.equal(report.mode,'catch-up');
+    assert.equal(report.counts.bookings.read,2);
+    assert.equal(report.counts.clients.read,2);
+    assert.equal(report.alreadyHere.bookings,1);
+    assert.equal(report.alreadyHere.clients,2);
+    assert.equal(by(report,81003002).find(item=>item.kind==='bookings').outcome,'imported');
+    const second=await applyReview(rt,files,report,southChoices);
+    assert.notEqual(second.job.id,first.job.id);
+    assert.equal(await count(rt,'bookings'),2);
+    assert.equal(await count(rt,'client_profiles'),2);
+    assert.deepEqual(await rt.db.prepare("SELECT * FROM bookings WHERE invitee_email='ada@example.test'").first(),north);
+    const repeat=await applyReview(rt,files,await preview(rt,files,southChoices),southChoices);
+    assert.equal(repeat.job.id,second.job.id);
+  } finally { await rt.close(); }
+});
+
+contract('MIGRATE-002','a range-limited catch-up compares rows it contains without declaring omitted appointments missing',async()=>{
+  const rt=await runtime();
+  try {
+    await saveHost(rt);
+    const original=[appts(appointment(81003001,9),appointment(81003002,10,'North Studio','Ben'))];
+    await applyReview(rt,original,await preview(rt,original));
+    const narrow=[appts(appointment(81003002,11,'North Studio','Ben'))];
+    const report=await preview(rt,narrow);
+    assert.deepEqual(report.differences.map(item=>item.kind),['moved']);
+    assert.equal(report.differences[0].sourceStartAt,'2027-04-02T15:00:00.000Z');
+  } finally { await rt.close(); }
+});
+
+contract('MIGRATE-002','an explicitly marked Acuity no-show remains a no-show in native client history',async()=>{
+  const rt=await runtime();
+  try {
+    await saveHost(rt);
+    const files=[csv('Appointments.csv',appointmentHeader+',Status',[
+      appointment(81003001,9).replaceAll('4/1/2027','12/1/2026')+',No Show',
+    ])];
+    const report=await preview(rt,files);
+    assert.equal(report.counts.bookings.imported,1);
+    await applyReview(rt,files,report);
+    const {bookings:[booking]}=await json(rt.api(clientPath('ada@example.test')));
+    assert.equal(booking.state,'confirmed');
+    assert.equal(booking.attendance.status,'no_show');
+    assert.equal((await rt.db.prepare('SELECT blocks_time FROM booking_occurrences').first()).blocks_time,0);
+    assert.equal(await count(rt,'booking_manage_tokens'),0);
+  } finally { await rt.close(); }
+});
+
+contract('DATA-003','Acuity-only mapping cannot bypass a Calendly booking location requirement',async()=>{
+  const rt=await runtime();
+  try {
+    const files=await saved('solo');
+    const file=files.find(item=>item.name==='scheduled_events-1.json');
+    const page=JSON.parse(file.bytes),row=page.collection[0];
+    row.location={};
+    row.acuity={reason:'',calendar:'North Studio'};
+    file.bytes=Buffer.from(JSON.stringify(page));
+    const report=await preview(rt,refreshManifest(files),{});
+    assert.equal(report.items.find(item=>item.kind==='bookings'&&item.sourceId===row.uri).outcome,'rejected');
+  } finally { await rt.close(); }
+});
+
+contract('DATA-002','an erased Acuity appointment or client cannot reappear in a revised capture',async()=>{
+  const rt=await runtime();
+  const post = (path,body) => json(rt.api(path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}));
+  try {
+    await saveHost(rt);
+    const initial=[appts(appointment(81003001,9,'South Studio')),clientsCsv('Ada Marin,ada@example.test,,Private note,')];
+    const applied=await applyReview(rt,initial,await preview(rt,initial));
+    assert.equal(applied.report.counts.bookings.rejected,1);
+    const email='ada@example.test';
+    const {confirmation,expiresAt}=await post('/api/app/privacy/preview',{email});
+    assert.equal((await post('/api/app/privacy/erase',{email,confirmation,expiresAt})).localComplete,true);
+    const corrected=[appts(appointment(81003001,9)),clientsCsv('Ada Marin,ada@example.test,,Revised note,')];
+    for(const file of corrected)assert.equal((await rt.upload('preview',[file],{choices})).status,400);
+    assert.equal(await count(rt,'client_profiles'),0);
+    assert.equal(await count(rt,'bookings'),0);
+  } finally { await rt.close(); }
+});
+
+contract('MIGRATE-002','repeated client addresses have distinct receipt rows and preserve the kept client',async()=>{
+  const rt=await runtime();
+  try {
+    const files=[clientsCsv('Ada Marin,ada@example.test,,First note,','Ada Alternate,ada@example.test,,Other note,')];
+    const report=await preview(rt,files);
+    const rows=report.items.filter(item=>item.kind==='clients');
+    assert.equal(rows.length,2);
+    assert.equal(new Set(rows.map(item=>item.sourceId)).size,2);
+    assert.deepEqual(rows.map(item=>item.outcome),['imported','skipped']);
+    await applyReview(rt,files,report);
+    const client=await json(rt.api(clientPath('ada@example.test')));
+    assert.equal(client.name,'Ada Marin');
+    assert.deepEqual(client.notes.map(note=>note.body),['First note']);
   } finally { await rt.close(); }
 });

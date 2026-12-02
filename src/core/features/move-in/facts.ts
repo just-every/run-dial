@@ -1,5 +1,5 @@
 import type { ImportPlan } from '../../../../modules/import-kit/src/d1/index.ts';
-import { stableId } from './model';
+import { stableId, type Choices } from './model';
 import type { SourceDifference } from './differences';
 
 /** What a capture's plan records natively once applied: the capture itself, old
@@ -13,6 +13,13 @@ export function captureFacts(plan:ImportPlan):CaptureFacts{
  // Plans applied before catch-up existed carry no links; their event pages still name them.
  const links=metadata.links??plan.entries.filter(e=>e.source.kind==='event'&&e.effects.length&&!e.erased).flatMap(e=>{const url=schedulingUrl((e.source.payload as {raw?:{event?:unknown}}).raw?.event);return url?[{eventTypeId:stableId(e.source.sourceId),url}]:[];});
  return {mode:metadata.mode??'first',capture:metadata.capture??null,handle:user?.slug??'',capturedAt:metadata.capturedAt??null,asOf:metadata.asOf??'',links,differences:metadata.differences??[]};
+}
+export function isAcuityPlan(plan:ImportPlan){
+ const payload=plan.entries.find(e=>e.source.kind==='metadata')?.source.payload as {raw?:{format?:string}}|undefined;
+ return payload?.raw?.format==='acuity';
+}
+export function captureChoices(plan:ImportPlan):Choices{
+ return (plan.entries.find(e=>e.source.kind==='metadata')?.source.payload as {raw?:{choices?:Choices}}|undefined)?.raw?.choices??{};
 }
 export function schedulingUrl(event:unknown){const url=(event as {scheduling_url?:unknown}|undefined)?.scheduling_url;return typeof url==='string'&&/^https:\/\/[^\s]+$/u.test(url)&&url.length<=512?url:null;}
 
