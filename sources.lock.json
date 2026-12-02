@@ -9155,7 +9155,7 @@
       "executable": false
     },
     "tests/archive/client-upgrade.mjs": {
-      "sha256": "314c90d88777ae0e65a5c272497f81f1176d36122a835f9af62ff4f831bbbcba",
+      "sha256": "8bda5565fd4ff104ef578a7e95af61febe2c89e07adf6330a351dc72af978f04",
       "executable": false
     },
     "tests/archive/command-diagnostics.mjs": {

@@ -10,7 +10,10 @@ export async function clientUpgrade(source) {
   const prior = new DatabaseSync(':memory:');
   try {
     const migrations = await migrationFiles(), added = migrations.find(row=>row.file.endsWith('_client_records.sql'));
-    for (const migration of migrations.filter(row=>row!==added)) prior.exec(migration.sql);
+    const details = migrations.find(row=>row.file==='core/0105_imported_client_details.sql');
+    assert.ok(added && details, 'both client migrations exist');
+    // The detail columns depend on the client tables this fixture adds later.
+    for (const migration of migrations.filter(row=>row!==added&&row!==details)) prior.exec(migration.sql);
     prior.exec('PRAGMA foreign_keys=OFF');
     const triggers = prior.prepare("SELECT name,sql FROM sqlite_master WHERE type='trigger'").all();
     for (const trigger of triggers) prior.exec(`DROP TRIGGER ${quote(trigger.name)}`);
@@ -27,6 +30,15 @@ export async function clientUpgrade(source) {
     prior.exec(added.sql);
     for (const [name,{selected,rows}] of before) assert.deepEqual(prior.prepare(`SELECT ${selected} FROM ${quote(name)}`).all(),rows,`${name}: client migration preserves populated prior rows`);
     for (const table of ['client_profiles','client_aliases','client_notes','client_fields','client_remember_links']) assert.equal(prior.prepare(`SELECT count(*) AS n FROM ${table}`).get().n,0);
+    const legacy = source.prepare('SELECT id,email,revision,created_at,updated_at FROM client_profiles LIMIT 1').get();
+    prior.prepare('INSERT INTO client_profiles(id,email,revision,created_at,updated_at) VALUES(?,?,?,?,?)')
+      .run(legacy.id,legacy.email,legacy.revision,legacy.created_at,legacy.updated_at);
+    prior.exec(details.sql);
+    assert.deepEqual({...prior.prepare('SELECT * FROM client_profiles WHERE id=?').get(legacy.id)}, {
+      ...legacy, name:null, phone:null,
+    }, 'existing client identity and revision survive the new optional details');
+    source.prepare('UPDATE client_profiles SET name=?,phone=? WHERE id=?')
+      .run('Synthetic archived client','+1 202 555 0110',legacy.id);
     const token=randomBytes(32).toString('base64url'),hash=randomBytes(32).toString('base64url');
     source.prepare("INSERT INTO client_remember_links(id,event_type_id,booking_id,email,token_hash,expires_at,created_at,updated_at) VALUES('synthetic-dial-1010','event_types-1','bookings-1','invitee@example.test',?,'2099-01-01T00:00:00.000Z','2026-10-07T00:00:00.000Z','2026-10-07T00:00:00.000Z')").run(hash);
     source.prepare("UPDATE delivery_outbox SET payload_json=json_set(payload_json,'$.clientRememberUrl',?)").run(`https://dial.example.test/book/host/event?remember=${token}`);
@@ -64,7 +76,7 @@ export async function clientProjectionRestored(source, target, { guest, solo }) 
     assert.deepEqual(after.bookings.map(row => row.id), ['bookings-1']);
     const nextPage = await read(target, path + '&limit=1&offset=1');
     assert.equal(nextPage.totalCount, 1); assert.deepEqual(nextPage.bookings, []);
-    for (const field of ['email', 'aliases', 'notes', 'fields']) assert.deepEqual(after[field], before[field], `restored client ${field}`);
+    for (const field of ['email', 'name', 'phone', 'aliases', 'notes', 'fields']) assert.deepEqual(after[field], before[field], `restored client ${field}`);
     assert.equal(after.notes.length, 1); assert.equal(after.fields.length, 1);
   }
 }
