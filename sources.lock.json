@@ -4519,7 +4519,7 @@
       "executable": false
     },
     "scripts/archive/prior-schemas.mjs": {
-      "sha256": "de7288e72ce39aca1818f225a53cfdd3f11659910a3746994afdd5eed571d3d4",
+      "sha256": "7c3be172d51d90500307dfe178a68dccb04ee7fd468c137f5c3d0ccba79f55a3",
       "executable": false
     },
     "scripts/archive/private-links.mjs": {
