@@ -22,7 +22,9 @@ contract('OPER-001', 'fresh operations check and describe use the maintained RER
   // `rer describe` adds the repository commands (global/cli/describe.mjs); the project entry describes the project alone.
   const { repositoryCommands, ...nativeProject } = nativeDescription.output;
   assert.ok(repositoryCommands.dev);
-  assert.deepEqual(description.output, nativeProject);
+  // rer's describe text names the rer binary that ran it; the two entries run it from different paths.
+  const sameCommands = value => JSON.parse(JSON.stringify(value).replace(/\/[^\s"`'()]*\/rer\.mjs/g, 'rer'));
+  assert.deepEqual(sameCommands(description.output), sameCommands(nativeProject));
   assert.ok(description.output.verbs.setup);
   assert.ok(description.output.verbs.doctor);
 });
