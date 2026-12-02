@@ -13,6 +13,11 @@ export function mapEvent(raw:SourceData['event_types'][number],data:SourceData,c
  const schedule=association?.rules?association:data.schedules.find(s=>s.uri===association?.uri);
  function skipSchedule(reason:string){for(const unknownRule of schedule?.rules??[]){const rule=unknownRule as SourceData['schedules'][number]['rules'][number];if(rule.type==='date')add('overrides',rule.date??'Date override','skipped',reason);else for(const interval of rule.intervals??[])add('availability',`${rule.wday??'Window'} ${interval.from}–${interval.to}`,'skipped',reason);}}
  function skipChildren(reason:string){for(const q of raw.custom_questions)add('questions',q.name,'skipped',reason);for(const loc of raw.locations??[])add('locations',loc.kind??'Location','skipped',reason);skipSchedule(reason);}
+ if(raw.is_paid===true){
+  add('eventTypes',raw.name??raw.uri,'skipped','Paid event type: Calendly does not supply a transferable price and payment configuration.');
+  skipChildren('Parent paid event is skipped.');
+  return {id,accounting};
+ }
  if(choices.skipEvents?.includes(raw.uri)||raw.kind!=='solo'||raw.pooling_type||raw.type!=='StandardEventType'||raw.booking_method==='poll'){add('eventTypes',raw.name??raw.uri,'skipped','Owner choice or unsupported group, pooled, poll or ad hoc event.');skipChildren('Parent event is skipped.');return {id,accounting};}
  if(organization){
   const owner=(raw.profile as {owner?:string}|undefined)?.owner;
@@ -37,8 +42,14 @@ export function mapEvent(raw:SourceData['event_types'][number],data:SourceData,c
  if(eventReason)accounting[0].reason+=` ${eventReason}`;
  safeText(location.value,1000,'Location');safeText(location.label,120,'Location label');
  if(location.type==='fixed_link'&&!/^https:\/\/[^\s]+$/u.test(location.value))throw new Error('Fixed location must be an HTTPS URL.');
- const tables:Record<string,Row[]>={event_types:[{id,status,slug,title,description,duration_minutes:raw.duration,duration_options_json:JSON.stringify(durationOptions),color:raw.color,location_type:location.type,location_label:location.label,location_value:location.value,listed:raw.secret?0:1,alternative_requests_enabled:1,slot_increment_minutes:15,minimum_notice_minutes:240,booking_horizon_days:60,before_buffer_minutes:0,after_buffer_minutes:0,host_day_booking_limit:null,request_only:0,created_at:asOf,updated_at:asOf}],event_questions:[],recurring_availability_windows:[],availability_date_overrides:[],availability_date_override_windows:[]};
- for(const name of ['start increment: 15 minutes','minimum notice: 240 minutes','horizon: 60 days','buffer before: 0 minutes','buffer after: 0 minutes','daily limit: unlimited'])add('settings',name,'changed','Set in Dial: not supplied by the documented event-type response.');
+ const increment=raw.start_time_increment??15,before=raw.before_buffer??0,after=raw.after_buffer??0;
+ if(![5,10,15,30,45,60].includes(increment))throw new Error(`Unsupported start increment of ${increment} minutes.`);
+ for(const buffer of [before,after])if(!Number.isInteger(buffer)||buffer<0||buffer>120)throw new Error(`Unsupported buffer of ${buffer} minutes.`);
+ const tables:Record<string,Row[]>={event_types:[{id,status,slug,title,description,duration_minutes:raw.duration,duration_options_json:JSON.stringify(durationOptions),color:raw.color,location_type:location.type,location_label:location.label,location_value:location.value,listed:raw.secret?0:1,alternative_requests_enabled:1,slot_increment_minutes:increment,minimum_notice_minutes:240,booking_horizon_days:60,before_buffer_minutes:before,after_buffer_minutes:after,host_day_booking_limit:null,request_only:0,created_at:asOf,updated_at:asOf}],event_questions:[],recurring_availability_windows:[],availability_date_overrides:[],availability_date_override_windows:[]};
+ for(const [name,value,fallback] of [['start increment',raw.start_time_increment,15],['buffer before',raw.before_buffer,0],['buffer after',raw.after_buffer,0]] as const){
+  add('settings',`${name}: ${value??fallback} minutes`,value==null?'changed':'imported',value==null?'Dial default; the capture did not supply this setting.':'Source minutes retained.');
+ }
+ for(const name of ['minimum notice: 240 minutes','horizon: 60 days','daily limit: unlimited'])add('settings',name,'changed','Dial default; the capture did not supply this setting.');
  for(const q of [...raw.custom_questions].sort((a,b)=>a.position-b.position)){
  if(!q.enabled||q.type==='phone_number'){add('questions',q.name,'skipped',!q.enabled?'Disabled in source.':'Dial never collects an invitee phone number.');continue;}
  const kind=questionKinds[q.type as keyof typeof questionKinds];if(!kind)throw new Error('Unsupported question type.');
@@ -54,7 +65,7 @@ export function mapEvent(raw:SourceData['event_types'][number],data:SourceData,c
  const today=new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(asOf));
  for(const [index,unknownRule] of (schedule.rules??[]).entries()){
  const rule=unknownRule as SourceData['schedules'][number]['rules'][number];
- const isDate=rule.type==='date',key=rule.date??rule.wday??'';
+ const isDate=rule.type==='date',key=(isDate?rule.date:rule.wday)??'';
  if(isDate&&key<today){add('overrides',key,'skipped','Past date override.');continue;}
  const windows=rule.intervals.map(interval=>{const parse=(value:string)=>{if(!/^(?:[01]\d|2[0-3]):[0-5]\d$|^24:00$/u.test(value))throw new Error('Invalid availability time.');return Number(value.slice(0,2))*60+Number(value.slice(3));};return {start:parse(interval.from),end:parse(interval.to)};});
  windows.sort((a,b)=>a.start-b.start);if(windows.some((w,i)=>w.start>=w.end||(i>0&&windows[i-1].end>w.start)))throw new Error('Availability windows overlap or have invalid bounds.');

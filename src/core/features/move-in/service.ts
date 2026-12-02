@@ -35,7 +35,15 @@ export class MoveInService{
  }
  async preview(files:SavedFile[],choices:Choices,asOf:string,session:SessionRecord,uploadIdentity?:string,applying=false){
   const source=await readSavedFiles(files),context=importContext(this.db,session,source.organization);
-  if(source.organization)await this.requireOrganizationOwner(session);
+  if(source.organization){
+   await this.requireOrganizationOwner(session);
+   const user=source.data.user[0],members=source.data.memberships??[];
+   const sourceOwner=members.find(member=>member.user.uri===user.uri&&member.role==='owner');
+   const email=user.email?.trim().toLowerCase();
+   const owner=await this.db.prepare("SELECT o.email FROM operator_setup_identity s JOIN oa_operators o ON o.id=s.operator_id WHERE s.singleton_key='default' AND o.status='active' AND o.role='owner'").first<{email:string}>();
+   if(!email||owner?.email!==email||sourceOwner?.user.email.trim().toLowerCase()!==email)throw new Error('Use the Calendly organization owner account that matches the Dial setup owner.');
+   if(new Set(members.map(member=>member.user.email.trim().toLowerCase())).size!==members.length||new Set(members.map(member=>member.user.uri)).size!==members.length)throw new Error('The roster contains duplicate member email addresses or user identities. Resolve the ambiguity before importing.');
+  }
   await guardErasedInvitees(context.destination,source.data.invitees.map(invitee=>invitee.uri),this.db);
   const previous=(await this.db.prepare("SELECT id,operation_key FROM ik_jobs WHERE principal_id=? AND destination='dial' ORDER BY rowid DESC").bind(session.id).all<{id:string;operation_key:string}>()).results;
   const identity=(artifacts:typeof source.bundle.artifacts)=>canonicalJson(artifacts.map(a=>({name:a.name,sha256:a.sha256,size:a.size})).sort((a,b)=>a.name.localeCompare(b.name)));

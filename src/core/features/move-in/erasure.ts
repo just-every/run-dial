@@ -1,4 +1,7 @@
 import { retireD1ImportCustody, type D1FieldRedaction, type D1Sql } from '../../../../modules/import-kit/src/d1/index.ts';
+import type { SourceRecord } from '../../../../modules/import-kit/src/types.ts';
+import { loadPlans } from '../../../../modules/import-kit/src/d1/plans.ts';
+import { exactRows } from '../../../../modules/import-kit/src/d1/sets.ts';
 import { readonlyChecks } from '../../../../modules/import-kit/src/d1/database.ts';
 import { retirementScope, headerAbsence } from '../../../../modules/import-kit/src/d1/retirement-scope.ts';
 import type { SessionRecord } from '../operators';
@@ -7,6 +10,7 @@ import { ErasureError, toD1Sql } from '../../../modules/erasure/index.mjs';
 import { importContext } from './service';
 import { importPersonValues, personInvitees } from './person-values';
 import { stableId } from './model';
+import { receiptRedactions } from './receipt-erasure';
 import { recordErasedInvitees } from './erased-invitees';
 
 /** Personal deletion, custody changes and the real restore checkpoint commit together. */
@@ -17,7 +21,7 @@ export async function eraseImportedBooking(db: D1Database, id: string, session: 
   const context = { ...importContext(db, session), originalErasurePolicy: 'withdraw-all-job-artifacts' as const };
   return new ErasureRepository(db, secret).booking(id, session, async statements => {
     const fence = await erasurePortability(db);
-    await retireD1ImportCustody({ target: { kind: 'booking', id }, values: person.values }, statements, context, (await fence.redactionStatements()).map(toD1Sql));
+    await retireD1ImportCustody({ target: { kind: 'booking', id }, values: person.values, ...(person.receiptFields.length?{related:{fields:person.receiptFields}}:{}) }, statements, context, (await fence.redactionStatements()).map(toD1Sql));
   });
 }
 
@@ -70,9 +74,20 @@ export async function eraseImportedOperator(
  fence:Awaited<ReturnType<typeof erasurePortability>>,
 ){
  const marker=await db.prepare("SELECT 1 FROM move_in_targets WHERE kind='member' AND id=?").bind(target.id).first();
- if(!marker)return false;
+ const email=target.email.trim().toLowerCase();
+ const belongs=(source:SourceRecord)=>{
+  const raw=(source.payload as {raw?:{user?:{email?:string}}}).raw;
+  return source.kind==='member'&&raw?.user?.email?.trim().toLowerCase()===email;
+ };
+ const jobs=(await db.prepare("SELECT id,fingerprint,plan_json FROM ik_jobs WHERE destination='dial'").all<{id:string;fingerprint:string;plan_json:string}>()).results;
+ const plans=await loadPlans(jobs,db);
+ const members=[...plans.values()].flatMap(plan=>plan.entries.filter(entry=>!entry.erased&&belongs(entry.source)));
+ const guards=readonlyChecks(exactRows('ik_jobs',['id','fingerprint'],jobs,{sql:'destination=?',params:['dial']}));
+ statements.unshift(...guards);
+ if(!marker&&!members.length)return false;
+ const id=marker?target.id:stableId(members[0].source.sourceId);
  const context={...importContext(db,{...actor,email:'',expiresAt:''}),originalErasurePolicy:'withdraw-all-job-artifacts' as const};
- await retireD1ImportCustody({target:{kind:'member',id:target.id},values:[target.email]},[
+ await retireD1ImportCustody({target:{kind:'member',id},values:[target.email],related:{source:belongs,fields:receiptRedactions(plans.values(),new Set(members.map(member=>member.source.sourceId)))}},[
   ...statements,{sql:"DELETE FROM move_in_targets WHERE kind='member' AND id=?",params:[target.id]},
  ],context,(await fence.redactionStatements()).map(toD1Sql));
  return true;

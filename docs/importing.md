@@ -42,14 +42,16 @@ or skipped item. Download its JSON report, validated against
 | --- | --- |
 | User name, zone, slug | Creates host only if none exists; saved profile stays |
 | Solo standard event | Draft title, plain description, default duration, color and visibility |
-| Several duration options | Default retained; alternatives reported as dropped |
+| Several duration options | Up to four distinct lengths, including the default |
 | Group, pooled, collective, ad hoc, poll | Skipped with reason |
 | Text, multiline, single/multiple choice questions | Required/order retained; phone and disabled questions skipped; free other choice dropped |
 | Google conferencing, address, inbound host phone, custom HTTPS | First supported location retained; additional locations reported |
 | Other conferencing or custom prose | Draft requires a supported owner-chosen location |
 | Associated weekly windows and overrides | Copied to event; past overrides skipped |
 | Schedule zone differs | Adopt source zone for new host or skip availability; change an existing host's zone in Profile first |
-| Undocumented schedule settings | Dial defaults: 15-minute increment, 240-minute notice, 60-day horizon, zero buffers, unlimited daily limit; all reported |
+| Start increment and buffers | Copies supported values from the event type. Older captures missing these fields get a reported 15-minute increment and zero buffers. |
+| Notice, horizon and daily limit | Reports the Dial defaults of 240 minutes, 60 days and unlimited bookings per day |
+| Paid event type | Skipped with its dependent bookings. The export lacks the price and payment configuration needed to publish it safely. |
 | Active future event, one active invitee | Confirmed Imported booking; actual occupied times, answers and source location |
 | Past, canceled, multiple invitees, skipped event | Skipped and counted |
 | Overlapping confirmed booking | Rejected, named and timed in host zone |
@@ -111,12 +113,13 @@ records, recaps, workflow settings or payment configuration.
 Use the Calendly owner's account for the capture so Dial can match their host
 profile and their event types. Set up Dial with the same owner email. The
 organization upload requires a native Dial owner session. Dial matches an
-existing active account by normalized email and equivalent role. New Calendly
+existing active account by normalized email and matching native role. New Calendly
 admins and users arrive as active Dial admins and members without an invitation,
 a new sign-in credential or any delivery. Existing conflicting roles or
 statuses are reported and kept. Dial lists invitation history without granting
-access to pending or declined invitations. A workspace account does not become
-a separate scheduling host. Only events and bookings assignable to Dial's
+access to pending or declined invitations. Admins and members receive active
+accounts, but the scheduling workspace currently opens only for owners. The
+receipt lists the missing hosting access for each affected membership. Only events and bookings assignable to Dial's
 single host can be imported. Supported inactive event types stay disabled.
 Supported cancelled and past bookings go into booking history without holding
 time or creating a customer manage link. Supported future bookings retain their

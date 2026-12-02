@@ -8,10 +8,10 @@ const text=z.string();
 const rule=z.object({type:z.enum(['wday','date']),wday:z.string().optional(),date:z.string().optional(),intervals:z.array(z.object({from:z.string(),to:z.string()}))});
 const question=z.object({name:text,type:z.string(),position:z.number().int(),enabled:z.boolean(),required:z.boolean(),answer_choices:z.array(text),include_other:z.boolean()}).passthrough();
 export const sourceSchemas={
- user:z.object({uri,name:text,slug:z.string(),timezone:z.string(),current_organization:uri.optional()}).passthrough(),
+ user:z.object({uri,name:text,slug:z.string(),timezone:z.string(),email:z.string().optional(),current_organization:uri.optional()}).passthrough(),
  memberships:z.object({uri,organization:uri,role:z.string(),created_at:z.string(),user:z.object({uri,name:text,email:z.string()}).passthrough()}).passthrough(),
  invitations:z.object({uri,organization:uri,status:z.string(),email:z.string()}).passthrough(),
- event_types:z.object({uri,name:text.nullable(),slug:z.string().nullable(),duration:z.number(),color:z.string(),active:z.boolean(),secret:z.boolean(),kind:z.string(),type:z.string(),pooling_type:z.string().nullable(),description_plain:text.nullable(),custom_questions:z.array(question),locations:z.array(z.object({kind:z.string().optional(),location:text.optional(),phone_number:z.string().optional()}).passthrough()).nullable(),duration_options:z.array(z.number()).nullable()}).passthrough(),
+ event_types:z.object({uri,name:text.nullable(),slug:z.string().nullable(),duration:z.number(),is_paid:z.boolean().optional(),start_time_increment:z.number().nullable().optional(),before_buffer:z.number().optional(),after_buffer:z.number().optional(),color:z.string(),active:z.boolean(),secret:z.boolean(),kind:z.string(),type:z.string(),pooling_type:z.string().nullable(),description_plain:text.nullable(),custom_questions:z.array(question),locations:z.array(z.object({kind:z.string().optional(),location:text.optional(),phone_number:z.string().optional()}).passthrough()).nullable(),duration_options:z.array(z.number()).nullable()}).passthrough(),
  schedules:z.object({uri,user:uri,timezone:z.string(),rules:z.array(rule),default:z.boolean(),name:text}).passthrough(),
  event_availability:z.object({event_type:uri,availability_rule:z.object({timezone:z.string().optional(),uri:uri.optional(),user:uri.optional(),rules:z.array(rule).optional()}).passthrough()}).passthrough(),
  scheduled_events:z.object({uri,event_type:uri,name:text.nullable(),status:z.string(),start_time:z.string(),end_time:z.string(),created_at:z.string(),location:z.record(z.string(),z.unknown()).nullable(),invitees_counter:z.object({active:z.number(),total:z.number(),limit:z.number()}),event_memberships:z.array(z.record(z.string(),z.unknown())),event_guests:z.array(z.unknown())}).passthrough(),
@@ -49,6 +49,9 @@ export async function readCalendlyFiles(files:SavedFile[]) {
     const root=z.object({resource:z.unknown().optional(),collection:z.array(z.unknown()).optional(),pagination:z.object({next_page:z.string().nullable().optional()}).passthrough().optional()}).passthrough().parse(value);
     const rows=item.resource==='user'?[root.resource]:root.collection;if(!rows)throw new Error('shape');
     if(organization&&item.resource!=='user'){
+     const previous=manifest.files[index-1];
+     if(item.page!==1&&(previous?.resource!==item.resource||previous.page+1!==item.page))throw new Error('incomplete pagination');
+     if(root.pagination?.next_page===undefined||Boolean(root.pagination.previous_page)!==(item.page>1))throw new Error('incomplete pagination');
      const next=manifest.files[index+1];
      const continuation=next?.resource===item.resource&&next.page===item.page+1;
      if(Boolean(root.pagination?.next_page)!==continuation)throw new Error('incomplete pagination');

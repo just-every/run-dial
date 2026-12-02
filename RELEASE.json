@@ -14,7 +14,9 @@
     }
   ],
   "contractChanges": {
-    "EMBED-002": "Partial. Settings supplies an unpacked Chrome and Edge extension. Its host-scoped PKCE grant can hold three available times for 48 hours and copy individual booking links into a message. Disconnecting the grant blocks the next offer."
+    "EMBED-002": "Partial. Settings supplies an unpacked Chrome and Edge extension. Its host-scoped PKCE grant can hold three available times for 48 hours and copy individual booking links into a message. Disconnecting the grant blocks the next offer.",
+    "DATA-003": "Saved Calendly organization captures reconcile roster identities and single-host history. Roster imports require a matching setup owner and a complete, unambiguous roster within capacity.",
+    "MIGRATE-001": "Partial. Saved API responses carry supported start increments and buffers. Paid event types are reported for manual setup. Staff scheduling access, native meeting CSV and multi-host migration remain open."
   },
   "extensionPointChanges": [],
   "migrations": [],

@@ -60,7 +60,7 @@ export class PersonErasure {
     for (const [index,alias] of records.emails.entries()) {
       const item=custody[index];
       await erasePersonSourceCustody(this.db, alias, item.custodyOnly, item.values, session);
-      await erasePersonSharedCustody(this.db, item.values, item.sharedFields, item.sharedInvitees, session);
+      await erasePersonSharedCustody(this.db, item.values, [...item.sharedFields,...item.receiptFields], item.sharedInvitees, session);
     }
     for (const booking of records.bookings) await eraseEntity("bookings",booking);
     for (const request of records.requests) await eraseEntity("availability-requests",request);

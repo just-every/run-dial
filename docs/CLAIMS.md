@@ -920,7 +920,7 @@ Gap: Owner case; role scope missing.
 
 DATA-003 is done: Move-in import.
 
-Evidence: `tests/move-in-runtime.test.mjs`, `tests/move-in-catch-up.test.mjs`, `tests/move-in-browser.test.mjs`, `tests/move-in-portability.test.mjs`, `tests/move-in-download.test.mjs`, `tests/move-in-organization.test.mjs`
+Evidence: `tests/move-in-runtime.test.mjs`, `tests/move-in-catch-up.test.mjs`, `tests/move-in-browser.test.mjs`, `tests/move-in-portability.test.mjs`, `tests/move-in-download.test.mjs`, `tests/move-in-organization.test.mjs`, `tests/move-in-organization-review.test.mjs`
 
 Gap: None.
 
@@ -956,9 +956,9 @@ Gap: No CRM integration exists.
 
 MIGRATE-001 is partial: Calendly move-in, connected.
 
-Evidence: `src/core/features/move-in/service.ts`, `src/core/features/move-in/map-events.ts`, `scripts/move-in/download-calendly.mjs`, `tests/move-in-runtime.test.mjs`, `tests/move-in-catch-up.test.mjs`, `tests/move-in-organization.test.mjs`
+Evidence: `src/core/features/move-in/service.ts`, `src/core/features/move-in/map-events.ts`, `scripts/move-in/download-calendly.mjs`, `tests/move-in-runtime.test.mjs`, `tests/move-in-catch-up.test.mjs`, `tests/move-in-organization.test.mjs`, `tests/move-in-organization-review.test.mjs`
 
-Gap: Offline organization capture, workspace access and single-host history are proven. Connected OAuth and full multi-host migration remain target behavior.
+Gap: The offline API bundle carries role labels and single-host history. Native meeting CSV, scoped scheduling access for staff, connected OAuth and multi-host migration remain open.
 
 MIGRATE-002 is missing: Acuity Scheduling move-in.
 

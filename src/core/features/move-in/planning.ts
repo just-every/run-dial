@@ -53,15 +53,14 @@ export async function planMoveIn(source:Awaited<ReturnType<typeof readSavedFiles
   kind:'profile',sourceId:user.uri,name:user.name,outcome:matchingProfile?'imported':'skipped',
   ...(matchingProfile?{destinationId:String(snapshot.profile?.id)}:{}),reason:profileReason,
  });
- const emails=new Set<string>();
  for(const raw of data.memberships??[]){
-  const email=raw.user.email.trim().toLowerCase();
   const seen=known('member',raw.uri);
-  const mapped=emails.has(email)
-   ?{item:{kind:'memberships',sourceId:raw.uri,name:raw.user.name,outcome:'skipped',reason:'Another membership in this capture has the same normalized email.'} satisfies Accounting}
-   :mapMembership(raw,snapshot,seen);
-  emails.add(email);
+  const mapped=mapMembership(raw,snapshot,seen);
   const profileItems=fieldLosses(raw.uri,raw.user,{avatar_url:'Calendly’s hosted avatar was not downloaded.',scheduling_url:'The workspace account does not keep a Calendly profile link.',timezone:'Dial operator accounts do not hold a personal scheduling timezone.',locale:'Dial operator accounts do not hold a locale.',time_notation:'Dial operator accounts do not hold a time display preference.'});
+  if(raw.role==='user'||raw.role==='admin')profileItems.push({
+   kind:'sourceFields',sourceId:raw.uri,name:'host_access',outcome:'skipped',
+   reason:'Dial has one scheduling host. This role cannot open the scheduling workspace or manage personal bookings.',
+  });
   if(seen)supplemental.push(mapped.item,...profileItems);
   else record('member',raw.uri,raw,[mapped.item,...profileItems],mapped.value);
  }
@@ -125,7 +124,7 @@ export async function planMoveIn(source:Awaited<ReturnType<typeof readSavedFiles
    ...fieldLosses(invitee.uri,invitee,inviteeFields),
   ]):[];
   const bookingFields=organization?[
-   ...fieldLosses(raw.uri,raw,{calendar_event:'Dial did not reconnect or recreate the source calendar entry.'}),
+   ...fieldLosses(raw.uri,raw,{meeting_notes_plain:'Internal meeting notes are not copied.',meeting_notes_html:'Formatted internal meeting notes are not copied.',calendar_event:'Dial did not reconnect or recreate the source calendar entry.'}),
    ...fieldLosses(raw.uri,raw.location??{},{additional_info:'Calendly location instructions and any attachment link in them are not copied.'}),
    ...(raw.invitees_counter.total===invitees.length?[]:[{
     kind:'sourceFields' as const,sourceId:raw.uri,name:'invitees_counter.total',outcome:'skipped' as const,
@@ -152,7 +151,8 @@ export async function planMoveIn(source:Awaited<ReturnType<typeof readSavedFiles
 type Metadata={raw?:{asOf?:string;zone?:string;mode?:'first'|'catch-up';capturedAt?:string;sourceUser?:{name:string;timezone:string;slug:string};alreadyHere?:{profile:number;eventTypes:number;bookings:number}}};
 export function reportFromPlan(plan:ImportPlan,state='preview',differences:Difference[]=[]){
  const metadata=plan.entries.find(e=>e.source.kind==='metadata')?.source.payload as Metadata|undefined;
- const items=plan.entries.flatMap(e=>e.erased?[]:((e.source.payload as {accounting?:Accounting[]}).accounting??[]));
+ const items=plan.entries.flatMap(e=>e.erased?[]:((e.source.payload as {accounting?:Accounting[]}).accounting??[]))
+  .filter(item=>!plan.erasure||item.sourceId!==undefined);
  const counts:Record<string,{read:number;imported:number;changed:number;skipped:number;rejected:number}>={};
  for(const kind of (captureFacts(plan).organization?accountingKinds:baseAccountingKinds))counts[kind]={read:0,imported:0,changed:0,skipped:0,rejected:0};
  for(const item of items){counts[item.kind].read++;counts[item.kind][item.outcome]++;}

@@ -112,6 +112,10 @@ export const importTargets:D1TargetAdapter={
    // JSON byte chunks, retaining the kit's same atomic native row guards.
    statements.push(...insertJsonRows(table,keys,records));
   }
+  if(row.targetKind==='member'){
+   statements.unshift({sql:'INSERT INTO move_in_guard(ok) SELECT count(*)<300 FROM oa_operators'});
+   statements.push({sql:'DELETE FROM move_in_guard'});
+  }
   if(row.targetKind==='booking'){
    const booking=value(row).tables.bookings[0],occurrence=value(row).tables.booking_occurrences[0];
    const approvalGuard=approvalHoldPredicate(String(occurrence.occupied_start_at),String(occurrence.occupied_end_at));

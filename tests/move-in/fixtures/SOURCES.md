@@ -18,9 +18,7 @@ These are hand-authored synthetic responses, dated in 2027, checked with an expl
 2027-01-01 as-of instant. They are not captured from an account. Expected files
 were written from the fixture narrative, independently of the importer.
 
-The event-type read API does not carry event buffer/notice/horizon/daily-limit or
-start-increment configuration. Dial uses its documented defaults and lists all six
-settings as changed. Membership buffered start/end instants do carry each booked
+These older samples omit the start increment and before/after buffers in the current event-type API. Dial copies supported values when supplied and reports defaults for missing settings. Membership buffered start/end instants do carry each booked
 occurrence's actual occupied interval and are retained. No unsupported scheduling
 setting is invented in the source fixtures.
 

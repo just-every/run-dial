@@ -26,8 +26,7 @@ export function mapMembership(raw: Membership, snapshot: Snapshot, previouslyRev
    item.outcome='rejected';
    item.reason='Member name or creation time is invalid.';
   }else if(snapshot.operators.size>=300){
-   item.outcome='rejected';
-   item.reason='Dial’s workspace limit of 300 operator accounts was reached.';
+   throw new Error('Over capacity: this import would exceed the 300-person Dial workspace limit. Nothing was saved.');
   }else{
    const id=stableId(raw.uri);
    const row={id,email,display_name:raw.user.name,role,status:'active',version:1,created_at:created};

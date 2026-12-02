@@ -887,7 +887,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "457c415b30906655a6ba699277ac01e987ea52e7497e3c4a90e4a0d906e7bd0f",
+      "sha256": "4355b9d6605a688cf2d3231544057595dff520e3b7f99d13fc160b7dd7e60d1f",
       "executable": false
     },
     "ADAPTERS.md": {
@@ -951,7 +951,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "72e7e794d63fdb6af3ba25476de9c25f4bf24a409afd02ed9b123d00132a5a60",
+      "sha256": "551cf873a24e6427d709e0444bfd675b0a84dbb4f9c112ed415d7f705844a620",
       "executable": false
     },
     "DEMO.md": {
@@ -999,7 +999,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "a6281c2cccdbd8c6c74b34f55f3d4b70d7acc2513b388f9ad0e744f923b32c71",
+      "sha256": "47396883ff115810321ebead1feecb79bb45437c7976ea0dcf4443c77d042ec0",
       "executable": false
     },
     "docs/getting-started.md": {
@@ -1015,7 +1015,7 @@
       "executable": false
     },
     "docs/importing.md": {
-      "sha256": "f6ab5401fa402abae69e97bd7f0582967d5f4b664ef0f64a4ac3ef3d190b5bf7",
+      "sha256": "7d26deb371f4cdd815c4ca3217f69705506b7d7ca4afd6a5060540bafe14db2e",
       "executable": false
     },
     "docs/install.md": {
@@ -4403,7 +4403,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "ac349867ad6a92ef7ae50e1946c756c9a98b3a1d1f0ebbb2cfc720baf80b8665",
+      "sha256": "63ba5141b8f07ca9c8e9f4f74bd2bee8cdff6ccc2ee8a58f5a2606c221a1ebf9",
       "executable": false
     },
     "RELEASE.md": {
@@ -6607,7 +6607,7 @@
       "executable": false
     },
     "src/core/features/erasure/person.ts": {
-      "sha256": "eb24b6dc7aaba19673fd8487c66a9d50c59f28dfa4afe8867f1702c6f2beb4cf",
+      "sha256": "dc37274f5bc71e5333ad13e2e55e8b65d2a91c45da3c3c8e7c68fc46fa6adb63",
       "executable": false
     },
     "src/core/features/erasure/portability.ts": {
@@ -7035,11 +7035,11 @@
       "executable": false
     },
     "src/core/features/move-in/calendly-source.ts": {
-      "sha256": "1c5c712a1c6df0b84434db8eb19a9d59ef564ce84fdd41b1b86ac0cfe8141664",
+      "sha256": "54b15e7e1891057fab89a9f547d678992e89c69733de5dafe2d389cf5e68ad35",
       "executable": false
     },
     "src/core/features/move-in/catch-up.ts": {
-      "sha256": "4159873e01f580574528282dc2850e1812e9bfe5c5eb513fbe0ba1115ddc6835",
+      "sha256": "ab2e8167ba8688fc107ccf397d0c7b437f8adc056dc4d5c2fe27cea5c988978e",
       "executable": false
     },
     "src/core/features/move-in/custody-tables.ts": {
@@ -7059,7 +7059,7 @@
       "executable": false
     },
     "src/core/features/move-in/erasure.ts": {
-      "sha256": "ea4ab8d32dda9ff505906c5842da4a7951dab226b59f782cede3560ca87c33dc",
+      "sha256": "1983a61c6f6d202d699dda5c050884ecca3fe4f74fe4774dec3f208e56bdfdf8",
       "executable": false
     },
     "src/core/features/move-in/external-source.ts": {
@@ -7079,7 +7079,7 @@
       "executable": false
     },
     "src/core/features/move-in/map-events.ts": {
-      "sha256": "1cc3e4ee6512fc4fed9827a100e5b1891c0dac9837fd4c854adccc42a08dec96",
+      "sha256": "b9109eff81bfea1e8163a5b6aeed470838be84c5d9551446610f366a62e93e83",
       "executable": false
     },
     "src/core/features/move-in/map-locations.ts": {
@@ -7087,7 +7087,7 @@
       "executable": false
     },
     "src/core/features/move-in/map-organization.ts": {
-      "sha256": "ee25c3a91a64c0f045bd32fd564f9c19c08b494125f131874c4a0e8501d271d1",
+      "sha256": "bb1d085467d360bb2d4c113a788d4a6e5aec48773db33d1fdcabd6fcd310656e",
       "executable": false
     },
     "src/core/features/move-in/model.ts": {
@@ -7103,11 +7103,11 @@
       "executable": false
     },
     "src/core/features/move-in/person-values.ts": {
-      "sha256": "4a0c2958f58be490e99611952a0a7cd0216238045291157fb703cd62cea4f97f",
+      "sha256": "02010b5bed40b13fc6d5e68fe74e028026e6d4a49f55725f0d7e7876ce60eca9",
       "executable": false
     },
     "src/core/features/move-in/planning.ts": {
-      "sha256": "af6afeeab38b625ecce54ce0e573c766400ccd08fdf082bd4263d74e0aeb83da",
+      "sha256": "664d7212b939ae6fad631e3c7b29d409d8a6084b62c68d88bbfd225ef5a00b61",
       "executable": false
     },
     "src/core/features/move-in/providers/api-calcom-bookings.ts": {
@@ -7150,6 +7150,10 @@
       "sha256": "c6c1ab88fa1591da900b3f700bb270924dde00ac7a22b6b380fda49c364edaf0",
       "executable": false
     },
+    "src/core/features/move-in/receipt-erasure.ts": {
+      "sha256": "745a41296db9b10d3bee37fc99a96c1a1e1a0433a8ddea54f334bb19d7f85f5e",
+      "executable": false
+    },
     "src/core/features/move-in/report-schema.ts": {
       "sha256": "fd1cca32c2587345a7b5ee0486e8bfcbd4b49ec59c49e5ca8d76ac6a2f164418",
       "executable": false
@@ -7159,7 +7163,7 @@
       "executable": false
     },
     "src/core/features/move-in/service.ts": {
-      "sha256": "000869d088e1ee24d906622efb8d90d165df7d2749f2c493ae76bbde0368ca22",
+      "sha256": "68595ab28a2a7c4695540b8a4a36820dc2f56c02f19836576c64d8487eeaf209",
       "executable": false
     },
     "src/core/features/move-in/source-claims.ts": {
@@ -7175,7 +7179,7 @@
       "executable": false
     },
     "src/core/features/move-in/targets.ts": {
-      "sha256": "edf685e5af9f7825d92a1a17d5a9f962b1b85683f2399298ef21177e23f8eedf",
+      "sha256": "0af304c7e10a83ee8123441f58d2e4cdce37f9ae13e5ce70aef8bd8619df677b",
       "executable": false
     },
     "src/core/features/move-in/ui/differences-list.tsx": {
@@ -10286,8 +10290,12 @@
       "sha256": "4f526c253ce2122efc65e42a531e071161be0224c11e7a666cc6ba16dca268ff",
       "executable": false
     },
+    "tests/move-in-organization-review.test.mjs": {
+      "sha256": "7c339d2b35b16f104b14f8890f88f64f45fc7777d80b7d94218832cca995fb1b",
+      "executable": false
+    },
     "tests/move-in-organization.test.mjs": {
-      "sha256": "0837c191d09c10daa676f51302e879c149799261677f5741620b8f8264e84178",
+      "sha256": "293d286baadc8aa08a688f60bcaeff45cbba43b499d3537c72bb331c2a500121",
       "executable": false
     },
     "tests/move-in-portability.test.mjs": {
@@ -10983,7 +10991,7 @@
       "executable": false
     },
     "tests/move-in/fixtures/SOURCES.md": {
-      "sha256": "e82469e4a4ab8e0f7b02f0578d4e4f53efd27a9c84d8904496ebd94ad6ea9a56",
+      "sha256": "193d41f1dd89832ebac6e585f7a53be720448390856a3ad011e587c93be6ce1a",
       "executable": false
     },
     "tests/move-in/history.mjs": {

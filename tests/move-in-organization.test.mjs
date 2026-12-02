@@ -7,7 +7,7 @@ import { assertReport } from './move-in/report-validator.mjs';
 const asOf = '2026-12-02T12:00:00.000Z';
 
 async function ok(response, description) {
-  assert.ok(response.ok, `${description}: HTTP ${response.status} ${response.ok?'':(await response.text()).slice(0,400)}`);
+  assert.ok(response.ok, `${description}: HTTP ${response.status}`);
   return response.json();
 }
 
@@ -35,11 +35,16 @@ contract(['DATA-003','MIGRATE-001'], 'a Calendly company capture carries active 
   try {
     const files=await saved('cedar-bridge');
     const json=Object.fromEntries(files.map(file=>[file.name,JSON.parse(file.bytes)]));
-    const sourceCounts={};
+    const sourceIds={};
     for(const file of json['manifest.json'].files){
       const page=json[file.name];
       const kind=sourceKinds[file.resource];
-      sourceCounts[kind]=(sourceCounts[kind]??0)+(page.collection?.length??1);
+      const ids=(sourceIds[kind]??=new Set());
+      for (const row of page.collection??[page.resource]) {
+        const id=row.uri??[row.event_type,row.availability_rule.user].filter(Boolean).join(' ');
+        assert.ok(!ids.has(id), 'Fixture has a duplicate source identifier');
+        ids.add(id);
+      }
     }
     const native=async()=>Object.fromEntries(await Promise.all(['oa_operators','oa_tokens','oa_sessions','host_profiles','event_types','bookings','booking_occurrences','booking_answers','booking_manage_tokens','ik_jobs'].map(async table=>[table,(await rt.db.prepare(`SELECT * FROM ${table} ORDER BY rowid`).all()).results])));
     const before=await native();
@@ -52,15 +57,15 @@ contract(['DATA-003','MIGRATE-001'], 'a Calendly company capture carries active 
     const bookingLosses=report.items.filter(item=>item.kind==='bookings'&&['skipped','rejected'].includes(item.outcome));
     t.diagnostic(`Booking disposition reasons: ${JSON.stringify(Object.groupBy(bookingLosses,item=>item.reason),(_key,value)=>Array.isArray(value)?value.length:value)}`);
     for(const [kind,[read,carried,lost]] of Object.entries(expected)){
-      assert.equal(sourceCounts[kind],read,kind);
+      assert.equal(sourceIds[kind].size,read,kind);
       assert.deepEqual([report.counts[kind].read,report.counts[kind].imported+report.counts[kind].changed,report.counts[kind].skipped+report.counts[kind].rejected],[read,carried,lost],kind);
       const items=report.items.filter(item=>item.kind===kind);
-      assert.equal(new Set(items.map(item=>item.sourceId)).size,read,kind);
+      assert.deepEqual(new Set(items.map(item=>item.sourceId)),sourceIds[kind],kind);
       assert.ok(items.every(item=>item.reason.trim()),kind);
     }
-    assert.ok(report.items.some(item=>item.kind==='sourceFields'&&item.name==='description_html'&&item.reason.includes('embedded links')));
-    assert.ok(report.items.some(item=>item.kind==='sourceFields'&&item.name==='additional_info'&&item.reason.includes('attachment')));
-    assert.ok(report.items.some(item=>item.kind==='bookings'&&item.sourceId.endsWith('cedar-048')&&item.reason.includes('skipped')));
+    assert.ok(report.items.some(item=>item.kind==='sourceFields'&&item.name==='description_html'&&item.outcome==='skipped'));
+    assert.ok(report.items.some(item=>item.kind==='sourceFields'&&item.name==='additional_info'&&item.outcome==='skipped'));
+    assert.ok(report.items.some(item=>item.kind==='bookings'&&item.sourceId.endsWith('cedar-048')&&item.bookingOutcome==='skippedEvent'&&!item.destinationId));
     const initial=await ok(await rt.upload('apply',files,{fingerprint:report.fingerprint,acknowledged:true}), 'Create the reviewed job');
     const applied=await finish(rt.api,initial,'completed');
     const finished=performance.now();
@@ -86,7 +91,7 @@ contract(['DATA-003','MIGRATE-001'], 'a Calendly company capture carries active 
     assert.equal(after.bookings.filter(row=>row.invitee_email==='client-returning@example.com').length,3);
 
     const sourceEvents=[...json['scheduled_events-1.json'].collection,...json['scheduled_events-2.json'].collection];
-    for(const n of [1,8,14,28,36]){
+    for(const n of [1,8,11,14,24,28,31,36]){
       const suffix=String(n).padStart(3,'0');
       const src=sourceEvents.find(item=>item.uri.endsWith(suffix));
       const person=json[`invitees-${suffix}.json`].collection[0];
@@ -120,6 +125,9 @@ contract(['DATA-003','MIGRATE-001'], 'a Calendly company capture carries active 
     const sink=await ok(await rt.api('/__fixtures/queue-count'), 'Read local test queue');
     assert.equal(sink.queueCalls,0);
     assert.deepEqual(rt.calls,[]);
+    for (const table of ['delivery_outbox','delivery_attempts','base_mail_dispatch','rer_mail_development_outbox']) {
+      assert.equal(await rt.db.prepare(`SELECT count(*) AS total FROM ${table}`).first('total'),0,table);
+    }
     t.diagnostic(`Preview ${Math.round(reviewed-start)} ms, apply through completion ${Math.round(finished-reviewed)} ms, replay and read checks ${Math.round(performance.now()-finished)} ms`);
 
     const undo=await ok(await rt.api(`/api/app/move-in/jobs/${applied.job.id}/undo`,{method:'POST'}),'Undo untouched company data');
