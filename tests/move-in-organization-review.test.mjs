@@ -159,6 +159,8 @@ contract(['DATA-002','DATA-003'], 'removing a matched operator withdraws their s
     assert.ok(custody.originals.length > 0);
     assert.ok(custody.originals.every(file => file.original.status === 'unavailable'));
     assert.equal((await rt.upload('preview', files, {asOf})).status, 400);
+    const newer=await company(pages=>{pages.event_types.collection[0].name+=' updated';});
+    assert.equal((await rt.upload('preview',newer,{asOf})).status,400,'Catch-up cannot retain the erased member in a new receipt');
   } finally {
     await rt.close();
   }

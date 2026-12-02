@@ -7059,7 +7059,7 @@
       "executable": false
     },
     "src/core/features/move-in/erased-invitees.ts": {
-      "sha256": "e4fb65d90b122db8978e0f5cbe2e93194b2691ba65f40ae4498403cbe21eb180",
+      "sha256": "c74634fbb3e272e92d769a5d039677276c81884d0999c6232da3891f0ced0c77",
       "executable": false
     },
     "src/core/features/move-in/erasure.ts": {
@@ -7167,7 +7167,7 @@
       "executable": false
     },
     "src/core/features/move-in/service.ts": {
-      "sha256": "68595ab28a2a7c4695540b8a4a36820dc2f56c02f19836576c64d8487eeaf209",
+      "sha256": "7a43d5acb01dfd7b97e626e4c58d69d66b0fdfcbb65187406c9b98804ae01be7",
       "executable": false
     },
     "src/core/features/move-in/source-claims.ts": {
@@ -10295,7 +10295,7 @@
       "executable": false
     },
     "tests/move-in-organization-review.test.mjs": {
-      "sha256": "c445d292505b54f31c75a859350e613fe1de9d31248483485c74e1f986e2f194",
+      "sha256": "b1e21e8ccbe143abef72121b0fff2a7b95e41ad172be32a9391f64b9037bb1bc",
       "executable": false
     },
     "tests/move-in-organization.test.mjs": {

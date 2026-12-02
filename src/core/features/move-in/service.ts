@@ -8,7 +8,7 @@ import { readSavedFiles, type SavedFile } from './source';
 import { reviewedApplication } from './application';
 import { issueUploadIdentity, verifyUploadIdentity } from './upload-identity.mjs';
 import { uploadGeneration, fenceUploadGeneration } from './upload-generation';
-import { guardErasedInvitees, fenceErasedInvitees } from './erased-invitees';
+import { guardErasedPeople, fenceErasedPeople, personalSourceIdentities } from './erased-invitees';
 import { reserveSourceContext } from './source-claims';
 import type { Choices, Row, Snapshot } from './model';
 import { captureMode } from './catch-up';
@@ -44,7 +44,8 @@ export class MoveInService{
    if(!email||owner?.email!==email||sourceOwner?.user.email.trim().toLowerCase()!==email)throw new Error('Use the Calendly organization owner account that matches the Dial setup owner.');
    if(new Set(members.map(member=>member.user.email.trim().toLowerCase())).size!==members.length||new Set(members.map(member=>member.user.uri)).size!==members.length)throw new Error('The roster contains duplicate member email addresses or user identities. Resolve the ambiguity before importing.');
   }
-  await guardErasedInvitees(context.destination,source.data.invitees.map(invitee=>invitee.uri),this.db);
+  const identities=personalSourceIdentities(context.destination,source.data);
+  await guardErasedPeople(context.destination,identities,this.db);
   const previous=(await this.db.prepare("SELECT id,operation_key FROM ik_jobs WHERE principal_id=? AND destination='dial' ORDER BY rowid DESC").bind(session.id).all<{id:string;operation_key:string}>()).results;
   const identity=(artifacts:typeof source.bundle.artifacts)=>canonicalJson(artifacts.map(a=>({name:a.name,sha256:a.sha256,size:a.size})).sort((a,b)=>a.name.localeCompare(b.name)));
   let existing:ImportPlan|undefined,operationKey:string|undefined;
@@ -61,19 +62,19 @@ export class MoveInService{
   const generation=await uploadGeneration(context);
   const binding={owner:session.id,session:session.sessionId,source:sha256(identity(source.bundle.artifacts)),asOf,generation,bookingCount:source.data.scheduled_events.length};
   const upload=uploadIdentity?await verifyUploadIdentity(uploadIdentity,this.secret,binding):await issueUploadIdentity(this.secret,{...binding,asOf:existing?reportFromPlan(existing).asOf:asOf});
-  if(existing){const report=reportFromPlan(existing,'already here');report.items=report.items.map(item=>({...item,reason:`Already here. ${item.reason}`}));return {plan:existing,report,uploadIdentity:upload.identity,generation,operationKey};}
+  if(existing){const report=reportFromPlan(existing,'already here');report.items=report.items.map(item=>({...item,reason:`Already here. ${item.reason}`}));return {plan:existing,report,uploadIdentity:upload.identity,generation,operationKey,identities};}
   const mode=await captureMode(this.db,source.data);
   const catchUp=mode.mode==='catch-up'?{known:mode.known,imported:await importedBookings(this.db)}:undefined;
   const {plan}=await planMoveIn(source,choices,asOf,await this.snapshot(source.organization),context,this.secret,upload.nonces,catchUp);
   await guardErasedSources(plan,this.db);await reserveSourceContext(plan,context);
-  return {plan,report:reportFromPlan(plan,'preview',await describeDifferences(this.db,captureFacts(plan).differences)),uploadIdentity:upload.identity,generation};
+  return {plan,report:reportFromPlan(plan,'preview',await describeDifferences(this.db,captureFacts(plan).differences)),uploadIdentity:upload.identity,generation,identities};
  }
  async apply(files:SavedFile[],choices:Choices,asOf:string,fingerprint:string,acknowledged:boolean,session:SessionRecord,uploadIdentity?:string){
   if(!acknowledged)throw new Error('Acknowledge losses, rejected overlaps and changed values before applying.');
-  const {plan,generation,operationKey}=await this.preview(files,choices,asOf,session,uploadIdentity,true);if(plan.fingerprint!==fingerprint)throw new Error('The source or destination changed. Review a fresh preview.');
+  const {plan,generation,operationKey,identities}=await this.preview(files,choices,asOf,session,uploadIdentity,true);if(plan.fingerprint!==fingerprint)throw new Error('The source or destination changed. Review a fresh preview.');
   // A replay keys on the stored job's operation key: a redaction rewrites that job's fingerprint but not its key.
   const reviewed=await reviewedApplication(importContext(this.db,session,captureFacts(plan).organization),fingerprint);
-  const context=fenceErasedInvitees(fenceUploadGeneration(await reserveSourceContext(plan,operationKey?{...reviewed,operationKey}:reviewed),generation),plan);
+  const context=fenceErasedPeople(fenceUploadGeneration(await reserveSourceContext(plan,operationKey?{...reviewed,operationKey}:reviewed),generation),identities);
   const job=await createD1ImportJob(plan,context);await recordFacts(this.db,job.id,captureFacts(plan));return this.read(job.id,session);
  }
  private async requireOrganizationOwner(session:SessionRecord){
