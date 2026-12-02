@@ -7,7 +7,7 @@ import { validate } from "../../shared/validation";
 import { toPublicProfile } from "./public";
 
 const handleSchema = z.object({ handle: z.string().regex(/^[a-z0-9-]+$/).max(80) });
-const profileSchema = z.object({
+export const profileSchema = z.object({
   handle: z.string().regex(/^[a-z0-9-]+$/).max(80),
   name: z.string().min(1).max(120),
   title: z.string().min(1).max(180),

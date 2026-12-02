@@ -1,0 +1,10 @@
+{
+  "opens": "the public booking page at /book/<company-name-handle>, each service published on Your hours",
+  "takes": {
+    "name": { "label": "booking page name" },
+    "about": { "label": "booking page introduction", "optional": true },
+    "people": { "label": "hosts named on the page", "optional": true },
+    "offers": { "label": "bookable services", "default": [{ "name": "Introductory call", "minutes": 30 }] },
+    "hours": { "label": "bookable hours", "default": { "mon": "09:00-17:00", "tue": "09:00-17:00", "wed": "09:00-17:00", "thu": "09:00-17:00", "fri": "09:00-17:00" } }
+  }
+}

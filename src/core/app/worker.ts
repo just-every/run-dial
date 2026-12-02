@@ -25,6 +25,9 @@ import { PublicAdmissionGate, PublicAdmissionError, admissionErrorResponse, admi
 import start from "./start.server";
 import favicon from "../features/public-booking/ui/favicon.svg?raw";
 import { seedDemo } from "../../demo";
+import { withFirstRun } from "@runeditrun/rer/modules/first-run";
+import { applyFirstRun } from "./first-run";
+import firstRun from "../../first-run.json";
 
 export { BookingCoordinator } from "./booking-coordinator";
 import { bookingMutationTarget, forwardBookingRequest, coordinatedCalendarChanges } from "./booking-coordination";
@@ -133,4 +136,5 @@ return {
 
 }
 
-export default withDemo(createWorker(), { seed: seedDemo });
+// The company an installing agent gave rer setup (src/first-run.json) is applied once before serving.
+export default withDemo(withFirstRun(createWorker(), { content: (firstRun as { content?: Record<string, unknown> }).content, apply: applyFirstRun }), { seed: seedDemo });
