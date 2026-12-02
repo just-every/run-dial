@@ -20,7 +20,7 @@ import { eventTypeCreationSchema, recurringAvailabilitySchema } from "../feature
 const weekday = { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6 } as const;
 const ranges = z.union([z.string(), z.array(z.string()), z.null()]);
 const contentSchema = z.object({
-  name: z.string().trim().min(1).max(120),
+  name: z.string().trim().min(1).max(120).optional(),
   timeZone: z.string(),
   about: z.string().trim().max(2000).optional(),
   address: z.string().trim().max(1000).optional(),
@@ -51,7 +51,9 @@ const ownersStep = new Set(["transactional_mail", "destination_calendar"]);
 export async function applyFirstRun(given: AppBindings, raw: Record<string, unknown>) {
   const parsed = contentSchema.safeParse(raw);
   if (!parsed.success) throw new Error(`src/first-run.json content: ${parsed.error.issues.map(issue => `${issue.path.join(".") || "content"} ${issue.message}`).join("; ")}`);
-  const content = parsed.data, env = localRuntimeBindings(given);
+  // A booking page needs a name to publish under; without one the owner's /setup starts from nothing, as before.
+  if (!parsed.data.name) return;
+  const content = { ...parsed.data, name: parsed.data.name }, env = localRuntimeBindings(given);
   const services = createServices(env.DB, parseRuntimeEnvironment(env as unknown as Record<string, unknown>), env.ASSETS);
 
   if (!await services.hostProfile.getProfile()) {
