@@ -4,11 +4,15 @@ import type { EventTypeRecord } from "../event-types";
 
 export type LinkCopyReport = { eventTypeId: string; canonicalUrl: string; acceptedAt: string };
 
+export const onboardingCompletionSql = `SELECT COALESCE(onboarding_completed_at,
+  (SELECT created_at FROM dial_first_content WHERE published_count > 0)) AS completedAt
+  FROM operator_setup_identity WHERE singleton_key='default'`;
+
 export class HostSetupRepository {
   constructor(private readonly binding: D1Database) {}
 
   async completion() {
-    const identity = await this.binding.prepare("SELECT onboarding_completed_at AS completedAt FROM operator_setup_identity WHERE singleton_key='default'").first<{ completedAt: string | null }>();
+    const identity = await this.binding.prepare(onboardingCompletionSql).first<{ completedAt: string | null }>();
     return identity?.completedAt ?? null;
   }
 

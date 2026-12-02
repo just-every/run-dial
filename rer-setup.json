@@ -28,6 +28,15 @@
       "group": "owner"
     },
     {
+      "name": "APP_NAME",
+      "label": "Workspace name",
+      "help": "The company name shown in the signed-in workspace.",
+      "kind": "text",
+      "required": false,
+      "default": "Dial",
+      "group": "owner"
+    },
+    {
       "name": "MAIL_PROVIDER",
       "label": "Email provider",
       "kind": "select",

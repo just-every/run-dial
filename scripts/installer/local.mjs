@@ -5,11 +5,15 @@ import { operatorPrerequisites } from '@runeditrun/rer/operator-prerequisites';
 import { prepare, development, preview, temporary } from '../local/targets.mjs';
 import { portability } from '../local/portability.mjs';
 import { features } from './ui/seed.mjs';
+import { readBranding, prepareBranding } from './branding.mjs';
 import { assertLegacyStateRecovered } from '../local/legacy-state.mjs';
 import { refuse } from '@runeditrun/rer/errors';
 
 export const lifecycle = localInstaller({
- features, node: '22.20.0', tools: ['node', 'pnpm'], prepare, prepareData: prepare,
+ features, node: '22.20.0', tools: ['node', 'pnpm'], async prepare(context) {
+  await prepare(context);
+  await prepareBranding(context.root, context.input.APP_NAME);
+ }, prepareData: prepare,
  secrets: { keepExisting: true, originKey: 'APP_URL', values: ({ origin }) => ({ ENVIRONMENT: 'development', APP_URL: origin, MAIL_PROVIDER: 'development', MAIL_FROM: 'noreply@localhost.test' }) },
  build: ['pnpm', ['run', 'build:app']],
  // A demo (`rer demo`) migrates its own fresh state folder, never the checkout's.
@@ -37,6 +41,6 @@ export const commandAdapter = createCommandAdapter(lifecycle, {
  localOnlyKeys: ['RER_DEV_ORIGIN', 'RER_DEV_IDENTITY'],
  input: {
   names: { name: 'displayName' },
-  defaults: () => ({ MAIL_PROVIDER: 'development', MAIL_FROM: 'noreply@localhost.test' }),
+  defaults: async root => ({ APP_NAME: (await readBranding(root)).name, MAIL_PROVIDER: 'development', MAIL_FROM: 'noreply@localhost.test' }),
  },
 });

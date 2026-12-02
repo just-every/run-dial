@@ -16,7 +16,7 @@ export function PublicTheme({ children }: PropsWithChildren) {
   return <div className="pb-theme" style={style}>{children}</div>;
 }
 
-export function PublicHeader({ profilePath, embedded = false, step }: { profilePath?: string; embedded?: boolean; step?: 1 | 2 | 3 }) {
+export function PublicHeader({ profilePath, embedded = false, step, staffSignIn = false }: { profilePath?: string; embedded?: boolean; staffSignIn?: boolean; step?: 1 | 2 | 3 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -28,9 +28,9 @@ export function PublicHeader({ profilePath, embedded = false, step }: { profileP
   return <header className={`pb-header ${step ? "" : "pb-header-simple"}`}>
     <Link className="pb-brand min-h-11" to="/" reloadDocument aria-label="Dial home"><BrandMark /><span data-rer-name>Dial</span></Link>
     {step ? <nav className="pb-progress" aria-label="Booking progress">{["Choose time", "Your details", "Confirmed"].map((label, index) => <span key={label} aria-current={step === index + 1 ? "step" : undefined}><b>{index + 1}</b>{label}</span>)}</nav> : null}
-    <div className="pb-header-links"><a href={clientMount.deploymentConfig.privacyNoticeUrl} target={embedded ? "_blank" : undefined} rel={embedded ? "noreferrer" : undefined}>Privacy notice</a>{profilePath ? <a href={profilePath}>View event types</a> : null}</div>
+    <div className="pb-header-links"><a href={clientMount.deploymentConfig.privacyNoticeUrl} target={embedded ? "_blank" : undefined} rel={embedded ? "noreferrer" : undefined}>Privacy notice</a>{profilePath ? <a href={profilePath}>View event types</a> : null}{staffSignIn ? <Link to="/signin">Staff sign in</Link> : null}</div>
     <button ref={menuButton} type="button" className="pb-menu-button" aria-expanded={menuOpen} aria-controls="public-navigation" onClick={() => setMenuOpen((open) => !open)}><span aria-hidden="true">☰</span> Menu</button>
-    {menuOpen ? <nav className="pb-mobile-menu" id="public-navigation" aria-label="Public navigation"><a href={clientMount.deploymentConfig.privacyNoticeUrl} target={embedded ? "_blank" : undefined} rel={embedded ? "noreferrer" : undefined}>Privacy notice</a>{profilePath ? <a href={profilePath}>View event types</a> : null}</nav> : null}
+    {menuOpen ? <nav className="pb-mobile-menu" id="public-navigation" aria-label="Public navigation"><a href={clientMount.deploymentConfig.privacyNoticeUrl} target={embedded ? "_blank" : undefined} rel={embedded ? "noreferrer" : undefined}>Privacy notice</a>{profilePath ? <a href={profilePath}>View event types</a> : null}{staffSignIn ? <Link to="/signin">Staff sign in</Link> : null}</nav> : null}
   </header>;
 }
 

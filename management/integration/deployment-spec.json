@@ -636,6 +636,12 @@
       "name": "0104_confirmation_language.sql",
       "sha256": "519d02ef06ca59680a388d21b0422d9b138e8b251dbe75b5965501a6cc1616e9",
       "sql": "-- Existing event types retain the English built-in confirmation until explicitly changed.\nALTER TABLE event_types ADD COLUMN confirmation_language TEXT NOT NULL DEFAULT 'en'\n CHECK(confirmation_language IN ('en', 'es'));\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0105_first_content.sql",
+      "sha256": "c01009f4380d1670f9f92fc176623f7888ae6c64343498d4a37824098d44ed23",
+      "sql": "-- One durable installer receipt. Keep it even if the owner deletes the starter content.\nCREATE TABLE dial_first_content (\n  id TEXT PRIMARY KEY NOT NULL,\n  singleton_key TEXT NOT NULL UNIQUE CHECK (singleton_key = 'default'),\n  profile_id TEXT NOT NULL,\n  event_count INTEGER NOT NULL CHECK (event_count >= 0),\n  published_count INTEGER NOT NULL CHECK (published_count BETWEEN 0 AND event_count),\n  created_at TEXT NOT NULL,\n  updated_at TEXT NOT NULL\n);\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

@@ -1,0 +1,8 @@
+{
+  "opens": "the company’s booking page at / and the signed-in workspace at /app when booking or requests are ready",
+  "takes": {
+    "about": { "label": "public profile description" },
+    "offers": { "label": "appointment types" },
+    "hours": { "label": "weekly appointment hours" }
+  }
+}

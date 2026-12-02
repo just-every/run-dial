@@ -1,3 +1,7 @@
+import { withFirstRun, type FirstRunContent } from "@runeditrun/rer/modules/first-run";
+import firstRun from "../../first-run.json";
+import { applyFirstContent, firstContentHome } from "./first-content";
+import { onboardingCompletionSql } from "../features/host-setup/repository";
 import { dialAgentDoor } from "../../agent-door/index.server";
 import { operatorNotificationCommand } from "../platform/operator-notification-boundary";
 import { withPrivateRequest, privateRequestServices, nativeRequestSession, privateReadTasks, deferPrivateRead } from "./private-request.server";
@@ -31,7 +35,7 @@ import { bookingMutationTarget, forwardBookingRequest, coordinatedCalendarChange
 import { consumeJobs, runScheduledWork } from "./background-work";
 import { connectionWatchObservers } from "./connection-watch";
 
-const claimed = claimedWhen("SELECT 1 FROM operator_setup_identity WHERE singleton_key='default' AND onboarding_completed_at IS NOT NULL LIMIT 1");
+const claimed = claimedWhen(`SELECT 1 FROM (${onboardingCompletionSql}) WHERE completedAt IS NOT NULL`);
 
 export function createWorker(servicesFactory?: (env: AppBindings) => AppServices) {
 const newServicesFor = servicesFactory ?? ((env: AppBindings) => createServices(env.DB, parseRuntimeEnvironment(env), { fetch: (request: Request) => start.fetch(request) } as Fetcher, { operatorNotifications: operatorNotificationCommand(env.BOOKING_COORDINATOR), files: env.FILES, calendarChanges: coordinatedCalendarChanges(env), connectionWatch: connectionWatchObservers(env) }));
@@ -87,6 +91,7 @@ return {
    const state = await setupStateResponse(request, lobbyBindings, claimed); if (state) return state;
    const plain = plainAddressRedirect(request); if (plain) return plain;
    const home = await openSessionHome(request, () => nativeRequestSession(request, servicesFor(env).operators.auth)); if (home) return home;
+   const bookingHome = await firstContentHome(request, env.DB); if (bookingHome) return bookingHome;
    const lobby = await lobbyResponse(request, lobbyBindings, identity, claimed); if (lobby) return lobby;
    if (isAuthenticatedCallbackPath(request)) {
     // Provider handlers authenticate before calling this gate. Invalid callbacks
@@ -133,4 +138,5 @@ return {
 
 }
 
-export default withDemo(createWorker(), { seed: seedDemo });
+const { content } = firstRun as { content?: FirstRunContent };
+export default withDemo(withFirstRun(createWorker(), { content, apply: applyFirstContent }), { seed: seedDemo });

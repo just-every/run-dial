@@ -86,7 +86,7 @@ Gap: Role refusals carried by `OPER-001`.
 
 OPER-005 is done: Durable first run.
 
-Evidence: `tests/first-run.test.mjs`, `tests/host-setup-journey.test.mjs`
+Evidence: `tests/first-run.test.mjs`, `tests/host-setup-journey.test.mjs`, `tests/company-first-content.test.mjs`
 
 Gap: None.
 
@@ -176,7 +176,7 @@ Gap: None.
 
 EVENT-006 is done: Publication readiness.
 
-Evidence: `tests/availability-diagnostics.test.mjs`, `tests/host-setup-journey.test.mjs`, `tests/booking-axe/request-only.mjs`
+Evidence: `tests/availability-diagnostics.test.mjs`, `tests/host-setup-journey.test.mjs`, `tests/booking-axe/request-only.mjs`, `tests/company-first-content.test.mjs`
 
 Gap: None.
 
@@ -308,7 +308,7 @@ Gap: No implementing code yet.
 
 HOME-001 is done: Product landing.
 
-Evidence: `tests/booking-axe.test.mjs` ("public booking, operator and public-site accessibility sweep at desktop and mobile"), `tests/booking-axe/public-site.mjs`, `tests/runtime.test.mjs`
+Evidence: `tests/booking-axe.test.mjs` ("public booking, operator and public-site accessibility sweep at desktop and mobile"), `tests/booking-axe/public-site.mjs`, `tests/runtime.test.mjs`, `tests/company-first-content.test.mjs`
 
 Gap: None.
 

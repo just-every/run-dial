@@ -46,7 +46,7 @@ Licensed under the [MIT License](LICENSE).
 
 ## Run it on your computer
 
-One line installs the latest `rer`, clones Dial into `run-dial` and starts it. Git is required; rer brings Node and pnpm. Dial pins **rer 0.2.140**:
+One line installs the latest `rer`, clones Dial into `run-dial` and starts it. Git is required; rer brings Node and pnpm. Dial pins **rer 0.2.174**:
 
 ```sh
 curl -fsSL https://runeditrun.com/install.sh | sh -s -- dev just-every/run-dial
@@ -61,7 +61,7 @@ git clone --branch v0.5.0 https://github.com/just-every/run-dial.git run-dial
 cd run-dial && rer dev
 ```
 
-A tag retains its own dependency pins; the commands and **rer 0.2.140** pin here
+A tag retains its own dependency pins; the commands and **rer 0.2.174** pin here
 describe current `main`.
 
 On a fresh checkout, `rer dev` selects Dial's pinned Node **22.20.0** and pnpm
@@ -70,7 +70,7 @@ locked dependencies and creates a local development owner automatically; you do
 not need to select those versions or run `rer install` or `rer setup` first.
 Allow network access for the first launch. After health checks it prints
 `RER_READY`, `RER_SIGNED_IN EMAIL` and `RER_OPEN URL`. Open `RER_OPEN` on this
-computer to start signed in at the authenticated `/setup` workspace. The
+computer to start signed in at the authenticated workspace. A fresh manual install opens `/setup`. The
 automatically created owner is local to this checkout. `RER_OPEN` carries this
 checkout's local dev key in its fragment, which the page trades for a cookie:
 treat the line as a credential and do not share it.
@@ -103,7 +103,24 @@ building, verifying, resetting, or moving data.
 
 ## First-run workspace setup
 
-In `/setup`, save the real host profile, check the configured mail sender, and
+An agent can run `rer setup --answers .rer/company-answers.json` with the usual
+owner and mail answers plus a `company` object. Supply the company name, time
+zone, public description, appointment offers, and actual booking hours. Each
+offer takes a name, optional description, and a duration from 5 to 480 minutes.
+Durations default to 30 minutes. Use `mon` through `sun` for hours with ranges such as
+`"09:00-17:00"`. Supply an address for in-person appointments or a phone number
+for phone appointments. Use public-facing text and contact details.
+
+A ready installation opens its public booking profile at `/` and the
+signed-in workspace at `/app`. With local development mail or configured
+managed relay mail, clients can book supplied hours at the given location.
+Hours too short for the appointment, an unknown location, or an offer with a
+positive price let clients request a time. Dial leaves offers in draft when
+mail requires a separate connection check. The installer keeps an audit
+receipt and never recreates or overwrites edited or deleted starter content.
+
+For a manual setup or company answers that leave every offer in draft,
+open `/setup`, save the host profile, check the configured mail sender, and
 publish an eligible event or choose Open requests. Open requests requires a
 working mail sender but does not require Google Calendar or availability
 windows. Copy the canonical booking link, then select **Finish setup**; Dial
@@ -111,7 +128,7 @@ rechecks the relevant current connections and opens `/app`. Unfinished `/app`
 documents return to `/setup`, while completed owners are sent to `/app`.
 Connection-health changes, profile/event edits or deletion, and operator removal
 or reinvitation do not reopen completed setup. Current archives preserve its
-completion marker; confirmed reset and fresh setup leave the new owner pending.
+completion marker; confirmed reset and fresh manual setup leave the new owner pending.
 Upgraded existing owners retain their prior creation time as compatibility
 metadata, not as evidence that historical setup actions occurred.
 
@@ -154,7 +171,8 @@ state, CLI bookkeeping, installer state, and generated private settings. Stop
 all RER processes first. Reset refuses active operations and unsafe or
 ambiguous state; it preserves source, dependencies, `exports/` archives, and
 `.rer/deploy/` receipts. Export anything needed before resetting. A fresh setup
-then starts an empty local installation. Reset does not delete deployed
+then starts a fresh local database. If the checkout still holds company answers,
+Dial initializes that new database from them. Reset does not delete deployed
 Cloudflare resources.
 
 ## Export and restore

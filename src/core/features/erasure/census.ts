@@ -65,6 +65,8 @@ export const applicationTables = [
   "calendar_deletion_probes",
   "calendar_oauth_states",
   "calendar_push_channels",
+  // Installer receipt records only internal identifiers, counts and timestamps.
+  "dial_first_content",
   "delivery_attempts",
   "delivery_outbox",
   "embed_allowed_origins",

@@ -14,7 +14,7 @@ export const exported = [
   "analytics_settings", "analytics_connections", "analytics_deliveries",
   'rer_erasure_operations', 'person_erasure_receipts', 'processor_erasure_requests', 'operator_erasure_subjects',
   'ext_custom_field_definitions', 'ext_custom_field_values',
-  'avatar_object_deletions', 'operators', 'host_profiles', 'host_link_copy_reports', 'profile_focus_areas', 'social_proof_entries', 'event_types',
+  'avatar_object_deletions', 'dial_first_content', 'operators', 'host_profiles', 'host_link_copy_reports', 'profile_focus_areas', 'social_proof_entries', 'event_types',
   'event_questions', 'recurring_availability_windows', 'availability_date_overrides',
   'availability_schedules', 'event_schedule_bindings', 'booking_limit_policies', 'event_booking_policies', 'event_correspondence',
   'availability_date_override_windows', 'calendar_connections', 'calendar_connection_calendars', 'calendar_connection_health_changes',
@@ -41,6 +41,7 @@ export const exported = [
 export { excluded } from "../../src/core/shared/archive-exclusions.mjs";
 import { excluded } from "../../src/core/shared/archive-exclusions.mjs";
 export const internal = {
+  rer_first_run: 'RER runtime content hashes; the installation receipt travels in dial_first_content',
   booking_search_casefold: 'Normative Unicode folding data installed by the destination migration; contains no owner data',
   _rer_deploy_migrations: 'Installer-only migration claims and hashes; retain destination history instead of archiving it',
   d1_migrations: 'Installer migration ledger', sqlite_sequence: 'SQLite sequence bookkeeping',
