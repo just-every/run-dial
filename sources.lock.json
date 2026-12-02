@@ -951,7 +951,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "ea0470c991784e4d697133800e2b6d51080c90fa211ecb227a3dc89778a0206b",
+      "sha256": "8ac72cea832689a22c71dde0f6f6d01b6dd1a7221ac4a49ab6e5199e3dc26452",
       "executable": false
     },
     "DEMO.md": {
@@ -987,7 +987,7 @@
       "executable": false
     },
     "docs/backups.md": {
-      "sha256": "95960d5351f322dfa4b9267cb6b32028a1062fab3b5947dce78b683c7a30beba",
+      "sha256": "fef50faf271f73539790e5839251b3115680520ead783aea96b0148d9c3bc4b7",
       "executable": false
     },
     "docs/booking-page.md": {
@@ -4359,7 +4359,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "b309b1b6be81fa47c0c0d17cb3038cacb565d7cce65a7c5de88b45385e9923ca",
+      "sha256": "46b4997e619996e220d9561e3a832abb202acf6833e19298d43745a8d1607278",
       "executable": false
     },
     "operations/operations.mjs": {
@@ -4403,11 +4403,11 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "352c699095b94f917e10001ccdbf1aa7d7da0dcb13ca5ac26bee7c76a98775fa",
+      "sha256": "26567a015a9dd1497fd335a6c11f0242d05b77e26f993828d9248c286f4d09b4",
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "17c30cc603fbabfd10a52e431844923f5b3d3a6418ecc8d95279a1aac32598a0",
+      "sha256": "391a8004c9828171ccb8b132637d557e6a809a0d0ae7d15e12bd1b61c8898a92",
       "executable": false
     },
     "RELEASE.md": {
@@ -7235,7 +7235,7 @@
       "executable": false
     },
     "src/core/features/operators/management-repository.ts": {
-      "sha256": "cf780e0446ef5f6c2ce0f60d118ae4a56fd007a85757820f845c3c12e4ad9702",
+      "sha256": "b1e1d01768d545eaaeaf0796ac3ca2a50657f6dbe322a2b53ae5d7b9dde2c469",
       "executable": false
     },
     "src/core/features/operators/management-routes.ts": {
@@ -9975,7 +9975,7 @@
       "executable": false
     },
     "tests/export-base-adoption.test.mjs": {
-      "sha256": "7a89881f4da1a0e15bf70a0f4f868250e7c8cbd8599b5b55fc59e4a85bd9cc79",
+      "sha256": "a97b00c6891344163ec927c86283c850f5e770f181950244238ff9df1a0bf904",
       "executable": false
     },
     "tests/export-creation-guards.test.mjs": {
@@ -10019,7 +10019,7 @@
       "executable": false
     },
     "tests/first-run.test.mjs": {
-      "sha256": "6e24a39e77942271c5bf17d9400490947a04b795f918bde40c0ec5a869605e9f",
+      "sha256": "4cb37d0c28a400debe344037c20f585816501b397abdfd86035a45ecc8c5bc4e",
       "executable": false
     },
     "tests/first-run/fixture.mjs": {

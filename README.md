@@ -209,9 +209,9 @@ rer setup --owner-email you@example.com
 Import applies the local migrations, validates the complete archive and schema,
 then restores through Base portability. D1 and R2 have no shared transaction;
 if a restore fails or is interrupted, leave that destination unpublished and
-recover there or use another clean destination. After restore, sign in with a
-fresh link, reconnect Google Calendar, and recheck mail. Export again and
-compare the `contentHash` to confirm round-trip equivalence.
+recover there or use another clean destination. After restore, sign in as the retained owner, invite the restored staff, reconnect
+Google Calendar, and recheck mail. Export again to verify the restored data.
+The archive hash can change when restore places staff on invitation hold.
 
 For old `dial-export.v2` archives, use the original revision to restore into an
 isolated installation, then export with the current command. Existing migration

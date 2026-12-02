@@ -248,8 +248,9 @@ applies the declared migrations, validates the archive and schema, and refuses
 populated application data, capability state, or R2 objects. Before import,
 securely restore the original private settings, including the same
 SESSION_SECRET; do not run setup first. Then import and run setup with the
-original owner email to reissue a fresh local sign-in link. After restore,
-reconnect Google Calendar and run the mail connection check.
+original owner email to reissue a fresh local sign-in link. The retained owner
+can invite restored staff back to their existing identities and roles. Reconnect
+Google Calendar and run the mail connection check.
 
     rer import --target local --input exports/dial.rer --yes
     rer setup --owner-email you@example.com
@@ -262,8 +263,8 @@ the old `.exports/` folder stays where it was and stays git-ignored, because the
 version 1 archive still holds every operator and invitee record; move it out of
 the checkout or delete it once the new export is safe.
 
-Export again and compare the semantic contentHash to check round-trip
-equivalence. D1 and R2 cannot commit together: if an import fails or is
+Export again to check round-trip equivalence. A restore that places staff on
+invitation hold changes the semantic contentHash. D1 and R2 cannot commit together: if an import fails or is
 interrupted, leave the destination unpublished, preserve the archive, and
 recover there only after inspection or use another clean destination.
 Hosted export uses the same schema proof, exhaustive exclusions, canonicalization,

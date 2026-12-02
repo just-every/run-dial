@@ -70,3 +70,20 @@ contract("OPER-005", "native D1 setup gates documents and completes request-only
   assert.equal((await call("/setup")).headers.get("location"), "/app");
   assert.equal((await call("/app")).status, 200);
 });
+
+contract("DATA-001", "a restored staff invitation retains the native operator identity and role", async t => {
+  const { db, send, runtime, setCookie } = await fixture(t);
+  const owner = await send("/auth/bootstrap", { body: { token: runtime.SETUP_TOKEN, displayName: "Owner", returnTo: "/setup" } });
+  assert.equal(owner.status, 303);
+  setCookie(owner.headers.get("set-cookie").split(";")[0]);
+
+  await db.batch([
+    db.prepare("INSERT INTO oa_operators(id,email,display_name,role,status,version,created_at) VALUES('held-admin','restored@dial.test','Restored staff','admin','inactive',2,?)").bind(Date.now()),
+    db.prepare("INSERT INTO oa_invitation_cancellations(operator_id,operator_version) VALUES('held-admin',2)"),
+  ]);
+  const invited = await send("/api/app/operators", { body: { email: "restored@dial.test" } });
+  assert.equal(invited.status, 201);
+  assert.equal((await invited.json()).operator.id, "held-admin");
+  const pending = await db.prepare("SELECT role,status FROM oa_operators WHERE id='held-admin'").first();
+  assert.deepEqual(pending, { role: "admin", status: "invited" });
+});

@@ -90,7 +90,7 @@ Restore only works into an install that has no data at all: no owner, no rows an
    pnpm run dev
    ```
 
-To prove the round trip, export again with `--json` and compare the new `contentHash` with the first one. They match when the data is the same.
+The retained owner can sign in and invite restored staff. Staff keep their identity and role and regain access when they accept. To check the round trip, export again with `--json` and compare the new `contentHash` with the first one. A staff invitation hold changes the archive hash.
 
 If a restore fails, keep the archive, do not use that destination, and start again from step 2.
 

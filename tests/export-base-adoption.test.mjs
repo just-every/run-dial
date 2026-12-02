@@ -163,10 +163,28 @@ contract('DATA-001', 'the actual Base cancellation ledger survives the full popu
     assert.equal(restoredReminder.state,'failed','a reminder queued at export never resumes delivery');
     assert.equal(restoredReminder.last_error_code,'restored_historical_command');
     assert.equal(JSON.parse(restoredReminder.payload_json).archiveHistorical,true);
-    assert.deepEqual(target.db.prepare('SELECT * FROM oa_invitation_cancellations').all(), ledger);
+    const staffId = 'synthetic-dial-archive-admin';
+    const held = target.db.prepare('SELECT status,version FROM oa_operators WHERE id=?').get(staffId);
+    assert.deepEqual({ ...held }, { status: 'inactive', version: 2 }, 'restore holds staff at a new authority version');
+    assert.equal(target.db.prepare("SELECT status FROM oa_operators WHERE id='owner'").get().status, 'active');
+    const removedAt = target.db.prepare('SELECT removed_at FROM operators WHERE id=?').get(staffId).removed_at;
+    assert.ok(Number.isFinite(Date.parse(removedAt)), 'Dial mirrors the restored staff hold');
+    const cancellation = { operator_id: staffId, operator_version: held.version };
+    const afterLedger = target.db.prepare('SELECT * FROM oa_invitation_cancellations').all();
+    assert.deepEqual(afterLedger.filter(row => row.operator_id !== staffId), ledger);
+    assert.deepEqual({ ...afterLedger.find(row => row.operator_id === staffId) }, cancellation);
+    assert.throws(() => target.db.prepare("UPDATE oa_operators SET status='active' WHERE id=?").run(staffId), /invitation_required/);
     assert.deepEqual(target.db.prepare('SELECT * FROM oa_domain_rules').all(), source.db.prepare('SELECT * FROM oa_domain_rules').all());
     assert.equal(target.db.prepare('SELECT count(*) AS n FROM oa_step_up_challenges').get().n, 0);
-    assert.deepEqual(await createArchive(destination), archive);
+    const restored = await createArchive(destination);
+    const expected = { ...archive, tables: archive.tables.map(table => {
+      if (table.name === 'oa_operators') return { ...table, rows: table.rows.map(row => row.id === staffId ? { ...row, ...held } : row) };
+      if (table.name === 'operators') return { ...table, rows: table.rows.map(row => row.id === staffId
+        ? { ...row, access_generation: row.access_generation + 1, removed_at: removedAt, updated_at: removedAt } : row) };
+      if (table.name === 'oa_invitation_cancellations') return { ...table, rows: [...table.rows, cancellation].sort((a, b) => a.operator_id.localeCompare(b.operator_id)) };
+      return table;
+    }) };
+    assert.deepEqual(restored, expected, 're-export preserves all content with only the staff authority hold applied');
     assert.ok(target.db.prepare("SELECT location_value FROM bookings WHERE location_type='invitee_phone'").all().every(row => row.location_value === phone), 'DATA-006 invitee phone locations round-trip');
     const restoredPhones = target.db.prepare("SELECT value_json FROM booking_answers WHERE question_kind='phone'").all();
     assert.ok(restoredPhones.length > 0 && restoredPhones.every(row => JSON.parse(row.value_json) === phone), 'DATA-006 phone-question answers round-trip');

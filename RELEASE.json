@@ -14,6 +14,7 @@
     }
   ],
   "contractChanges": {
+    "DATA-001": "The pinned RER restore preserves the original owner’s sign-in and requires fresh invitations for restored staff.",
     "OPER-005": "Company answers can complete a fresh booking workspace through an auditable installer receipt while preserving native owner admission and existing settings.",
     "EVENT-006": "The installer can publish appointments or request-only offers using offline readiness checks. Other mail configurations retain draft offers for manual publication.",
     "HOME-001": "A seeded installation with a listed published event takes signed-out visitors to the canonical booking profile.",
