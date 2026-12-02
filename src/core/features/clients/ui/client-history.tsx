@@ -11,6 +11,7 @@ export function ClientHistoryView({ history, timezone }: { history: ClientHistor
   return <article className="min-w-0">
     <h1 className="break-words text-[34px] font-extrabold leading-[1.05] tracking-[-.02em] text-ink sm:text-[40px]">{history.name || history.email}</h1>
     <p className="mt-3 break-words text-sm text-muted">{history.name ? `${history.email} · ` : ""}{history.totalCount} booking{history.totalCount === 1 ? "" : "s"} · Times in {timezone}</p>
+    {history.phone ? <p className="mt-2 break-words text-sm text-muted">{history.phone}</p> : null}
     <h2 className="mt-7 border-t border-line-soft pt-6 text-xs font-bold uppercase tracking-[.12em] text-muted">Client bookings</h2>
     <ol className="mt-1 grid" aria-label="Client bookings">
       {history.bookings.map(booking => <li key={booking.id} data-client-booking={booking.id} className="min-w-0 border-t border-line-soft py-5 first:border-t-0">
@@ -25,6 +26,6 @@ export function ClientHistoryView({ history, timezone }: { history: ClientHistor
         <PlainLink to="/app/bookings/$id" params={{ id: booking.id }} search={() => ({ query: history.email, client: history.email })} state={recordTrail(client)} onClick={() => rememberRow(client, booking.id)} data-record-row={booking.id} className={buttonClassName("secondary", "mt-4")}>Open booking record</PlainLink>
       </li>)}
     </ol>
-    {!history.bookings.length ? <p className="mt-4 text-sm text-muted">No bookings remain for this address.</p> : null}
+    {!history.bookings.length ? <p className="mt-4 text-sm text-muted">No bookings for this client.</p> : null}
   </article>;
 }

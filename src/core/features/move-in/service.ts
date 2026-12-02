@@ -23,15 +23,19 @@ export function importContext(db:D1Database,session:SessionRecord):D1ImportConte
 }
 export class MoveInService{
  constructor(private readonly db:D1Database,private readonly secret:string){}
- async snapshot():Promise<Snapshot>{
+ async snapshot(includeClients=false):Promise<Snapshot>{
   const profile=await this.db.prepare("SELECT * FROM host_profiles WHERE singleton_key='default'").first<Row>();
   const slugs=(await this.db.prepare('SELECT slug FROM event_types').all<{slug:string}>()).results.map(r=>r.slug);
   const busy=(await this.db.prepare("SELECT b.id,o.occupied_start_at AS start,o.occupied_end_at AS end FROM bookings b JOIN booking_occurrences o ON o.id=b.current_occurrence_id WHERE b.state IN ('confirmed','rescheduled') AND o.is_current=1 AND o.blocks_time=1").all<{id:string;start:string;end:string}>()).results;
   const existing=new Set((await this.db.prepare('SELECT id FROM move_in_targets').all<{id:string}>()).results.map(r=>r.id));
-  const events=new Map((await this.db.prepare('SELECT * FROM event_types').all<Row>()).results.map(row=>[String(row.id),row]));return {profile,slugs,busy,existing,events};
+  const events=new Map((await this.db.prepare('SELECT * FROM event_types').all<Row>()).results.map(row=>[String(row.id),row]));
+  const clients=includeClients?new Set((await this.db.prepare('SELECT email FROM client_aliases').all<{email:string}>()).results.map(row=>row.email)):undefined;
+  return {profile,slugs,busy,existing,events,clients};
  }
  async preview(files:SavedFile[],choices:Choices,asOf:string,session:SessionRecord,uploadIdentity?:string,applying=false){
-  const source=await readSavedFiles(files),context=importContext(this.db,session);
+  const profile=await this.db.prepare("SELECT timezone FROM host_profiles WHERE singleton_key='default'").first<{timezone:string}>();
+  const source=await readSavedFiles(files,choices,profile?.timezone),context=importContext(this.db,session);
+  if(source.acuity?.appointmentFiles&&source.data.scheduled_events.length&&!profile)throw new Error('Save a Dial host profile before importing Acuity appointments.');
   await guardErasedInvitees(context.destination,source.data.invitees.map(invitee=>invitee.uri),this.db);
   const previous=(await this.db.prepare("SELECT id,operation_key FROM ik_jobs WHERE principal_id=? AND destination='dial' ORDER BY rowid DESC").bind(session.id).all<{id:string;operation_key:string}>()).results;
   const identity=(artifacts:typeof source.bundle.artifacts)=>canonicalJson(artifacts.map(a=>({name:a.name,sha256:a.sha256,size:a.size})).sort((a,b)=>a.name.localeCompare(b.name)));
@@ -50,9 +54,9 @@ export class MoveInService{
   const binding={owner:session.id,session:session.sessionId,source:sha256(identity(source.bundle.artifacts)),asOf,generation,bookingCount:source.data.scheduled_events.length};
   const upload=uploadIdentity?await verifyUploadIdentity(uploadIdentity,this.secret,binding):await issueUploadIdentity(this.secret,{...binding,asOf:existing?reportFromPlan(existing).asOf:asOf});
   if(existing){const report=reportFromPlan(existing,'already here');report.items=report.items.map(item=>({...item,reason:`Already here. ${item.reason}`}));return {plan:existing,report,uploadIdentity:upload.identity,generation,operationKey};}
-  const mode=await captureMode(this.db,source.data);
+  const mode=await captureMode(this.db,source.data,source.acuity?.clients.map(client=>client.id));
   const catchUp=mode.mode==='catch-up'?{known:mode.known,imported:await importedBookings(this.db)}:undefined;
-  const {plan}=await planMoveIn(files,choices,asOf,await this.snapshot(),context,this.secret,upload.nonces,catchUp);
+  const {plan}=await planMoveIn(source,choices,asOf,await this.snapshot(Boolean(source.acuity)),context,this.secret,upload.nonces,catchUp);
   await guardErasedSources(plan,this.db);await reserveSourceContext(plan,context);
   return {plan,report:reportFromPlan(plan,'preview',await describeDifferences(this.db,captureFacts(plan).differences)),uploadIdentity:upload.identity,generation};
  }

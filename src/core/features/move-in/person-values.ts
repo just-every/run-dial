@@ -49,7 +49,7 @@ function sharedInviteeFields(plans: Iterable<ImportPlan>, candidates: D1FieldRed
  * theirs; `sharedFields` selects its leaves for field redaction. */
 export async function importPersonValues(db: D1Database, email: string, session: SessionRecord, bookingId?: string) {
   const values = new Set<string>([email, foldEmail(email)]), custodyOnly = new Set<string>();
-  const candidates: D1FieldRedaction[] = [], sharedInvitees = new Set<string>();
+  const candidates: D1FieldRedaction[] = [], sharedInvitees = new Set<string>(), clients = new Map<string, {id:string;sourceId:string}>();
   let hasCustody = false;
   const rows = (await db.prepare(`SELECT invitee_email FROM bookings WHERE ${bookingId ? 'id=?' : 'invitee_email_folded=?'}`).bind(bookingId ?? foldEmail(email)).all<{ invitee_email: string }>()).results;
   for (const row of rows) add(values, row.invitee_email);
@@ -64,6 +64,14 @@ export async function importPersonValues(db: D1Database, email: string, session:
     const plan = plans.get(job.id)!;
     for (const entry of plan.entries) {
       if (entry.erased) continue;
+      if (!bookingId && entry.source.kind === 'client') {
+        const address = (entry.source.payload as {raw?: {email?: unknown}})?.raw?.email;
+        if (typeof address === 'string' && foldEmail(address) === foldEmail(email)) {
+          const sourceId = entry.source.sourceId;
+          clients.set(sourceId,{sourceId,id:stableId(sourceId)});
+          add(values, address);
+        }
+      }
       const invitees = personInvitees(entry.source, email);
       for (const person of invitees) { add(values, person.email); add(values, person.uri); }
       if (invitees.length) {
@@ -85,5 +93,5 @@ export async function importPersonValues(db: D1Database, email: string, session:
   }
   const guards = readonlyChecks(exactRows('ik_jobs', ['id', 'fingerprint'], jobs, { sql: 'destination=?', params: [context.destination] }));
   const sharedFields = sharedInviteeFields(plans.values(), candidates, email);
-  return { values: [...values], custodyOnly: [...custodyOnly], sharedFields, sharedInvitees: [...sharedInvitees], oversized: sharedFields.some(field => field.value.length > selectorLimit), hasCustody, guards };
+  return { values: [...values], custodyOnly: [...custodyOnly], clients: [...clients.values()], sharedFields, sharedInvitees: [...sharedInvitees], oversized: sharedFields.some(field => field.value.length > selectorLimit), hasCustody, guards };
 }

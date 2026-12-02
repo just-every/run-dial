@@ -1,0 +1,157 @@
+Start Time,End Time,Time Zone,First Name,Last Name,Phone,Email,Type,Calendar,Appointment Price,Paid?,Amount Paid Online,Certificate Code,Notes,Date Scheduled,Label,Scheduled By,Date Rescheduled,What would you like to focus on?,Upload reference document,Appointment ID
+3/5/2027 9:00:00 AM,3/5/2027 9:30:00 AM,America/New_York,Zoë,Muñoz,+1 202 555 0100,client-001@example.com,Révision du studio,North Studio,$75.00,Yes,$75.00,,Owner-only note,10/1/2026 9:04:00 AM,Returning,Client,,"Sketches, lighting
+“Blue” background",,81000000
+3/6/2027 10:00:00 AM,3/6/2027 10:30:00 AM,America/Los_Angeles,李,小龍,+1 202 555 0101,client-002@example.com,Planning consult,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,先看草图。,https://example.com/acuity-files/private-reference.pdf,81000001
+3/7/2027 11:00:00 AM,3/7/2027 11:30:00 AM,Asia/Kathmandu,Amélie,O’Connor,+1 202 555 0102,client-003@example.com,Portfolio critique,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Définir les priorités.,,81000002
+3/8/2027 12:00:00 PM,3/8/2027 12:30:00 PM,America/New_York,Aḥmad,El‑Sayed,+1 202 555 0103,client-004@example.com,Révision du studio,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Discuss access and timing.,,81000003
+3/9/2027 1:00:00 PM,3/9/2027 1:30:00 PM,Europe/Paris,Naledi,Dlamini,+1 202 555 0104,client-005@example.com,Planning consult,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Review the portfolio.,,81000004
+1/6/2027 9:00:00 AM,1/6/2027 9:30:00 AM,America/New_York,Mina,Sato,+1 202 555 0105,client-006@example.com,Portfolio critique,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,"Sketches, lighting
+“Blue” background",,81000005
+1/6/2027 10:00:00 AM,1/6/2027 10:30:00 AM,America/New_York,Gabriel,Sato,+1 202 555 0106,client-007@example.com,Révision du studio,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,先看草图。,,81000006
+1/6/2027 11:00:00 AM,1/6/2027 11:30:00 AM,America/New_York,Nora,Sato,+1 202 555 0107,client-008@example.com,Planning consult,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Définir les priorités.,,81000007
+1/6/2027 12:00:00 PM,1/6/2027 12:30:00 PM,America/New_York,Matías,Sato,+1 202 555 0108,client-009@example.com,Portfolio critique,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Discuss access and timing.,,81000008
+1/6/2027 1:00:00 PM,1/6/2027 1:30:00 PM,America/New_York,Imani,Sato,+1 202 555 0109,client-010@example.com,Révision du studio,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Review the portfolio.,,81000009
+1/7/2027 9:00:00 AM,1/7/2027 9:30:00 AM,America/New_York,Sofia,Sato,+1 202 555 0110,client-011@example.com,Planning consult,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,"Sketches, lighting
+“Blue” background",,81000010
+1/7/2027 10:00:00 AM,1/7/2027 10:30:00 AM,America/New_York,Kenji,Sato,+1 202 555 0111,client-012@example.com,Portfolio critique,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,先看草图。,,81000011
+1/7/2027 11:00:00 AM,1/7/2027 11:30:00 AM,America/New_York,Freja,Sato,+1 202 555 0112,client-013@example.com,Révision du studio,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Définir les priorités.,,81000012
+1/7/2027 12:00:00 PM,1/7/2027 12:30:00 PM,America/New_York,Ari,Sato,+1 202 555 0113,client-014@example.com,Planning consult,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Discuss access and timing.,,81000013
+1/7/2027 1:00:00 PM,1/7/2027 1:30:00 PM,America/New_York,Marisol,Sato,+1 202 555 0114,client-015@example.com,Portfolio critique,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Review the portfolio.,,81000014
+1/8/2027 9:00:00 AM,1/8/2027 9:30:00 AM,America/New_York,Amina,Sato,+1 202 555 0115,client-016@example.com,Révision du studio,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,"Sketches, lighting
+“Blue” background",,81000015
+1/8/2027 10:00:00 AM,1/8/2027 10:30:00 AM,America/New_York,Leo,Sato,+1 202 555 0116,client-017@example.com,Planning consult,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,先看草图。,,81000016
+1/8/2027 11:00:00 AM,1/8/2027 11:30:00 AM,America/New_York,Inès,Sato,+1 202 555 0117,client-018@example.com,Portfolio critique,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Définir les priorités.,,81000017
+1/8/2027 12:00:00 PM,1/8/2027 12:30:00 PM,America/New_York,Mateo,Sato,+1 202 555 0118,client-019@example.com,Révision du studio,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Discuss access and timing.,,81000018
+1/8/2027 1:00:00 PM,1/8/2027 1:30:00 PM,America/New_York,Eloísa,Sato,+1 202 555 0119,client-020@example.com,Planning consult,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Review the portfolio.,,81000019
+1/9/2027 9:00:00 AM,1/9/2027 9:30:00 AM,America/New_York,Leonor,Sato,+1 202 555 0120,client-021@example.com,Portfolio critique,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,"Sketches, lighting
+“Blue” background",,81000020
+1/9/2027 10:00:00 AM,1/9/2027 10:30:00 AM,America/New_York,Mina,Costa,+1 202 555 0121,client-022@example.com,Révision du studio,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,先看草图。,,81000021
+1/9/2027 11:00:00 AM,1/9/2027 11:30:00 AM,America/New_York,Gabriel,Costa,+1 202 555 0122,client-023@example.com,Planning consult,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Définir les priorités.,,81000022
+1/9/2027 12:00:00 PM,1/9/2027 12:30:00 PM,America/New_York,Nora,Costa,+1 202 555 0123,client-024@example.com,Portfolio critique,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Discuss access and timing.,,81000023
+1/9/2027 1:00:00 PM,1/9/2027 1:30:00 PM,America/New_York,Matías,Costa,+1 202 555 0124,client-025@example.com,Révision du studio,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Review the portfolio.,,81000024
+1/10/2027 9:00:00 AM,1/10/2027 9:30:00 AM,America/New_York,Imani,Costa,+1 202 555 0125,client-026@example.com,Planning consult,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,"Sketches, lighting
+“Blue” background",,81000025
+1/10/2027 10:00:00 AM,1/10/2027 10:30:00 AM,America/New_York,Sofia,Costa,+1 202 555 0126,client-027@example.com,Portfolio critique,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,先看草图。,,81000026
+1/10/2027 11:00:00 AM,1/10/2027 11:30:00 AM,America/New_York,Kenji,Costa,+1 202 555 0127,client-028@example.com,Révision du studio,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Définir les priorités.,,81000027
+1/10/2027 12:00:00 PM,1/10/2027 12:30:00 PM,America/New_York,Freja,Costa,+1 202 555 0128,client-029@example.com,Planning consult,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Discuss access and timing.,,81000028
+1/10/2027 1:00:00 PM,1/10/2027 1:30:00 PM,America/New_York,Ari,Costa,+1 202 555 0129,client-030@example.com,Portfolio critique,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Review the portfolio.,,81000029
+1/11/2027 9:00:00 AM,1/11/2027 9:30:00 AM,America/New_York,Marisol,Costa,+1 202 555 0130,client-031@example.com,Révision du studio,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,"Sketches, lighting
+“Blue” background",,81000030
+1/11/2027 10:00:00 AM,1/11/2027 10:30:00 AM,America/New_York,Amina,Costa,+1 202 555 0131,client-032@example.com,Planning consult,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,先看草图。,,81000031
+1/11/2027 11:00:00 AM,1/11/2027 11:30:00 AM,America/New_York,Leo,Costa,+1 202 555 0132,client-033@example.com,Portfolio critique,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Définir les priorités.,,81000032
+1/11/2027 12:00:00 PM,1/11/2027 12:30:00 PM,America/New_York,Inès,Costa,+1 202 555 0133,client-034@example.com,Révision du studio,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Discuss access and timing.,,81000033
+1/11/2027 1:00:00 PM,1/11/2027 1:30:00 PM,America/New_York,Mateo,Costa,+1 202 555 0134,client-035@example.com,Planning consult,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Review the portfolio.,,81000034
+1/12/2027 9:00:00 AM,1/12/2027 9:30:00 AM,America/New_York,Eloísa,Costa,+1 202 555 0135,client-036@example.com,Portfolio critique,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,"Sketches, lighting
+“Blue” background",,81000035
+1/12/2027 10:00:00 AM,1/12/2027 10:30:00 AM,America/New_York,Leonor,Costa,+1 202 555 0136,client-037@example.com,Révision du studio,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,先看草图。,,81000036
+1/12/2027 11:00:00 AM,1/12/2027 11:30:00 AM,America/New_York,Mina,Fischer,+1 202 555 0137,client-038@example.com,Planning consult,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Définir les priorités.,,81000037
+1/12/2027 12:00:00 PM,1/12/2027 12:30:00 PM,America/New_York,Gabriel,Fischer,+1 202 555 0138,client-039@example.com,Portfolio critique,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Discuss access and timing.,,81000038
+1/12/2027 1:00:00 PM,1/12/2027 1:30:00 PM,America/New_York,Nora,Fischer,+1 202 555 0139,client-040@example.com,Révision du studio,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Review the portfolio.,,81000039
+1/13/2027 9:00:00 AM,1/13/2027 9:30:00 AM,America/New_York,Matías,Fischer,+1 202 555 0140,client-041@example.com,Planning consult,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,"Sketches, lighting
+“Blue” background",,81000040
+1/13/2027 10:00:00 AM,1/13/2027 10:30:00 AM,America/New_York,Imani,Fischer,+1 202 555 0141,client-042@example.com,Portfolio critique,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,先看草图。,,81000041
+1/13/2027 11:00:00 AM,1/13/2027 11:30:00 AM,America/New_York,Sofia,Fischer,+1 202 555 0142,client-043@example.com,Révision du studio,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Définir les priorités.,,81000042
+1/13/2027 12:00:00 PM,1/13/2027 12:30:00 PM,America/New_York,Kenji,Fischer,+1 202 555 0143,client-044@example.com,Planning consult,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Discuss access and timing.,,81000043
+1/13/2027 1:00:00 PM,1/13/2027 1:30:00 PM,America/New_York,Freja,Fischer,+1 202 555 0144,client-045@example.com,Portfolio critique,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Review the portfolio.,,81000044
+1/14/2027 9:00:00 AM,1/14/2027 9:30:00 AM,America/New_York,Ari,Fischer,+1 202 555 0145,client-046@example.com,Révision du studio,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,"Sketches, lighting
+“Blue” background",,81000045
+1/14/2027 10:00:00 AM,1/14/2027 10:30:00 AM,America/New_York,Marisol,Fischer,+1 202 555 0146,client-047@example.com,Planning consult,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,先看草图。,,81000046
+1/14/2027 11:00:00 AM,1/14/2027 11:30:00 AM,America/New_York,Amina,Fischer,+1 202 555 0147,client-048@example.com,Portfolio critique,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Définir les priorités.,,81000047
+1/14/2027 12:00:00 PM,1/14/2027 12:30:00 PM,America/New_York,Leo,Fischer,+1 202 555 0148,client-049@example.com,Révision du studio,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Discuss access and timing.,,81000048
+1/14/2027 1:00:00 PM,1/14/2027 1:30:00 PM,America/New_York,Inès,Fischer,+1 202 555 0149,client-050@example.com,Planning consult,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Review the portfolio.,,81000049
+1/15/2027 9:00:00 AM,1/15/2027 9:30:00 AM,America/New_York,Mateo,Fischer,+1 202 555 0150,client-051@example.com,Portfolio critique,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,"Sketches, lighting
+“Blue” background",,81000050
+1/15/2027 10:00:00 AM,1/15/2027 10:30:00 AM,America/New_York,Eloísa,Fischer,+1 202 555 0151,client-052@example.com,Révision du studio,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,先看草图。,,81000051
+1/15/2027 11:00:00 AM,1/15/2027 11:30:00 AM,America/New_York,Leonor,Fischer,+1 202 555 0152,client-053@example.com,Planning consult,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Définir les priorités.,,81000052
+1/15/2027 12:00:00 PM,1/15/2027 12:30:00 PM,America/New_York,Mina,Okeke,+1 202 555 0153,client-054@example.com,Portfolio critique,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Discuss access and timing.,,81000053
+1/15/2027 1:00:00 PM,1/15/2027 1:30:00 PM,America/New_York,Gabriel,Okeke,+1 202 555 0154,client-055@example.com,Révision du studio,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Review the portfolio.,,81000054
+1/16/2027 9:00:00 AM,1/16/2027 9:30:00 AM,America/New_York,Nora,Okeke,+1 202 555 0155,client-056@example.com,Planning consult,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,"Sketches, lighting
+“Blue” background",,81000055
+1/16/2027 10:00:00 AM,1/16/2027 10:30:00 AM,America/New_York,Matías,Okeke,+1 202 555 0156,client-057@example.com,Portfolio critique,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,先看草图。,,81000056
+1/16/2027 11:00:00 AM,1/16/2027 11:30:00 AM,America/New_York,Imani,Okeke,+1 202 555 0157,client-058@example.com,Révision du studio,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Définir les priorités.,,81000057
+1/16/2027 12:00:00 PM,1/16/2027 12:30:00 PM,America/New_York,Sofia,Okeke,+1 202 555 0158,client-059@example.com,Planning consult,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Discuss access and timing.,,81000058
+1/16/2027 1:00:00 PM,1/16/2027 1:30:00 PM,America/New_York,Kenji,Okeke,+1 202 555 0159,client-060@example.com,Portfolio critique,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Review the portfolio.,,81000059
+1/17/2027 9:00:00 AM,1/17/2027 9:30:00 AM,America/New_York,Freja,Okeke,+1 202 555 0160,client-061@example.com,Révision du studio,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,"Sketches, lighting
+“Blue” background",,81000060
+1/17/2027 10:00:00 AM,1/17/2027 10:30:00 AM,America/New_York,Ari,Okeke,+1 202 555 0161,client-062@example.com,Planning consult,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,先看草图。,,81000061
+1/17/2027 11:00:00 AM,1/17/2027 11:30:00 AM,America/New_York,Marisol,Okeke,+1 202 555 0162,client-063@example.com,Portfolio critique,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Définir les priorités.,,81000062
+1/17/2027 12:00:00 PM,1/17/2027 12:30:00 PM,America/New_York,Amina,Okeke,+1 202 555 0163,client-064@example.com,Révision du studio,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Discuss access and timing.,,81000063
+1/17/2027 1:00:00 PM,1/17/2027 1:30:00 PM,America/New_York,Leo,Okeke,+1 202 555 0164,client-065@example.com,Planning consult,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Review the portfolio.,,81000064
+1/18/2027 9:00:00 AM,1/18/2027 9:30:00 AM,America/New_York,Inès,Okeke,+1 202 555 0165,client-066@example.com,Portfolio critique,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,"Sketches, lighting
+“Blue” background",,81000065
+1/18/2027 10:00:00 AM,1/18/2027 10:30:00 AM,America/New_York,Mateo,Okeke,+1 202 555 0166,client-067@example.com,Révision du studio,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,先看草图。,,81000066
+1/18/2027 11:00:00 AM,1/18/2027 11:30:00 AM,America/New_York,Eloísa,Okeke,+1 202 555 0167,client-068@example.com,Planning consult,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Définir les priorités.,,81000067
+1/18/2027 12:00:00 PM,1/18/2027 12:30:00 PM,America/New_York,Leonor,Okeke,+1 202 555 0168,client-069@example.com,Portfolio critique,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Discuss access and timing.,,81000068
+1/18/2027 1:00:00 PM,1/18/2027 1:30:00 PM,America/New_York,Mina,Varga,+1 202 555 0169,client-070@example.com,Révision du studio,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Review the portfolio.,,81000069
+1/19/2027 9:00:00 AM,1/19/2027 9:30:00 AM,America/New_York,Gabriel,Varga,+1 202 555 0170,client-071@example.com,Planning consult,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,"Sketches, lighting
+“Blue” background",,81000070
+1/19/2027 10:00:00 AM,1/19/2027 10:30:00 AM,America/New_York,Nora,Varga,+1 202 555 0171,client-072@example.com,Portfolio critique,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,先看草图。,,81000071
+1/19/2027 11:00:00 AM,1/19/2027 11:30:00 AM,America/New_York,Matías,Varga,+1 202 555 0172,client-073@example.com,Révision du studio,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Définir les priorités.,,81000072
+1/19/2027 12:00:00 PM,1/19/2027 12:30:00 PM,America/New_York,Imani,Varga,+1 202 555 0173,client-074@example.com,Planning consult,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Discuss access and timing.,,81000073
+1/19/2027 1:00:00 PM,1/19/2027 1:30:00 PM,America/New_York,Sofia,Varga,+1 202 555 0174,client-075@example.com,Portfolio critique,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Review the portfolio.,,81000074
+1/20/2027 9:00:00 AM,1/20/2027 9:30:00 AM,America/New_York,Zoë,Muñoz,+1 202 555 0100,client-001@example.com,Révision du studio,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,"Sketches, lighting
+“Blue” background",,81000075
+1/20/2027 10:00:00 AM,1/20/2027 10:30:00 AM,America/New_York,李,小龍,+1 202 555 0101,client-002@example.com,Planning consult,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,先看草图。,,81000076
+1/20/2027 11:00:00 AM,1/20/2027 11:30:00 AM,America/New_York,Amélie,O’Connor,+1 202 555 0102,client-003@example.com,Portfolio critique,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Définir les priorités.,,81000077
+1/20/2027 12:00:00 PM,1/20/2027 12:30:00 PM,America/New_York,Aḥmad,El‑Sayed,+1 202 555 0103,client-004@example.com,Révision du studio,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Discuss access and timing.,,81000078
+1/20/2027 1:00:00 PM,1/20/2027 1:30:00 PM,America/New_York,Naledi,Dlamini,+1 202 555 0104,client-005@example.com,Planning consult,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Review the portfolio.,,81000079
+1/21/2027 9:00:00 AM,1/21/2027 9:30:00 AM,America/New_York,Mina,Sato,+1 202 555 0105,client-006@example.com,Portfolio critique,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,"Sketches, lighting
+“Blue” background",,81000080
+1/21/2027 10:00:00 AM,1/21/2027 10:30:00 AM,America/New_York,Gabriel,Sato,+1 202 555 0106,client-007@example.com,Révision du studio,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,先看草图。,,81000081
+1/21/2027 11:00:00 AM,1/21/2027 11:30:00 AM,America/New_York,Nora,Sato,+1 202 555 0107,client-008@example.com,Planning consult,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Définir les priorités.,,81000082
+1/21/2027 12:00:00 PM,1/21/2027 12:30:00 PM,America/New_York,Matías,Sato,+1 202 555 0108,client-009@example.com,Portfolio critique,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Discuss access and timing.,,81000083
+1/21/2027 1:00:00 PM,1/21/2027 1:30:00 PM,America/New_York,Imani,Sato,+1 202 555 0109,client-010@example.com,Révision du studio,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Review the portfolio.,,81000084
+1/22/2027 9:00:00 AM,1/22/2027 9:30:00 AM,America/New_York,Sofia,Sato,+1 202 555 0110,client-011@example.com,Planning consult,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,"Sketches, lighting
+“Blue” background",,81000085
+1/22/2027 10:00:00 AM,1/22/2027 10:30:00 AM,America/New_York,Kenji,Sato,+1 202 555 0111,client-012@example.com,Portfolio critique,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,先看草图。,,81000086
+1/22/2027 11:00:00 AM,1/22/2027 11:30:00 AM,America/New_York,Freja,Sato,+1 202 555 0112,client-013@example.com,Révision du studio,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Définir les priorités.,,81000087
+1/22/2027 12:00:00 PM,1/22/2027 12:30:00 PM,America/New_York,Ari,Sato,+1 202 555 0113,client-014@example.com,Planning consult,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Discuss access and timing.,,81000088
+1/22/2027 1:00:00 PM,1/22/2027 1:30:00 PM,America/New_York,Marisol,Sato,+1 202 555 0114,client-015@example.com,Portfolio critique,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Review the portfolio.,,81000089
+1/23/2027 9:00:00 AM,1/23/2027 9:30:00 AM,America/New_York,Amina,Sato,+1 202 555 0115,client-016@example.com,Révision du studio,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,"Sketches, lighting
+“Blue” background",,81000090
+1/23/2027 10:00:00 AM,1/23/2027 10:30:00 AM,America/New_York,Leo,Sato,+1 202 555 0116,client-017@example.com,Planning consult,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,先看草图。,,81000091
+1/23/2027 11:00:00 AM,1/23/2027 11:30:00 AM,America/New_York,Inès,Sato,+1 202 555 0117,client-018@example.com,Portfolio critique,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Définir les priorités.,,81000092
+1/23/2027 12:00:00 PM,1/23/2027 12:30:00 PM,America/New_York,Mateo,Sato,+1 202 555 0118,client-019@example.com,Révision du studio,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Discuss access and timing.,,81000093
+1/23/2027 1:00:00 PM,1/23/2027 1:30:00 PM,America/New_York,Eloísa,Sato,+1 202 555 0119,client-020@example.com,Planning consult,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Review the portfolio.,,81000094
+1/24/2027 9:00:00 AM,1/24/2027 9:30:00 AM,America/New_York,Leonor,Sato,+1 202 555 0120,client-021@example.com,Portfolio critique,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,"Sketches, lighting
+“Blue” background",,81000095
+1/24/2027 10:00:00 AM,1/24/2027 10:30:00 AM,America/New_York,Mina,Costa,+1 202 555 0121,client-022@example.com,Révision du studio,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,先看草图。,,81000096
+1/24/2027 11:00:00 AM,1/24/2027 11:30:00 AM,America/New_York,Gabriel,Costa,+1 202 555 0122,client-023@example.com,Planning consult,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Définir les priorités.,,81000097
+1/24/2027 12:00:00 PM,1/24/2027 12:30:00 PM,America/New_York,Nora,Costa,+1 202 555 0123,client-024@example.com,Portfolio critique,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Discuss access and timing.,,81000098
+1/24/2027 1:00:00 PM,1/24/2027 1:30:00 PM,America/New_York,Matías,Costa,+1 202 555 0124,client-025@example.com,Révision du studio,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Review the portfolio.,,81000099
+1/25/2027 9:00:00 AM,1/25/2027 9:30:00 AM,America/New_York,Imani,Costa,+1 202 555 0125,client-026@example.com,Planning consult,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,"Sketches, lighting
+“Blue” background",,81000100
+1/25/2027 10:00:00 AM,1/25/2027 10:30:00 AM,America/New_York,Sofia,Costa,+1 202 555 0126,client-027@example.com,Portfolio critique,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,先看草图。,,81000101
+1/25/2027 11:00:00 AM,1/25/2027 11:30:00 AM,America/New_York,Kenji,Costa,+1 202 555 0127,client-028@example.com,Révision du studio,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Définir les priorités.,,81000102
+1/25/2027 12:00:00 PM,1/25/2027 12:30:00 PM,America/New_York,Freja,Costa,+1 202 555 0128,client-029@example.com,Planning consult,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Discuss access and timing.,,81000103
+1/25/2027 1:00:00 PM,1/25/2027 1:30:00 PM,America/New_York,Ari,Costa,+1 202 555 0129,client-030@example.com,Portfolio critique,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Review the portfolio.,,81000104
+1/26/2027 9:00:00 AM,1/26/2027 9:30:00 AM,America/New_York,Marisol,Costa,+1 202 555 0130,client-031@example.com,Révision du studio,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,"Sketches, lighting
+“Blue” background",,81000105
+1/26/2027 10:00:00 AM,1/26/2027 10:30:00 AM,America/New_York,Amina,Costa,+1 202 555 0131,client-032@example.com,Planning consult,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,先看草图。,,81000106
+1/26/2027 11:00:00 AM,1/26/2027 11:30:00 AM,America/New_York,Leo,Costa,+1 202 555 0132,client-033@example.com,Portfolio critique,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Définir les priorités.,,81000107
+1/26/2027 12:00:00 PM,1/26/2027 12:30:00 PM,America/New_York,Inès,Costa,+1 202 555 0133,client-034@example.com,Révision du studio,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Discuss access and timing.,,81000108
+1/26/2027 1:00:00 PM,1/26/2027 1:30:00 PM,America/New_York,Mateo,Costa,+1 202 555 0134,client-035@example.com,Planning consult,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Review the portfolio.,,81000109
+1/27/2027 9:00:00 AM,1/27/2027 9:30:00 AM,America/New_York,Eloísa,Costa,+1 202 555 0135,client-036@example.com,Portfolio critique,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,"Sketches, lighting
+“Blue” background",,81000110
+1/27/2027 10:00:00 AM,1/27/2027 10:30:00 AM,America/New_York,Leonor,Costa,+1 202 555 0136,client-037@example.com,Révision du studio,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,先看草图。,,81000111
+1/27/2027 11:00:00 AM,1/27/2027 11:30:00 AM,America/New_York,Mina,Fischer,+1 202 555 0137,client-038@example.com,Planning consult,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Définir les priorités.,,81000112
+11/10/2026 12:00:00 PM,11/10/2026 12:30:00 PM,America/New_York,Gabriel,Fischer,+1 202 555 0138,client-039@example.com,Portfolio critique,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Discuss access and timing.,,81000113
+11/10/2026 1:00:00 PM,11/10/2026 1:30:00 PM,America/New_York,Nora,Fischer,+1 202 555 0139,client-040@example.com,Révision du studio,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Review the portfolio.,,81000114
+11/10/2026 9:00:00 AM,11/10/2026 9:30:00 AM,America/New_York,Matías,Fischer,+1 202 555 0140,client-041@example.com,Planning consult,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,"Sketches, lighting
+“Blue” background",,81000115
+11/10/2026 10:00:00 AM,11/10/2026 10:30:00 AM,America/New_York,Imani,Fischer,+1 202 555 0141,client-042@example.com,Portfolio critique,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,先看草图。,,81000116
+11/10/2026 11:00:00 AM,11/10/2026 11:30:00 AM,America/New_York,Sofia,Fischer,+1 202 555 0142,client-043@example.com,Révision du studio,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Définir les priorités.,,81000117
+11/11/2026 12:00:00 PM,11/11/2026 12:30:00 PM,America/New_York,Kenji,Fischer,+1 202 555 0143,client-044@example.com,Planning consult,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Discuss access and timing.,,81000118
+11/11/2026 1:00:00 PM,11/11/2026 1:30:00 PM,America/New_York,Freja,Fischer,+1 202 555 0144,client-045@example.com,Portfolio critique,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Review the portfolio.,,81000119
+11/11/2026 9:00:00 AM,11/11/2026 9:30:00 AM,America/New_York,Ari,Fischer,+1 202 555 0145,client-046@example.com,Révision du studio,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,"Sketches, lighting
+“Blue” background",,81000120
+11/11/2026 10:00:00 AM,11/11/2026 10:30:00 AM,America/New_York,Marisol,Fischer,+1 202 555 0146,client-047@example.com,Planning consult,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,先看草图。,,81000121
+11/11/2026 11:00:00 AM,11/11/2026 11:30:00 AM,America/New_York,Amina,Fischer,+1 202 555 0147,client-048@example.com,Portfolio critique,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Définir les priorités.,,81000122
+11/12/2026 12:00:00 PM,11/12/2026 12:30:00 PM,America/New_York,Leo,Fischer,+1 202 555 0148,client-049@example.com,Révision du studio,North Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Discuss access and timing.,,81000123
+11/12/2026 1:00:00 PM,11/12/2026 1:30:00 PM,America/New_York,Inès,Fischer,+1 202 555 0149,client-050@example.com,Planning consult,,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Review the portfolio.,,81000124
+11/7/2027 1:30:00 AM,11/7/2027 2:00:00 AM,America/New_York,Zoë,Muñoz,+1 202 555 0100,client-001@example.com,Révision du studio,North Studio,$75.00,Yes,$75.00,,Owner-only note,10/1/2026 9:04:00 AM,Returning,Client,,"Sketches, lighting
+“Blue” background",,81000901
+2/5/2027 9:00:00 AM,2/5/2027 9:30:00 AM,America/New_York,李,小龍,+1 202 555 0101,client-002@example.com,Planning consult,West Studio,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,先看草图。,https://example.com/acuity-files/private-reference.pdf,81000902
+2/6/2027 9:00:00 AM,2/6/2027 9:30:00 AM,America/New_York,Amélie,O’Connor,+1 202 555 0102,client-003@example.com,Portfolio critique,,$75.00,No,$0.00,,,10/1/2026 9:04:00 AM,,Client,,Définir les priorités.,,81000903
+3/5/2027 9:00:00 AM,3/5/2027 9:30:00 AM,America/New_York,Zoë,Muñoz,+1 202 555 0100,client-001@example.com,Révision du studio,North Studio,$75.00,Yes,$75.00,,Owner-only note,10/1/2026 9:04:00 AM,Returning,Client,,"Sketches, lighting
+“Blue” background",,81000000

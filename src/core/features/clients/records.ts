@@ -2,7 +2,7 @@ import { createId, nowIso } from "../../shared/ids";
 import { foldEmail } from "../erasure";
 import { clientExistsSql } from "./participation";
 
-export type ClientProfile = { id: string; email: string; revision: number };
+export type ClientProfile = { id: string; email: string; revision: number; name: string | null; phone: string | null };
 export type ClientMergePreparer = {
   id: string;
   label: string;
@@ -10,20 +10,20 @@ export type ClientMergePreparer = {
 };
 export class ClientRecords {
   constructor(private readonly db: D1Database) {}
-  async profile(email: string) { return this.db.prepare("SELECT c.id,c.email,c.revision FROM client_profiles c JOIN client_aliases a ON a.client_id=c.id WHERE a.email=?").bind(foldEmail(email)).first<ClientProfile>(); }
+  async profile(email: string) { return this.db.prepare("SELECT c.id,c.email,c.revision,c.name,c.phone FROM client_profiles c JOIN client_aliases a ON a.client_id=c.id WHERE a.email=?").bind(foldEmail(email)).first<ClientProfile>(); }
   async addresses(email: string) {
     const profile = await this.profile(email);
     return profile ? (await this.db.prepare("SELECT email FROM client_aliases WHERE client_id=? ORDER BY email").bind(profile.id).all<{ email: string }>()).results.map(row => row.email) : [foldEmail(email)];
   }
   async details(email: string) {
     const profile = await this.profile(email);
-    if (!profile) return { email: foldEmail(email), aliases: [foldEmail(email)], notes: [], fields: [] };
+    if (!profile) return { email: foldEmail(email), aliases: [foldEmail(email)], phone: null, notes: [], fields: [] };
     const [aliases, notes, fields] = await Promise.all([
       this.addresses(email),
-      this.db.prepare("SELECT n.id,n.body,n.operator_id AS operatorId,coalesce(o.display_name,'') AS author,n.created_at AS createdAt FROM client_notes n LEFT JOIN oa_operators o ON o.id=n.operator_id WHERE n.client_id=? ORDER BY n.created_at,n.id").bind(profile.id).all<{id:string;body:string;operatorId:string;author:string;createdAt:string}>(),
+      this.db.prepare("SELECT n.id,n.body,n.operator_id AS operatorId,CASE WHEN n.operator_id='acuity-import' THEN 'Acuity import' ELSE coalesce(o.display_name,'') END AS author,n.created_at AS createdAt FROM client_notes n LEFT JOIN oa_operators o ON o.id=n.operator_id WHERE n.client_id=? ORDER BY n.created_at,n.id").bind(profile.id).all<{id:string;body:string;operatorId:string;author:string;createdAt:string}>(),
       this.db.prepare("SELECT id,label,value FROM client_fields WHERE client_id=? ORDER BY created_at,id").bind(profile.id).all<{id:string;label:string;value:string}>(),
     ]);
-    return { email: profile.email, aliases, notes: notes.results, fields: fields.results };
+    return { email: profile.email, aliases, phone: profile.phone, notes: notes.results, fields: fields.results };
   }
   private async known(email: string) { return Boolean((await this.db.prepare(`SELECT ${clientExistsSql} AS known`).bind(JSON.stringify(await this.addresses(email))).first<{known:number}>())?.known); }
   private existenceGuard(addresses: string[]) { return this.db.prepare(`SELECT CASE WHEN ${clientExistsSql} THEN 1 ELSE abs(-9223372036854775808) END`).bind(JSON.stringify(addresses)); }
@@ -73,7 +73,7 @@ export class ClientRecords {
       this.db.prepare("UPDATE client_fields SET client_id=?,updated_at=? WHERE client_id=?").bind(targetId,now,sourceId),
       this.db.prepare("UPDATE client_aliases SET client_id=?,updated_at=? WHERE client_id=?").bind(targetId,now,sourceId),
       this.db.prepare("DELETE FROM client_profiles WHERE id=?").bind(sourceId),
-      this.db.prepare("UPDATE client_profiles SET revision=revision+1,updated_at=? WHERE id=?").bind(now,targetId),
+      this.db.prepare("UPDATE client_profiles SET name=coalesce(name,?),phone=coalesce(phone,?),revision=revision+1,updated_at=? WHERE id=?").bind(from?.name??null,from?.phone??null,now,targetId),
       this.db.prepare("INSERT INTO anonymized_audit(id,entity_kind,action,actor_type,actor_id,happened_at,erased_at,reason) VALUES(?,'client','merged',?,?,?,?,?)")
         .bind(createId(),preparer ? "agent" : "operator",preparer?.id ?? operatorId,now,now,
           preparer ? JSON.stringify({ preparedBy: preparer.label, sponsor: operatorId, approvers: preparer.approvers }) : null),

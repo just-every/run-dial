@@ -23,12 +23,14 @@ export async function eraseImportedBooking(db: D1Database, id: string, session: 
 
 /** Rejected, past and undone sources still belong to the person even without a
  * live native booking. The stable booking identity is the importer's identity. */
-export async function erasePersonSourceCustody(db: D1Database, email: string, sources: string[], values: string[], session: SessionRecord) {
+export async function erasePersonSourceCustody(db: D1Database, email: string, sources: string[], values: string[], session: SessionRecord, kind: 'booking'|'client' = 'booking') {
   const context = { ...importContext(db, session), originalErasurePolicy: 'withdraw-all-job-artifacts' as const };
   for (const sourceId of sources) {
     const fence = await erasurePortability(db);
-    await retireD1ImportCustody({ target: { kind: 'booking', id: stableId(sourceId) }, values,
-      related: { source: source => source.sourceId === sourceId && personInvitees(source, email).length > 0 } }, [], context, (await fence.redactionStatements()).map(toD1Sql));
+    const id = stableId(sourceId);
+    const marker: D1Sql[] = kind === 'client' ? [{sql:"DELETE FROM move_in_targets WHERE kind='client' AND id=? AND NOT EXISTS(SELECT 1 FROM client_profiles WHERE id=?)",params:[id,id]}] : [];
+    await retireD1ImportCustody({ target: { kind, id }, values,
+      related: { source: source => source.kind === kind && source.sourceId === sourceId && (kind === 'client' || personInvitees(source, email).length > 0) } }, marker, context, (await fence.redactionStatements()).map(toD1Sql));
   }
 }
 
@@ -46,15 +48,20 @@ export async function erasePersonSharedCustody(db: D1Database, values: string[],
 /** A person can exist only in a header. No artificial target is invented: the
  * kit retires that header's closure with the final native receipt writes. If
  * there is no such custody, absence guards keep those writes fail-closed. */
-export async function finishPersonCustody(db: D1Database, email: string | string[], values: string[], statements: D1Sql[], session: SessionRecord) {
+export async function finishPersonCustody(db: D1Database, email: string | string[], values: string[], statements: D1Sql[], session: SessionRecord, clientTarget?: {id:string;sourceId:string}) {
   // Imports may have been created after the first person scan or between native
   // deletions. Recheck before completing, then fence the exact destination job
   // set and fingerprints in the receipt transaction so a later import aborts it.
   const custody = await Promise.all((Array.isArray(email) ? email : [email]).map(address=>importPersonValues(db,address,session)));
-  if (custody.some(item=>item.hasCustody)) throw new ErasureError('erasure_incomplete', 503);
+  if (custody.some(item=>item.hasCustody||item.clients.some(client=>client.id!==clientTarget?.id))) throw new ErasureError('erasure_incomplete', 503);
   const custodyGuards = custody.flatMap(item=>item.guards);
   const context = importContext(db, session), scope = await retirementScope(db, context.destination, values);
-  if (scope.jobs.length || scope.streams.length || scope.stages.length || scope.anchors.length) {
+  if (clientTarget) {
+    const fence = await erasurePortability(db), checkpoint = (await fence.redactionStatements()).map(toD1Sql);
+    await retireD1ImportCustody({target:{kind:'client',id:clientTarget.id},values,
+      related:{source:source=>source.kind==='client'&&source.sourceId===clientTarget.sourceId}},
+      [...custodyGuards,...statements], {...context,originalErasurePolicy:'withdraw-all-job-artifacts'}, checkpoint);
+  } else if (scope.jobs.length || scope.streams.length || scope.stages.length || scope.anchors.length) {
     const fence = await erasurePortability(db), checkpoint = (await fence.redactionStatements()).map(toD1Sql);
     await retireD1ImportCustody({ values }, [...custodyGuards, ...statements], context, checkpoint);
   } else {

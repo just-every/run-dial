@@ -636,6 +636,12 @@
       "name": "0104_confirmation_language.sql",
       "sha256": "519d02ef06ca59680a388d21b0422d9b138e8b251dbe75b5965501a6cc1616e9",
       "sql": "-- Existing event types retain the English built-in confirmation until explicitly changed.\nALTER TABLE event_types ADD COLUMN confirmation_language TEXT NOT NULL DEFAULT 'en'\n CHECK(confirmation_language IN ('en', 'es'));\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0105_imported_client_details.sql",
+      "sha256": "af54d5e0c11ebb6ceaa74887a65b87c62d6424a6f329a3d0d7e7fd8f235436f3",
+      "sql": "ALTER TABLE client_profiles ADD COLUMN name TEXT;\nALTER TABLE client_profiles ADD COLUMN phone TEXT;\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

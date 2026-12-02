@@ -1,5 +1,5 @@
 /** RFC 4180 records, including quoted commas, escaped quotes and newlines. */
-export function csvRecords(text:string):Record<string,string>[] {
+export function csvTable(text:string, maxHeaderLength=100) {
  const rows:string[][]=[];let row:string[]=[],cell='',quoted=false,closed=false;
  const field=()=>{row.push(cell);cell='';closed=false;};
  const record=()=>{field();if(row.some(value=>value.length))rows.push(row);row=[];};
@@ -13,6 +13,9 @@ export function csvRecords(text:string):Record<string,string>[] {
  }
  if(quoted)throw new Error('CSV has an unclosed quote.');
  if(cell||row.length||closed)record();
- const headers=rows.shift();if(!headers?.length||headers.some(h=>!h||h.length>100)||new Set(headers).size!==headers.length)throw new Error('CSV needs distinct, nonempty column names.');
- return rows.map((values,index)=>{if(values.length!==headers.length)throw new Error(`CSV row ${index+2} has the wrong number of columns.`);return Object.fromEntries(headers.map((key,i)=>[key,values[i]]));});
+ const headers=rows.shift();if(!headers?.length||headers.some(h=>!h||h.length>maxHeaderLength)||new Set(headers).size!==headers.length)throw new Error('CSV needs distinct, nonempty column names.');
+ const records=rows.map((values,index)=>{if(values.length!==headers.length)throw new Error(`CSV row ${index+2} has the wrong number of columns.`);return Object.fromEntries(headers.map((key,i)=>[key,values[i]]));});
+ return {headers,records};
 }
+
+export function csvRecords(text:string){return csvTable(text).records;}

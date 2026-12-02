@@ -57,9 +57,13 @@ export class PersonErasure {
       await erasePendingPayments(this.db,alias,session,cleanupPending);
     }
     await this.processors?.retry(id);
+    // Keep the current client and its aliases until the final receipt transaction.
+    // Custody for duplicate rows or a previously merged-away profile can leave first.
+    const clientTarget = custody.flatMap(item=>item.clients).find(item=>item.id===records.client?.id);
     for (const [index,alias] of records.emails.entries()) {
       const item=custody[index];
       await erasePersonSourceCustody(this.db, alias, item.custodyOnly, item.values, session);
+      await erasePersonSourceCustody(this.db, alias, item.clients.filter(client=>client.id!==clientTarget?.id).map(client=>client.sourceId), item.values, session, 'client');
       await erasePersonSharedCustody(this.db, item.values, item.sharedFields, item.sharedInvitees, session);
     }
     for (const booking of records.bookings) await eraseEntity("bookings",booking);
@@ -73,6 +77,7 @@ export class PersonErasure {
     for(const item of mail){const plan=await mailEngine.nativeStatements("mail",{id:item.id});await this.db.batch([erasureAuthority(session),...plan.statements,erasureAuthority(session)].map(statement=>this.db.prepare(statement.sql).bind(...statement.params)));await mailEngine.deleteBlobs(plan.operationId);}
     const clientStatements = [];
     if (records.client) for (const table of ["client_notes","client_fields","client_aliases","client_profiles"]) clientStatements.push(...await deleteRows(this.db,fence,table,table === "client_profiles" ? "id=?" : "client_id=?",[records.client.id]));
+    if (records.client) clientStatements.push(...await deleteRows(this.db,fence,'move_in_targets',"kind='client' AND id=?",[records.client.id]));
     const statements=[erasureAuthority(session), ...(await Promise.all(records.emails.map(alias=>entitlementRemainders(this.db,fence,alias,deleteRows)))).flat(), ...(await Promise.all(records.emails.map(alias=>addressRemainders(this.db,fence,alias,this.secret,addresses)))).flat(), ...clientStatements,
       ...await deleteRows(this.db,fence,"person_erasure_locks","receipt_id=?",[id]),
       ...(await fence.invalidateTransfersStatements()).map(toD1Sql),
@@ -80,7 +85,7 @@ export class PersonErasure {
       {sql:"UPDATE erased_calendar_targets SET receipt_id=? WHERE booking_id IN(SELECT value FROM json_each(?))",params:[id,JSON.stringify(records.bookings)]},
       erasureAuthority(session),
     ];
-    await finishPersonCustody(this.db, records.emails, [...new Set(custody.flatMap(item=>item.values))], statements, session);
+    await finishPersonCustody(this.db, records.emails, [...new Set(custody.flatMap(item=>item.values))], statements, session, clientTarget);
     return this.receipt(id);
   }
   async retryProcessors(id:string,session:SessionRecord){

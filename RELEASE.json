@@ -3,7 +3,7 @@
   "previousVersion": "0.5.3",
   "rer": "0.2.163",
   "date": "2026-12-01",
-  "publicReleaseNotes": "Dial 0.5.4 shows the business name saved by rer setup, not \"Dial\", across the signed-in workspace: the navigation wordmark, the setup header, operator sign-in, browser titles and the page-not-found message. Long names wrap on narrow screens, and the Dev/Demo marker stays beside the name. It pins rer 0.2.163, whose rer setup writes that name to src/branding.json.\n\nThere are no migrations.",
+  "publicReleaseNotes": "Dial 0.5.4 shows the business name saved by rer setup, not \"Dial\", across the signed-in workspace: the navigation wordmark, the setup header, operator sign-in, browser titles and the page-not-found message. Long names wrap on narrow screens, and the Dev/Demo marker stays beside the name. It pins rer 0.2.163, whose rer setup writes that name to src/branding.json.\n\nThis candidate adds the Acuity CSV move-in and migration 0105 for client name and phone.",
   "screenshots": [
     {
       "path": ".github/assets/screenshots/bookings-1600.webp",
@@ -14,10 +14,16 @@
     }
   ],
   "contractChanges": {
-    "EMBED-002": "Partial. Settings supplies an unpacked Chrome and Edge extension. Its host-scoped PKCE grant can hold three available times for 48 hours and copy individual booking links into a message. Disconnecting the grant blocks the next offer."
+    "EMBED-002": "Partial. Settings supplies an unpacked Chrome and Edge extension. Its host-scoped PKCE grant can hold three available times for 48 hours and copy individual booking links into a message. Disconnecting the grant blocks the next offer.",
+    "MIGRATE-002": "Partial. Acuity appointment and client CSVs use the reviewed move-in door with row dispositions, native client records and silent idempotent application."
   },
   "extensionPointChanges": [],
-  "migrations": [],
+  "migrations": [
+    {
+      "id": "0105_imported_client_details.sql",
+      "buyerSteps": "Preserve a verified backup, then apply the additive migration in filename order with the existing Dial migration tooling."
+    }
+  ],
   "breaking": false,
-  "agentUpdateInstructions": "Update Dial 0.5.3 in place with the pinned rer 0.2.163; there are no migrations. Keep the installation's src/branding.json if it holds the business name; if the installation has none, run rer setup (or write {\"name\": \"<business name>\", \"primaryColor\": \"#1d1c1a\"} to src/branding.json), then rebuild and redeploy as usual."
+  "agentUpdateInstructions": "Update Dial 0.5.3 in place with the pinned rer 0.2.163; apply migration 0105 for imported client details. Keep the installation's src/branding.json if it holds the business name; if the installation has none, run rer setup (or write {\"name\": \"<business name>\", \"primaryColor\": \"#1d1c1a\"} to src/branding.json), then rebuild and redeploy as usual."
 }

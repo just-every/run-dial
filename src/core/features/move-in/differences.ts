@@ -32,6 +32,7 @@ export function sourceDifferences(data:SourceData,imported:ImportedBooking[],asO
   const add=(kind:DifferenceKind,start:string|null=null,end:string|null=null)=>differences.push({bookingId:booking.id,kind,sourceStartAt:start&&iso(start),sourceEndAt:end&&iso(end)});
   const raw=byId.get(booking.id);
   if(!raw){add('missing');continue;}
+  if((raw.acuity as {reason?:string}|undefined)?.reason)continue;
   const invitees=data.invitees.filter(invitee=>invitee.event===raw.uri),active=invitees.filter(invitee=>invitee.status==='active');
   if(raw.status!=='active'||!active.length){
    const next=invitees.map(invitee=>field(invitee,'rescheduled')===true&&typeof field(invitee,'new_invitee')==='string'?inviteesByUri.get(field(invitee,'new_invitee') as string):undefined).find(Boolean);

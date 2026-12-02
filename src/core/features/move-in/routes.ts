@@ -5,7 +5,7 @@ import type { AppEnvironment } from '../../app/context';
 import { importLimits, type SavedFile } from './source';
 import { linksCsv } from './switch-over';
 import { captureScheduler } from './providers/api-download';
-const choicesSchema=z.object({skipEvents:z.array(z.string()).max(100).optional(),zone:z.string().max(100).optional(),skipAvailability:z.array(z.string()).max(100).optional(),locations:z.record(z.string(),z.object({type:z.enum(['google_meet','fixed_link','phone','in_person']),value:z.string().max(2000),label:z.string().max(120)})).optional()}).strict();
+const choicesSchema=z.object({acuityConfirmedOnly:z.boolean().optional(),acuityCalendar:z.string().min(1).max(512).optional(),skipEvents:z.array(z.string()).max(100).optional(),zone:z.string().max(100).optional(),skipAvailability:z.array(z.string()).max(100).optional(),locations:z.record(z.string(),z.object({type:z.enum(['google_meet','fixed_link','phone','in_person']),value:z.string().max(2000),label:z.string().max(120)})).optional()}).strict();
 const input=z.object({choices:choicesSchema,asOf:z.string().datetime(),fingerprint:z.string().optional(),acknowledged:z.boolean().optional(),uploadIdentity:z.string().max(32768).optional()}).strict();
 export const moveInRoutes=new Hono<AppEnvironment>()
  .use('/api/app/move-in/*',bodyLimit({maxSize:importLimits.maxBytes+1024*1024,onError:c=>c.json({error:{message:'Upload exceeds 8 MiB.'}},413)}))
