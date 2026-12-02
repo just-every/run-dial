@@ -43,7 +43,8 @@ import { excluded } from "../../src/core/shared/archive-exclusions.mjs";
 export const internal = {
   booking_search_casefold: 'Normative Unicode folding data installed by the destination migration; contains no owner data',
   _rer_deploy_migrations: 'Installer-only migration claims and hashes; retain destination history instead of archiving it',
-  d1_migrations: 'Installer migration ledger', sqlite_sequence: 'SQLite sequence bookkeeping',
+  d1_migrations: 'Installer migration ledger',
+  rer_first_run: 'Which company first content this installation applied (rer setup); the destination keeps its own marker', sqlite_sequence: 'SQLite sequence bookkeeping',
   rer_migrations: 'Run Edit Run Platform migration ledger (names and file hashes); validated against the schema proof and kept on the destination instead of archiving it',
   sqlite_stat1: 'SQLite query planner statistics', sqlite_stat4: 'SQLite query planner samples',
 };

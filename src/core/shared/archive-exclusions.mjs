@@ -80,7 +80,6 @@ export const excluded = {
   dial_portability_admission: "Source runtime admission receipts and temporary hosted export lease; never restore execution authority",
   ...importExcluded,
   person_erasure_locks: 'Private pending erasure admission; resume erasure before export',
-  rer_first_run: 'Which company first content this installation applied (rer setup); the destination keeps its own marker',
   rer_erasure_blobs: 'Pending private object cleanup; finish erasure before moving an installation',
   rer_erasure_guard: 'Transient atomic erasure assertions',
   rer_erasure_scope: 'Private in-flight erasure scope; finish erasure before moving an installation',
