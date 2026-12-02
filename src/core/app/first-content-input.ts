@@ -5,6 +5,8 @@ import { normalizePhoneNumber } from "../shared/phone";
 
 const weekdays = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
 const clockRange = /^(?:[01]\d|2[0-3]):[0-5]\d-(?:(?:[01]\d|2[0-3]):[0-5]\d|24:00)$/;
+const hoursRange = z.string().regex(clockRange)
+  .refine(range => range.slice(0, 5) < range.slice(6), "A window must end after it starts.");
 const text = (max: number) => z.string().trim().min(1).max(max);
 const answersSchema = z.object({
   name: text(120),
@@ -22,7 +24,7 @@ const answersSchema = z.object({
     minutes: z.number().int().min(5).max(480).optional(),
     price: z.number().nonnegative().optional(),
   })).max(50).default([]),
-  hours: z.partialRecord(z.enum(weekdays), z.array(z.string().regex(clockRange))).optional(),
+  hours: z.partialRecord(z.enum(weekdays), z.array(hoursRange)).optional(),
 });
 
 function slug(text: string, unnamed: string) {
@@ -30,15 +32,29 @@ function slug(text: string, unnamed: string) {
     .replace(/[^a-z0-9]+/g, "-").slice(0, 72).replace(/^-|-$/g, "") || unnamed;
 }
 
+function weeklyWindows(hours: z.infer<typeof answersSchema>["hours"]) {
+  return scheduleWindowsSchema.parse(weekdays.flatMap((day, weekday) => {
+    const ranges = (hours?.[day] ?? []).map(range => {
+      const [start, end] = range.split("-");
+      const [startHour, startMinute] = start.split(":").map(Number);
+      const [endHour, endMinute] = end.split(":").map(Number);
+      return { weekday, startMinute: startHour * 60 + startMinute, endMinute: endHour * 60 + endMinute };
+    }).sort((left, right) => left.startMinute - right.startMinute);
+    const windows: typeof ranges = [];
+    for (const range of ranges) {
+      const previous = windows.at(-1);
+      if (previous && range.startMinute < previous.endMinute) {
+        previous.endMinute = Math.max(previous.endMinute, range.endMinute);
+      } else windows.push(range);
+    }
+    return windows;
+  }));
+}
+
 export function firstContentInput(content: Record<string, unknown>) {
   const company = answersSchema.parse(content);
   const { name, about, timeZone, address, phone, offers, hours } = company;
-  const windows = scheduleWindowsSchema.parse(weekdays.flatMap((day, weekday) => (hours?.[day] ?? []).map(range => {
-    const [start, end] = range.split("-");
-    const [startHour, startMinute] = start.split(":").map(Number);
-    const [endHour, endMinute] = end.split(":").map(Number);
-    return { weekday, startMinute: startHour * 60 + startMinute, endMinute: endHour * 60 + endMinute };
-  })));
+  const windows = weeklyWindows(hours);
   const number = phone && normalizePhoneNumber(phone);
   const location = address ? { type: "in_person", label: "In person", value: address }
     : number ? { type: "phone", label: "Phone call", value: number }

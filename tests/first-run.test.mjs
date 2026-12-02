@@ -71,19 +71,29 @@ contract("OPER-005", "native D1 setup gates documents and completes request-only
   assert.equal((await call("/app")).status, 200);
 });
 
-contract("DATA-001", "a restored staff invitation retains the native operator identity and role", async t => {
+for (const role of ["admin", "member"]) contract("DATA-001", `restored ${role} can accept a reissued invitation with their original identity`, async t => {
   const { db, send, runtime, setCookie } = await fixture(t);
   const owner = await send("/auth/bootstrap", { body: { token: runtime.SETUP_TOKEN, displayName: "Owner", returnTo: "/setup" } });
   assert.equal(owner.status, 303);
   setCookie(owner.headers.get("set-cookie").split(";")[0]);
 
   await db.batch([
-    db.prepare("INSERT INTO oa_operators(id,email,display_name,role,status,version,created_at) VALUES('held-admin','restored@dial.test','Restored staff','admin','inactive',2,?)").bind(Date.now()),
-    db.prepare("INSERT INTO oa_invitation_cancellations(operator_id,operator_version) VALUES('held-admin',2)"),
+    db.prepare("INSERT INTO oa_operators(id,email,display_name,role,status,version,created_at) VALUES('held-staff','restored@dial.test','Restored staff',?,'inactive',2,?)").bind(role, Date.now()),
+    db.prepare("INSERT INTO oa_invitation_cancellations(operator_id,operator_version) VALUES('held-staff',2)"),
   ]);
-  const invited = await send("/api/app/operators", { body: { email: "restored@dial.test" } });
-  assert.equal(invited.status, 201);
-  assert.equal((await invited.json()).operator.id, "held-admin");
-  const pending = await db.prepare("SELECT role,status FROM oa_operators WHERE id='held-admin'").first();
-  assert.deepEqual(pending, { role: "admin", status: "invited" });
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const invited = await send("/api/app/operators", { body: { email: "restored@dial.test" } });
+    assert.equal(invited.status, 201);
+    assert.equal((await invited.json()).operator.id, "held-staff");
+    const pending = await db.prepare("SELECT display_name,role,status FROM oa_operators WHERE id='held-staff'").first();
+    assert.deepEqual(pending, { display_name: "Restored staff", role, status: "invited" });
+  }
+  const { message } = await db.prepare("SELECT message FROM rer_mail_development_outbox ORDER BY created_at DESC, rowid DESC LIMIT 1").first();
+  const token = new URL(JSON.parse(message).text.match(/https?:\/\/\S+/)[0]).searchParams.get("token");
+  const accepted = await send("/auth/confirm", { body: { token }, anonymous: true });
+  assert.equal(accepted.status, 303);
+  const staffCookie = accepted.headers.get("set-cookie").split(";")[0];
+  assert.equal((await send("/api/app/operators", { headers: { cookie: staffCookie } })).status, 403);
+  const restored = await db.prepare("SELECT display_name,role,status FROM oa_operators WHERE id='held-staff'").first();
+  assert.deepEqual(restored, { display_name: "Restored staff", role, status: "active" });
 });

@@ -27,6 +27,12 @@ test("operator authentication is non-enumerating, local-only, replay-safe, and r
 
   const output = captureOutput(server);
   await waitForHealth(server, output);
+  await context.test("local HTTP refuses the installer answer files and their module imports", async () => {
+    for (const name of ["first-run.json", "branding.json"]) for (const suffix of ["", "?import"]) {
+      const response = await fetch(`${origin}/src/${name}${suffix}`);
+      assert.equal(response.ok, false, `${name}${suffix} must stay private`);
+    }
+  });
   await context.test(contractTitle("HOME-001", "a fresh installation serves the unclaimed Lobby and setup state without a session"), async () => {
     const fresh = await fetch(`${origin}/`);
     assert.equal(fresh.status, 200, "the installed front door renders without a host profile");

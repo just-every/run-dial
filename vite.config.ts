@@ -14,6 +14,7 @@ import { buildAssets } from "./scripts/build-assets";
 import { retireLocalObservability } from "./scripts/local/observability.mjs";
 import { archiveOutputGuard } from "@runeditrun/rer/archive-output";
 import { demoSockets } from "./modules/demo/vite.mjs";
+import { companyFiles } from "./scripts/company-files";
 
 // `rer demo` hands its throwaway state folder in RER_STATE_DIR, so a demo never opens this checkout's own state.
 const stateDir = process.env.RER_STATE_DIR ?? process.env.DIAL_PERSIST_STATE_DIR;
@@ -91,7 +92,7 @@ export default defineConfig(async ({ command }) => {
     // Pass extension preflights through to the Worker's route-specific policy.
     server: { cors: { origin(origin, done) {
       done(null!, origin && extensionOrigin.test(origin) ? false : defaultAllowedOrigins);
-    } } satisfies CorsOptions, fs: { strict: true, allow: ["src", "public", "node_modules", "modules/d1-transport", "modules/dependencies", "modules/demo", "modules/editor", "modules/operator-auth", "modules/owner-claim", "modules/agent-door", "modules/business-settings", "foundation/runtime", "modules/mail", "modules/local-signin", "modules/import-kit", "seed.json", "deploy-site.json", "sample-data/dial-demo.ts", ...portabilityRuntimeFiles], deny: ["**/.rer/**", "**/.seed/**", "**/exports/**", "**/*.rer"] } },
-    plugins: [demoSockets(), cloudflare({ config: command === "serve" ? (config) => ({ ...(process.env.RER_DEV_ORIGIN ? { vars: { ...config.vars, RER_DEV_ORIGIN: process.env.RER_DEV_ORIGIN, ...devKey, ...demo } } : {}), ...(devKey ? { main: devEntry } : {}), assets: { ...config.assets, run_worker_first: ["/*", "!/@*", "!/src/*", "!/node_modules/*", "!/modules/editor/*"] } }) : undefined, configPath: wranglerConfig, persistState, inspectorPort, viteEnvironment: { name: "ssr" } }), docsSite(), tanstackStart({ prerender: { enabled: false } }), react(), tailwindcss(), archiveSchema(), buildAssets(), archiveOutputGuard()],
+    } } satisfies CorsOptions, fs: { strict: true, allow: ["src", "public", "node_modules", "modules/d1-transport", "modules/dependencies", "modules/demo", "modules/editor", "modules/operator-auth", "modules/owner-claim", "modules/agent-door", "modules/business-settings", "foundation/runtime", "modules/mail", "modules/local-signin", "modules/import-kit", "seed.json", "deploy-site.json", "sample-data/dial-demo.ts", ...portabilityRuntimeFiles], deny: ["**/.rer/**", "**/.seed/**", "**/exports/**", "**/*.rer", "**/src/branding.json", "**/src/first-run.json"] } },
+    plugins: [companyFiles(), demoSockets(), cloudflare({ config: command === "serve" ? (config) => ({ ...(process.env.RER_DEV_ORIGIN ? { vars: { ...config.vars, RER_DEV_ORIGIN: process.env.RER_DEV_ORIGIN, ...devKey, ...demo } } : {}), ...(devKey ? { main: devEntry } : {}), assets: { ...config.assets, run_worker_first: ["/*", "!/@*", "!/src/*", "!/node_modules/*", "!/modules/editor/*"] } }) : undefined, configPath: wranglerConfig, persistState, inspectorPort, viteEnvironment: { name: "ssr" } }), docsSite(), tanstackStart({ prerender: { enabled: false } }), react(), tailwindcss(), archiveSchema(), buildAssets(), archiveOutputGuard()],
   };
 });

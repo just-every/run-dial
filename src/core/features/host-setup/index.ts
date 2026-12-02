@@ -1,5 +1,5 @@
 export { HostSetupService } from "./service";
-export { HostSetupRepository } from "./repository";
+export { HostSetupRepository, ownerClaimedSql } from "./repository";
 export { validHostProfile, bookingUrl } from "./eligibility";
 export { useHostSetup, hostSetupChanged } from "./ui/use-host-setup";
 export { CopyBookingLink } from "./ui/copy-booking-link";

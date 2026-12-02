@@ -31,7 +31,7 @@ export class OperatorManagementRepository {
         await revokeOperatorMail(this.binding, { email, actorId: actor.operator.id }, nowIso()).run();
         const cancelled = await this.binding.prepare("SELECT 1 FROM oa_invitation_cancellations WHERE operator_id=?").bind(existing.id).first();
         if (cancelled) {
-          await this.operators.auth.invite(request, { email, displayName: email, role: existing.role, returnTo: "/setup" });
+          await this.operators.auth.invite(request, { email, displayName: existing.displayName, role: existing.role, returnTo: "/setup" });
         } else {
           await this.operators.auth.setOperatorStatus(request, existing.id, "active");
           await this.operators.auth.requestMagicLink(request, { email, returnTo: "/setup" });
@@ -39,7 +39,9 @@ export class OperatorManagementRepository {
       } else if (existing?.status === "active") {
         await this.operators.auth.requestMagicLink(request, { email, returnTo: "/setup" });
       } else {
-        await this.operators.auth.invite(request, { email, displayName: email, role, returnTo: "/setup" });
+        await this.operators.auth.invite(request, {
+          email, displayName: existing?.displayName ?? email, role: existing?.role ?? role, returnTo: "/setup",
+        });
       }
     } catch (error) {
       if (!(error instanceof AuthError) || error.code !== "mail_unavailable") throw error;

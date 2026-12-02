@@ -8,6 +8,7 @@ import { afterPersistedTimestampSql, nextEventTimestampSql } from "../../shared/
 import { replaceDateOverride, deleteDateOverride } from "./override-writes";
 import { readDateOverrides } from "./date-overrides/repository";
 import type { ProfileRecord } from "../host-profile";
+import { ownerClaimedSql } from "../host-setup";
 import { replaceEventDetails } from "./details-writes";
 import { replaceRecurringWindows } from "./recurring-writes";
 import { and, asc, eq, sql } from "drizzle-orm";
@@ -19,8 +20,11 @@ import {
 } from "../../platform/db/schema";
 import { createId, nowIso } from "../../shared/ids";
 import { toPublicEventType, type PublicEventTypeRecord } from "./public";
-
 import type { PostBookingRedirect } from "./redirect-policy.mjs";
+
+const publiclyPublished = and(eq(eventTypes.status, "published"),
+  sql.raw(`(NOT EXISTS (SELECT 1 FROM dial_first_content) OR ${ownerClaimedSql})`));
+
 export type { PostBookingRedirect } from "./redirect-policy.mjs";
 
 export type EventStatus = "draft" | "published" | "disabled";
@@ -106,7 +110,7 @@ export class EventTypesRepository {
     const records = await this.db
       .select()
       .from(eventTypes)
-      .where(and(eq(eventTypes.status, "published"), eq(eventTypes.listed, true)))
+      .where(and(publiclyPublished, eq(eventTypes.listed, true)))
       .orderBy(asc(eventTypes.createdAt));
     return (await hydrateEventTypes(this.db, records)).map(toPublicEventType);
   }
@@ -124,7 +128,7 @@ export class EventTypesRepository {
     const [record] = await this.db
       .select()
       .from(eventTypes)
-      .where(and(eq(eventTypes.slug, slug), eq(eventTypes.status, "published")));
+      .where(and(eq(eventTypes.slug, slug), publiclyPublished));
     return record ? this.hydrate(record) : undefined;
   }
 
@@ -153,11 +157,8 @@ export class EventTypesRepository {
   }
 
   async getPublishedBySlug(slug: string): Promise<PublicEventTypeRecord | undefined> {
-    const [record] = await this.db
-      .select()
-      .from(eventTypes)
-      .where(and(eq(eventTypes.slug, slug), eq(eventTypes.status, "published")));
-    return record ? toPublicEventType(await this.hydrate(record)) : undefined;
+    const record = await this.getPublishedRecordBySlug(slug);
+    return record ? toPublicEventType(record) : undefined;
   }
 
   /** On your hours, the event is bound to them and takes their windows in the same batch (made first when the install has none). */

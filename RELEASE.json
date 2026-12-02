@@ -28,5 +28,5 @@
     }
   ],
   "breaking": false,
-  "agentUpdateInstructions": "Update Dial 0.5.3 in place with the pinned rer 0.2.163; there are no migrations. Keep the installation's src/branding.json if it holds the business name; if the installation has none, run rer setup (or write {\"name\": \"<business name>\", \"primaryColor\": \"#1d1c1a\"} to src/branding.json), then rebuild and redeploy as usual."
+  "agentUpdateInstructions": "Update Dial 0.5.3 in place with the pinned rer 0.2.174 and apply migration 0105_first_content.sql through the normal runner. Preserve the installation's src/branding.json and existing scheduling data. On a fresh installation, run rer setup --answers with the company's appointment offers and hours to initialise the workspace."
 }

@@ -39,6 +39,7 @@ export class AvailabilityService {
     ]);
     if (!profile || !event) return undefined;
     if ("kind" in event) return event;
+    if (event.requestOnly) return undefined;
     const selectedDuration = resolveEventDuration(event, durationMinutes);
     if (selectedDuration === undefined) return { kind: "invalid_duration" };
     const today = hostDateAt(now, profile.timezone);
@@ -63,6 +64,7 @@ export class AvailabilityService {
   }
 
   async verifyResolvedPublicSelection(profile: NonNullable<Awaited<ReturnType<HostProfileService["getPublicProfile"]>>>, event: LinkEvent, startAt: string, now = new Date(), excludedBookingId?: string, durationMinutes?: number, retainedDurationMinutes?: number) {
+    if (event.requestOnly) return { kind: "not_found" as const };
     const selectedDuration = resolveEventDuration(event, durationMinutes ?? retainedDurationMinutes, retainedDurationMinutes);
     if (selectedDuration === undefined) return { kind: "invalid_duration" as const };
     const effectiveEvent = { ...event, durationMinutes: selectedDuration };

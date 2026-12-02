@@ -111,8 +111,9 @@ Durations default to 30 minutes. Use `mon` through `sun` for hours with ranges s
 `"09:00-17:00"`. Supply an address for in-person appointments or a phone number
 for phone appointments. Use public-facing text and contact details.
 
-A ready installation opens its public booking profile at `/` and the
-signed-in workspace at `/app`. With local development mail or configured
+A ready installation opens its public booking profile at `/` after native
+owner admission. Staff sign in to the workspace at `/app`. Dial combines
+overlapping weekly ranges into a single open interval. With local development mail or configured
 managed relay mail, clients can book supplied hours at the given location.
 Hours too short for the appointment, an unknown location, or an offer with a
 positive price let clients request a time. Dial leaves offers in draft when

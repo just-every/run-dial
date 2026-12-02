@@ -4,6 +4,8 @@ import type { EventTypeRecord } from "../event-types";
 
 export type LinkCopyReport = { eventTypeId: string; canonicalUrl: string; acceptedAt: string };
 
+export const ownerClaimedSql = "EXISTS (SELECT 1 FROM operator_setup_identity WHERE singleton_key='default')";
+
 export const onboardingCompletionSql = `SELECT COALESCE(onboarding_completed_at,
   (SELECT created_at FROM dial_first_content WHERE published_count > 0)) AS completedAt
   FROM operator_setup_identity WHERE singleton_key='default'`;
