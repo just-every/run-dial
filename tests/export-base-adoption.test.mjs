@@ -163,10 +163,14 @@ contract('DATA-001', 'the actual Base cancellation ledger survives the full popu
     assert.equal(restoredReminder.state,'failed','a reminder queued at export never resumes delivery');
     assert.equal(restoredReminder.last_error_code,'restored_historical_command');
     assert.equal(JSON.parse(restoredReminder.payload_json).archiveHistorical,true);
-    assert.deepEqual(target.db.prepare('SELECT * FROM oa_invitation_cancellations').all(), ledger);
+    // rer 0.2.170+ holds restored staff until the owner invites them again: the hold cancels the administrator's invitation.
+    assert.deepEqual(target.db.prepare('SELECT * FROM oa_invitation_cancellations').all().map(row => ({ ...row })), [...ledger.map(row => ({ ...row })), { operator_id: 'synthetic-dial-archive-admin', operator_version: 2 }]);
     assert.deepEqual(target.db.prepare('SELECT * FROM oa_domain_rules').all(), source.db.prepare('SELECT * FROM oa_domain_rules').all());
     assert.equal(target.db.prepare('SELECT count(*) AS n FROM oa_step_up_challenges').get().n, 0);
-    assert.deepEqual(await createArchive(destination), archive);
+    // Re-exported, the restore differs from its archive only by that hold: the administrator inactive at version 2 and its cancellation.
+    const held = { ...archive, tables: archive.tables.map(table => table.name === 'oa_operators' ? { ...table, rows: table.rows.map(row => row.id === 'synthetic-dial-archive-admin' ? { ...row, status: 'inactive', version: 2 } : row) }
+      : table.name === 'oa_invitation_cancellations' ? { ...table, rows: [{ operator_id: 'synthetic-dial-archive-admin', operator_version: 2 }, ...table.rows] } : table) };
+    assert.deepEqual(await createArchive(destination), held);
     assert.ok(target.db.prepare("SELECT location_value FROM bookings WHERE location_type='invitee_phone'").all().every(row => row.location_value === phone), 'DATA-006 invitee phone locations round-trip');
     const restoredPhones = target.db.prepare("SELECT value_json FROM booking_answers WHERE question_kind='phone'").all();
     assert.ok(restoredPhones.length > 0 && restoredPhones.every(row => JSON.parse(row.value_json) === phone), 'DATA-006 phone-question answers round-trip');
