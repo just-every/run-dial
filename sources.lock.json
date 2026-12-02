@@ -5547,7 +5547,7 @@
       "executable": false
     },
     "src/core/app/first-run.ts": {
-      "sha256": "1e98daf50c7ee50ce94992f82c80434cfca781ca59b369a90fc6e4584f173949",
+      "sha256": "8127a8ccb20218f6dc3347ab402e6baf238bbf042086d803db03d0599def750f",
       "executable": false
     },
     "src/core/app/hono.ts": {
@@ -8759,7 +8759,7 @@
       "executable": false
     },
     "src/first-run.json": {
-      "sha256": "eafbdba739420b1c1198e181a4954c6a1e6cb425bfcd75325a2f3fa29099d0cc",
+      "sha256": "ed9aecd5787af9f3a23184b91b38d939e50244b1fdbc05296f565e4d07d71a38",
       "executable": false
     },
     "src/identity.ts": {
