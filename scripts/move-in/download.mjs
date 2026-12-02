@@ -5,7 +5,7 @@ import { readApiSource } from '../../modules/import-kit/src/readers/index.ts';
 const origin = 'https://api.calendly.com';
 export const limits = { maxBytes: 8 * 1024 * 1024, maxRecords: 2500, maxRecordBytes: 512 * 1024 };
 /** The transport seam is programmatic and test-only. No CLI or environment origin override. */
-export async function download({ out, token, transport = fetch, sleep, asOf = new Date().toISOString() }) {
+export async function download({ out, token, transport = fetch, sleep, organization = false, asOf = new Date().toISOString() }) {
   if (!token || /[\r\n]/u.test(token)) throw new Error('A personal access token is required.');
   const destination = resolve(out);
   try { await access(destination); throw new Error('Choose a new output folder; this folder already exists.'); }
@@ -26,7 +26,7 @@ export async function download({ out, token, transport = fetch, sleep, asOf = ne
         parsePage(value) {
           const items = resource === 'user' ? [value.resource] : value.collection;
           if (!Array.isArray(items) || items.some(x => !x || typeof x !== 'object')) throw new Error('shape');
-          return {records:items.map((payload,index)=>({kind:resource,sourceId:payload.uri ?? `${payload.event_type}:${index}`,payload})),next:value.pagination?.next_page};
+          return {records:items.map((payload,index)=>({kind:resource,sourceId:payload.uri ?? `${payload.event_type}:${payload.availability_rule?.user ?? index}`,payload})),next:value.pagination?.next_page};
         }},countedTransport);
       if(manifest.files.length+bundle.artifacts.length>600)throw new Error('File limit exceeded');
       for (const [index, artifact] of bundle.artifacts.entries()) {
@@ -45,13 +45,22 @@ export async function download({ out, token, transport = fetch, sleep, asOf = ne
   }
   const [user] = await get('user','/users/me');
   if (!user?.uri) throw new Error('The user response is missing its identity.');
-  const query = new URLSearchParams({user:user.uri,count:'100'});
+  const query = new URLSearchParams({[organization?'organization':'user']:organization?user.current_organization:user.uri,count:'100'});
+  let users = [user.uri];
+  if(organization){
+    const org = new URL(user.current_organization);
+    if(org.origin!==origin||!/^\/organizations\/[^/]+$/u.test(org.pathname))throw new Error('The user response has no valid organization identity. Nothing was saved.');
+    const members = await get('memberships',`/organization_memberships?${query}`);
+    if(!members.length||members.some(member=>!member.user?.uri))throw new Error('Organization memberships are missing or invalid. Nothing was saved.');
+    await get('invitations',`${org.pathname}/invitations?count=100`);
+    users = [...new Set(members.map(member=>member.user.uri))];
+  }
   const types = await get('event_types',`/event_types?${query}`);
   if(types.length>100)throw new Error('Download exceeds Dial’s limit of 100 event types. Nothing was saved.');
-  await get('schedules',`/user_availability_schedules?${query}`);
+  for(const user of users)await get('schedules',`/user_availability_schedules?${new URLSearchParams({user,count:'100'})}`);
   for (const type of types) await get('event_availability',`/event_type_availability_schedules?${new URLSearchParams({event_type:type.uri})}`);
   // Active and cancelled future events: a catch-up needs cancellations and source reschedules (cancelled with a rescheduled invitee) to list them as differences.
-  const events = await get('scheduled_events',`/scheduled_events?${query}&min_start_time=${encodeURIComponent(asOf)}`);
+  const events = await get('scheduled_events',`/scheduled_events?${query}${organization?'':`&min_start_time=${encodeURIComponent(asOf)}`}`);
   if(events.length>500)throw new Error('Download exceeds Dial’s limit of 500 scheduled events. Nothing was saved.');
   for (const event of events) {
     const url=new URL(event.uri);

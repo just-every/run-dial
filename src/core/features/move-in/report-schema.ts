@@ -1,8 +1,9 @@
 import { z } from 'zod';
+import { accountingKinds } from './accounting-kinds.ts';
 const count=z.object({read:z.number().int().nonnegative(),imported:z.number().int().nonnegative(),changed:z.number().int().nonnegative(),skipped:z.number().int().nonnegative(),rejected:z.number().int().nonnegative()}).strict();
 const n=z.number().int().nonnegative();
 const shared={evidence:z.literal('synthetic-only'),state:z.string(),sourceUser:z.object({name:z.string(),timezone:z.string(),handle:z.string()}).strict(),asOf:z.string().datetime(),hostZone:z.string(),fingerprint:z.string().regex(/^[a-f0-9]{64}$/u),counts:z.record(z.string(),count),events:z.array(z.object({sourceId:z.string(),mapped:z.unknown()})),erasedRecords:n};
-const item=(outcomes:readonly [string,...string[]])=>z.object({kind:z.enum(['profile','eventTypes','questions','locations','availability','overrides','settings','bookings']),sourceId:z.string(),name:z.string(),outcome:z.enum(['imported','changed','skipped','rejected']),reason:z.string(),startAt:z.string().optional(),bookingOutcome:z.enum(outcomes).optional()}).strict();
+const item=(outcomes:readonly [string,...string[]])=>z.object({kind:z.enum(accountingKinds),sourceId:z.string(),name:z.string(),outcome:z.enum(['imported','changed','skipped','rejected']),reason:z.string(),destinationId:z.string().optional(),startAt:z.string().optional(),bookingOutcome:z.enum(outcomes).optional()}).strict();
 const v1Outcomes=['toImport','past','cancelled','severalInvitees','skippedEvent','overlapping','invalid'] as const;
 export const bookingOutcomes=[...v1Outcomes,'movedAtSource'] as const;
 export const differenceKinds=['unchanged','moved','cancelled','invitee_changed','missing'] as const;

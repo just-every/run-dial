@@ -1,0 +1,8 @@
+{
+  "collection": [
+    {"uri": "https://api.calendly.com/organizations/cedar-bridge/invitations/cedar-01", "organization": "https://api.calendly.com/organizations/cedar-bridge", "email": "cedar-staff-02@example.com", "status": "accepted", "created_at": "2024-02-16T15:27:19.000Z", "updated_at": "2024-02-16T15:27:19.000Z", "last_sent_at": "2024-02-16T15:27:19.000Z", "user": "https://api.calendly.com/users/cedar-02"},
+    {"uri": "https://api.calendly.com/organizations/cedar-bridge/invitations/cedar-02", "organization": "https://api.calendly.com/organizations/cedar-bridge", "email": "cedar-invited-2@example.com", "status": "pending", "created_at": "2024-02-16T15:27:19.000Z", "updated_at": "2024-02-16T15:27:19.000Z", "last_sent_at": "2024-02-16T15:27:19.000Z", "user": null},
+    {"uri": "https://api.calendly.com/organizations/cedar-bridge/invitations/cedar-03", "organization": "https://api.calendly.com/organizations/cedar-bridge", "email": "cedar-invited-3@example.com", "status": "declined", "created_at": "2024-02-16T15:27:19.000Z", "updated_at": "2024-02-16T15:27:19.000Z", "last_sent_at": "2024-02-16T15:27:19.000Z", "user": null}
+  ],
+  "pagination": {"count": 3, "next_page": null, "previous_page": null, "next_page_token": null, "previous_page_token": null}
+}

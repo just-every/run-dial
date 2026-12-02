@@ -5,6 +5,7 @@ import { admitErasure, erasureAuthority } from "./admission";
 import { addressRemainders, deleteRows } from "./address";
 import { foldEmail, emailFoldSql } from "./identity";
 import { operatorGraph } from "./operator-graph";
+import { eraseImportedOperator } from "../move-in/erasure";
 import { nowIso } from "../../shared/ids";
 
 /** Base has already authorized and revoked access inside the notification gate.
@@ -47,6 +48,6 @@ export async function eraseRemovedOperator(db:D1Database,target:{id:string;email
     ...await deleteRows(db,fence,"person_erasure_locks","email=? AND receipt_id IS NULL",[email]),
     {sql:"DELETE FROM rer_erasure_guard",params:[]}, erasureAuthority(actor),
   ];
-  await db.batch(statements.map(statement=>db.prepare(statement.sql).bind(...statement.params)));
+  if(!await eraseImportedOperator(db,target,actor,statements,fence))await db.batch(statements.map(statement=>db.prepare(statement.sql).bind(...statement.params)));
   await engine.deleteBlobs(plan.operationId);
 }

@@ -5,14 +5,23 @@ import type { SourceData } from './source';
 import { stableId, safeText, type Accounting, type Choices, type NativeValue, type Row, type Snapshot } from './model';
 import { mapLocations } from './map-locations';
 const questionKinds={string:'text',text:'textarea',single_select:'single_choice',multi_select:'multiple_choice'} as const;
-export function mapEvent(raw:SourceData['event_types'][number],data:SourceData,choices:Choices,snapshot:Snapshot,zone:string,asOf:string){
+export function mapEvent(raw:SourceData['event_types'][number],data:SourceData,choices:Choices,snapshot:Snapshot,zone:string,asOf:string,organization=false){
  const id=stableId(raw.uri),accounting:Accounting[]=[];
  const add=(kind:Accounting['kind'],name:string,outcome:Accounting['outcome'],reason:string)=>accounting.push({kind,sourceId:raw.uri,name,outcome,reason});
- const association=data.event_availability.find(s=>s.event_type===raw.uri)?.availability_rule;
+ const associations=data.event_availability.filter(s=>s.event_type===raw.uri);
+ const association=(organization?associations.find(s=>s.availability_rule.user===data.user[0].uri):associations[0])?.availability_rule;
  const schedule=association?.rules?association:data.schedules.find(s=>s.uri===association?.uri);
  function skipSchedule(reason:string){for(const unknownRule of schedule?.rules??[]){const rule=unknownRule as SourceData['schedules'][number]['rules'][number];if(rule.type==='date')add('overrides',rule.date??'Date override','skipped',reason);else for(const interval of rule.intervals??[])add('availability',`${rule.wday??'Window'} ${interval.from}–${interval.to}`,'skipped',reason);}}
  function skipChildren(reason:string){for(const q of raw.custom_questions)add('questions',q.name,'skipped',reason);for(const loc of raw.locations??[])add('locations',loc.kind??'Location','skipped',reason);skipSchedule(reason);}
  if(choices.skipEvents?.includes(raw.uri)||raw.kind!=='solo'||raw.pooling_type||raw.type!=='StandardEventType'||raw.booking_method==='poll'){add('eventTypes',raw.name??raw.uri,'skipped','Owner choice or unsupported group, pooled, poll or ad hoc event.');skipChildren('Parent event is skipped.');return {id,accounting};}
+ if(organization){
+  const owner=(raw.profile as {owner?:string}|undefined)?.owner;
+  if(associations.length>1||(owner?owner!==data.user[0].uri:!association)){
+   add('eventTypes',raw.name??raw.uri,'skipped','Dial cannot assign this event type to its original host or host pool.');
+   skipChildren('The original event host cannot be assigned in Dial.');
+   return {id,accounting};
+  }
+ }
  try{
  const title=safeText(raw.name,120,'Event title'),description=safeText(raw.description_plain??'',4000,'Description');
  if(!Number.isInteger(raw.duration)||raw.duration<5||raw.duration>480)throw new Error('Duration must be 5–480 minutes.');
@@ -21,13 +30,14 @@ export function mapEvent(raw:SourceData['event_types'][number],data:SourceData,c
  if(!/^#[0-9a-f]{6}$/iu.test(raw.color))throw new Error('Colour must be a six-digit hexadecimal colour.');
  if(!raw.slug||!/^[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(raw.slug)||raw.slug.length>80)throw new Error('Choose a valid event slug in the source before saving again.');
  let slug=raw.slug,n=2;while(snapshot.slugs.includes(slug)&&!snapshot.existing.has(id))slug=`${raw.slug.slice(0,70)}-${n++}`;
- add('eventTypes',title,'changed',`Imported as draft${!raw.active?'; source inactive':''}${slug!==raw.slug?`; slug changed to ${slug}`:''}.`);
+ const status=organization&&!raw.active?'disabled':'draft';
+ add('eventTypes',title,'changed',`Imported as ${status}${!raw.active?'; source inactive':''}${slug!==raw.slug?`; slug changed to ${slug}`:''}.`);
  const {location,accounting:locations,eventReason}=mapLocations(raw.locations??[],choices.locations?.[raw.uri]);
  for(const item of locations)add('locations',item.name,item.outcome,item.reason);
  if(eventReason)accounting[0].reason+=` ${eventReason}`;
  safeText(location.value,1000,'Location');safeText(location.label,120,'Location label');
  if(location.type==='fixed_link'&&!/^https:\/\/[^\s]+$/u.test(location.value))throw new Error('Fixed location must be an HTTPS URL.');
- const tables:Record<string,Row[]>={event_types:[{id,status:'draft',slug,title,description,duration_minutes:raw.duration,duration_options_json:JSON.stringify(durationOptions),color:raw.color,location_type:location.type,location_label:location.label,location_value:location.value,listed:raw.secret?0:1,alternative_requests_enabled:1,slot_increment_minutes:15,minimum_notice_minutes:240,booking_horizon_days:60,before_buffer_minutes:0,after_buffer_minutes:0,host_day_booking_limit:null,request_only:0,created_at:asOf,updated_at:asOf}],event_questions:[],recurring_availability_windows:[],availability_date_overrides:[],availability_date_override_windows:[]};
+ const tables:Record<string,Row[]>={event_types:[{id,status,slug,title,description,duration_minutes:raw.duration,duration_options_json:JSON.stringify(durationOptions),color:raw.color,location_type:location.type,location_label:location.label,location_value:location.value,listed:raw.secret?0:1,alternative_requests_enabled:1,slot_increment_minutes:15,minimum_notice_minutes:240,booking_horizon_days:60,before_buffer_minutes:0,after_buffer_minutes:0,host_day_booking_limit:null,request_only:0,created_at:asOf,updated_at:asOf}],event_questions:[],recurring_availability_windows:[],availability_date_overrides:[],availability_date_override_windows:[]};
  for(const name of ['start increment: 15 minutes','minimum notice: 240 minutes','horizon: 60 days','buffer before: 0 minutes','buffer after: 0 minutes','daily limit: unlimited'])add('settings',name,'changed','Set in Dial: not supplied by the documented event-type response.');
  for(const q of [...raw.custom_questions].sort((a,b)=>a.position-b.position)){
  if(!q.enabled||q.type==='phone_number'){add('questions',q.name,'skipped',!q.enabled?'Disabled in source.':'Dial never collects an invitee phone number.');continue;}

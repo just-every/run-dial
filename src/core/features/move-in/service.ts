@@ -15,23 +15,27 @@ import { captureMode } from './catch-up';
 import { importedBookings } from './differences';
 import { captureFacts, recordFacts, forgetFacts } from './facts';
 import { describeDifferences, storedDifferences } from './difference-report';
-export function importContext(db:D1Database,session:SessionRecord):D1ImportContext{
+export function importContext(db:D1Database,session:SessionRecord,ownerOnly=false):D1ImportContext{
  return {destination:'dial',namespace:'saved-schedule',mappingVersion:'1',storage:{database:db,targets:importTargets},batchSize:2,maxBatches:1,reversalPolicy:'preserve-conflicts',
  // D1 permits 1000 queries per paid invocation; kit accounts all SQL; two source entities bound native statement expansion.
  // https://developers.cloudflare.com/d1/platform/limits/
- authorization:{principalId:session.id,predicate:()=>({sql:"EXISTS(SELECT 1 FROM oa_sessions s JOIN oa_operators o ON o.id=s.operator_id WHERE s.id=? AND o.id=? AND o.status='active' AND o.role IN ('owner','admin') AND s.operator_version=o.version AND s.revoked_at IS NULL AND s.expires_at>CAST(unixepoch('subsec')*1000 AS INTEGER))",params:[session.sessionId,session.id]})}};
+ authorization:{principalId:session.id,predicate:()=>({sql:`EXISTS(SELECT 1 FROM oa_sessions s JOIN oa_operators o ON o.id=s.operator_id WHERE s.id=? AND o.id=? AND o.status='active' AND ${ownerOnly?"o.role='owner'":"o.role IN ('owner','admin')"} AND s.operator_version=o.version AND s.revoked_at IS NULL AND s.expires_at>CAST(unixepoch('subsec')*1000 AS INTEGER))`,params:[session.sessionId,session.id]})}};
 }
 export class MoveInService{
  constructor(private readonly db:D1Database,private readonly secret:string){}
- async snapshot():Promise<Snapshot>{
+ async snapshot(organization:boolean):Promise<Snapshot>{
   const profile=await this.db.prepare("SELECT * FROM host_profiles WHERE singleton_key='default'").first<Row>();
   const slugs=(await this.db.prepare('SELECT slug FROM event_types').all<{slug:string}>()).results.map(r=>r.slug);
   const busy=(await this.db.prepare("SELECT b.id,o.occupied_start_at AS start,o.occupied_end_at AS end FROM bookings b JOIN booking_occurrences o ON o.id=b.current_occurrence_id WHERE b.state IN ('confirmed','rescheduled') AND o.is_current=1 AND o.blocks_time=1").all<{id:string;start:string;end:string}>()).results;
   const existing=new Set((await this.db.prepare('SELECT id FROM move_in_targets').all<{id:string}>()).results.map(r=>r.id));
-  const events=new Map((await this.db.prepare('SELECT * FROM event_types').all<Row>()).results.map(row=>[String(row.id),row]));return {profile,slugs,busy,existing,events};
+  const events=new Map((await this.db.prepare('SELECT * FROM event_types').all<Row>()).results.map(row=>[String(row.id),row]));
+  const operators=organization?(await this.db.prepare('SELECT * FROM oa_operators').all<Row>()).results:[];
+  const bookings=organization?(await this.db.prepare('SELECT id,invitee_email,invitee_name FROM bookings WHERE imported=1').all<Row>()).results:[];
+  return {profile,slugs,busy,existing,events,operators:new Map(operators.map(row=>[String(row.email),row])),bookings:new Map(bookings.map(row=>[String(row.id),row]))};
  }
  async preview(files:SavedFile[],choices:Choices,asOf:string,session:SessionRecord,uploadIdentity?:string,applying=false){
-  const source=await readSavedFiles(files),context=importContext(this.db,session);
+  const source=await readSavedFiles(files),context=importContext(this.db,session,source.organization);
+  if(source.organization)await this.requireOrganizationOwner(session);
   await guardErasedInvitees(context.destination,source.data.invitees.map(invitee=>invitee.uri),this.db);
   const previous=(await this.db.prepare("SELECT id,operation_key FROM ik_jobs WHERE principal_id=? AND destination='dial' ORDER BY rowid DESC").bind(session.id).all<{id:string;operation_key:string}>()).results;
   const identity=(artifacts:typeof source.bundle.artifacts)=>canonicalJson(artifacts.map(a=>({name:a.name,sha256:a.sha256,size:a.size})).sort((a,b)=>a.name.localeCompare(b.name)));
@@ -52,7 +56,7 @@ export class MoveInService{
   if(existing){const report=reportFromPlan(existing,'already here');report.items=report.items.map(item=>({...item,reason:`Already here. ${item.reason}`}));return {plan:existing,report,uploadIdentity:upload.identity,generation,operationKey};}
   const mode=await captureMode(this.db,source.data);
   const catchUp=mode.mode==='catch-up'?{known:mode.known,imported:await importedBookings(this.db)}:undefined;
-  const {plan}=await planMoveIn(files,choices,asOf,await this.snapshot(),context,this.secret,upload.nonces,catchUp);
+  const {plan}=await planMoveIn(source,choices,asOf,await this.snapshot(source.organization),context,this.secret,upload.nonces,catchUp);
   await guardErasedSources(plan,this.db);await reserveSourceContext(plan,context);
   return {plan,report:reportFromPlan(plan,'preview',await describeDifferences(this.db,captureFacts(plan).differences)),uploadIdentity:upload.identity,generation};
  }
@@ -60,12 +64,24 @@ export class MoveInService{
   if(!acknowledged)throw new Error('Acknowledge losses, rejected overlaps and changed values before applying.');
   const {plan,generation,operationKey}=await this.preview(files,choices,asOf,session,uploadIdentity,true);if(plan.fingerprint!==fingerprint)throw new Error('The source or destination changed. Review a fresh preview.');
   // A replay keys on the stored job's operation key: a redaction rewrites that job's fingerprint but not its key.
-  const reviewed=await reviewedApplication(importContext(this.db,session),fingerprint);
+  const reviewed=await reviewedApplication(importContext(this.db,session,captureFacts(plan).organization),fingerprint);
   const context=fenceErasedInvitees(fenceUploadGeneration(await reserveSourceContext(plan,operationKey?{...reviewed,operationKey}:reviewed),generation),plan);
   const job=await createD1ImportJob(plan,context);await recordFacts(this.db,job.id,captureFacts(plan));return this.read(job.id,session);
  }
+ private async requireOrganizationOwner(session:SessionRecord){
+  const owner=await this.db.prepare("SELECT 1 FROM oa_operators WHERE id=? AND status='active' AND role='owner'").bind(session.id).first();
+  if(!owner)throw new Error('ORGANIZATION_OWNER_REQUIRED');
+ }
+ private async mutationContext(id:string,session:SessionRecord){
+  const context=importContext(this.db,session);
+  await readD1ImportJob(id,context);
+  const {plan}=await stored(id,context);
+  if(!captureFacts(plan).organization)return context;
+  await this.requireOrganizationOwner(session);
+  return importContext(this.db,session,true);
+ }
  async read(id:string,session:SessionRecord){const context=importContext(this.db,session);const job=await readD1ImportJob(id,context);const {plan}=await stored(id,context);return {job,report:reportFromPlan(plan,job.state,await storedDifferences(this.db,id)),...(job.state==='undone'?{undo:await readD1ImportUndoReport(job.id,context,{limit:1000})}:{})};}
- async resume(id:string,session:SessionRecord){await resumeD1Import(id,importContext(this.db,session));const result=await this.read(id,session);
+ async resume(id:string,session:SessionRecord){await resumeD1Import(id,await this.mutationContext(id,session));const result=await this.read(id,session);
   // An undo can finish over several resumes; its capture facts leave with it.
   if(result.job.state==='undone')await forgetFacts(this.db,id);
   if(result.job.state==='completed'){
@@ -74,7 +90,7 @@ export class MoveInService{
   // New event types exist only now, so their old scheduling links are recorded at completion.
   await recordFacts(this.db,id,captureFacts(plan));
  }return this.read(id,session);}
- async undo(id:string,session:SessionRecord){const job=await undoD1Import(id,importContext(this.db,session));if(job.state==='undone')await forgetFacts(this.db,id);return {...await this.read(id,session),undo:await readD1ImportUndoReport(job.id,importContext(this.db,session),{limit:1000})};}
+ async undo(id:string,session:SessionRecord){const job=await undoD1Import(id,await this.mutationContext(id,session));if(job.state==='undone')await forgetFacts(this.db,id);return {...await this.read(id,session),undo:await readD1ImportUndoReport(job.id,importContext(this.db,session),{limit:1000})};}
  async list(session:SessionRecord){return (await this.db.prepare("SELECT j.id,j.state,j.checkpoint,j.total,COALESCE(c.mode,'first') AS mode FROM ik_jobs j LEFT JOIN move_in_captures c ON c.job_id=j.id WHERE j.principal_id=? AND j.destination='dial' ORDER BY j.rowid DESC LIMIT 30").bind(session.id).all()).results;}
  /** Imports applied before this version recorded no native capture facts; derive them once from the operator's own retained plans. */
  async backfill(session:SessionRecord){

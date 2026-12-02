@@ -5,14 +5,14 @@ import type { SourceDifference } from './differences';
 /** What a capture's plan records natively once applied: the capture itself, old
  * scheduling links and the differences list. Native rows travel in whole-install
  * archives and survive reload; the private plan that produced them does not. */
-export type CaptureFacts={mode:'first'|'catch-up';capture:string|null;handle:string;capturedAt:string|null;asOf:string;links:Array<{eventTypeId:string;url:string}>;differences:SourceDifference[]};
+export type CaptureFacts={mode:'first'|'catch-up';organization:boolean;capture:string|null;handle:string;capturedAt:string|null;asOf:string;links:Array<{eventTypeId:string;url:string}>;differences:SourceDifference[]};
 
 export function captureFacts(plan:ImportPlan):CaptureFacts{
  const metadata=(plan.entries.find(e=>e.source.kind==='metadata')?.source.payload as {raw?:Partial<CaptureFacts>&{asOf?:string;sourceUser?:{slug?:string}}}|undefined)?.raw??{};
  const user=(plan.entries.find(e=>e.source.kind==='profile')?.source.payload as {raw?:{slug?:string}}|undefined)?.raw??metadata.sourceUser;
  // Plans applied before catch-up existed carry no links; their event pages still name them.
  const links=metadata.links??plan.entries.filter(e=>e.source.kind==='event'&&e.effects.length&&!e.erased).flatMap(e=>{const url=schedulingUrl((e.source.payload as {raw?:{event?:unknown}}).raw?.event);return url?[{eventTypeId:stableId(e.source.sourceId),url}]:[];});
- return {mode:metadata.mode??'first',capture:metadata.capture??null,handle:user?.slug??'',capturedAt:metadata.capturedAt??null,asOf:metadata.asOf??'',links,differences:metadata.differences??[]};
+ return {organization:metadata.organization===true,mode:metadata.mode??'first',capture:metadata.capture??null,handle:user?.slug??'',capturedAt:metadata.capturedAt??null,asOf:metadata.asOf??'',links,differences:metadata.differences??[]};
 }
 export function schedulingUrl(event:unknown){const url=(event as {scheduling_url?:unknown}|undefined)?.scheduling_url;return typeof url==='string'&&/^https:\/\/[^\s]+$/u.test(url)&&url.length<=512?url:null;}
 

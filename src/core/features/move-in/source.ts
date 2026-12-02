@@ -1,7 +1,7 @@
 import { consumeBytes } from '../../../../modules/import-kit/src/readers/bytes.ts';
 import { safeValue } from '../../../../modules/import-kit/src/readers/records.ts';
 import type { SourceBundle } from '../../../../modules/import-kit/src/types.ts';
-import { readCalendlyFiles, importLimits, sourceSchemas, type SavedFile, type Resource } from './calendly-source';
+import { readCalendlyFiles, importLimits, sourceSchemas, sourceRecordId, type SavedFile, type Resource } from './calendly-source';
 import type { SourceLoss } from './external-source';
 import { readGenericSource } from './providers/generic';
 import { readApiCapture } from './providers/api-capture';
@@ -28,13 +28,13 @@ export async function readSavedFiles(files:SavedFile[]){
  const {data,losses,capturedAt}=external,origins=new Map<string,{name:string;sha256:string}>();
  for(const resource of Object.keys(sourceSchemas) as Resource[]){
   const seen=new Set<string>();
-  for(const raw of data[resource]){
-   const row=sourceSchemas[resource].parse(raw),id=String('uri'in row?row.uri:row.event_type);
+  for(const raw of data[resource]??[]){
+   const row=sourceSchemas[resource].parse(raw),id=sourceRecordId(row);
    if(seen.has(id))throw new Error('Duplicate source identifier.');seen.add(id);
    const artifact=bundle.artifacts.find(a=>resource==='user'?a.name==='source.json':resource==='event_types'?a.name==='event-types.csv':resource==='schedules'||resource==='event_availability'?a.name==='availability.csv':a.name.startsWith('bookings.'))??bundle.artifacts[0];
    origins.set(`${resource}:${id}`,{name:artifact.name,sha256:artifact.sha256});
   }
  }
- if(data.user.length!==1||data.event_types.length>importLimits.events||data.scheduled_events.length>importLimits.bookings||Object.values(data).reduce((n,rows)=>n+rows.length,0)>importLimits.maxRecords)throw new Error('Import limit: one account, 100 event types, 500 bookings and 2500 source records.');
- return {bundle,data,origins,capturedAt,losses};
+ if(data.user.length!==1||data.event_types.length>importLimits.events||data.scheduled_events.length>importLimits.bookings||Object.values(data).reduce((n,rows)=>n+(rows?.length??0),0)>importLimits.maxRecords)throw new Error('Import limit: one account, 100 event types, 500 bookings and 2500 source records.');
+ return {bundle,data,origins,capturedAt,losses,organization:false};
 }

@@ -88,6 +88,69 @@ import. If undo retained an edited record or required parent, preview and apply
 refuse without writes or saving a new source copy; open the saved job to review
 the retained conflicts.
 
+## Move a Calendly organization
+
+Calendly's [meeting CSV](https://calendly.com/help/tracking-and-reporting) is
+a reporting export. Get the workspace roster and scheduling relationships from
+the documented Calendly API response files. An owner or admin with access to the
+source organization can run the GET-only capture on their own computer:
+
+```sh
+pnpm move-in:download-calendly --out ./saved-organization --organization
+```
+
+Use all the files together. The [organization membership](https://developer.calendly.com/api-docs/calendly-api/organizations/list-organization-memberships)
+and [invitation](https://developer.calendly.com/api-docs/calendly-api/organizations/list-organization-invitations)
+responses establish who has access. The capture also includes organization event
+types, each member's availability schedules, event availability associations,
+scheduled events across dates, and each scheduled event's invitees. A source
+read failure or a capture over the stated limits stops the download. This
+capture has no export for routing forms, contact profiles, standalone no-show
+records, recaps, workflow settings or payment configuration.
+
+Use the Calendly owner's account for the capture so Dial can match their host
+profile and their event types. Set up Dial with the same owner email. The
+organization upload requires a native Dial owner session. Dial matches an
+existing active account by normalized email and equivalent role. New Calendly
+admins and users arrive as active Dial admins and members without an invitation,
+a new sign-in credential or any delivery. Existing conflicting roles or
+statuses are reported and kept. Dial lists invitation history without granting
+access to pending or declined invitations. A workspace account does not become
+a separate scheduling host. Only events and bookings assignable to Dial's
+single host can be imported. Supported inactive event types stay disabled.
+Supported cancelled and past bookings go into booking history without holding
+time or creating a customer manage link. Supported future bookings retain their
+confirmed state and block time. Imported active event types are drafts until
+publication checks pass.
+
+Each source row appears in the report with its source identifier and a reason.
+An imported or changed row may also include a `destinationId`. An invitee's
+destination ID points to their booking. Named schedules and their bindings are
+reported separately from the event's copied windows and overrides. The report
+also identifies nonportable fields such as private source links, hosted avatars,
+rich descriptions and attachment links. Check the report before applying.
+
+### Call the same door from an agent
+
+Use the native signed-in owner session and installation origin. Send
+multipart form data with one `files` part per original JSON file plus
+`manifest.json`. Send an `options` part containing JSON.
+
+1. `POST /api/app/move-in/preview` with `{"choices":{},"asOf":"<UTC ISO instant>"}`.
+   Save the returned report privately for review. Keep its upload identity in
+   memory for apply.
+2. `POST /api/app/move-in/apply` with the same files and choices. Set
+   `asOf`, `fingerprint` and `uploadIdentity` from the preview and set
+   `acknowledged` to true after reviewing its losses. Use the session's
+   same-origin mutation authorization on both calls.
+3. Read the returned job. While it is progressing, call
+   `POST /api/app/move-in/jobs/<id>/resume` until it reports `completed`.
+   Resume on the same owner after a network interruption. To check progress
+   without a write, use `GET /api/app/move-in/jobs/<id>`.
+4. Re-upload the same files in the same workspace to confirm the preview reports
+   `already here`. Applying that review returns the existing job and creates
+   no duplicate accounts, event types or bookings.
+
 ## Catch up from a newer capture
 
 Keep Calendly live while Dial runs beside it: invitees keep booking, canceling

@@ -45,3 +45,22 @@ exact originals and normalized booking source. Dial never invokes them or presen
 them as its manage capabilities. Capturing a response retains its whole envelope.
 Erasure explicitly withdraws all raw pages in affected jobs, including composite
 invitee/event pages, and preserves only normalized non-erased peers and job progress.
+
+## Cedar Bridge Services organization
+
+Cedar Bridge is a fabricated 24-person services firm as of December 2, 2026.
+`cedar-bridge/` contains raw response envelopes with a Dial custody manifest.
+Its membership and invitation records use the documented
+[organization membership](https://developer.calendly.com/api-docs/calendly-api/organizations/list-organization-memberships)
+and [organization invitation](https://developer.calendly.com/api-docs/calendly-api/organizations/list-organization-invitations)
+formats. The other files use the response formats listed above.
+
+The fixture includes 24 schedules, 7 event types, 8 schedule associations,
+48 scheduled events across two pages, and 49 invitees. An accepted invitation
+references an already active admin. Pending and declined invitations have no
+membership. One event type is inactive and another is absent after deletion.
+Two hosts use the same personal event slug and a returning client has three
+distinct scheduled events. The responses include Unicode, multiline long text,
+several invitee zones, a closed date, canceled meetings, two group attendees,
+and links in rich description and location instructions. All addresses use
+example.com. No response came from a live account.

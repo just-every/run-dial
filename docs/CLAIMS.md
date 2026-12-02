@@ -920,7 +920,7 @@ Gap: Owner case; role scope missing.
 
 DATA-003 is done: Move-in import.
 
-Evidence: `tests/move-in-runtime.test.mjs`, `tests/move-in-catch-up.test.mjs`, `tests/move-in-browser.test.mjs`, `tests/move-in-portability.test.mjs`, `tests/move-in-download.test.mjs`
+Evidence: `tests/move-in-runtime.test.mjs`, `tests/move-in-catch-up.test.mjs`, `tests/move-in-browser.test.mjs`, `tests/move-in-portability.test.mjs`, `tests/move-in-download.test.mjs`, `tests/move-in-organization.test.mjs`
 
 Gap: None.
 
@@ -956,9 +956,9 @@ Gap: No CRM integration exists.
 
 MIGRATE-001 is partial: Calendly move-in, connected.
 
-Evidence: `src/core/features/move-in/service.ts`, `src/core/features/move-in/map-events.ts`, `scripts/move-in/download-calendly.mjs`, `tests/move-in-runtime.test.mjs`, `tests/move-in-catch-up.test.mjs`
+Evidence: `src/core/features/move-in/service.ts`, `src/core/features/move-in/map-events.ts`, `scripts/move-in/download-calendly.mjs`, `tests/move-in-runtime.test.mjs`, `tests/move-in-catch-up.test.mjs`, `tests/move-in-organization.test.mjs`
 
-Gap: The cited paths cover part of the clause; the rest is still to build.
+Gap: Offline organization capture, workspace access and single-host history are proven. Connected OAuth and full multi-host migration remain target behavior.
 
 MIGRATE-002 is missing: Acuity Scheduling move-in.
 

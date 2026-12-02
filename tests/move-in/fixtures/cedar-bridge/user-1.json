@@ -1,0 +1,16 @@
+{
+  "resource": {
+    "uri": "https://api.calendly.com/users/cedar-01",
+    "name": "Maëlle Laurent",
+    "slug": "cedar-bridge",
+    "email": "owner@example.com",
+    "scheduling_url": "https://calendly.com/cedar-bridge",
+    "timezone": "America/New_York",
+    "locale": "fr",
+    "time_notation": "24h",
+    "avatar_url": null,
+    "created_at": "2024-02-16T15:27:19.000Z",
+    "updated_at": "2024-02-16T15:27:19.000Z",
+    "current_organization": "https://api.calendly.com/organizations/cedar-bridge"
+  }
+}

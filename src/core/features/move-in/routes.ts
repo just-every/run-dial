@@ -10,6 +10,7 @@ const input=z.object({choices:choicesSchema,asOf:z.string().datetime(),fingerpri
 export const moveInRoutes=new Hono<AppEnvironment>()
  .use('/api/app/move-in/*',bodyLimit({maxSize:importLimits.maxBytes+1024*1024,onError:c=>c.json({error:{message:'Upload exceeds 8 MiB.'}},413)}))
  .onError((error,c)=>{
+  if(error.message==='ORGANIZATION_OWNER_REQUIRED')return c.json({error:{code:'role_forbidden',message:'Only a Dial workspace owner can move in Calendly organization memberships.'}},403);
   if(error.message==='IMPORT_JOB_RETIRED'||error.message==='IMPORT_STREAM_RETIRED')return c.json({error:{code:'import_retired',message:'This import was retired by a privacy erasure and can no longer be read, resumed or undone.',receiptId:(error as Error & {receiptId?:string}).receiptId}},410);
   return c.json({error:{code:'move_in_refused',message:error.message.length<350?error.message:'The import was refused. Review the saved files and current session.'}},400);
  })

@@ -36,3 +36,46 @@ contract('DATA-003','local GET-only downloader retains exact paged bytes and fai
   await assert.rejects(()=>download({out:join(root,'network'),token:planted,transport:async()=>{throw new Error(planted);}}),e=>!e.message.includes(planted)&&e.message.includes('retry later'));
  }finally{await new Promise(resolve=>server.close(resolve));await rm(root,{recursive:true,force:true});}
 });
+
+contract('DATA-003','Calendly organization download walks memberships, schedules, paged events and attendees with read-only requests',async()=>{
+ const root=await mkdtemp(join(tmpdir(),'dial-organization-download-'));
+ const folder=new URL('./move-in/fixtures/cedar-bridge/',import.meta.url);
+ const requests=[];
+ const organization='https://api.calendly.com/organizations/cedar-bridge';
+ const transport=async request=>{
+  const url=new URL(request.url);
+  requests.push(url.pathname);
+  assert.equal(url.origin,'https://api.calendly.com');
+  assert.equal(request.method,'GET');
+  assert.equal(request.redirect,'manual');
+  if(['/organization_memberships','/event_types'].includes(url.pathname))assert.equal(url.searchParams.get('organization'),organization);
+  if(url.pathname==='/scheduled_events'&&!url.searchParams.has('page_token')){
+   assert.equal(url.searchParams.get('organization'),organization);
+   assert.equal(url.searchParams.has('min_start_time'),false);
+  }
+  const tail=(key,length)=>url.searchParams.get(key)?.slice(-length);
+  let name;
+  switch(url.pathname){
+   case '/users/me':name='user-1.json';break;
+   case '/organization_memberships':name='memberships-1.json';break;
+   case '/organizations/cedar-bridge/invitations':name='invitations-1.json';break;
+   case '/event_types':name='event_types-1.json';break;
+   case '/user_availability_schedules':name=`schedules-${tail('user',2)}.json`;break;
+   case '/event_type_availability_schedules':name=`event_availability-${tail('event_type',2)}.json`;break;
+   case '/scheduled_events':name=`scheduled_events-${url.searchParams.has('page_token')?2:1}.json`;break;
+   default:name=`invitees-${url.pathname.match(/cedar-(\d{3})\/invitees$/u)?.[1]}.json`;
+  }
+  return new Response(await readFile(new URL(name,folder)));
+ };
+ try{
+  const out=join(root,'capture');
+  const summary=await download({out,token:crypto.randomUUID(),organization:true,transport,asOf:'2026-12-02T12:00:00.000Z'});
+  assert.match(summary,/memberships: 24 records in 1 pages/u);
+  assert.match(summary,/schedules: 24 records in 24 pages/u);
+  assert.match(summary,/scheduled_events: 48 records in 2 pages/u);
+  assert.match(summary,/invitees: 49 records in 48 pages/u);
+  const manifest=JSON.parse(await readFile(join(out,'manifest.json'),'utf8'));
+  assert.equal(manifest.files.length,requests.length);
+  assert.equal(manifest.files.filter(file=>file.resource==='event_availability').length,7);
+ }finally{await rm(root,{recursive:true,force:true});}
+});

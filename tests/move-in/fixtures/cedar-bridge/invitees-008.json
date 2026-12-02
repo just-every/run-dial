@@ -1,0 +1,6 @@
+{
+  "collection": [
+    {"uri": "https://api.calendly.com/scheduled_events/cedar-008/invitees/attendee-1", "event": "https://api.calendly.com/scheduled_events/cedar-008", "name": "Cedar Client 08", "email": "cedar-client-08-1@example.com", "timezone": "Asia/Tokyo", "status": "canceled", "created_at": "2026-10-18T15:00:00.000Z", "updated_at": "2026-12-01T17:00:00.000Z", "questions_and_answers": [{"question": "What should we prepare?", "answer": "Discuss handover 8.", "position": 0}], "cancel_url": "https://calendly.com/cancellations/example-only-8-1", "reschedule_url": "https://calendly.com/reschedulings/example-only-8-1", "old_invitee": null, "new_invitee": null, "rescheduled": false, "no_show": null, "cancellation": {"canceled_by": "Client", "reason": "Conflicting visit — no longer needed.", "canceler_type": "invitee", "created_at": "2026-12-01T17:00:00.000Z"}}
+  ],
+  "pagination": {"count": 1, "next_page": null, "previous_page": null, "next_page_token": null, "previous_page_token": null}
+}

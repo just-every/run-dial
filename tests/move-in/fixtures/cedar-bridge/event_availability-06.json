@@ -1,0 +1,7 @@
+{
+  "collection": [
+    {"event_type": "https://api.calendly.com/event_types/cedar-06", "availability_setting": "host", "availability_rule": {"uri": "https://api.calendly.com/user_availability_schedules/cedar-01", "name": "Accueil — East", "user": "https://api.calendly.com/users/cedar-01", "timezone": "America/New_York"}},
+    {"event_type": "https://api.calendly.com/event_types/cedar-06", "availability_setting": "host", "availability_rule": {"uri": "https://api.calendly.com/user_availability_schedules/cedar-02", "name": "Office hours 2", "user": "https://api.calendly.com/users/cedar-02", "timezone": "Europe/Paris"}}
+  ],
+  "pagination": {"count": 2, "next_page": null, "previous_page": null, "next_page_token": null, "previous_page_token": null}
+}

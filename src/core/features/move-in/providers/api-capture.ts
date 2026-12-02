@@ -32,7 +32,7 @@ export function readApiCapture(value: unknown): ExternalSource {
  let total = 0;
  for (const resource of Object.keys(sourceSchemas) as (keyof typeof sourceSchemas)[]) {
   const ids = new Set<string>();
-  for (const row of data[resource]) {
+  for (const row of data[resource]??[]) {
    sourceSchemas[resource].parse(row);
    const id = String('uri' in row ? row.uri : row.event_type);
    if (ids.has(id)) throw new Error('Duplicate provider source identifier.');

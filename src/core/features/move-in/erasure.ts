@@ -63,3 +63,17 @@ export async function finishPersonCustody(db: D1Database, email: string | string
     await db.batch(writes.map(statement => db.prepare(statement.sql).bind(...statement.params ?? [])));
   }
 }
+
+/** Remove a moved member's private Calendly custody in the native operator erasure transaction. */
+export async function eraseImportedOperator(
+ db:D1Database,target:{id:string;email:string},actor:{id:string;sessionId:string},statements:D1Sql[],
+ fence:Awaited<ReturnType<typeof erasurePortability>>,
+){
+ const marker=await db.prepare("SELECT 1 FROM move_in_targets WHERE kind='member' AND id=?").bind(target.id).first();
+ if(!marker)return false;
+ const context={...importContext(db,{...actor,email:'',expiresAt:''}),originalErasurePolicy:'withdraw-all-job-artifacts' as const};
+ await retireD1ImportCustody({target:{kind:'member',id:target.id},values:[target.email]},[
+  ...statements,{sql:"DELETE FROM move_in_targets WHERE kind='member' AND id=?",params:[target.id]},
+ ],context,(await fence.redactionStatements()).map(toD1Sql));
+ return true;
+}

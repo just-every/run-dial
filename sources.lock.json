@@ -887,7 +887,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "693d77eb0750340f569ca075e3bfaf788d18a24c05d5c53cd393529879e67c95",
+      "sha256": "457c415b30906655a6ba699277ac01e987ea52e7497e3c4a90e4a0d906e7bd0f",
       "executable": false
     },
     "ADAPTERS.md": {
@@ -951,7 +951,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "91e9363f728daf78c36496132c397221c7a55dcf2f01f4e78b2fd5753ec1c5c2",
+      "sha256": "72e7e794d63fdb6af3ba25476de9c25f4bf24a409afd02ed9b123d00132a5a60",
       "executable": false
     },
     "DEMO.md": {
@@ -999,7 +999,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "2b4e467f219b861a8641877516bd451981f382eddada23e041b2f13e34fe01a1",
+      "sha256": "a6281c2cccdbd8c6c74b34f55f3d4b70d7acc2513b388f9ad0e744f923b32c71",
       "executable": false
     },
     "docs/getting-started.md": {
@@ -1015,7 +1015,7 @@
       "executable": false
     },
     "docs/importing.md": {
-      "sha256": "faf83b1826f63731dbf18cadabfb7cbaf706564e9ac7407244b3330903116818",
+      "sha256": "f6ab5401fa402abae69e97bd7f0582967d5f4b664ef0f64a4ac3ef3d190b5bf7",
       "executable": false
     },
     "docs/install.md": {
@@ -4435,7 +4435,7 @@
       "executable": false
     },
     "schemas/move-in-report.schema.json": {
-      "sha256": "1330c1971f739bd095153982ba9ab635d1937aba9698f19684b10a36c09455cb",
+      "sha256": "8d3dfbf00e77c6ed705e12939014b8484bf2287ac007019bcd1a45ba9ab8edd6",
       "executable": false
     },
     "scripts/archive/availability-config.mjs": {
@@ -4927,7 +4927,7 @@
       "executable": false
     },
     "scripts/move-in/download-calendly.mjs": {
-      "sha256": "33fdacb818c393c24dd4aa5910e84b73e695fdbfb18572096938e281b4842d36",
+      "sha256": "a255d0f6e2ebe9bb910c326f72e3d81ecc556eb03d16de721effd1b0243aa892",
       "executable": false
     },
     "scripts/move-in/download-scheduler.mjs": {
@@ -4935,7 +4935,7 @@
       "executable": false
     },
     "scripts/move-in/download.mjs": {
-      "sha256": "b25891bcc189f548e0081fd9b9fbc9e1a2528dfb56c173f3f41bcfc3157d6582",
+      "sha256": "2e8a13e6873ccb318a3ceea490a5bb17c399e427854d0f567ab4abcfa01513c6",
       "executable": false
     },
     "scripts/move-in/report-schema.mts": {
@@ -6591,7 +6591,7 @@
       "executable": false
     },
     "src/core/features/erasure/operator.ts": {
-      "sha256": "5077d49da22fe3026b97efe595990169198b05766de23db13c9365d9fe77ef2d",
+      "sha256": "e413167981e673fa9dc4a83a4039e8945bf0290a3eb79408886c148e075f8fd5",
       "executable": false
     },
     "src/core/features/erasure/pending-payments.ts": {
@@ -7026,16 +7026,20 @@
       "sha256": "b9154db2c644b34ae1c44d3d09397aa9510e71d18d0cf36a1902dd26af90bcb6",
       "executable": false
     },
+    "src/core/features/move-in/accounting-kinds.ts": {
+      "sha256": "033894a9b5ef76d02fbf424eae9201f6714b1f9e9cbedb19f4e6ff4609103cfa",
+      "executable": false
+    },
     "src/core/features/move-in/application.ts": {
       "sha256": "f8e514f1cc81209303dc14112dbacceadc182ceb861b5999ac5047ab1df34026",
       "executable": false
     },
     "src/core/features/move-in/calendly-source.ts": {
-      "sha256": "6c4088bb644fbd4b36cf819d24c244fb1ad039809ba4f1f7b1fcbaba50473d80",
+      "sha256": "1c5c712a1c6df0b84434db8eb19a9d59ef564ce84fdd41b1b86ac0cfe8141664",
       "executable": false
     },
     "src/core/features/move-in/catch-up.ts": {
-      "sha256": "59e7382b79275da4e7e30b8a08d77dc3257b4d4b7327943e64616a7dfe94b2be",
+      "sha256": "4159873e01f580574528282dc2850e1812e9bfe5c5eb513fbe0ba1115ddc6835",
       "executable": false
     },
     "src/core/features/move-in/custody-tables.ts": {
@@ -7055,7 +7059,7 @@
       "executable": false
     },
     "src/core/features/move-in/erasure.ts": {
-      "sha256": "846559ec2f74da602e12980a9a5bdc86dd12431c65c2d9f2c291542b9280ea40",
+      "sha256": "ea4ab8d32dda9ff505906c5842da4a7951dab226b59f782cede3560ca87c33dc",
       "executable": false
     },
     "src/core/features/move-in/external-source.ts": {
@@ -7063,7 +7067,7 @@
       "executable": false
     },
     "src/core/features/move-in/facts.ts": {
-      "sha256": "29da616cb4acb1f234514395764ab2e343a2fbd9a9a27017f5d02dde3a1ce567",
+      "sha256": "2ac435fb26e8dce551f518b70cd0ebf549cfcbb2c53b6c1c2806fe75f6ea2229",
       "executable": false
     },
     "src/core/features/move-in/index.ts": {
@@ -7071,23 +7075,31 @@
       "executable": false
     },
     "src/core/features/move-in/map-bookings.ts": {
-      "sha256": "8658684819dce915f6a4b85c40766cadaf9ecd9c4a67390711ae460d0de776c5",
+      "sha256": "c4a3beb17b43b8f16f3ab4ad40833142d86a316462d4381c73fea82811a85d62",
       "executable": false
     },
     "src/core/features/move-in/map-events.ts": {
-      "sha256": "9d34a051e49c918ba56686c0c18dd8e26a368f2ece5e30a8b8c1b3f93000871a",
+      "sha256": "1cc3e4ee6512fc4fed9827a100e5b1891c0dac9837fd4c854adccc42a08dec96",
       "executable": false
     },
     "src/core/features/move-in/map-locations.ts": {
       "sha256": "66e3ac899f503c838a68252fefcdb36b96acded04cfa0a52986a3292e883c72d",
       "executable": false
     },
+    "src/core/features/move-in/map-organization.ts": {
+      "sha256": "ee25c3a91a64c0f045bd32fd564f9c19c08b494125f131874c4a0e8501d271d1",
+      "executable": false
+    },
     "src/core/features/move-in/model.ts": {
-      "sha256": "d664f825fe21c93f5fd44ea29ee9cd15f807cdf801d4bc4fd87590d1ece26a5a",
+      "sha256": "730e56a946ff8fbd4c48b339930917d1cb70719e05b20ef4eca97a31f2bc5277",
       "executable": false
     },
     "src/core/features/move-in/native-predicates.ts": {
       "sha256": "df846aaa806cea813b25cdc2ec5df7594e66d8ef3d3cd43719db3d7f3ba613a1",
+      "executable": false
+    },
+    "src/core/features/move-in/organization-accounting.ts": {
+      "sha256": "7bdc4533d8e49d7dc7973a513c0d66009b8d8e97b99758b8262835309465209a",
       "executable": false
     },
     "src/core/features/move-in/person-values.ts": {
@@ -7095,7 +7107,7 @@
       "executable": false
     },
     "src/core/features/move-in/planning.ts": {
-      "sha256": "511d9f01e335349800cc3117b54957c226695287dde9a60c757160b9345cc4ed",
+      "sha256": "af6afeeab38b625ecce54ce0e573c766400ccd08fdf082bd4263d74e0aeb83da",
       "executable": false
     },
     "src/core/features/move-in/providers/api-calcom-bookings.ts": {
@@ -7107,7 +7119,7 @@
       "executable": false
     },
     "src/core/features/move-in/providers/api-capture.ts": {
-      "sha256": "e8a39d7642bafef79807e413f750551dde627de1941f52481021af152543c76c",
+      "sha256": "1f74bd5d6872051364f7813a95dae7b1e13f6d549b18bba29ee31256eb2743a7",
       "executable": false
     },
     "src/core/features/move-in/providers/api-download.ts": {
@@ -7139,15 +7151,15 @@
       "executable": false
     },
     "src/core/features/move-in/report-schema.ts": {
-      "sha256": "4ea754d78065b674831af58754438a9e586382da5d5c0c293cb8b66be1ca48cc",
+      "sha256": "fd1cca32c2587345a7b5ee0486e8bfcbd4b49ec59c49e5ca8d76ac6a2f164418",
       "executable": false
     },
     "src/core/features/move-in/routes.ts": {
-      "sha256": "06c2febe5de3aff2938a39be0474529143306c55d32cd76585a7500c8956cd40",
+      "sha256": "d9628ceb3815d11ea301fe116404043fd6f97da779fbc99405d037e8f065c60a",
       "executable": false
     },
     "src/core/features/move-in/service.ts": {
-      "sha256": "de6649625158b6195e5b9d3eb1097832d34661caa3e46531d8e8695e02f9c3e5",
+      "sha256": "000869d088e1ee24d906622efb8d90d165df7d2749f2c493ae76bbde0368ca22",
       "executable": false
     },
     "src/core/features/move-in/source-claims.ts": {
@@ -7155,7 +7167,7 @@
       "executable": false
     },
     "src/core/features/move-in/source.ts": {
-      "sha256": "3ed1d50991b5086100ddfad070492a08e2a5a5be8c76d2fa8e993b823d97e73e",
+      "sha256": "1251c768bea39d6d9d5a0ea6b988ecf3a5e1b3ee0be5f5ab5ebce0f25aefcf61",
       "executable": false
     },
     "src/core/features/move-in/switch-over.ts": {
@@ -7163,7 +7175,7 @@
       "executable": false
     },
     "src/core/features/move-in/targets.ts": {
-      "sha256": "06e7b45bd14fb9b8ad206b19568fb3ac19315ad4d95dddc5d7a067c1e4d22933",
+      "sha256": "edf685e5af9f7825d92a1a17d5a9f962b1b85683f2399298ef21177e23f8eedf",
       "executable": false
     },
     "src/core/features/move-in/ui/differences-list.tsx": {
@@ -7175,7 +7187,7 @@
       "executable": false
     },
     "src/core/features/move-in/ui/move-in-card.tsx": {
-      "sha256": "b96823ed8aaa05b49c78e8155ef935e6fb8bf0c9f58270a66bc48aa884ac6b1a",
+      "sha256": "a79dc05fac61f1f22732a95101cf82fd921b245aa3a674020668f5506c944446",
       "executable": false
     },
     "src/core/features/move-in/ui/scheduler-source.tsx": {
@@ -10271,7 +10283,11 @@
       "executable": false
     },
     "tests/move-in-download.test.mjs": {
-      "sha256": "2d76299ebc510d262b5cad1948ad69e5e946315349cba47b315e1e60edd31a59",
+      "sha256": "4f526c253ce2122efc65e42a531e071161be0224c11e7a666cc6ba16dca268ff",
+      "executable": false
+    },
+    "tests/move-in-organization.test.mjs": {
+      "sha256": "0837c191d09c10daa676f51302e879c149799261677f5741620b8f8264e84178",
       "executable": false
     },
     "tests/move-in-portability.test.mjs": {
@@ -10340,6 +10356,350 @@
     },
     "tests/move-in/fixtures/capacity/user-1.json": {
       "sha256": "4edf7a2a2bdb8f55eeaf70f894825f4ae18dc934d04ffb5d18e7acb76d5fddd6",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/event_availability-01.json": {
+      "sha256": "276c3d3643e1cfc6e70f76ac3c691e3fd3c9c3152bbc073a102f570adf813d8f",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/event_availability-02.json": {
+      "sha256": "447c37070cd6ed62c3e6e33c09210d9214b7f2b57798888f908f4f59a8db80d6",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/event_availability-03.json": {
+      "sha256": "bca2e476bf377f2339236596e6b5e42354cbbd615c9aa83658cf55235c4185e8",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/event_availability-04.json": {
+      "sha256": "b43603d5a6349b5794017c5d80215a68c2afbf2ea9d784059a2091cfb6b9c636",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/event_availability-05.json": {
+      "sha256": "f27710531990c7ec8609bbca1d5446e282ff6a12895310313f422b183b8259da",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/event_availability-06.json": {
+      "sha256": "1d65096d8bb9bb02e9a80b34790a6b0a79e2612babf2ba968db8325a5892c5af",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/event_availability-07.json": {
+      "sha256": "c0ffd94ccd7ffc267cfafd9ad9783b9a51bc1bc173d5b284cbfc8813d0ad75bd",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/event_types-1.json": {
+      "sha256": "899240fc1f841f38f12ab5fa6b7d8e4392c4739ffaabf480b760a6bacac744f6",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/invitations-1.json": {
+      "sha256": "3b31da70af2f9ded517f5a606f1d6d1c1ac7493a91a5af1a9871a4043c8753f0",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/invitees-001.json": {
+      "sha256": "316174c39313c1af9197bd31607ca9124969f35551724a2cfccd14db7fdcbb32",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/invitees-002.json": {
+      "sha256": "f6dff7f2916b68f193e81736e0cd841ce0e660b2a49d6c4d5a115f952b567595",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/invitees-003.json": {
+      "sha256": "d1a204c2beeb388c64996e01dbc4b32514e0926ade5684c778daa85fb7bebe00",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/invitees-004.json": {
+      "sha256": "2e3214517e265336af2f15196526010359c7c636352e5cbcada1c8aacf60ed36",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/invitees-005.json": {
+      "sha256": "02e095e4be6583ad491fc4b5185bac593bd5f7f78db34a166d7d5735ccf58f40",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/invitees-006.json": {
+      "sha256": "08b68ed57f94805731aa1fe4d31f37e666e28539c11ea536e3abe0f8edf39dc4",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/invitees-007.json": {
+      "sha256": "7d9d04bc4dd502c755b03c50c79783570fb34ad0de38dfb069136fd7c6eda276",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/invitees-008.json": {
+      "sha256": "9842fd1bc574a57e4c49034857981881c9c7eb374de21261a66afaec884c5478",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/invitees-009.json": {
+      "sha256": "d53d9fdb9b27ff828f79f8ccfc9a07a08f1773115261652430e9614d43a5200f",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/invitees-010.json": {
+      "sha256": "26d507c58e8e190bd58e47d2e140e21cae11974d93602b8a5f3d21abcfea291c",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/invitees-011.json": {
+      "sha256": "6314e672f88aacc3591b70b6572503a983c1d60b471521305edb9587391a31d4",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/invitees-012.json": {
+      "sha256": "16ffafb65563cc0810aac85eb894a40ef1219b7ea264b57efc9522d6b4ef60f6",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/invitees-013.json": {
+      "sha256": "0e9341e20e0b045b66dc49b7d230f21c33cf112e6207665f3fb08d345b9d9675",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/invitees-014.json": {
+      "sha256": "6158321ee771427d85405917e43770e371a9d55bddd5152f2d28b3e6da9e6056",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/invitees-015.json": {
+      "sha256": "8247952561b2dd76267474165cc91299bc0cb2c117f4c0d8ff89dbee46eae6e4",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/invitees-016.json": {
+      "sha256": "6c95722c824c26566550776330761e92fad58cc5b50748c28a66d5400edfb7ee",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/invitees-017.json": {
+      "sha256": "b1480569ba0c60c1a8a06c1e0575a9448a9167aaea2f0e0d666d07edac208c72",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/invitees-018.json": {
+      "sha256": "a5709b01c707aea3ee6e4cfdc23a8c6e782a8bb39399d573d2254197c95105b2",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/invitees-019.json": {
+      "sha256": "f0fb9350ade46e021102730d707c3c574c35a58a0e4922e0a8107959fe03fb2c",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/invitees-020.json": {
+      "sha256": "54698c40224501f8c847d51b489afc08a03fb93b211b258f6a55869a18ec8de5",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/invitees-021.json": {
+      "sha256": "7f4e6b20682277ae1830028e0ac2cc13a085b420501a30779a883afb9f61dff3",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/invitees-022.json": {
+      "sha256": "a24bd675945cc1885b319b7c12db89f2d85329980238348acb967e52b3626c4b",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/invitees-023.json": {
+      "sha256": "24066de94bc239b47473a7a784892d2e87b68aeca5ff0f2f0c8a06c119ac2ed8",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/invitees-024.json": {
+      "sha256": "d176ae72dad645a13fc32ddd68c889af8b1347fa11fc44b362e7773470563b56",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/invitees-025.json": {
+      "sha256": "910f176cea47860ee580efb73659311a22596214a49d109ddda9271c5faeacaf",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/invitees-026.json": {
+      "sha256": "86c52355539f8e2fcf4a12ee1d282393fcf8ebf6740464663fef9c184c3b1ed5",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/invitees-027.json": {
+      "sha256": "35f5f9057b2eaac981ec72dddb91af5ab0af6eb5c997645f3356eb050854a088",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/invitees-028.json": {
+      "sha256": "78387dc42dc7cb763298d0e63e5d435950b47b8fbafc98f017dac2d72f53d73f",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/invitees-029.json": {
+      "sha256": "677d4bcd65edea2dc63b06bd2b902b895bb2cb8d8bc5197de4f4db77625cfd9f",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/invitees-030.json": {
+      "sha256": "cf7d26da7a6f0070bec92c7ec1e6ce230d5867687f86ffd10197793d020d84ff",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/invitees-031.json": {
+      "sha256": "3ceda7026fe05416062dd4aa4471898ae735f6c05e00dce602b2cdb6b984f90a",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/invitees-032.json": {
+      "sha256": "bc330f85114c495964413f1661804d62693439cb2ee6c2fb66bd16795ef38087",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/invitees-033.json": {
+      "sha256": "073f8ddcff0051e39f3c0a045a6e9ed480513181d75a9eefbc29c8c8e7a1b5fa",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/invitees-034.json": {
+      "sha256": "e7cc3941966ed9eb88f36d47d8f939980e824221e80bb8b4c3042ac15895b785",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/invitees-035.json": {
+      "sha256": "24e691151205051008767a289183fdb1df97d051fd20e9bccd851faf03524f8a",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/invitees-036.json": {
+      "sha256": "387c4b021a82ad92cdcbb358e09b111f1fc77d77433b52e38d7d9f063c4b62a8",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/invitees-037.json": {
+      "sha256": "1d2ad088014834da8d7188eb18304949499add759f687704819a90c4cc17bf8b",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/invitees-038.json": {
+      "sha256": "e08208f251b95cf0c2bed66a7cfa829b1f5a8b181f616a591de550e7fa05683f",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/invitees-039.json": {
+      "sha256": "44c3f162052f4719439ca77395950f171fc288236bacbd5871129ab391de3c0e",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/invitees-040.json": {
+      "sha256": "6c518a2f15852c779fb717b747759bc1d12b1d18526dffc74951623fe67731cf",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/invitees-041.json": {
+      "sha256": "e833b6824040cd2be8ddc765b9cfc0971c8f8766e91ebeb9c0306f799019fd62",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/invitees-042.json": {
+      "sha256": "61c9867052fbdb8018e7a467d56c97ecb9206d8801e11eab177a24f8d671be02",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/invitees-043.json": {
+      "sha256": "76452283fad5b097e84caee0ceda35c07340759aca18b51816c378a0f7f1b819",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/invitees-044.json": {
+      "sha256": "97b4ef33901aba461c91d701138ac710f9479400bb884017d7a17a0664d4ab9a",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/invitees-045.json": {
+      "sha256": "42c4a79e15a14bd89c0ea8c4e455cf32652a1319bda2afd306d9d3250d4a9361",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/invitees-046.json": {
+      "sha256": "ee3216389995260fd8c18317e6629e6eb1d40e16259e7520fb931f311da3497b",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/invitees-047.json": {
+      "sha256": "ece59ef04c378aa1705478aebcdb310c8c061968acaee2c23c34e2f1419c915b",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/invitees-048.json": {
+      "sha256": "fa492feb528b3b4841dedd1fe8734ec6bb1c1c155da225a337d7245a4590dd9a",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/manifest.json": {
+      "sha256": "8b700a87f1169e35a84df0ff1f50dfa792132cdec1420566d58d56b468a363b4",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/memberships-1.json": {
+      "sha256": "74fb8cb9785f104dcf2728fad6b1c12db954cd0bd1c772ee6d06d2e225c2e2c9",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/scheduled_events-1.json": {
+      "sha256": "85e95ebf08e95e96592908616494d064635ede5419aa6c645482797634e66482",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/scheduled_events-2.json": {
+      "sha256": "8eba8373dcdabddd86e1bcbbe6ef4fd3d4ff59c3b5ad049b9d2c935559efb010",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/schedules-01.json": {
+      "sha256": "0f36f20203c4b16c5feb14d89906e073e6b2f1d56cbe61f01a9a792dcdea70df",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/schedules-02.json": {
+      "sha256": "01c1064d5f1f5e3de97c172229f5d5195546c20ac9147e4748075b5016f7b925",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/schedules-03.json": {
+      "sha256": "fae790fb52935898aa96ff39b35d006ddc7f62dcf0c80e49a4f54583fece8720",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/schedules-04.json": {
+      "sha256": "b0f2b52f7b0a5a9bf4e35cd3782c0c68c9a4b1858b20c8fbb878a7103ce7fd75",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/schedules-05.json": {
+      "sha256": "882d578c74ddb151945a9596e9fd8872131fc9147a9c890b6263818af15777b3",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/schedules-06.json": {
+      "sha256": "a45109a1686622a97016c231315e1d231ea415945d939cb241b7afac601a3491",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/schedules-07.json": {
+      "sha256": "1d003bd40b7e0a9c8d587b3a7a34518f55b07ba65875d7a9d8b50a5a754dd13e",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/schedules-08.json": {
+      "sha256": "aca66fe3516ddcc800e6b286f4773507febb097a0bf486f964c9e1b2d97b10bd",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/schedules-09.json": {
+      "sha256": "0c95deee7c4417f0aa31ec330fece82e1dcbd1af1330c43eb4c3cad40983df39",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/schedules-10.json": {
+      "sha256": "43d94bd5121d1ef1e0c4904d10b2395c4ce68f469b8af7081314e2dca24cd57e",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/schedules-11.json": {
+      "sha256": "c52b3dffe4238b3bd0615c89e33dd268cf4db8b69ae8e232d89f47bd1ffadb84",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/schedules-12.json": {
+      "sha256": "2f28c7e47884a3e72b7b622395ef787eba9e9f6ebee98d543bda4dd5ea39eaf8",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/schedules-13.json": {
+      "sha256": "6cd5b539a9c8665579770eb881f4dada13baa7dc54cdb169e70e606d801fe55d",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/schedules-14.json": {
+      "sha256": "a66b6c266afdb2e80a7e5b438ad95c45f8edc1e581a882f2b6347264b4c780dd",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/schedules-15.json": {
+      "sha256": "b636d36322c48275ca2fa5ede75381b91ac9cb0d68749ba7226c5cde2f99206f",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/schedules-16.json": {
+      "sha256": "99e12e3a00eee599b7f1fe801d7b3d07cf5f6de58f3347475f74c8b4169ff20c",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/schedules-17.json": {
+      "sha256": "4738761190652060ad511ec92f3b5d04756eb22c822c6ae15fef44b964142eb4",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/schedules-18.json": {
+      "sha256": "b2affca2c01dea561b181836b062a7456e67c64955a05f24d7c2fb9e9632e5e8",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/schedules-19.json": {
+      "sha256": "bf1ba70b1562b8fbde82b2856eb21045e15027d4a46711482afd158694a24d1a",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/schedules-20.json": {
+      "sha256": "6062444ea41ed450f0696e3d01d0825813d703a0c640d97ac1dfb3ce4ed3d96e",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/schedules-21.json": {
+      "sha256": "2ea4c1542d26e3fcd6fec6d0e96867f5611ffe9c7bf50b1c0d3f3a746b16f09c",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/schedules-22.json": {
+      "sha256": "ccb0f8c4c0b3a169fd62599a232881de92de123e7c9e6b4def5205114bb47bf0",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/schedules-23.json": {
+      "sha256": "7028b021a95453d666a2959fa48729bab524404160c2c508c6426a17dcfa727f",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/schedules-24.json": {
+      "sha256": "2285b1fc22b545f7872f5919c26408399e7abb16d5c3a506f749fc58a1e4ddb6",
+      "executable": false
+    },
+    "tests/move-in/fixtures/cedar-bridge/user-1.json": {
+      "sha256": "4ca7e262ce30bb690a20f101890217b67c75dd05d07b90c1befd3b7e561b07fc",
       "executable": false
     },
     "tests/move-in/fixtures/cutover-later/event_availability-1.json": {
@@ -10623,7 +10983,7 @@
       "executable": false
     },
     "tests/move-in/fixtures/SOURCES.md": {
-      "sha256": "ab60b782e9e3614d12cc81fcb3cd6eda79dfe2e9365a21f0e2b58ef1be7d2d64",
+      "sha256": "e82469e4a4ab8e0f7b02f0578d4e4f53efd27a9c84d8904496ebd94ad6ea9a56",
       "executable": false
     },
     "tests/move-in/history.mjs": {
@@ -10639,7 +10999,7 @@
       "executable": false
     },
     "tests/move-in/runtime.mjs": {
-      "sha256": "9d0678fd3d9d2564fbcb36aa73af931a66e12faacfd57e4357ac19e6d3bdbb66",
+      "sha256": "bb1e49ff093f563740a221b8796d4c233be52ff7616275100caa2fdc406968c0",
       "executable": false
     },
     "tests/move-in/scheduler-fixtures.mjs": {

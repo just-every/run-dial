@@ -184,7 +184,13 @@
                   "availability",
                   "overrides",
                   "settings",
-                  "bookings"
+                  "bookings",
+                  "memberships",
+                  "invitations",
+                  "schedules",
+                  "eventAvailability",
+                  "invitees",
+                  "sourceFields"
                 ]
               },
               "sourceId": {
@@ -203,6 +209,9 @@
                 ]
               },
               "reason": {
+                "type": "string"
+              },
+              "destinationId": {
                 "type": "string"
               },
               "startAt": {
@@ -482,7 +491,13 @@
                   "availability",
                   "overrides",
                   "settings",
-                  "bookings"
+                  "bookings",
+                  "memberships",
+                  "invitations",
+                  "schedules",
+                  "eventAvailability",
+                  "invitees",
+                  "sourceFields"
                 ]
               },
               "sourceId": {
@@ -501,6 +516,9 @@
                 ]
               },
               "reason": {
+                "type": "string"
+              },
+              "destinationId": {
                 "type": "string"
               },
               "startAt": {

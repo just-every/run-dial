@@ -1,0 +1,6 @@
+{
+  "collection": [
+    {"event_type": "https://api.calendly.com/event_types/cedar-05", "availability_setting": "host", "availability_rule": {"uri": "https://api.calendly.com/user_availability_schedules/cedar-02", "name": "Office hours 2", "user": "https://api.calendly.com/users/cedar-02", "timezone": "Europe/Paris"}}
+  ],
+  "pagination": {"count": 1, "next_page": null, "previous_page": null, "next_page_token": null, "previous_page_token": null}
+}

@@ -1,0 +1,6 @@
+{
+  "collection": [
+    {"uri": "https://api.calendly.com/user_availability_schedules/cedar-18", "user": "https://api.calendly.com/users/cedar-18", "name": "Office hours 18", "timezone": "Pacific/Auckland", "default": true, "rules": [{"type": "wday", "wday": "sunday", "intervals": []}, {"type": "wday", "wday": "monday", "intervals": [{"to": "17:00", "from": "09:00"}]}, {"type": "wday", "wday": "tuesday", "intervals": [{"to": "17:00", "from": "09:00"}]}, {"type": "wday", "wday": "wednesday", "intervals": [{"to": "17:00", "from": "09:00"}]}, {"type": "wday", "wday": "thursday", "intervals": [{"to": "17:00", "from": "09:00"}]}, {"type": "wday", "wday": "friday", "intervals": [{"to": "17:00", "from": "09:00"}]}, {"type": "wday", "wday": "saturday", "intervals": []}]}
+  ],
+  "pagination": {"count": 1, "next_page": null, "previous_page": null, "next_page_token": null, "previous_page_token": null}
+}

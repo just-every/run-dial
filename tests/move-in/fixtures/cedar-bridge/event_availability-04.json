@@ -1,0 +1,6 @@
+{
+  "collection": [
+    {"event_type": "https://api.calendly.com/event_types/cedar-04", "availability_setting": "host", "availability_rule": {"uri": "https://api.calendly.com/user_availability_schedules/cedar-01", "name": "Accueil — East", "user": "https://api.calendly.com/users/cedar-01", "timezone": "America/New_York"}}
+  ],
+  "pagination": {"count": 1, "next_page": null, "previous_page": null, "next_page_token": null, "previous_page_token": null}
+}
