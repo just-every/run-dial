@@ -1,3 +1,4 @@
+import { BrandName } from "./brand-name";
 import { installWorkspaceReads, WorkspaceReadsContext, type WorkspaceReads } from "../workspace-reads";
 import { PlatformHealthProvider } from "../../features/host-setup/ui/platform-health";
 import { useHydrated } from "../use-hydrated";
@@ -69,12 +70,12 @@ function AppShellContent() {
           <SidebarContent bookingLink={setup.state?.links[0]} pathname={pathname} profile={profile} profileError={profileError} onSignOut={signOut} />
         </aside>
       </div>
-      <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-line bg-sidebar px-4 lg:hidden">
-        <PlainLink to="/app" className="inline-flex min-h-11 items-center gap-2 text-2xl font-extrabold tracking-[-.02em]"><BrandMark /><span data-rer-name>Dial</span></PlainLink>
-        <Button ref={menuButton} variant="secondary" className="px-4" type="button" disabled={!hydrated} aria-expanded={menuOpen} aria-controls="operator-mobile-navigation" onClick={() => setMenuOpen((open) => !open)}>
+      <header className="sticky top-0 z-20 flex min-h-16 items-center justify-between gap-3 border-b border-line bg-sidebar px-4 py-2 lg:hidden">
+        <PlainLink to="/app" className="inline-flex min-h-11 min-w-0 items-center gap-2 text-xl font-extrabold tracking-[-.02em] sm:text-2xl"><BrandMark /><BrandName /></PlainLink>
+        <Button ref={menuButton} variant="secondary" className="shrink-0 px-4" type="button" disabled={!hydrated} aria-expanded={menuOpen} aria-controls="operator-mobile-navigation" onClick={() => setMenuOpen((open) => !open)}>
           Menu
         </Button>
-        {menuOpen ? <div id="operator-mobile-navigation" className="absolute inset-x-4 top-[4.5rem] max-h-[calc(100dvh-5.5rem)] overflow-y-auto rounded-[20px] bg-card p-3 shadow-panel"><SidebarContent bookingLink={setup.state?.links[0]} pathname={pathname} profile={profile} profileError={profileError} onSignOut={signOut} onNavigate={() => { setMenuOpen(false); menuButton.current?.focus(); }} compact /></div> : null}
+        {menuOpen ? <div id="operator-mobile-navigation" className="absolute inset-x-4 top-[calc(100%+0.5rem)] max-h-[calc(100dvh-5.5rem)] overflow-y-auto rounded-[20px] bg-card p-3 shadow-panel"><SidebarContent bookingLink={setup.state?.links[0]} pathname={pathname} profile={profile} profileError={profileError} onSignOut={signOut} onNavigate={() => { setMenuOpen(false); menuButton.current?.focus(); }} compact /></div> : null}
       </header>
       <main className="app-column mx-auto w-full max-w-[1400px] px-4 py-7 sm:px-7 sm:py-10 lg:px-10"><Outlet /></main>
     </div>
@@ -87,7 +88,7 @@ function SidebarContent({ bookingLink, pathname, profile, profileError, onSignOu
   const currentPath = currentNavigationPath(pathname);
   return (
     <div className="flex h-full min-h-0 w-full flex-col">
-      {!compact ? <PlainLink to="/app" className="mb-10 inline-flex items-center gap-2.5 text-[30px] font-extrabold leading-none tracking-[-.02em]"><BrandMark /><span data-rer-name>Dial</span></PlainLink> : null}
+      {!compact ? <PlainLink to="/app" className="mb-10 inline-flex items-center gap-2.5 text-[30px] font-extrabold leading-none tracking-[-.02em]"><BrandMark /><BrandName /></PlainLink> : null}
       <div className={`${compact ? "mb-4" : "mb-8"} flex items-center gap-3 rounded-2xl bg-card p-3 shadow-lift`}>
         <span aria-hidden="true" className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gold-wash text-[15px] font-extrabold text-ink">{initials(profile?.name ?? "Host")}</span>
         <div className="min-w-0"><p className="truncate text-[15px] font-bold">{profileError ? "Host unavailable" : profile?.name ?? "Host not configured"}</p><p className="truncate text-[13px] text-muted">{profile?.title ?? "Set up your host profile"}</p></div>

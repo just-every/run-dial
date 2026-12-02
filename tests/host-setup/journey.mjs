@@ -10,6 +10,8 @@ import { deletedEventRecovery } from "./readiness.mjs";
 import { calendarOptionalJourney } from "./calendar-optional.mjs";
 import { localSignIn } from "./local-signin.mjs";
 
+export const installationName = "Ashgrove Commercial Joinery";
+
 const safeRequestPath = url => new URL(url).pathname.replace(/(\/(?:manage|review|alternative-time)\/)[^/]+/g, "$1[redacted]");
 
 export async function hostJourneys(origin, scenario) {
@@ -142,6 +144,9 @@ export async function hostJourneys(origin, scenario) {
         await page.goto(origin + "/app/settings/hours");
         await expect(page.getByRole("heading", { name: "Hours", exact: true, level: 1 })).toBeVisible();
         await expect(page.getByRole("switch", { name: "US public holidays", exact: true })).toBeVisible();
+        const wordmark = page.locator('[data-operator-ready] [data-rer-name]').filter({ visible: true });
+        assert.deepEqual([await wordmark.innerText(), await page.title()], [installationName, installationName]);
+        await scan("signed-in");
         if (width === 1440 && !requestsOnly && !calendarOptional) {
           step = "hours follow-up";
           await hoursJourney(page, origin, eventId, offline => { hoursOffline = offline; });

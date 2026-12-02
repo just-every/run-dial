@@ -1,3 +1,4 @@
+import branding from "../../../branding.json";
 import { formatUsd } from "../../shared/event-price";
 import { createId, nowIso } from "../../shared/ids";
 import { eventPrice, priceForDuration } from "./pricing";
@@ -45,7 +46,7 @@ export class InvoiceService {
     const taxCents = tax?.taxCents ?? 0, key = `invoice:${bookingId}`;
     await this.movements.insert([{ bookingId, kind: "invoice", amountCents: priceCents + taxCents, taxCents, taxSummary: tax?.summary ?? null, actorType: "operator", actorId: operatorId, reason: "Invoice instead of upfront payment", accountId: live.accountId, sourceRef: null, idempotencyKey: key }]);
     const movement = (await this.movements.byKey(key))!;
-    const businessName = settings.businessName ?? settings.hostName ?? "Dial";
+    const businessName = settings.businessName ?? settings.hostName ?? branding.name;
     let customerCreated = false;
     try {
       const customer = await live.api.createCustomer(live.accountId, { email: booking.inviteeEmail, name: booking.inviteeName.slice(0, 200), "metadata[dial_booking_id]": bookingId,

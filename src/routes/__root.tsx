@@ -1,3 +1,4 @@
+import branding from "../branding.json";
 import { clientMount } from "../core/app/public-mount";
 import { SiteDeploymentContext } from "../core/features/public-site/chrome/context";
 import { HeadContent, Outlet, Scripts, createRootRoute, useRouterState } from "@tanstack/react-router";
@@ -18,7 +19,7 @@ export const Route = createRootRoute({
   loader: ({ location }) => /^\/(app|setup)(\/|$)/.test(location.pathname) || /^\/book\/team\/[^/]+\/?$/.test(location.pathname)
     ? { status: 200, payloadJson: null, renderInstant: new Date().toISOString() }
     : loadDocument({ data: { path: location.pathname + location.searchStr } }),
-  head: () => ({ links: [{ rel: "icon", type: "image/svg+xml", href: favicon }, fontStylesheet], meta: [{ charSet: "utf-8" }, { name: "viewport", content: "width=device-width, initial-scale=1" }, { title: "Dial — choose your time" }, { name: "description", content: "Book a focused session with your host." }] }),
+  head: () => ({ links: [{ rel: "icon", type: "image/svg+xml", href: favicon }, fontStylesheet], meta: [{ charSet: "utf-8" }, { name: "viewport", content: "width=device-width, initial-scale=1" }, { title: `${branding.name} — choose your time` }, { name: "description", content: "Book a focused session with your host." }] }),
   notFoundComponent: withEditorLeaf(() => <PublicRecoveryPage kind="not-found" />),
   component: Root,
 });
