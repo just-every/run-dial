@@ -31,10 +31,11 @@ export function dialPeople({ db, session, allowList }: Options): PeopleAdapter {
     "SELECT operator_id AS id FROM operator_setup_identity WHERE singleton_key='default'",
   ).first<{ id: string }>();
   const ownerBinding = () => db.prepare(
-    "SELECT owner_id FROM bs_settings WHERE singleton=1 AND stopped=0",
-  ).first<{ owner_id: string | null }>();
+    "SELECT owner_id,stopped FROM bs_settings WHERE singleton=1",
+  ).first<{ owner_id: string | null; stopped: number }>();
   return {
     person: nativePerson,
+    async businessStopped() { return (await ownerBinding())?.stopped !== 0; },
     async sponsor({ sub }) {
       const binding = await ownerBinding();
       if (!binding) return null;

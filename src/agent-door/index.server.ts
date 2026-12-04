@@ -10,7 +10,7 @@ import { templateMatches } from "../../modules/agent-door/registry.ts";
 import { registryMetadata } from "./registry-metadata";
 import { agentDocumentation } from "./documentation";
 
-export const capabilities = ["tools", "policy", "pause", "audit", "idempotency"] as const;
+export const capabilities = ["tools", "policy", "pause", "audit", "idempotency", "events", "prompts"] as const;
 export const specialist = "scheduling coordinator";
 export const notTools: NonNullable<AgentDoorOptions["notTools"]> = [
   { clauses: ["CAL-001", "CAL-010", "PAY-001", "PAY-006", "FLOW-005"], reason: "connector" },
@@ -24,7 +24,6 @@ export function dialAgentDoor(env: AppBindings, runtime: RuntimeEnvironment, ser
   const trust = dialOwnerTrust(runtime);
   const business = dialBusinessSettings({ db: env.DB, trust });
   const eventReaders = dialResources(services);
-  // The extra field is retained unchanged by 0.2.87. Family scoping needs #670.
   const options = {
     seed: "dial", name: "Dial", specialist, db: env.DB, origin: new URL(runtime.APP_URL).origin,
     trust, capabilities, tools: dialTools(services), resources: [], notTools,
@@ -35,7 +34,7 @@ export function dialAgentDoor(env: AppBindings, runtime: RuntimeEnvironment, ser
     },
     people: dialPeople({ db: env.DB, session: request => services.operators.auth.getSession(request) }),
     prompts: [{ name: "coordinate", title: "Coordinate scheduling", description: "Use Dial's current native scheduling tools under the sponsor's policy.", clauses: ["AGENT-001"],
-      messages: () => [{ role: "user", content: { type: "text", text: "Act as a scheduling coordinator for the sponsoring native owner. Inspect current records, use server-computed classes, preserve native revisions, and obtain named approvals when required. Queued work, mail edges, team administration, subscriptions and resource refresh are undeclared. Never invent a grant, send, charge or delayed effect. MCP supports 2026-07-28 and 2025-11-25." } }],
+      messages: () => [{ role: "user", content: { type: "text", text: "Act as a scheduling coordinator for the sponsoring native owner. Inspect current records, use server-computed classes, preserve native revisions, and obtain named approvals when required. Queued work, mail edges, team administration, subscriptions and resource refresh are undeclared. Never invent a grant, send, charge or delayed effect. MCP supports 2026-07-28, 2025-11-25 and 2025-06-18." } }],
     }],
   } satisfies AgentDoorOptions & { capabilities: typeof capabilities };
   const door = createAgentDoor(options);

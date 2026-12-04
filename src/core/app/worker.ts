@@ -81,7 +81,7 @@ return {
    const asset = url.pathname.startsWith("/assets/") ? null : await staticAssetResponse(request, env); if (asset) return asset;
    // Agent transport authenticates itself before native app setup/session redirects.
    // Archive admission still fences its synchronous effects and retained evidence.
-   if (url.pathname === "/mcp" || url.pathname === "/agents" || url.pathname.startsWith("/agents/") || url.pathname === "/api/rer/agent-policy" || url.pathname === "/api/rer/business-settings" || url.pathname.startsWith("/.well-known/oauth-protected-resource")) {
+   if (url.pathname === "/mcp" || url.pathname === "/agents" || url.pathname.startsWith("/agents/") || url.pathname === "/api/rer/agent-policy" || url.pathname === "/api/rer/agent-decisions" || url.pathname === "/api/rer/business-settings" || url.pathname.startsWith("/.well-known/oauth-protected-resource")) {
     await admit();
     const response = await dialAgentDoor(env, runtime, servicesFor(env)).handle(request);
     if (response) return response;

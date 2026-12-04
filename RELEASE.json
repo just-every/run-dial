@@ -1,9 +1,9 @@
 {
   "version": "0.5.6",
   "previousVersion": "0.5.5",
-  "rer": "0.2.179",
+  "rer": "0.2.190",
   "date": "2026-12-04",
-  "publicReleaseNotes": "Dial 0.5.6 brings its agent instructions in line with Base. An agent can supply company answers to set up a booking page with the company\u2019s services and hours. The existing scoped agent door and live /docs/agents reference describe the available scheduling tools. Dial pins rer 0.2.179. There are no migrations since 0.5.5.",
+  "publicReleaseNotes": "Dial 0.5.6 brings its agent instructions in line with Base. An agent can supply company answers to set up a booking page with the company\u2019s services and hours. The existing scoped agent door and live /docs/agents reference describe the available scheduling tools. Dial pins rer 0.2.190 and refreshes its shared agent door. The two additive migrations update agent replay custody and Business retirement.",
   "screenshots": [
     {
       "path": ".github/assets/screenshots/bookings-1600.webp",
@@ -15,7 +15,16 @@
   ],
   "contractChanges": {},
   "extensionPointChanges": [],
-  "migrations": [],
+  "migrations": [
+    {
+      "id": "0105_agent_door_custody.sql",
+      "buyerSteps": "Back up the installation and apply this through rer in migration order. Preserve the existing migration ledger."
+    },
+    {
+      "id": "0106_business_retired.sql",
+      "buyerSteps": "Back up the installation and apply this through rer in migration order. Preserve the existing migration ledger."
+    }
+  ],
   "breaking": false,
-  "agentUpdateInstructions": "Update Dial 0.5.5 in place using the exact rer version in package.json. Preserve the existing profile, hours, events and bookings. For a new installation, use a private company answers file with rer setup --answers and review the generated booking page as the owner."
+  "agentUpdateInstructions": "Update Dial 0.5.5 in place using the exact rer version in package.json. Back up the installation and apply the two additive migrations through rer. Preserve the existing profile, hours, events and bookings. For a new installation, use a private company answers file with rer setup --answers and review the generated booking page as the owner."
 }

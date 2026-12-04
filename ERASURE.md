@@ -285,3 +285,7 @@ Client records: the scheduling projection uses the native email fold and preserv
 
 Meeting polls: polls, candidates, participants and votes are classified in migration 0078; vote tokens are excluded authority. Person preview signs participant revisions, so a later vote refuses stale erasure. Confirmation removes that address’s votes, participant, token and private invitation mail under the existing person locks; control participants stay unchanged. Archive restore closes polls and retains no live candidate hold or participation capability.
 Workspace notice cleanup records the actual external outcome: Slack messages with observed channel/timestamp targets receive `chat.delete`; missing delivery references remain pending. Teams Workflows supplies no message-deletion authority or downstream message receipt, so its cleanup remains pending manual action. Neither rendered notice bodies nor invitee values enter the notice or cleanup logs. Restored destinations require reconnect and historical commands cannot execute.
+
+## Agent-door upgrade
+
+Migration 0105 adds installation-local replay aliases and relay membership. Archives exclude both because they carry a source installation’s replay or Business context. Archives preserve the value-free agent policy-reference retirement ledger from 0105 and Business roster retirement ledger from 0106. The relay resolves decisions through the retained audit and applies the current Business stop and consent checks. Existing person erasure continues to clear attributable Dial payloads and pending decisions.

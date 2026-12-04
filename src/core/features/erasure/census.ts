@@ -18,6 +18,10 @@ export const applicationTables = [
   "agent_door_reviews",
   "agent_door_events",
   "agent_door_usage",
+  "agent_door_replay_aliases",
+  "agent_door_relay",
+  "agent_door_retired_refs",
+  "bs_retired",
 
   "analytics_settings", "analytics_connections", "analytics_deliveries",
   "dial_portability_admission",

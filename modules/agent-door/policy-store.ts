@@ -1,19 +1,31 @@
+import { retiredMarker, retire } from './retired-refs.ts'
 import { verifyJws } from './credentials.ts'
-import { answered, completeness, document_sha256, validateDocument, DocumentInvalid } from './policy/document.ts'
+import { offers } from './capabilities.mjs'
+import { SCHEMA, type PolicyDocument, answered, canonical, completeness, document_sha256, validateDocument, DocumentInvalid } from './policy/document.ts'
 import { CATALOGUE, classIds } from './policy/catalogue.ts'
 import { error, json } from './errors.ts'
 import type { PolicyState, Runtime } from './types.ts'
+
+// Local credentials already carry the sponsor and scopes. A paired Business
+// supplies its signed policy, including an explicit removal or pause.
+const localDefault: PolicyDocument = {
+  schema: SCHEMA, catalogue: CATALOGUE, rules: [
+    { id: 'provider-step', class: 'gated', do: 'approval', approver: ['role:owner'], wait: 'P1D' },
+    { id: 'payment', class: 'money', do: 'approval', approver: ['role:owner'], wait: 'P1D' },
+    { id: 'approved-tools', class: '*', do: 'autonomous' },
+  ], spend: { none: true },
+}
 
 export async function policyState(rt: Runtime): Promise<PolicyState> {
   const row = await rt.options.db.prepare('SELECT * FROM agent_door_state WHERE id=1').first<{ envelope: string | null; local_document: string | null; local_revision: number; local_paused: number }>()
   const envelope = row?.envelope ? JSON.parse(row.envelope) : null
   return { revoked: rt.options.trust ? envelope?.revoked ?? { agents: [], consents: [] } : { agents: [], consents: [] }, business: rt.options.trust ? envelope?.business ?? null : null, seq: rt.options.trust ? envelope?.seq ?? null : null,
-    revision: rt.options.trust ? envelope?.revision ?? null : row?.local_revision || null,
+    revision: rt.options.trust ? envelope?.revision ?? null : row?.local_revision ?? 0,
     paused: !!rt.options.trust && !!envelope?.paused, localPaused: !!row?.local_paused,
-    document: rt.options.trust ? envelope?.document ?? null : row?.local_document ? JSON.parse(row.local_document) : null,
+    document: rt.options.trust ? envelope?.document ?? null : row?.local_document ? JSON.parse(row.local_document) : structuredClone(localDefault),
     expires: rt.options.trust ? envelope?.exp * 1000 || null : null, iat: envelope?.iat ?? null }
 }
-export const declaredClasses = (rt: Runtime) => classIds.filter(cls => rt.tools.some(tool => tool.classes.includes(cls)) || rt.options.resources?.some(resource => resource.classes.includes(cls)))
+export const declaredClasses = (rt: Runtime) => classIds.filter(cls => rt.tools.some(tool => tool.classes.includes(cls)) || offers(rt.options.capabilities, 'resources') && rt.options.resources?.some(resource => resource.classes.includes(cls)))
 export const unanswered = (rt: Runtime, state: PolicyState) => declaredClasses(rt).filter(cls => !answered(state.document, cls))
 export const setupUrl = (rt: Runtime, state: PolicyState) => rt.options.trust && state.business
   ? `${rt.options.trust.issuer}/business/${encodeURIComponent(state.business)}/settings/policy` : `${rt.options.origin}/agents`
@@ -54,13 +66,19 @@ export async function adoptPolicy(rt: Runtime, request: Request): Promise<Respon
     const unscoped = document.rules.findIndex(rule => rule.max_per_day !== undefined && rule.seed === undefined)
     if (unscoped !== -1) return error('policy_document_invalid', 400, { path: `$.rules[${unscoped}].seed` })
     const refs = [...new Set([...document.rules.flatMap(rule => rule.approver ?? []), ...document.reviewers ?? []].filter(ref => ref.startsWith('person:')))]
-    const unresolved = (await Promise.all(refs.map(async ref => (await rt.options.people.sponsor({ sub: ref.slice(7) }))?.active ? null : ref))).filter(ref => ref !== null)
+    const unresolved = (await Promise.all(refs.map(async ref => (await rt.options.people.sponsor({ sub: ref.slice(7) }))?.active || await retiredMarker(db, ref) ? null : ref))).filter(ref => ref !== null)
     if (unresolved.length) return error('policy_refs_unresolved', 400, { refs: unresolved })
     const revision = typeof value.revision_signature === 'string' ? await verifyJws(value.revision_signature, 'rer-agent-policy-revision+jwt', trust.publicKeys) : null
     if (!revision || revision.business !== value.business || revision.revision !== value.revision || value.revision === null || revision.document_sha256 !== await document_sha256(validateDocument(value.document))) return error('policy_revision_invalid')
   } else if (value.revision_signature !== null) return error('policy_revision_invalid')
-  const result = await db.prepare(`INSERT INTO agent_door_state(id,envelope) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET envelope=excluded.envelope WHERE agent_door_state.envelope IS NULL OR json_extract(agent_door_state.envelope,'$.seq')<? OR (json_extract(agent_door_state.envelope,'$.seq')=? AND json_extract(agent_door_state.envelope,'$.iat')<?)`)
-    .bind(JSON.stringify(value), value.seq, value.seq, value.iat).run()
+  const stored = await db.prepare('SELECT envelope FROM agent_door_state WHERE id=1').first<{ envelope: string | null }>()
+  const previous = stored?.envelope ? JSON.parse(stored.envelope) as Record<string, unknown> : null
+  const authority = (envelope: Record<string, unknown>) => Object.fromEntries(Object.entries(envelope).filter(([key]) => key !== 'iat' && key !== 'exp'))
+  if (previous && previous.seq === value.seq && canonical(authority(previous)) !== canonical(authority(value))) return error('policy_stale', 409)
+  // The equal-sequence comparison and update must refer to the same stored
+  // envelope, even if another adoption wins while signatures are verified.
+  const result = await db.prepare(`INSERT INTO agent_door_state(id,envelope) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET envelope=excluded.envelope WHERE agent_door_state.envelope IS NULL OR json_extract(agent_door_state.envelope,'$.seq')<? OR (json_extract(agent_door_state.envelope,'$.seq')=? AND json_extract(agent_door_state.envelope,'$.iat')<? AND agent_door_state.envelope=?)`)
+    .bind(JSON.stringify(value), value.seq, value.seq, value.iat, stored?.envelope ?? null).run()
   if (!result.meta.changes) return error('policy_stale', 409)
   if (value.revoked) {
     const revoked = value.revoked as { agents: string[]; consents: string[] }
@@ -81,6 +99,7 @@ export async function localPolicy(rt: Runtime, request: Request): Promise<Respon
   if (document.spend && 'caps' in document.spend) return error('spend_caps_not_enforced', 409)
   const problems = completeness(document, declaredClasses(rt))
   if (problems.length) return error('policy_incomplete', 409, { problems })
-  const row = await rt.options.db.prepare('INSERT INTO agent_door_state(id,local_document,local_revision) VALUES(1,?,1) ON CONFLICT(id) DO UPDATE SET local_document=excluded.local_document,local_revision=agent_door_state.local_revision+1 RETURNING local_revision').bind(JSON.stringify(document)).first<{ local_revision: number }>()
+  const stored = await retire(rt.options.db, document)
+  const row = await rt.options.db.prepare(`INSERT INTO agent_door_state(id,local_document,local_revision) VALUES(1,${stored.sql},1) ON CONFLICT(id) DO UPDATE SET local_document=excluded.local_document,local_revision=agent_door_state.local_revision+1 RETURNING local_revision`).bind(stored.value).first<{ local_revision: number }>()
   return json({ revision: row!.local_revision, complete: true })
 }

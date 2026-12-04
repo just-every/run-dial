@@ -52,6 +52,8 @@ export const excluded = {
   agent_door_approvals: "Installation-local agent authority and retained decisions; never restore execution or replay authority",
   agent_door_reviews: "Installation-local agent authority and retained decisions; never restore execution or replay authority",
   agent_door_events: "Installation-local agent authority and retained decisions; never restore execution or replay authority",
+  agent_door_replay_aliases: "Installation-private replay aliases never restore execution or replay authority",
+  agent_door_relay: "Installation-local Business relay cursor and membership",
   agent_door_usage: "Installation-local agent authority and retained decisions; never restore execution or replay authority",
 
   bs_settings: "Signed Business document, sequence and owner binding are installation-local; the destination must pair again",

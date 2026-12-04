@@ -7,7 +7,9 @@ A company’s agent can fill the first booking page using
 `rer setup --answers`. The existing scoped agent door lists Dial’s scheduling
 tools, with a live reference at `/docs/agents`.
 
-Dial pins rer 0.2.179. There are no migrations since 0.5.5.
+Dial pins rer 0.2.190 and refreshes the Base agent door. Migrations
+`0105_agent_door_custody.sql` and `0106_business_retired.sql` add replay
+retention, the scoped decision relay, and retirement ledgers.
 
 ## 0.5.5 — 2026-12-03
 

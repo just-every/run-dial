@@ -762,6 +762,7 @@
       "/.well-known/oauth-protected-resource",
       "/.well-known/oauth-protected-resource/mcp",
       "/api/rer/agent-policy",
+      "/api/rer/agent-decisions",
       "/api/rer/business-settings",
       "/agents",
       "/agents/"
