@@ -4,7 +4,7 @@ import { rerEntry, rerArguments } from '../rer-command.mjs';
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
-import { join } from "node:path";
+import { isAbsolute, join } from "node:path";
 import { tmpdir } from "node:os";
 import { spawnOwned } from "../native-process/lifecycle.mjs";
 import { startupDiagnostic } from "./startup-diagnostics.mjs";
@@ -23,21 +23,39 @@ export function environment() {
   delete env.RER_LOCAL_OPERATION;
   return env;
 }
+let installerStore;
+function installerEnvironment() {
+  if (!installerStore) {
+    // pnpm selects a different default store when a fresh fixture is on a
+    // different filesystem. Reuse the store populated by the frozen CI
+    // install while letting rer perform its own frozen install in the clone.
+    try {
+      installerStore = execFileSync("pnpm", ["store", "path"], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+      assert.ok(isAbsolute(installerStore) && !installerStore.includes("\n"));
+    } catch {
+      installerStore = undefined;
+      throw new Error("Could not resolve the prepared pnpm store for the installer journey.");
+    }
+  }
+  return { ...environment(), CLOUDFLARE_CF_FETCH_ENABLED: "false", npm_config_store_dir: installerStore };
+}
 export async function runRer(directory, args, { expected = 0, timeout = 180_000 } = {}) {
-  let output = "";
+  let stdout = "", stderr = "";
   const verb = args[0], label = `rer ${verb}`;
-  const owned = spawnOwned(process.execPath, rerArguments([rerEntry, ...args, "--json"]), { cwd: directory, env: environment() }, { label, onOutput: chunk => { output += chunk; } });
+  const owned = spawnOwned(process.execPath, rerArguments([rerEntry, ...args, "--json"]), { cwd: directory, env: installerEnvironment() }, { label });
+  owned.child.stdout.on("data", chunk => { stdout += chunk; });
+  owned.child.stderr.on("data", chunk => { stderr += chunk; });
   try {
     try { await owned.waitForClose(timeout); } catch (error) { if (expected === 0) throw error; }
     assert.equal(owned.state.code, expected, `${label} exit status`);
-    return output;
+    return stdout;
   } catch (error) {
-    throw new Error(`Native command failure: ${JSON.stringify(commandDiagnostic(output, verb, owned.state.code))}; captured output omitted`, { cause: error });
+    throw new Error(`Native ${label} failure: ${JSON.stringify(commandDiagnostic(stdout + "\n" + stderr, verb, owned.state.code))}`, { cause: error });
   } finally { await owned.stop(); }
 }
 // Local owner journeys use the one-click dev identity.
 export async function start(directory, command, origin, flags = []) {
-  const env = environment(), deadline = Date.now() + 20 * 60_000;
+  const env = installerEnvironment(), deadline = Date.now() + 20 * 60_000;
   for (;;) {
     await waitForServerLoad(env, deadline);
     try { return await startAdmitted(directory, command, origin, flags, env); }
@@ -49,26 +67,30 @@ export async function start(directory, command, origin, flags = []) {
   }
 }
 async function startAdmitted(directory, command, origin, flags, env) {
-  let output = "";
-  const owned = spawnOwned(process.execPath, rerArguments([rerEntry, command, ...flags, "--foreground"]), { cwd: directory, env }, { label: `rer ${command}`, onOutput: chunk => { output += chunk; } });
+  let stdout = "", stderr = "";
+  const owned = spawnOwned(process.execPath, rerArguments([rerEntry, command, ...flags, "--foreground", "--json"]), { cwd: directory, env }, { label: `rer ${command}` });
+  owned.child.stdout.on("data", chunk => { stdout += chunk; });
+  owned.child.stderr.on("data", chunk => { stderr += chunk; });
   try {
     for (let attempt = 0; attempt < 2400; attempt++) {
       owned.assertRunning();
-      const lines = output.split(/\r?\n/);
-      const ready = lines.includes(`RER_READY ${origin}`);
-      const open = lines.find(line => line.startsWith("RER_OPEN "));
-      const signedIn = lines.find(line => line.startsWith("RER_SIGNED_IN "));
-      // The CLI performs health and ordinary sign-in delivery before its markers.
-      // Wait for both before asserting health to avoid pre-readiness quota use.
-      if (ready && open && signedIn) {
-        try { if ((await fetch(origin + "/health")).ok) return { owned, output: () => output, openUrl: open.slice("RER_OPEN ".length), signedInAs: signedIn?.slice("RER_SIGNED_IN ".length) }; } catch { /* native Worker startup */ }
+      // The CLI proves health and the owner entry before announcing readiness.
+      // Wait for both before our health request to avoid pre-readiness quota use.
+      for (const line of stdout.split(/\r?\n/)) {
+        let event;
+        try { event = JSON.parse(line); } catch { continue; }
+        if (event?.version !== 1 || event.verb !== command || event.event !== "ready" || event.url !== origin
+            || !event.openUrl || !event.signedInAs) continue;
+        try {
+          if ((await fetch(origin + "/health")).ok) return { owned, openUrl: event.openUrl, signedInAs: event.signedInAs };
+        } catch { /* native Worker startup */ }
       }
       await new Promise(done => setTimeout(done, 125));
     }
     throw new Error(`rer ${command} did not become ready`);
   } catch (error) {
     await owned.stop();
-    const diagnostic = startupDiagnostic(output, owned.state.code);
+    const diagnostic = startupDiagnostic(stdout + "\n" + stderr, command, owned.state.code);
     const failure = new Error(`${error.message}; native startup: ${JSON.stringify(diagnostic)}`, { cause: error });
     failure.startupReason = diagnostic.reason;
     throw failure;

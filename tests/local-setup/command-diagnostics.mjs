@@ -5,7 +5,7 @@ import { stripVTControlCharacters } from "node:util";
 const codes = new Set([
   "invalid_invocation", "missing_input", "safety_refusal", "command_failed",
   "invalid_setup_manifest", "cancelled", "outbox_unavailable", "child_failed",
-  "transfer_failed", "server_bookkeeping_failed", "app_exited",
+  "transfer_failed", "server_bookkeeping_failed", "app_exited", "install_step_failed",
 ]);
 const steps = new Map([
   ["installing dependencies", "dependencies"],
@@ -15,6 +15,18 @@ const steps = new Map([
   ["starting the application", "start"],
   ["deploying the application", "deploy"],
 ]);
+
+const registryFailures = [
+  [/\b(?:ECONNREFUSED|ECONNRESET|ETIMEDOUT|ERR_SOCKET_TIMEOUT)\b/, "registry_connection"],
+  [/\b(?:EAI_AGAIN|ENOTFOUND)\b/, "registry_dns"],
+  [/\b(?:SELF_SIGNED_CERT_IN_CHAIN|UNABLE_TO_VERIFY_LEAF_SIGNATURE|CERT_HAS_EXPIRED)\b/, "registry_tls"],
+];
+const runtimeFailures = [
+  [/\b(?:EADDRINUSE|Port \d+ is already in use)\b/, "listener_in_use"],
+  [/ERR_RUNTIME_FAILURE|Failed to start the Workers runtime|Workers runtime failed to start/i, "workers_runtime_startup"],
+  [/\b(?:UND_ERR_SOCKET|ECONNRESET|EPIPE)\b/, "runtime_connection_closed"],
+  [/\b(?:ERR_MODULE_NOT_FOUND|MODULE_NOT_FOUND)\b/, "missing_module"],
+];
 
 function buildFailureDiagnostic(message) {
   // Match known failure signatures in memory. Never return their matched text,
@@ -43,6 +55,16 @@ export function commandDiagnostic(output, verb, exitCode) {
     if (event.event !== "error") continue;
     diagnostic.code = codes.has(event.code) ? event.code : "unclassified";
     delete diagnostic.buildFailure;
+    const captured = Array.isArray(event.step?.output) ? event.step.output.filter(line => typeof line === "string").join("\n") : "";
+    if (Number.isInteger(event.step?.exitCode)) diagnostic.childExitCode = event.step.exitCode;
+    if (event.code === "install_step_failed" && event.step?.command === "pnpm install --frozen-lockfile") {
+      diagnostic.stage = "dependencies";
+      diagnostic.dependencyFailure = registryFailures.find(([pattern]) => pattern.test(captured))?.[1] ?? "unclassified";
+    }
+    if (["dev", "preview"].includes(verb)) {
+      const failure = runtimeFailures.find(([pattern]) => pattern.test(captured))?.[1];
+      if (failure) diagnostic.runtimeFailure = failure;
+    }
     if (typeof event.message !== "string") continue;
     let eventStage;
     for (const [phrase, stage] of steps) {

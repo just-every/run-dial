@@ -10191,7 +10191,7 @@
       "executable": false
     },
     "tests/local-setup/command-diagnostics.mjs": {
-      "sha256": "b841fd0b70472ce9b13eed9d1bcfa4b8732a3d7108d821b6ba5e6870eb2cf898",
+      "sha256": "62ea93e4d5cc10be54d0a916a130370578d8cdadd04febb67a1db6f73db54022",
       "executable": false
     },
     "tests/local-setup/dev-identity.mjs": {
@@ -10251,11 +10251,11 @@
       "executable": false
     },
     "tests/local-setup/runtime.mjs": {
-      "sha256": "9778594334f80442cc4c37afea28e00f6d35bcbd502e673dc59e712d3e311958",
+      "sha256": "99c3ba6d928eaa3e039f27241293999afcc4c38453980fae2588f85f71a0c179",
       "executable": false
     },
     "tests/local-setup/startup-diagnostics.mjs": {
-      "sha256": "ccecc9e5d3ac641025d0496903babbbf4bf7efe33c7cb8893c473d56ddf5af98",
+      "sha256": "f3b0de2283a5ac4d6d44d7155cbcc3e1379f3f72940d1ed3d42f7875deb77462",
       "executable": false
     },
     "tests/mail-archive-integration.test.mjs": {

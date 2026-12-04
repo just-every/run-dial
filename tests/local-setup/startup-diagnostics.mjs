@@ -1,3 +1,5 @@
+import { commandDiagnostic } from "./command-diagnostics.mjs";
+
 // Project only fixed native CLI categories. Captured output may contain
 // private settings, management capabilities or provider diagnostics, so never
 // attach it (or a substring of it) to a public test failure.
@@ -35,16 +37,27 @@ const phases = new Map([
   ["Opening sign-in through the development outbox", "sign_in"],
   ["Your application is running locally", "complete"],
 ]);
+const startupPhases = new Map([
+  ["install", "install"],
+  ["setup", "setup"],
+  ["build", "build"],
+  ["bind", "bind"],
+  ["ready probe", "ready_probe"],
+]);
 
-export function startupDiagnostic(output, exitCode) {
+export function startupDiagnostic(output, verb, exitCode) {
   const lines = output.split(/\r?\n/);
   if (exitCode !== 4) {
-    const diagnostic = { exitCode };
+    const { stage, ...diagnostic } = commandDiagnostic(output, verb, exitCode);
+    if (stage !== "unclassified") diagnostic.stage = stage;
     for (const line of lines) {
       const phase = phases.get(line);
       if (phase) diagnostic.phase = phase;
       let event;
       try { event = JSON.parse(line); } catch { continue; }
+      if (event?.version === 1 && event.verb === verb && event.event === "startup" && startupPhases.has(event.phase)) {
+        diagnostic.nativePhase = startupPhases.get(event.phase);
+      }
       if (event?.version === 1 && event.verb === "build" && event.event === "result"
           && typeof event.ok === "boolean" && Number.isInteger(event.exitCode)) {
         diagnostic.buildSucceeded = event.ok && event.exitCode === 0;
@@ -56,7 +69,7 @@ export function startupDiagnostic(output, exitCode) {
     try {
       const event = JSON.parse(line);
       if (event?.version === 1 && ["dev", "preview"].includes(event.verb)
-          && event.event === "error" && event.code === "safety_refusal" && event.exitCode === 4
+          && event.event === "error" && ["safety_refusal", "launch_refused"].includes(event.code) && event.exitCode === 4
           && typeof event.message === "string") return event.message.split(/\r?\n/);
     } catch { /* Human output is classified by the same fixed categories. */ }
     return [line];
