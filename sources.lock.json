@@ -1731,7 +1731,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "bd7bf84ad31835bc94464f5e412d0a65feadd05a8c04bbeea81985a56ec61fdc",
+      "sha256": "f88a9da978bbc8d71bb5fb6db4aef5e55092b234f031452b1280dffdf64b16c3",
       "executable": false
     },
     "migrations/core/0001_configuration_spine.sql": {
@@ -4439,7 +4439,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "6e46afe75a8397696489ae9150dfe8438bce16e60489c616a03f15cba2e230fa",
+      "sha256": "ba6e596bb406a082bc5401a0dfc7ae2e6b0f45743c2b857c99c36e5e2c789d3d",
       "executable": false
     },
     "pnpm-lock.yaml": {
@@ -9171,7 +9171,7 @@
       "executable": false
     },
     "tests/agent-door/phase-fixtures.mjs": {
-      "sha256": "1b5b30c9e7aef5d7b046cb0891e3339971733eff68c38f00c83347bfe2129d44",
+      "sha256": "0ca05604c78c659f2ececda14762809b215b45582cb3e7847fa04cbea011c249",
       "executable": false
     },
     "tests/agent-door/provider-edge.mjs": {

@@ -5,6 +5,8 @@ import {connectCalendar} from './native-calendar.mjs';
 
 let round=0;
 export default async function prepare(context) {
+ // The unpair check uses the existing profile witness and does not book new appointments.
+ if(context.phase === "unpair") return {values:{}};
  const {request,origin,cookie}=context;
  const index=round++;
  const headers={Origin:origin,Cookie:cookie,'Content-Type':'application/json','CF-Connecting-IP':`192.0.2.${index+1}`};
