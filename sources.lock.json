@@ -9199,11 +9199,11 @@
       "executable": false
     },
     "tests/archive/agent-audit.mjs": {
-      "sha256": "36c4e390681359a5bbeb7952129c3d6897efbad1b5febf62c135d9cf2b338831",
+      "sha256": "06b72e4c5423ef13e69c01dd82512dbaef36f9ddc73edaa659bb3db4e8487d40",
       "executable": false
     },
     "tests/archive/artifact.mjs": {
-      "sha256": "df3afa885466c677d9ea367a230fc02e2cc82cf437c1e96bc14cc5d2230888fc",
+      "sha256": "5af784d380b16a6a4a600458b6018196abb641c9a6d9d83174b9ab6abc5be0bc",
       "executable": false
     },
     "tests/archive/auth-worker.mjs": {
@@ -9248,6 +9248,10 @@
     },
     "tests/archive/mail-worker.mjs": {
       "sha256": "097897f5097bbfbaf61a32c3f7b1c94122be847e3be4b99dafebb10d4f9b4457",
+      "executable": false
+    },
+    "tests/archive/native-staff.mjs": {
+      "sha256": "ca2633d8a9985b9ee9af2d79c5c66a7178332c0b28ae571246299ad6c43c33f9",
       "executable": false
     },
     "tests/archive/operator-runtime.mjs": {
@@ -10031,7 +10035,7 @@
       "executable": false
     },
     "tests/export-base-adoption.test.mjs": {
-      "sha256": "a9947bb45a04e78eba8b813677b494041bf5a054809018653c71be9734ad6945",
+      "sha256": "f54c901a30995d888d7c179b870d5cf1d37b284fa05a8c84c00f523b8744d72d",
       "executable": false
     },
     "tests/export-creation-guards.test.mjs": {

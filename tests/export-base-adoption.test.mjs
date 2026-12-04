@@ -1,5 +1,6 @@
 import { build } from 'esbuild';
-import { agentUse } from './archive/agent-audit.mjs';
+import { agentUse, pairArchiveBusiness } from './archive/agent-audit.mjs';
+import { readmitArchiveAdmin } from './archive/native-staff.mjs';
 import { groupSeatArchiveJourney } from './archive/group-upgrade.mjs';
 import { pollUpgrade } from './archive/poll-upgrade.mjs';
 import { localeUpgrade, localeProjectionRestored } from './archive/locale-upgrade.mjs';
@@ -69,7 +70,10 @@ contract('DATA-001', 'the actual Base cancellation ledger survives the full popu
     source.db.exec("INSERT INTO payment_products(id,event_type_id,kind,name,sessions,amount_cents,validity_days,created_at,updated_at) VALUES('synthetic-dial-archive-credit','event_types-1','package','Appointment credit',3,300,30,'2026-10-07T00:00:00.000Z','2026-10-07T00:00:00.000Z')");
     await assert.rejects(createArchive(testPlatform(source.db)), /archive-payment-entitlements-not-portable/);
     source.db.exec("DELETE FROM payment_products WHERE id='synthetic-dial-archive-credit'");
-    source.db.prepare("INSERT INTO oa_operators(id,email,display_name,role,status,version,created_at) VALUES(?,?,?,'admin','active',1,1791331200000)").run('synthetic-dial-archive-admin',['synthetic-dial-archive-admin','example.test'].join(String.fromCharCode(64)),'Synthetic Dial administrator');
+    const adminId = 'synthetic-dial-archive-admin', adminEmail = 'synthetic-dial-archive-admin@example.test';
+    source.db.prepare("INSERT INTO oa_operators(id,email,display_name,role,status,version,created_at) VALUES(?,?,?,'admin','active',1,1791331200000)").run(adminId, adminEmail, 'Synthetic Dial administrator');
+    const assertBusinessReset = await pairArchiveBusiness(sqliteBinding(source.db));
+    assert.equal(source.db.prepare('SELECT 1 FROM bs_team WHERE operator_id=? OR email=?').get(adminId, adminEmail), undefined, 'the native administrator has no Business roster binding');
     const compiled = await build({ entryPoints: ['src/core/features/event-types/duplicate.ts'], bundle: true, write: false, platform: 'node', format: 'esm' });
     const { duplicateEvent } = await import(`data:text/javascript;base64,${Buffer.from(compiled.outputFiles[0].text).toString('base64')}`);
     const workflowCopyId = await duplicateEvent(sqliteBinding(source.db), 'event_types-1');
@@ -78,6 +82,12 @@ contract('DATA-001', 'the actual Base cancellation ledger survives the full popu
     assert.equal(copiedWorkflow.enabled, 1, 'local duplication preserves explicit enablement');
     assert.notEqual(copiedWorkflow.id, source.db.prepare("SELECT id FROM workflow_rules WHERE event_type_id='event_types-1'").get().id);
     const archive = await createArchive(testPlatform(source.db));
+    assert.ok(!archive.tables.some(table => ['bs_settings', 'bs_team', 'agent_door_state', 'agent_door_agents'].includes(table.name)), 'source Business pairing and policy stay outside the archive');
+    const nativeAdmin = archive.tables.find(table => table.name === 'oa_operators').rows.find(row => row.id === adminId);
+    const productAdmin = archive.tables.find(table => table.name === 'operators').rows.find(row => row.id === adminId);
+    assert.deepEqual(nativeAdmin, { ...source.db.prepare('SELECT * FROM oa_operators WHERE id=?').get(adminId) });
+    assert.deepEqual(productAdmin, { ...source.db.prepare('SELECT * FROM operators WHERE id=?').get(adminId) });
+    assert.deepEqual([nativeAdmin.role, nativeAdmin.status, nativeAdmin.version, productAdmin.access_generation, productAdmin.removed_at], ['admin', 'active', 1, 0, null]);
     const archivedCopy = archive.tables.find(table => table.name === 'workflow_rules').rows.find(row => row.id === copiedWorkflow.id);
     assert.deepEqual({ ...archivedCopy, enabled: copiedWorkflow.enabled, enabled_at: copiedWorkflow.enabled_at }, { ...copiedWorkflow }, 'archive preserves the complete copied configuration with only outbound authority disabled');
     assert.equal(archivedCopy.enabled, 0); assert.equal(archivedCopy.enabled_at, null);
@@ -135,10 +145,15 @@ contract('DATA-001', 'the actual Base cancellation ledger survives the full popu
     const changedOwner=await createArchive(testPlatform(source.db),undefined,{transformRow:(name,row)=>name==='oa_operators'&&row.id==='owner'?{...row,role:'admin'}:row});
     await assert.rejects(restoreArchive(destination,changedOwner),/archive-missing-bootstrap-authority/);
     assert.equal(target.db.prepare('SELECT count(*) AS n FROM bookings').get().n,0,'an archive cannot demote the protected bootstrap owner');
-    await restoreArchive(destination, archive);
+    const restoreStarted = new Date().toISOString();
+    const receipt = await restoreArchive(destination, archive);
+    const restoreFinished = new Date().toISOString();
+    assert.equal(receipt.phase, 'complete');
+    assert.equal(receipt.heldStaff, 2, 'Base reports the native administrator and the already cancelled identity');
+    for (const table of ['bs_settings', 'bs_team', 'agent_door_state', 'agent_door_agents']) assert.equal(target.db.prepare(`SELECT count(*) AS n FROM ${table}`).get().n, 0);
+    await assertBusinessReset(destination.binding);
     await localeProjectionRestored(source.db, target.db, workflowCopyId);
     await clientProjectionRestored(source.db, target.db, remembered);
-    assert.equal(target.db.prepare("SELECT role FROM oa_operators WHERE id='synthetic-dial-archive-admin'").get().role,'admin','native API administrators retain their role without inheriting owner authority');
     const restoredAudit = target.db.prepare("SELECT * FROM agent_door_audit ORDER BY sequence").all().map(row => ({ ...row }));
     assert.deepEqual(restoredAudit, audit, "restore retains agent attribution, decisions, evidence and original sequence");
     console.log(`DATA-001 agent audit round trip: source=${audit.length} archive=${archivedAudit.length} restored=${restoredAudit.length}; order and content equal`);
@@ -163,13 +178,26 @@ contract('DATA-001', 'the actual Base cancellation ledger survives the full popu
     assert.equal(restoredReminder.state,'failed','a reminder queued at export never resumes delivery');
     assert.equal(restoredReminder.last_error_code,'restored_historical_command');
     assert.equal(JSON.parse(restoredReminder.payload_json).archiveHistorical,true);
-    // rer 0.2.170+ holds restored staff until the owner invites them again: the hold cancels the administrator's invitation.
-    assert.deepEqual(target.db.prepare('SELECT * FROM oa_invitation_cancellations').all().map(row => ({ ...row })), [...ledger.map(row => ({ ...row })), { operator_id: 'synthetic-dial-archive-admin', operator_version: 2 }]);
+    // Base holds staff through native deactivation, which also retires Dial's notification generation.
+    const heldNative = { ...nativeAdmin, status: 'inactive', version: nativeAdmin.version + 1 };
+    const restoredAdmin = target.db.prepare('SELECT * FROM operators WHERE id=?').get(adminId);
+    const heldAt = restoredAdmin.removed_at;
+    assert.match(heldAt, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
+    assert.ok(heldAt >= restoreStarted && heldAt <= restoreFinished, 'the product removal was stamped during restore');
+    const heldProduct = { ...productAdmin, access_generation: productAdmin.access_generation + 1, removed_at: heldAt, updated_at: heldAt };
+    assert.deepEqual({ ...restoredAdmin }, heldProduct);
+    assert.deepEqual({ ...target.db.prepare('SELECT * FROM oa_operators WHERE id=?').get(adminId) }, heldNative, 'the held administrator retains the exact native identity and role');
+    const cancellation = { operator_id: adminId, operator_version: heldNative.version };
+    assert.deepEqual(target.db.prepare('SELECT * FROM oa_invitation_cancellations').all().map(row => ({ ...row })), [...ledger.map(row => ({ ...row })), cancellation]);
     assert.deepEqual(target.db.prepare('SELECT * FROM oa_domain_rules').all(), source.db.prepare('SELECT * FROM oa_domain_rules').all());
     assert.equal(target.db.prepare('SELECT count(*) AS n FROM oa_step_up_challenges').get().n, 0);
-    // Re-exported, the restore differs from its archive only by that hold: the administrator inactive at version 2 and its cancellation.
-    const held = { ...archive, tables: archive.tables.map(table => table.name === 'oa_operators' ? { ...table, rows: table.rows.map(row => row.id === 'synthetic-dial-archive-admin' ? { ...row, status: 'inactive', version: 2 } : row) }
-      : table.name === 'oa_invitation_cancellations' ? { ...table, rows: [{ operator_id: 'synthetic-dial-archive-admin', operator_version: 2 }, ...table.rows] } : table) };
+    // Compare the entire re-export, including every other operator and ledger entry.
+    const held = { ...archive, tables: archive.tables.map(table => {
+      if (table.name === 'oa_operators') return { ...table, rows: table.rows.map(row => row.id === adminId ? heldNative : row) };
+      if (table.name === 'operators') return { ...table, rows: table.rows.map(row => row.id === adminId ? heldProduct : row) };
+      if (table.name === 'oa_invitation_cancellations') return { ...table, rows: [cancellation, ...table.rows] };
+      return table;
+    }) };
     assert.deepEqual(await createArchive(destination), held);
     assert.ok(target.db.prepare("SELECT location_value FROM bookings WHERE location_type='invitee_phone'").all().every(row => row.location_value === phone), 'DATA-006 invitee phone locations round-trip');
     const restoredPhones = target.db.prepare("SELECT value_json FROM booking_answers WHERE question_kind='phone'").all();
@@ -196,6 +224,7 @@ contract('DATA-001', 'the actual Base cancellation ledger survives the full popu
     assert.deepEqual(target.db.prepare('SELECT payment_json FROM booking_approval_requests').all(),source.db.prepare('SELECT payment_json FROM booking_approval_requests').all(),'PAY-007 processor history survives without its live claim, hold or capability');
     assert.throws(() => target.db.exec("UPDATE oa_operators SET status='active' WHERE id='zz-cancelled'"), /invitation_required/);
     assert.equal(target.db.prepare('SELECT count(*) AS n FROM rer_mail_development_outbox').get().n, 0);
+    await readmitArchiveAdmin({ db: target.db, binding: destination.binding }, nativeAdmin);
     await groupSeatArchiveJourney();
     // Future clipboard storage must be classified from its eventual migration,
     // never pre-authorized through a wildcard or guessed table name.

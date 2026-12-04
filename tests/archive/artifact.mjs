@@ -41,6 +41,8 @@ export async function restoreArchive(platform, archive) {
  const api = await service(platform, undefined, records[0]); const id = await api.imports.create(records[0]); let complete = false;
  try {
   for (const record of records) if (record.kind === 'part') await api.imports.uploadPart(id, record.index, record);
-  await api.imports.finalize(id, { contentHash: records.at(-1).contentHash, archiveHash: records.at(-1).archiveHash }); complete = true;
+  const receipt = await api.imports.finalize(id, { contentHash: records.at(-1).contentHash, archiveHash: records.at(-1).archiveHash });
+  complete = true;
+  return receipt;
  } finally { if (!complete) await api.imports.abort(id); }
 }
