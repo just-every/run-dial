@@ -17,6 +17,7 @@ import { crossSponsorPhase } from './sponsors.mjs';
 import { auditPhase } from './audit.mjs';
 import { relayPhase, relayStoppedPhase } from './relay.mjs';
 import { invocationPhase } from './invocation.mjs';
+import { snapshotErasure } from './erasure.mjs';
 
 export { validateAgentSurface } from './surface.mjs';
 
@@ -47,7 +48,10 @@ export async function runAgentDoorConformance({ fetch, invoke, origin, surface, 
  await c.phase('BASE-AGENT-004.consent', () => consentRevocationPhase(c));
  await c.phase('BASE-AGENT-004.6.seed', () => agentRevocationPhase(c, initializeAgent));
  if (invoke) await c.phase('BASE-AGENT-012.invocation', () => invocationPhase(c, invoke));
- if (nativeJourney) await c.phase('BASE-AGENT-013.native-journey', async () => { await nativeJourney({ tool: c.tool }); c.add('BASE-AGENT-013.native-journey', true); });
+ if (nativeJourney) await c.phase('BASE-AGENT-013.native-journey', async () => {
+  await nativeJourney({ tool: c.tool, beforeNativeErasure: () => snapshotErasure(c) });
+  c.add('BASE-AGENT-013.native-journey', true);
+ });
  if (surface.tools.some(tool => tool.authority === 'none')) await c.phase('BASE-AGENT-005.no-subject', () => recordSecurityPhase(c));
  if (surface.verification?.replayAdmission) await c.phase('BASE-AGENT-012.replay', () => replayAdmissionPhase(c, surface.verification.replayAdmission));
  if (webhooks) await c.phase('BASE-AGENT-006.webhook', () => webhookPhase(c, webhooks));

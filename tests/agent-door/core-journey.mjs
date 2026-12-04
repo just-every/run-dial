@@ -18,7 +18,7 @@ export async function afterStep({step,result,phase}) {
  assert.notEqual(audit.actor_id,attribution.sponsor);
  assert.equal(attribution.approvers.length,phase==='held'?1:0,'only a real held-policy decision supplies an approver');
 }
-export default async function coreJourney({request,origin,cookie,tool}) {
+export default async function coreJourney({request,origin,cookie,tool,beforeNativeErasure}) {
  await documentationJourney();
  const headers={Origin:origin,Cookie:cookie,'Content-Type':'application/json'};
  // The pinned Base mounts this read-only tool even for the CORE subset.
@@ -48,6 +48,7 @@ export default async function coreJourney({request,origin,cookie,tool}) {
  assert.ok(subject,'native fixture must retain a client for erasure');
  const preview=await request(origin+'/api/app/privacy/preview',{method:'POST',headers,body:JSON.stringify({email:subject})});assert.equal(preview.status,200);
  const proof=await preview.json();
+ await beforeNativeErasure?.();
  const erased=await request(origin+'/api/app/privacy/erase',{method:'POST',headers,body:JSON.stringify({email:subject,confirmation:proof.confirmation,expiresAt:proof.expiresAt})});assert.equal(erased.status,200);
  const receipt=await erased.json();assert.equal(receipt.localComplete,true);
  const clients=await tool('dial.clients.list',{});assert.ok(clients.result?.structuredContent);

@@ -75,16 +75,17 @@ function retained(value: any, tombstone: Tombstone) {
     organisation_id: value?.principal?.person?.organisationId ?? value?.organisation_id ?? null,
     agent: { id: value?.principal?.agent?.id ?? value?.agent?.id ?? value?.actor?.agent?.id ?? null }, tombstone }
 }
+export function erasedAuditRecord(row: { id: Cell; at: Cell; row: Cell; classes: Cell }, tombstone: Tombstone) {
+  const old = parse(row.row)
+  return { classes: JSON.stringify(classNames(parse(row.classes))), row: JSON.stringify({ ...retained(old, tombstone), classes: classNames(old.classes).map(value => ({ class: value })), id: row.id, at: row.at,
+    // Empty structural fields keep old readers safe; no original personal values survive.
+    sponsor: { id: '', name: '' }, scopes: [], rules: [], decision: old.decision, approval: null, review: null,
+    resource: null, idempotency_key: null, trace: null, ignored_arguments: [], replay_of: null }), evidence: null }
+}
 function replacements(table: string, row: Row, tombstone: Tombstone): Row {
   const marker = JSON.stringify(tombstone), refusal = JSON.stringify(erasedResult(tombstone))
   if (table === 'agent_door_calls') return { key: 'erased:' + row.decision_id, digest: '', state: outcome(String(row.state)), outcome: refusal, expires_at: row.expires_at ?? Date.parse(tombstone.at) + REPLAY_WINDOW_MS }
-  if (table === 'agent_door_audit') {
-    const old = parse(row.row)
-    return { classes: JSON.stringify(classNames(parse(row.classes))), row: JSON.stringify({ ...retained(old, tombstone), classes: classNames(old.classes).map(value => ({ class: value })), id: row.id, at: row.at,
-      // Empty structural fields keep old readers safe; no original personal values survive.
-      sponsor: { id: '', name: '' }, scopes: [], rules: [], decision: old.decision, approval: null, review: null,
-      resource: null, idempotency_key: null, trace: null, ignored_arguments: [], replay_of: null }), evidence: null }
-  }
+  if (table === 'agent_door_audit') return erasedAuditRecord({ id: row.id, at: row.at, row: row.row, classes: row.classes }, tombstone)
   if (table === 'agent_door_approvals') {
     const old = parse(row.saved)
     const marks = (parse(row.approvals) ?? []).map((mark: any) => ({ decision: row.state === 'rejected' ? 'denied' : 'allowed', role: mark.ref === 'sponsor' ? old.principal?.person?.role ?? null : mark.ref?.startsWith('role:') ? mark.ref.slice(5) : null, at: mark.at }))

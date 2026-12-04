@@ -6,7 +6,7 @@ import { businessRole, matchingRefs } from './people.ts'
 import { policyState, publicState, unanswered, declaredClasses, setupUrl } from './policy-store.ts'
 import { CATALOGUE, classDefinition, type ClassId } from './policy/catalogue.ts'
 import { SCHEMA } from './policy/document.ts'
-import { reviewDoor, type reviewView } from './reviews.ts'
+import { readReviewPage, reviewCursor, type reviewView } from './reviews.ts'
 import type { ApprovalDisplaySummary, Person, PolicyState, Runtime } from './types.ts'
 import { pageScript, pageStyle } from './page-style.ts'
 import { actionName, activityOutcome, answers, approvalStatus, approverNames, className, decisionName, factsSentence, isIdentifier, measureText, policyAnswer, words } from './page-words.ts'
@@ -101,10 +101,12 @@ function setup(rt: Runtime, state: PolicyState, owner: boolean): string {
   return `<section aria-labelledby="policy-title">${content}</section>`
 }
 
-function reviewFeed(rt: Runtime, items: Review[]): string {
+function reviewFeed(rt: Runtime, items: Review[], after: number | null, next: number | null): string {
   const visible = items.filter(item => item.state === 'open' || item.state === 'flagged')
-  if (!visible.length) return ''
-  return `<section aria-labelledby="reviews-title"><h2 id="reviews-title">To review</h2><ul class="stack">${visible.map(item => `<li data-review-id="${escape(item.id)}" data-review-state="${escape(item.state)}"><p class="row-title">${escape(actionName(rt, item.tool, uriOf(item.summary)))}${item.state === 'flagged' ? ' <span class="tag">Flagged</span>' : ''}</p><p class="meta">${escape(attribution(item))} · ${escape(item.classes.map(factsSentence).join('; '))}</p>${actionSummary(item.summary)}<div class="actions">${action(`/agents/api/reviews/${encodeURIComponent(item.id)}/reviewed`, 'Mark reviewed', 'data-review-action="reviewed"')}${action(`/agents/api/reviews/${encodeURIComponent(item.id)}/flag`, 'Flag', 'class="secondary" data-review-action="flag"')}${item.undo.available ? action(`/agents/api/reviews/${encodeURIComponent(item.id)}/undo`, 'Undo', 'class="secondary" data-review-action="undo"') : ''}</div></li>`).join('')}</ul></section>`
+  const links = `${after === null ? '' : '<a href="/agents#reviews-title">Newest reviews</a>'}${next === null ? '' : `<a href="/agents?after=${next}#reviews-title">Older reviews</a>`}`
+  if (!visible.length && !links) return ''
+  const rows = visible.map(item => `<li data-review-id="${escape(item.id)}" data-review-state="${escape(item.state)}"><p class="row-title">${escape(actionName(rt, item.tool, uriOf(item.summary)))}${item.state === 'flagged' ? ' <span class="tag">Flagged</span>' : ''}</p><p class="meta">${escape(attribution(item))} · ${escape(item.classes.map(factsSentence).join('; '))}</p>${actionSummary(item.summary)}<div class="actions">${action(`/agents/api/reviews/${encodeURIComponent(item.id)}/reviewed`, 'Mark reviewed', 'data-review-action="reviewed"')}${action(`/agents/api/reviews/${encodeURIComponent(item.id)}/flag`, 'Flag', 'class="secondary" data-review-action="flag"')}${item.undo.available ? action(`/agents/api/reviews/${encodeURIComponent(item.id)}/undo`, 'Undo', 'class="secondary" data-review-action="undo"') : ''}</div></li>`).join('')
+  return `<section aria-labelledby="reviews-title"><h2 id="reviews-title">To review</h2>${rows ? `<ul class="stack">${rows}</ul>` : empty('No open reviews on this page.')}${links ? `<nav class="actions" aria-label="Review pages">${links}</nav>` : ''}</section>`
 }
 
 function approvalFeed(rt: Runtime, items: Approval[]): string {
@@ -113,8 +115,9 @@ function approvalFeed(rt: Runtime, items: Approval[]): string {
   return `<section aria-labelledby="approvals-title"><h2 id="approvals-title">Waiting for approval</h2><ul class="stack">${pending.map(item => `<li><a class="row-title" href="/agents/approvals/${segment(item.id)}" data-approval-id="${escape(item.id)}">${escape(actionName(rt, item.tool, uriOf(item.summary)))}</a><p class="meta">${escape(attribution(item))} · expires ${time(item.expires_at)}</p>${actionSummary(item.summary)}</li>`).join('')}</ul></section>`
 }
 
-function activity(rt: Runtime, rows: AuditRow[]): string {
+function activity(rt: Runtime, rows: AuditRow[], erasedApprovals: ReadonlySet<string>): string {
   return `<section aria-labelledby="activity-title"><h2 id="activity-title">Recent activity</h2>${rows.length ? `<ul class="stack">${rows.map(row => {
+    if (row.approval && erasedApprovals.has(row.approval.id)) return `<li><p class="row-title"><a href="/agents/approvals/${segment(row.approval.id)}">Record erased</a></p><p class="meta">Approval closed because the record was erased. · ${time(row.at)}</p></li>`
     const name = escape(actionName(rt, row.tool, row.resource))
     return `<li><p class="row-title">${row.approval ? `<a href="/agents/approvals/${segment(row.approval.id)}">${name}</a>` : name}</p><p class="meta">${escape(row.tombstone ? 'Erased record' : row.agent.name)}${row.tombstone ? '' : ' for ' + escape(row.sponsor.name)} · ${escape(activityOutcome(row.decision, row.outcome, row.code))} · ${time(row.at)}</p></li>`
   }).join('')}</ul>` : empty('No agent activity yet.')}</section>`
@@ -127,24 +130,25 @@ function countTable(counts: Count[], since: number): string {
 }
 
 async function dashboard(rt: Runtime, request: Request, person: Person): Promise<Response> {
+  const after = reviewCursor(request)
+  if (after === undefined) return shell(rt, 'Agents', '<h1>Agents</h1><p>This review page link is invalid.</p><a href="/agents">Open Agents</a>', 400, true)
   const role = businessRole(rt.options.people, person), canAudit = role === 'owner' || role === 'editor'
   const today = Math.floor(rt.now() / 86400000), weekStart = (today - (new Date(rt.now()).getUTCDay() + 6) % 7) * 86400000
-  const [state, approvalResponse, reviewResponse, counts, recent] = await Promise.all([
-    policyState(rt), approvalDoor(rt, request, person), reviewDoor(rt, request, person),
+  const [state, approvalResponse, reviewPage, counts, recent] = await Promise.all([
+    policyState(rt), approvalDoor(rt, request, person), readReviewPage(rt, person, after),
     canAudit ? rt.options.db.prepare("SELECT c.value AS class,json_extract(a.row,'$.decision') AS decision,count(*) AS count FROM agent_door_audit a,json_each(a.classes) c WHERE a.at>=? AND a.at<=? GROUP BY c.value,json_extract(a.row,'$.decision') ORDER BY c.value,decision")
       .bind(new Date(weekStart).toISOString(), new Date(rt.now()).toISOString()).all<Count>() : null,
     canAudit ? rt.options.db.prepare('SELECT row FROM agent_door_audit ORDER BY sequence DESC LIMIT 20').all<{ row: string }>() : null,
   ])
-  if (!approvalResponse.ok || !reviewResponse.ok) return shell(rt, 'Agents', '<h1>Agents</h1><p>Agent work could not load. Reload to try again.</p>', 503, true)
+  if (!approvalResponse.ok) return shell(rt, 'Agents', '<h1>Agents</h1><p>Agent work could not load. Reload to try again.</p>', 503, true)
   const approvals = await approvalResponse.json() as { approvals: Approval[] }
-  const reviews = await reviewResponse.json() as { reviews: Review[] }
   const paused = state.paused || state.localPaused, complete = publicState(rt, state).policy.complete
   const policy = canAudit ? setup(rt, state, role === 'owner') : ''
   let content = `<div class="heading"><div><h1>Agents</h1><p data-agents-state>${paused ? 'Agents are paused.' : 'Agents are on.'}</p>${state.paused ? '<p>Paused in Business.</p>' : ''}</div>${role === 'owner' ? `<div class="actions">${action('/agents/api/pause', state.localPaused ? 'Resume agents' : 'Pause agents', 'data-agents-pause', `<input type="hidden" name="paused" value="${!state.localPaused}">`)}</div>` : ''}</div>`
   if (canAudit && await pendingRetirement(rt.options.db, state.document)) content += `<p data-policy-retirement>${escape(retirementNotice)} <a href="${escape(rt.options.trust ? setupUrl(rt, state) : '#policy-title')}">${rt.options.trust ? 'Manage policy in Business' : 'Edit policy'}</a></p>`
   if (!complete) content += policy
-  content += approvalFeed(rt, approvals.approvals) + reviewFeed(rt, reviews.reviews) || '<section aria-label="Waiting for you"><p>Nothing is waiting for you.</p></section>'
-  if (recent) content += activity(rt, recent.results.map(record => JSON.parse(record.row) as AuditRow))
+  content += approvalFeed(rt, approvals.approvals) + reviewFeed(rt, reviewPage.reviews, after, reviewPage.next) || '<section aria-label="Waiting for you"><p>Nothing is waiting for you.</p></section>'
+  if (recent) content += activity(rt, recent.results.map(record => JSON.parse(record.row) as AuditRow), new Set(approvals.approvals.filter(item => item.code === 'subject_erased').map(item => item.id)))
   if (counts) content += countTable(counts.results, weekStart)
   if (complete) content += policy
   return shell(rt, 'Agents', content + zone, 200, true)

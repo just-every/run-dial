@@ -28,6 +28,7 @@
     "migration:check": "node scripts/check-migrations.mjs",
     "verify": "rer verify",
     "verify:agent-door": "node --import ./tests/agent-door/use-edition-conformance.mjs ./node_modules/@runeditrun/rer/cli/agent-door.mjs .",
+    "verify:agent-custody": "node --test tests/agent-door/custody-journey.mjs",
     "review": "node scripts/review.mjs",
     "export": "rer export",
     "import": "rer import",

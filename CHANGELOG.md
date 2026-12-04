@@ -15,6 +15,10 @@ Signed-in reviewers can page through older reviews. Audit retains recorded
 approval attribution, and scoped event reads continue past erased approval
 and review records.
 
+Incremental Business reads receive redacted decisions when the owner erases
+their approval or review. The Agents dashboard links to older reviews and
+recognizes approvals erased by Dial 0.5.5.
+
 ## 0.5.5 — 2026-12-03
 
 Dial 0.5.5 opens filled for a business an agent sets up. `rer setup --answers` with a `company` (name, time zone, introduction, the people named on the page, services with their lengths, and weekly hours) becomes the public booking page at `/book/<name-as-handle>`: the host profile, Your hours, and one event type per service on those hours, published once as the installer. Each service takes place at the company's address, on its phone, or as a call to the invitee. The owner's own profile, hours and event types always win, a demo never applies it, and mail and calendar stay the owner's steps; the owner still copies the first link and finishes `/setup`. It pins rer 0.2.179, whose restore holds restored staff until the owner invites them again.

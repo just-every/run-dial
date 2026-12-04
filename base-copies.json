@@ -521,7 +521,11 @@
         "modules/agent-door/README.md": "125433419f539aba1f49128403c7529ee4e62c25",
         "modules/agent-door/conformance/audit.mjs": "125433419f539aba1f49128403c7529ee4e62c25",
         "modules/agent-door/conformance/erasure.mjs": "125433419f539aba1f49128403c7529ee4e62c25",
-        "modules/agent-door/conformance/relay.mjs": "125433419f539aba1f49128403c7529ee4e62c25"
+        "modules/agent-door/conformance/relay.mjs": "125433419f539aba1f49128403c7529ee4e62c25",
+        "modules/agent-door/approvals.ts": "125433419f539aba1f49128403c7529ee4e62c25",
+        "modules/agent-door/erasure.ts": "125433419f539aba1f49128403c7529ee4e62c25",
+        "modules/agent-door/pages.ts": "125433419f539aba1f49128403c7529ee4e62c25",
+        "modules/agent-door/conformance/index.mjs": "125433419f539aba1f49128403c7529ee4e62c25"
       },
       "acknowledged": {
         "modules/agent-door/events.ts": {
@@ -549,7 +553,7 @@
           "mode": "100644"
         },
         "modules/agent-door/reviews.ts": {
-          "sha256": "2a3d876be9f92627783539722fbf85a24f04f51fc2b7cf432fa8cb7b05770ab1",
+          "sha256": "4cfb4fa440ea3b7f4c69d4c5925c4d0cc791ec15612c27b09b460f45e414467e",
           "mode": "100644"
         },
         "modules/agent-door/README.md": {
@@ -561,11 +565,27 @@
           "mode": "100644"
         },
         "modules/agent-door/conformance/erasure.mjs": {
-          "sha256": "1f88f9e784602811934ca3453417533d243d7a38658a22504374a194323642e1",
+          "sha256": "0f1d29d772fdf56193992aafa75b0fcc910df39fa4671d2c8eb052dc0459084a",
           "mode": "100644"
         },
         "modules/agent-door/conformance/relay.mjs": {
           "sha256": "e96dbb2fd0c91358a4fe589a6924876ecc526baeb07477986090e0410896ee91",
+          "mode": "100644"
+        },
+        "modules/agent-door/approvals.ts": {
+          "sha256": "59558892fcf1a01335fe53f242a8bb9b6a0129fc71b55142958832bfb5efa3d0",
+          "mode": "100644"
+        },
+        "modules/agent-door/erasure.ts": {
+          "sha256": "dd7457a3b6d2e52ce7a8e4ea052b9a17b9439e5bc45df6f208e80a51f74539ab",
+          "mode": "100644"
+        },
+        "modules/agent-door/pages.ts": {
+          "sha256": "b4c51d37fe01d1a550445edbfa6452695f1a549dcc082d96432d9f828a9e079e",
+          "mode": "100644"
+        },
+        "modules/agent-door/conformance/index.mjs": {
+          "sha256": "cf8f2e19df517008c5468a96f94220dc0406f58887524148f4cbe916d95d8beb",
           "mode": "100644"
         }
       }

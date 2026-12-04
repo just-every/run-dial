@@ -14,6 +14,10 @@ export const tombstone = value => object(value) && Object.keys(value).sort().joi
  * installation. Final verification still checks every retained row in order. */
 export async function beforeDestruction(c, name) {
  if (!c.document || c.adoptedPolicy?.paused || !c.surface.tools.find(tool => tool.name === name)?.classes.includes('destructive')) return;
+ return snapshotErasure(c);
+}
+
+export async function snapshotErasure(c) {
  if (c.surface.tools.some(tool => tool.name === `${c.surface.seed}.events.list`)) {
   const events = await c.tool(`${c.surface.seed}.events.list`, { limit: 200 });
   if (!Array.isArray(events.result?.structuredContent?.events)) throw new Error('Pre-erasure events must be readable');

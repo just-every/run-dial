@@ -7,6 +7,12 @@ After building, run `pnpm run verify:agent-door` for the full public-door
 journey. Rer 0.2.190 hosts the built Worker with synthetic provider edges, and
 Dial's conformance copy follows review cursors through all available pages.
 
+To verify custody across the release boundary, build the v0.5.5 checkout with
+its pinned rer and build the current checkout. Set `DIAL_RELEASED_CHECKOUT` to
+the v0.5.5 checkout and run `pnpm run verify:agent-custody`. The test erases an
+approval with the released Worker and uses the persisted row to check the
+upgraded native views.
+
 Dial mounts one copied `createAgentDoor` in the production Worker, inside native
 archive admission and ahead of application authentication and setup redirects.
 The runtime and CLI pin is `rer-v0.2.87`, Base commit

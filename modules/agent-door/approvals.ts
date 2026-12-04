@@ -14,6 +14,15 @@ export interface SavedApproval {
   result: CallResult; expected_revision?: string | number; summary: ApprovalDisplaySummary; summary_sha256: string
 }
 interface ApprovalRecord { id: string; state: string; saved: string; approvals: string; result: string | null; version: number }
+type StoredApproval = SavedApproval & { tombstone?: object }
+function erasedApproval(row: ApprovalRecord, saved: StoredApproval) {
+  if (saved.tombstone) return true
+  // Dial v0.5.5 closed erased work with this exact summary and no saved result.
+  const { summary } = saved
+  return row.state === 'expired' && row.result === null && saved.result === undefined && saved.args === undefined &&
+    !!summary && 'items' in summary && Object.keys(summary).length === 1 && summary.items?.length === 1 &&
+    summary.items[0] === 'Client content removed by native person erasure'
+}
 export interface ApprovalMark { ref: string; person: string; name: string; at: string }
 export async function openApproval(rt: Runtime, saved: SavedApproval) {
   const erased = await rt.options.db.prepare("SELECT json_extract(row,'$.tombstone') AS tombstone FROM agent_door_audit WHERE id=?").bind(saved.decision_id).first<{ tombstone: string | null }>()
@@ -40,8 +49,8 @@ export async function approvalReplay(rt: Runtime, result: CallResult): Promise<C
   return result
 }
 export function approvalView(rt: Runtime, row: ApprovalRecord) {
-  const saved: SavedApproval = JSON.parse(row.saved)
-  if ((saved as SavedApproval & { tombstone?: object }).tombstone) return { id: row.id, decision_id: '', revision: null, state: row.state, code: 'subject_erased',
+  const saved: StoredApproval = JSON.parse(row.saved)
+  if (erasedApproval(row, saved)) return { id: row.id, decision_id: '', revision: null, state: row.state, code: 'subject_erased',
     summary: {}, summary_sha256: '', tool: saved.tool, classes: [] as ClassAndFacts[], approvers: [] as string[], approvals: [],
     expires_at: saved.expires_at, prepared_by: { agent: { id: '', name: '' }, for: { id: '', name: '' }, label: '' }, rules: [] as Array<{ class: string; rule: string | null; do: string }> }
   return { id: row.id, decision_id: saved.decision_id, revision: saved.revision, state: row.state === 'pending' && rt.now() >= Date.parse(saved.expires_at) ? 'expired' : row.state === 'executing' ? 'pending' : row.state,
@@ -49,19 +58,19 @@ export function approvalView(rt: Runtime, row: ApprovalRecord) {
     tool: saved.tool, classes: saved.classes, approvers: saved.approvers, approvals: JSON.parse(row.approvals), expires_at: saved.expires_at,
     prepared_by: preparedBy(saved.principal), rules: saved.result.decision?.classes.map(({ class: cls, rule, do: action }) => ({ class: cls, rule, do: action })) }
 }
-export const canReadApproval = async (rt: Runtime, person: Person, saved: SavedApproval) => (saved as any).tombstone ? !!businessRole(rt.options.people, person) : person.id === saved.principal.person.id || (await matchingRefs(rt, person, saved.principal.person.id, saved.approvers)).length > 0
+const canReadApproval = async (rt: Runtime, person: Person, row: ApprovalRecord, saved: StoredApproval) => erasedApproval(row, saved) ? !!businessRole(rt.options.people, person) : person.id === saved.principal.person.id || (await matchingRefs(rt, person, saved.principal.person.id, saved.approvers)).length > 0
 export async function approvalDoor(rt: Runtime, request: Request, person: Person, id?: string, action?: string): Promise<Response> {
   if (!id) {
     if (request.method !== 'GET') return error('method_not_allowed', 405)
     const rows = (await rt.options.db.prepare('SELECT * FROM agent_door_approvals ORDER BY rowid DESC LIMIT 200').all<ApprovalRecord>()).results
-    const visible = await Promise.all(rows.map(async row => await canReadApproval(rt, person, JSON.parse(row.saved)) ? approvalView(rt, row) : null))
+    const visible = await Promise.all(rows.map(async row => await canReadApproval(rt, person, row, JSON.parse(row.saved)) ? approvalView(rt, row) : null))
     return json({ approvals: visible.filter(row => row !== null) })
   }
   const row = await rt.options.db.prepare('SELECT * FROM agent_door_approvals WHERE id=?').bind(id).first<ApprovalRecord>()
   if (!row) return error('not_found', 404)
-  const saved: SavedApproval = JSON.parse(row.saved)
-  if (!await canReadApproval(rt, person, saved)) return error('forbidden', 403)
-  if ((saved as any).tombstone && request.method !== 'GET') return error('subject_erased', 409)
+  const saved: StoredApproval = JSON.parse(row.saved)
+  if (!await canReadApproval(rt, person, row, saved)) return error('forbidden', 403)
+  if (erasedApproval(row, saved) && request.method !== 'GET') return error('subject_erased', 409)
   if (request.method === 'GET' && !action) return json({ approval: approvalView(rt, row) })
   if (request.method !== 'POST' || !['approve', 'reject'].includes(action ?? '')) return error('method_not_allowed', 405)
   let body: { revision?: unknown; summary_sha256?: unknown }

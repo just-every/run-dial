@@ -1,13 +1,13 @@
-import type { Tombstone } from "../../modules/agent-door/erasure.ts";
+import { erasedAuditRecord, type Tombstone } from "../../modules/agent-door/erasure.ts";
+import type { AuditRow } from "../../modules/agent-door/audit.ts";
 import type { ClassAndFacts, Principal } from "../../modules/agent-door/types.ts";
 
-/** Called under Dial's exclusive native erasure admission, before native records
- * disappear. Audit policy evidence contains no tool arguments/results and stays
- * retained; payload custody and pending/replay authority do not survive erasure. */
+/** Retire work and refresh its relay membership in the same native custody batch. */
 export async function eraseAgentCustody(db: D1Database, subjects: readonly string[], tombstone: Tombstone) {
   const needles = [...new Set(subjects.flatMap(value => [value.toLowerCase(), encodeURIComponent(value).toLowerCase()]))].filter(Boolean);
   const matches = (value: string) => needles.some(needle => value.toLowerCase().includes(needle));
   const statements: D1PreparedStatement[] = [];
+  const decisions = new Set<string>(), approvals = new Set<string>(), reviews = new Set<string>();
   const calls = await db.prepare("SELECT agent,key,outcome FROM agent_door_calls WHERE outcome IS NOT NULL").all<{agent: string; key: string; outcome: string}>();
   for (const row of calls.results) if (matches(row.outcome)) {
     const previous = JSON.parse(row.outcome) as {decision?: unknown};
@@ -18,8 +18,10 @@ export async function eraseAgentCustody(db: D1Database, subjects: readonly strin
     const approval = table === "agent_door_approvals";
     const rows = await db.prepare(`SELECT id,state,saved${approval ? ",result" : ""} FROM ${table}`).all<{id: string; state: string; saved: string; result?: string | null}>();
     for (const row of rows.results) if (matches(row.saved) || row.result && matches(row.result)) {
-      const saved = JSON.parse(row.saved) as {tool: string; expires_at?: string; tombstone?: Tombstone; classes: ClassAndFacts[]; principal: Principal};
+      const saved = JSON.parse(row.saved) as {decision_id: string; tool: string; expires_at?: string; tombstone?: Tombstone; classes: ClassAndFacts[]; principal: Principal};
       if (saved.tombstone) continue;
+      decisions.add(saved.decision_id);
+      (approval ? approvals : reviews).add(row.id);
       if (approval) {
         const retired = {tool: saved.tool, expires_at: saved.expires_at, tombstone};
         statements.push(db.prepare("UPDATE agent_door_approvals SET state='expired',saved=?,result=NULL,approvals='[]',version=version+1 WHERE id=?")
@@ -33,10 +35,17 @@ export async function eraseAgentCustody(db: D1Database, subjects: readonly strin
       }
     }
   }
-  const audits = await db.prepare("SELECT id,row FROM agent_door_audit").all<{id: string; row: string}>();
+  const audits = await db.prepare("SELECT id,at,classes,row FROM agent_door_audit").all<{id: string; at: string; classes: string; row: string}>();
   for (const row of audits.results) {
-    const audit = JSON.parse(row.row) as {resource?: unknown};
-    if (audit.resource && matches(JSON.stringify(audit.resource))) {
+    const audit = JSON.parse(row.row) as AuditRow;
+    if (audit.tombstone) continue;
+    if (decisions.has(row.id) || audit.approval && approvals.has(audit.approval.id) || audit.review && reviews.has(audit.review.id)) {
+      // The audit update advances existing relay memberships after decision links
+      // disappear from saved work. The tombstone carries no new Business authority.
+      const erased = erasedAuditRecord(row, tombstone);
+      statements.push(db.prepare("UPDATE agent_door_audit SET classes=?,row=?,evidence=NULL WHERE id=?")
+        .bind(erased.classes, erased.row, row.id));
+    } else if (audit.resource && matches(JSON.stringify(audit.resource))) {
       audit.resource = null;
       statements.push(db.prepare("UPDATE agent_door_audit SET row=? WHERE id=?").bind(JSON.stringify(audit), row.id));
     }

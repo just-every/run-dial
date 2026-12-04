@@ -22,21 +22,28 @@ export function reviewView(rt: Runtime, row: ReviewRecord) {
   return { id: row.id, decision_id: saved.decision_id, state: row.state, tool: saved.tool, classes: saved.classes, marked_by: row.marked_by, marked_at: row.marked_at,
     summary: saved.summary, undo: { available: saved.undo !== undefined && !!rt.tools.find(tool => tool.name === saved.tool)?.undo && row.state !== 'undone' }, prepared_by: { agent: saved.principal.agent.name, for: saved.principal.person.name } }
 }
+export function reviewCursor(request: Request): number | null | undefined {
+  const after = new URL(request.url).searchParams.get('after')
+  if (after === null) return null
+  if (/^[1-9]\d*$/.test(after) && Number.isSafeInteger(Number(after))) return Number(after)
+}
+export async function readReviewPage(rt: Runtime, person: Person, after: number | null) {
+  const db = rt.options.db
+  const page = after === null
+    ? db.prepare('SELECT rowid AS position, * FROM agent_door_reviews ORDER BY rowid DESC LIMIT ?').bind(REVIEW_PAGE_SIZE)
+    : db.prepare('SELECT rowid AS position, * FROM agent_door_reviews WHERE rowid < ? ORDER BY rowid DESC LIMIT ?').bind(after, REVIEW_PAGE_SIZE)
+  const { results: rows } = await page.all<ReviewRecord & { position: number }>()
+  const visible = await Promise.all(rows.map(async row => { const saved: SavedReview = JSON.parse(row.saved); return ((saved as any).tombstone ? !!businessRole(rt.options.people, person) : (await matchingRefs(rt, person, saved.principal.person.id, saved.reviewers)).length) ? reviewView(rt, row) : null }))
+  // Advance past the rows inspected even when their contents are all private.
+  return { reviews: visible.filter(row => row !== null), next: rows.length === REVIEW_PAGE_SIZE ? rows.at(-1)!.position : null }
+}
 export async function reviewDoor(rt: Runtime, request: Request, person: Person, id?: string, action?: string) {
   if (!id) {
     if (request.method !== 'GET') return error('method_not_allowed', 405)
-    const after = new URL(request.url).searchParams.get('after')
-    if (after !== null && (!/^[1-9]\d*$/.test(after) || !Number.isSafeInteger(Number(after)))) return error('invalid_arguments')
-    const db = rt.options.db
-    const page = after === null
-      ? db.prepare('SELECT rowid AS position, * FROM agent_door_reviews ORDER BY rowid DESC LIMIT ?').bind(REVIEW_PAGE_SIZE)
-      : db.prepare('SELECT rowid AS position, * FROM agent_door_reviews WHERE rowid < ? ORDER BY rowid DESC LIMIT ?').bind(Number(after), REVIEW_PAGE_SIZE)
-    const { results: rows } = await page.all<ReviewRecord & { position: number }>()
-    const visible = await Promise.all(rows.map(async row => { const saved: SavedReview = JSON.parse(row.saved); return ((saved as any).tombstone ? !!businessRole(rt.options.people, person) : (await matchingRefs(rt, person, saved.principal.person.id, saved.reviewers)).length) ? reviewView(rt, row) : null }))
-    // Advance past the rows inspected even when their contents are all private.
-    const headers: Record<string, string> = {}
-    if (rows.length === REVIEW_PAGE_SIZE) headers.Link = `</agents/api/reviews?after=${rows.at(-1)!.position}>; rel="next"`
-    return json({ reviews: visible.filter(row => row !== null) }, 200, headers)
+    const after = reviewCursor(request)
+    if (after === undefined) return error('invalid_arguments')
+    const { reviews, next } = await readReviewPage(rt, person, after)
+    return json({ reviews }, 200, next === null ? {} : { Link: `</agents/api/reviews?after=${next}>; rel="next"` })
   }
   const row = await rt.options.db.prepare('SELECT * FROM agent_door_reviews WHERE id=?').bind(id).first<ReviewRecord>()
   if (!row) return error('not_found', 404)
