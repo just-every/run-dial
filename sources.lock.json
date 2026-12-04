@@ -5347,7 +5347,7 @@
       "executable": false
     },
     "src/agent-door/erasure.ts": {
-      "sha256": "38bc45f766e73d915b3755059b91ea686c8e8f08c51c06c6674457f3580c63ad",
+      "sha256": "588d350066d2f4446248fee4a2c6921c2609755329365b3f4128acc4a997fbd7",
       "executable": false
     },
     "src/agent-door/event-configuration-tools.ts": {

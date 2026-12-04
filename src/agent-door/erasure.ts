@@ -1,4 +1,5 @@
 import type { Tombstone } from "../../modules/agent-door/erasure.ts";
+import type { ClassAndFacts, Principal } from "../../modules/agent-door/types.ts";
 
 /** Called under Dial's exclusive native erasure admission, before native records
  * disappear. Audit policy evidence contains no tool arguments/results and stays
@@ -14,14 +15,22 @@ export async function eraseAgentCustody(db: D1Database, subjects: readonly strin
       .bind(JSON.stringify({outcome: "refused", code: "resource_erased", decision: previous.decision ?? null}), row.agent, row.key));
   }
   for (const table of ["agent_door_approvals", "agent_door_reviews"] as const) {
-    const rows = await db.prepare(`SELECT id,saved${table === "agent_door_approvals" ? ",result" : ""} FROM ${table}`).all<{id: string; saved: string; result?: string | null}>();
+    const approval = table === "agent_door_approvals";
+    const rows = await db.prepare(`SELECT id,state,saved${approval ? ",result" : ""} FROM ${table}`).all<{id: string; state: string; saved: string; result?: string | null}>();
     for (const row of rows.results) if (matches(row.saved) || row.result && matches(row.result)) {
-      const saved = JSON.parse(row.saved) as {tool?: string; expires_at?: string; tombstone?: Tombstone};
+      const saved = JSON.parse(row.saved) as {tool: string; expires_at?: string; tombstone?: Tombstone; classes: ClassAndFacts[]; principal: Principal};
       if (saved.tombstone) continue;
-      const retired = {tool: saved.tool, expires_at: saved.expires_at, tombstone};
-      statements.push(db.prepare(`UPDATE ${table} SET state=?,saved=? WHERE id=?`)
-        .bind(table === "agent_door_approvals" ? "expired" : "reviewed", JSON.stringify(retired), row.id));
-      if (table === "agent_door_approvals") statements.push(db.prepare("UPDATE agent_door_approvals SET result=NULL,approvals='[]',version=version+1 WHERE id=?").bind(row.id));
+      if (approval) {
+        const retired = {tool: saved.tool, expires_at: saved.expires_at, tombstone};
+        statements.push(db.prepare("UPDATE agent_door_approvals SET state='expired',saved=?,result=NULL,approvals='[]',version=version+1 WHERE id=?")
+          .bind(JSON.stringify(retired), row.id));
+      } else {
+        const retired = {tool: saved.tool, classes: saved.classes.map(item => item.class), outcome: "held", code: null,
+          role: saved.principal.person.role, organisation_id: null,
+          agent: {id: saved.principal.agent.id}, tombstone};
+        statements.push(db.prepare("UPDATE agent_door_reviews SET state=?,saved=?,marked_by=NULL WHERE id=?")
+          .bind(row.state === "undoing" ? "held" : "executed", JSON.stringify(retired), row.id));
+      }
     }
   }
   const audits = await db.prepare("SELECT id,row FROM agent_door_audit").all<{id: string; row: string}>();
