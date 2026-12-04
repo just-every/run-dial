@@ -1,9 +1,9 @@
 {
-  "version": "0.5.5",
-  "previousVersion": "0.5.4",
+  "version": "0.5.6",
+  "previousVersion": "0.5.5",
   "rer": "0.2.179",
-  "date": "2026-12-03",
-  "publicReleaseNotes": "Dial 0.5.5 opens filled for a business an agent sets up: rer setup's company (its name, time zone, introduction, the people named on the page, services with their lengths, and weekly hours) becomes the public booking page at /book/<name-as-handle>, with each service published on Your hours, once, as the installer. The owner's own profile, hours and event types always win, a demo never applies it, and mail and calendar stay the owner's steps. It pins rer 0.2.179, whose restore holds restored staff until the owner invites them again.\n\nThere are no migrations.",
+  "date": "2026-12-04",
+  "publicReleaseNotes": "Dial 0.5.6 brings its agent instructions in line with Base. An agent can supply company answers to set up a booking page with the company\u2019s services and hours. The existing scoped agent door and live /docs/agents reference describe the available scheduling tools. Dial pins rer 0.2.179. There are no migrations since 0.5.5.",
   "screenshots": [
     {
       "path": ".github/assets/screenshots/bookings-1600.webp",
@@ -17,5 +17,5 @@
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Update Dial 0.5.4 in place with the pinned rer 0.2.179; there are no migrations. To fill a new installation for a business, give rer setup --answers a company (name, timeZone, address or phone, about, people, offers, hours) before its first start; an existing installation keeps its profile, hours and event types. Rebuild and redeploy as usual."
+  "agentUpdateInstructions": "Update Dial 0.5.5 in place using the exact rer version in package.json. Preserve the existing profile, hours, events and bookings. For a new installation, use a private company answers file with rer setup --answers and review the generated booking page as the owner."
 }

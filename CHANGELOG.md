@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.6 — 2026-12-04
+
+Dial inherits Base’s instructions for company setup, deployment, and updates.
+A company’s agent can fill the first booking page using
+`rer setup --answers`. The existing scoped agent door lists Dial’s scheduling
+tools, with a live reference at `/docs/agents`.
+
+Dial pins rer 0.2.179. There are no migrations since 0.5.5.
+
 ## 0.5.5 — 2026-12-03
 
 Dial 0.5.5 opens filled for a business an agent sets up. `rer setup --answers` with a `company` (name, time zone, introduction, the people named on the page, services with their lengths, and weekly hours) becomes the public booking page at `/book/<name-as-handle>`: the host profile, Your hours, and one event type per service on those hours, published once as the installer. Each service takes place at the company's address, on its phone, or as a call to the invitee. The owner's own profile, hours and event types always win, a demo never applies it, and mail and calendar stay the owner's steps; the owner still copies the first link and finishes `/setup`. It pins rer 0.2.179, whose restore holds restored staff until the owner invites them again.
