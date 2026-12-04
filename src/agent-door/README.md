@@ -3,6 +3,10 @@
 [Native tool and prepared resource reference](registry.md) lists every declared
 verb with its scope, possible classes and contract clauses.
 
+After building, run `pnpm run verify:agent-door` for the full public-door
+journey. Rer 0.2.190 hosts the built Worker with synthetic provider edges, and
+Dial's conformance copy follows review cursors through all available pages.
+
 Dial mounts one copied `createAgentDoor` in the production Worker, inside native
 archive admission and ahead of application authentication and setup redirects.
 The runtime and CLI pin is `rer-v0.2.87`, Base commit

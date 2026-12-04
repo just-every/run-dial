@@ -1,9 +1,11 @@
 import { offers } from '../capabilities.mjs';
 import { isDeepStrictEqual } from 'node:util';
-import { classIds } from './protocol.mjs';
+import { classIds, errorCode } from './protocol.mjs';
+import { accessToken } from './crypto.mjs';
 import { AGENT_CLASSES } from './surface.mjs';
 import { targetIdentity } from './target.mjs';
 import { auditRows } from './audit-rows.mjs';
+import { reviewPages } from './review-pages.mjs';
 import { redactedAudit, redactedReview } from './erasure.mjs';
 
 export { auditRows } from './audit-rows.mjs';
@@ -91,8 +93,7 @@ export async function auditPhase(c) {
   c.add(`BASE-AGENT-009.erasure.${row.id}`, redactedAudit(row, original), 'Native erasure must retain the exact audit sequence and value-free decision/outcome while removing personal evidence.');
   return original ?? row;
  });
- let reviews = expected.some(call => call.decision?.disposition === 'review') ? (await c.personJson('/agents/api/reviews')).reviews : [];
- if (!Array.isArray(reviews)) throw new Error('Reviews API must return reviews');
+ let reviews = expected.some(call => call.decision?.disposition === 'review') ? await reviewPages(c, { verify: true }) : [];
  reviews = reviews.map(review => {
   if (!review.tombstone) return review;
   const original = c.erasureReviews?.get(review.id);
@@ -145,16 +146,33 @@ export async function auditPhase(c) {
  // Audit is read before the events tool: its own call is audited as well, but
  // cannot occur in a snapshot taken before it was made.
  if (!offers(c.surface.capabilities, 'events')) return;
+ const name = `${c.surface.seed}.events.list`;
+ const withoutScope = await c.tool(name, { limit: 1 }, { token: await accessToken(c, { scope: '' }) });
+ c.add('BASE-AGENT-010.2.scope', withoutScope.status === 403 && errorCode(withoutScope) === 'insufficient_scope'
+  && /scope="events:read"/.test(withoutScope.headers.get('www-authenticate') ?? '') && withoutScope.result === undefined,
+ 'Listing events without events:read must return the scope challenge and no events.');
  const events = []; let after;
  for (let page = 0; page < 100; page++) {
-  const result = await c.tool(`${c.surface.seed}.events.list`, { ...(after ? { after } : {}), limit: 200 });
+  const result = await c.tool(name, { ...(after ? { after } : {}), limit: 200 });
   const content = result.result?.structuredContent;
-  if (!Array.isArray(content?.events)) throw new Error('events.list did not return {events,cursor}');
+  if (!Array.isArray(content?.events) || content.events.length > 200 || content.events.length && content.cursor !== content.events.at(-1).id) throw new Error('events.list did not return a bounded page with its last event ID as cursor');
   events.push(...content.events);
-  if (content.events.length < 200 || content.cursor === after) break;
+  if (content.events.length < 200) break;
+  if (content.cursor === after || page === 99) throw new Error('Event cursor did not advance to the end within 100 pages');
   after = content.cursor;
  }
  c.add('BASE-AGENT-010.2.events', events.length > 0 && new Set(events.map(event => event.id)).size === events.length && events.every(event => typeof event.id === 'string' && typeof event.type === 'string' && typeof event.uri === 'string' && event.actor && Number.isFinite(Date.parse(event.at))), 'Events must have stable unique ids, type, URI, actor and time.');
+ const eventOnly = await c.tool(name, { limit: 200 }, { token: await accessToken(c, { scope: 'events:read' }) });
+ const eventOnlyRows = eventOnly.result?.structuredContent?.events;
+ const visibleIds = new Set(events.map(event => event.id));
+ c.add('BASE-AGENT-010.2.event-only', eventOnly.status === 200 && Array.isArray(eventOnlyRows) && eventOnlyRows.some(event => event.type === 'policy.adopted')
+  && eventOnlyRows.every(event => visibleIds.has(event.id)), 'The event scope alone must still read visible policy facts without widening visibility.');
+ const erasedApprovals = new Set();
+ for (const id of new Set(rows.flatMap(row => row.approval ? [row.approval.id] : []))) {
+  const { approval } = await c.personJson(`/agents/api/approvals/${encodeURIComponent(id)}`);
+  if (approval.code === 'subject_erased') erasedApprovals.add(`${c.origin}/agents/approvals/${id}`);
+ }
+ if (erasedApprovals.size) c.add('BASE-AGENT-010.4.erased-approvals', events.every(event => !erasedApprovals.has(event.uri)), 'Retained events for still-readable targets must exclude links to erased approvals.');
  for (const type of ['policy.adopted', 'approval.pending', 'approval.decided']) {
   const applicable = type === 'policy.adopted' || rows.some(row => row.approval);
   if (applicable) c.add(`BASE-AGENT-010.6.${type}`, [...events, ...c.effectEvents ?? []].some(event => event.type === type), `Missing ${type} event while readable, including before native erasure.`);
@@ -166,8 +184,8 @@ export async function auditPhase(c) {
  c.add('BASE-AGENT-010.1.effects', !writeTools.size || [...events, ...c.effectEvents ?? []].some(event => event.actor?.kind === 'agent' && !['policy.decision', 'approval.pending', 'approval.decided'].includes(event.type)), 'Completed writes must produce record-change events attributed to the agent while their native resources are readable.');
  if (events.length > 1) {
   const cursor = events[0].id;
-  const replay1 = await c.tool(`${c.surface.seed}.events.list`, { after: cursor, limit: 200 });
-  const replay2 = await c.tool(`${c.surface.seed}.events.list`, { after: cursor, limit: 200 });
+  const replay1 = await c.tool(name, { after: cursor, limit: 200 });
+  const replay2 = await c.tool(name, { after: cursor, limit: 200 });
   const ids = result => result.result?.structuredContent?.events?.map(event => event.id) ?? [];
   const first = ids(replay1), second = ids(replay2);
   c.add('BASE-AGENT-010.3.cursor', first.length > 0 && isDeepStrictEqual(first, second.slice(0, first.length)) && first[0] === events[1].id, 'Replaying one cursor must return the same retained event ids in order.');

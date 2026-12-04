@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import { auditRows } from './audit-rows.mjs';
+import { reviewPages } from './review-pages.mjs';
 import { classIds, errorCode } from './protocol.mjs';
 
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -18,11 +19,11 @@ export async function beforeDestruction(c, name) {
   if (!Array.isArray(events.result?.structuredContent?.events)) throw new Error('Pre-erasure events must be readable');
   (c.effectEvents ??= []).push(...events.result.structuredContent.events);
  }
- const snapshot = await auditRows(c), reviews = await c.personJson('/agents/api/reviews');
- if (!Array.isArray(reviews.reviews) || snapshot.differs !== 0) throw new Error('Pre-erasure audit or review evidence is invalid');
+ const snapshot = await auditRows(c), reviews = await reviewPages(c);
+ if (snapshot.differs !== 0) throw new Error('Pre-erasure audit evidence is invalid');
  c.erasureEvidence ??= new Map(); c.erasureReviews ??= new Map();
  for (const row of snapshot.rows) if (!row.tombstone) c.erasureEvidence.set(row.id, structuredClone(row));
- for (const review of reviews.reviews) if (review.code !== 'subject_erased' && !review.tombstone) c.erasureReviews.set(review.id, structuredClone(review));
+ for (const review of reviews) if (review.code !== 'subject_erased' && !review.tombstone) c.erasureReviews.set(review.id, structuredClone(review));
  return new Set(snapshot.rows.map(row => row.id));
 }
 

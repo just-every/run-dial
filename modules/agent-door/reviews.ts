@@ -8,6 +8,7 @@ import { appendEvents } from './events.ts'
 
 interface SavedReview { decision_id: string; tool: string; classes: ClassAndFacts[]; principal: Principal; reviewers: string[]; undo?: unknown; door: ToolContext['door']; summary?: ApprovalDisplaySummary }
 interface ReviewRecord { id: string; state: string; saved: string; marked_by: string | null; marked_at: string | null }
+const REVIEW_PAGE_SIZE = 200
 export async function openReview(rt: Runtime, tool: string, principal: Principal, decision_id: string, evidence: Evidence, undo: unknown, door: ToolContext['door'], summary?: ApprovalDisplaySummary) {
   const id = crypto.randomUUID()
   const saved: SavedReview = { decision_id, tool, classes: evidence.classes, principal, reviewers: evidence.document.reviewers ?? [], undo, door, summary }
@@ -24,9 +25,18 @@ export function reviewView(rt: Runtime, row: ReviewRecord) {
 export async function reviewDoor(rt: Runtime, request: Request, person: Person, id?: string, action?: string) {
   if (!id) {
     if (request.method !== 'GET') return error('method_not_allowed', 405)
-    const rows = (await rt.options.db.prepare('SELECT * FROM agent_door_reviews ORDER BY rowid DESC LIMIT 200').all<ReviewRecord>()).results
+    const after = new URL(request.url).searchParams.get('after')
+    if (after !== null && (!/^[1-9]\d*$/.test(after) || !Number.isSafeInteger(Number(after)))) return error('invalid_arguments')
+    const db = rt.options.db
+    const page = after === null
+      ? db.prepare('SELECT rowid AS position, * FROM agent_door_reviews ORDER BY rowid DESC LIMIT ?').bind(REVIEW_PAGE_SIZE)
+      : db.prepare('SELECT rowid AS position, * FROM agent_door_reviews WHERE rowid < ? ORDER BY rowid DESC LIMIT ?').bind(Number(after), REVIEW_PAGE_SIZE)
+    const { results: rows } = await page.all<ReviewRecord & { position: number }>()
     const visible = await Promise.all(rows.map(async row => { const saved: SavedReview = JSON.parse(row.saved); return ((saved as any).tombstone ? !!businessRole(rt.options.people, person) : (await matchingRefs(rt, person, saved.principal.person.id, saved.reviewers)).length) ? reviewView(rt, row) : null }))
-    return json({ reviews: visible.filter(row => row !== null) })
+    // Advance past the rows inspected even when their contents are all private.
+    const headers: Record<string, string> = {}
+    if (rows.length === REVIEW_PAGE_SIZE) headers.Link = `</agents/api/reviews?after=${rows.at(-1)!.position}>; rel="next"`
+    return json({ reviews: visible.filter(row => row !== null) }, 200, headers)
   }
   const row = await rt.options.db.prepare('SELECT * FROM agent_door_reviews WHERE id=?').bind(id).first<ReviewRecord>()
   if (!row) return error('not_found', 404)

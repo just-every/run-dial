@@ -94,9 +94,11 @@ export async function auditPage(rt: Runtime, url: URL) {
       const effective = restrictDecision(result, evidence.company_policy)
       if (canonical(row.company_policy ?? null) !== canonical(evidence.company_policy ?? null) || effective.result !== row.decision || effective.result !== evidence.result || JSON.stringify(result.classes) !== JSON.stringify(evidence.rules) || JSON.stringify(result.classes) !== JSON.stringify(row.rules)) differs++
     }
-    if (row.approval) {
+    // Completed executions and replays already carry their recorded approvers.
+    // A pending row can also show live marks, when the request still has them.
+    if (row.approval && row.approval.by.length === 0) {
       const item = await rt.options.db.prepare('SELECT approvals FROM agent_door_approvals WHERE id=?').bind(row.approval.id).first<{ approvals: string }>()
-      row.approval.by = item ? [...new Set((JSON.parse(item.approvals) as Array<{ person: string }>).map(item => item.person))] : []
+      if (item) row.approval.by = [...new Set((JSON.parse(item.approvals) as Array<{ person?: string }>).flatMap(mark => typeof mark.person === 'string' ? [mark.person] : []))]
     }
     if (row.review) row.review.by = (await rt.options.db.prepare('SELECT marked_by FROM agent_door_reviews WHERE id=?').bind(row.review.id).first<{ marked_by: string | null }>())?.marked_by ?? null
     visible.push(row)

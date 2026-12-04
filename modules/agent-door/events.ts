@@ -24,12 +24,14 @@ export async function eventVisible(rt: Runtime, principal: Principal, event: Age
     const row = await rt.options.db.prepare('SELECT saved FROM agent_door_approvals WHERE id=?').bind(event.uri.split('/').pop()).first<{ saved: string }>()
     if (!row) return false
     const saved = JSON.parse(row.saved)
+    if (saved.tombstone) return false
     return person.id === saved.principal.person.id || (await matchingRefs(rt, person, saved.principal.person.id, saved.approvers)).length > 0
   }
   if (event.uri.startsWith(`${rt.options.origin}/agents/reviews/`)) {
     const row = await rt.options.db.prepare('SELECT saved FROM agent_door_reviews WHERE id=?').bind(event.uri.split('/').pop()).first<{ saved: string }>()
     if (!row) return false
     const saved = JSON.parse(row.saved)
+    if (saved.tombstone) return false
     return (await matchingRefs(rt, person, saved.principal.person.id, saved.reviewers)).length > 0
   }
   if (event.uri.startsWith(`${rt.options.origin}/agents/policy/`)) return !!businessRole(rt.options.people, person)

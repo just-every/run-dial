@@ -55,6 +55,7 @@ try {
       const declaration = adapter.deployDeclaration ?? adapter.deploy?.declaration;
       console.log(await checkHostedOutput(process.cwd(), { declaration }));
       await checkHydration(process.cwd(), { pages: adapter.publicPages, declaration, report: lines => lines.forEach(line => console.log(line)) });
+      await run("pnpm", ["run", "verify:agent-door"]);
     }
   }
 } catch (error) { failure = error; }

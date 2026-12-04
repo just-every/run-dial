@@ -27,6 +27,7 @@
     "validate": "node scripts/validate-manifest-contract.mjs",
     "migration:check": "node scripts/check-migrations.mjs",
     "verify": "rer verify",
+    "verify:agent-door": "node --import ./tests/agent-door/use-edition-conformance.mjs ./node_modules/@runeditrun/rer/cli/agent-door.mjs .",
     "review": "node scripts/review.mjs",
     "export": "rer export",
     "import": "rer import",
