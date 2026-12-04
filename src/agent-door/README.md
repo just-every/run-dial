@@ -4,7 +4,7 @@
 verb with its scope, possible classes and contract clauses.
 
 After building, run `pnpm run verify:agent-door` for the full public-door
-journey. Rer 0.2.190 hosts the built Worker with synthetic provider edges, and
+journey. Rer 0.2.191 hosts the built Worker with synthetic provider edges, and
 Dial's conformance copy follows review cursors through all available pages.
 
 To verify custody across the release boundary, build the v0.5.5 checkout with
@@ -15,11 +15,10 @@ upgraded native views.
 
 Dial mounts one copied `createAgentDoor` in the production Worker, inside native
 archive admission and ahead of application authentication and setup redirects.
-The runtime and CLI pin is `rer-v0.2.87`, Base commit
-`62f07fe6ecfdeae1a90bf6e65a02abae288996b3`. Copied transport, policy and validators
-are unchanged. Receipt admission, event visibility and the unit fixture are local
-adaptations recorded in `edition.json` with their original file hashes;
-`base-copies.json` continues to claim only the unchanged source bytes. MCP negotiates `2026-07-28` and `2025-11-25`; `2025-03-26` refuses
+The runtime and CLI pin is `rer-v0.2.191`, Base commit
+`9adaa7ddd1b59e660a05511798ed5ade659ce205`. `base-copies.json` records the
+copied door and acknowledges Dial's adaptations. MCP negotiates `2026-07-28`
+and `2025-11-25`; `2025-03-26` refuses
 with HTTP 400 / JSON-RPC -32022.
 
 The declared capabilities are `tools`, `policy`, `pause`, `audit`, `idempotency`,

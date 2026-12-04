@@ -907,7 +907,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "64e6b2074d4287bc5b8d5ea23bdd7f48c6e1f9396b94188eef0a31f45e597de9",
+      "sha256": "dfb78014c4f78716867f6e1992f6768f29c54fb3ceda37742ba76ab4692e1c0d",
       "executable": false
     },
     "BASELINE.md": {
@@ -943,7 +943,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "75e886e60540ba161a66af1dfeebd104fe4e67ef727eeb17f10de88aac3412ef",
+      "sha256": "979ff67ab3fe7b130c736c4dedc30d2fe948fe54b509d5b3e067688f2e21b6f2",
       "executable": false
     },
     "CLAUDE.md": {
@@ -4443,11 +4443,11 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "d7541229a171532a63a4b7d2ff79d3cf59ff3edc0c280acad76ee6af7d36f2a2",
+      "sha256": "045d22a79c7aeb664e193baf272233facf742bb87f10e5f19020c3cd94258790",
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "ed1096da284ebca1fdf93d1a068ced0962de2d8ae91c6b3a133e542bed0caeee",
+      "sha256": "9fe540b743ca8103c9f591c363968d97cda8d627e7185d38dd53ade440965db6",
       "executable": false
     },
     "public/brand/band.svg": {
@@ -4475,7 +4475,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "ef4eb514acd39349d6733b48aed4d8b418659d8ffb15d8709582c2f1be5755a4",
+      "sha256": "ff6dfa8c7fde76d2e6197f70b0b0ae18d49a14ac59a2a6c9d7f0d3342b422cd2",
       "executable": false
     },
     "RELEASE.md": {
@@ -5407,7 +5407,7 @@
       "executable": false
     },
     "src/agent-door/README.md": {
-      "sha256": "019da4efafdd818dbef3a27b4593578a57d4eeac4b2773be60a885024cc4da26",
+      "sha256": "8bbf0393d89f2e5f97c34ec1a4c2ac719369865584d662b7633ed9c84e5aad01",
       "executable": false
     },
     "src/agent-door/registry-metadata.ts": {
@@ -5575,7 +5575,7 @@
       "executable": false
     },
     "src/core/app/bindings.ts": {
-      "sha256": "de4e35ace2a1165ee2b36e3fe29b3411299e3f5bdc00927051e6a0603ed57c63",
+      "sha256": "44d58040b0b2bbe1d601c96f35ed7b2d353db6c9ddc250b8c24eb29b7751335b",
       "executable": false
     },
     "src/core/app/booking-coordination.ts": {
@@ -5755,7 +5755,7 @@
       "executable": false
     },
     "src/core/app/worker.ts": {
-      "sha256": "00bd0349be7a560990a98d27b376e37f2ae980d7beea9c68c461cc829582d0a5",
+      "sha256": "650c6c48c779426e5b61e0f500d6ac5ca50c9bb38897f88dc24607dfcc59b56e",
       "executable": false
     },
     "src/core/app/workspace-reads.server.ts": {
@@ -9195,7 +9195,7 @@
       "executable": false
     },
     "tests/agent-door/use-edition-conformance.mjs": {
-      "sha256": "e2243d4a99296649d9393025778135e69595d4d7090ba0caa09cb88d349c3098",
+      "sha256": "70a4183d0fbdda88282d7da37b3b6bd7d43c41f73109e1bb3ae538a45fb1bca9",
       "executable": false
     },
     "tests/api-worker.ts": {

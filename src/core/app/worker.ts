@@ -1,5 +1,6 @@
 import { dialAgentDoor } from "../../agent-door/index.server";
 import { operatorNotificationCommand } from "../platform/operator-notification-boundary";
+import { createOwnerMailProofHandler } from "@runeditrun/rer/modules/operator-auth";
 import { withPrivateRequest, privateRequestServices, nativeRequestSession, privateReadTasks, deferPrivateRead } from "./private-request.server";
 // Demo mode's guard comes first, so no later module can keep the real fetch; it does nothing without RER_DEMO=1.
 import { withDemo } from "../../../modules/demo/index.mjs";
@@ -12,10 +13,12 @@ import { lobbyResponse } from "../../base/lobby";
 import { openSessionHome, plainAddressRedirect } from "./app-entry-redirects";
 import { identity } from "../../identity";
 import { ownerClaim } from "../features/operators/owner-claim.server";
+import { operatorAuthConfig } from "../features/operators/auth-config";
+import { createAuthenticationMail } from "../platform/mail/base-mail";
 import { createApp } from "./hono";
 import type { AppBindings } from "./bindings";
 import { createServices, type AppServices } from "./services";
-import { parseRuntimeEnvironment } from "../shared/runtime-env";
+import { parseRuntimeEnvironment, type RuntimeEnvironment } from "../shared/runtime-env";
 import { localRuntimeBindings } from "../shared/local-runtime-bindings";
 import { fetchBuildAsset } from "../platform/build-assets";
 import { isThemeFile } from "../platform/theme-files";
@@ -35,6 +38,9 @@ import { consumeJobs, runScheduledWork } from "./background-work";
 import { connectionWatchObservers } from "./connection-watch";
 
 const claimed = claimedWhen("SELECT 1 FROM operator_setup_identity WHERE singleton_key='default' AND onboarding_completed_at IS NOT NULL LIMIT 1");
+const ownerMailProof = createOwnerMailProofHandler(({ env, runtime }: { env: AppBindings; runtime: RuntimeEnvironment }) => ({
+  db: env.DB, config: operatorAuthConfig(runtime), mailSender: createAuthenticationMail(runtime), mailProofDeployment: env,
+}));
 
 export function createWorker(servicesFactory?: (env: AppBindings) => AppServices) {
 const newServicesFor = servicesFactory ?? ((env: AppBindings) => createServices(env.DB, parseRuntimeEnvironment(env), { fetch: (request: Request) => start.fetch(request) } as Fetcher, { operatorNotifications: operatorNotificationCommand(env.BOOKING_COORDINATOR), files: env.FILES, calendarChanges: coordinatedCalendarChanges(env), connectionWatch: connectionWatchObservers(env) }));
@@ -74,6 +80,11 @@ return {
    if (isPrivateLocalPath(url.pathname)) return new Response("Not found", { status: 404 });
    const runtime = parseRuntimeEnvironment(env);
    if (url.host !== new URL(runtime.APP_URL).host || (request.headers.has("host") && request.headers.get("host") !== new URL(runtime.APP_URL).host)) return new Response("Not found", { status: 404 });
+   if (url.pathname === "/auth/rer-mail-proof") {
+    await admit();
+    const proof = await ownerMailProof(request, { env, runtime });
+    if (proof) return proof;
+   }
    if (url.pathname === "/docs/agents") return (await dialAgentDoor(env, runtime, servicesFor(env)).handle(request))!;
    // Browsers ask for this path on documents with no icon link (the sign-in confirmation); answer with Dial's own icon.
    if (url.pathname === "/favicon.ico" && (request.method === "GET" || request.method === "HEAD")) return new Response(favicon, { headers: { "Content-Type": "image/svg+xml", "Cache-Control": "public, max-age=86400" } });

@@ -1,9 +1,9 @@
 {
   "version": "0.5.6",
   "previousVersion": "0.5.5",
-  "rer": "0.2.190",
+  "rer": "0.2.191",
   "date": "2026-12-04",
-  "publicReleaseNotes": "Dial 0.5.6 brings its agent instructions in line with Base. An agent can supply company answers to set up a booking page with the company\u2019s services and hours. The existing scoped agent door and live /docs/agents reference describe the available scheduling tools. Dial pins rer 0.2.190 and refreshes its shared agent door. The signed-in Agents dashboard links to older reviews (BASE-AGENT-009) and recognizes approvals erased by Dial 0.5.5 (BASE-AGENT-007). Incremental Business reads receive redacted decisions after native erasure (BASE-AGENT-009). Audit retains recorded approval attribution (BASE-AGENT-008), and event reads continue past erased approval and review records (BASE-AGENT-010). The two additive migrations update agent replay custody and Business retirement.",
+  "publicReleaseNotes": "Dial 0.5.6 brings its agent instructions in line with Base. An agent can supply company answers to set up a booking page with the company\u2019s services and hours. The existing scoped agent door and live /docs/agents reference describe the available scheduling tools. Dial pins rer 0.2.191 and uses its shared owner-mail proof route with Dial's native sender. The signed-in Agents dashboard links to older reviews (BASE-AGENT-009) and recognizes approvals erased by Dial 0.5.5 (BASE-AGENT-007). Incremental Business reads receive redacted decisions after native erasure (BASE-AGENT-009). Audit retains recorded approval attribution (BASE-AGENT-008), and event reads continue past erased approval and review records (BASE-AGENT-010). The two additive migrations update agent replay custody and Business retirement.",
   "screenshots": [
     {
       "path": ".github/assets/screenshots/bookings-1600.webp",

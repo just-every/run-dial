@@ -8,6 +8,7 @@ export type AppBindings = {
   SESSION_SECRET: string;
   RER_DEPLOY_SOURCE?: string;
   RER_DEPLOY_FINGERPRINT?: string;
+  RER_DEPLOY_VERSION?: string;
   RER_VERSION?: { id: string };
   OWNER_EMAIL?: string;
   /** Local runtimes only: the checkout's key gate and the dev identity switch. Deploy refuses both. */
