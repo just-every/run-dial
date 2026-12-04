@@ -2,8 +2,8 @@ import { spawn } from "node:child_process";
 import { setTimeout as delay } from "node:timers/promises";
 import { liveGroupMembers, signalOwnedGroup } from "./group.mjs";
 
-export function spawnOwned(command, args, options, { label = "native subprocess", onOutput = () => {}, onPhase = () => {}, supervised = false } = {}) {
-  const child = spawn(command, args, { ...options, detached: true, stdio: "pipe" });
+export function spawnOwned(command, args, options, { label = "native subprocess", onOutput = () => {}, onPhase = () => {}, supervised = false, ipc = false } = {}) {
+  const child = spawn(command, args, { ...options, detached: true, stdio: ipc ? ["pipe", "pipe", "pipe", "ipc"] : "pipe" });
   const state = { spawned: false, error: null, exited: false, closed: false, code: null, signal: null };
   let resolveExit, resolveClose, stopping;
   const exited = new Promise((done) => { resolveExit = done; });

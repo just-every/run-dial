@@ -46,7 +46,7 @@ jobs:
     if: needs.plan.outputs.skip != 'true'
     name: ${{ matrix.name }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: ${{ matrix.timeout || 15 }}
     # Each runner owns its native listeners/state. The slow README installation
     # and real-time Cron journey live in nightly-journeys.yml; all other test
     # files are discovered and assigned exactly once by ci-test-files.mjs.
@@ -62,6 +62,8 @@ jobs:
             args: editor
           - name: Tests 1 of 22
             args: test 0
+            # The full axe journey spends seven minutes in native admission waits.
+            timeout: 20
           - name: Tests 2 of 22
             args: test 1
           - name: Tests 3 of 22

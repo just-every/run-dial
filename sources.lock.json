@@ -875,7 +875,7 @@
       "executable": false
     },
     ".github/workflows/verify.yml": {
-      "sha256": "cda4090545e66665dc8e7224dfd8e76c7519fdd01007b69e9e917d9b0ec5e7d8",
+      "sha256": "1c6b9889d12fffbef37cf8b5d8d1af4c010b419cbc4ed214a6400f4cbffb0ebe",
       "executable": false
     },
     ".gitignore": {
@@ -10759,7 +10759,11 @@
       "executable": false
     },
     "tests/native-process/lifecycle.mjs": {
-      "sha256": "21c050292b1193f08e30751f6aaec7718dc9866a1bd63546dfe2852fffbc471b",
+      "sha256": "3f636e52cdd77d684035c43b5922d50dacf0fad918378e45c70b6003d0d8eba6",
+      "executable": false
+    },
+    "tests/native-process/runtime-fixture.mjs": {
+      "sha256": "dd1aa9921ce89f0cd1d7b4e29b784ff6e9893b56fe038323fee35da152f33680",
       "executable": false
     },
     "tests/native-process/vite.mjs": {
@@ -11031,7 +11035,7 @@
       "executable": false
     },
     "tests/requests/runtime.mjs": {
-      "sha256": "af3d9e947fc5143addb54169bcbf8907e92a1f5bfad9168ea91a65adb00d0dc8",
+      "sha256": "b62c9c8369a11df3c2bd87e1991d3ab4d6f24586b2da5ce6de114669730bfba1",
       "executable": false
     },
     "tests/rer-command.mjs": {
@@ -11071,7 +11075,7 @@
       "executable": false
     },
     "tests/runtime-server.mjs": {
-      "sha256": "cf27ddea1264753a1d363f30f1178f1156751ce36d9e6ef3c84799d1bd5327ab",
+      "sha256": "edcfa15570a93b1379dede08ee5d8c13579708c0f89fceedd65f03fe6fda10a1",
       "executable": false
     },
     "tests/runtime-vars.mjs": {
@@ -11079,7 +11083,7 @@
       "executable": false
     },
     "tests/runtime.test.mjs": {
-      "sha256": "187c6a45be21eecb08f43a1d9989770bf91849f9873d02346ec4d2d16b8ccb3b",
+      "sha256": "603448d3fc7e30f327175c72596787b26c7b253e3a3fae9f1875f8ff122fa6f9",
       "executable": false
     },
     "tests/scheduling-report.test.mjs": {

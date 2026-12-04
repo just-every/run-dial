@@ -3,9 +3,8 @@ import { DatabaseSync } from "node:sqlite";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
-import { setTimeout as delay } from "node:timers/promises";
-import { stripVTControlCharacters } from "node:util";
 import { spawnOwned } from "../native-process/lifecycle.mjs";
+import { startRuntimeFixture } from "../native-process/runtime-fixture.mjs";
 
 const cwd = new URL("../../", import.meta.url);
 
@@ -36,30 +35,14 @@ export async function startWorker(context) {
       probe.once("error", reject);
       probe.listen(Number(port), "127.0.0.1", () => probe.close((error) => error ? reject(error) : done()));
     });
-    // Only this generation's output can establish its successful strict-port
-    // bind. runtime-server's health message alone could come from an occupant.
     output.text = "";
-    worker = spawnOwned(process.execPath, ["tests/runtime-server.mjs"], { cwd, env }, {
-      label: "request runtime", supervised: true, onOutput: (chunk) => { output.text += chunk; }, onPhase,
+    const start = startRuntimeFixture(env, {
+      signal: context.signal, label: "request runtime", onOutput: (chunk) => { output.text += chunk; }, onPhase,
     });
+    worker = start.owned;
     processes.push(worker);
-    for (let attempt = 0; attempt < 480; attempt += 1) {
-      worker.assertRunning();
-      const bound = stripVTControlCharacters(output.text).split("\n")
-        .some((line) => line.trim() === `➜  Local:   ${origin}/`);
-      if (bound) {
-        let healthy = false;
-        try { healthy = (await fetch(`${origin}/health`, { signal: AbortSignal.timeout(1000) })).ok; }
-        catch { /* The owned native Worker is still starting. */ }
-        worker.assertRunning();
-        if (healthy) {
-          onPhase({ label: "request runtime", phase: "ready", pid: worker.child.pid });
-          return;
-        }
-      }
-      await delay(125);
-    }
-    throw new Error("request Worker did not become healthy after its own listener bound");
+    await start.ready;
+    onPhase({ label: "request runtime", phase: "ready", pid: worker.child.pid });
   }
 
   async function update(command) {

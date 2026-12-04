@@ -6,6 +6,7 @@ import test from "node:test";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { contractTitle } from "./contract.mjs";
+import { startRuntimeFixture } from "./native-process/runtime-fixture.mjs";
 
 const port = String(15710);
 const origin = `http://127.0.0.1:${port}`;
@@ -14,19 +15,15 @@ const isolatedWranglerConfig = `.wrangler-${isolatedEnvironment}.toml`;
 
 test("operator authentication is non-enumerating, local-only, replay-safe, and revocable", async (context) => {
   const persistState = await mkdtemp(resolve(tmpdir(), "dial-runtime-"));
-  const server = spawn(process.execPath, ["tests/runtime-server.mjs"], {
-    cwd: new URL("../", import.meta.url),
-    env: { ...process.env, OWNER_EMAIL: "operator@dial.test", SETUP_TOKEN: "dial-test-only-setup-token-at-least-32", MAIL_FROM: "no-reply@dial.test", DIAL_PORT: port, DIAL_PERSIST_STATE_DIR: persistState, DIAL_DEV_ENV: isolatedEnvironment, DIAL_WRANGLER_CONFIG_PATH: isolatedWranglerConfig, DIAL_INSPECTOR_PORT: "15720" },
-    stdio: "pipe",
-    detached: true,
+  const env = { ...process.env, OWNER_EMAIL: "operator@dial.test", SETUP_TOKEN: "dial-test-only-setup-token-at-least-32", MAIL_FROM: "no-reply@dial.test", DIAL_PORT: port, DIAL_PERSIST_STATE_DIR: persistState, DIAL_DEV_ENV: isolatedEnvironment, DIAL_WRANGLER_CONFIG_PATH: isolatedWranglerConfig, DIAL_INSPECTOR_PORT: "15720" };
+  const server = startRuntimeFixture(env, { signal: context.signal, label: "operator auth runtime" });
+  context.after(async () => {
+    await server.owned.stop();
+    await rm(persistState, { recursive: true, force: true });
+    await rm(new URL(`../.dev.vars.${isolatedEnvironment}`, import.meta.url), { force: true });
+    await rm(new URL(`../${isolatedWranglerConfig}`, import.meta.url), { force: true });
   });
-  context.after(() => stopServer(server));
-  context.after(() => rm(persistState, { recursive: true, force: true }));
-  context.after(() => rm(new URL(`../.dev.vars.${isolatedEnvironment}`, import.meta.url), { force: true }));
-  context.after(() => rm(new URL(`../${isolatedWranglerConfig}`, import.meta.url), { force: true }));
-
-  const output = captureOutput(server);
-  await waitForHealth(server, output);
+  await server.ready;
   await context.test(contractTitle("HOME-001", "a fresh installation serves the unclaimed Lobby and setup state without a session"), async () => {
     const fresh = await fetch(`${origin}/`);
     assert.equal(fresh.status, 200, "the installed front door renders without a host profile");
@@ -287,35 +284,6 @@ async function requestMagicLink(email) {
     headers: { Origin: origin, "content-type": "application/json" },
     body: JSON.stringify({ email }),
   });
-}
-
-function captureOutput(server) {
-  const output = { text: "" };
-  server.stdout?.on("data", (chunk) => { output.text += chunk; });
-  server.stderr?.on("data", (chunk) => { output.text += chunk; });
-  return output;
-}
-
-async function waitForHealth(server, output) {
-  for (let attempt = 0; attempt < 480; attempt += 1) {
-    if (server.exitCode !== null) throw new Error(`pnpm dev exited: ${output.text.slice(-4_000)}`);
-    try {
-      if ((await fetch(`${origin}/health`)).ok) return;
-    } catch {
-      // The Worker is still starting.
-    }
-    await new Promise((resolve) => setTimeout(resolve, 125));
-  }
-  throw new Error(`pnpm dev did not become healthy within 60 seconds: ${output.text.slice(-4_000)}`);
-}
-
-function stopServer(server) {
-  if (server.exitCode !== null) return;
-  try {
-    process.kill(-server.pid, "SIGTERM");
-  } catch {
-    server.kill("SIGTERM");
-  }
 }
 
 function executeD1(persistState, command) {
