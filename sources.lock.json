@@ -1043,7 +1043,7 @@
       "executable": false
     },
     "ERASURE.md": {
-      "sha256": "2cfde571244bf426b7d1024d6e26bc95761dff1c44b966b1307849b315cdfc7f",
+      "sha256": "479daa92ee7b55606ef0d589959a778dc63010f6dea332f7bbb26976fcd6eed7",
       "executable": false
     },
     "eslint.config.mjs": {
@@ -5347,7 +5347,7 @@
       "executable": false
     },
     "src/agent-door/erasure.ts": {
-      "sha256": "af72b5ee592417c62224e1b3d4fbaaed305e0f00ab5d8c72bcdc825a293e14d6",
+      "sha256": "38bc45f766e73d915b3755059b91ea686c8e8f08c51c06c6674457f3580c63ad",
       "executable": false
     },
     "src/agent-door/event-configuration-tools.ts": {
@@ -6675,7 +6675,7 @@
       "executable": false
     },
     "src/core/features/erasure/person.ts": {
-      "sha256": "eb24b6dc7aaba19673fd8487c66a9d50c59f28dfa4afe8867f1702c6f2beb4cf",
+      "sha256": "356ef2ebecaf1184e497db01830de12350d9de96fa02225cf905c603fbb7b019",
       "executable": false
     },
     "src/core/features/erasure/portability.ts": {

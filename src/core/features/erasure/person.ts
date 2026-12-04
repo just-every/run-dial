@@ -48,10 +48,10 @@ export class PersonErasure {
     // A failed request leaves this admission closed and visible to the next preview.
     // It carries no authority: every retry still needs a native session and confirmation.
     const id=await admitPersonScope(this.db,records,session,proposedId,operatorIdentityRetained);
-    const pending=await this.db.prepare("SELECT addresses_json FROM person_erasure_locks WHERE email=?").bind(email).first<{addresses_json:string}>();
+    const pending=await this.db.prepare("SELECT addresses_json,requested_at FROM person_erasure_locks WHERE email=?").bind(email).first<{addresses_json:string;requested_at:string}>();
     if(!pending)throw new ErasureError("erasure_incomplete",503);
     const addresses=[...new Set([...records.addresses,...JSON.parse(pending.addresses_json) as string[]])];
-    await eraseAgentCustody(this.db, [...records.emails, ...records.bookings, ...records.requests, ...records.approvals]);
+    await eraseAgentCustody(this.db, [...records.emails, ...records.bookings, ...records.requests, ...records.approvals], {erasure_id: id, at: pending.requested_at});
     for (const alias of records.emails) {
       await this.processors?.prepare(alias,id,session.id);
       await erasePendingPayments(this.db,alias,session,cleanupPending);
