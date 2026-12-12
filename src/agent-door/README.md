@@ -5,8 +5,8 @@ verb with its scope, possible classes and contract clauses.
 
 Dial mounts one copied `createAgentDoor` in the production Worker, inside native
 archive admission and ahead of application authentication and setup redirects.
-The runtime and CLI pin is `rer-v0.2.242`, Base commit
-`a42ed233352a547f547abe4cd92c08898c6a5161`. The copy record acknowledges
+The runtime and CLI pin is `rer-v0.2.243`, Base commit
+`e26d9cc6697772b6444498cb0c417ba61ce10cd8`. The copy record acknowledges
 Dial's native receipt admission, event visibility and unit fixture adaptations
 against this release. MCP negotiates `2026-07-28` and `2025-11-25`.
 `2025-03-26` refuses with HTTP 400 and JSON-RPC -32022.

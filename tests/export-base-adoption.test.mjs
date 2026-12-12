@@ -77,6 +77,9 @@ contract('DATA-001', 'the actual Base cancellation ledger survives the full popu
     assert.ok(copiedWorkflow, 'the actual event duplication creates an attached workflow');
     assert.equal(copiedWorkflow.enabled, 1, 'local duplication preserves explicit enablement');
     assert.notEqual(copiedWorkflow.id, source.db.prepare("SELECT id FROM workflow_rules WHERE event_type_id='event_types-1'").get().id);
+    const denial = source.db.prepare('UPDATE agent_door_access_revocations SET token_exp=? RETURNING *')
+      .get(Math.floor(Date.now() / 1000) + 3600);
+    assert.ok(denial);
     const archive = await createArchive(testPlatform(source.db));
     const archivedCopy = archive.tables.find(table => table.name === 'workflow_rules').rows.find(row => row.id === copiedWorkflow.id);
     assert.deepEqual({ ...archivedCopy, enabled: copiedWorkflow.enabled, enabled_at: copiedWorkflow.enabled_at }, { ...copiedWorkflow }, 'archive preserves the complete copied configuration with only outbound authority disabled');
@@ -138,6 +141,8 @@ contract('DATA-001', 'the actual Base cancellation ledger survives the full popu
     const restoreStart = Date.now();
     await restoreArchive(destination, archive);
     const restoreEnd = Date.now();
+    assert.deepEqual(target.db.prepare('SELECT * FROM agent_door_access_revocations').all(), [denial],
+      'restoring a booking must preserve the unexpired Business token denial');
     await localeProjectionRestored(source.db, target.db, workflowCopyId);
     await clientProjectionRestored(source.db, target.db, remembered);
     assert.equal(target.db.prepare("SELECT role FROM oa_operators WHERE id='synthetic-dial-archive-admin'").get().role,'admin','native API administrators retain their role without inheriting owner authority');

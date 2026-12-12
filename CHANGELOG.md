@@ -7,7 +7,8 @@ A company’s agent can fill the first booking page using
 `rer setup --answers`. The existing scoped agent door lists Dial’s scheduling
 tools, with a live reference at `/docs/agents`.
 
-Dial pins rer 0.2.242. The agent door supports signed Business decision relay,
+Dial pins rer 0.2.243. Business can verify the active owner after setup.
+The agent door supports signed Business decision relay,
 retained event reads and durable Business access revocations. Erasing a client
 clears linked approval details and replay results.
 

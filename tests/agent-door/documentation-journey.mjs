@@ -40,12 +40,38 @@ export default async function documentationJourney() {
     assert.equal(owner.status, 303, 'claim the disposable production installation through its native signed door');
     const cookie = owner.headers.getSetCookie().map(value => value.split(';', 1)[0]).join('; ');
     await owner.body?.cancel();
+    await hosted.rebind(['SETUP_TOKEN']);
     const db = await hosted.database('DB');
     // Seed private, realistic text through the native owner route, never SQL writes.
     const privateText = 'synthetic-dial-private <script>window.privateLeak=true</script> & "owner"';
     const saved = await request(origin + '/api/app/profile', { method: 'PATCH', headers: { Origin: origin, Cookie: cookie, 'Content-Type': 'application/json' }, body: JSON.stringify({ handle: 'synthetic-dial-owner', name: 'Avery Chen', title: 'Scheduling coordinator', biography: privateText, timezone: 'UTC', focusAreas: [], socialProof: [] }) });
     assert.equal(saved.status, 200); await saved.body?.cancel();
     const identity = await db.prepare("SELECT operator_id FROM operator_setup_identity WHERE singleton_key='default'").first();
+    // After setup, Business must still be able to identify the same active native owner without a cookie.
+    const challenge = randomUUID();
+    const grant = claims => signJws(pair.privateKey, kid, 'rer-import-grant+jwt', {
+      v: 1, iss: issuer, aud: origin, installationId, email, jti: challenge, iat, exp: iat + 300,
+      action: 'owner-claim-status', ...claims,
+    });
+    const status = async (authorization, body = {}) => request(origin + '/api/rer/owner-claim-status', {
+      method: 'POST', headers: { 'content-type': 'application/json', authorization }, body: JSON.stringify(body),
+    });
+    const authorized = 'Bearer ' + await grant({});
+    for (const [response, code] of [
+      [await status(''), 401],
+      [await status('Bearer ' + await grant({ installationId: randomUUID() })), 403],
+      [await status('Bearer ' + await grant({ action: 'owner-claim' })), 403],
+      [await status(authorized, { extra: true }), 400],
+    ]) {
+      assert.equal(response.status, code);
+      assert.deepEqual(Object.keys(await response.json()), ['error']);
+    }
+    const verified = await status(authorized);
+    assert.equal(verified.status, 200);
+    assert.equal(verified.headers.get('cache-control'), 'no-store');
+    const result = await verified.json();
+    assert.deepEqual([result.challenge, result.email, result.appOrigin, result.installationId], [challenge, email, origin, installationId]);
+    assert.deepEqual(result.owner, { id: identity.operator_id, role: 'owner', status: 'active' });
     const settings = await signJws(pair.privateKey, kid, 'rer-business-settings+jwt', { v: 1, iss: issuer, aud: origin, sub: installationId, business: 'synthetic-dial-1', email, owner_id: identity.operator_id, jti: randomUUID(), iat, exp: iat + 300, rev: 1, values: {}, logo: null, team: null });
     const paired = await request(origin + '/api/rer/business-settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ settings }) });
     assert.equal(paired.status, 200); await paired.body?.cancel();

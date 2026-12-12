@@ -859,7 +859,7 @@
       "executable": false
     },
     ".github/workflows/nightly-journeys.yml": {
-      "sha256": "f35369ca1ba4ed9f9109bd3a9c2137c7263daab097107955259c7272326b3cb1",
+      "sha256": "d67a042371fa666fa7f22f9e239946d21ad89ec1173421159bd11d92050d21e9",
       "executable": false
     },
     ".github/workflows/rer-managed.yml": {
@@ -875,7 +875,7 @@
       "executable": false
     },
     ".github/workflows/verify.yml": {
-      "sha256": "c3a2250dc9c72578f77a5c80d5f570d736fa44f811db89b31e2408f1cc322d45",
+      "sha256": "eaafb3392e8d7435d1307cea6d00edb3de31b9e35f8f77090497603acb50154a",
       "executable": false
     },
     ".gitignore": {
@@ -907,7 +907,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "5cdab21b1b6965ab886e45d130fc091744666e11e101eef5a9bd33325dbcd998",
+      "sha256": "b6ea6e275ffab603d469eaee8828674bfd7cf7512e48196d082b27bee2ab290d",
       "executable": false
     },
     "BASELINE.md": {
@@ -943,7 +943,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "c49444f54e93a755440fd62ddffec266fea09daa6d88d3d35009cbc5925e2b4a",
+      "sha256": "a3078d669424e4c2c9ede8fb72f22318bc58312c8bb53680f6fc5599208aa470",
       "executable": false
     },
     "CLAUDE.md": {
@@ -4535,11 +4535,11 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "c37c9365d5d5a4e6c1bebc82472fab051531b4dfbaf400bb0d03ad8efc4fed7c",
+      "sha256": "9972bac391c8df7f99b080bcb71490610553a631fc331471af0917688559d065",
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "dc3ec726c07d234db67a7c2ea09d78a7ebf396ad6d2e3d8bfc6200b641d40582",
+      "sha256": "26fb13a884b0f16ace48701c3d8beaadbab37a9c54c6c7e3b7e45a6bc150b22c",
       "executable": false
     },
     "public/brand/band.svg": {
@@ -4567,7 +4567,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "2fd7a04918c4e500e61719229aed6e9aef31edfed9d838d5346d825b603a7058",
+      "sha256": "8b64c0522f27a30c584aedf2041b12d9d61e3c732bd075a92a9d6b9bd4817ed1",
       "executable": false
     },
     "RELEASE.md": {
@@ -5499,7 +5499,7 @@
       "executable": false
     },
     "src/agent-door/README.md": {
-      "sha256": "d9e8534a3c28a7f9006cde9adf0ec258f46a4fd82fe61100a0bae4f1f1f93a50",
+      "sha256": "56361af53de2d2d446f1881cb44b8cf7826f5204e10899332f9943537b7e4e61",
       "executable": false
     },
     "src/agent-door/registry-metadata.ts": {
@@ -9259,7 +9259,7 @@
       "executable": false
     },
     "tests/agent-door/documentation-journey.mjs": {
-      "sha256": "d9d01d05d0dde923852479c3550580c0f1e5e1f1d158cc40351339b2728c4193",
+      "sha256": "49d8d7f68bf770d62d3aec660776c478a2cbcb40d9fff51afbf602f145a480e0",
       "executable": false
     },
     "tests/agent-door/native-calendar.mjs": {
@@ -10123,7 +10123,7 @@
       "executable": false
     },
     "tests/export-base-adoption.test.mjs": {
-      "sha256": "45f927227efba0eb6929ab71af7640414bf6ccb21be310925096180778a85d60",
+      "sha256": "b0e1ffeaf673ca675dd60ee0de9bdd699a5d00cbeae901834e3fdc8caa323581",
       "executable": false
     },
     "tests/export-creation-guards.test.mjs": {
