@@ -5,7 +5,7 @@ import {connectCalendar} from './native-calendar.mjs';
 
 let round=0;
 export default async function prepare(context) {
- const {request,origin,cookie}=context;
+ const {request,origin,cookie,database}=context;
  const index=round++;
  const headers={Origin:origin,Cookie:cookie,'Content-Type':'application/json','CF-Connecting-IP':`192.0.2.${index+1}`};
  const clientTarget=`synthetic-dial-${index*4+1}@example.invalid`,clientSource=`synthetic-dial-${index*4+2}@example.invalid`;
@@ -19,10 +19,20 @@ export default async function prepare(context) {
  const date=new Date(Date.now()+(3+index)*86400000);date.setUTCHours(12,0,0,0);
  const selection={startAt:date.toISOString(),inviteeTimezone:'UTC'};
  const selected=await data(`/api/public/book/${profile.handle}/${event.slug}/selection`,selection);
- await data(`/api/public/book/${profile.handle}/${event.slug}/confirm`,{...selection,nonce:selected.nonce,name:'Jordan Rivera',email:clientTarget,answers:{}});
+ const confirmPath=`/api/public/book/${profile.handle}/${event.slug}/confirm`;
+ const targetBooking=await data(confirmPath,{...selection,nonce:selected.nonce,name:'Jordan Rivera',email:clientTarget,answers:{}});
  const later=new Date(date.getTime()+3600000).toISOString();
  const selected2=await data(`/api/public/book/${profile.handle}/${event.slug}/selection`,{...selection,startAt:later});
- await data(`/api/public/book/${profile.handle}/${event.slug}/confirm`,{...selection,startAt:later,nonce:selected2.nonce,name:'Morgan Ellis',email:clientSource,answers:{}});
+ const sourceBooking=await data(confirmPath,{...selection,startAt:later,nonce:selected2.nonce,name:'Morgan Ellis',email:clientSource,answers:{}});
+ const db=await database('DB');
+ for(const receipt of [targetBooking,sourceBooking]){
+  assert.ok(receipt.bookingReference,'the public confirmation returns a native booking reference');
+  const booked=await db.prepare('SELECT state,event_type_id FROM bookings WHERE id=?').bind(receipt.bookingReference).first();
+  assert.equal(booked?.state,'confirmed');
+  assert.equal(booked.event_type_id,event.id);
+  const upsert=await db.prepare("SELECT 1 AS queued FROM delivery_outbox WHERE kind='calendar_upsert' AND booking_id=?").bind(receipt.bookingReference).first();
+  assert.ok(upsert?.queued,'the connected booking schedules its native calendar write');
+ }
  const link=await data('/api/app/booking-links',{eventTypeId:event.id,kind:'single_use',expiresAt:new Date(Date.now()+86400000).toISOString(),offeredStarts:[new Date(date.getTime()+7200000).toISOString()],holdHours:12});
  const poll=await data('/api/app/polls',{eventTypeId:event.id,title:'Planning alternatives',participants:[{name:'Sam Patel',email:'synthetic-dial-3@example.invalid'}],starts:[new Date(date.getTime()+10800000).toISOString(),new Date(date.getTime()+14400000).toISOString()],closesAt:new Date(Date.now()+86400000).toISOString(),hold:true,showTally:false});
  const requestBody={inviteeName:'Taylor Brooks',inviteeEmail:'synthetic-dial-4@example.invalid',inviteeTimezone:'UTC',note:'Please find another time.',windows:[{date:date.toISOString().slice(0,10),startMinute:1020,endMinute:1080}]};

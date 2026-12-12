@@ -2,7 +2,6 @@ import type { MailMessage, MailSender } from "./types";
 import { checkMailProvider } from "./connection";
 import { BaseMailSender } from "./base-mail";
 import { ProviderFailure } from "../calendar/types";
-// @ts-expect-error Base portable ESM has no declaration file.
 import { verifyWebhook } from "../../../../modules/mail/index.mjs";
 export type ResendConfiguration = { apiKey: string; fromEmail: string };
 

@@ -4,8 +4,9 @@
 // a hidden provider's button is simply absent.
 import { escapeHtml } from '../http.mjs';
 import { normalizeEmail, safeReturnTo } from '../policy.mjs';
-import { pageResponse } from '../page.mjs';
+import { pageResponse, signInWording } from '../page.mjs';
 import { oneClickPage } from './one-click.mjs';
+import { OWNER_KEY_SIGNIN_PATH } from '../owner-key.mjs';
 
 const NOTICES = {
   sent: ['status', 'If this address can sign in here, a sign-in link is on its way. Open it on this device and press Confirm.'],
@@ -43,22 +44,22 @@ const hidden = returnTo => `<input type="hidden" name="returnTo" value="${escape
  * links(request) may return [{ href, label }] shown under the form (same-origin paths only).
  * `?login_hint=<email>` prefills the email field of the email-link form.
  */
-export function createSignInHandler(auth, { setup, links, defaultReturnTo = '/app' } = {}) {
+export function createSignInHandler(auth, { setup, links, note, defaultReturnTo = '/app' } = {}) {
   const path = new URL(auth.presentation.signInPath, 'https://signin.invalid').pathname;
   return async function signIn(request) {
     const url = new URL(request.url);
     if (url.pathname !== path || !['GET', 'HEAD'].includes(request.method)) return null;
-    const branding = auth.presentation;
+    const branding = auth.publicPresentation ? await auth.publicPresentation() : auth.presentation;
     const returnTo = safeReturnTo(url.searchParams.get('returnTo'), defaultReturnTo);
     const hint = emailHint(url.searchParams.get('login_hint'));
+    const providers = auth.providers ? (await auth.providers.list()).filter(p => p.visible) : [];
     const people = await auth.oneClick?.people(request);
-    if (people?.length) return oneClickPage({ branding, method: request.method, people: people.map(person => {
+    if (people?.length) return oneClickPage({ branding, method: request.method, providers, returnTo, people: people.map(person => {
       const href = new URL(person.href, url.origin);
       href.searchParams.set('returnTo', returnTo);
       return { ...person, href: href.pathname + href.search };
     }) });
-    const providers = auth.providers ? (await auth.providers.list()).filter(p => p.visible) : [];
-    const parts = [];
+    const parts = [signInWording(branding)];
     const emailAvailable = auth.emailSignInAvailable;
     const notice = noticeFor(url.searchParams.get('notice'), emailAvailable)
       ?? (!emailAvailable && !providers.length ? NOTICES.mail_unavailable : null);
@@ -72,9 +73,11 @@ export function createSignInHandler(auth, { setup, links, defaultReturnTo = '/ap
       if (emailAvailable) parts.push('<p class="divider">or</p>');
     }
     if (emailAvailable) parts.push(`<form method="post" action="/auth/magic-link">${hidden(returnTo)}<label for="signin-email">Email</label><input id="signin-email" name="email" type="email" autocomplete="email" required maxlength="254"${hint ? ` value="${escapeHtml(hint)}"` : ''}><button type="submit">Email a sign-in link</button></form>`);
+    if (emailAvailable && typeof note === 'string' && note) parts.push(`<p class="notice" role="note">${escapeHtml(note)}</p>`);
     for (const link of (await links?.(request)) ?? []) {
       if (typeof link?.href === 'string' && /^\/(?!\/)[^\s\\]*$/.test(link.href) && typeof link.label === 'string') parts.push(`<p class="secondary-link"><a href="${escapeHtml(link.href)}">${escapeHtml(link.label)}</a></p>`);
     }
+    if (auth.ownerKey) parts.push(`<p class="secondary-link"><a href="${OWNER_KEY_SIGNIN_PATH}">Sign in with your owner key</a></p>`);
     const firstOwner = await setup?.(request);
     if (firstOwner) {
       parts.push(`<h2>Set up the first owner</h2><p>${escapeHtml(firstOwner.instructions ?? 'Use the setup token from your deployment.')}</p><form method="post" action="/auth/bootstrap">${hidden(returnTo)}<label for="setup-name">Your name</label><input id="setup-name" name="displayName" autocomplete="name" required maxlength="120"><label for="setup-token">Setup token</label><input id="setup-token" name="token" type="password" autocomplete="off" required><button type="submit">Create owner and sign in</button></form>`);

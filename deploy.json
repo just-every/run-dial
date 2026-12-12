@@ -37,6 +37,11 @@
       "environment": "SETUP_TOKEN"
     },
     {
+      "binding": "RER_AGENT_INSTALLER_KEYS",
+      "environment": "RER_AGENT_INSTALLER_KEYS",
+      "optional": true
+    },
+    {
       "binding": "MAIL_API_KEY",
       "environment": "MAIL_API_KEY",
       "optional": true

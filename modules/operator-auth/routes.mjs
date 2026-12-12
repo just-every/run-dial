@@ -1,5 +1,8 @@
+import { terminalHelp } from './terminal-guidance.mjs';
 import { rejectedResponse } from './rejected-response.mjs';
 import { identitySettingsPage } from './accounts/settings-page.mjs';
+import { settingsRefusalPage } from './page.mjs';
+import { representation } from './representation.mjs';
 import { confirmationResponse } from './identity/email-link/confirmation.mjs';
 import { createOidcHandler } from './identity/oidc/index.mjs';
 import { AuthError } from './errors.mjs';
@@ -7,6 +10,10 @@ import { securityHeaders, requireLoopback } from './http.mjs';
 import { safeReturnTo } from './policy.mjs';
 import { readInput, readParameters } from './input.mjs';
 import { OWNER_SIGNIN_PATH } from './owner-signin-grant.mjs';
+import { OWNER_KEY_PATH, OWNER_KEY_SIGNIN_PATH } from './owner-key.mjs';
+import { MAIL_PROOF_PATH } from './mail-proof.mjs';
+import { mailProofRoute } from './mail-proof-route.mjs';
+const ONE_CLICK_REFUSED = 'This sign-in link did not open here. Open the link from the app itself, or run ~/.local/bin/rer dev --as followed by the email address from the project folder.' + ' ' + terminalHelp;
 function json(value, status = 200) { return Response.json(value, { status, headers: securityHeaders() }); }
 function seeOther(location, cookie) { return new Response(null, { status: 303, headers: { ...securityHeaders(), ...(cookie ? { 'Set-Cookie': cookie } : {}), Location: location } }); }
 // A native HTML form (the sign-in page before any script) gets a page back; an
@@ -30,10 +37,12 @@ export function createAuthHandler(auth) {
       const providerResponse = await oidc?.(request);
       if (providerResponse) return providerResponse;
       if (!path.startsWith('/auth/')) return null;
+      if (path === MAIL_PROOF_PATH) return await mailProofRoute(request, url, auth.ownerMailProof);
       if (path === '/auth/one-click' && auth.oneClick) {
         const value = await auth.oneClick.enter(request, readParameters(url.searchParams));
         return seeOther(value.returnTo, value.cookie);
       }
+      if (path === OWNER_KEY_PATH || path === OWNER_KEY_SIGNIN_PATH) return auth.ownerKey ? await auth.ownerKey(request) : json({ error: 'not_found' }, 404);
       if (path.startsWith('/auth/oidc/')) return json({ error: 'not_found' }, 404);
       if (path === '/auth/review-session') requireLoopback(request);
       if (path === '/auth/confirm' && ['GET', 'HEAD'].includes(request.method)) {
@@ -60,12 +69,19 @@ export function createAuthHandler(auth) {
           return person ? { ...operator, signInUrl: person.href } : operator;
         }));
       }
+      if (auth.scheduledPolicies && path === '/auth/policies' && request.method === 'GET') return json(await auth.scheduledPolicies.list(request));
+      if (auth.scheduledPolicies && path === '/auth/policy-runs' && request.method === 'GET') return json(await auth.scheduledPolicies.runs(request));
       if (path === '/auth/sessions' && request.method === 'GET') return json(await auth.listSessions(request, readParameters(url.searchParams).operatorId));
       if (path === '/auth/domain-rules' && request.method === 'GET') return json(await auth.listDomainRules(request));
-      if (path === '/auth/settings/identity' && request.method === 'GET') {const value=await auth.identitySettings(request);return /text\/html/.test(request.headers.get('accept')??'')?await identitySettingsPage(value,auth.presentation):json(value);}
+      if (path === '/auth/settings/identity' && ['GET', 'HEAD'].includes(request.method)) {
+        const value = { ...await auth.identitySettings(request), ...(auth.businessSettingsInfo ? { business: await auth.businessSettingsInfo(request) } : {}) };
+        return representation(request) === 'html'
+          ? await identitySettingsPage(value, auth.publicPresentation ? await auth.publicPresentation() : auth.presentation, { saved: url.searchParams.get('saved') === '1', method: request.method })
+          : request.method === 'HEAD' ? new Response(null, { headers: { ...securityHeaders(), 'content-type': 'application/json' } }) : json(value);
+      }
       if (path === '/auth/providers' && request.method === 'GET') return json(await auth.listProviders(request));
-      const posts = new Set(['/auth/bootstrap', '/auth/magic-link', '/auth/confirm', '/auth/signout', '/auth/invite', '/auth/invite/cancel', '/auth/review-session',
-        '/auth/operator/status', '/auth/operator/role', '/auth/session/revoke', '/auth/step-up', '/auth/domain-rules', '/auth/providers/unlink', '/auth/providers/relink', '/auth/settings/identity', '/auth/setup-complete', OWNER_SIGNIN_PATH, '/auth/email', '/auth/display-name']);
+      const posts = new Set(['/auth/bootstrap', '/auth/owner-magic-link', '/auth/magic-link', '/auth/confirm', '/auth/signout', '/auth/invite', '/auth/invite/cancel', '/auth/review-session',
+        '/auth/policy/approve', '/auth/policy/revoke', '/auth/operator/status', '/auth/operator/role', '/auth/session/revoke', '/auth/step-up', '/auth/domain-rules', '/auth/providers/unlink', '/auth/providers/relink', '/auth/settings/identity', '/auth/settings/business', '/auth/setup-complete', OWNER_SIGNIN_PATH, '/auth/email', '/auth/display-name']);
       if (!posts.has(path)) return json({ error: 'not_found' }, 404);
       if (request.method !== 'POST') return json({ error: 'method_not_allowed' }, 405);
       const query = readParameters(url.searchParams);
@@ -74,10 +90,23 @@ export function createAuthHandler(auth) {
       if (Object.hasOwn(query, 'token')) throw new AuthError('invalid_input');
       form = formPost(request) && ['/auth/magic-link', '/auth/step-up'].includes(path);
       const input = await readInput(request);
+      if (path.startsWith('/auth/policy/') && !auth.scheduledPolicies) return json({ error: 'not_found' }, 404);
       switch (path) {
-        case '/auth/settings/identity': {const value=await auth.setIdentitySettings(request,formPost(request)?{idpSignIn:input.idpSignIn==='true'}:input);return formPost(request)?seeOther('/auth/settings/identity'):json(value);}
+        case '/auth/policy/approve': return json(await auth.scheduledPolicies.approve(request, input));
+        case '/auth/policy/revoke': await auth.scheduledPolicies.revoke(request, input); return json({ revoked: true });
+        case '/auth/settings/identity': {
+          const value = await auth.setIdentitySettings(request, formPost(request) ? { idpSignIn: input.idpSignIn === 'true' } : input);
+          return formPost(request) ? seeOther('/auth/settings/identity?saved=1') : json(value);
+        }
+        case '/auth/settings/business': {
+          if (!auth.stopBusinessSettings) return json({ error: 'not_found' }, 404);
+          const value = await auth.stopBusinessSettings(request);
+          return formPost(request) ? seeOther('/auth/settings/identity') : json(value);
+        }
         case '/auth/setup-complete': return json(await auth.completeLocalSetup(request));
         case '/auth/bootstrap': { const value = await auth.bootstrap(request, input); return seeOther(value.returnTo, value.cookie); }
+        case '/auth/owner-magic-link':
+          return auth.requestOwnerMagicLink ? json(await auth.requestOwnerMagicLink(request, input), 202) : json({ error: 'not_found' }, 404);
         case '/auth/magic-link': {
           const result = await auth.requestMagicLink(request, input);
           const people = await auth.oneClick?.people(request);
@@ -113,7 +142,19 @@ export function createAuthHandler(auth) {
         case '/auth/providers/relink': return json(await auth.relinkProvider(request, input));
       }
     } catch (error) {
+      if (['/auth/settings/identity', '/auth/settings/business'].includes(path) && representation(request) === 'html') {
+        const code = error instanceof AuthError ? error.code : 'auth_unavailable';
+        const status = error instanceof AuthError ? error.status : 503;
+        if (code === 'provider_unlinked' || code === 'step_up_required') {
+          try { return await identitySettingsPage({ ...await auth.identitySettings(request), ...(auth.businessSettingsInfo ? { business: await auth.businessSettingsInfo(request) } : {}) }, auth.publicPresentation ? await auth.publicPresentation() : auth.presentation, { error: code, status, method: request.method }); }
+          catch { return settingsRefusalPage(request, auth.presentation, 'auth_unavailable', 503); }
+        }
+        return settingsRefusalPage(request, auth.presentation, code, status);
+      }
       if (form) return seeOther(notice(auth, error instanceof AuthError ? error.code : 'auth_unavailable'));
+      // A browser that follows a refused local one-click link gets words, with the same status and headers as the JSON.
+      if (path === '/auth/one-click' && auth.oneClick?.local && error instanceof AuthError && error.code === 'not_found' && representation(request) === 'html')
+        return new Response(ONE_CLICK_REFUSED, { status: error.status, headers: { ...securityHeaders(), 'Content-Type': 'text/plain; charset=utf-8' } });
       if (error instanceof AuthError) return json({ error: error.code }, error.status);
       // Do not put SQL, email addresses, setup tokens or provider exceptions on the wire.
       return json({ error: 'auth_unavailable' }, 503);
@@ -121,6 +162,10 @@ export function createAuthHandler(auth) {
   };
   return async function(request) {
     const response = await handleAuth(request);
+    if (response && request.method === 'HEAD' && new URL(request.url).pathname === '/auth/settings/identity') {
+      void response.body?.cancel();
+      return rejectedResponse(request, new Response(null, { status: response.status, headers: response.headers }));
+    }
     return response ? rejectedResponse(request, response) : response;
   };
 }

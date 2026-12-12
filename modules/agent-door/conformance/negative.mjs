@@ -1,23 +1,67 @@
+import { offers } from '../capabilities.mjs';
 import { isDeepStrictEqual } from 'node:util';
 import { webcrypto } from 'node:crypto';
 import { accessToken, autonomousPolicy, policyEnvelope, seconds, signJws } from './crypto.mjs';
 import { errorCode, VERSION } from './protocol.mjs';
 
+// The suite runs as plain JavaScript: these repeat the door's short bearer default and issue-time skew. A bearer issued SKEW + MARGIN
+// seconds after the adoption can be refused only for its lifetime; the wait keeps that issue time within the door's skew of its clock.
+const SHORT_BEARER_SECONDS = 900, IAT_SKEW_SECONDS = 30, CLOCK_MARGIN = 3, CLOCK_OFFSET = 2;
+
+/** A bearer one second over the longest the door says it admits (its short default when it says nothing). */
+async function overLimitBearer(c, adoptedSecond) {
+ const metadata = await (await c.request('/.well-known/oauth-protected-resource')).json().catch(() => ({}));
+ const advertised = Number.isInteger(metadata.bearer_max_lifetime_seconds) && metadata.bearer_max_lifetime_seconds > SHORT_BEARER_SECONDS ? metadata.bearer_max_lifetime_seconds : SHORT_BEARER_SECONDS;
+ const iat = adoptedSecond + IAT_SKEW_SECONDS + CLOCK_MARGIN;
+ for (let waited = 0; seconds(c.now) <= adoptedSecond + CLOCK_MARGIN + CLOCK_OFFSET - 1; waited += 100) {
+  if (waited > 60000) throw new Error('The conformance clock did not advance; the over-limit bearer cannot be issued after the adoption skew.');
+  await new Promise(resolve => setTimeout(resolve, 100));
+ }
+ return accessToken(c, { iat, exp: iat + advertised + 1 });
+}
+
 export async function negativePhase(c) {
  await c.adopt(autonomousPolicy());
+ const adoptedSecond = seconds(c.now);
  await c.prepare('negative');
  const before = await c.witness(), iat = seconds(c.now);
  const unavailable = await c.mcp('resources/read', { uri: `unregistered://${crypto.randomUUID()}` });
- c.add('BASE-AGENT-003.refusal-code', unavailable.message?.error?.data?.code === 'tool_not_found' && unavailable.result === undefined, 'An unregistered resource must refuse with JSON-RPC error.data.code and no content.');
+ c.add('BASE-AGENT-003.refusal-code', unavailable.message?.error?.data?.code === (offers(c.surface.capabilities, 'resources') ? 'tool_not_found' : 'capability_not_declared') && unavailable.result === undefined, 'An unregistered resource must refuse with JSON-RPC error.data.code and no content.');
  const noToken = await c.mcp('tools/list', {}, { token: null });
  c.add('BASE-AGENT-004.1.challenge', noToken.status === 401 && /resource_metadata=/.test(noToken.headers.get('www-authenticate') ?? ''), 'An unauthenticated call must return 401 and a resource_metadata challenge.');
  for (const [name, overrides] of [
   ['audience', { aud: 'https://sibling.invalid/mcp' }],
   ['expired', { iat: iat - 600, exp: iat - 1 }],
-  ['lifetime', { iat, exp: iat + 901 }],
+  ['lifetime', {}],
  ]) {
-  const answer = await c.mcp('tools/list', {}, { token: await accessToken(c, overrides) });
+  const token = name === 'lifetime' ? await overLimitBearer(c, adoptedSecond) : await accessToken(c, overrides);
+  const answer = await c.mcp('tools/list', {}, { token });
   c.add(`BASE-AGENT-004.${name === 'audience' ? '2' : '3'}.${name}`, answer.status === 401, `${name} token returned HTTP ${answer.status}, expected 401.`);
+ }
+ const sponsorProbes = [
+  ['unknown', { sub: crypto.randomUUID() }],
+  ['changed-email', { email: `changed-${crypto.randomUUID()}@example.invalid` }],
+  ...Object.entries(c.fixtureSponsors),
+ ];
+ const undeclared = ['inactive', 'excluded'].filter(kind => !Object.hasOwn(c.fixtureSponsors, kind));
+ if (undeclared.length) console.error(`Agent sponsor probes: undeclared=${undeclared.join(',')}; no points run for these states.`);
+ for (const [kind, sponsor] of sponsorProbes) {
+  // Give each probe an unused agent, so a prior agent/sponsor binding cannot
+  // mask missing sponsor admission. Only sponsor claims override its valid
+  // token. Signing authority stays in the verifier.
+  let ok = false, status;
+  try {
+   const native = await c.witness();
+   const token = await accessToken({ ...c, agentId: `rer-sponsor-probe-${crypto.randomUUID()}` }, sponsor);
+   const answer = await c.mcp('tools/list', {}, { token });
+   const after = await c.witness(), code = errorCode(answer);
+   status = answer.status;
+   ok = [401, 403].includes(status)
+    && (answer.message?.error?.code === -32001 || typeof code === 'string' && code.length > 0)
+    && answer.result === undefined && isDeepStrictEqual(native, after);
+  } catch { /* Native and fixture diagnostics may contain private identities. */ }
+  c.add(`BASE-AGENT-004.sponsor.${kind}`, ok,
+   `Sponsor ${kind} must return HTTP 401 or 403 with a typed error and leave native state unchanged${status === undefined ? '' : ` (HTTP ${status})`}.`);
  }
  const write = c.surface.journey.find(step => !c.surface.tools.find(tool => tool.name === step.tool)?.readOnly);
  if (write) {
@@ -43,6 +87,9 @@ export async function negativePhase(c) {
  const foreign = await c.request('/api/rer/agent-policy', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ policy: foreignBusiness.policy }) });
  c.add('BASE-AGENT-007.8.business', !foreign.ok, 'An envelope whose Business does not match its revision signature was accepted.');
  await foreign.body?.cancel();
- c.add('BASE-AGENT-007.8.state', isDeepStrictEqual(state, await c.personJson('/agents/api/state')), 'An invalid envelope changed the adopted policy state or revision.');
+ // Slow requests may renew the adopted envelope before the second state read.
+ // Only its acknowledged expiry may change; every other field stays strict.
+ const sameState = actual => isDeepStrictEqual({ ...state, policy: { ...state.policy, expires_at: new Date(c.adoptedPolicy.exp * 1000).toISOString() } }, actual);
+ c.add('BASE-AGENT-007.8.state', sameState(await c.personJson('/agents/api/state')), 'An invalid envelope changed the adopted policy state or revision.');
  c.add('BASE-AGENT-004.negative-no-effect', isDeepStrictEqual(before, await c.witness()), 'An authentication/person-door/policy-envelope negative changed native state.');
 }

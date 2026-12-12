@@ -1,20 +1,21 @@
 # Cloudflare Email Sending adapter
 
 `sendCloudflare(config, message, dependencies = {})` implements IF-056-MAIL-v1
-using the structured Email Sending REST endpoint. Import it from `index.mjs` in
+using the Cloudflare Workers binding or the structured Email Sending REST endpoint. Import it from `index.mjs` in
 this directory. It uses the shared portable core validation and transport and
 makes one request to
 `https://api.cloudflare.com/client/v4/accounts/{accountId}/email/sending/send`.
-Configuration requires provider `cloudflare`, a mode, a nonempty API token in
+REST configuration requires provider `cloudflare`, a mode, a nonempty API token in
 `apiKey`, and an exact 32-hex `accountId`. No endpoint override is accepted.
 
-This is Cloudflare **Email Sending**, with its account/domain entitlement and
-sender setup. It does not use the older Email Routing send binding that restricts
-outbound mail to verified destinations. Routing inbound email events are a
-separate module responsibility. Neither a send response nor the provider's
-`delivered` group proves that the owner checked an inbox.
+Pass the Worker’s `env.EMAIL` as `dependencies.EMAIL` with provider
+`cloudflare` and a mode. The binding takes precedence over REST credentials
+and sends once with the message’s exact recipients. Configure sender and
+recipient restrictions on the Worker’s `send_email` binding. The
+[Workers API](https://developers.cloudflare.com/email-service/api/send-emails/workers-api/)
+returns a message ID at acceptance. A refusal or uncertain send never calls REST.
 
-The wire body preserves named addresses (REST `{address,name}` objects), to,
+The REST wire body preserves named addresses (REST `{address,name}` objects), to,
 cc, bcc, reply_to, text, HTML, allowed custom/thread headers, and base64 attachment
 bytes. Inline attachments use REST `content_id`, not the binding's `contentId`.
 A content ID on a non-inline attachment is rejected because the structured REST

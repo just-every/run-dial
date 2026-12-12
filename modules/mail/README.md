@@ -32,6 +32,7 @@ modules/mail/src/sender.mjs
 modules/mail/src/core/errors.mjs
 modules/mail/src/core/transport.mjs
 modules/mail/src/core/validation.mjs
+modules/mail/src/adapters/cloudflare/binding.mjs
 modules/mail/src/adapters/cloudflare/headers.mjs
 modules/mail/src/adapters/cloudflare/index.mjs
 modules/mail/src/adapters/cloudflare/response.mjs
@@ -43,6 +44,8 @@ modules/mail/src/adapters/sendgrid/index.mjs
 modules/mail/src/adapters/sendgrid/serialize.mjs
 modules/mail/src/adapters/rer/contract.mjs
 modules/mail/src/adapters/rer/index.mjs
+modules/mail/src/adapters/rer/list-headers.mjs
+modules/mail/src/adapters/rer/owner.mjs
 modules/mail/src/adapters/messaging/contract.mjs
 modules/mail/src/adapters/messaging/event-schema.mjs
 modules/mail/src/adapters/messaging/index.mjs
@@ -98,7 +101,15 @@ default-seed/src/core/platform/auth/mail.server.mjs
 default-seed/migrations/core/0004_development_outbox.sql
 ```
 
-`mail.server.mjs` builds the production sender from `MAIL_PROVIDER` (`resend`, `sendgrid` or `cloudflare`). Explicit development and demo configuration suppress mail before selecting any configured remote sender. The migration preserves historical local messages.
+`mail.server.mjs` builds the production sender from `MAIL_PROVIDER` (`resend`, `sendgrid`, `cloudflare` or `rer`). Explicit development and demo configuration suppress mail before selecting any configured remote sender. The migration preserves historical local messages.
+
+For a Business owner-only relay, select `MAIL_PROVIDER=rer` and use
+`createOwnerRelaySender({ownerEmail, relayUrl, apiKey})`. Supply the verified
+Business owner from trusted deployment or installation settings, the assigned
+`MAIL_RELAY_URL` and the private `MAIL_API_KEY`. The sender uses the same
+`send(message)` contract as the facade and only submits a single matching
+recipient. The relay supplies the sender identity. A failed submission logs a
+fixed failure code and returns a non-accepted result.
 
 ### Former sendgrid-email API
 
@@ -118,14 +129,14 @@ These are for developing the module itself or documentation. A seed may keep any
 - `modules/mail/README.md` and every `README.md` under `modules/mail/src/`
 
 The provider is explicit: `sendgrid`, `resend`, `cloudflare`, `rer`, `messaging`, or `development`.
-`mode` is required (`production`, `development`, or `test`). Remote providers require `apiKey`; Cloudflare additionally requires a 32-hex `accountId`. A remote provider in test/development mode still makes a real provider request unless the caller explicitly supplies a test fetch. Missing credentials, validation errors, or provider failure never select another provider. Config and messages reject unknown fields so requested features cannot silently disappear.
+`mode` is required (`production`, `development`, or `test`). SendGrid, Resend and RER require `apiKey`. Cloudflare uses the Worker’s `EMAIL` binding supplied as a dependency, or its REST API when configured with an `apiKey` and a 32-hex `accountId`. Messaging instead requires its signed-link configuration (`serviceOrigin`, `installId`, `kid` and `signingKey`) and rejects `apiKey` and `accountId`. A remote provider in test/development mode still makes a real provider request unless the caller explicitly supplies a test fetch. Missing credentials, validation errors, or provider failure never select another provider. Config and messages reject unknown fields so requested features cannot silently disappear.
 
 `createMailSender(config, dependencies?)` returns `{send(message)}`. Dependencies are optional standard `fetch`, `clock: () => epochMilliseconds`, and `timeoutMilliseconds` (a positive safe integer bounding each remote attempt; the default is 15,000). Production normally uses global fetch. Direct provider endpoints are fixed; `rer` uses its assigned relay URL. No retry or automatic replay exists. The sender snapshots configuration at construction and the message at submission.
 
 ### Managed mail through RER
 
 Seeds opt into Managed mail with `mail: {providers: ["rer"]}` in their candidate
-deployment spec. The [delivery producer](../delivery-producer/README.md#managed-mail)
+deployment spec. The [delivery producer](https://github.com/runeditrun/base/blob/main/modules/delivery-producer/README.md#managed-mail)
 can generate the matching setup fields. RER assigns public `MAIL_PROVIDER`,
 `MAIL_FROM`, `MAIL_RELAY_URL` and private `MAIL_API_KEY`; Managed owners do not
 enter them. Wire those settings into the shared sender:
@@ -178,7 +189,8 @@ spaces, tabs or commas. Invalid values fail locally with `invalid_list_id`,
 `invalid_list_archive`, `invalid_list_help`, `invalid_in_reply_to` or
 `invalid_references`. Values are preserved; raw headers are never forwarded.
 Other recipients, attachments, reply-to and every other header, including
-`Message-ID`, are unsupported and fail before dispatch.
+`Message-ID`, are unsupported and fail before dispatch with
+`unsupported_provider_setting` naming the refused field or header (never values).
 
 An optional `messageKey` asks the relay to assign the Message-ID: 1–200 ASCII
 characters from `A-Z a-z 0-9 . _ : -`, matching platform's relay validation at
@@ -202,7 +214,7 @@ adapter makes no retries and never reads or logs provider error bodies.
 
 ## Message and results
 
-Required fields: `deliveryId` (nonempty, at most 512 characters), `from`, nonempty `to: string[]`, `subject: string` (SendGrid requires nonempty; other providers allow empty), and at least one nonempty `text` or `html`. Addresses accept a mailbox or `Display Name <mailbox>`; the conservative mailbox grammar rejects controls, multiple addresses inside one string and malformed domains. Use arrays for recipients.
+Required fields: `deliveryId` (nonempty, at most 512 characters), `from`, nonempty `to: string[]`, `subject: string` (SendGrid requires nonempty; RER requires nonblank and at most 200 characters; other providers allow empty), and at least one nonempty `text` or `html`. Addresses accept a mailbox or `Display Name <mailbox>`; the conservative mailbox grammar rejects controls, multiple addresses inside one string and malformed domains. Use arrays for recipients.
 
 Optional `cc`, `bcc`, `replyTo`, and string-valued `headers` preserve envelope and threading. `In-Reply-To` and ordered `References` can be supplied as headers. SendGrid and Resend also accept `Message-ID`; Cloudflare generates it and rejects a caller-supplied value; `rer` rejects it and assigns one from an optional `messageKey`. CR/LF/control characters, duplicate header names ignoring case, reserved envelope/MIME/security headers and invalid header names fail before a request. Provider-specific header restrictions are also enforced.
 
@@ -222,7 +234,7 @@ SendGrid additionally supports `customArgs: Record<string,string>`, positive saf
 
 - SendGrid requires HTTP 202 for acceptance. Its `X-Message-Id` is nullable. `rer_delivery_id` is correlation, not duplicate suppression. Click, open, and Google Analytics tracking are disabled; subscription tracking is enabled only when requested. `serializeSendGridMessage(message)` exposes validated wire bytes for callers that own durable fingerprints.
 - Resend uses `deliveryId` as `Idempotency-Key` and preserves the returned ID. Resend retains idempotency keys for 24 hours; a reused key with a different payload conflicts. This module does not retry or assume indefinite duplicate suppression. See [Resend idempotency](https://resend.com/docs/dashboard/emails/idempotency-keys).
-- Cloudflare uses the [Email Sending REST API](https://developers.cloudflare.com/email-service/api/send-emails/rest-api/), separate from Email Routing's restricted send binding. Both `success` and recipient result data are checked. Partial recipient outcomes remain visible in `recipientResults`; API send results do not assert actual inbox receipt.
+- Cloudflare supports [Workers Email Sending](https://developers.cloudflare.com/email-service/api/send-emails/workers-api/) through `createMailSender({provider: "cloudflare", mode: "production"}, {EMAIL: env.EMAIL})`. The binding returns a message ID on acceptance. The [Email Sending REST API](https://developers.cloudflare.com/email-service/api/send-emails/rest-api/) returns recipient results. Both `success` and recipient result data are checked. Partial recipient outcomes remain visible in `recipientResults`; API send results do not assert actual inbox receipt.
 
 Network loss, redirects, HTTP 408 and 5xx are conservatively `uncertain`; 429 is `rate_limited`, and other definite 4xx rejection is `rejected`. Provider success statuses require their documented semantics. Reconcile uncertain attempts before deciding whether a new submission is safe. No adapter retries or follows redirects.
 

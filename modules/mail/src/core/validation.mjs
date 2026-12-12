@@ -30,6 +30,9 @@ export function validateConfig(config, dependencies = {}) {
   if (dependencies.clock !== undefined && typeof dependencies.clock !== 'function') fail('invalid_clock');
   if (dependencies.timeoutMilliseconds !== undefined &&
       (!Number.isSafeInteger(dependencies.timeoutMilliseconds) || dependencies.timeoutMilliseconds <= 0)) fail('invalid_timeout');
+  if (dependencies.EMAIL !== undefined && (config.provider !== 'cloudflare' || typeof dependencies.EMAIL?.send !== 'function')) {
+    fail('invalid_cloudflare_email_binding');
+  }
   if (config.provider === 'rer') validateRerConfig(config);
   else if (config.relayUrl !== undefined) fail('unsupported_provider_setting');
   if (config.provider === 'messaging') return validateMessagingConfig(config, dependencies) ?? config;
@@ -37,7 +40,13 @@ export function validateConfig(config, dependencies = {}) {
   if (config.provider === 'development') {
     if (config.mode !== 'development') fail('development_mode_required');
     if (config.apiKey !== undefined || config.accountId !== undefined) fail('unsupported_development_config');
+  } else if (config.provider === 'cloudflare' && dependencies.EMAIL !== undefined) {
+    // A configured Worker binding is authoritative even if an older API key is still present.
+    return config;
   } else {
+    if (config.provider === 'cloudflare' && (!config.apiKey || !config.accountId)) {
+      fail('cloudflare_mail_configuration_required');
+    }
     if (typeof config.apiKey !== 'string' || !config.apiKey.trim()) fail('api_key_required');
     bounded(config.apiKey, 4096, 'invalid_api_key');
     if (/\s/.test(config.apiKey)) fail('invalid_api_key');

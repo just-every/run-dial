@@ -1,4 +1,7 @@
+import { tokenRevoked } from '../agent-access-revocation/index.ts'
+import { businessRunning } from './business-state.ts'
 import type { AgentDoorOptions, Principal } from './types.ts'
+import { INSTALLER_TOKEN, installerPrincipal } from './installer-grants.ts'
 
 const encoder = new TextEncoder()
 const decoder = new TextDecoder('utf-8', { fatal: true })
@@ -72,6 +75,8 @@ export async function authenticate(
     const bearer = authorization?.match(/^Bearer[ \t]+([^\s]+)/i)?.[1]
     if (bearer && isBusinessCredential(bearer)) {
       if (!options.trust || !/^Bearer[ \t]+[^\s]+$/i.test(authorization!)) return null
+      // A stopped Business admits no token, whoever its subject is.
+      if (!await businessRunning(options.people)) return null
       const claims = await verifyJws(bearer, 'at+jwt', options.trust.publicKeys)
       const now = (options.now ?? Date.now)() / 1000
       if (!claims || claims.iss !== options.trust.issuer || claims.aud !== `${options.origin}/mcp` ||
@@ -80,20 +85,25 @@ export async function authenticate(
         !record(claims.act) || !nonempty(claims.act.sub) || !nonempty(claims.act.name) ||
         (claims.act.specialist !== undefined && claims.act.specialist !== null && !nonempty(claims.act.specialist)) ||
         !nonempty(claims.client_id) || !nonempty(claims.business) || !nonempty(claims.jti) ||
-        (business !== null && claims.business !== business) || typeof claims.scope !== 'string' ||
+        // Until a signed policy envelope binds this installation's Business, no Business token is admitted.
+        business === null || claims.business !== business || typeof claims.scope !== 'string' ||
         (claims.scope !== '' && !/^[\x21-\x7e]+(?: [\x21-\x7e]+)*$/.test(claims.scope)) ||
         !Number.isFinite(now) || typeof claims.iat !== 'number' || !Number.isFinite(claims.iat) ||
         typeof claims.exp !== 'number' || !Number.isFinite(claims.exp) || claims.iat > now + 30 ||
         claims.exp <= now || claims.exp <= claims.iat || claims.exp - claims.iat > 900) return null
       if (!nonempty(claims.consent)) return null
       const person = await options.people.sponsor({ sub: claims.sub })
-      if (!person?.active) return null
+      // A token outlives no change of address: its email must still be the subject's current native email.
+      if (!person?.active || person.email.trim().toLowerCase() !== claims.email) return null
+      if (await tokenRevoked(options, claims.business, claims.jti, claims.exp)) return null
       return {
-        person,
+        person, source: 'business',
         agent: { id: claims.act.sub, name: claims.act.name, specialist: claims.act.specialist as string | null | undefined },
         scopes: claims.scope === '' ? [] : claims.scope.split(' '), clientId: claims.client_id, consent: claims.consent,
       }
     }
+    // An installer grant token is answered only by its own table, never by the seed's credentials.
+    if (bearer && INSTALLER_TOKEN.test(bearer)) return /^Bearer[ \t]+[^\s]+$/i.test(authorization!) ? await installerPrincipal(options, bearer) : null
     const local = await options.localCredentials?.(request)
     if (!local || !nonempty(local.sponsor.id) || !nonempty(local.agent.id) || !nonempty(local.agent.name) ||
       (local.agent.specialist !== undefined && local.agent.specialist !== null && !nonempty(local.agent.specialist)) ||
@@ -101,7 +111,7 @@ export async function authenticate(
       !Array.isArray(local.scopes) || !local.scopes.every(nonempty)) return null
     const person = await options.people.person(local.sponsor.id)
     if (!person?.active) return null
-    return { person, agent: local.agent, scopes: local.scopes, clientId: local.clientId }
+    return { person, source: 'local', agent: local.agent, scopes: local.scopes, clientId: local.clientId }
   } catch {
     return null
   }

@@ -5,21 +5,19 @@ verb with its scope, possible classes and contract clauses.
 
 Dial mounts one copied `createAgentDoor` in the production Worker, inside native
 archive admission and ahead of application authentication and setup redirects.
-The runtime and CLI pin is `rer-v0.2.87`, Base commit
-`62f07fe6ecfdeae1a90bf6e65a02abae288996b3`. Copied transport, policy and validators
-are unchanged. Receipt admission, event visibility and the unit fixture are local
-adaptations recorded in `edition.json` with their original file hashes;
-`base-copies.json` continues to claim only the unchanged source bytes. MCP negotiates `2026-07-28` and `2025-11-25`; `2025-03-26` refuses
-with HTTP 400 / JSON-RPC -32022.
+The runtime and CLI pin is `rer-v0.2.242`, Base commit
+`a42ed233352a547f547abe4cd92c08898c6a5161`. The copy record acknowledges
+Dial's native receipt admission, event visibility and unit fixture adaptations
+against this release. MCP negotiates `2026-07-28` and `2025-11-25`.
+`2025-03-26` refuses with HTTP 400 and JSON-RPC -32022.
 
-The declared capabilities are `tools`, `policy`, `pause`, `audit`, `idempotency`,
-in `agent-surface.json` and the options passed to `createAgentDoor`. Version
-0.2.87 accepts this field but does not scope optional families. Base #670 must
-supply that behavior before this adoption can be complete. In particular, the
-copied runtime always adds `dial.events.list`. Dial declares that built-in CORE
-read tool with its `events:read` scope, standard class, exact input/output schemas
-and a native journey. It reads Base's retained, access-filtered policy/approval
-facts through `modules/agent-door/events.ts`; no second adapter is registered.
+The declared capabilities are `tools`, `policy`, `pause`, `audit`, `idempotency`
+and `events` in `agent-surface.json` and the options passed to `createAgentDoor`.
+The `events` capability enables the built-in `dial.events.list` read tool on
+versions of Base that gate optional families. Dial declares its `events:read`
+scope, standard class, exact input/output schemas and native journey. It reads
+Base's retained, access-filtered policy and approval facts through
+`modules/agent-door/events.ts`.
 Existing native client and poll changes are also delivered when their native
 readers still authorize the subscriber. This bounded listing does not claim
 subscriptions, signed webhook delivery or events for every native product change.
@@ -73,13 +71,12 @@ The following families remain undeclared (core subset, 2026-10-29):
   outbox work, independently due reminders or provider settlement. The native
   locations are `bookings/write-commands.ts`, `bookings/reminder-commands.ts`,
   `bookings/service.ts`, `polls/service.ts`, `availability-requests/service.ts`,
-  `delivery/recovery.ts` and `payments/`. No agent continuation is wired, and the
-  copied `operation.ts` is unchanged from its recorded 0.2.87 source;
-  `pipeline.ts` adds the completed-receipt admission described below. That release fixes G-op-fanout; queued lifecycle stays undeclared
-  because Dial has not integrated or proven native continuation custody.
-- **events/subscriptions:** complete native change feeds, subscriptions and
-  signed webhook delivery. The built-in CORE `dial.events.list` is declared;
-  the complete events family remains unproven.
+  `delivery/recovery.ts` and `payments/`. The copied runtime carries Base's
+  continuation audit. Dial's registry still declares synchronous native tools
+  only. Its pipeline preserves the completed-receipt admission below.
+- **Complete event feeds and subscriptions:** native change feeds covering all
+  product changes, subscriptions and signed webhook delivery. The retained
+  reads through `dial.events.list` are declared separately.
 - **multiSponsor / ownerNativeAdministration:** Business team provisioning,
   operator invitations/roles, and native human confirmation of attendance stay
   with native people and screen doors. A company approval does not invent the
@@ -107,14 +104,13 @@ control is test-only, never a production route. The surface journey records real
 native tool/class calls, narrowing witnesses and injection arguments. Base's
 normal verification exits remain unchanged and failures must be reported.
 
-Additive migrations 0099/0100 establish Business state; 0101 copies the door SQL.
-Authority, replay, pending approvals, policy and audit stores never travel in an
-archive. Native person erasure scrubs matching retained client payloads and
-expires matching pending work under exclusive native admission. Policy audit
-evidence stays retained; erasure never invents a person's approval or an Undo.
-
-The public Run site and demo navigation records retain their existing 6d38b54a
-pin and bytes. Mounting the agent door does not refresh those public records.
+Additive migrations 0099 and 0100 establish Business state. Migration 0101
+copies the first door schema. Migration 0105 adds Base's replay custody, signed
+decision relay, retirement records, installer grants, access revocations and
+local mailbox proof. Migration 0106 repairs legacy erased approvals and guards
+against delayed writes. Native erasure scrubs linked retained client payloads
+and expires pending work. Archives keep durable audit and denial records.
+Installer grants, replay authority, approvals and Business pairing stay local.
 
 The native owner initializer rejects a raw setup token (403), accepts its signed
 claim (303), and refuses replay (409). Per-phase fixtures reconnect the native

@@ -14,7 +14,7 @@ export interface NativeAccountsAdapter<R extends string = string> extends Accoun
   policyVersion(): Promise<number>;
   requiredProvider(email: string): Promise<string | null>;
   /** Atomically check person version/status/email, domain, binding and policy generation; check the provider pin when present (server-verified seams have none). Bind, revoke password credentials AND existing password sessions, and issue a <=24h native session. */
-  bindAndIssueSession(input: {person: NativePerson<R>; principal: Principal & {providerGeneration: number}; method: 'oidc'; returnTo?: string; request: Request}): Promise<CompletedSession<R> | null>;
+  bindAndIssueSession(input: {person: NativePerson<R>; principal: Principal & {providerGeneration: number}; method: 'oidc'; returnTo?: string; request: Request; verifiedOwnerEmail?: string}): Promise<CompletedSession<R> | null>;
   /** Atomically check current version/status/domain policy and, for password, absence of any provider binding. */
   issueLocalSession?(input: {request: Request; person: NativePerson<R>; kind: 'password' | 'review'; now: number; returnTo: string}): Promise<CompletedSession<R> | null>;
   /** Atomically claim the native owner. Without supported native dependency setup provenance, close first-setup identity eligibility. */

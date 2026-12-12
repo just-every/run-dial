@@ -14,9 +14,7 @@ The human output names MX, SPF, DKIM, DMARC and next actions. To print actual
 record values, pass `--config` with the four DNS arrays copied from provider
 setup. No provider-specific record values can be inferred from a sample domain.
 
-The owner must supply a test sending domain, verified sender, Resend sending
-key, configured receiving mailbox and readback credential; throwaway Cloudflare
-resources/credentials where required, and the evidence-store token. SendGrid
+The agent takes the test domain, verified sender and receiving mailbox from the company configuration. Use the authorized secret store for the Resend sending key, readback credential, evidence-store token and any required throwaway Cloudflare credentials. SendGrid
 verified sender/Inbound Parse details remain prerequisites for that separate
 path. An existing Base `live-proof` Environment and `SENDGRID_API_KEY` alone are
 not send-and-receive proof. Resend is the default sender for this proof.

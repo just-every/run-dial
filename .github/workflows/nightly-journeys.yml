@@ -2,6 +2,7 @@ name: Scheduled and release journeys
 
 on:
   push:
+    branches: ["sd/cloud-12074-dial"]
     tags:
       - "v*"
   schedule:

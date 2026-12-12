@@ -29,10 +29,41 @@ function validProductName(name) {
   return !/[\u0000-\u001f\u007f-\u009f\u2028\u2029\ufffc\p{Default_Ignorable_Code_Point}]/u.test(inspected);
 }
 
+// Customer-facing wording an installation sets in its branding (src/branding.json
+// `wording`): `signIn` is one line under the sign-in heading, `mail` closes every
+// sign-in and invitation mail. Other keys (the Lobby's `lobby`) belong to other
+// surfaces and are ignored here, so a seed passes its whole wording object.
+const WORDING = ['signIn', 'mail'];
+export const validWordingLine = (line) => typeof line === 'string' && line.isWellFormed() && line.trim().length > 0 && line.trim().length <= 280
+  && !/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/u.test(line);
+
+function configureWording(wording, invalid) {
+  if (wording === undefined) return undefined;
+  if (!wording || typeof wording !== 'object' || Array.isArray(wording)) invalid();
+  const lines = {};
+  for (const key of WORDING) {
+    if (wording[key] === undefined) continue;
+    if (!validWordingLine(wording[key])) invalid();
+    lines[key] = wording[key].trim();
+  }
+  return Object.keys(lines).length ? Object.freeze(lines) : undefined;
+}
+
+export function publicLogoUrl(value) {
+  if (typeof value !== 'string' || !value.startsWith('https://') || value.length > 2048) return;
+  try {
+    const url = new URL(value);
+    if (url.protocol === 'https:' && /^[a-z0-9.-]+$/.test(url.hostname) && !url.username && !url.password) return url.href;
+  } catch {}
+}
+
 export function configureBranding(input = {}) {
   const invalid = () => { throw new AuthError('invalid_configuration', 503); };
   if (!input || typeof input !== 'object' || Array.isArray(input)) invalid();
-  const { productName = 'your workspace', accentColor = '#334155', signInPath = '/signin', theme } = input;
+  const { productName = 'your workspace', accentColor = '#334155', signInPath = '/signin', theme, mark } = input;
+  const logoUrl = publicLogoUrl(input.logoUrl);
+  if (input.logoUrl !== undefined && !logoUrl) invalid();
+  const wording = configureWording(input.wording, invalid);
   if (!validProductName(productName)) invalid();
   if (typeof accentColor !== 'string' || !/^#[0-9a-f]{6}$/i.test(accentColor)) invalid();
   if (typeof signInPath !== 'string' || !signInPath.startsWith('/') || signInPath.startsWith('//') || /[\\\u0000-\u0020\u007f-\u009f]/u.test(signInPath)) invalid();
@@ -54,7 +85,13 @@ export function configureBranding(input = {}) {
   }
   // A seed theme is its own served rer-theme.css; Base onboarding validates its contents.
   if (theme !== undefined && (typeof theme !== 'string' || !/^\/(?!\/)[A-Za-z0-9._~/-]{1,200}\.css$/.test(theme) || theme.includes('//') || theme.includes('/.'))) invalid();
-  return Object.freeze({ productName: productName.trim(), accentColor, signInPath, ...(theme ? { theme } : {}) });
+  // A served image pathname, never a remote URL or an encoded URL reference.
+  if (mark !== undefined && (typeof mark !== 'string' || mark.length < 2 || mark.length > 2048 || !mark.startsWith('/')
+    || /[^A-Za-z0-9._~/-]/.test(mark) || mark.includes('//') || /\/\.{1,2}(?:\/|$)/.test(mark))) invalid();
+  // A supplied accent is the installation's own (setup's colour): it wins over a
+  // theme's --rer-accent, which only colours pages of a seed that supplies none.
+  return Object.freeze({ productName: productName.trim(), accentColor, signInPath, ...(input.accentColor !== undefined ? { accentChosen: true } : {}),
+    ...(theme ? { theme } : {}), ...(mark !== undefined ? { mark } : {}), ...(logoUrl ? { logoUrl } : {}), ...(wording ? { wording } : {}) });
 }
 
 /** WCAG relative luminance chooses readable text for any permitted brand color. */

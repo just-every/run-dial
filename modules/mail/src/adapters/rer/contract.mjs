@@ -26,12 +26,17 @@ export function rerHeaderFields(headers = {}) {
     const field = rerListHeaderField(lower, value);
     if (field) fields[field] = value;
     else if (lower === 'auto-submitted') {
-      if (value.trim().toLowerCase() !== 'auto-generated') fail('unsupported_provider_setting');
+      if (value.trim().toLowerCase() !== 'auto-generated') {
+        fail('unsupported_provider_setting', 'The rer mail relay sets Auto-Submitted: auto-generated and refuses other Auto-Submitted header values.');
+      }
     } else if (lower === 'list-unsubscribe') fields.listUnsubscribe = value;
     else if (lower === 'list-unsubscribe-post') {
       if (value !== 'List-Unsubscribe=One-Click') fail('invalid_list_unsubscribe_post');
       fields.listUnsubscribePost = true;
-    } else fail('unsupported_provider_setting');
+    } else {
+      const header = /^[a-z0-9-]+$/.test(lower) && lower.length <= 64 ? `header ${lower}` : 'that header';
+      fail('unsupported_provider_setting', `The rer mail relay does not support ${header}; omit it or use a direct mail provider.`);
+    }
   }
   let https = false;
   if (fields.listUnsubscribe !== undefined) {
@@ -49,8 +54,12 @@ export function rerHeaderFields(headers = {}) {
 export function validateRerMessage(message) {
   if (message.to.length !== 1) fail('rer_one_recipient_required');
   // The relay cannot preserve these features. Refuse them rather than silently
-  // dropping recipients or attachments.
-  if (['cc', 'bcc', 'replyTo', 'attachments'].some(field => message[field] !== undefined)) fail('unsupported_provider_setting');
+  // dropping recipients, reply-to or attachments, and name which field it refuses.
+  const unsupported = ['cc', 'bcc', 'replyTo', 'attachments'].filter(field => message[field] !== undefined);
+  if (unsupported.length) {
+    fail('unsupported_provider_setting',
+      `The rer mail relay does not support ${unsupported.join(', ')}; omit ${unsupported.length === 1 ? 'it' : 'them'} or use a direct mail provider.`);
+  }
   rerHeaderFields(message.headers);
   if (!message.subject.trim() || message.subject.length > 200) fail('invalid_subject');
   if (!message.text?.trim() || message.text.length > 65_536 ||

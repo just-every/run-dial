@@ -28,11 +28,42 @@ Production build/deploy refuses that setting; ordinary builds keep real effects.
   Put `data-rer-name` on the product's text label, for example
   `<span data-rer-name>Uptime</span>`, to show **Uptime Demo** in its nav.
   The same attribute shows **Uptime Dev** under the local dev wrapper. No bar,
-  layout offset or timer is injected. CSS adds the label suffix without
+  layout offset or timer is injected. In demo mode a **Run <Seed>** link sits
+  beside each marked navigation label and opens `https://<domain>/run`. The
+  existing `demoSockets()` Vite plugin supplies the public `name` and canonical
+  run-site `domain` from `deploy-demo.json` and the command adapter's
+  `site.declaration` (normally `deploy-site.json`); an explicit HTTPS `/run`
+  `runUrl` in the demo declaration takes precedence and is validated for both
+  local and hosted demos. No per-seed link is required. CSS adds the label suffix without
   changing the application's hydrated text; CSP allows exact hashes only.
+
+  The exit uses only spare space beside or directly below the label and truncates its own text.
+  It stays out of the host layout, preserving sibling rectangles and document
+  width relative to the same header with the Demo suffix but no exit. It never
+  repairs an already overflowing host header. With no readable room it remains
+  a keyboard stop; keyboard focus reveals the full link above clipping ancestors.
+  The full name is also its accessible name and title. The host keeps ownership
+  of its responsive layout.
+
+## Owner-claim-status door
+
+`withDemo` also mounts Base's owner-claim-status door (`owner-claim-status.mjs`) on every seed, demo or not: the
+optional stronger binding of one installation to one Business. When the deploy set `RER_OWNER_CLAIM_*`,
+`POST /api/rer/owner-claim-status` answers Run Edit Run's signed grant (ES256 under `RER_OWNER_CLAIM_PUBLIC_KEYS`, bound
+to the issuer, installation, app origin and `OWNER_EMAIL`, at most 300 seconds) with the installation's active native
+owner, its Business import switch and the deployment. Without those settings it answers 404. It writes nothing. A seed
+without import-kit tables reports nothing revoked and the import door closed. Pass `importDoor: env => ({ key, enabled })`
+to report one door's revoked keys and switch; otherwise every door's revoked keys count and the switch reads open only
+where a door row is enabled.
+
+A seed that carries its own door keeps it: an answer marked `rer-owner-claim-door: seed` (every answer of
+`foundation/runtime/owner-claim-status.ts`) stands, and the path is never answered twice. A seed's 503 also stands:
+a busy seed (an overloaded store, a Durable Object reset) may not have reached its own door, so Base's door never
+answers over it. Any other answer a seed gives on this path is replaced by Base's door, so no session or origin guard
+stands in front of the signed read.
 
 Public sockets, WebSockets and event streams remain usable for checks. The
 local sockets guard and hosted egress retain a small direct mail/SMS denylist;
 use the effect helper for such sends. Hosted demos keep their isolated
 container, Turnstile, per-IP start limit, TTL/idle end and maximum instances.
-See [adoption and hosting](../../export/DEMO.md).
+See [adoption and hosting](https://github.com/runeditrun/base/blob/main/export/DEMO.md).

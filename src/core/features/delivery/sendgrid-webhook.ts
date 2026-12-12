@@ -1,4 +1,3 @@
-// @ts-expect-error Base's portable ESM distribution has no TypeScript declaration.
 import { verifyWebhook } from "../../../../modules/mail/index.mjs";
 import type { AdmitCallback } from "../../platform/public-admission";
 import { discardRequestBody, providerCallbackMaxBytes, readLimitedBody } from "../../shared/http";

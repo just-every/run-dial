@@ -5,8 +5,11 @@ on:
     branches:
       - main
       - "cloud/**"
+      - "sd/cloud-12074-dial"
       - pr-dial-export-fix
       - "style/**"
+    tags:
+      - "v*"
 
   pull_request:
 

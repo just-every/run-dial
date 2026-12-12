@@ -1,13 +1,20 @@
 # Changelog
 
-## 0.5.6 — 2026-12-04
+## 0.5.6 — Unreleased
 
 Dial inherits Base’s instructions for company setup, deployment, and updates.
 A company’s agent can fill the first booking page using
 `rer setup --answers`. The existing scoped agent door lists Dial’s scheduling
 tools, with a live reference at `/docs/agents`.
 
-Dial pins rer 0.2.179. There are no migrations since 0.5.5.
+Dial pins rer 0.2.242. The agent door supports signed Business decision relay,
+retained event reads and durable Business access revocations. Erasing a client
+clears linked approval details and replay results.
+
+Back up 0.5.5 before updating in place. Apply `0105_base_agent_authority.sql`
+before `0106_agent_approval_erasure.sql`. The first migration adopts Base’s
+authority and mailbox schema. The second repairs older erased approval reads
+and prevents delayed writes from restoring erased payloads.
 
 ## 0.5.5 — 2026-12-03
 

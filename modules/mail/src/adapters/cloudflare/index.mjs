@@ -1,6 +1,7 @@
 import { fail } from '../../core/errors.mjs';
 import { encodeBase64, parseAddress, validateConfig, validateMessage } from '../../core/validation.mjs';
 import { classifyHttpStatus, requestProvider, sendResult } from '../../core/transport.mjs';
+import { sendWithEmailBinding } from './binding.mjs';
 import { validateCloudflareHeaders } from './headers.mjs';
 import { cloudflareResult, readCloudflareResponse } from './response.mjs';
 
@@ -9,13 +10,14 @@ function address(value) {
   return name === undefined ? email : { address: email, name };
 }
 
-/** Cloudflare Email Sending REST API, independent of Email Routing send bindings. */
+/** Cloudflare Email Sending through the Worker binding or explicitly configured REST credentials. */
 export async function sendCloudflare(config, message, dependencies = {}) {
   validateConfig(config, dependencies);
   if (config.provider !== 'cloudflare') fail('cloudflare_provider_required');
   if (message && Object.hasOwn(message, 'unsubscribe')) fail('unsubscribe_requires_facade');
   validateMessage(message, 'cloudflare');
   validateCloudflareHeaders(message.headers);
+  if (dependencies.EMAIL !== undefined) return sendWithEmailBinding(dependencies.EMAIL, message);
   const body = { from: address(message.from), to: message.to.map(address), subject: message.subject };
   for (const field of ['text', 'html', 'headers']) if (message[field] !== undefined) body[field] = message[field];
   for (const field of ['cc', 'bcc']) if (message[field] !== undefined) body[field] = message[field].map(address);

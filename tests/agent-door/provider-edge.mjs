@@ -1,8 +1,9 @@
 // Isolated, test-only paid/network boundary. Every credential is per-run fixture data.
 const json = (body, status = 200) => Response.json(body, {status});
+const googleEvents = new Map();
 export default {async fetch(request, {fixture} = {}) {
  const url = new URL(request.url), f = fixture;
- if (!f || !['GET','POST','DELETE'].includes(request.method)) return json({error:'undeclared_fixture'}, 403);
+ if (!f || !['GET','POST','PATCH','DELETE'].includes(request.method)) return json({error:'undeclared_fixture'}, 403);
  if (['https://oauth2.googleapis.com','https://login.microsoftonline.com'].includes(url.origin)) {
   if (!['/token','/common/oauth2/v2.0/token'].includes(url.pathname) || request.method !== 'POST' || !request.headers.get('content-type')?.startsWith('application/x-www-form-urlencoded')) return json({error:'invalid_request'},400);
   const body = new URLSearchParams(await request.text());
@@ -59,7 +60,39 @@ export default {async fetch(request, {fixture} = {}) {
    if (!body.id || body.type!=='web_hook' || new URL(body.address).origin!==f.origin || body.token!==f.webhookSecret) return json({error:'invalid_watch'},400);
    return json({id:body.id,resourceId:crypto.randomUUID(),expiration:String(Date.now()+7*86400000)});
   }
-  if (request.method === 'GET' && url.pathname === `/calendar/v3/calendars/${calendar.id}/events`) return json({items:[],nextSyncToken:crypto.randomUUID()});
+  const eventsPath = `/calendar/v3/calendars/${calendar.id}/events`;
+  if (url.pathname === eventsPath) {
+   if (request.method === 'GET') {
+    const filter = url.searchParams.get('privateExtendedProperty');
+    if (!filter) return json({items:[],nextSyncToken:crypto.randomUUID()});
+    const [key,value] = filter.split('=',2);
+    return json({items:[...googleEvents.values()].filter(event => event.status !== 'cancelled' && event.extendedProperties.private[key] === value)});
+   }
+   if (request.method === 'POST') {
+    const body = await request.json();
+    if (!body.id || !body.start?.dateTime || !body.end?.dateTime || !body.extendedProperties?.private?.['dial-booking-id']) return json({error:'invalid_event'},400);
+    if (googleEvents.has(body.id)) return json({error:'already_exists'},409);
+    const event = {...body, status:'confirmed', etag:crypto.randomUUID(), updated:new Date().toISOString()};
+    googleEvents.set(event.id,event);
+    return json(event,201);
+   }
+  }
+  if (url.pathname.startsWith(eventsPath + '/')) {
+   const id = url.pathname.slice(eventsPath.length+1), event = googleEvents.get(id);
+   if (!event) return json({error:'not_found'},404);
+   if (request.method === 'GET') return json(event);
+   const etag = request.headers.get('if-match');
+   if (etag && etag !== event.etag) return json({error:'etag_mismatch'},412);
+   if (request.method === 'PATCH') {
+    const updated = {...event, ...await request.json(), id, etag:crypto.randomUUID(), updated:new Date().toISOString()};
+    googleEvents.set(id,updated);
+    return json(updated);
+   }
+   if (request.method === 'DELETE') {
+    googleEvents.delete(id);
+    return new Response(null,{status:204});
+   }
+  }
  }
  return json({error:'undeclared_provider_request'},502);
 }};

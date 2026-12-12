@@ -1,4 +1,3 @@
-// @ts-expect-error Base's portable ESM distribution has no TypeScript declaration.
 import { createMailSender } from "../../../../modules/mail/index.mjs";
 import { ProviderFailure } from "../calendar/types";
 
@@ -13,7 +12,7 @@ export function managedRelaySender(config: RelayConfig, request: typeof fetch): 
   createMailSender({ provider: "rer", mode: "production", ...config });
   return { async send(message) {
     let status: number | undefined, retryAfterSeconds: number | undefined;
-    const sender = createMailSender({ provider: "rer", mode: "production", ...config }, { fetch: async (url: string, init: RequestInit) => {
+    const sender = createMailSender({ provider: "rer", mode: "production", ...config }, { fetch: async (url, init) => {
       const response = await request(url, init);
       status = response.status;
       const value = response.headers.get("Retry-After");

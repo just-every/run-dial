@@ -20,6 +20,7 @@ export type AppBindings = {
   RER_OWNER_CLAIM_INSTALLATION_ID?: string;
   RER_OWNER_CLAIM_APP_ORIGIN?: string;
   RER_OWNER_CLAIM_PUBLIC_KEYS?: string;
+  RER_AGENT_INSTALLER_KEYS?: string;
   SETUP_TOKEN?: string;
   MAIL_PROVIDER?: "sendgrid" | "resend" | "rer" | "development" | "none";
   MAIL_API_KEY?: string;

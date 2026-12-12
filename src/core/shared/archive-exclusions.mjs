@@ -53,6 +53,11 @@ export const excluded = {
   agent_door_reviews: "Installation-local agent authority and retained decisions; never restore execution or replay authority",
   agent_door_events: "Installation-local agent authority and retained decisions; never restore execution or replay authority",
   agent_door_usage: "Installation-local agent authority and retained decisions; never restore execution or replay authority",
+  agent_door_replay_aliases: "Installation-local erasure replay aliases",
+  agent_door_relay: "Installation-local Business decision relay membership",
+  agent_door_installer_grants: "Installation-local installer grants",
+  oa_owner_mailboxes: "Verified mailbox proof must be issued on the destination",
+  oa_local_mail_authority: "Installation-local owner mailbox authority",
 
   bs_settings: "Signed Business document, sequence and owner binding are installation-local; the destination must pair again",
   bs_team: "Business person bindings and invitation authority require fresh native admission at the destination",

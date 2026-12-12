@@ -33,7 +33,11 @@ export function nativeTool<T extends z.ZodType>(definition: Definition<T>): Tool
   return {
     ...rest, inputSchema, untrusted: true,
     async authorize(_args, ctx) { await check(ctx); },
-    async classify(args, ctx) { await check(ctx); return classify(parsed(args), ctx); },
+    async classify(args, ctx, completed) {
+      await check(ctx);
+      const input = parsed(args);
+      return completed ? [...completed] : classify(input, ctx);
+    },
     async run(args, ctx) { await check(ctx); return run(parsed(args), ctx); },
     ...(summary ? { summary: async (args: Record<string, unknown>, ctx: ToolContext) => { await check(ctx); return summary(parsed(args), ctx); } } : {}),
     ...(revision ? { revision: async (args: Record<string, unknown>, ctx: ToolContext) => { await check(ctx); return revision(parsed(args), ctx); } } : {}),

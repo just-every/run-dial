@@ -1,21 +1,29 @@
 {
   "version": "0.5.6",
   "previousVersion": "0.5.5",
-  "rer": "0.2.179",
-  "date": "2026-12-04",
-  "publicReleaseNotes": "Dial 0.5.6 brings its agent instructions in line with Base. An agent can supply company answers to set up a booking page with the company\u2019s services and hours. The existing scoped agent door and live /docs/agents reference describe the available scheduling tools. Dial pins rer 0.2.179. There are no migrations since 0.5.5.",
+  "rer": "0.2.242",
+  "date": "2026-12-12",
+  "publicReleaseNotes": "Dial 0.5.6 pins rer 0.2.242. Company answers still set up the first booking page. The agent door serves retained events, relays signed Business decisions, and keeps access revocations across restore. Erasing a client removes linked approval details and replay results.",
   "screenshots": [
     {
       "path": ".github/assets/screenshots/bookings-1600.webp",
-      "alt": "Dial\u2019s Bookings workspace showing confirmed, rescheduled and cancelled bookings, with host and invitee times.",
+      "alt": "Dial’s Bookings workspace showing confirmed, rescheduled and cancelled bookings, with host and invitee times.",
       "caption": "The Bookings workspace shows the booking state and time for each participant.",
       "width": 1600,
       "height": 1000
     }
   ],
-  "contractChanges": {},
+  "contractChanges": {
+    "BASE-AGENT-004": "Business access token revocations persist across restore. Business detachment leaves native owner access available.",
+    "BASE-AGENT-009": "Signed Business decision relay uses installation-local membership.",
+    "BASE-AGENT-010": "Dial declares retained event reads.",
+    "DATA-006": "Native erasure clears linked agent approval details, events and replay results."
+  },
   "extensionPointChanges": [],
-  "migrations": [],
+  "migrations": [
+    "migrations/core/0105_base_agent_authority.sql",
+    "migrations/core/0106_agent_approval_erasure.sql"
+  ],
   "breaking": false,
-  "agentUpdateInstructions": "Update Dial 0.5.5 in place using the exact rer version in package.json. Preserve the existing profile, hours, events and bookings. For a new installation, use a private company answers file with rer setup --answers and review the generated booking page as the owner."
+  "agentUpdateInstructions": "Back up Dial 0.5.5 and update in place using rer 0.2.242. Apply migrations 0105 and 0106 in order. Preserve existing profile, hours, events, bookings and Business settings. Review the signed owner and agent door paths locally before resuming writes. Re-pair Business on a restored installation. If the backup predates a revocation, keep Business access closed until the missing denials are reapplied or expire."
 }

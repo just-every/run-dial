@@ -1,3 +1,5 @@
+import { offers, capabilitySet } from '../capabilities.mjs';
+import { scopedSurface } from './subset.mjs';
 import { recordOnlyAuthority } from './authority.mjs';
 import { narrowingContract, narrowingTargets } from './narrowing.mjs';
 import { validToolName } from './tool-name.mjs';
@@ -7,8 +9,19 @@ const object = value => value !== null && typeof value === 'object' && !Array.is
 const hasClause = (contract, clause) => typeof clause === 'string' && contract.split(/[^A-Za-z0-9_.-]+/).includes(clause);
 const text = value => typeof value === 'string' && value.trim().length > 0;
 
+export function visitReferences(value, visit) {
+ if (Array.isArray(value)) value.forEach(item => visitReferences(item, visit));
+ else if (object(value)) {
+  if ('$from' in value || '$sponsor' in value || '$fixture' in value) visit(value);
+  else Object.values(value).forEach(item => visitReferences(item, visit));
+ }
+}
+
 /** Validate the edition's static declaration without loading application code. */
 export function validateAgentSurface(surface, { contract } = {}) {
+ let set;
+ try { set = capabilitySet(surface?.capabilities); surface = scopedSurface(surface); }
+ catch (error) { return { ok: false, points: [{ id: 'BASE-AGENT-subset.declaration', ok: false, detail: error.message }] }; }
  const points = [], add = (id, ok, detail) => points.push({ id: `BASE-AGENT-013.surface.${id}`, ok: Boolean(ok), ...(!ok ? { detail } : {}) });
  add('schema', object(surface) && surface.schema === 'rer-agent-surface/1', 'Agent surface must use schema rer-agent-surface/1.');
  if (!object(surface)) return { ok: false, points };
@@ -41,11 +54,7 @@ export function validateAgentSurface(surface, { contract } = {}) {
   add(`notTools.${i}`, object(item) && ['device', 'screen', 'connector', 'import-door', 'installation'].includes(item.reason) && Array.isArray(item.clauses) && item.clauses.length > 0 && item.clauses.every(text), `notTools[${i}] must name clauses and a concrete reason other than risk.`);
   if (contract !== undefined && Array.isArray(item?.clauses)) for (const clause of item.clauses) add(`notTools.${i}.${clause}`, hasClause(contract, clause), `notTools[${i}] names clause ${clause}, absent from CONTRACT.md.`);
  }
- const references = (value, visit) => {
-  if (Array.isArray(value)) value.forEach(item => references(item, visit));
-  else if (object(value)) { if ('$from' in value || '$sponsor' in value || '$fixture' in value) visit(value); else Object.values(value).forEach(item => references(item, visit)); }
- };
- const checkReferences = (value, label, available, addPoint = add) => references(value, ref => {
+ const checkReferences = (value, label, available, addPoint = add) => visitReferences(value, ref => {
   if ('$sponsor' in ref) addPoint(`${label}.sponsor`, Object.keys(ref).length === 1 && ['id', 'email'].includes(ref.$sponsor), `${label} must reference the sponsor as {$sponsor:'id'} or {$sponsor:'email'}.`);
   else if ('$fixture' in ref) addPoint(`${label}.fixture`, text(surface.verification?.fixtures?.module) && text(ref.$fixture) && Object.keys(ref).sort().join(',') === '$fixture,pointer' && typeof ref.pointer === 'string' && (ref.pointer === '' || ref.pointer.startsWith('/')), `${label} requires verification.fixtures and a named fixture with a JSON pointer.`);
   else addPoint(`${label}.ref.${ref.$from}`, available.has(ref.$from) && typeof ref.pointer === 'string' && (ref.pointer === '' || ref.pointer.startsWith('/')), `${label} references ${ref.$from} before its structuredContent is available, or has an invalid JSON pointer.`);
@@ -56,8 +65,22 @@ export function validateAgentSurface(surface, { contract } = {}) {
   const expect = Array.isArray(step?.expect) ? step.expect : [];
   add(`journey.${id}.classes`, new Set(expect.map(item => item?.class)).size === expect.length && expect.every(item => object(item) && Array.isArray(tool?.classes) && tool.classes.includes(item.class) && (item.facts === undefined || object(item.facts))), `${id} expects duplicate, undeclared or malformed classes.`);
   if (step?.client !== undefined) add(`journey.${id}.client`, text(step.client) && text(surface.verification?.fixtures?.module), `${id} requires a named native client and verification.fixtures.`);
+  if (step?.eventWitness !== undefined) {
+   const witness = step.eventWitness, scope = witness?.resourceScope;
+   add(`journey.${id}.eventWitness`, offers(surface.capabilities, 'events') && tool?.readOnly === false && text(step.client)
+    && object(witness) && Object.keys(witness).every(key => ['type', 'resourceScope'].includes(key))
+    && text(witness.type) && !/^(policy|approval)\./.test(witness.type)
+    && (scope === undefined || text(scope) && !/\s/.test(scope) && ![...tools.values()].some(declared => !declared.readOnly && declared.scope === scope)),
+    `${id}.eventWitness requires a native writer, events, a record-change event type and an optional read scope.`);
+  }
   for (const item of expect) coverage.get(step?.tool)?.add(item?.class);
   checkReferences(step?.args, `journey.${id}`, steps);
+  if (step?.resource !== undefined && offers(surface.capabilities, 'resources')) {
+   const fixture = step.resource;
+   const resourcePoint = (suffix, ok, detail) => points.push({ id: `BASE-AGENT-003.4.fixture.${id}.${suffix}`, ok: Boolean(ok), ...(!ok ? { detail } : {}) });
+   resourcePoint('state', tool?.readOnly === false && object(fixture) && Object.keys(fixture).sort().join(',') === 'state,uriTemplate' && surface.resources?.includes(fixture.uriTemplate) && object(fixture.state) && Object.keys(fixture.state).length > 0, `${id}.resource must declare a native URI template and nonempty expected written state on a mutating tool.`);
+   checkReferences(fixture?.state, `journey.${id}.resource`, new Set([...steps, id]), resourcePoint);
+  }
   if (step?.target !== undefined) {
    const target = step.target;
    add(`journey.${id}.target`, object(target) && Object.keys(target).sort().join(',') === 'id,kind' && text(target.kind) && (text(target.id) || object(target.id) && ('$from' in target.id || '$sponsor' in target.id || '$fixture' in target.id)), `${id}.target must contain only a nonempty kind and an id string or journey reference.`);
@@ -85,7 +108,12 @@ export function validateAgentSurface(surface, { contract } = {}) {
  }
  for (const [name, tool] of tools) if (Array.isArray(tool?.classes) && tool.classes.some(cls => ['access', 'security'].includes(cls))) escalation(`${name}.coverage`, tool.authority === 'none' && recordOnlyAuthority(tool) || (tool.widens === false ? narrowingTools.has(name) : tool.sponsorEscalation === false || escalationTools.has(name)), `${name} has no ${tool.widens === false ? 'narrowing check' : 'sponsor escalation fixture'}.`);
  for (const [name, tool] of tools) for (const cls of Array.isArray(tool?.classes) ? tool.classes : []) add(`${name}.coverage.${cls}`, coverage.get(name).has(cls), `${name} has no journey fixture for declared class ${cls}.`);
- add('events', tools.has(`${surface.seed}.events.list`), `Declare built-in ${surface.seed}.events.list in the Agent surface.`);
+ if (offers(surface.capabilities, 'events')) add('events', tools.has(`${surface.seed}.events.list`), `Declare built-in ${surface.seed}.events.list in the Agent surface.`);
+ if (set.mode === 'declared' && offers(surface.capabilities, 'resources')) add('resources.offered', surface.resources.length > 0, 'Declared resources must offer at least one resource template.');
+ if (offers(surface.capabilities, 'resources') && surface.resources?.length && [...tools.values()].some(tool => tool.readOnly === false)) {
+  const ok = surface.journey?.some(step => tools.get(step.tool)?.readOnly === false && step.resource !== undefined);
+  points.push({ id: 'BASE-AGENT-003.4.fixture', ok: Boolean(ok), ...(!ok ? { detail: 'A writable door with resources must declare a record-writing journey resource fixture and its expected written state.' } : {}) });
+ }
  add('witness', object(surface.witness) && tools.get(surface.witness.tool)?.readOnly === true && object(surface.witness.args), 'witness must name a declared readOnly tool and arguments.');
  checkReferences(surface.witness?.args, 'witness', new Set());
  return { ok: points.every(point => point.ok), points };
