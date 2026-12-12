@@ -6751,7 +6751,7 @@
       "executable": false
     },
     "src/core/features/erasure/operator-graph.ts": {
-      "sha256": "b86f09d06652279af1282428469f94b36f348851287896281900ce7e5ba613e1",
+      "sha256": "e85004fe67a1bd922f5209cf73dca5bf2f65517e93c115927eb7e5b9c4ac0fb0",
       "executable": false
     },
     "src/core/features/erasure/operator.ts": {
@@ -9315,7 +9315,7 @@
       "executable": false
     },
     "tests/archive/deployed-fixture.mjs": {
-      "sha256": "c9d8df2d9fea12dec1d961d15eb28b3ca89556ffa9d01e4f5ecebdd22401d333",
+      "sha256": "b0269e2751ac6681e518e7a04a1be3bc9ef990e6a82cca00eb21dbf488ee322e",
       "executable": false
     },
     "tests/archive/fixture.mjs": {
@@ -10123,7 +10123,7 @@
       "executable": false
     },
     "tests/export-base-adoption.test.mjs": {
-      "sha256": "a9947bb45a04e78eba8b813677b494041bf5a054809018653c71be9734ad6945",
+      "sha256": "45f927227efba0eb6929ab71af7640414bf6ccb21be310925096180778a85d60",
       "executable": false
     },
     "tests/export-creation-guards.test.mjs": {

@@ -9,6 +9,8 @@ export function operatorGraph(retainNative: boolean) {
   const recipient = retainNative ? "id" : "email";
   const edges: Edge[] = [
     ...["api_oauth_grants", "workflow_rules", "api_credentials", "api_oauth_applications", "oa_sessions", "oa_tokens", "oa_credentials", "oa_owner_signins", "oa_step_up_challenges", "oa_external_identities", "oa_invitation_cancellations", "calendar_oauth_states", "accounting_oauth_states", "notice_oauth_states", "oc_owner_claims", "operator_sessions", "magic_link_tokens", "operator_delivery_preferences", "operator_creation_receipts", "operator_creation_tombstones"].map(table => ({ table, from: root, on: { operator_id: "id" } })),
+    { table: "oa_owner_mailboxes", from: root, on: { operator_id: "id" } },
+    { table: "oa_local_mail_authority", from: "oa_owner_mailboxes", on: { operator_id: "operator_id" } },
     {table:"api_oauth_grants",from:"api_oauth_applications",on:{application_id:"id"}},
     {table:"api_oauth_codes",from:"api_oauth_grants",on:{grant_id:"id"}},
     {table:"api_credentials",from:"api_oauth_grants",on:{oauth_grant_id:"id"}},

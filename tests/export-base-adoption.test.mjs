@@ -135,7 +135,9 @@ contract('DATA-001', 'the actual Base cancellation ledger survives the full popu
     const changedOwner=await createArchive(testPlatform(source.db),undefined,{transformRow:(name,row)=>name==='oa_operators'&&row.id==='owner'?{...row,role:'admin'}:row});
     await assert.rejects(restoreArchive(destination,changedOwner),/archive-missing-bootstrap-authority/);
     assert.equal(target.db.prepare('SELECT count(*) AS n FROM bookings').get().n,0,'an archive cannot demote the protected bootstrap owner');
+    const restoreStart = Date.now();
     await restoreArchive(destination, archive);
+    const restoreEnd = Date.now();
     await localeProjectionRestored(source.db, target.db, workflowCopyId);
     await clientProjectionRestored(source.db, target.db, remembered);
     assert.equal(target.db.prepare("SELECT role FROM oa_operators WHERE id='synthetic-dial-archive-admin'").get().role,'admin','native API administrators retain their role without inheriting owner authority');
@@ -167,9 +169,18 @@ contract('DATA-001', 'the actual Base cancellation ledger survives the full popu
     assert.deepEqual(target.db.prepare('SELECT * FROM oa_invitation_cancellations').all().map(row => ({ ...row })), [...ledger.map(row => ({ ...row })), { operator_id: 'synthetic-dial-archive-admin', operator_version: 2 }]);
     assert.deepEqual(target.db.prepare('SELECT * FROM oa_domain_rules').all(), source.db.prepare('SELECT * FROM oa_domain_rules').all());
     assert.equal(target.db.prepare('SELECT count(*) AS n FROM oa_step_up_challenges').get().n, 0);
-    // Re-exported, the restore differs from its archive only by that hold: the administrator inactive at version 2 and its cancellation.
-    const held = { ...archive, tables: archive.tables.map(table => table.name === 'oa_operators' ? { ...table, rows: table.rows.map(row => row.id === 'synthetic-dial-archive-admin' ? { ...row, status: 'inactive', version: 2 } : row) }
-      : table.name === 'oa_invitation_cancellations' ? { ...table, rows: [{ operator_id: 'synthetic-dial-archive-admin', operator_version: 2 }, ...table.rows] } : table) };
+    // The staff hold fires Dial's status and notification triggers. A queued
+    // notification from before restore must lose its original admission.
+    const adminId = 'synthetic-dial-archive-admin';
+    const { removed_at } = target.db.prepare('SELECT removed_at FROM operators WHERE id=?').get(adminId);
+    assert.ok(Date.parse(removed_at) >= restoreStart && Date.parse(removed_at) <= restoreEnd);
+    const held = { ...archive, tables: archive.tables.map(table => {
+      if (table.name === 'oa_invitation_cancellations') return { ...table, rows: [{ operator_id: adminId, operator_version: 2 }, ...table.rows] };
+      if (table.name === 'oa_operators') return { ...table, rows: table.rows.map(row => row.id === adminId ? { ...row, status: 'inactive', version: 2 } : row) };
+      if (table.name === 'operators') return { ...table, rows: table.rows.map(row => row.id === adminId
+        ? { ...row, removed_at, updated_at: removed_at, access_generation: row.access_generation + 1 } : row) };
+      return table;
+    }) };
     assert.deepEqual(await createArchive(destination), held);
     assert.ok(target.db.prepare("SELECT location_value FROM bookings WHERE location_type='invitee_phone'").all().every(row => row.location_value === phone), 'DATA-006 invitee phone locations round-trip');
     const restoredPhones = target.db.prepare("SELECT value_json FROM booking_answers WHERE question_kind='phone'").all();

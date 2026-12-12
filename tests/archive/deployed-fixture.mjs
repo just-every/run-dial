@@ -49,10 +49,17 @@ export async function deployedFixture(t, { populated = false, install = 'destina
   const table = platform ? 'rer_migrations' : 'd1_migrations';
   if (platform) platformInstall(db, migrations);
   else {
-    await migrate(api, 'archive-test', migrations);
-    assert.equal(imports.length, migrations.length, 'published migration runner sends each SQL body through importSql');
+    const installed = await migrate(api, 'archive-test', migrations);
+    assert.deepEqual(installed.applied, migrations.map(migration => migration.name));
+    // The locked runner batches whole migrations on a fresh install. Verify
+    // the actual SQL here and the ordered name/hash ledger below.
+    assert.ok(imports.length < migrations.length, 'fresh installation batches migrations');
+    for (const { name, sql } of migrations) {
+      assert.equal(imports.filter(batch => batch.includes(sql)).length, 1, name + ' reached importSql intact');
+    }
+    const count = imports.length;
     assert.deepEqual((await migrate(api, 'archive-test', migrations, { apply: false })).applied, []);
-    assert.equal(imports.length, migrations.length, 'read-only verification does not import SQL');
+    assert.equal(imports.length, count, 'read-only verification does not import SQL');
     assert.deepEqual(db.prepare('SELECT name,sha256,state FROM d1_migrations ORDER BY id').all().map(row => ({ ...row })), migrations.map(({ name, sha256 }) => ({ name, sha256, state: 'applied' })));
   }
   // Installer timestamps belong to each installation, and must not be replaced
