@@ -859,7 +859,7 @@
       "executable": false
     },
     ".github/workflows/nightly-journeys.yml": {
-      "sha256": "d67a042371fa666fa7f22f9e239946d21ad89ec1173421159bd11d92050d21e9",
+      "sha256": "5e052cb959ef44c0b8fb9d85b1672276d18709d752c3f665910b7b621bb1791c",
       "executable": false
     },
     ".github/workflows/rer-managed.yml": {
@@ -875,7 +875,7 @@
       "executable": false
     },
     ".github/workflows/verify.yml": {
-      "sha256": "eaafb3392e8d7435d1307cea6d00edb3de31b9e35f8f77090497603acb50154a",
+      "sha256": "06f32d343fc42d08a4f9bdaf0d929ee8d86c26f5513219f31bfd727d50f31f69",
       "executable": false
     },
     ".gitignore": {
@@ -907,7 +907,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "b6ea6e275ffab603d469eaee8828674bfd7cf7512e48196d082b27bee2ab290d",
+      "sha256": "198d546d6ce173303b65325229fc88d71ae40a6610026ea4d4a473164406e4b0",
       "executable": false
     },
     "BASELINE.md": {
@@ -943,7 +943,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "a3078d669424e4c2c9ede8fb72f22318bc58312c8bb53680f6fc5599208aa470",
+      "sha256": "b81e0868df6c7a01424001cb04afdac5b8580d4a91f5ee3b60f7cac63819746d",
       "executable": false
     },
     "CLAUDE.md": {
@@ -4535,11 +4535,11 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "9972bac391c8df7f99b080bcb71490610553a631fc331471af0917688559d065",
+      "sha256": "5a3eb64ca84e2d646e3289076e4799532fd7f6af27fd4a87166f1aff50932718",
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "26fb13a884b0f16ace48701c3d8beaadbab37a9c54c6c7e3b7e45a6bc150b22c",
+      "sha256": "cb3f29af2cfd6da9cb1a2845ddf06ccaf19f9347a03896686eb825515b170393",
       "executable": false
     },
     "public/brand/band.svg": {
@@ -4567,7 +4567,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "8b64c0522f27a30c584aedf2041b12d9d61e3c732bd075a92a9d6b9bd4817ed1",
+      "sha256": "7c883b001c5343fe90ad9a7620a118ae1ec9b682fe744607ca8e15d6a3a41e42",
       "executable": false
     },
     "RELEASE.md": {
@@ -5499,7 +5499,7 @@
       "executable": false
     },
     "src/agent-door/README.md": {
-      "sha256": "56361af53de2d2d446f1881cb44b8cf7826f5204e10899332f9943537b7e4e61",
+      "sha256": "17a5e92020b0d16b0cf8f549a23b1c701f8c94ac409b79c393de8ba9b9702937",
       "executable": false
     },
     "src/agent-door/registry-metadata.ts": {

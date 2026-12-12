@@ -1,13 +1,14 @@
 # Changelog
 
-## 0.5.6 — Unreleased
+## 0.5.6 — 2026-12-12
 
 Dial inherits Base’s instructions for company setup, deployment, and updates.
 A company’s agent can fill the first booking page using
 `rer setup --answers`. The existing scoped agent door lists Dial’s scheduling
 tools, with a live reference at `/docs/agents`.
 
-Dial pins rer 0.2.243. Business can verify the active owner after setup.
+Dial pins rer 0.2.245. Owner links in preview and demo now follow Dial’s
+sign-in destination. Business can verify the active owner after setup.
 The agent door supports signed Business decision relay,
 retained event reads and durable Business access revocations. Erasing a client
 clears linked approval details and replay results.

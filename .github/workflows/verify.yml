@@ -5,7 +5,7 @@ on:
     branches:
       - main
       - "cloud/**"
-      - "sd/12230-dial"
+      - "sd/12344-dial"
       - pr-dial-export-fix
       - "style/**"
     tags:

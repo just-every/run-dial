@@ -1,9 +1,9 @@
 {
   "version": "0.5.6",
   "previousVersion": "0.5.5",
-  "rer": "0.2.243",
+  "rer": "0.2.245",
   "date": "2026-12-12",
-  "publicReleaseNotes": "Dial 0.5.6 pins rer 0.2.243. Business can verify the active owner after setup. Company answers still set up the first booking page. The agent door serves retained events, relays signed Business decisions, and keeps access revocations across restore. Erasing a client removes linked approval details and replay results.",
+  "publicReleaseNotes": "Dial 0.5.6 pins rer 0.2.245 so native owner links in preview and demo follow Dial’s sign-in destination. Business can verify the active owner after setup. Company answers still set up the first booking page. The agent door serves retained events, relays signed Business decisions, and keeps access revocations across restore. Erasing a client removes linked approval details and replay results.",
   "screenshots": [
     {
       "path": ".github/assets/screenshots/bookings-1600.webp",
@@ -25,5 +25,5 @@
     "migrations/core/0106_agent_approval_erasure.sql"
   ],
   "breaking": false,
-  "agentUpdateInstructions": "Back up Dial 0.5.5 and update in place using rer 0.2.243. Apply migrations 0105 and 0106 in order. Preserve existing profile, hours, events, bookings and Business settings. Review the signed owner and agent door paths locally before resuming writes. Re-pair Business on a restored installation. If the backup predates a revocation, keep Business access closed until the missing denials are reapplied or expire."
+  "agentUpdateInstructions": "Back up Dial 0.5.5 and update in place using rer 0.2.245. Apply migrations 0105 and 0106 in order. Preserve existing profile, hours, events, bookings and Business settings. Review the signed owner and agent door paths locally before resuming writes. Re-pair Business on a restored installation. If the backup predates a revocation, keep Business access closed until the missing denials are reapplied or expire."
 }
