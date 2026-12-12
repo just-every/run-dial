@@ -42,7 +42,10 @@ let failure;
 try {
   if (selected) {
     console.log(`CI ${group} ${selection}: ${selected.join(", ")}`);
-    await run(process.execPath, ["--test", "--test-concurrency=2", ...selected]);
+    // The request journey starts and restarts a strict-port Worker around D1
+    // writes. Keep its cold start out of the concurrent Chromium routing run.
+    const concurrency = selected.includes("tests/requests.test.mjs") ? 1 : 2;
+    await run(process.execPath, ["--test", `--test-concurrency=${concurrency}`, ...selected]);
   } else {
     for (const step of groups[group]) await run("pnpm", ["run", step]);
     if (group === "build") {

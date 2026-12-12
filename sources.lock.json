@@ -4763,7 +4763,7 @@
       "executable": false
     },
     "scripts/ci-verify.mjs": {
-      "sha256": "554ff3c68391c3fb0d40e3d615902cbf8202952bb1a41c585affaf205a354fa2",
+      "sha256": "7bd10f0b4543f0bf948360739c9a1ad271cca4c6ec5a79ddb58c6ad47c1228aa",
       "executable": false
     },
     "scripts/ci/browser-needed.mjs": {
