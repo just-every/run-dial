@@ -1,9 +1,9 @@
 {
-  "version": "0.5.6",
-  "previousVersion": "0.5.5",
+  "version": "0.5.7",
+  "previousVersion": "0.5.6",
   "rer": "0.2.245",
-  "date": "2026-12-12",
-  "publicReleaseNotes": "Dial 0.5.6 pins rer 0.2.245 so native owner links in preview and demo follow Dial’s sign-in destination. Business can verify the active owner after setup. Company answers still set up the first booking page. The agent door serves retained events, relays signed Business decisions, and keeps access revocations across restore. Erasing a client removes linked approval details and replay results.",
+  "date": "2026-12-16",
+  "publicReleaseNotes": "Overview now puts recent bookings and alternative requests first. Bookings shows status alongside each invitee and time. On phones, More filters keeps extra options within reach while leaving room for the first booking. Dial also fixes a loading error in demo navigation.",
   "screenshots": [
     {
       "path": ".github/assets/screenshots/bookings-1600.webp",
@@ -13,17 +13,9 @@
       "height": 1000
     }
   ],
-  "contractChanges": {
-    "BASE-AGENT-004": "Business access token revocations persist across restore. Business detachment leaves native owner access available.",
-    "BASE-AGENT-009": "Signed Business decision relay uses installation-local membership.",
-    "BASE-AGENT-010": "Dial declares retained event reads.",
-    "DATA-006": "Native erasure clears linked agent approval details, events and replay results."
-  },
+  "contractChanges": {},
   "extensionPointChanges": [],
-  "migrations": [
-    "migrations/core/0105_base_agent_authority.sql",
-    "migrations/core/0106_agent_approval_erasure.sql"
-  ],
+  "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Back up Dial 0.5.5 and update in place using rer 0.2.245. Apply migrations 0105 and 0106 in order. Preserve existing profile, hours, events, bookings and Business settings. Review the signed owner and agent door paths locally before resuming writes. Re-pair Business on a restored installation. If the backup predates a revocation, keep Business access closed until the missing denials are reapplied or expire."
+  "agentUpdateInstructions": "Back up Dial 0.5.6 and update in place with rer 0.2.245. No migrations are required. Preserve existing profiles, availability, event types, bookings and integrations. Check Overview, Bookings and saved filters on desktop and phone before resuming writes."
 }

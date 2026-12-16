@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.5.7 — 2026-12-16
+
+Overview puts recent bookings and alternative requests above event types
+and setup. The sidebar groups scheduling and account links and keeps
+long profile descriptions within the available space. Demo navigation
+now waits for the workspace to load before adding the Run Dial link.
+
+Bookings shows each invitee’s event, time and status together. On phones,
+open More filters for the extra options. Closing the panel keeps those
+filters active and shows how many are in use.
+
+Back up 0.5.6 before updating in place with rer 0.2.245. No migrations
+are required. Public booking pages and scheduling rules are unchanged.
+
 ## 0.5.6 — 2026-12-12
 
 Dial inherits Base’s instructions for company setup, deployment, and updates.
