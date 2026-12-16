@@ -54,7 +54,7 @@ export function Card({ className = "", children, id }: PropsWithChildren<{ class
 export function Badge({ children, tone = "neutral" }: PropsWithChildren<{ tone?: "neutral" | "success" | "warning" | "danger" }>) {
   const styles = {
     neutral: "bg-wash text-soft",
-    success: "bg-gold-wash text-ink",
+    success: "status-success bg-gold-wash text-ink",
     warning: "bg-wash text-ink",
     danger: "bg-danger-wash text-danger",
   };

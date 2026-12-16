@@ -5,7 +5,7 @@ import { hasBookingFilters, type BookingFilters } from "./booking-filters";
 
 type LifecycleState = NonNullable<BookingFilters["state"]> | "all";
 const stateOptions = [["all", "All states"], ["confirmed", "Confirmed"], ["rescheduled", "Rescheduled"], ["cancelled", "Cancelled"]] as const;
-const fieldLabel = "grid content-start gap-2 text-sm font-[650] text-ink";
+const fieldLabel = "grid min-w-0 content-end gap-2 wrap-anywhere [&>*]:min-w-0 max-sm:[&>*]:pl-2 text-sm font-[650] text-ink";
 
 export function BookingsFilterBar({
   filters,
@@ -23,10 +23,13 @@ export function BookingsFilterBar({
   const hydrated = useHydrated();
   const deliverySelection = filters.deliveryFailed === "true" ? "failed" : filters.deliveryFailed === "false" ? "clear" : "any";
 
-  return <Card className="p-4 sm:p-5"><fieldset disabled={!hydrated} aria-busy={!hydrated} className="grid min-w-0 gap-5 border-0 p-0">
-    <Segmented<LifecycleState> stacked label="Lifecycle state" name="booking-lifecycle-state" value={filters.state ?? "all"} options={stateOptions} onChange={(state) => onChange({ state: state === "all" ? undefined : state })} />
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      <label className={`${fieldLabel} sm:col-span-2 xl:col-span-1`}>
+  return <Card className="p-4 sm:p-5"><fieldset disabled={!hydrated} aria-busy={!hydrated} className="grid min-w-0 gap-4 border-0 p-0">
+    <div className="flex flex-wrap items-end justify-between gap-x-3">
+      <Segmented<LifecycleState> stacked label="Lifecycle state" name="booking-lifecycle-state" value={filters.state ?? "all"} options={stateOptions} onChange={(state) => onChange({ state: state === "all" ? undefined : state })} />
+      <Button type="button" variant="quiet" onClick={onClear} disabled={!hasBookingFilters(filters)}>Clear filters</Button>
+    </div>
+    <div className="grid gap-3 min-[380px]:grid-cols-2 xl:grid-cols-4">
+      <label className={fieldLabel}>
         Search invitee name or email
         <Input type="search" autoComplete="off" maxLength={160} value={filters.query ?? ""} onChange={(event) => onChange({ query: event.currentTarget.value || undefined })} placeholder="Name or email" />
       </label>
@@ -72,9 +75,6 @@ export function BookingsFilterBar({
         <Input type="date" value={filters.to ?? ""} min={filters.from} onChange={(event) => onChange({ to: event.currentTarget.value || undefined })} />
       </label>
       <div className={fieldLabel}><label htmlFor="booking-attendance">Attendance</label><Select id="booking-attendance" value={filters.attendance??"all"} onChange={e=>onChange({attendance:e.target.value==="all"?undefined:e.target.value as BookingFilters["attendance"]})}><option value="all">Any attendance</option><option value="attended">Attended</option><option value="no_show">No-show</option><option value="unmarked">Not marked</option></Select></div>
-      <div className="flex items-end">
-        <Button type="button" variant="quiet" onClick={onClear} disabled={!hasBookingFilters(filters)}>Clear filters</Button>
-      </div>
     </div>
   </fieldset></Card>;
 }

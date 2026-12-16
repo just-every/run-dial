@@ -13,7 +13,7 @@ import { readProfile } from "../../features/host-profile/read-profile";
 import { Button, buttonClassName, PlainLink } from "./primitives";
 import { Icon } from "../../shared/drawing/icons";
 import { BrandMark } from "../../features/public-booking";
-import { currentNavigationPath, navigation, RouteLoadPending, WorkspaceBootstrapRecovery } from "./route-load-error";
+import { currentNavigationPath, navigationGroups, RouteLoadPending, WorkspaceBootstrapRecovery } from "./route-load-error";
 
 type ProfileSummary = { name: string; title: string; handle: string };
 
@@ -63,10 +63,10 @@ function AppShellContent() {
 
   return (
     <>
-    <div data-operator-ready={hydrated} inert={!hydrated} className="min-h-screen bg-white text-ink lg:grid lg:grid-cols-[19rem_minmax(0,1fr)]">
+    <div data-operator-ready={hydrated} inert={!hydrated} className="operator-workspace min-h-screen bg-paper text-ink lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]">
       {initial.editorConfigured ? <OwnerEditorShell /> : null}
       <div className="hidden border-r border-line bg-sidebar lg:block">
-        <aside className="sticky top-0 flex h-screen flex-col overflow-y-auto px-5 py-6">
+        <aside className="sticky top-0 flex h-screen flex-col overflow-y-auto px-4 py-6">
           <SidebarContent bookingLink={setup.state?.links[0]} pathname={pathname} profile={profile} profileError={profileError} onSignOut={signOut} />
         </aside>
       </div>
@@ -88,25 +88,30 @@ function SidebarContent({ bookingLink, pathname, profile, profileError, onSignOu
   const currentPath = currentNavigationPath(pathname);
   return (
     <div className="flex h-full min-h-0 w-full flex-col">
-      {!compact ? <PlainLink to="/app" className="mb-10 inline-flex items-center gap-2.5 text-[30px] font-extrabold leading-none tracking-[-.02em]"><BrandMark /><BrandName /></PlainLink> : null}
-      <div className={`${compact ? "mb-4" : "mb-8"} flex items-center gap-3 rounded-2xl bg-card p-3 shadow-lift`}>
-        <span aria-hidden="true" className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gold-wash text-[15px] font-extrabold text-ink">{initials(profile?.name ?? "Host")}</span>
-        <div className="min-w-0"><p className="truncate text-[15px] font-bold">{profileError ? "Host unavailable" : profile?.name ?? "Host not configured"}</p><p className="truncate text-[13px] text-muted">{profile?.title ?? "Set up your host profile"}</p></div>
-      </div>
-      {profileError ? <p role="alert" className="mb-4 text-sm text-danger">{profileError}</p> : null}
-      <nav aria-label="Operator navigation" className="grid gap-1">
-        {navigation.map(([label, to, icon]) => {
-          const active = to === currentPath;
-          return <Link key={label} to={to} activeOptions={{ exact: !active }} aria-current={active ? "page" : undefined} onClick={onNavigate} className={`flex min-h-11 items-center gap-3 rounded-[14px] px-3.5 text-[15px] leading-[1.2] transition-colors ${active ? "bg-gold-wash font-bold text-ink" : "font-[550] text-soft hover:bg-row"}`}>
-            <span aria-hidden="true" className={`-ml-1 h-[7px] w-[7px] shrink-0 rounded-full ${active ? "bg-gold" : ""}`} />
-            <Icon name={icon} className="line-icon h-5 w-5 text-ink" />{label}
-          </Link>;
-        })}
+      {!compact ? <PlainLink to="/app" className="mb-7 inline-flex items-center gap-2.5 text-[26px] font-extrabold leading-none tracking-[-.02em]"><BrandMark /><BrandName /></PlainLink> : null}
+      <nav aria-label="Operator navigation" className="grid gap-5">
+        {navigationGroups.map(({ title, links }) => <div key={title} role="group" aria-label={title} className="grid gap-1">
+          <p className="px-3 text-xs font-bold uppercase tracking-wider text-muted">{title}</p>
+          {links.map(([label, to, icon]) => {
+            const active = to === currentPath;
+            return <Link key={label} to={to} activeOptions={{ exact: !active }} aria-current={active ? "page" : undefined} onClick={onNavigate} className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-[15px] leading-[1.2] transition-colors ${active ? "bg-gold-wash font-bold text-ink" : "font-[550] text-soft hover:bg-row"}`}>
+              <Icon name={icon} className="line-icon h-5 w-5" />{label}
+              {active ? <span aria-hidden="true" className="ml-auto size-2 rounded-full bg-gold" /> : null}
+            </Link>;
+          })}
+        </div>)}
       </nav>
       {bookingLink ? <div className="mt-5 grid"><CopyBookingLink link={bookingLink} /></div> : null}
-      <div className={`${compact ? "mt-4" : "mt-auto pt-6"} grid gap-3`}>
+      <div className="mt-3 grid gap-3">
         {profile ? <Link to="/book/$handle" params={{ handle: profile.handle }} onClick={onNavigate} className={buttonClassName("secondary", "w-full")}>View booking page</Link> : null}
-        <Button variant="secondary" className="w-full" type="button" onClick={() => void onSignOut()}>Sign out</Button>
+      </div>
+      <div className={`${compact ? "mt-4" : "mt-auto pt-6"} grid gap-2`}>
+        <div className="mt-2 flex items-center gap-3 border-t border-line-soft pt-4">
+          <span aria-hidden="true" className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gold-wash text-[15px] font-extrabold text-ink">{initials(profile?.name ?? "Host")}</span>
+          <div className="min-w-0"><p className="truncate text-[15px] font-bold">{profileError ? "Host unavailable" : profile?.name ?? "Host not configured"}</p><p className="truncate text-[13px] text-muted">{profile?.title ?? "Set up your host profile"}</p></div>
+        </div>
+        {profileError ? <p role="alert" className="mb-4 text-sm text-danger">{profileError}</p> : null}
+        <Button variant="quiet" className="w-full" type="button" onClick={() => void onSignOut()}>Sign out</Button>
       </div>
     </div>
   );

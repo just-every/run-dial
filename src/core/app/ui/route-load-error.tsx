@@ -63,15 +63,25 @@ export function WorkspaceLoadState({ error, onRetry, label = "Loading…" }: { e
   </div>;
 }
 
-export const navigation: ReadonlyArray<readonly [string, string, IconName]> = [
-  ["Overview", "/app", "home"],
-  ["Bookings", "/app/bookings", "calendar"],
-  ["Event types", "/app/event-types", "clock"],
-  ["Hours", "/app/settings/hours", "overrides"],
-  ["Requests", "/app/requests", "mail"],
-  ["Profile", "/app/profile", "user"],
-  ["Settings", "/app/settings", "gear"],
+export const navigationGroups: ReadonlyArray<{
+  title: string;
+  links: ReadonlyArray<readonly [string, string, IconName]>;
+}> = [
+  { title: "Workspace", links: [
+    ["Overview", "/app", "home"],
+    ["Bookings", "/app/bookings", "calendar"],
+    ["Requests", "/app/requests", "mail"],
+  ] },
+  { title: "Scheduling", links: [
+    ["Event types", "/app/event-types", "clock"],
+    ["Hours", "/app/settings/hours", "overrides"],
+  ] },
+  { title: "Account", links: [
+    ["Profile", "/app/profile", "user"],
+    ["Settings", "/app/settings", "gear"],
+  ] },
 ];
+export const navigation = navigationGroups.flatMap(group => group.links);
 
 /** Clients and meeting polls are Bookings' own records until the menu gives them entries of their own (D4). */
 export function currentNavigationPath(pathname: string) {
@@ -85,7 +95,7 @@ function RouteLoadFrame({ children }: { children: ReactNode }) {
   const pathname = useRouterState({ select: state => state.location.pathname });
   const currentPath = currentNavigationPath(pathname);
   if (!/^\/app(?:\/|$)/.test(pathname) || match.routeId !== "/app" && match.routeId !== "__root__") return children;
-  return <div className="min-h-screen bg-white text-ink lg:grid lg:grid-cols-[19rem_minmax(0,1fr)]">
+  return <div className="operator-workspace min-h-screen bg-paper text-ink lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]">
     <aside className="border-b border-line bg-sidebar px-5 py-6 lg:min-h-screen lg:border-r lg:border-b-0">
       <PlainLink to="/app" className="mb-8 inline-flex min-w-0 max-w-full text-[30px] font-extrabold leading-none tracking-[-.02em]"><BrandName /></PlainLink>
       <nav aria-label="Operator navigation" className="flex flex-wrap gap-1 lg:grid">

@@ -39,19 +39,29 @@ export function DashboardPage() {
     return () => { active = false; };
   }, []);
   const published = eventTypes?.filter((eventType) => eventType.status === "published").length ?? 0;
-  return <div className="grid gap-7">
-    <PageHeader eyebrow="Operator workspace" title={profile ? `Welcome, ${profile.name.split(" ")[0]}.` : "Scheduling overview"} description={setup.state?.completedAt ? "Review your event types, bookings, requests, and connection health." : "Review live scheduling configuration and resolve the requirements that keep public booking unavailable."} art={<MiniDial size={72} />} actions={<Link to="/app/event-types/new" className={buttonClassName()}>New event type</Link>} />
+  return <div className="grid gap-5">
+    <PageHeader title={profile ? `Welcome, ${profile.name.split(" ")[0]}.` : "Scheduling overview"} description={setup.state?.completedAt ? "Latest bookings and availability requests" : "Review live scheduling configuration and resolve the requirements that keep public booking unavailable."} art={<MiniDial size={56} />} actions={<Link to="/app/event-types/new" className={buttonClassName("primary", "workspace-action")}>New event type</Link>} />
     {profileError ? <WorkspaceLoadState error={profileError} /> : null}
-    {setup.state ? <SetupChecklist state={setup.state} workspace="/app" /> : <WorkspaceLoadState error={setup.error} label="Loading setup…" />}
     <div className="grid gap-5 xl:grid-cols-2">
-      <Card className="p-5 sm:p-6">
-        <SectionHeading icon="calendar" title="Event types" description={eventTypes ? `${published} published of ${eventTypes.length} configured.` : eventError ? "Event types unavailable." : "Loading event types…"} action={<Link to="/app/event-types" className={`${textLinkClassName} ${phoneTapClassName} text-[15px]`}>Manage</Link>} />
-        {!eventTypes ? <WorkspaceLoadState error={eventError} label="Loading event types…" /> : null}
-        {eventTypes?.length ? <div className="mt-5 grid gap-3">{eventTypes.map((eventType) => <Link key={eventType.id} to="/app/event-types/$id" params={{ id: eventType.id }} className="flex items-center justify-between gap-3 rounded-2xl bg-row px-4 py-3.5 transition-colors hover:bg-gold-wash"><span className="min-w-0"><strong className="block text-base font-bold">{eventType.title}</strong><small className="text-sm text-soft">{eventType.durationMinutes} minutes · {eventType.locationLabel}</small></span><Badge tone={eventType.status === "published" ? "success" : eventType.status === "disabled" ? "danger" : "warning"}>{eventType.status}</Badge></Link>)}</div> : eventTypes ? <p className="mt-5 text-sm leading-6 text-soft">No event types are configured yet.</p> : null}
-      </Card>
-      {setup.state ? <HealthStatus state={setup.state} /> : null}
       <OverviewActivity />
     </div>
+    <Card className="p-5 sm:p-6">
+      <SectionHeading icon="calendar" title="Event types" description={eventTypes ? `${published} published of ${eventTypes.length} configured.` : eventError ? "Event types unavailable." : "Loading event types…"} action={<Link to="/app/event-types" className={`${textLinkClassName} ${phoneTapClassName} text-[15px]`}>Manage</Link>} />
+      {!eventTypes ? <WorkspaceLoadState error={eventError} label="Loading event types…" /> : null}
+      {eventTypes?.length ? <div className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+        {eventTypes.map((eventType) => <Link key={eventType.id} to="/app/event-types/$id" params={{ id: eventType.id }}
+          className="grid min-w-0 content-start gap-2 rounded-xl border border-line-soft p-4 transition-colors hover:border-line hover:bg-row">
+          <span className="flex items-center gap-2">
+            <span aria-hidden="true" className="size-3 shrink-0 rounded-full" style={{ backgroundColor: eventType.color }} />
+            <strong className="min-w-0 wrap-anywhere text-base font-bold">{eventType.title}</strong>
+          </span>
+          <small className="wrap-anywhere text-sm text-soft">{eventType.durationMinutes} minutes · {eventType.locationLabel}</small>
+          <span><Badge tone={eventType.status === "published" ? "success" : eventType.status === "disabled" ? "danger" : "warning"}>{eventType.status}</Badge></span>
+        </Link>)}
+      </div> : eventTypes ? <p className="mt-5 text-sm leading-6 text-soft">No event types are configured yet.</p> : null}
+    </Card>
+    {setup.state ? <SetupChecklist state={setup.state} workspace="/app" /> : <WorkspaceLoadState error={setup.error} label="Loading setup…" />}
+    {setup.state ? <HealthStatus state={setup.state} /> : null}
     {profile === null && !profileError ? <EmptyState title="Host profile not configured" description="Add the host identity before publishing a scheduling page." action={<Link to="/app/profile" className={buttonClassName()}>Set up host profile</Link>} /> : null}
   </div>;
 }

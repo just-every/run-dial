@@ -6,7 +6,7 @@ import { ErasureRecovery } from "./delivery-actions";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { EmptyState } from "../../../app/ui/empty-state";
-import { PageHeader } from "../../../app/ui/page-header";
+import { Icon } from "../../../shared/drawing/icons";
 import { Badge, buttonClassName, noticeClassName } from "../../../app/ui/primitives";
 import { IndexHead, PageOnly, RecordBack, RecordLayout, RecordRow, RecordRows, countOf, recordTrail, useReturnFocus } from "../../../app/ui/record-layout";
 import { useRecordRead } from "../../../app/use-record-read";
@@ -38,6 +38,8 @@ function ReportWorkspace(): React.JSX.Element {
   const { eventTypes } = useEventTypes();
   return <SchedulingReportView filters={filters} eventTypes={eventTypes} onChange={change => void navigate({ ...filters, ...change }, 1, true)} />;
 }
+
+const toolLink = "inline-flex min-h-11 items-center gap-2 text-[15px] font-semibold text-soft hover:text-ink hover:underline underline-offset-4";
 
 /** The full Bookings page, or, beside an open booking, its index: the rows its search string selects, without the filter card. */
 function BookingList({ booking }: { booking: BookingRead }): React.JSX.Element {
@@ -78,10 +80,21 @@ function BookingList({ booking }: { booking: BookingRead }): React.JSX.Element {
     onErased={(message, id) => { setNotice(message); void navigate(filters, page, true, id).then(() => load()); }} /> : undefined;
 
   return <RecordLayout record={record}>
-    <div className="grid gap-7">
+    <div className="grid gap-4">
       <PageOnly>
-        <PageHeader title="Bookings" description="Review bookings, delivery state, and attendance." actions={<><Link to="/app/bookings" search={() => ({ ...Object.fromEntries(new URLSearchParams(writeBookingFilters("", filters))), view: "calendar" })} className={buttonClassName("secondary")}>Calendar</Link><Link to="/app/polls" className={buttonClassName("secondary")}>Meeting polls</Link><Link to="/app/clients" className={buttonClassName("secondary")}>Clients</Link><Link to="/app/bookings" search={() => ({ view: "report" })} className={buttonClassName("secondary")}>Scheduling report</Link><Link to="/app/bookings/new" className={buttonClassName()}>Create booking</Link></>} />
-        {hostTimezone && !open ? <p className="text-sm text-muted">Times in {hostTimezone}</p> : null}
+        <header className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-[34px] font-extrabold leading-tight tracking-tight sm:text-[40px]">Bookings</h1>
+            {hostTimezone && !open ? <p className="mt-1 text-sm text-muted">Times in {hostTimezone}</p> : null}
+          </div>
+          <Link to="/app/bookings/new" className={buttonClassName("primary", "workspace-action")}>Create booking</Link>
+        </header>
+        <nav aria-label="Booking tools" className="grid grid-cols-2 gap-x-3 border-b border-line-soft sm:flex sm:flex-wrap sm:gap-x-6">
+          <Link to="/app/bookings" search={() => ({ ...Object.fromEntries(new URLSearchParams(writeBookingFilters("", filters))), view: "calendar" })} className={toolLink}><Icon name="calendar" className="line-icon size-5" />Calendar</Link>
+          <Link to="/app/polls" className={toolLink}><Icon name="message" className="line-icon size-5" />Meeting polls</Link>
+          <Link to="/app/clients" className={toolLink}><Icon name="people" className="line-icon size-5" />Clients</Link>
+          <Link to="/app/bookings" search={() => ({ view: "report" })} className={toolLink}><Icon name="limits" className="line-icon size-5" />Scheduling report</Link>
+        </nav>
         {notice ? <p role="status" aria-label="Booking update" className={noticeClassName("success", "font-semibold")}>{notice}</p> : null}
         {listError ? <WorkspaceLoadState error={listError} onRetry={() => load()} /> : null}
         {eventTypesError ? <p role="alert" className={noticeClassName("error", "font-semibold")}>{eventTypesError}</p> : null}
@@ -102,8 +115,16 @@ function BookingList({ booking }: { booking: BookingRead }): React.JSX.Element {
       <IndexHead back={back()} meta={bookings ? countOf(totalCount, "booking") : undefined} />
       {loading || bookings === undefined ? null : bookings.length ? <RecordRows>
         {bookings.map(row => <RecordRow key={row.id} to="/app/bookings/$id" params={{ id: row.id }} search={previous => previous} state={recordTrail(list)} row={row.id} list={list} current={row.id === booking.id}>
-          <div className="flex items-start justify-between gap-3"><strong className="min-w-0 text-base font-bold leading-[1.3]">{row.inviteeName}</strong>{row.state === "confirmed" && row.attendance?.status === "no_show" ? <Badge>No-show</Badge> : <BookingBadge state={row.state} />}</div>
-          <p className="mt-1 truncate text-sm text-muted">{timeRange(row.occurrence.startAt, row.occurrence.endAt, row.hostTimezone)} · {row.eventTitle}{row.imported ? " · Imported" : ""}</p>
+          <div className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 ${open ? "" : "xl:grid-cols-[1fr_1fr_1.25fr_8rem]"}`}>
+            <strong className="min-w-0 wrap-anywhere text-base leading-snug">{row.inviteeName}</strong>
+            <span className={`col-start-1 wrap-anywhere text-sm text-soft ${open ? "" : "xl:col-start-auto"}`}>{row.eventTitle}{row.imported ? " · Imported" : ""}</span>
+            <span className={`col-span-2 text-sm text-muted ${open ? "" : "xl:col-span-1"}`}>{timeRange(row.occurrence.startAt, row.occurrence.endAt, row.hostTimezone)}</span>
+            <span className={`col-start-2 row-start-1 justify-self-end ${open ? "" : "xl:col-start-4"}`}>
+              {row.state === "confirmed"
+                ? row.attendance?.status === "no_show" ? <Badge>No-show</Badge> : <Badge tone="success">{row.state}</Badge>
+                : <BookingBadge state={row.state} />}
+            </span>
+          </div>
         </RecordRow>)}
       </RecordRows> : open ? null : filtered
         ? <EmptyState title="No bookings match these filters" description="Change a filter or clear them to see more bookings." action={<button type="button" className={buttonClassName()} onClick={clearFilters}>Clear filters</button>} />

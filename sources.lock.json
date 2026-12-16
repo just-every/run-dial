@@ -5755,11 +5755,11 @@
       "executable": false
     },
     "src/core/app/styles.css": {
-      "sha256": "25c70e28096d0ff87acd2be876c3a8d84be06672998cfbd3cd6a6c7335dba60b",
+      "sha256": "67c2a9e27aaba2feee0d7c11ae904d9235978d76a086718732b94a5d8cafcbe3",
       "executable": false
     },
     "src/core/app/ui/app-shell.tsx": {
-      "sha256": "fa1b6aed0966ff4b66bd78bf4622c1c7943993f146dcb3813e023543706348ab",
+      "sha256": "1387bf7f96d6f9a2df07c9451731030b79e243445d660c425eb6c51c11ee463f",
       "executable": false
     },
     "src/core/app/ui/autosave-setting.tsx": {
@@ -5803,7 +5803,7 @@
       "executable": false
     },
     "src/core/app/ui/primitives.tsx": {
-      "sha256": "7079f10207984184da2bd8a6b14ee645a479fc4eee2c0b655ba98546aadeb5cf",
+      "sha256": "9cbd2b1a98b91ae9ef4fa947b7b4322020662ca0323f3b6aa411a7ee02c6fff8",
       "executable": false
     },
     "src/core/app/ui/readiness-panel.tsx": {
@@ -5819,7 +5819,7 @@
       "executable": false
     },
     "src/core/app/ui/route-load-error.tsx": {
-      "sha256": "5363ae5be9714fd2e1dc82b6c3a52dece026c736789e554225138be378a74b73",
+      "sha256": "8baeac09518d852fa07618c306b51d1757d0b0e82d62586355ecf948ab6a1a3a",
       "executable": false
     },
     "src/core/app/ui/sheet.css": {
@@ -6363,11 +6363,11 @@
       "executable": false
     },
     "src/core/features/bookings/ui/bookings-filter-bar.tsx": {
-      "sha256": "1b315d90cc92e9fac4662bab73f4c747465aa7c6ed6c770c03b1af792d8f3508",
+      "sha256": "d413f603d3592320e898ac074b36bcd2af0afd3c47935542845137b144694861",
       "executable": false
     },
     "src/core/features/bookings/ui/bookings-page.tsx": {
-      "sha256": "4aaf63c01212099be6bc40c96f282b43110e1cdbd12dd804aa6aea49d753d112",
+      "sha256": "b97d865967f849454a50880c444a13ce03e18f408e65ecb52a45d9364ed0d49b",
       "executable": false
     },
     "src/core/features/bookings/ui/calendar-dates.ts": {
@@ -7155,7 +7155,7 @@
       "executable": false
     },
     "src/core/features/host-setup/ui/health-status.tsx": {
-      "sha256": "9dbd0b3c4f8b07b9632da319009e1d7ccdc1548c622a869d12a2aa7a69ded96a",
+      "sha256": "59500d4aff310ddf4e1e1d5d21bddcb21ccdd64c11094604014ff5546f23552b",
       "executable": false
     },
     "src/core/features/host-setup/ui/platform-health.tsx": {
@@ -7419,7 +7419,7 @@
       "executable": false
     },
     "src/core/features/operators/ui/dashboard-page.tsx": {
-      "sha256": "a0493904a8b41d9aeb5746be7d855047a14e6c84e9305c10c00cf6b5eaa1962c",
+      "sha256": "b6d5fcf1c12a31d1a0fa5c7e25368f840462fb2afc1a54a0bb7614a7ac366f0f",
       "executable": false
     },
     "src/core/features/operators/ui/google-setup-guide.tsx": {
