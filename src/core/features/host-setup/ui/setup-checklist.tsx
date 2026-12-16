@@ -9,12 +9,12 @@ const stepIcons: Record<string, IconName> = { profile: "user", mail: "mail", cal
 export function SetupChecklist({ state, workspace = "/setup" }: { state: HostSetupOverview; workspace?: "/app" | "/setup" }) {
   const complete = state.completedAt !== null;
   const done = state.steps.filter((step) => step.done).length;
-  return <Card className="p-5 sm:p-6"><details open={!complete} className="group">
+  return <Card className={workspace === "/app" && complete ? "px-5 py-3 sm:px-6" : "p-5 sm:p-6"}><details open={!complete} className="group">
     <summary className="flex cursor-pointer list-none items-center gap-3 text-[19px] font-[750] leading-[1.25] tracking-[-.01em] [&::-webkit-details-marker]:hidden">
       {complete
         ? <span aria-hidden="true" className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-gold-wash"><span className="ml-0.5 h-0 w-0 border-y-[5px] border-l-[8px] border-y-transparent border-l-gold transition-transform group-open:rotate-90" /></span>
         : <><ProgressDial count={state.steps.length} done={done} size={32} className="shrink-0" /><span aria-hidden="true" className="h-0 w-0 shrink-0 border-y-[5px] border-l-[8px] border-y-transparent border-l-muted transition-transform group-open:rotate-90" /></>}
-      <span>{complete ? "Booking configuration" : "Set up your booking link"} <span className="whitespace-nowrap">· {done} of 7 done</span></span>
+      <span>{complete ? "Booking configuration" : "Set up your booking link"} <span className={workspace === "/app" ? "inline-block whitespace-nowrap text-base font-semibold text-soft sm:ml-2" : "whitespace-nowrap"}>{workspace === "/setup" ? "· " : null}{done} of 7 done</span></span>
     </summary>
     <ol aria-label={complete ? "Booking configuration" : "First-run checklist"} className="mt-5 grid gap-2.5 sm:grid-cols-2">{state.steps.map((step, index) => <li key={step.id} data-step={step.id} className="flex items-center gap-3 rounded-2xl bg-row px-4 py-3.5">
       <span aria-hidden="true" className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-sm font-bold ${step.done ? "bg-gold text-ink" : "bg-wash text-ink"}`}>{index + 1}</span>

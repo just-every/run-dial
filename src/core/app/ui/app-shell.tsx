@@ -29,6 +29,8 @@ function WorkspaceShell({ reads: pending }: { reads: WorkspaceReads | Promise<Wo
 }
 
 function AppShellContent() {
+  // The runtime inserts an exit immediately after each registered brand link.
+  // Register only once React owns the surrounding server-rendered siblings.
   const hydrated = useHydrated();
   const setup = useHostSetup();
   const menuButton = useRef<HTMLButtonElement>(null);
@@ -67,15 +69,15 @@ function AppShellContent() {
       {initial.editorConfigured ? <OwnerEditorShell /> : null}
       <div className="hidden border-r border-line bg-sidebar lg:block">
         <aside className="sticky top-0 flex h-screen flex-col overflow-y-auto px-4 py-6">
-          <SidebarContent bookingLink={setup.state?.links[0]} pathname={pathname} profile={profile} profileError={profileError} onSignOut={signOut} />
+          <SidebarContent hydrated={hydrated} bookingLink={setup.state?.links[0]} pathname={pathname} profile={profile} profileError={profileError} onSignOut={signOut} />
         </aside>
       </div>
       <header className="sticky top-0 z-20 flex min-h-16 items-center justify-between gap-3 border-b border-line bg-sidebar px-4 py-2 lg:hidden">
-        <PlainLink to="/app" className="inline-flex min-h-11 min-w-0 items-center gap-2 text-xl font-extrabold tracking-[-.02em] sm:text-2xl"><BrandMark /><BrandName /></PlainLink>
+        <PlainLink to="/app" className="inline-flex min-h-11 min-w-0 items-center gap-2 text-xl font-extrabold tracking-[-.02em] sm:text-2xl"><BrandMark /><BrandName ready={hydrated} /></PlainLink>
         <Button ref={menuButton} variant="secondary" className="shrink-0 px-4" type="button" disabled={!hydrated} aria-expanded={menuOpen} aria-controls="operator-mobile-navigation" onClick={() => setMenuOpen((open) => !open)}>
           Menu
         </Button>
-        {menuOpen ? <div id="operator-mobile-navigation" className="absolute inset-x-4 top-[calc(100%+0.5rem)] max-h-[calc(100dvh-5.5rem)] overflow-y-auto rounded-[20px] bg-card p-3 shadow-panel"><SidebarContent bookingLink={setup.state?.links[0]} pathname={pathname} profile={profile} profileError={profileError} onSignOut={signOut} onNavigate={() => { setMenuOpen(false); menuButton.current?.focus(); }} compact /></div> : null}
+        {menuOpen ? <div id="operator-mobile-navigation" className="absolute inset-x-4 top-[calc(100%+0.5rem)] max-h-[calc(100dvh-5.5rem)] overflow-y-auto rounded-[20px] bg-card p-3 shadow-panel"><SidebarContent hydrated={hydrated} bookingLink={setup.state?.links[0]} pathname={pathname} profile={profile} profileError={profileError} onSignOut={signOut} onNavigate={() => { setMenuOpen(false); menuButton.current?.focus(); }} compact /></div> : null}
       </header>
       <main className="app-column mx-auto w-full max-w-[1400px] px-4 py-7 sm:px-7 sm:py-10 lg:px-10"><Outlet /></main>
     </div>
@@ -84,11 +86,11 @@ function AppShellContent() {
   );
 }
 
-function SidebarContent({ bookingLink, pathname, profile, profileError, onSignOut, onNavigate, compact = false }: { bookingLink?: BookingLink; pathname: string; profile: ProfileSummary | null; profileError: string; onSignOut: () => Promise<void>; onNavigate?: () => void; compact?: boolean }) {
+function SidebarContent({ hydrated, bookingLink, pathname, profile, profileError, onSignOut, onNavigate, compact = false }: { hydrated: boolean; bookingLink?: BookingLink; pathname: string; profile: ProfileSummary | null; profileError: string; onSignOut: () => Promise<void>; onNavigate?: () => void; compact?: boolean }) {
   const currentPath = currentNavigationPath(pathname);
   return (
     <div className="flex h-full min-h-0 w-full flex-col">
-      {!compact ? <PlainLink to="/app" className="mb-7 inline-flex items-center gap-2.5 text-[26px] font-extrabold leading-none tracking-[-.02em]"><BrandMark /><BrandName /></PlainLink> : null}
+      {!compact ? <PlainLink to="/app" className="mb-11 ml-[5.5px] inline-flex shrink-0 items-center gap-2.5 text-[26px] font-extrabold leading-none tracking-[-.02em]"><BrandMark /><BrandName ready={hydrated} /></PlainLink> : null}
       <nav aria-label="Operator navigation" className="grid gap-5">
         {navigationGroups.map(({ title, links }) => <div key={title} role="group" aria-label={title} className="grid gap-1">
           <p className="px-3 text-xs font-bold uppercase tracking-wider text-muted">{title}</p>
@@ -105,13 +107,13 @@ function SidebarContent({ bookingLink, pathname, profile, profileError, onSignOu
       <div className="mt-3 grid gap-3">
         {profile ? <Link to="/book/$handle" params={{ handle: profile.handle }} onClick={onNavigate} className={buttonClassName("secondary", "w-full")}>View booking page</Link> : null}
       </div>
-      <div className={`${compact ? "mt-4" : "mt-auto pt-6"} grid gap-2`}>
-        <div className="mt-2 flex items-center gap-3 border-t border-line-soft pt-4">
+      <div className={`${compact ? "mt-4" : "mt-auto pt-6"} grid grid-cols-1 gap-2`}>
+        <div className="mt-2 flex min-w-0 items-center gap-3 border-t border-line-soft pt-4">
           <span aria-hidden="true" className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gold-wash text-[15px] font-extrabold text-ink">{initials(profile?.name ?? "Host")}</span>
           <div className="min-w-0"><p className="truncate text-[15px] font-bold">{profileError ? "Host unavailable" : profile?.name ?? "Host not configured"}</p><p className="truncate text-[13px] text-muted">{profile?.title ?? "Set up your host profile"}</p></div>
         </div>
         {profileError ? <p role="alert" className="mb-4 text-sm text-danger">{profileError}</p> : null}
-        <Button variant="quiet" className="w-full" type="button" onClick={() => void onSignOut()}>Sign out</Button>
+        <Button variant="quiet" className="ml-13 justify-self-start" type="button" onClick={() => void onSignOut()}>Sign out</Button>
       </div>
     </div>
   );

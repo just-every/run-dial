@@ -39,6 +39,7 @@ function ReportWorkspace(): React.JSX.Element {
   return <SchedulingReportView filters={filters} eventTypes={eventTypes} onChange={change => void navigate({ ...filters, ...change }, 1, true)} />;
 }
 
+const bookingColumns = "xl:grid-cols-[1fr_1fr_1.25fr_8rem]";
 const toolLink = "inline-flex min-h-11 items-center gap-2 text-[15px] font-semibold text-soft hover:text-ink hover:underline underline-offset-4";
 
 /** The full Bookings page, or, beside an open booking, its index: the rows its search string selects, without the filter card. */
@@ -101,7 +102,7 @@ function BookingList({ booking }: { booking: BookingRead }): React.JSX.Element {
         {erasedId ? <ErasureRecovery bookingId={erasedId} /> : null}
         {filters.report ? <ReportDrillNotice filters={filters} /> : null}
         <ApprovalRequests onChanged={load} />
-        <BookingsFilterBar filters={filters} eventTypes={eventTypes} hostTimezone={hostTimezone} onChange={changeFilters} onClear={clearFilters} />
+        <BookingsFilterBar compactOnPhone filters={filters} eventTypes={eventTypes} hostTimezone={hostTimezone} onChange={changeFilters} onClear={clearFilters} />
         <p className="text-sm font-semibold text-soft" role="status" aria-live="polite">
           {loading ? null : bookings === undefined ? null : `Showing ${firstVisible.toLocaleString()}–${lastVisible.toLocaleString()} of ${totalCount.toLocaleString()} matching booking${totalCount === 1 ? "" : "s"}`}
         </p>
@@ -114,8 +115,11 @@ function BookingList({ booking }: { booking: BookingRead }): React.JSX.Element {
       </PageOnly>
       <IndexHead back={back()} meta={bookings ? countOf(totalCount, "booking") : undefined} />
       {loading || bookings === undefined ? null : bookings.length ? <RecordRows>
+        {!open ? <div className={`hidden gap-x-3 bg-row px-5 py-3 text-sm font-semibold text-soft xl:grid ${bookingColumns}`}>
+          <span>Invitee</span><span>Event type</span><span>Date and time</span><span className="text-right">Status</span>
+        </div> : null}
         {bookings.map(row => <RecordRow key={row.id} to="/app/bookings/$id" params={{ id: row.id }} search={previous => previous} state={recordTrail(list)} row={row.id} list={list} current={row.id === booking.id}>
-          <div className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 ${open ? "" : "xl:grid-cols-[1fr_1fr_1.25fr_8rem]"}`}>
+          <div className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 ${open ? "" : bookingColumns}`}>
             <strong className="min-w-0 wrap-anywhere text-base leading-snug">{row.inviteeName}</strong>
             <span className={`col-start-1 wrap-anywhere text-sm text-soft ${open ? "" : "xl:col-start-auto"}`}>{row.eventTitle}{row.imported ? " · Imported" : ""}</span>
             <span className={`col-span-2 text-sm text-muted ${open ? "" : "xl:col-span-1"}`}>{timeRange(row.occurrence.startAt, row.occurrence.endAt, row.hostTimezone)}</span>

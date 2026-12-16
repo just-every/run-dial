@@ -52,7 +52,7 @@ export function DashboardPage() {
         {eventTypes.map((eventType) => <Link key={eventType.id} to="/app/event-types/$id" params={{ id: eventType.id }}
           className="grid min-w-0 content-start gap-2 rounded-xl border border-line-soft p-4 transition-colors hover:border-line hover:bg-row">
           <span className="flex items-center gap-2">
-            <span aria-hidden="true" className="size-3 shrink-0 rounded-full" style={{ backgroundColor: eventType.color }} />
+            <span aria-hidden="true" className="h-5 w-1 shrink-0 rounded-full" style={{ backgroundColor: eventType.color }} />
             <strong className="min-w-0 wrap-anywhere text-base font-bold">{eventType.title}</strong>
           </span>
           <small className="wrap-anywhere text-sm text-soft">{eventType.durationMinutes} minutes · {eventType.locationLabel}</small>

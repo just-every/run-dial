@@ -43,7 +43,7 @@ export function OverviewActivity() {
       renderItem={(booking) => <li key={booking.id} className="flex min-w-0 items-start justify-between gap-3 py-3 first:pt-0 last:pb-0">
         <span className="min-w-0">
           <strong className="block break-words text-base font-bold">{booking.inviteeName}</strong>
-          <small className="block break-words text-sm text-muted">{booking.imported ? "Imported · " : ""}{booking.eventTitle} · {displayBookingTime(booking)}</small>
+          <small className="block break-words text-sm text-muted">{booking.imported ? "Imported · " : ""}{booking.eventTitle}<span className="block sm:inline sm:before:content-['·_'] sm:before:ml-1">{displayBookingTime(booking)}</span></small>
         </span>
         <Badge tone={booking.state === "cancelled" ? "danger" : booking.state === "rescheduled" ? "warning" : "success"}>{booking.state}</Badge>
       </li>}
@@ -62,7 +62,7 @@ export function OverviewActivity() {
       renderItem={(request) => <li key={request.id} className="flex min-w-0 items-start justify-between gap-3 py-3 first:pt-0 last:pb-0">
         <span className="min-w-0">
           <strong className="block break-words text-base font-bold">{request.inviteeName}</strong>
-          <small className="block break-words text-sm text-muted">{request.eventTitle} · {request.windows.length} requested {request.windows.length === 1 ? "window" : "windows"}</small>
+          <small className="block break-words text-sm text-muted">{request.eventTitle}<span className="block sm:inline sm:before:content-['·_'] sm:before:ml-1">{request.windows.length} requested {request.windows.length === 1 ? "window" : "windows"}</span></small>
         </span>
         <Badge tone={request.state === "submitted" ? "warning" : request.state === "handled" ? "success" : "neutral"}>{request.state}</Badge>
       </li>}
@@ -101,7 +101,7 @@ function ActivityCard<T>({
       ? `${noun === "booking" ? "Bookings" : "Requests"} unavailable.`
       : `${state.total} ${state.total === 1 ? noun : `${noun}s`}`;
 
-  return <Card className="min-w-0 p-5 sm:p-6">
+  return <Card className="activity-card min-w-0 p-5 sm:p-6">
     <SectionHeading icon={icon} title={title} description={description} action={<Link to={href} className={`${textLinkClassName} ${phoneTapClassName} text-[15px]`}>{action}</Link>} />
     {state.status === "loading" ? <WorkspaceLoadState label={loadingText} /> : null}
     {state.status === "error" ? <WorkspaceLoadState error={errorText} /> : null}
@@ -140,5 +140,5 @@ async function loadRequests(): Promise<ActivityState<OperatorRequest>> {
 }
 
 function displayBookingTime(booking: BookingRecord) {
-  return new Intl.DateTimeFormat("en-US", { timeZone: booking.inviteeTimezone, dateStyle: "medium", timeStyle: "short" }).format(new Date(booking.occurrence.startAt));
+  return new Intl.DateTimeFormat("en-US", { timeZone: booking.inviteeTimezone, dateStyle: "medium", timeStyle: "short" }).format(new Date(booking.occurrence.startAt)).replace(/\s(?=[AP]M$)/, "\u00a0");
 }
