@@ -7,7 +7,7 @@ import { nativeResource, recordCount, resourceText } from "./resource-definition
 export function safeDelivery(delivery: BookingDelivery) {
   return {
     id: delivery.id, kind: delivery.kind, occurrenceId: delivery.occurrenceId, state: delivery.confirmationSuppressed ? "suppressed" : delivery.state,
-    recipientRole: delivery.recipientRole, noticeKind: delivery.noticeKind,
+    recipientRole: delivery.recipientRole ?? null, noticeKind: delivery.noticeKind ?? null,
     attempts: delivery.attempts, lastErrorCode: delivery.lastErrorCode,
     createdAt: delivery.createdAt, succeededAt: delivery.succeededAt,
   };

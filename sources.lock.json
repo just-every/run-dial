@@ -5519,7 +5519,7 @@
       "executable": false
     },
     "src/agent-door/resource-bookings.ts": {
-      "sha256": "512d96b4795ad9838d16165d290701048a161801a9706abe48f93b8342c33ad8",
+      "sha256": "0f0c98dcb0aad59cfac60ffccd713e267322218c796c2c3cf1e3c46d1b1877e5",
       "executable": false
     },
     "src/agent-door/resource-definition.ts": {
