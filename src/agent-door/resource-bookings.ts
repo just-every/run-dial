@@ -1,3 +1,4 @@
+import { attributionKeys } from "../core/features/bookings/link-context";
 import type { AppServices } from "../core/app/services";
 import type { BookingDelivery, BookingOccurrence, BookingRecord } from "../core/features/bookings/types";
 import { nativeResource, recordCount, resourceText } from "./resource-definition";
@@ -5,7 +6,8 @@ import { nativeResource, recordCount, resourceText } from "./resource-definition
 /** Delivery payloads and email bodies carry capabilities, including nested frozen mail. */
 export function safeDelivery(delivery: BookingDelivery) {
   return {
-    id: delivery.id, kind: delivery.kind, occurrenceId: delivery.occurrenceId, state: delivery.state,
+    id: delivery.id, kind: delivery.kind, occurrenceId: delivery.occurrenceId, state: delivery.confirmationSuppressed ? "suppressed" : delivery.state,
+    recipientRole: delivery.recipientRole, noticeKind: delivery.noticeKind,
     attempts: delivery.attempts, lastErrorCode: delivery.lastErrorCode,
     createdAt: delivery.createdAt, succeededAt: delivery.succeededAt,
   };
@@ -15,6 +17,10 @@ export function safeDelivery(delivery: BookingDelivery) {
 export function safeBooking(booking: BookingRecord) {
   return {
     id: booking.id, eventTypeId: booking.eventTypeId, eventSlug: booking.eventSlug,
+    attribution: Object.fromEntries(attributionKeys.flatMap(key => {
+      const value = booking.attribution[key];
+      return typeof value === "string" ? [[key, resourceText(value)]] : [];
+    })),
     eventTitle: resourceText(booking.eventTitle), durationMinutes: booking.durationMinutes,
     locationType: booking.locationType, locationLabel: resourceText(booking.locationLabel),
     inviteeName: resourceText(booking.inviteeName), inviteeEmail: booking.inviteeEmail,

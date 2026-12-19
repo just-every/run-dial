@@ -7,7 +7,7 @@ import type { BookingClaim, BookingEmail, BookingRecord } from "./types";
 export function guestNotice(input: { eventTitle: string; startAt: string; endAt: string; location?: string }, to: string, kind: "confirmation" | "reschedule" | "cancellation"): BookingEmail {
   const heading = kind === "cancellation" ? "Guest invitation cancelled" : kind === "reschedule" ? "Guest invitation changed" : "Guest invitation confirmed";
   const facts = [{ label: "Event", value: input.eventTitle }, { label: "Time (UTC)", value: `${input.startAt} – ${input.endAt}` }, ...(input.location ? [{ label: "Location", value: input.location }] : [])];
-  return { guest: true, to, recipientRole: "invitee", subject: `${heading}: ${input.eventTitle}`, text: `${heading}\n${facts.map(f => `${f.label}: ${f.value}`).join("\n")}`, html: renderBrandedMail({ businessName: "Dial", heading, intro: "The invitee manages the booking and its guests.", facts }) };
+  return { guest: true, guestNoticeKind: kind, to, recipientRole: "invitee", subject: `${heading}: ${input.eventTitle}`, text: `${heading}\n${facts.map(f => `${f.label}: ${f.value}`).join("\n")}`, html: renderBrandedMail({ businessName: "Dial", heading, intro: "The invitee manages the booking and its guests.", facts }) };
 }
 
 export function normalizedGuests(candidate: unknown, inviteeEmail: string, limit: number): string[] | undefined {

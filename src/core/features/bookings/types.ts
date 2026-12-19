@@ -2,7 +2,7 @@ import type { ClickIds } from "../analytics";
 import type { BookingAttribution } from "./link-context";
 import type { EventQuestionInput, EventTypeRecord } from "../event-types";
 import type { MailAttachment } from "../../platform/mail";
-import type { BookingCancellationTemplate } from "../delivery";
+import type { BookingCancellationTemplate, NoticeMetadata } from "../delivery";
 import { normalizePhoneNumber } from "../../shared/phone";
 
 export type InviteeAnswers = Record<string, string | string[]>;
@@ -32,7 +32,8 @@ export type BookingHistoryEntry = {
   reason: string | null;
   createdAt: string;
 };
-export type BookingDelivery = {
+export type BookingDelivery = Partial<NoticeMetadata> & {
+  confirmationSuppressed?: boolean;
   id: string;
   kind: "calendar_upsert" | "calendar_cancel" | "mail_send" | "reminder";
   occurrenceId: string | null;
@@ -159,6 +160,7 @@ export type BookingConfirmation = {
 export type BookingEmail = {
   confirmationLanguage?: "en" | "es";
   guest?: true;
+  guestNoticeKind?: "confirmation" | "reschedule" | "cancellation";
   changeReason?: string;
   messageKind?: "confirmation" | "reschedule" | "cancellation";
   operatorAccess?: { id: string; generation: number };

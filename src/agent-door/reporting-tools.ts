@@ -11,7 +11,8 @@ import { nativeTool, objectOutput } from "./native-tool";
 const period = z.object({ fromDate: hostDateSchema.optional(), throughDate: hostDateSchema.optional(), eventTypeId: z.string().length(26).optional() }).strict();
 // A tracked source or cancellation reason may itself contain a private URL.
 // Opaque bucket handles retain exact native drill-through without returning it.
-const bucketHandle = async (bucket: string) => resourceText(bucket) === bucket ? bucket : `private-bucket:${await stateDigest(bucket)}`;
+const bucketLimit = 200;
+const bucketHandle = async (bucket: string) => bucket.length <= bucketLimit && resourceText(bucket) === bucket ? bucket : `private-bucket:${await stateDigest(bucket)}`;
 
 export function reportingTools(services: AppServices): ToolDefinition[] {
   return [
@@ -32,7 +33,7 @@ export function reportingTools(services: AppServices): ToolDefinition[] {
     nativeTool({
       name: "dial.reports.drill_through", title: "Read report tile bookings", scope: "dial:read", readOnly: true,
       description: "Use the native report member set to page exactly the bookings counted by one tile or returned bucket key. Supply the report's original host-date period. Up to 500 records per page, default 100.",
-      input: period.extend({ fromDate: hostDateSchema, throughDate: hostDateSchema, tile: z.enum(reportTileKeys), bucket: z.string().max(200).optional(),
+      input: period.extend({ fromDate: hostDateSchema, throughDate: hostDateSchema, tile: z.enum(reportTileKeys), bucket: z.string().max(bucketLimit).optional(),
         limit: z.number().int().min(1).max(500).default(100), offset: z.number().int().min(0).max(1_000_000).default(0) }),
       outputSchema: objectOutput, classes: ["sensitive"], clauses: ["REPORT-001", "REPORT-002"], untrusted: true,
       classify: args => bookingReadClass(args.limit),

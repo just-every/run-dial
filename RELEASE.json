@@ -13,7 +13,12 @@
       "height": 1000
     }
   ],
-  "contractChanges": {},
+  "contractChanges": {
+    "LINK-003": "Sensitive booking reads, lists and report members include submitted UTM and source values with links and bearer credentials redacted.",
+    "REPORT-001": "Long source buckets use opaque handles for exact drill-through.",
+    "EVENT-009": "Guest notices record their purpose separately from invitee templates.",
+    "NOTIFY-004": "Agents can distinguish guest changes and cancellations by occurrence, role and notice kind."
+  },
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,

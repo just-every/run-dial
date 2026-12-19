@@ -4,6 +4,7 @@ export { DeliveryPreferencesRepository } from "./preferences-repository";
 export { ProviderDeliveryService, deliveryJobSchema } from "./service";
 export { deliveryRoutes } from "./routes";
 export type { DeliveryJob, DeliveryJobDispatcher } from "./service";
+export { noticeColumns, type NoticeMetadata } from "./notice-metadata";
 export { DeliveryRecovery } from "./recovery";
 export { revokeOperatorMail } from "./operator-mail";
 export { bookingCancellationMail, bookingChangeHtml, bookingConfirmationMail, bookingLinkReadyMail, formatTimeRange, requestSubmissionMail, requestUpdateMail } from "./mail";

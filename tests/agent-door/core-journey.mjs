@@ -1,3 +1,4 @@
+import {bookingJourney} from './booking-journey.mjs';
 import assert from 'node:assert/strict';
 import documentationJourney from './documentation-journey.mjs';
 export { documentationJourney };
@@ -43,6 +44,7 @@ export default async function coreJourney({request,origin,cookie,tool,database})
  await pause(true);
  try{const refused=await tool('dial.profile.save',{...profile,title:'Paused change',idempotency_key:randomUUID()});assert.equal(code(refused),'agents_paused');assert.deepEqual(await witness(),after);}finally{await pause(false);}
  assert.equal(before.id,after.id,'native singleton identity survives writes and replay');
+ await bookingJourney({request,origin,cookie,tool});
  // Exercise the existing native erasure lifecycle after approvals and retained reads.
  assert.ok(heldMerge,'the held journey must have executed a client merge');
  const subject=heldMerge.target;

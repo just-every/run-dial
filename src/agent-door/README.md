@@ -33,6 +33,21 @@ and branding use the real native reader with its public-address checks. Creating
 a product or changing a price never charges a person. There is no provider cost
 registration; verification policy uses `spend: {none:true}`.
 
+To trace a sales link, use `utm_campaign` for the campaign and `source` for
+an opaque sales reference. Keep names, contact details and capabilities out
+of both. These values are supplied by the visitor and prove no CRM identity.
+Use `dial.bookings.list` with the event type, then `dial.bookings.read` by ID.
+Both return `attribution`, as does `dial.reports.drill_through` with the
+period and exact bucket returned by `dial.reports.scheduling`.
+
+In `dial.delivery.list`, match the booking's current `occurrence.id` to
+`occurrenceId`. Filter `recipientRole` for `guest` or `invitee` and use
+`noticeKind` to separate confirmation, reschedule, cancellation and reminder.
+A cancellation can share the rescheduled occurrence. Older commands without
+a recorded purpose can have a null kind. Inspect state, attempts and retry
+status before acting. Mail success records provider acceptance, not inbox
+receipt. Booking history retains superseded reminders with their error codes.
+
 Every call re-reads the native owner's authority. Signed Business `owner_id` maps
 through `operator_setup_identity.operator_id` to `oa_operators.id`; token email
 never selects an account. Unknown or inactive native subjects cannot act.

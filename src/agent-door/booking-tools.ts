@@ -16,7 +16,7 @@ export function bookingTools(services: AppServices): ToolDefinition[] {
   return [
     nativeTool({
       name: "dial.bookings.list", title: "List bookings", scope: "dial:read", readOnly: true,
-      description: "List the native booking workspace using current filters. Host dates use the host profile zone. Returns up to 500 safe records and totalCount; default 100.",
+      description: "List bookings with submitted source and UTM attribution. Host dates use the host profile zone. Returns up to 500 safe records and totalCount; default 100.",
       input: bookingList, outputSchema: objectOutput, classes: ["sensitive"], clauses: ["BOOK-004", "REPORT-002"], untrusted: true,
       classify: args => bookingReadClass(args.limit),
       async run({ fromDate, throughDate, ...filters }) {
@@ -29,7 +29,7 @@ export function bookingTools(services: AppServices): ToolDefinition[] {
     }),
     nativeTool({
       name: "dial.bookings.read", title: "Read booking", scope: "dial:read", readOnly: true,
-      description: "Read the current native booking, history, attendance, delivery metadata and money outcomes. Capability links and raw mail are excluded.",
+      description: "Read a booking with unverified source and UTM attribution, history, attendance, delivery roles and notice kinds, and money outcomes. Use dial.delivery.list for retry status.",
       input: bookingId, outputSchema: objectOutput, classes: ["sensitive"], clauses: ["BOOK-004", "BOOK-010", "BOOK-011", "PAY-003"], untrusted: true,
       classify: () => bookingReadClass(),
       async run({ id }) {
