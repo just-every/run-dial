@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.8 — 2026-12-19
+
+Agents can trace submitted campaign and source values from scheduling reports to bookings, including long campaign names. Delivery records distinguish guest confirmations, reschedules and cancellations when the notice kind was recorded. These link values come from visitors and do not verify a CRM deal.
+
+Back up before updating. No migration is required. To roll back, reinstall 0.5.7 on the same stores without replaying deliveries.
+
 ## 0.5.7 — 2026-12-16
 
 Overview puts recent bookings and alternative requests above event types

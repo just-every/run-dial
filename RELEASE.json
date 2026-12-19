@@ -1,9 +1,9 @@
 {
-  "version": "0.5.7",
-  "previousVersion": "0.5.6",
+  "version": "0.5.8",
+  "previousVersion": "0.5.7",
   "rer": "0.2.245",
-  "date": "2026-12-16",
-  "publicReleaseNotes": "Overview now puts recent bookings and alternative requests first. Bookings shows status alongside each invitee and time. On phones, More filters keeps extra options within reach while leaving room for the first booking. Dial also fixes a loading error in demo navigation.",
+  "date": "2026-12-19",
+  "publicReleaseNotes": "Agents can trace submitted campaign and source values from scheduling reports to bookings, including long campaign names. Delivery records distinguish guest confirmations, reschedules and cancellations when the notice kind was recorded. These link values come from visitors and do not verify a CRM deal.",
   "screenshots": [
     {
       "path": ".github/assets/screenshots/bookings-1600.webp",
@@ -22,5 +22,5 @@
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Back up Dial 0.5.6 and update in place with rer 0.2.245. No migrations are required. Preserve existing profiles, availability, event types, bookings and integrations. Check Overview, Bookings and saved filters on desktop and phone before resuming writes."
+  "agentUpdateInstructions": "Back up Dial 0.5.7 and update in place with rer 0.2.245. Preserve existing bookings, integrations and queued deliveries. No migration is required."
 }
