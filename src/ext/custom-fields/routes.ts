@@ -11,7 +11,7 @@ export const customFieldRoutes = new Hono<AppEnvironment>()
   .get("/api/app/custom-fields", async c => c.json(await c.get("services").customFields.definitions()))
   .post("/api/app/custom-fields", validate("json", definitionSchema), async c => {
     const field = await c.get("services").customFields.create(c.req.valid("json"));
-    return field ? c.json(field,201) : apiError(c,409,"field_limit","This entity has reached its custom field limit.");
+    return c.json(field,201);
   })
   .delete("/api/app/custom-fields/:fieldId", validate("param",z.object({fieldId:z.string().min(1).max(80)})), async c => await c.get("services").customFields.remove(c.req.param("fieldId")) ? c.json({ removed:true }) : apiError(c,404,"field_not_found","Custom field not found."))
   .get("/api/app/custom-fields/:entity/:id", validate("param",target), async c => {

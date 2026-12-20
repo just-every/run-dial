@@ -11,7 +11,6 @@ export const definitionSchema = z.object({
 export type FieldDefinition = z.infer<typeof definitionSchema> & { id: string; createdAt: string; updatedAt: string };
 export type FieldValue = string | boolean | null;
 export type FieldEntry = FieldDefinition & { value: FieldValue };
-export const maximumFieldsPerEntity = 20;
 export function validValue(field: FieldDefinition, value: FieldValue) {
   if (value === null) return true;
   if (field.kind === "checkbox") return typeof value === "boolean";

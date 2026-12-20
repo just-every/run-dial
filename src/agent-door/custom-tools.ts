@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { ToolRefusal } from "../../modules/agent-door/errors.ts";
 import { refusal } from "./refusals";
 import type { ToolDefinition } from "../../modules/agent-door/types.ts";
 import type { AppServices } from "../core/app/services";
@@ -12,7 +11,7 @@ const entryTarget = z.object({ entity: z.enum(["booking", "availabilityRequest"]
 
 export function customTools(services: AppServices): ToolDefinition[] {
   const fields = services.customFields;
-  const field = async (fieldId: string) => required((await fields.definitions()).find(item => item.id === fieldId));
+  const field = async (fieldId: string) => required(await fields.definition(fieldId));
   return [
     nativeTool({
       name: "dial.custom_fields.list", title: "List custom field definitions", description: "Read private native field definitions for event types, bookings and availability requests.",
@@ -20,14 +19,11 @@ export function customTools(services: AppServices): ToolDefinition[] {
       classify: () => standard(0), run: async args => ({ result: await fields.definitions(args.entity) }),
     }),
     nativeTool({
-      name: "dial.custom_fields.create", title: "Create custom field definition", description: "Create a native private field definition, up to 20 per entity type. Supports text, long text, single choice and checkbox with native validation.",
+      name: "dial.custom_fields.create", title: "Create custom field definition", description: "Create a native private field definition. Supports text, long text, single choice and checkbox with native validation.",
       scope: "dial:write", readOnly: false, input: definitionSchema, outputSchema: objectOutput, classes: ["standard"], clauses: ["CUSTOM-001", "CUSTOM-002"],
       classify: () => standard(), summary: args => ({ items: [`Create ${args.kind} definition for ${args.entity}`, args.label, ...args.options] }),
       async run(args, ctx) {
         const created = await fields.create(args);
-        if (!created) throw new ToolRefusal("field_limit", "This record type has reached its custom field limit.", {
-          next: "Check dial.custom_fields.list for an existing field that fits.",
-        });
         ctx.emit("dial.custom_field.created", `dial://custom-fields/${created.id}`, { actorLabel: ctx.actor.label });
         return { result: created };
       },
@@ -62,12 +58,12 @@ export function customTools(services: AppServices): ToolDefinition[] {
       name: "dial.custom_fields.set", title: "Set record annotation", description: "Set or clear one native booking or request annotation with field/entity, type, choice and size validation. Null clears the saved value; false remains a saved checkbox value.",
       scope: "dial:write", readOnly: false, input: entryTarget.extend({ fieldId: id, value: z.union([z.string().max(5000), z.boolean(), z.null()]) }).strict(), outputSchema: objectOutput, classes: ["standard", "destructive"], clauses: ["CUSTOM-001", "CUSTOM-002"],
       classify: async args => {
-        const current = required(required(await fields.entries(args.entity, args.id)).find(item => item.id === args.fieldId));
+        const current = required(await fields.entry(args.entity, args.id, args.fieldId));
         return args.value === null && current.value !== null ? [{ class: "destructive", facts: { measure: 1 } }] : standard();
       },
-      revisionType: "string", revision: async args => stateDigest(required(required(await fields.entries(args.entity, args.id)).find(item => item.id === args.fieldId))),
+      revisionType: "string", revision: async args => stateDigest(required(await fields.entry(args.entity, args.id, args.fieldId))),
       summary: async args => {
-        const current = required(required(await fields.entries(args.entity, args.id)).find(item => item.id === args.fieldId));
+        const current = required(await fields.entry(args.entity, args.id, args.fieldId));
         return { target: { id: args.id }, items: [`${args.entity}: ${current.label}`, args.value === null ? "Clear the saved value" : `Set value: ${String(args.value)}`] };
       },
       async run(args, ctx) {

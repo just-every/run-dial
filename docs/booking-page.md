@@ -40,6 +40,12 @@ A buffer keeps free time around a booking without changing the times clients see
 
 **Private annotations.** Operators can define fields for event types, bookings and availability requests in Settings, then edit values on each record. The available kinds are text, long text, single choice and checkbox. These annotations are private to operators and are not shown to clients or included in email. Use **Questions** above when you want to collect answers from clients.
 
+Dial has no fixed count of private fields per record type. Add one field at a time. Labels and choice names can contain up to 120 characters. Single choice allows 1–50 distinct options. Text accepts up to 500 characters and long text up to 5,000. For a checkbox, **Clear value** removes the answer. Saving an unchecked box records **No**.
+
+**Planning for larger lists.** Each definition and each saved answer occupies a separate D1 row. Capacity depends on database space, the number of records with answers and their sizes. Settings loads all definitions, and record details load all matching fields, including empty ones. For large lists, measure response size and load time. If those reads approach Worker memory or client limits, add cursor pagination ordered by creation time and ID to both native and agent reads, and page the screens that consume them. Keep sensitive reads subject to company policy across pages. The agent door also limits requests to 1 MiB per body and defaults to 600 requests per minute per agent and sponsoring person.
+
+**Backups and rollback.** Private backups include both tables. Archive parts hold up to 1,000 rows and 16 MiB each. Export checks and local restore validation still load whole tables into memory, so very large installations may also need those checks to work in batches. No database migration is needed for the count change. If you roll back to v0.5.11, retain the database. That version can read existing fields but refuses new definitions at 20 and rejects restores with more than 20 per type. Use the updated version to restore those backups. Deleting a definition also deletes its saved answers.
+
 ## Availability
 
 Availability belongs to each event type. Open **Availability**, choose an event type, and add **Weekly windows** in your host timezone. An end of 00:00 means midnight at the end of that date. **Add date override** replaces the weekly windows for one date, closing the day or opening different hours. Changes never move a confirmed booking.
