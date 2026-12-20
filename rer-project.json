@@ -9,9 +9,9 @@
     "artifactFile": "rer-worker-artifact.json"
   },
   "operations": {
-    "setup": "pnpm install --frozen-lockfile",
-    "build": "pnpm run build",
-    "verify": "pnpm run validate && pnpm run boundaries",
+    "setup": "npx --yes pnpm@10.12.4 install --frozen-lockfile",
+    "build": "npx --yes pnpm@10.12.4 run build",
+    "verify": "npx --yes pnpm@10.12.4 run validate && npx --yes pnpm@10.12.4 run boundaries",
     "artifact": "node scripts/build-delivery-artifact.mjs",
     "recovery": "Preserve the private deployment receipt, owner-held SESSION_SECRET, and applied migration history. Restore only into an empty migrated installation with writers stopped; reconnect calendars and recheck mail before publishing booking events."
   },

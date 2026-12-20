@@ -863,7 +863,7 @@
       "executable": false
     },
     ".github/workflows/rer-managed.yml": {
-      "sha256": "4438b6e2ab1aa8eac1ccb92a7a6063ed222ac3b8575417824951e80a0bf4c40a",
+      "sha256": "c2854bae7369a88bc749ad0e40f76beff7cff28d76339945773dd2d6fd415a0e",
       "executable": false
     },
     ".github/workflows/run-demo.yml": {
@@ -4595,7 +4595,7 @@
       "executable": false
     },
     "rer-project.json": {
-      "sha256": "87020e93be101300b20a745fde1106afab643ed79c20e749c16b8fce83bda1f2",
+      "sha256": "3286a4d10359810072176f7b6e89ef368a61d5e9a2dc5ecdc4d4c021e8ff782e",
       "executable": false
     },
     "rer-setup.json": {
@@ -4859,7 +4859,7 @@
       "executable": false
     },
     "scripts/delivery/base/packaging.json": {
-      "sha256": "48b36be7cfa9fa6dfbb4e9afc7facef5ed94e9edb357d6b15d20078f21e6f92e",
+      "sha256": "aee6dc2e1d3e3fc8475a7dacb753147c93c8b31581cd7bcb5fd9f12c8b86de58",
       "executable": false
     },
     "scripts/delivery/base/paths.mjs": {
