@@ -44,5 +44,7 @@ export default async function prepare(context) {
  await db.prepare("UPDATE booking_occurrences SET start_at=?,end_at=?,occupied_start_at=?,occupied_end_at=?,host_date=? WHERE id=?")
   .bind(past.toISOString(),end,past.toISOString(),end,past.toISOString().slice(0,10),ended.occurrenceId).run();
  const slotStart=new Date(date.getTime()+6*3600000).toISOString(),moveStart=new Date(date.getTime()+7*3600000).toISOString();
- return {values:{ended,slotDay:slotStart.slice(0,10),slotStart,moveStart,nativeEvent:event,link,poll,clientTarget,clientSource,agentSlug:'synthetic-dial-agent-'+randomUUID()}};
+ const offerStarts=[5,8,9].map(hours=>new Date(date.getTime()+hours*3600000).toISOString());
+ const offerProspect={name:"Synthetic Prospect",email:`prospect-${randomUUID()}@example.invalid`};
+ return {values:{offerStarts,offerProspect,ended,slotDay:slotStart.slice(0,10),slotStart,moveStart,nativeEvent:event,link,poll,clientTarget,clientSource,agentSlug:'synthetic-dial-agent-'+randomUUID()}};
 }

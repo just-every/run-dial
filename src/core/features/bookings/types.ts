@@ -176,6 +176,7 @@ export type BookingEmail = {
 };
 
 export type BookingClaim = {
+  offerHostRevision?: string;
   clickIds?: ClickIds;
   embedded?: boolean;
   entitlement?: import("../payments/entitlement-repository").Redemption;

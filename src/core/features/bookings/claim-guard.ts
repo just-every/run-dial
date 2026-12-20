@@ -1,12 +1,12 @@
 import { groupClaimPredicate, slotLedgerPredicate } from "../group-events";
-import { offeredHoldPredicate } from "../booking-links";
+import { offeredHoldPredicate, offerableEvent } from "../booking-links";
 import { BookingLimits, approvalHoldPredicate } from "../availability";
 import { blockedAddressSql, blockedAddressValues } from "../public-abuse";
 import { paymentHoldPredicate } from "../payments";
 import type { BookingClaim } from "./types";
 
 type Admission = { sql: string; params: unknown[] };
-type GuardInput = Pick<BookingClaim, "event" | "hostTimezone" | "selection" | "invitee" | "occupiedStartAt" | "occupiedEndAt" | "hostDate">;
+type GuardInput = Pick<BookingClaim, "offerHostRevision" | "event" | "hostTimezone" | "selection" | "invitee" | "occupiedStartAt" | "occupiedEndAt" | "hostDate">;
 
 /** The single atomic slot check (BOOK-002) shared by a free confirmation, a payment hold and a paid
  * conversion: no blocked address, an admitting capability, no overlapping booking or active payment hold,
@@ -18,11 +18,23 @@ export async function slotClaimGuard(binding: D1Database, input: GuardInput, adm
   const paid = paymentHoldPredicate(input.occupiedStartAt, input.occupiedEndAt, exceptHoldId);
   const ledger = slotLedgerPredicate({ eventId: input.event.id, startAt: input.selection.startAt, endAt: input.selection.endAt, occupiedStartAt: input.occupiedStartAt, occupiedEndAt: input.occupiedEndAt });
   const group = groupClaimPredicate(input.event.id, input.event.groupCapacity);
+  const bound = linkId ? {
+    sql: `AND EXISTS (SELECT 1 FROM booking_link_tokens t JOIN booking_links link ON link.id=t.link_id
+      JOIN event_types e ON e.id=link.event_type_id
+      WHERE t.link_id=? AND (t.token_hash NOT LIKE 'offer1.%' OR
+        (${offerableEvent} AND e.updated_at=?
+          AND EXISTS (SELECT 1 FROM host_profiles p WHERE p.singleton_key='default' AND p.updated_at=?)
+          AND link.revoked_at IS NULL AND link.consumed_at IS NULL
+          AND link.expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now')
+          AND EXISTS (SELECT 1 FROM json_each(link.offered_slots_json) slot
+            WHERE json_extract(slot.value,'$.startAt')=? AND json_extract(slot.value,'$.endAt')=?))))`,
+    params: [linkId, input.event.updatedAt, input.offerHostRevision ?? null, input.selection.startAt, input.selection.endAt],
+  } : { sql: "", params: [] };
   return {
     sql: `NOT ${blockedAddressSql}
       AND ${admission.sql}
-      AND ${group.sql} AND ${ledger.sql} AND (? IS NULL OR (SELECT count(*) FROM booking_occurrences o JOIN bookings b ON b.id = o.booking_id WHERE o.is_current = 1 AND o.blocks_time = 1 AND b.state IN ('confirmed', 'rescheduled') AND o.host_date = ?) < ?) AND ${holds.sql} AND ${limits.sql} AND ${paid.sql} AND ${approval.sql}`,
-    params: [...blockedAddressValues(input.invitee.email), ...admission.params, ...group.params, ...ledger.params, input.event.hostDayBookingLimit, input.hostDate, input.event.hostDayBookingLimit, ...holds.params, ...limits.params, ...paid.params, ...approval.params],
+      AND ${group.sql} AND ${ledger.sql} AND (? IS NULL OR (SELECT count(*) FROM booking_occurrences o JOIN bookings b ON b.id = o.booking_id WHERE o.is_current = 1 AND o.blocks_time = 1 AND b.state IN ('confirmed', 'rescheduled') AND o.host_date = ?) < ?) AND ${holds.sql} AND ${limits.sql} AND ${paid.sql} AND ${approval.sql} ${bound.sql}`,
+    params: [...blockedAddressValues(input.invitee.email), ...admission.params, ...group.params, ...ledger.params, input.event.hostDayBookingLimit, input.hostDate, input.event.hostDayBookingLimit, ...holds.params, ...limits.params, ...paid.params, ...approval.params, ...bound.params],
   };
 }
 

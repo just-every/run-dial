@@ -255,6 +255,16 @@ The anonymous person receipt proof recorded three bookings and one request: succ
 
 0036 overlap repair proof: the existing tagged native person journey confirms an ordinary operator through the actual invitation link, then erases that operator's one confirmed booking and one request with one email preview and one confirmation. It repeats the journey for the acting protected setup owner. Both leave zero matching records, retain native accounts, tokens, sessions and setup rows byte-for-byte, return anonymous retained-identity receipts, remove matching audit actor references, retire invitee capabilities and exclude private invitee canaries from readable application storage, R2 and native exports. Shared host/avatar data survives. Separate operator removal still holds before invitee cleanup; self/setup/last-owner protection and subsequent ordinary account removal are verified. Populated native 0035→0036 preserves all prior rows/columns and avatar bytes across 114 readable tables. This closes the aggregate-record overlap gap; physical SQLite sanitization, external records and deployed acceptance remain outside this proof.
 
+Named offered times use the existing archive-excluded `booking_link_tokens`
+store for the versioned verifier and keyed bindings to the address, domain,
+recipient and creating grant. Link definitions contain no recipient or URL.
+The person preview covers offer IDs for the exact folded address and its
+native aliases, preserving plus tags. A changed set invalidates confirmation.
+Erasure retires matching door custody (including pending proposals), selection
+nonces and verifiers. Removing a verifier also releases any remaining hold.
+Booking erasure retires the spent verifier before unlinking the booking.
+Imported definitions alone cannot authorize a booking or private handoff.
+
 Booking link attribution and the committed post-booking redirect URL are columns
 on the booking root (`0054_booking_link_context.sql`), so the existing fenced
 booking deletion removes them and portability includes them. Prefill suggestions

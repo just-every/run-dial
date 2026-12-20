@@ -21,9 +21,9 @@ type EraseEntity = (kind: "bookings" | "availability-requests", id: string) => P
 
 export class PersonErasure {
   constructor(private readonly db: D1Database, private readonly secret: string, private readonly processors?: {prepare(email:string,receiptId:string,actorId:string):Promise<void>;retry(receiptId:string):Promise<void>}) {}
-  private records(email: string) { return personScope(this.db, email); }
+  private records(email: string) { return personScope(this.db, email, this.secret); }
   private signature(email: string, records: Awaited<ReturnType<PersonErasure["records"]>>, session: SessionRecord, expiresAt: number, operatorIdentityRetained: boolean) {
-    return hashToken(this.secret, "person-erasure-confirmation", JSON.stringify([email,records.bookings,records.requests,records.approvals,records.holds,records.entitlements,records.client,records.emails,records.polls,session.id,session.sessionId,expiresAt,operatorIdentityRetained]));
+    return hashToken(this.secret, "person-erasure-confirmation", JSON.stringify([email,records.bookings,records.requests,records.approvals,records.holds,records.entitlements,records.client,records.emails,records.polls,records.offers,session.id,session.sessionId,expiresAt,operatorIdentityRetained]));
   }
   async preview(raw: string, session: SessionRecord) {
     await assertErasureCensus(this.db);
@@ -31,7 +31,7 @@ export class PersonErasure {
     const email=foldEmail(raw), records=await this.records(raw), expiresAt=Date.now()+300_000;
     const pending=Boolean(await this.db.prepare("SELECT 1 FROM person_erasure_locks WHERE email IN(SELECT value FROM json_each(?))").bind(JSON.stringify(records.emails)).first());
     const operatorIdentityRetained=await scopeOperatorOverlap(this.db,records.emails);
-    return { bookings: records.bookings.length, requests: records.requests.length+records.approvals.length, payments: records.holds.length+records.entitlements.length, pending, operatorIdentityRetained, expiresAt,
+    return { ...(records.offers.length ? { offers: records.offers.length } : {}), bookings: records.bookings.length, requests: records.requests.length+records.approvals.length, payments: records.holds.length+records.entitlements.length, pending, operatorIdentityRetained, expiresAt,
       externalRequests: [...processorReceiptItems((await Promise.all(records.emails.map(alias => new ProcessorRequestsRepository(this.db).preview(alias)))).flat()),...(await Promise.all(records.emails.map(alias=>NoticeErasure.preview(this.db,alias)))).flat()], confirmation: await this.signature(email,records,session,expiresAt,operatorIdentityRetained) };
   }
   async erase(input: PersonConfirmation, session: SessionRecord, eraseEntity: EraseEntity, cleanupPending?: CleanupPendingPayments) {
@@ -47,13 +47,13 @@ export class PersonErasure {
     const proposedId=createId();
     // A failed request leaves this admission closed and visible to the next preview.
     // It carries no authority: every retry still needs a native session and confirmation.
-    const id=await admitPersonScope(this.db,records,session,proposedId,operatorIdentityRetained);
+    const id=await admitPersonScope(this.db,records,session,proposedId,operatorIdentityRetained,this.secret);
     const pending=await this.db.prepare(`SELECT l.addresses_json,r.requested_at FROM person_erasure_locks l
       JOIN person_erasure_receipts r ON r.id=l.receipt_id WHERE l.email=? AND r.id=?`)
       .bind(email,id).first<{addresses_json:string;requested_at:string}>();
     if(!pending)throw new ErasureError("erasure_incomplete",503);
     const addresses=[...new Set([...records.addresses,...JSON.parse(pending.addresses_json) as string[]])];
-    await eraseAgentCustody(this.db, [...records.emails, ...records.bookings, ...records.requests, ...records.approvals],
+    await eraseAgentCustody(this.db, [...records.emails, ...records.offerAddresses, ...records.offers, ...records.bookings, ...records.requests, ...records.approvals],
       {erasure_id:id,at:pending.requested_at});
     for (const alias of records.emails) {
       await this.processors?.prepare(alias,id,session.id);
@@ -77,6 +77,8 @@ export class PersonErasure {
     const clientStatements = [];
     if (records.client) for (const table of ["client_notes","client_fields","client_aliases","client_profiles"]) clientStatements.push(...await deleteRows(this.db,fence,table,table === "client_profiles" ? "id=?" : "client_id=?",[records.client.id]));
     const statements=[erasureAuthority(session), ...(await Promise.all(records.emails.map(alias=>entitlementRemainders(this.db,fence,alias,deleteRows)))).flat(), ...(await Promise.all(records.emails.map(alias=>addressRemainders(this.db,fence,alias,this.secret,addresses)))).flat(), ...clientStatements,
+      ...await deleteRows(this.db,fence,"booking_nonces","link_id IN (SELECT value FROM json_each(?))",[JSON.stringify(records.offers)]),
+      ...await deleteRows(this.db,fence,"booking_link_tokens","link_id IN (SELECT value FROM json_each(?))",[JSON.stringify(records.offers)]),
       ...await deleteRows(this.db,fence,"person_erasure_locks","receipt_id=?",[id]),
       ...(await fence.invalidateTransfersStatements()).map(toD1Sql),
       {sql:`UPDATE person_erasure_receipts SET completed_at=?,operator_identity_retained=EXISTS(SELECT 1 FROM oa_operators WHERE ${emailFoldSql("email")} IN(SELECT value FROM json_each(?)) UNION ALL SELECT 1 FROM operators WHERE erased_at IS NULL AND ${emailFoldSql("normalized_email")} IN(SELECT value FROM json_each(?))) WHERE id=?`,params:[nowIso(),JSON.stringify(records.emails),JSON.stringify(records.emails),id]},

@@ -183,6 +183,8 @@ export class BookingsService {
     }
     if (nonce.purpose !== "confirm" || nonce.selectionStartAt !== input.startAt || nonce.inviteeTimezone !== input.inviteeTimezone) return { kind: "invalid_nonce" };
     if (offer && offer.kind !== "active") return {kind:"expired_nonce"};
+    // Never disclose which identity field differs or consume the selection on mismatch.
+    if (input.link && !await this.bookingLinks?.accepts(input.link, input)) return { kind: "invalid_nonce" };
     const event = resolveBookingLocation(originalEvent, input);
     if (!event) return {kind:"invalid_answers"};
     if (event.status !== "published") return { kind: "slot_invalid" };
@@ -260,6 +262,7 @@ export class BookingsService {
     const manageTokenHash = await hashToken(manageToken, this.runtime.SESSION_SECRET);
     const emails = await this.confirmationEmails({ profile, event, invitee, startAt: selection.slot.startAt, endAt: selection.slot.endAt, inviteeTimezone: input.inviteeTimezone, manageToken, bookingId, calendarRequired: selection.calendarRequired });
     const claimInput: BookingClaim = {
+      ...(input.link ? { offerHostRevision: profile.updatedAt } : {}),
       clickIds, embedded: input.embedded ?? false,
       entitlement,
       attribution,

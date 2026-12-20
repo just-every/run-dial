@@ -1,3 +1,4 @@
+import { offerResponse } from "./offer-handoff";
 import { createAgentDoor,type AgentDoorOptions } from "../../modules/agent-door/index.ts";
 import type { AppBindings } from "../core/app/bindings";
 import type { AppServices } from "../core/app/services";
@@ -17,7 +18,7 @@ export const notTools: NonNullable<AgentDoorOptions["notTools"]> = [
   { clauses: ["CAL-001", "CAL-010", "PAY-001", "PAY-006", "FLOW-005"], reason: "connector" },
   { clauses: ["DATA-003", "MIGRATE-001"], reason: "import-door" },
   { clauses: ["OPER-001", "OPER-002"], reason: "installation" },
-  { clauses: ["PROFILE-002", "BRAND-001", "AGENT-005", "LINK-001", "LINK-002", "POLL-001"], reason: "screen" },
+  { clauses: ["PROFILE-002", "BRAND-001", "AGENT-005", "LINK-001", "POLL-001"], reason: "screen" },
 ];
 
 /** One installation door. There is no SDK/device/session credential conversion. */
@@ -25,11 +26,12 @@ export function dialAgentDoor(env: AppBindings, runtime: RuntimeEnvironment, ser
   const trust = dialOwnerTrust(runtime);
   const business = dialBusinessSettings({ db: env.DB, trust });
   const people = dialPeople({ db: env.DB, session: request => services.operators.auth.getSession(request) });
-  const instructions = "Use /docs/agents and the sponsoring native owner's current company policy. Establish hours and publish, then check dial.availability.slots. Only book agreed visitor choices. Use a fresh idempotency_key per change, the current occurrenceId for moves, cancellations and attendance, and dial.bookings.outcomes to recheck exact links and results. Never infer consent or attendance. Each action needs its own scope. Follow named review when requested. No sends, charges, approval bypass, account creation or provider sign-ins.";
+  const handoff = offerResponse();
+  const instructions = "Use /docs/agents and the sponsoring native owner's current company policy. Establish hours and publish, then check dial.availability.slots. For a named prospect use dial.booking_links.events, dial.availability.slots, dial.booking_links.offer, then dial.booking_links.handoff privately. Check dial.booking_links.outcome or withdraw with dial.booking_links.revoke. Never log the URL or identity. Only book agreed visitor choices. Use a fresh idempotency_key per change, the current occurrenceId for moves, cancellations and attendance, and dial.bookings.outcomes to recheck exact links and results. Never infer consent or attendance. Each action needs its own scope. Follow named review when requested. No sends, charges, approval bypass, account creation or provider sign-ins.";
   const options: AgentDoorOptions = {
     instructions,
     seed: "dial", name: "Dial", specialist, db: env.DB, origin: new URL(runtime.APP_URL).origin,
-    trust, capabilities, tools: dialTools(services), resources: [], notTools,
+    trust, capabilities, tools: dialTools(services, handoff.capture), resources: [], notTools,
     async currentScopes(principal) {
       const owner = await people.person(principal.person.id);
       if (!owner?.active || principal.source === "business" && await people.businessStopped?.()) return [];
@@ -59,6 +61,6 @@ export function dialAgentDoor(env: AppBindings, runtime: RuntimeEnvironment, ser
     if (new URL(request.url).pathname === "/docs/agents") {
       return agentDocumentation(request, registryMetadata(options, eventReaders), deploymentHealth(env).deployment);
     }
-    return await business.handle(request) ?? await door.handle(request);
+    return await business.handle(request) ?? await handoff.finish(request, await door.handle(request));
   } };
 }

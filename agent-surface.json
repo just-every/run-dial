@@ -976,6 +976,61 @@
       }
     },
     {
+      "name": "dial.booking_links.events",
+      "scope": "dial:offer-read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "LINK-002",
+        "EVENT-002"
+      ]
+    },
+    {
+      "name": "dial.booking_links.offer",
+      "scope": "dial:offer",
+      "readOnly": false,
+      "classes": [
+        "access",
+        "sensitive",
+        "live",
+        "external"
+      ],
+      "clauses": [
+        "LINK-001",
+        "LINK-002",
+        "AUTH-007",
+        "AGENT-001"
+      ]
+    },
+    {
+      "name": "dial.booking_links.handoff",
+      "scope": "dial:offer-handoff",
+      "readOnly": true,
+      "classes": [
+        "sensitive"
+      ],
+      "clauses": [
+        "AUTH-007",
+        "LINK-002",
+        "AGENT-001"
+      ]
+    },
+    {
+      "name": "dial.booking_links.outcome",
+      "scope": "dial:offer-read",
+      "readOnly": true,
+      "classes": [
+        "sensitive"
+      ],
+      "clauses": [
+        "LINK-001",
+        "LINK-002",
+        "AGENT-001"
+      ]
+    },
+    {
       "name": "dial.booking_links.grants",
       "scope": "dial:read",
       "readOnly": true,
@@ -1382,7 +1437,6 @@
         "BRAND-001",
         "AGENT-005",
         "LINK-001",
-        "LINK-002",
         "POLL-001"
       ],
       "reason": "screen"
@@ -3678,6 +3732,107 @@
       ]
     },
     {
+      "id": "offer_events",
+      "tool": "dial.booking_links.events",
+      "args": {},
+      "expect": [
+        {
+          "class": "standard"
+        }
+      ]
+    },
+    {
+      "id": "named_offer",
+      "tool": "dial.booking_links.offer",
+      "args": {
+        "hostId": {
+          "$from": "offer_events",
+          "pointer": "/hostId"
+        },
+        "eventTypeId": {
+          "$from": "offer_events",
+          "pointer": "/events/0/eventTypeId"
+        },
+        "revision": {
+          "$from": "offer_events",
+          "pointer": "/events/0/revision"
+        },
+        "offeredStarts": {
+          "$fixture": "offerStarts",
+          "pointer": ""
+        },
+        "prospect": {
+          "$fixture": "offerProspect",
+          "pointer": ""
+        }
+      },
+      "expect": [
+        {
+          "class": "access"
+        },
+        {
+          "class": "sensitive"
+        },
+        {
+          "class": "live"
+        },
+        {
+          "class": "external"
+        }
+      ],
+      "target": {
+        "kind": "event",
+        "id": {
+          "$from": "offer_events",
+          "pointer": "/events/0/eventTypeId"
+        }
+      }
+    },
+    {
+      "id": "offer_handoff",
+      "tool": "dial.booking_links.handoff",
+      "args": {
+        "id": {
+          "$from": "named_offer",
+          "pointer": "/id"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        }
+      ],
+      "target": {
+        "kind": "booking_link",
+        "id": {
+          "$from": "named_offer",
+          "pointer": "/id"
+        }
+      }
+    },
+    {
+      "id": "offer_outcome",
+      "tool": "dial.booking_links.outcome",
+      "args": {
+        "id": {
+          "$from": "named_offer",
+          "pointer": "/id"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        }
+      ],
+      "target": {
+        "kind": "booking_link",
+        "id": {
+          "$from": "named_offer",
+          "pointer": "/id"
+        }
+      }
+    },
+    {
       "id": "slots",
       "tool": "dial.availability.slots",
       "args": {
@@ -3811,7 +3966,36 @@
       ]
     }
   ],
-  "escalations": [],
+  "escalations": [
+    {
+      "id": "offer_sponsor",
+      "tool": "dial.booking_links.offer",
+      "args": {
+        "hostId": {
+          "$from": "offer_events",
+          "pointer": "/hostId"
+        },
+        "eventTypeId": {
+          "$from": "offer_events",
+          "pointer": "/events/0/eventTypeId"
+        },
+        "revision": {
+          "$from": "offer_events",
+          "pointer": "/events/0/revision"
+        },
+        "offeredStarts": {
+          "$fixture": "offerStarts",
+          "pointer": ""
+        },
+        "prospect": {
+          "name": "Host",
+          "email": {
+            "$sponsor": "email"
+          }
+        }
+      }
+    }
+  ],
   "narrowings": [
     {
       "tool": "dial.calendar.disconnect",

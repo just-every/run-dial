@@ -5,6 +5,8 @@ export type ErasureStatement = { sql: string; params: unknown[] };
 export function bookingErasureCapture(id: string, operatorId: string): ErasureStatement[] {
   const now = nowIso();
   return [
+    // Retire the private verifier before the graph unlinks the spent booking.
+    { sql: "DELETE FROM booking_link_tokens WHERE token_hash GLOB 'offer1.*' AND link_id IN (SELECT id FROM booking_links WHERE consumed_booking_id=?)", params: [id] },
     { sql: "INSERT OR IGNORE INTO operator_creation_tombstones(key_hash,operator_id,created_at) SELECT key_hash,operator_id,created_at FROM operator_creation_receipts WHERE booking_id=?", params: [id] },
     { sql: "INSERT INTO anonymized_audit (id, entity_kind, action, actor_type, actor_id, happened_at, erased_at) SELECT lower(hex(randomblob(16))), 'booking', action, actor_type, CASE WHEN actor_type = 'operator' THEN actor_id ELSE NULL END, created_at, ? FROM booking_history WHERE booking_id = ?", params: [now, id] },
     { sql: "INSERT INTO anonymized_audit (id,entity_kind,action,actor_type,happened_at,erased_at) SELECT lower(hex(randomblob(16))),'booking',CASE WHEN opportunity_id IS NULL THEN 'opportunity_unlinked' ELSE 'opportunity_linked' END,'machine',recorded_at,? FROM booking_opportunities WHERE booking_id=?", params: [now, id] },
