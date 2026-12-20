@@ -1019,7 +1019,7 @@
       "executable": false
     },
     "docs/install.md": {
-      "sha256": "5676e7bf67c09fa3cd290da94079bb3d35636df13efbe88633ff16c5b013b44c",
+      "sha256": "d0d2eaae9fd821ee6e9d639d4ffd3f56d5ccf1ceef9416190392fc1448b1ba37",
       "executable": false
     },
     "docs/overview.md": {
@@ -1731,7 +1731,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "9927b547c0d3a2e1890959a52d2dabce49bd31d35225f975b508ef01347dacad",
+      "sha256": "a80c39e60f6824685cb5d14cd423dc3ec0cb894a7d7c988cfad298636f2dc64e",
       "executable": false
     },
     "migrations/core/0001_configuration_spine.sql": {
@@ -4859,7 +4859,7 @@
       "executable": false
     },
     "scripts/delivery/base/packaging.json": {
-      "sha256": "37b26d5e1310fcf1e3412f3be44194344291936f5a39c2eff05a90371b8b91bd",
+      "sha256": "9cb2df279fadf856ed1b45272c89cef087804d848822e2541b4b7072106cdddb",
       "executable": false
     },
     "scripts/delivery/base/paths.mjs": {
@@ -4903,7 +4903,7 @@
       "executable": false
     },
     "scripts/delivery/README.md": {
-      "sha256": "929edcbee2c973da95a33ecd28fd4ff3fd7266994ccb440443073b76bda41bcc",
+      "sha256": "a0200e0034b6a864952204fcb6019d2f2f944c8d5eefb3edad219af8bf77b141",
       "executable": false
     },
     "scripts/deploy.mjs": {
@@ -10082,6 +10082,10 @@
       "sha256": "d8b834aa01450b89c3af1519484f0fd23115dce8c4bf84d80afbdae87db7129a",
       "executable": false
     },
+    "tests/delivery/imported-setup.test.mjs": {
+      "sha256": "f6e2306c164ef652a567d3753251970956f833d3932af65e3fa3a3e5c1eef562",
+      "executable": false
+    },
     "tests/deploy-adoption.test.mjs": {
       "sha256": "391082e171b79687061939a0d90aaf84a587cc62be25d91aa924304807f6a4ed",
       "executable": false
@@ -10320,6 +10324,10 @@
     },
     "tests/import-custody-erasure.test.mjs": {
       "sha256": "12418b33c1ead4a8ef38dd6543fca6e7899df0c114a91949f2b6a0b8d8303409",
+      "executable": false
+    },
+    "tests/imported-setup.test.mjs": {
+      "sha256": "5f9dfae5f82dddcc269e29d15960dfbbdba2813505bcf940b919a03dae6be6c8",
       "executable": false
     },
     "tests/invitee-time.test.mjs": {
