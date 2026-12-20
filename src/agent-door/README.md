@@ -96,12 +96,44 @@ required, stop without independent evidence binding the active Worker version
 at this origin to the approved artifact digest. A matching response from
 `/health` alone cannot establish that link.
 
+## Scheduling-read access
+
+Review every `dial:read` entry in `/docs/agents` before authorizing access.
+The installer job “Read scheduling configuration” includes sensitive reads
+such as `dial.bookings.list`, `dial.clients.history` and
+`dial.payments.booking_money`. Writes, slot lookup (`dial:availability`),
+the outcomes tool (`dial:outcomes`) and the event feed (`events:read`)
+require separate scopes.
+
+**Business access.** On a paired installation, use a short-lived signed
+Business token for this origin's `/mcp` with `dial:read`, current consent,
+an active native sponsor and a valid company policy. This works without an
+installer binding. Business Stop blocks Business access.
+
+**Installer access.** Check the [deployment prerequisites](../../scripts/delivery/README.md#who-can-issue-a-scheduling-read-grant).
+Without an installer ring, `POST /api/rer/agent-grants` returns an empty 404.
+Stop there and leave owner setup unchanged. Owner-claim keys confer no
+installer authority. With an explicit installer ring, Dial accepts only
+job `scheduling-read` and scope `dial:read`. A wider scope gets 403
+`scope_not_declared`. The installer's `rer agent-grant issue` signs a one-use
+ES256 request for the exact endpoint URL (60 seconds) and submits it without
+cookies or an Authorization header. Dial selects the active native setup
+owner as sponsor. Keep the returned local bearer grant for `/mcp` private.
+
+Both paths enforce current native authority, policy, Pause and revocation at
+`/mcp`. **Business Stop alone leaves local installer grants in place.**
+The native owner can inspect grants on `/agents` and revoke the installer
+agent to block use and reissue for that ID. Withdrawing a `kid` blocks grants
+issued under it while it is absent. Restoring it can reactivate unexpired,
+unrevoked grants on the same store. Preserve grant, revocation and audit
+records when rolling back.
+
 ## Delegate scheduling
 
 Use the signed Business door at `/mcp`. Verify the active native owner, agent,
 consent and each scope with the issuer before the first call of its kind.
-The existing installer job and `dial:read` and `dial:write` grants gain none of
-the six permissions below. Keep each new permission separately selectable.
+Neither `dial:read` nor `dial:write` includes the six permissions below.
+Keep each new permission separately selectable.
 The company must answer every applicable class. Follow its decision to proceed,
 submit for later review, await a named person's approval or stop. An approval
 cannot repair expired consent, a blocked rule or a transferred target.

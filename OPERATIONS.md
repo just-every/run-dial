@@ -403,7 +403,14 @@ tools, saved private owner settings and valid process-environment configuration.
 Neither command makes a provider call. Missing or invalid configuration refuses
 local readiness; neither command establishes hosted acceptance.
 
-A managed installation supplies trusted `RER_OWNER_CLAIM_ISSUER`,
+An imported Worker without signed owner-claim bindings can admit its first
+owner through `POST /auth/bootstrap` with the generated `SETUP_TOKEN`.
+Owner admission issues no agent grant. An empty 404 from
+`POST /api/rer/agent-grants` is expected without a separately configured
+installer ring. Keep it out of setup answers. For scheduling reads, see the
+[Business and installer paths](src/agent-door/README.md#scheduling-read-access).
+
+Signed owner admission requires trusted `RER_OWNER_CLAIM_ISSUER`,
 `RER_OWNER_CLAIM_INSTALLATION_ID`, `RER_OWNER_CLAIM_APP_ORIGIN`, and
 `RER_OWNER_CLAIM_PUBLIC_KEYS` (a JSON public ES256 key ring), plus the configured
 `OWNER_EMAIL`, `APP_URL`, `SESSION_SECRET` and hidden `SETUP_TOKEN`.

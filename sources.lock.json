@@ -4535,7 +4535,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "b309b1b6be81fa47c0c0d17cb3038cacb565d7cce65a7c5de88b45385e9923ca",
+      "sha256": "7d39ce5180922b6b5703960a1d8c9ff4888403713024a123353e2eecaef8a617",
       "executable": false
     },
     "operations/operations.mjs": {
@@ -4903,7 +4903,7 @@
       "executable": false
     },
     "scripts/delivery/README.md": {
-      "sha256": "a150f7263904a54c2d7f9c791cd09c5ae911170e688e9f07d0cd1673024e5cef",
+      "sha256": "e3dd62f47e62ded10cd6e63d3888cde895120f68b929cf9a8225576d1aaeb91b",
       "executable": false
     },
     "scripts/deploy.mjs": {
@@ -5519,7 +5519,7 @@
       "executable": false
     },
     "src/agent-door/README.md": {
-      "sha256": "729519779eb5424794fcd7635dbb25d6fc4fc2186153b5d06b43b0f6b2fd29f8",
+      "sha256": "faf28347cdc8738cee91c9caf6527050619d7f9c67b536a88f7cd4064e907fae",
       "executable": false
     },
     "src/agent-door/refusals.ts": {

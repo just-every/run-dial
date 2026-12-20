@@ -6,12 +6,42 @@ selects that file and declares Dial's source identity, actual build outputs, nat
 bindings, public setting names, secret names, provider effects and recovery policy.
 The producer is the exported Base delivery runtime. It contains no product detection.
 
-Managed import adds optional secrets missing from the setup form. Keep the
-broker's `RER_AGENT_INSTALLER_KEYS` out of both spec secret lists, public build
-variables and `rer-setup.json`. The broker supplies the public verification ring
-at runtime. Preserve the optional binding in `deploy.json` for direct deployments.
-Without a ring, Dial still accepts native owner setup and returns an empty 404
-from `POST /api/rer/agent-grants`.
+## Who can issue a scheduling-read grant?
+
+**Installer access is off by default.** [Dial's Worker](../../src/agent-door/index.server.ts)
+declares the `scheduling-read` job. Without a verification ring,
+`POST /api/rer/agent-grants` returns an empty 404 and creates no grant, even
+after the owner signs in. Leave it off unless the owner has explicitly
+authorized [the full scope of these reads](../../src/agent-door/README.md#scheduling-read-access).
+
+- **Direct deployment.** [deploy.json](../../deploy.json) declares
+  `RER_AGENT_INSTALLER_KEYS` as an optional runtime secret. The deployer must
+  explicitly supply a JSON map of key IDs (`kid`) to public P-256 JWKs to enable
+  issuance. The matching private signing key stays with the authorized installer.
+- **Managed import.** This package supplies no installer ring. Managed import
+  can add missing spec secrets to the form, even optional ones. Keep the
+  binding out of `rer-setup.json`, owner answers, `secretNames`,
+  `optionalSecretNames` and public build variables. Setup rejects it as an
+  undeclared input. No Managed broker provisioning has been demonstrated.
+- **Owner admission.** Without signed owner-claim bindings, an import can
+  bootstrap the first owner through `POST /auth/bootstrap` with the hidden
+  generated `SETUP_TOKEN`. With owner-claim trust configured, bootstrap is
+  closed and the manifest's signed path is `POST /auth/owner-claim`. Neither
+  path issues an agent grant. A paired Business can separately authorize
+  `dial:read` at `/mcp` without an installer ring.
+
+The [Business-managed deployment contract](../../modules/agent-door/ADOPTING.md#installer-issued-agent-grants)
+requires a top-level `"installerJob": "scheduling-read"` in `deploy.json`.
+Dial omits it. The pinned deployer reserves the binding in that mode and
+rejects combining the job with the current secret (`installer-key-binding-reserved`).
+For an already claimed, paired installation, that contract requires a deployer
+to verify the active installation and the manager's approved account grant,
+retain `installerKey.{business,job,kid,keyFile}` in private
+`.rer/deploy/<environment>.json` and confirm the same public ring on the
+serving Worker and in `receipt.config.vars.RER_AGENT_INSTALLER_KEYS`.
+Packaging and owner bootstrap provide no such evidence.
+
+## Verify the package locally
 
 Run `node scripts/projects/integrations.mjs check` to validate the committed source
 selection and generated descriptor/workflow without credentials or network access.
@@ -40,13 +70,15 @@ After building and packaging, run
 `node --test tests/imported-setup.test.mjs tests/delivery/imported-setup.test.mjs`.
 These checks compare the setup secrets with both specs and reject unknown
 inputs, reserved setup names and a public Connect client ID. They exercise the
-packaged Worker locally with synthetic Stripe settings and the broker binding
-independently present or absent, including owner bootstrap, installer signature
-verification and the native sponsor requirement.
+packaged Worker with synthetic Stripe settings present and absent. The test
+itself injects a synthetic ring in the cases labelled `broker present`.
+With that ring, a valid signed request before bootstrap returns 503
+`sponsor_unavailable`. After bootstrap a wrong signer gets 401 and a valid
+request gets 201 with exactly `["dial:read"]` for the native setup owner.
+With no ring the same route stays at 404 before and after bootstrap.
 
-RER reads the owner-claim email and hidden generated token from the canonical
-manifest and uses native `POST /auth/bootstrap` for imported installations.
-The manifest's signed path remains `/auth/owner-claim` for registry installations.
+## Delivery and owner handoff
+
 The CLI adapter uses rer's `ownerDeploy` directly, preserving its
 `managesHostedOwner` marker and native owner/token retirement workflow.
 
