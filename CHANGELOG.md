@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.5.13 — 2026-12-20
+
+Owners and authorized agents can add private fields beyond 20 per record
+type, including when they add fields at the same time. Backups preserve
+the extra definitions and answers. Storage and individual value limits
+still apply.
+
+Imported setup accepts `STRIPE_CONNECT_CLIENT_ID` as an optional secret.
+Free bookings need no Stripe settings.
+
+No migration. To roll back, pause writes and queues first. Back up privately
+and run 0.5.12 against the retained stores. Keep 0107, definitions, answers,
+grants, pending decisions, keys, audit, receipts and revocations intact.
+Reconcile pending work before resuming. Do not replay deliveries.
+0.5.12 can read existing fields but refuses new definitions at 20 and
+rejects archive restores above 20 fields per type. Restore expanded
+archives with 0.5.13 or a compatible later version.
+
 ## 0.5.12 — 2026-12-20
 
 Use `GET /docs/agents` with `Accept: application/json` to check public tool

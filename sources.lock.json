@@ -943,7 +943,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "256cdb3dd85b2def9cbf77f70f29d2f9a9cea6546846bca382e20e7629fb6ecc",
+      "sha256": "e03ac24d285d38870cab8ead872989c5fb0cdc6f835f2d13f0c85e307cb97925",
       "executable": false
     },
     "CLAUDE.md": {
@@ -951,7 +951,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "1465c3568b7f80f187af90dfe1ecb61d878be2eb2f3a4f856302411d26a70790",
+      "sha256": "5a7efea71d7ebf42cdf40db624d81cdf6fc89939f3773bb16afcbe71c1f463f6",
       "executable": false
     },
     "DEMO.md": {
@@ -991,7 +991,7 @@
       "executable": false
     },
     "docs/booking-page.md": {
-      "sha256": "ee0eaaec29c1941830845f29b1f61ca5f314892295930974cd3175441b540702",
+      "sha256": "8f2e3056d1edf6a56d14497d1108a303de629c61c515a48028a2636dbc900902",
       "executable": false
     },
     "docs/calendar-and-email.md": {
@@ -4551,7 +4551,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "714cf8269c0009b6cd7e0531c1f9e859e9fdee8a58a9a10bcc371d385ca8ac61",
+      "sha256": "1046c14425f009fd8e68fd1f290a9dbf048fa9651131c1c7f1df3ec21701f245",
       "executable": false
     },
     "pnpm-lock.yaml": {
@@ -4583,7 +4583,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "85777bfdedfecdc3ce2af46e3f604663bf38aa5d516ee656d9c8248682969542",
+      "sha256": "542515ebf0cfa472c3c303cc957a45c160ffd882f9306865ec6bcd8aa125c0c5",
       "executable": false
     },
     "RELEASE.md": {
@@ -4635,7 +4635,7 @@
       "executable": false
     },
     "scripts/archive/custom-fields.mjs": {
-      "sha256": "00ac34f677ff2d584c44d5290e67b246a162b13fbf233618f2abc6a7e8b676ac",
+      "sha256": "8eb0684080ec77b75f26736533366bcdf87871142299f80ff722c360d8abbc43",
       "executable": false
     },
     "scripts/archive/environment-secrets.mjs": {
@@ -5391,7 +5391,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "9577b56c89316a3098c8980fd7fc4b014418e8945b0e3d1715c11b084ee97c4f",
+      "sha256": "b40bc08baeeec7dd74f3d3ca356196b5a634e8fc9f57eff326f6ed8997c53f01",
       "executable": false
     },
     "src/agent-door/accounting-tools.ts": {
@@ -5447,7 +5447,7 @@
       "executable": false
     },
     "src/agent-door/custom-tools.ts": {
-      "sha256": "0220bb05f3fadfea7070d42c4a6b0e928cd2e5d56897b8d261aa458c05eccb25",
+      "sha256": "7017980eb5ad34999998354e87ca91e0db200c065459e2fc46cd67f77d42bde1",
       "executable": false
     },
     "src/agent-door/delivery-tools.ts": {
@@ -8939,15 +8939,15 @@
       "executable": false
     },
     "src/ext/custom-fields/model.ts": {
-      "sha256": "fbe28c8e5ef37bd96742afc4ada0a176966d483ee0454e8dfb4a5c5b335f42b0",
+      "sha256": "2c2c88a6ba006d804bae99e0e80343338cc5673e8b7d73aa15ff56b460c7193d",
       "executable": false
     },
     "src/ext/custom-fields/repository.ts": {
-      "sha256": "81ff6d876bc32bcfbd596ce8fc2f25e4d3f21d8ec020ef0949500f588d53576d",
+      "sha256": "a1308da9ec945a00cd124123989fe38cd8d1dd96c85e5acb5a9e5b2f3389478b",
       "executable": false
     },
     "src/ext/custom-fields/routes.ts": {
-      "sha256": "d2719049f6f02c5a8a5be5b7b9ee0aac7fafc7347b2929995a542826ee0da7c9",
+      "sha256": "6f559e25b6ced9d4223f9edbcc6a85f76e30ac4f67d37ca8e2cdbcbfd5efd9e9",
       "executable": false
     },
     "src/ext/custom-fields/settings.tsx": {
@@ -9316,6 +9316,10 @@
     },
     "tests/agent-door/core-journey.mjs": {
       "sha256": "2120e2bfeccdee726cce43a092ba8bd4a72008397ad4aef73fb54f5fb44419d2",
+      "executable": false
+    },
+    "tests/agent-door/custom-fields.test.mjs": {
+      "sha256": "2da4b8df756b021cc632d30eff298cb2967cfa44da53d8f3c78d642c72f9820d",
       "executable": false
     },
     "tests/agent-door/documentation-journey.mjs": {
@@ -10043,7 +10047,7 @@
       "executable": false
     },
     "tests/custom-fields.test.mjs": {
-      "sha256": "e802fe0fa4a064c4cf352e6a7c81bd8f6455638ad0535c57d7a186fefe41ed96",
+      "sha256": "82e8896680856bf3d70d67c60b56706f4d0be78e587e73f0c32a4a4211a388cc",
       "executable": false
     },
     "tests/custom-fields/fixture.mjs": {

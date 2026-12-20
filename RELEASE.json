@@ -1,9 +1,9 @@
 {
-  "version": "0.5.12",
-  "previousVersion": "0.5.11",
+  "version": "0.5.13",
+  "previousVersion": "0.5.12",
   "rer": "0.2.245",
   "date": "2026-12-20",
-  "publicReleaseNotes": "Check tool scopes and read hints before granting access. Poll changes now follow current host rights and sensitive policy. Owners can page back to older approvals and reviews.",
+  "publicReleaseNotes": "Owners and authorized agents can add more than 20 private fields per record type. Backups preserve the extra fields and answers. Imported setup now accepts the optional Stripe Connect client ID as a secret.",
   "screenshots": [
     {
       "path": ".github/assets/screenshots/bookings-1600.webp",
@@ -14,13 +14,12 @@
     }
   ],
   "contractChanges": {
-    "POLL-001": "Tally and closure history requires current host access and an autonomous sensitive read for the participant count with no applicable daily cap.",
-    "BASE-AGENT-010": "Retained poll history checks current read permission on each scan. Approval facts keep their own visibility.",
-    "BASE-AGENT-013": "GET /docs/agents offers public registration metadata as JSON alongside the browser reference.",
-    "AGENT-001": "Owners can reach older approval and review requests through pages with no visible items. Decisions still check current rights."
+    "CUSTOM-001": "Owners and authorized agents can create private fields concurrently without a fixed count per record type.",
+    "CUSTOM-002": "Archive restore accepts expanded field lists and validates individual definitions and values.",
+    "PAY-001": "Imported setup and the deployment spec both declare the optional Stripe Connect client ID as a secret."
   },
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Back up the stores. No migration. Before reverting, isolate dial.events.list, pause writes and queues, settle approvals and reviews and revoke affected access. Serve 0.5.11 on retained stores with event reads isolated until fixed. Keep 0107, keys, queues, receipts, audit, revocations and retirement records. Do not replay deliveries."
+  "agentUpdateInstructions": "No migration. Pause writes and queues before rollback. Back up privately and serve 0.5.12 on the retained stores. Preserve 0107, fields, answers, grants, pending decisions, keys, audit, receipts and revocations. Do not replay work. 0.5.12 refuses restores above 20 fields per type. Restore expanded archives with compatible updated code."
 }
