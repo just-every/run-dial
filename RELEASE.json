@@ -1,9 +1,9 @@
 {
-  "version": "0.5.14",
-  "previousVersion": "0.5.13",
+  "version": "0.5.15",
+  "previousVersion": "0.5.14",
   "rer": "0.2.245",
   "date": "2026-12-20",
-  "publicReleaseNotes": "Managed import now leaves installer verification keys out of owner setup. A paired Business can read schedules with separate authorization. Standalone installer access stays off by default. Stripe Connect remains optional.",
+  "publicReleaseNotes": "Managed builds use the qualified Delivery workflow and run pnpm 10.12.4 through npx for installation, build and full verification. No global pnpm installation is needed.",
   "screenshots": [
     {
       "path": ".github/assets/screenshots/bookings-1600.webp",
@@ -13,11 +13,9 @@
       "height": 1000
     }
   ],
-  "contractChanges": {
-    "AUTH-006": "Managed setup excludes installer verification keys. First-owner admission remains separate from agent access."
-  },
+  "contractChanges": {},
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "No migration. Keep installer keys out of Managed answers. Before rollback pause new Managed imports, writes and queues. Back up privately and serve 0.5.13 on the retained stores. Keep 0107, keys, grants, decisions, audit, revocations and receipts. Reconcile without replay. Keep new Managed imports paused until the corrected spec is back."
+  "agentUpdateInstructions": "No migration or setup change. Before rollback pause imports, writes and queues. Back up privately and serve 0.5.14 on the retained stores. Keep 0107, keys, grants, revocations, decisions, audit and receipts. Reconcile by ID without replay. Keep Managed imports paused because 0.5.14 fails Managed prepare."
 }

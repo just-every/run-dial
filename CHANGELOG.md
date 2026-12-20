@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.5.15 — 2026-12-20
+
+Managed builds use the qualified Delivery workflow. Each project step
+that needs pnpm runs version 10.12.4 through npx, so a Node runner can
+install dependencies, build and run full verification without a global
+pnpm installation. Setup and optional Stripe settings are unchanged.
+
+No migration. Before rollback, pause imports, writes and queues. Back up
+privately and serve 0.5.14 on the same stores. Keep 0107, keys, grants,
+revocations, decisions, audit and receipts. Reconcile by ID without replay.
+Keep Managed imports paused because 0.5.14 fails Managed prepare.
+
 ## 0.5.14 — 2026-12-20
 
 Managed import now leaves installer verification keys out of owner setup.
