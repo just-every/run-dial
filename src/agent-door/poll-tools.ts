@@ -6,7 +6,9 @@ import { stateDigest } from "./booking-native-state";
 
 import { arrayOutput, live, nativeTool, objectOutput, required, standard } from "./native-tool";
 
-const target = z.object({ id: z.string().regex(/^[0-9A-Z]{26}$/) }).strict();
+export const pollId = z.string().regex(/^[0-9A-Z]{26}$/);
+export const pollReadFacts = (measure: number) => ({ measure, kind: "meeting poll participants and votes" });
+const target = z.object({ id: pollId }).strict();
 const uri = (id: string) => `dial://polls/${id}`;
 
 export function pollTools(services: AppServices): ToolDefinition[] {
@@ -25,7 +27,7 @@ export function pollTools(services: AppServices): ToolDefinition[] {
     nativeTool({
       name: "dial.polls.read", title: "Read meeting poll", description: "Read the host view of candidates, participants, votes and participant revisions. Does not reveal vote tokens or grant voting authority.",
       scope: "dial:read", readOnly: true, input: target, outputSchema: objectOutput, classes: ["sensitive"], clauses: ["POLL-001"], untrusted: true,
-      classify: async args => [{ class: "sensitive", facts: { measure: (await host(args.id)).participants.length, kind: "meeting poll participants and votes" } }],
+      classify: async args => [{ class: "sensitive", facts: pollReadFacts((await host(args.id)).participants.length) }],
       run: async args => ({ result: await host(args.id) }),
     }),
     nativeTool({

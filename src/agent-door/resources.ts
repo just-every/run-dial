@@ -5,5 +5,5 @@ import { peopleResources } from "./resource-people";
 import { schedulingResources } from "./resource-scheduling";
 
 export function dialResources(services: AppServices, runtime: Runtime): ResourceDefinition[] {
-  return [...schedulingResources(services), ...bookingResources(services), ...peopleResources(services, runtime)];
+  return [...schedulingResources(services, runtime), ...bookingResources(services), ...peopleResources(services, runtime)];
 }

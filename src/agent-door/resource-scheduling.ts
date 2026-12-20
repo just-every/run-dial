@@ -1,7 +1,27 @@
+import { countsTowardDailyLimit } from "../../modules/agent-door/audit.ts";
+import { ToolRefusal } from "../../modules/agent-door/errors.ts";
+import { decide } from "../../modules/agent-door/policy/decide.ts";
+import { policyRefusal, policyState } from "../../modules/agent-door/policy-store.ts";
+import type { ClassAndFacts, ResourceContext, Runtime } from "../../modules/agent-door/types.ts";
 import type { AppServices } from "../core/app/services";
-import { nativeResource,recordCount,resourceText } from "./resource-definition";
+import { pollId, pollReadFacts } from "./poll-tools";
+import { nativeResource, recordCount, resourceText } from "./resource-definition";
+import { checkSchedulingTarget } from "./scheduling-access";
 
-export function schedulingResources(services: AppServices) {
+// Both retained poll changes require the current poll detail read. A standard
+// event scan cannot reserve sensitive usage, request approval or log a review.
+async function canReadPollHistory(runtime: Runtime, ctx: ResourceContext, participants: number) {
+  const state = await policyState(runtime);
+  if (policyRefusal(runtime, state, ["sensitive"]) || !state.document) return false;
+  const classes: ClassAndFacts[] = [{ class: "sensitive", facts: pollReadFacts(participants) }];
+  if (countsTowardDailyLimit(runtime, state.document, ctx, classes)) return false;
+  return decide({
+    document: state.document, revision: state.revision, usageToday: () => 0,
+    call: { seed: runtime.options.seed, specialist: ctx.agent.specialist ?? null, agent: ctx.agent.id, classes },
+  }).result === "autonomous";
+}
+
+export function schedulingResources(services: AppServices, runtime: Runtime) {
   return [
     nativeResource("hosts", "Host profile", async id => {
       const profile = await services.hostProfile.getProfile();
@@ -44,9 +64,12 @@ export function schedulingResources(services: AppServices) {
         note: request.note ? resourceText(request.note) : null,
       } : null;
     }, record => ({ kind: record.note ? "invitee-request-with-note" : "invitee-request" })),
-    nativeResource("polls", "Meeting poll", async id => {
+    nativeResource("polls", "Meeting poll", async (id, ctx) => {
+      if (!pollId.safeParse(id).success) return null;
+      try { await checkSchedulingTarget(ctx.db, "dial.polls.read", { id }); }
+      catch (error) { if (error instanceof ToolRefusal) return null; throw error; }
       const poll = await services.polls.host(id);
-      if (!poll) return null;
+      if (!poll || !await canReadPollHistory(runtime, ctx, poll.participants.length)) return null;
       return {
         id: poll.id, eventTypeId: poll.eventTypeId, title: resourceText(poll.title), state: poll.state,
         closesAt: poll.closesAt, showTally: Boolean(poll.showTally), candidates: poll.candidates,
@@ -54,6 +77,6 @@ export function schedulingResources(services: AppServices) {
           id: person.id, name: resourceText(person.name), email: person.email, revision: person.revision, votes: person.votes,
         })),
       };
-    }, record => ({ kind: recordCount(record.participants) ? "poll-participants-and-votes" : "meeting-poll", records: Math.max(1, recordCount(record.participants)) })),
+    }, record => pollReadFacts(recordCount(record.participants))),
   ];
 }

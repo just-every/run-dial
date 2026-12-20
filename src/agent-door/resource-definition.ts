@@ -3,7 +3,7 @@ import type { ResourceContext, ResourceDefinition } from "../../modules/agent-do
 import { requireNativeOwner } from "../core/features/operators/authority";
 
 type RecordReader = (id: string, ctx: ResourceContext) => Promise<object | null | undefined>;
-type Classifier = (record: Record<string, unknown>) => { kind: string; records?: number };
+type Classifier = (record: Record<string, unknown>) => { kind: string; measure?: number };
 
 /** Each reader is a native authorization boundary, including direct registry use. */
 export function nativeResource(kind: string, name: string, read: RecordReader, classify: Classifier): ResourceDefinition {
@@ -15,7 +15,7 @@ export function nativeResource(kind: string, name: string, read: RecordReader, c
       const json = record.json;
       if (!json || typeof json !== "object" || Array.isArray(json)) return [];
       const facts = classify(json as Record<string, unknown>);
-      return [{ class: "sensitive", facts: { measure: facts.records ?? 1, kind: facts.kind } }];
+      return [{ class: "sensitive", facts: { measure: facts.measure ?? 1, kind: facts.kind } }];
     },
     async read(uri, ctx) {
       if (!ctx.scopes.includes("dial:read")) return null;
