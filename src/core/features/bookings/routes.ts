@@ -6,6 +6,7 @@ import { ianaTimeZoneSchema } from "../../shared/scheduling";
 import { validate } from "../../shared/validation";
 import { unavailableTimeMessage, type SlotExclusion } from "../availability";
 import { reportRefusal } from "../reports";
+import { opportunityHistory } from "./opportunities";
 import { instantSchema, operatorListSchema, resolveOperatorBookingQuery } from "./operator-query";
 
 const bookingIdSchema = z.object({ id: z.string().length(26) });
@@ -72,7 +73,7 @@ export const bookingOperatorRoutes = new Hono<AppEnvironment>()
   })
   .get("/api/app/bookings/:id", validate("param", z.object({ id: z.string().min(1).max(200) })), async (context) => {
     const booking = await context.get("services").bookings.getForOperator(context.req.valid("param").id);
-    return booking ? context.json({ ...booking, customFields: await context.get("services").customFields.entries("booking", booking.id) }) : apiError(context, 404, "booking_not_found", "The booking does not exist.");
+    return booking ? context.json({ ...booking, opportunityHistory: await opportunityHistory(context.get("apiDatabase"), booking.id), customFields: await context.get("services").customFields.entries("booking", booking.id) }) : apiError(context, 404, "booking_not_found", "The booking does not exist.");
   })
   .post("/api/app/bookings/:id/release-imported", validate("param", bookingIdSchema), validate("json", cancellationSchema), async (context) => {
     const { id } = context.req.valid("param"), services = context.get("services");

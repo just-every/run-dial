@@ -12,6 +12,8 @@ const json = new DatabaseSync(':memory:');
 const confirmation = json.prepare("SELECT CASE WHEN json_type(?1, '$.inviteeConfirmationEnabled') IS NULL THEN json_set(?1, '$.inviteeConfirmationEnabled', json('true')) ELSE ?1 END AS templates_json");
 const invitation = json.prepare("SELECT CASE WHEN json_type(?1, '$.invitationManageLinkEnabled') IS NULL THEN json_set(?1, '$.invitationManageLinkEnabled', json('true')) ELSE ?1 END AS templates_json");
 export const rowUpgrades = {
+  // Existing applications have no authority to supply opportunity associations.
+  'core/0107_booking_opportunities.sql': (table, row) => table === 'api_oauth_applications' ? { ...row, opportunity_installation_id: null } : row,
   // These migrations change only installation-local data and add empty denial tables.
   'core/0106_agent_approval_erasure.sql': (_table, row) => row,
   'core/0105_base_agent_authority.sql': (_table, row) => row,

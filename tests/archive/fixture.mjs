@@ -92,6 +92,7 @@ const overrides = {
   booking_occurrences: { sequence: 0, start_at: instant, end_at: end, occupied_start_at: instant, occupied_end_at: end, host_date: '2026-10-07', state: 'current', is_current: 1 },
   booking_answers: { value_json: JSON.stringify(JSON.stringify({ answer: 'Preserve this answer', text: 'Preserve structured answer text', nested: { refresh_token: secret + '_ANSWER' } })) },
   booking_history: { action: 'created', actor_type: 'operator', actor_id: 'owner' },
+  booking_opportunities: { installation_id: 'synthetic-west', opportunity_id: 'opp_42', application_id: 'api_oauth_applications-1' },
   booking_attendance: { status: 'attended' },
   blocked_address_rules: { kind: 'email', value: 'blocked@example.test' },
   availability_requests: { state: 'submitted', nonce_hash: secret + '_NONCE', invitee_timezone: 'America/New_York', browser_timezone: 'America/Los_Angeles' },

@@ -12,6 +12,31 @@ A native active person can be registered as an API host using `POST /api/app/api
 
 The directory partitions API access to native bookings. Public profiles and connected calendars still use the installation's shared configuration. It does not establish separate public host profiles or separately connected calendars. Removing a person detaches their native identity and closes their host partition without transferring those bookings to another host.
 
+## Link a booking to a sales opportunity
+
+An owner or API administrator verifies the upstream installation ID with the integration owner. In **Settings → API credentials and connected apps**, choose **Machine application**, the intended host and expiry, and **Link bookings to sales opportunities**. Pin that installation ID. Use a separate, stable namespace for each installation. Keep the client ID and installation mapping for seller verification. The equivalent private registration is `POST /api/app/oauth-applications` with `grantType` set to `client_credentials`, `scopes` set to `["opportunities:link"]`, `opportunityInstallationId`, `name`, `expiresAt` and the intended `hostId` or `teamId`. Omit both only for workspace access.
+
+The integration exchanges its client credentials server-side at `POST /api/oauth/token` using form fields `grant_type=client_credentials`, `client_id`, `client_secret` and `scope=opportunities:link`. That permission alone cannot read bookings or mark attendance. Use the exact native booking ID from a verified [booking-created webhook](WEBHOOKS.md) (`data.bookingId`) or an authenticated booking creation response (`id`). Confirm the pairing in the upstream system. Never match on visitor text, campaign, email or time. Keep both opaque IDs out of booking URLs, redirects and visitor inputs.
+
+Send the bearer in the authorization header and a fresh random `Idempotency-Key` (16–128 characters) to `POST /api/v1/booking-opportunities`. The JSON body below uses synthetic values. Installation and opportunity IDs each accept 1–128 ASCII letters, digits, underscores or hyphens. Never use contact details or credentials.
+
+```json
+{
+  "bookingReference": "01MA8Q6SXA88K1F135PJZB9M95",
+  "installationId": "west_01",
+  "opportunityId": "opp_41",
+  "supersedes": null
+}
+```
+
+Save the returned receipt `id`, `revision` and `recordedAt`. Retry the identical request with the same key. A replay acknowledges the original revision even if corrected later. A new key without the current receipt cannot replace a link. To correct it, use a fresh key, the same booking and installation, the new opportunity ID and the latest receipt ID as `supersedes`. To withdraw, set `opportunityId` to null. A new association after withdrawal must cite the withdrawal receipt. Resolve a 409 against `opportunityHistory` in the owner's private `GET /api/app/bookings/{id}` response. Revocation stops new writes and preserves history. Archives carry historical associations with application access revoked. Booking erasure removes every revision.
+
+Only native bookings with an event type in scope are eligible. One current association follows the booking through reschedules. A receipt records a machine assertion at Dial's server time. Independently verify the expected application and installation, current upstream facts, host attendance, payment and consent before acting. Visitor attribution and operator annotations provide separate evidence. This write sends no notices and changes no campaign count.
+
+### Reproduce locally
+
+With the pinned toolchain installed, run `corepack pnpm@10.12.4 run build` and `node --test tests/agent-door/booking-opportunity.test.mjs`. The disposable Worker uses synthetic applications, held queues and an isolated provider edge. The test books twice through public selection and confirmation, moves one booking, then dates its current occurrence in the past to exercise both host marks. It prints the fresh downstream booking reference, occurrence, receipt, attendance change and exact drill-through arguments. Use those dates with [the report calls](../src/agent-door/README.md). The illustrative ID above expires with its lab. No external system is contacted to verify a deal.
+
 ## Delegated OAuth connection
 
 Register a delegated application with a precise HTTPS callback, expiry, scopes and optional host or team. Registration grants no booking access. A machine application instead uses its explicitly registered client-credentials grant and cannot use delegated authorization codes.

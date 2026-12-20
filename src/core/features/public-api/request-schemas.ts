@@ -1,6 +1,15 @@
 import { z } from "zod";
 import { hostDateSchema, ianaTimeZoneSchema } from "../../shared/scheduling";
+import { opportunityReference } from "../api-credentials";
 import { formParams, submissionSchema } from "../routing";
+
+const dialId = z.string().regex(/^[0-9A-HJKMNP-TV-Z]{26}$/);
+export const opportunityInput = z.object({
+  bookingReference: dialId,
+  installationId: z.string().regex(opportunityReference),
+  opportunityId: z.string().regex(opportunityReference).nullable(),
+  supersedes: dialId.nullable(),
+}).strict();
 
 const instant=z.string().datetime({offset:true}).transform(value=>new Date(value).toISOString());
 export const offeredTimesInput = z.object({

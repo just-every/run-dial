@@ -33,12 +33,32 @@ and branding use the real native reader with its public-address checks. Creating
 a product or changing a price never charges a person. There is no provider cost
 registration; verification policy uses `spend: {none:true}`.
 
-To trace a sales link, use `utm_campaign` for the campaign and `source` for
-an opaque sales reference. Keep names, contact details and capabilities out
-of both. These values are supplied by the visitor and prove no CRM identity.
-Use `dial.bookings.list` with the event type, then `dial.bookings.read` by ID.
-Both return `attribution`, as does `dial.reports.drill_through` with the
-period and exact bucket returned by `dial.reports.scheduling`.
+For sales reporting, treat `attribution` (including `source` and `utm_campaign`) as
+visitor input. Host notes and custom fields are manual testimony. Keep upstream
+IDs, contact details and capabilities out of public links. A machine application
+can [associate an exact booking](../../docs/API-CREDENTIALS.md#link-a-booking-to-a-sales-opportunity)
+through the private integration flow. No agent tool writes these links.
+
+With `dial:read` and native owner authority, run these calls using host dates.
+The first call counts the campaign. Page the second call with `limit` and
+`offset` to inspect its currently attended bookings. Use `tile: "created"`
+without a bucket to include unmarked bookings created in the period.
+
+```text
+dial.reports.scheduling({"fromDate":"2026-12-18","throughDate":"2026-12-21","utm_campaign":"Launch"})
+dial.reports.drill_through({"fromDate":"2026-12-18","throughDate":"2026-12-21","utm_campaign":"Launch","tile":"attendance","bucket":"attended"})
+```
+
+Match the downstream booking by exact `bookings[].id`. Read its current
+`occurrence.id`, `state` and `attendance.status` (null attendance means
+unmarked). A null `opportunityAssociation` means no current machine link.
+Otherwise check its `bookingReference` equals that ID, verify the expected
+`applicationId` and `installationId`, then use the exact case-sensitive
+`opportunityId` in that installation under separate authority. Recheck
+current upstream facts independently before acting. This receipt only
+records who linked the records, how and when. It proves no qualification,
+attendance, payment or consent. There is no opportunity search or upstream
+fetch here. Re-read the report after a move or correction.
 
 In `dial.delivery.list`, match the booking's current `occurrence.id` to
 `occurrenceId`. Filter `recipientRole` for `guest` or `invitee` and use

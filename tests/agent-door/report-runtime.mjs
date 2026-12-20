@@ -52,7 +52,7 @@ export async function reportRuntime() {
     await context.adopt(autonomousPolicy());
     const tool = async (name, args, scope = "dial:read") => context.tool(name, args, { token: await accessToken(context, { scope }) });
     return { api: context.personRequest, db, calls, request, origin, cookie, tool,
-      restart: () => hosted.rebind([]), close: hosted.close };
+      restart: () => hosted.rebind([]), readDatabase: () => hosted.database("DB"), close: hosted.close };
   } catch (error) {
     await hosted.close();
     throw error;

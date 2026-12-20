@@ -45,6 +45,7 @@ export const applicationTables = [
   "booking_request_history",
   "booking_answers",
   "booking_attendance",
+  "booking_opportunities",
   "booking_calendar_conflicts",
   "booking_correspondence",
   "booking_history",

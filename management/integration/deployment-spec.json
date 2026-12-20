@@ -648,6 +648,12 @@
       "name": "0106_agent_approval_erasure.sql",
       "sha256": "bb2bc3442bad8e697f84fb18b74392abffbba38b59d7ea6e08a0f3de731fa542",
       "sql": "-- Older Dial erasures dropped saved.result from expired approvals. Supply the\n-- empty decision envelope the live reader needs. The original erasure receipt\n-- cannot be reconstructed from these rows, and the approval remains expired.\nUPDATE agent_door_approvals\nSET saved=json_set(saved,'$.result',json_object('decision',NULL))\nWHERE state='expired' AND result IS NULL\n  AND json_type(saved,'$.result') IS NULL\n  AND json_extract(saved,'$.summary.items[0]')='Client content removed by native person erasure';\n\n-- A delivery already in flight may finish after native erasure closes its\n-- approval. It cannot restore the result at the old idempotency key.\nCREATE TRIGGER dial_agent_erased_call_outcome\nBEFORE UPDATE OF outcome ON agent_door_calls\nWHEN json_extract(OLD.outcome,'$.code')='resource_erased'\n  AND OLD.outcome IS NOT NEW.outcome\nBEGIN\n  SELECT RAISE(IGNORE);\nEND;\n\n-- A concurrent approval delivery can append its event after the scrub batch.\n-- Once the approval is erased, there is no longer a live event target.\nCREATE TRIGGER dial_agent_erased_approval_event\nBEFORE INSERT ON agent_door_events\nWHEN instr(NEW.uri,'/agents/approvals/')>0 AND EXISTS (\n  SELECT 1 FROM agent_door_approvals\n  WHERE id=substr(NEW.uri,instr(NEW.uri,'/agents/approvals/')+length('/agents/approvals/'))\n    AND json_type(saved,'$.tombstone')='object'\n)\nBEGIN\n  SELECT RAISE(IGNORE);\nEND;\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0107_booking_opportunities.sql",
+      "sha256": "e67608bfd8a9c30c0a7fb997fb6fd6b26f8a6b302b9bc8b1088be93bc5e7274d",
+      "sql": "-- An administrator pins the upstream namespace when registering a machine app.\n-- Existing grants have neither this permission nor an installation.\nALTER TABLE api_oauth_applications ADD COLUMN opportunity_installation_id TEXT;\n\n-- Historical machine identity survives revocation. No secret, contact or URL.\nCREATE TABLE booking_opportunities (\n  id TEXT PRIMARY KEY NOT NULL,\n  booking_id TEXT NOT NULL REFERENCES bookings(id) ON DELETE CASCADE,\n  revision INTEGER NOT NULL CHECK (revision > 0),\n  installation_id TEXT NOT NULL,\n  opportunity_id TEXT,\n  application_id TEXT NOT NULL,\n  recorded_at TEXT NOT NULL,\n  request_hash TEXT NOT NULL UNIQUE,\n  UNIQUE (booking_id, revision)\n);\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

@@ -3,7 +3,7 @@ import { workflowInput,workflowPatch } from "../workflows";
 import { eventTypeCreationSchema, eventTypeInputSchema } from "../event-types";
 import { formSchema } from "../routing";
 import { pollInput } from "../polls";
-import { offeredTimesInput, apiAttendanceSchema, apiAvailabilityQuerySchema, apiBookingCreateSchema, apiCancellationSchema, apiRescheduleSchema, apiRoutingSubmissionSchema, apiTeamSchema, apiWebhookSchema } from "./request-schemas";
+import { opportunityInput, offeredTimesInput, apiAttendanceSchema, apiAvailabilityQuerySchema, apiBookingCreateSchema, apiCancellationSchema, apiRescheduleSchema, apiRoutingSubmissionSchema, apiTeamSchema, apiWebhookSchema } from "./request-schemas";
 
 const schema=(input:z.ZodType)=>z.toJSONSchema(input,{io:"input",unrepresentable:"any"});
 const json=(shape:unknown)=>({"application/json":{schema:shape}});
@@ -32,6 +32,7 @@ const availabilityQuery=Object.entries(schema(apiAvailabilityQuerySchema).proper
 export const openApiDocument={openapi:"3.1.0",info:{title:"Dial public API",version:"1.0.0",description:"Send the owner-issued credential as Authorization: Bearer. Credentials never grant operator documents, archive export, erasure or role changes. Availability and booking mutations retain the ordinary public policies."},servers:[{url:"/api/v1"}],components:{securitySchemes:{bearerAuth:{type:"http",scheme:"bearer"}},schemas:{
  ApiError:{type:"object",required:["error"],properties:{error:{type:"object",required:["code","message"],properties:{code:{type:"string",description:"Stable codes include invalid_credential, credential_expired, credential_revoked, scope_forbidden, not_found, invalid_request, invalid_answers, invalid_pagination, invalid_cursor, idempotency_key_required, idempotency_key_reused, request_in_progress, erased, rate_limited, and the named ordinary booking or routing refusal."},message:{type:"string"},request_id:{type:"string"},details:{type:"array",items:{type:"string"}}}}}},
  CursorPage:{type:"object",required:["data","nextCursor"],properties:{data:{type:"array",items:{type:"object"}},nextCursor:{type:["string","null"]}}},
+ OpportunityInput:schema(opportunityInput),
  OfferedTimesInput:schema(offeredTimesInput),
  WorkflowInput:schema(workflowInput),WorkflowPatch:schema(workflowPatch),
  BookingInput:schema(apiBookingCreateSchema),CancelInput:schema(apiCancellationSchema),RescheduleInput:schema(apiRescheduleSchema),AttendanceInput:schema(apiAttendanceSchema),
@@ -45,6 +46,8 @@ export const openApiDocument={openapi:"3.1.0",info:{title:"Dial public API",vers
  "/event-types/{id}/disable":{post:operation("Disable an event type",eventWrites)},
  "/event-types/{id}/publish":{post:operation("Publish after ordinary readiness checks",eventWrites)},
  "/availability":{get:operation("Read the public booking slots",{query:availabilityQuery,description:"Host-scoped offered-times:write also permits this read. The eventTypeId, week, inviteeTimezone and optional duration select the same slots as the public booking page."})},
+ "/booking-opportunities":{post:operation("Associate an exact booking with an upstream opportunity",{write:true,scopes:["opportunities:link"],input:"OpportunityInput",
+   description:"Machine applications only. Use the registered installation ID. Set supersedes to null for the first link, then to the last receipt ID for a correction or removal (null opportunityId). A link alone establishes no sales, attendance, payment or consent facts."})},
  "/bookings":{get:operation("List bookings",{list:true}),post:operation("Book using the ordinary public claim and side effects",{...bookingWrites,input:"BookingInput"})},
  "/bookings/{id}":{get:operation("Read a scoped booking")},
  "/bookings/{id}/cancel":{post:operation("Cancel under the ordinary invitee policy",{...bookingWrites,input:"CancelInput"})},
