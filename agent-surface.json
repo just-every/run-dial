@@ -629,6 +629,89 @@
       ]
     },
     {
+      "name": "dial.availability.slots",
+      "scope": "dial:availability",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "AVAIL-001",
+        "AVAIL-004",
+        "EVENT-011"
+      ]
+    },
+    {
+      "name": "dial.bookings.outcomes",
+      "scope": "dial:outcomes",
+      "readOnly": true,
+      "classes": [
+        "sensitive"
+      ],
+      "clauses": [
+        "BOOK-004",
+        "BOOK-011",
+        "REPORT-001"
+      ]
+    },
+    {
+      "name": "dial.bookings.create",
+      "scope": "dial:book",
+      "readOnly": false,
+      "classes": [
+        "live",
+        "sensitive"
+      ],
+      "clauses": [
+        "BOOK-001",
+        "BOOK-002",
+        "BOOK-012",
+        "AGENT-001"
+      ]
+    },
+    {
+      "name": "dial.bookings.reschedule",
+      "scope": "dial:reschedule",
+      "readOnly": false,
+      "classes": [
+        "live",
+        "sensitive"
+      ],
+      "clauses": [
+        "BOOK-001",
+        "BOOK-009",
+        "BOOK-010",
+        "AGENT-001"
+      ]
+    },
+    {
+      "name": "dial.bookings.cancel",
+      "scope": "dial:cancel",
+      "readOnly": false,
+      "classes": [
+        "live",
+        "sensitive"
+      ],
+      "clauses": [
+        "BOOK-008",
+        "BOOK-010",
+        "AGENT-001"
+      ]
+    },
+    {
+      "name": "dial.bookings.attendance",
+      "scope": "dial:attendance",
+      "readOnly": false,
+      "classes": [
+        "standard",
+        "sensitive"
+      ],
+      "clauses": [
+        "BOOK-011",
+        "AGENT-001"
+      ]
+    },
+    {
       "name": "dial.bookings.approvals_list",
       "scope": "dial:read",
       "readOnly": true,
@@ -1297,7 +1380,6 @@
       "clauses": [
         "PROFILE-002",
         "BRAND-001",
-        "BOOK-011",
         "AGENT-005",
         "LINK-001",
         "LINK-002",
@@ -3592,6 +3674,139 @@
         },
         {
           "class": "destructive"
+        }
+      ]
+    },
+    {
+      "id": "slots",
+      "tool": "dial.availability.slots",
+      "args": {
+        "eventTypeId": {
+          "$fixture": "nativeEvent",
+          "pointer": "/id"
+        },
+        "week": {
+          "$fixture": "slotDay",
+          "pointer": ""
+        }
+      },
+      "expect": [
+        {
+          "class": "standard"
+        }
+      ]
+    },
+    {
+      "id": "book",
+      "tool": "dial.bookings.create",
+      "args": {
+        "eventTypeId": {
+          "$fixture": "nativeEvent",
+          "pointer": "/id"
+        },
+        "startAt": {
+          "$fixture": "slotStart",
+          "pointer": ""
+        },
+        "inviteeTimezone": "UTC",
+        "name": "Synthetic Guest",
+        "email": "slot@example.invalid",
+        "answers": {}
+      },
+      "expect": [
+        {
+          "class": "live"
+        },
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "move",
+      "tool": "dial.bookings.reschedule",
+      "args": {
+        "id": {
+          "$from": "book",
+          "pointer": "/id"
+        },
+        "occurrenceId": {
+          "$from": "book",
+          "pointer": "/occurrence/id"
+        },
+        "startAt": {
+          "$fixture": "moveStart",
+          "pointer": ""
+        },
+        "inviteeTimezone": "UTC"
+      },
+      "expect": [
+        {
+          "class": "live"
+        },
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "outcomes",
+      "tool": "dial.bookings.outcomes",
+      "args": {
+        "id": {
+          "$from": "move",
+          "pointer": "/id"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "cancel",
+      "tool": "dial.bookings.cancel",
+      "args": {
+        "id": {
+          "$from": "move",
+          "pointer": "/id"
+        },
+        "occurrenceId": {
+          "$from": "move",
+          "pointer": "/occurrence/id"
+        }
+      },
+      "expect": [
+        {
+          "class": "live"
+        },
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "mark",
+      "tool": "dial.bookings.attendance",
+      "args": {
+        "id": {
+          "$fixture": "ended",
+          "pointer": "/id"
+        },
+        "occurrenceId": {
+          "$fixture": "ended",
+          "pointer": "/occurrenceId"
+        },
+        "status": "attended",
+        "previousMarkedAt": null
+      },
+      "expect": [
+        {
+          "class": "standard"
+        },
+        {
+          "class": "sensitive"
         }
       ]
     }

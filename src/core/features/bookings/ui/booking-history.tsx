@@ -15,6 +15,7 @@ const actions: Record<BookingHistoryEntry["action"], string> = {
 export function BookingHistory({ booking }: { booking: BookingRecord }) {
   const { operators, error } = useOperators(booking.history.some(entry => entry.actorType === "operator"));
   const actor = (entry: BookingHistoryEntry) => {
+    if (entry.actorType === "system" && entry.actorId?.startsWith("agent:")) return "Scheduling agent";
     if (entry.actorType === "operator") {
       const operator = operators.find(operator => operator.id === entry.actorId);
       return operator?.email ?? "Name unavailable";

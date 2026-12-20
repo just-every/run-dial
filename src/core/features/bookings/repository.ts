@@ -1,3 +1,4 @@
+import { delegatedGuard, historyActor, type BookingDelegation } from "./delegation";
 import { groupClaimPredicate, slotLedgerPredicate } from "../group-events";
 import { conversionStatements } from "../analytics";
 import { entitlementGuard, redeemStatements, restoreEntitlementStatements } from "../payments";
@@ -24,7 +25,7 @@ import { blockedProbe, holdAdmission, nonceAdmission, slotClaimGuard } from "./c
 import { activeHoldIntervals, paymentHoldPredicate, PaymentsRepository } from "../payments";
 import type { BookingClaim, BookingEmail, BookingRecord, BookingSelection } from "./types";
 
-type OperatorBookingClaim = Omit<BookingClaim, "nonceId" | "nonceHash" | "payloadHash"> & { hostName: string; requestId?: string; creationIdentity?: OperatorCreationIdentity };
+type OperatorBookingClaim = Omit<BookingClaim, "nonceId" | "nonceHash" | "payloadHash"> & { delegation?: BookingDelegation; hostName: string; requestId?: string; creationIdentity?: OperatorCreationIdentity };
 
 type NonceRecord = {
   id: string;
@@ -156,14 +157,15 @@ export class BookingsRepository {
   /** An operator uses the same conflict-protected write without a public nonce. */
   async claimForOperator(input: OperatorBookingClaim, operatorId: string): Promise<"claimed" | "slot_taken" | "blocked"> {
     const event = input.event;
+    const delegated = delegatedGuard(input.delegation, "created");
     const requestForAcknowledgement = input.requestId
       ? await this.binding.prepare("SELECT event_title AS eventTitle FROM availability_requests WHERE id = ?").bind(input.requestId).first<{ eventTitle: string }>()
       : undefined;
     const meetingState = event.locationType === "google_meet" ? "pending" : "not_required";
     const guard = await slotClaimGuard(this.binding, input, {
-      sql: `(? IS NULL OR (NOT EXISTS (SELECT 1 FROM operator_creation_receipts WHERE key_hash = ?) AND NOT EXISTS (SELECT 1 FROM operator_creation_tombstones WHERE key_hash = ?)))
+      sql: `${delegated.sql} AND (? IS NULL OR (NOT EXISTS (SELECT 1 FROM operator_creation_receipts WHERE key_hash = ?) AND NOT EXISTS (SELECT 1 FROM operator_creation_tombstones WHERE key_hash = ?)))
         AND (? IS NULL OR EXISTS (SELECT 1 FROM availability_requests r WHERE r.id = ? AND r.state = 'submitted' AND r.event_type_id = ? AND lower(r.invitee_email) = lower(?)))`,
-      params: [input.creationIdentity?.keyHash ?? null, input.creationIdentity?.keyHash ?? null, input.creationIdentity?.keyHash ?? null, input.requestId ?? null, input.requestId ?? null, event.id, input.invitee.email],
+      params: [...delegated.params, input.creationIdentity?.keyHash ?? null, input.creationIdentity?.keyHash ?? null, input.creationIdentity?.keyHash ?? null, input.requestId ?? null, input.requestId ?? null, event.id, input.invitee.email],
     });
     const statements: D1PreparedStatement[] = [
       this.binding.prepare(
@@ -183,11 +185,11 @@ export class BookingsRepository {
         "INSERT INTO booking_manage_tokens (id, booking_id, token_hash, expires_at, created_at, updated_at) SELECT ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM bookings WHERE id = ?)",
       ).bind(input.manageTokenId, input.bookingId, input.manageTokenHash, input.manageTokenExpiresAt, input.now, input.now, input.bookingId),
       this.binding.prepare(
-        "INSERT INTO booking_history (id, booking_id, occurrence_id, action, actor_type, actor_id, new_start_at, created_at) SELECT ?, ?, ?, 'created', 'operator', ?, ?, ? WHERE EXISTS (SELECT 1 FROM bookings WHERE id = ?)",
-      ).bind(createId(), input.bookingId, input.occurrenceId, operatorId, input.selection.startAt, input.now, input.bookingId),
+        "INSERT INTO booking_history (id, booking_id, occurrence_id, action, actor_type, actor_id, new_start_at, created_at) SELECT ?, ?, ?, 'created', ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM bookings WHERE id = ?)",
+      ).bind(createId(), input.bookingId, input.occurrenceId, ...historyActor(operatorId, input.delegation), input.selection.startAt, input.now, input.bookingId),
       ...(input.requestId ? [this.binding.prepare("UPDATE availability_requests SET state = 'handled', booking_id = ?, handled_at = ?, state_changed_by_operator_id = ?, updated_at = ? WHERE id = ? AND state = 'submitted' AND EXISTS (SELECT 1 FROM bookings WHERE id = ?)").bind(input.bookingId, input.now, operatorId, input.now, input.requestId, input.bookingId)] : []),
       ...(input.requestId && requestForAcknowledgement ? [linkedBookingAcknowledgement(this.binding, input.requestId, input.bookingId, input.hostName, requestForAcknowledgement.eventTitle, input.now)] : []),
-      ...outboxStatements(this.binding, input.bookingId, input.occurrenceId, input.calendarPayload, input.emails, input.now),
+      ...(input.delegation ? [] : outboxStatements(this.binding, input.bookingId, input.occurrenceId, input.calendarPayload, input.emails, input.now)),
       ...(input.creationIdentity ? [operatorCreationStatement(this.binding, input.creationIdentity, operatorId, input.bookingId, input.now)] : []),
     ];
     statements.push(this.binding.prepare(`SELECT ${blockedAddressSql} AS blocked`).bind(...blockedAddressValues(input.invitee.email)));
@@ -307,11 +309,18 @@ export class BookingsRepository {
     return result?.totalCount ?? 0;
   }
 
-  async markAttendance(booking: BookingRecord, operatorId: string, status: "attended" | "no_show", note: string, now: string) {
-    await this.binding.batch([
-      this.binding.prepare("INSERT INTO booking_attendance (booking_id, status, note, marked_by_operator_id, marked_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(booking_id) DO UPDATE SET status = excluded.status, note = excluded.note, marked_by_operator_id = excluded.marked_by_operator_id, marked_at = excluded.marked_at").bind(booking.id, status, note, operatorId, now),
-      this.binding.prepare("INSERT INTO booking_history (id, booking_id, occurrence_id, action, actor_type, actor_id, reason, created_at) VALUES (?, ?, ?, 'attendance_marked', 'operator', ?, ?, ?)").bind(createId(), booking.id, booking.occurrence.id, operatorId, status, now),
+  async markAttendance(booking: BookingRecord, operatorId: string, status: "attended" | "no_show", note: string, now: string, delegation?: BookingDelegation) {
+    const guard = delegatedGuard(delegation, status === "attended" ? "attendance" : "no-show", booking);
+    const [mark] = await this.binding.batch([
+      this.binding.prepare(`INSERT INTO booking_attendance (booking_id, status, note, marked_by_operator_id, marked_at)
+        SELECT ?, ?, ?, ?, ? WHERE ${guard.sql} ON CONFLICT(booking_id) DO UPDATE SET status = excluded.status,
+        note = excluded.note, marked_by_operator_id = excluded.marked_by_operator_id, marked_at = excluded.marked_at`)
+        .bind(booking.id, status, note, operatorId, now, ...guard.params),
+      this.binding.prepare(`INSERT INTO booking_history (id, booking_id, occurrence_id, action, actor_type, actor_id, reason, created_at)
+        SELECT ?, ?, ?, 'attendance_marked', ?, ?, ?, ? WHERE changes()>0`)
+        .bind(createId(), booking.id, booking.occurrence.id, ...historyActor(operatorId, delegation), status, now),
     ]);
+    return mark.meta.changes > 0;
   }
 
   isBlocked(email: string) { return new PublicAbuseRepository(this.binding).isBlocked(email); }
@@ -320,14 +329,15 @@ export class BookingsRepository {
   }
 
   /** `money` holds PAY-003's pending refund or fee movements, each conditioned on this cancellation winning. */
-  async cancel(booking: BookingRecord, actor: { type: "invitee" | "operator" | "calendar_provider" | "system"; id?: string }, reason: string | undefined, now: string, emails: BookingEmail[], money: D1PreparedStatement[] = []) {
+  async cancel(booking: BookingRecord, actor: { type: "invitee" | "operator" | "calendar_provider" | "system"; id?: string }, reason: string | undefined, now: string, emails: BookingEmail[], money: D1PreparedStatement[] = [], delegation?: BookingDelegation) {
     if (booking.state === "cancelled") return booking;
-    const policy = actor.type === "invitee" ? inviteeChangePolicyPredicate({ bookingId: booking.id, action: "cancel", now }) : { sql: "1", params: [] };
+    const guard = delegatedGuard(delegation, "canceled", booking);
+    const policy = actor.type === "invitee" || delegation ? inviteeChangePolicyPredicate({ bookingId: booking.id, action: "cancel", now }) : { sql: "1", params: [] };
     // This transaction deliberately selects `current_occurrence_id` after it wins the
     // cancellation update. A concurrent reschedule therefore cancels its replacement,
     // instead of closing the stale occurrence supplied by the caller.
     const statements: D1PreparedStatement[] = [
-      this.binding.prepare(`UPDATE bookings SET state = 'cancelled', calendar_state = CASE WHEN calendar_required=0 THEN calendar_state WHEN imported=1 AND calendar_provider_event_id IS NULL THEN 'succeeded' ELSE 'pending' END, cancelled_at = ?, cancelled_reason = ?, updated_at = ? WHERE id = ? AND state IN ('confirmed', 'rescheduled') AND ${policy.sql}`).bind(now, reason ?? null, now, booking.id, ...policy.params),
+      this.binding.prepare(`UPDATE bookings SET state = 'cancelled', calendar_state = CASE WHEN calendar_required=0 THEN calendar_state WHEN imported=1 AND calendar_provider_event_id IS NULL THEN 'succeeded' ELSE 'pending' END, cancelled_at = ?, cancelled_reason = ?, updated_at = ? WHERE id = ? AND state IN ('confirmed', 'rescheduled') AND ${policy.sql} AND ${guard.sql}`).bind(now, reason ?? null, now, booking.id, ...policy.params, ...guard.params),
       this.binding.prepare(`UPDATE booking_occurrences
         SET state = 'cancelled', closed_at = ?
         WHERE booking_id = ? AND is_current = 1
@@ -352,12 +362,13 @@ export class BookingsRepository {
         WHERE booking.calendar_required = 1 AND (booking.imported = 0 OR booking.calendar_provider_event_id IS NOT NULL) AND booking.id = ? AND booking.state = 'cancelled' AND booking.cancelled_at = ?
         ON CONFLICT(idempotency_key) DO NOTHING`)
         .bind(createId(), `booking:${booking.id}:occurrence:`, now, now, now, booking.id, now),
-      ...cancellationOutboxStatements(this.binding, booking.id, emails, now),
+      ...(delegation ? [] : cancellationOutboxStatements(this.binding, booking.id, emails, now)),
       ...restoreEntitlementStatements(this.binding,booking.id,now,actor.type!=="invitee"),
       closeCalendarConflicts(this.binding, booking.id, now),
       ...money,
     ];
-    await this.binding.batch(statements);
+    const [cancelled] = await this.binding.batch(statements);
+    if (delegation && !cancelled.meta.changes) return undefined;
     return this.getById(booking.id);
   }
 
@@ -407,6 +418,7 @@ export class BookingsRepository {
   }
 
   async rescheduleForOperator(input: {
+    delegation?: BookingDelegation;
     booking: BookingRecord;
     operatorId: string;
     manageCapability?: { previousTokenId: string | undefined; id: string; hash: string };
@@ -420,6 +432,8 @@ export class BookingsRepository {
     calendarPayload: Record<string, unknown> | undefined;
     emails: BookingEmail[];
   }): Promise<"rescheduled" | "slot_taken"> {
+    const delegated = delegatedGuard(input.delegation, "rescheduled", input.booking);
+    const policy = input.delegation ? inviteeChangePolicyPredicate({ bookingId: input.booking.id, action: "reschedule", now: input.now }) : { sql: "1", params: [] };
     const occurrenceId = createId();
     const nextSequence = input.booking.occurrence.sequence + 1;
     const holds=offeredHoldPredicate(input.occupiedStartAt,input.occupiedEndAt), paid=paymentHoldPredicate(input.occupiedStartAt,input.occupiedEndAt), approvalHold=approvalHoldPredicate(input.occupiedStartAt,input.occupiedEndAt);
@@ -437,20 +451,21 @@ export class BookingsRepository {
            WHERE current.id = ? AND current.is_current = 1 AND current.booking_id = ?
              AND booking.state IN ('confirmed', 'rescheduled')
          )
+           AND ${delegated.sql} AND ${policy.sql}
            AND (? = 0 OR COALESCE((SELECT id FROM booking_manage_tokens WHERE booking_id = ? AND rotated_at IS NULL AND invalidated_at IS NULL ORDER BY created_at DESC LIMIT 1), '') = ?)
            AND ${group.sql} AND ${ledger.sql} AND NOT EXISTS (SELECT 1 FROM event_types et WHERE et.id = ? AND et.host_day_booking_limit IS NOT NULL AND (SELECT count(*) FROM booking_occurrences o JOIN bookings b ON b.id = o.booking_id WHERE o.is_current = 1 AND o.blocks_time = 1 AND b.state IN ('confirmed', 'rescheduled') AND b.id <> ? AND o.host_date = ?) >= et.host_day_booking_limit) AND ${holds.sql} AND ${limits.sql} AND ${paid.sql} AND ${approvalHold.sql}`,
-      ).bind(occurrenceId, input.booking.id, nextSequence, input.selection.startAt, input.selection.endAt, input.occupiedStartAt, input.occupiedEndAt, input.hostDate, input.now, input.booking.occurrence.id, input.booking.id, input.manageCapability ? 1 : 0, input.booking.id, input.manageCapability?.previousTokenId ?? "", ...group.params, ...ledger.params, input.booking.eventTypeId, input.booking.id, input.hostDate, ...holds.params, ...limits.params, ...paid.params, ...approvalHold.params),
+      ).bind(occurrenceId, input.booking.id, nextSequence, input.selection.startAt, input.selection.endAt, input.occupiedStartAt, input.occupiedEndAt, input.hostDate, input.now, input.booking.occurrence.id, input.booking.id, ...delegated.params, ...policy.params, input.manageCapability ? 1 : 0, input.booking.id, input.manageCapability?.previousTokenId ?? "", ...group.params, ...ledger.params, input.booking.eventTypeId, input.booking.id, input.hostDate, ...holds.params, ...limits.params, ...paid.params, ...approvalHold.params),
       this.binding.prepare("UPDATE booking_occurrences SET state = 'rescheduled', is_current = 0, replaced_by_occurrence_id = ?, closed_at = ? WHERE id = ? AND is_current = 1 AND EXISTS (SELECT 1 FROM booking_occurrences WHERE id = ? AND booking_id = ?)").bind(occurrenceId, input.now, input.booking.occurrence.id, occurrenceId, input.booking.id),
       this.binding.prepare("UPDATE delivery_outbox SET state = 'failed', last_error_code = 'superseded_occurrence', updated_at = ? WHERE booking_id = ? AND occurrence_id = ? AND kind IN ('calendar_upsert', 'reminder') AND state = 'pending' AND EXISTS (SELECT 1 FROM booking_occurrences WHERE id = ? AND booking_id = ?)").bind(input.now, input.booking.id, input.booking.occurrence.id, occurrenceId, input.booking.id),
       this.binding.prepare("UPDATE booking_occurrences SET is_current = 1 WHERE id = ? AND EXISTS (SELECT 1 FROM booking_occurrences WHERE id = ? AND state = 'rescheduled' AND is_current = 0)").bind(occurrenceId, input.booking.occurrence.id),
       this.binding.prepare("UPDATE bookings SET state = 'rescheduled', current_occurrence_id = ?, invitee_timezone = ?, calendar_required = ?, calendar_state = 'pending', updated_at = ? WHERE id = ? AND EXISTS (SELECT 1 FROM booking_occurrences WHERE id = ? AND is_current = 1)").bind(occurrenceId, input.selection.inviteeTimezone, input.calendarPayload ? 1 : 0, input.now, input.booking.id, occurrenceId),
-      this.binding.prepare("INSERT INTO booking_history (id, booking_id, occurrence_id, action, actor_type, actor_id, previous_start_at, new_start_at, reason, created_at) SELECT ?, ?, ?, 'rescheduled', 'operator', ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM booking_occurrences WHERE id = ? AND is_current = 1)").bind(createId(), input.booking.id, occurrenceId, input.operatorId, input.booking.occurrence.startAt, input.selection.startAt, input.reason ?? null, input.now, occurrenceId),
+      this.binding.prepare("INSERT INTO booking_history (id, booking_id, occurrence_id, action, actor_type, actor_id, previous_start_at, new_start_at, reason, created_at) SELECT ?, ?, ?, 'rescheduled', ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM booking_occurrences WHERE id = ? AND is_current = 1)").bind(createId(), input.booking.id, occurrenceId, ...historyActor(input.operatorId, input.delegation), input.booking.occurrence.startAt, input.selection.startAt, input.reason ?? null, input.now, occurrenceId),
       this.binding.prepare("UPDATE booking_manage_tokens SET expires_at = ?, updated_at = ? WHERE booking_id = ? AND rotated_at IS NULL AND invalidated_at IS NULL AND EXISTS (SELECT 1 FROM booking_occurrences WHERE id = ? AND is_current = 1)").bind(new Date(Date.parse(input.selection.startAt) + 90 * 86400000).toISOString(), input.now, input.booking.id, occurrenceId),
       ...(input.manageCapability ? [
         this.binding.prepare("UPDATE booking_manage_tokens SET rotated_at = ?, updated_at = ? WHERE booking_id = ? AND rotated_at IS NULL AND invalidated_at IS NULL AND EXISTS (SELECT 1 FROM bookings WHERE id = ? AND current_occurrence_id = ?)").bind(input.now, input.now, input.booking.id, input.booking.id, occurrenceId),
         this.binding.prepare("INSERT INTO booking_manage_tokens (id, booking_id, token_hash, expires_at, created_at, updated_at) SELECT ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM bookings WHERE id = ? AND current_occurrence_id = ?)").bind(input.manageCapability.id, input.booking.id, input.manageCapability.hash, new Date(Date.parse(input.selection.startAt) + 90 * 86400000).toISOString(), input.now, input.now, input.booking.id, occurrenceId),
       ] : []),
-      ...outboxStatements(this.binding, input.booking.id, occurrenceId, input.calendarPayload ? { ...input.calendarPayload, occurrenceId } : undefined, input.emails, input.now),
+      ...(input.delegation ? [] : outboxStatements(this.binding, input.booking.id, occurrenceId, input.calendarPayload ? { ...input.calendarPayload, occurrenceId } : undefined, input.emails, input.now)),
     ];
     const results = await this.binding.batch(statements);
     return results[0].meta.changes === 1 ? "rescheduled" : "slot_taken";

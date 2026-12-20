@@ -1,5 +1,5 @@
 import { extensionCallback, offerScope } from "./browser-extension";
-import { opportunityReference, opportunityScope } from "./scopes";
+import { opportunityReference, opportunityAccess, outcomeScope } from "./scopes";
 import { hostExists, requireCredentialAdmin, auditCredential } from "./authority";
 import { credentialHostRoutes } from "./host-routes";
 import { Hono, type Context } from "hono";
@@ -17,7 +17,7 @@ const inputFields = z.object({
   expiresAt: z.string().datetime({ offset: true }).transform(value => new Date(value).toISOString()),
 }).strict();
 const inputSchema = inputFields
-  .refine(value => !value.scopes.includes(opportunityScope), { message: "Register a machine application to link opportunities." })
+  .refine(value => !value.scopes.some(opportunityAccess), { message: "Register a machine application for opportunity access." })
   .refine(value => !(value.hostId && value.teamId), { message: "Choose one host or one team." });
 const applicationSchema = inputFields.extend({
   opportunityInstallationId: z.string().regex(opportunityReference).optional(),
@@ -28,10 +28,12 @@ const applicationSchema = inputFields.extend({
   .refine(value => value.grantType !== "authorization_code" || Boolean(value.redirectUri && new URL(value.redirectUri).protocol === "https:"
     && !new URL(value.redirectUri).hash && !new URL(value.redirectUri).username && !new URL(value.redirectUri).password),
   { message: "Delegated apps require a registered HTTPS redirect without a fragment or credentials." })
-  .refine(input => input.scopes.includes(opportunityScope)
+  .refine(input => input.scopes.some(opportunityAccess)
     ? input.grantType === "client_credentials" && Boolean(input.opportunityInstallationId)
     : input.opportunityInstallationId === undefined,
-  { message: "Linking opportunities requires a machine application with its upstream installation ID." });
+  { message: "Opportunity access requires a machine application with its upstream installation ID." })
+  .refine(input => !input.scopes.includes(outcomeScope) || Boolean(input.hostId),
+    { message: "Choose one host to read opportunity outcomes." });
 const registrationSchema = applicationSchema.refine(input => !input.browserExtension || (
   input.grantType === "authorization_code" && input.hostId && input.scopes.length === 1 && input.scopes[0] === offerScope
   && extensionCallback.test(input.redirectUri ?? "")

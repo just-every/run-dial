@@ -11,6 +11,7 @@ export const bookingInstant = z.string().datetime({ offset: true })
 
 /** The native operator list rules, without the HTTP string encoding of booleans. */
 export const bookingList = z.object({
+  hostId: z.never().optional(), teamId: z.never().optional(),
   installationId: z.string().regex(opportunityReference).optional(),
   opportunityId: z.string().regex(opportunityReference).optional(),
   attendance: z.enum(["attended", "no_show", "unmarked"]).optional(),
@@ -22,7 +23,7 @@ export const bookingList = z.object({
   throughDate: hostDateSchema.optional(), to: bookingInstant.optional(),
   order: z.literal("created").optional(),
   limit: z.number().int().min(1).max(500).default(100),
-  offset: z.number().int().min(0).max(1_000_000).default(0),
+  offset: z.number().int().min(0).default(0),
   deliveryFailed: z.boolean().optional(), query: z.string().trim().min(1).max(160).optional(),
 }).strict().superRefine((input, context) => {
   if (Boolean(input.installationId) !== Boolean(input.opportunityId))
@@ -41,7 +42,9 @@ export const bookingCreate = z.object({
   locationInput: z.string().max(1000).optional(), durationMinutes: z.number().int().min(5).max(480).optional(),
   startAt: bookingInstant, inviteeTimezone: ianaTimeZoneSchema,
   name: z.string().trim().min(1).max(160), email: z.string().trim().email().max(320),
-  answers: z.record(z.string().max(100), z.union([z.string().max(4_000), z.array(z.string().max(500)).max(50)])),
+  // Base's schema dialect supports additionalProperties, but not propertyNames.
+  answers: z.object({}).catchall(z.union([z.string().max(4_000), z.array(z.string().max(500)).max(50)]))
+    .refine(values => Object.keys(values).every(key => key.length <= 100)),
   overrideNoticeAndHorizon: z.boolean().default(false),
 }).strict();
 

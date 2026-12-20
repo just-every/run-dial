@@ -1,0 +1,65 @@
+import type { BookingRecord } from "./types";
+
+// Only the signed door supplies this argument. Never take it from an HTTP body.
+// The operation links native system history to the door's agent, sponsor and approvals.
+export type BookingDelegation = { operationId: string; eventId: string; operatorId: string };
+export function historyActor(operatorId: string, delegation?: BookingDelegation) {
+  return delegation ? ["system", "agent:" + delegation.operationId] : ["operator", operatorId];
+}
+
+// Transfers are explicit rows. Returning an event to the native host removes its row.
+export const nativeHostBooking = "NOT EXISTS (SELECT 1 FROM api_event_hosts h WHERE h.event_type_id=b.event_type_id)";
+
+export async function transferredEvents(db: D1Database) {
+  const rows = await db.prepare("SELECT event_type_id AS id FROM api_event_hosts").all<{ id: string }>();
+  return new Set(rows.results.map(row => row.id));
+}
+
+export function nativeEvent(db: D1Database, id: string) {
+  return db.prepare(`SELECT id FROM event_types WHERE id=? AND NOT EXISTS
+    (SELECT 1 FROM api_event_hosts WHERE event_type_id=event_types.id)`).bind(id).first();
+}
+export function nativeBooking(db: D1Database, id: string) {
+  return db.prepare(`SELECT id FROM bookings b WHERE b.id=? AND ${nativeHostBooking}`).bind(id).first();
+}
+
+// Recheck at the winning statement, including transfers during a busy read.
+// A record-only action cannot start a workflow, webhook, calendar or payment.
+export function delegatedGuard(grant: BookingDelegation | undefined,
+  action: "created" | "rescheduled" | "canceled" | "attendance" | "no-show", booking?: BookingRecord) {
+  if (!grant) return { sql: "1", params: [] };
+  const mark = action === "attendance" || action === "no-show";
+  const slot = action === "created" || action === "rescheduled";
+  const clauses = [
+    "e.id=?",
+    "EXISTS (SELECT 1 FROM bs_settings WHERE singleton=1 AND stopped=0)",
+    "NOT EXISTS (SELECT 1 FROM api_event_hosts WHERE event_type_id=e.id)",
+    "EXISTS (SELECT 1 FROM oa_operators WHERE id=? AND status='active' AND role='owner')",
+    `NOT EXISTS (SELECT 1 FROM webhook_subscriptions s, json_each(s.events_json) j
+      WHERE s.enabled=1 AND s.secret_ciphertext IS NOT NULL AND j.value=?
+      AND (s.scope='workspace' OR (s.scope='host' AND s.scope_id=(SELECT id FROM host_profiles WHERE singleton_key='default'))
+        OR (s.scope='team' AND EXISTS (SELECT 1 FROM team_event_types WHERE team_id=s.scope_id AND event_type_id=e.id))))`,
+  ];
+  const params: (string | null)[] = [grant.eventId, grant.operatorId, `booking.${action}.v1`];
+  if (slot) clauses.push("e.status='published' AND e.request_only=0 AND e.approval_required=0",
+    "NOT EXISTS (SELECT 1 FROM calendar_connections WHERE status<>'disconnected')",
+    "NOT EXISTS (SELECT 1 FROM event_type_prices WHERE event_type_id=e.id)",
+    "NOT EXISTS (SELECT 1 FROM event_type_payment_terms WHERE event_type_id=e.id AND (late_cancel_fee_cents>0 OR no_show_fee_cents>0))");
+  if (action === "created") clauses.push("NOT EXISTS (SELECT 1 FROM workflow_rules WHERE event_type_id=e.id AND enabled=1 AND removed_at IS NULL)");
+  if (booking) {
+    clauses.push(`EXISTS (SELECT 1 FROM bookings b JOIN booking_occurrences o ON o.id=b.current_occurrence_id
+      WHERE b.id=? AND b.event_type_id=e.id AND o.id=? AND b.state<>'cancelled'
+      AND NOT EXISTS (SELECT 1 FROM person_erasure_locks WHERE email=b.invitee_email_folded)
+      AND ${mark ? `o.end_at<=strftime('%Y-%m-%dT%H:%M:%fZ','now')
+        AND (SELECT marked_at FROM booking_attendance WHERE booking_id=b.id) IS ?`
+      : `o.start_at>strftime('%Y-%m-%dT%H:%M:%fZ','now') AND b.calendar_required=0 AND b.imported=0
+        AND b.calendar_provider_event_id IS NULL
+        AND NOT EXISTS (SELECT 1 FROM booking_payments WHERE booking_id=b.id)
+        AND NOT EXISTS (SELECT 1 FROM booking_payment_terms WHERE booking_id=b.id)
+        AND NOT EXISTS (SELECT 1 FROM payment_redemptions WHERE booking_id=b.id)
+        AND NOT EXISTS (SELECT 1 FROM booking_reschedule_requests WHERE booking_id=b.id AND state='open')`})`);
+    params.push(booking.id, booking.occurrence.id);
+    if (mark) params.push(booking.attendance?.markedAt ?? null);
+  }
+  return { sql: `EXISTS (SELECT 1 FROM event_types e WHERE ${clauses.join(" AND ")})`, params };
+}

@@ -52,6 +52,12 @@ Tools that prepare queued work, administer providers or require a native human a
 | `dial.calendar.disconnect` | `dial:write` | write | access, live, destructive | `CAL-001`, `CAL-006`, `AVAIL-004` |
 | `dial.bookings.list` | `dial:read` | read | sensitive | `BOOK-004`, `REPORT-002` |
 | `dial.bookings.read` | `dial:read` | read | sensitive | `BOOK-004`, `BOOK-010`, `BOOK-011`, `PAY-003` |
+| `dial.availability.slots` | `dial:availability` | read | standard | `AVAIL-001`, `AVAIL-004`, `EVENT-011` |
+| `dial.bookings.outcomes` | `dial:outcomes` | read | sensitive | `BOOK-004`, `BOOK-011`, `REPORT-001` |
+| `dial.bookings.create` | `dial:book` | write | live, sensitive | `BOOK-001`, `BOOK-002`, `BOOK-012`, `AGENT-001` |
+| `dial.bookings.reschedule` | `dial:reschedule` | write | live, sensitive | `BOOK-001`, `BOOK-009`, `BOOK-010`, `AGENT-001` |
+| `dial.bookings.cancel` | `dial:cancel` | write | live, sensitive | `BOOK-008`, `BOOK-010`, `AGENT-001` |
+| `dial.bookings.attendance` | `dial:attendance` | write | standard, sensitive | `BOOK-011`, `AGENT-001` |
 | `dial.bookings.approvals_list` | `dial:read` | read | sensitive | `BOOK-002`, `PAY-007` |
 | `dial.bookings.calendar_deletion_status` | `dial:read` | read | sensitive | `CAL-008`, `CAL-005`, `AGENT-004` |
 | `dial.requests.list` | `dial:read` | read | sensitive | `REQUEST-003` |

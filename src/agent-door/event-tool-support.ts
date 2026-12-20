@@ -1,3 +1,4 @@
+import { requireNativeTargets } from "./scheduling-access";
 import { z } from "zod";
 import type { ToolDefinition } from "../../modules/agent-door/types.ts";
 import { ToolRefusal } from "../../modules/agent-door/errors.ts";
@@ -32,6 +33,9 @@ export function eventWrite<T extends z.ZodType<{ id: string }>>(services: AppSer
   const { items, affected, publicWrite, destructive, ...tool } = definition;
   return nativeTool({
     ...tool, scope: "dial:write", readOnly: false, outputSchema: objectOutput,
+    ...(affected ? { authorize: async (args: z.output<T>, ctx: ToolContext) => {
+      await requireNativeTargets(ctx.db, await affected(args, ctx));
+    } } : {}),
     classes: publicWrite ? ["live", "external"] : destructive ? ["live", "external", "destructive"] : ["standard", "live", "external"],
     target: async args => { await required(await services.eventTypes.getEventType(String(args.id))); return {kind: "event", id: String(args.id)}; },
     revisionType: "string",

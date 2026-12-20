@@ -33,6 +33,69 @@ and branding use the real native reader with its public-address checks. Creating
 a product or changing a price never charges a person. There is no provider cost
 registration; verification policy uses `spend: {none:true}`.
 
+## Delegate scheduling
+
+Use the signed Business door at `/mcp`. Verify the active native owner, agent,
+consent and each scope with the issuer before the first call of its kind.
+The existing installer job and `dial:read` and `dial:write` grants gain none of
+the six permissions below. Keep each new permission separately selectable.
+The company must answer every applicable class. Follow its decision to proceed,
+submit for later review, await a named person's approval or stop. An approval
+cannot repair expired consent, a blocked rule or a transferred target.
+
+1. Inspect `dial.availability.get_hours`. Configure the host profile, schedules,
+   event hours, overrides and limits with the existing configuration permissions.
+   Publish the intended event. Do not turn off host approval or reverse a mute.
+2. Call `dial.availability.slots` (`dial:availability`) with `eventTypeId` and
+   optional host date `week`, visitor zone and duration. Page by week. Nothing is
+   held. The native service checks busy time, holds, buffers and limits again
+   at booking. Keep calendar access and provider approvals with their owner.
+3. With an agreed time and visitor choices, call `dial.bookings.create`
+   (`dial:book`) with the event ID, `startAt`, `inviteeTimezone`, name, email,
+   answers and chosen duration and location. For every change supply a fresh
+   `idempotency_key`. Reuse it only to retry the identical request.
+4. Use the current booking `id` and `occurrenceId` to move with
+   `dial.bookings.reschedule` (`dial:reschedule`, new time and unchanged zone)
+   or cancel with `dial.bookings.cancel` (`dial:cancel`). Preserve guest choices
+   and existing management links. Re-read after a stale occurrence or conflict.
+5. Read `dial.bookings.outcomes` (`dial:outcomes`) with `id` or an exact
+   `installationId` and `opportunityId` pair. Read the current occurrence and
+   mark independently of the association. The result omits contact details,
+   answers and notes. A completed mutation receipt describes its original
+   operation. Use a fresh read for current state, including after restart.
+6. After the occurrence ends, use `dial.bookings.attendance` (`dial:attendance`)
+   with both IDs, evidence for `attended` or `no_show`, an optional note and
+   `previousMarkedAt` set to null for the first mark or the last mark time for a
+   correction. Leave unknown attendance unmarked. No provider evidence is inferred.
+
+These are synchronous, silent actions for the native host. Creation and moves
+require a published free event with no pending host decision or calendar write.
+The command refuses obligations such as enabled creation workflows, matching
+webhooks or payment settlement. Use the existing visitor or authorized operator
+flow when those obligations apply. No agent action here issues a management
+link, notifies a recipient or charges anyone. Native booking history records
+`system` with `agent:<operation ID>` for correlation with the signed decision.
+
+The built journeys in `tests/agent-door/scheduling-policy.test.mjs` and
+`tests/agent-door/booking-opportunity.test.mjs` cover this path. To roll back,
+stop new agent work, settle or reject pending approvals and revoke new scopes
+and machine readers. Restore the previous Worker against the retained store.
+There is no migration. Keep bookings, marks, associations, audit, consent and
+retry records. Reconcile by ID without replaying work or sending notices.
+
+### Shared limits for upstream
+
+In `modules/agent-door/`, `credentials.ts` caps signed access at 900 seconds,
+`installer-grants.ts` bounds installer grants to one hour through 90 days and
+`erasure.ts` sets a 30-day replay window. These are separate from company policy
+and an issuer must support the new scopes. `policy/document.ts` allows class
+and principal filters but has no event, invitee or tool selector. The admission
+rate guard in `admission.ts` stays active. Deferred provider work needs native
+operation identity and fresh continuation authorization at dispatch through
+`operation.ts`. Dial's ordinary outbox does not supply that proof.
+
+## Read opportunity and campaign outcomes
+
 For sales reporting, treat `attribution` (including `source` and `utm_campaign`) as
 visitor input. Host notes and custom fields are manual testimony. Keep upstream
 IDs, contact details and capabilities out of public links. A machine application
@@ -122,9 +185,9 @@ policy/approval/visibility proof is outstanding. Private records are available
 through the declared native read tools. Missing and inaccessible resource targets
 are not distinguished by the prepared readers.
 
-The following families remain undeclared (core subset, 2026-10-29):
+The following families remain undeclared.
 
-- **queuedLifecycle:** booking creation/cancellation/rescheduling/new-time
+- **queuedLifecycle:** notifying or provider-backed bookings, new-time
   requests and approval decisions, calendar conflict restoration/deletion retry,
   management-link rotation, delivery retry, poll invitations, request transitions,
   refunds, no-show fees and invoice issuance. These native commands prepare
@@ -138,7 +201,7 @@ The following families remain undeclared (core subset, 2026-10-29):
   product changes, subscriptions and signed webhook delivery. The retained
   reads through `dial.events.list` are declared separately.
 - **multiSponsor / ownerNativeAdministration:** Business team provisioning,
-  operator invitations/roles, and native human confirmation of attendance stay
+  operator invitations and roles, and decisions on visitor approval requests stay
   with native people and screen doors. A company approval does not invent the
   seed's human proof or a new native role.
 - **mailEdges:** inbound scheduling threads, mailbox identity and outbound
@@ -177,7 +240,7 @@ claim (303), and refuses replay (409). Per-phase fixtures reconnect the native
 OAuth flow and create fresh native events, links, polls and distinct clients
 through the existing person and public routes. Every public fixture participant
 has an isolated synthetic network identity; real rate limits remain active.
-The fixture module is test-only and supplies no production route or SQL writer.
+The test-only fixture ages a synthetic occurrence for the end-time check. It supplies no production route.
 
 The canonical BASE-AGENT clauses come only from `rer door clauses --write`.
 Their presence and generated status rows do not claim completed acceptance.
@@ -199,9 +262,8 @@ archived rows, files and exact historical schema proof remain unchanged. See
 Dial's exact prior schema proof and row upgrades, with no unverified-schema
 acknowledgment or relaxation of unrelated schema or ledger mismatches.
 
-The 116 prepared verbs from round 2 become 92 declared native verbs plus Base's built-in event listing: these 26 stay
-outside the registry, and two native grant readers are added. The following
-locations are relative to `src/core/features/`; no excluded verb is a mock tool.
+The following verbs remain outside the registry. Native paths are relative to
+`src/core/features/`.
 
 | Native verb | Undeclared family | Native path | Clauses | Reason |
 | --- | --- | --- | --- | --- |
@@ -212,14 +274,10 @@ locations are relative to `src/core/features/`; no excluded verb is a mock tool.
 | `dial.accounting.reconciliation_acknowledge` | ownerNativeAdministration | `payments/accounting-routes.ts:9` | `PAY-006` | Acknowledges a processor disagreement as a native person. |
 | `dial.bookings.approval_cancel` | queuedLifecycle | `bookings/service.ts:91` | `BOOK-002`, `BOOK-010`, `PAY-007`, `NOTIFY-004`, `AGENT-001` | The native command prepares outbox/provider work beyond the synchronous admission. |
 | `dial.bookings.approval_decision` | queuedLifecycle | `bookings/service.ts:90` | `BOOK-002`, `BOOK-010`, `PAY-007`, `NOTIFY-004`, `AGENT-001` | The native command prepares outbox/provider work beyond the synchronous admission. |
-| `dial.bookings.attendance` | ownerNativeAdministration | `bookings/service.ts:461` | `BOOK-011`, `BOOK-010`, `AGENT-001` | Native human attendance judgment stays with its person door. |
 | `dial.bookings.calendar_conflict_restore` | queuedLifecycle | `bookings/service.ts:509` | `CAL-008`, `CAL-004`, `CAL-005`, `AGENT-004` | The native command prepares outbox/provider work beyond the synchronous admission. |
 | `dial.bookings.calendar_deletion_retry` | queuedLifecycle | `bookings/service.ts:496` | `CAL-008`, `CAL-005`, `PAY-003`, `NOTIFY-004`, `AGENT-004` | The native command prepares outbox/provider work beyond the synchronous admission. |
-| `dial.bookings.cancel` | queuedLifecycle | `bookings/service.ts:402` | `BOOK-008`, `BOOK-009`, `BOOK-010`, `PAY-003`, `PAY-005`, `NOTIFY-004` | The native command prepares outbox/provider work beyond the synchronous admission. |
-| `dial.bookings.create` | queuedLifecycle | `bookings/operator-creation.ts:37` | `BOOK-001`, `BOOK-002`, `BOOK-003`, `BOOK-012`, `REQUEST-003`, `NOTIFY-001` | The native command prepares outbox/provider work beyond the synchronous admission. |
 | `dial.bookings.manage_link_rotate` | queuedLifecycle | `bookings/service.ts:503` | `BOOK-006` | The native command prepares outbox/provider work beyond the synchronous admission. |
 | `dial.bookings.request_new_time` | queuedLifecycle | `bookings/service.ts:376` | `BOOK-014`, `BOOK-010`, `PAY-003`, `NOTIFY-009` | The native command prepares outbox/provider work beyond the synchronous admission. |
-| `dial.bookings.reschedule` | queuedLifecycle | `bookings/service.ts:428` | `BOOK-001`, `BOOK-004`, `BOOK-009`, `BOOK-010`, `NOTIFY-004` | The native command prepares outbox/provider work beyond the synchronous admission. |
 | `dial.calendar.check` | queuedLifecycle | `calendar-connection/service.ts:127` | `CAL-001`, `CAL-006`, `CAL-008`, `NOTIFY-007` | Native health reconciliation can initiate deferred managed-calendar work. |
 | `dial.delivery.retry` | queuedLifecycle | `delivery/recovery.ts:11` | `NOTIFY-005`, `CAL-004`, `CAL-005` | Resends queued native side effects. |
 | `dial.notices.disconnect` | provider administration | `workspace-notices/routes.ts:12` | `FLOW-005` | Connector operation; complete per-run provider configuration and native grant proof are not declared. |

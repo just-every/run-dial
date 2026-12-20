@@ -32,6 +32,7 @@ export async function opportunityHistory(db: D1Database, bookingId: string) {
 }
 
 type Match = Association & {
+  bookingId: string;
   state: string;
   occurrenceId: string;
   startAt: string;
@@ -41,29 +42,30 @@ type Match = Association & {
 };
 
 // Resolve the latest revision across ALL installations, including withdrawals.
-// The single native host owns unassigned events. A transfer takes effect on read.
+// Only the default host owns unassigned events. A transfer takes effect on read.
 export async function opportunityBookings(db: D1Database,
-  pair: { installationId: string; opportunityId: string; hostId: string },
+  lookup: { hostId: string } & ({ installationId: string; opportunityId: string } | { id: string }),
   filters: OperatorBookingFilters & { limit: number; offset: number }) {
   const { clause, values } = operatorBookingWhere(filters, nowIso());
-  const members = `FROM (SELECT ${fields} FROM booking_opportunities) r
-    JOIN bookings b ON b.id=r.bookingReference
+  const byId = "id" in lookup;
+  const members = `FROM bookings b
+    ${byId ? "LEFT" : "INNER"} JOIN (SELECT ${fields} FROM booking_opportunities) r
+      ON r.bookingReference=b.id AND r.id=(SELECT id FROM booking_opportunities WHERE booking_id=b.id ORDER BY revision DESC LIMIT 1)
     JOIN booking_occurrences o ON ${clause}
     LEFT JOIN api_event_hosts h ON h.event_type_id=b.event_type_id
     LEFT JOIN booking_attendance a ON a.booking_id=b.id
-    WHERE r.installationId=? AND r.opportunityId=?
-      AND b.event_type_id IS NOT NULL AND b.imported=0 AND (h.host_id IS NULL OR h.host_id=?)
-      AND r.id=(SELECT id FROM booking_opportunities WHERE booking_id=b.id ORDER BY revision DESC LIMIT 1)`;
-  const args = [...values, pair.installationId, pair.opportunityId, pair.hostId];
+    WHERE ${byId ? "b.id=?" : "r.installationId=? AND r.opportunityId=? AND b.imported=0"}
+      AND b.event_type_id IS NOT NULL AND COALESCE(h.host_id,(SELECT id FROM host_profiles WHERE singleton_key='default'))=?`;
+  const args = [...values, ...(byId ? [lookup.id] : [lookup.installationId, lookup.opportunityId]), lookup.hostId];
   // Keep provenance, count and page in one read transaction.
   const [count, page] = await db.batch([
     db.prepare(`SELECT count(*) AS totalCount ${members}`).bind(...args),
-    db.prepare(`SELECT r.*, b.state, o.id AS occurrenceId, o.start_at AS startAt, o.end_at AS endAt,
+    db.prepare(`SELECT r.*, b.id AS bookingId, b.state, o.id AS occurrenceId, o.start_at AS startAt, o.end_at AS endAt,
       a.status, a.marked_at AS markedAt ${members} ORDER BY ${operatorBookingOrder(filters)} LIMIT ? OFFSET ?`)
       .bind(...args, filters.limit, filters.offset),
   ]);
-  const bookings = (page.results as Match[]).map(({ state, occurrenceId, startAt, endAt, status, markedAt, ...opportunityAssociation }) => ({
-    id: opportunityAssociation.bookingReference, state, opportunityAssociation,
+  const bookings = (page.results as Match[]).map(({ bookingId, state, occurrenceId, startAt, endAt, status, markedAt, ...opportunityAssociation }) => ({
+    id: bookingId, state, opportunityAssociation: opportunityAssociation.opportunityId ? opportunityAssociation : null,
     occurrence: { id: occurrenceId, startAt, endAt },
     attendance: status ? { status, markedAt } : null,
   }));

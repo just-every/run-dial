@@ -1,8 +1,10 @@
+import { nativeHostBooking } from "./delegation";
 import type { BookingRecord } from "./types";
 import { bookingPaymentStateSql, type BookingPaymentState } from "./payment-state-filter";
 import { foldBookingSearch } from "./search/case-fold.mjs";
 
 export type OperatorBookingFilters = {
+  nativeHostOnly?: boolean;
   paymentState?: BookingPaymentState;
   attendance?: "attended" | "no_show" | "unmarked";
   state?: BookingRecord["state"];
@@ -23,6 +25,7 @@ export type OperatorBookingFilters = {
 export function operatorBookingWhere(filters: OperatorBookingFilters, now: string) {
   const clauses = ["b.current_occurrence_id = o.id"];
   const values: unknown[] = [];
+  if (filters.nativeHostOnly) clauses.push(nativeHostBooking);
   if (filters.paymentState) { clauses.push(`(${bookingPaymentStateSql}) = ?`); values.push(filters.paymentState); }
   if (filters.attendance === "unmarked") clauses.push("NOT EXISTS(SELECT 1 FROM booking_attendance a WHERE a.booking_id=b.id)");
   else if (filters.attendance) { clauses.push("EXISTS(SELECT 1 FROM booking_attendance a WHERE a.booking_id=b.id AND a.status=?)"); values.push(filters.attendance); }

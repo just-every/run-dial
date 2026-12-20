@@ -50,8 +50,16 @@ export async function reportRuntime() {
     const context = createProtocol({ fetch: request, origin, surface, signer: { issuer, installationId, kid, privateKey },
       person: { email, cookie, sub }, business, consent: randomUUID(), agentId: "synthetic-dial-2", seq: 0, revision: 0, points: [] });
     await context.adopt(autonomousPolicy());
-    const tool = async (name, args, scope = "dial:read") => context.tool(name, args, { token: await accessToken(context, { scope }) });
-    return { api: context.personRequest, db, calls, request, origin, cookie, tool,
+    const tool = async (name, args, scope = "dial:read", requestState) => context.tool(name, args, { requestState, token: await accessToken(context, { scope }) });
+    const stop = async () => {
+      const settings = await sign("rer-business-settings+jwt", { sub: installationId, business, owner_id: sub,
+        rev: 2, values: {}, logo: null, team: null, detached: true });
+      const response = await request(origin + "/api/rer/business-settings", { method: "POST", headers, body: JSON.stringify({ settings }) });
+      assert.equal(response.status, 200);
+    };
+    return { api: context.personRequest, db, calls, request, origin, cookie, tool, stop,
+      adopt: context.adopt, decide: context.decideApproval, mcp: context.mcp,
+      revoke: () => context.adopt(autonomousPolicy(), { revoked: { agents: [], consents: [context.consent] } }),
       restart: () => hosted.rebind([]), readDatabase: () => hosted.database("DB"), close: hosted.close };
   } catch (error) {
     await hosted.close();

@@ -1,3 +1,4 @@
+import { transferredEvents } from "../core/features/bookings/delegation";
 import { z } from "zod";
 import { ToolRefusal } from "../../modules/agent-door/errors.ts";
 import type { ToolDefinition } from "../../modules/agent-door/types.ts";
@@ -15,7 +16,10 @@ export function eventTools(services: AppServices): ToolDefinition[] {
     nativeTool({
       ...read, name: "dial.event.list", title: "List event types", description: "List all native event types, including drafts and disabled offers.",
       input: z.object({}).strict(), outputSchema: arrayOutput, clauses: ["EVENT-001"],
-      run: async () => ({ result: await services.eventTypes.listEventTypes() }),
+      async run(_args, ctx) {
+        const transferred = await transferredEvents(ctx.db);
+        return { result: (await services.eventTypes.listEventTypes()).filter(event => !transferred.has(event.id)) };
+      },
     }),
     nativeTool({
       ...read, name: "dial.event.get", title: "Read event type", description: "Read one native event type with its questions and effective recurring windows.",

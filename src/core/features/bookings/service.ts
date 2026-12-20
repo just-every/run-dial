@@ -1,5 +1,6 @@
 import { spanishConfirmation, type EventConfirmationLanguages } from "../locales";
 import { clickIdsSchema, type ClickIds } from "../analytics";
+import type { BookingDelegation } from "./delegation";
 import { ApprovalService } from "./approval-service";
 import type { ApprovalSettings } from "./approvals";
 import { guestNotice, normalizedGuests } from "./guests";
@@ -85,8 +86,8 @@ export class BookingsService {
   ) { this.approvals=new ApprovalService({repository,availability,profiles,eventTypes,runtime,payments,confirmationEmails:input=>this.confirmationEmails(input),toConfirmation:(booking,profile,token)=>this.toConfirmation(booking,profile,token)}); }
 
   async approvalSettings(eventId:string){return this.approvals.settings(eventId);}
-  async saveApprovalSettings(eventId:string,input:ApprovalSettings){return this.approvals.saveSettings(eventId,input);}
-  async pendingApprovals(){return this.approvals.pending();}
+  async saveApprovalSettings(eventId:string,input:ApprovalSettings, preserveRequired = false){return this.approvals.saveSettings(eventId,input,preserveRequired);}
+  async pendingApprovals(page?: { limit: number; offset: number }) { return this.approvals.pending(page); }
   async dueApprovals(){return this.approvals.due();}
   async expireApproval(id:string){return this.approvals.expire(id);}
   async decideApproval(id:string,operatorId:string,decision:"approve"|"decline",reason?:string){return this.approvals.decide(id,operatorId,decision,reason);}
@@ -362,8 +363,8 @@ export class BookingsService {
     return recoverOperatorBooking({ repository: this.repository, runtime: this.runtime }, input);
   }
 
-  createForOperator(input: OperatorCreationPayload): Promise<OperatorBookingCreateResult> {
-    return createOperatorBooking({ repository: this.repository, availability: this.availability, runtime: this.runtime, confirmationEmails: (email) => this.confirmationEmails(email) }, input);
+  createForOperator(input: OperatorCreationPayload, delegation?: BookingDelegation): Promise<OperatorBookingCreateResult> {
+    return createOperatorBooking({ repository: this.repository, availability: this.availability, runtime: this.runtime, confirmationEmails: (email) => this.confirmationEmails(email) }, input, delegation);
   }
 
   async listForOperator(filters: Parameters<BookingsRepository["listForOperator"]>[0]) {
@@ -415,6 +416,11 @@ export class BookingsService {
     }
   }
 
+  /** A silent delegated cancellation cannot enter refund, invoice or mail processing. */
+  cancelDelegated(booking: BookingRecord, grant: BookingDelegation, reason?: string) {
+    return this.repository.cancel(booking, { type: "system", id: "agent:" + grant.operationId }, reason, nowIso(), [], [], grant);
+  }
+
   /** An operator cancels from the booking record; everything paid is refunded unless they chose less, with a reason. */
   async cancelForOperator(id: string, operatorId: string, reason?: string, refund?: { amountCents: number; reason: string }) {
     const booking = await this.repository.getById(id);
@@ -442,22 +448,24 @@ export class BookingsService {
     return this.repository.cancel(booking, { type: "operator", id: operatorId }, reason, nowIso(), []);
   }
 
-  async rescheduleForOperator(input: { id: string; operatorId: string; startAt: string; inviteeTimezone: string; reason?: string; overridePublishedAvailability: boolean; durationMinutes?: number }) {
+  async rescheduleForOperator(input: { id: string; operatorId: string; startAt: string; inviteeTimezone: string; reason?: string; overridePublishedAvailability: boolean; durationMinutes?: number }, delegation?: BookingDelegation & { booking: BookingRecord }) {
     if (!isIsoInstant(input.startAt) || !isCanonicalIanaTimeZone(input.inviteeTimezone)) return { kind: "invalid_timezone" as const };
-    const booking = await this.repository.getById(input.id);
+    const booking = delegation?.booking ?? await this.repository.getById(input.id);
     if (!booking || !booking.eventTypeId) return { kind: "not_found" as const };
     const selection = await this.availability.verifyOperatorSelection(booking.eventTypeId, input.startAt, { overrideNoticeAndHorizon: input.overridePublishedAvailability, overridePublishedAvailability: input.overridePublishedAvailability }, new Date(), booking.id, input.durationMinutes, booking.durationMinutes);
     if (selection.kind !== "valid") return selection;
     if (booking.calendarState !== "not_required" && selection.calendarRequired === false) return { kind: "calendar_unavailable" as const };
+    if (delegation && (input.overridePublishedAvailability || selection.calendarRequired !== false ||
+      booking.calendarState !== "not_required")) return { kind: "calendar_unavailable" as const };
     // An unsent capability has only a hash (for example after move-in). Issue its
     // first deliverable replacement together with the occurrence, never before it.
-    const previousTokenId = await this.repository.getActiveManageTokenId(booking.id);
-    const storedManageUrl = await this.repository.storedManageUrl(booking.id);
-    const token = storedManageUrl ? undefined : createOpaqueToken();
+    const previousTokenId = delegation ? undefined : await this.repository.getActiveManageTokenId(booking.id);
+    const storedManageUrl = delegation ? undefined : await this.repository.storedManageUrl(booking.id);
+    const token = delegation || storedManageUrl ? undefined : createOpaqueToken();
     const manageCapability = token ? { previousTokenId, id: createId(), hash: await hashToken(token, this.runtime.SESSION_SECRET) } : undefined;
-    const manageUrl = storedManageUrl ?? new URL(`/manage/${token}`, this.runtime.APP_URL).toString();
+    const manageUrl = token ? new URL(`/manage/${token}`, this.runtime.APP_URL).toString() : storedManageUrl ?? undefined;
     const outcome = await this.repository.rescheduleForOperator({
-      manageCapability,
+      manageCapability, delegation,
       booking,
       operatorId: input.operatorId,
       reason: input.reason?.trim() || undefined,
@@ -468,18 +476,19 @@ export class BookingsService {
       occupiedEndAt: new Date(Date.parse(selection.slot.endAt) + selection.event.afterBufferMinutes * 60_000).toISOString(),
       now: nowIso(),
       calendarPayload: selection.calendarRequired !== false ? { bookingId: booking.id, icalUid: booking.icalUid, eventTitle: selection.event.title, startAt: selection.slot.startAt, endAt: selection.slot.endAt, hostTimezone: selection.profile.timezone, lockedTimezone: booking.lockedTimezone, invitee: { name: booking.inviteeName, email: booking.inviteeEmail }, location: booking.locationValue, locationType: booking.locationType } : undefined,
-      emails: await this.changeEmails(selection.profile, booking, "booking_changed", input.reason, { actor: "an operator", newStartAt: selection.slot.startAt, newEndAt: selection.slot.endAt, newInviteeTimezone: input.inviteeTimezone, manageUrl, calendarRequired: selection.calendarRequired }),
+      emails: delegation ? [] : await this.changeEmails(selection.profile, booking, "booking_changed", input.reason, { actor: "an operator", newStartAt: selection.slot.startAt, newEndAt: selection.slot.endAt, newInviteeTimezone: input.inviteeTimezone, manageUrl, calendarRequired: selection.calendarRequired }),
     });
     if (outcome === "slot_taken") return { kind: "slot_taken" as const };
     const updated = await this.repository.getById(booking.id);
     return updated ? { kind: "rescheduled" as const, booking: updated } : { kind: "slot_taken" as const };
   }
 
-  async markAttendance(id: string, operatorId: string, status: "attended" | "no_show", note: string) {
-    const booking = await this.repository.getById(id);
+  async markAttendance(id: string, operatorId: string, status: "attended" | "no_show", note: string, delegation?: BookingDelegation & { booking: BookingRecord }) {
+    const booking = delegation?.booking ?? await this.repository.getById(id);
     if (!booking) return { kind: "not_found" as const };
     if (Date.parse(booking.occurrence.endAt) > Date.now()) return { kind: "not_ended" as const };
-    await this.repository.markAttendance(booking, operatorId, status, note, nowIso());
+    const marked = await this.repository.markAttendance(booking, operatorId, status, note, nowIso(), delegation);
+    if (!marked) return { kind: "not_found" as const };
     return { kind: "marked" as const, booking: await this.repository.getById(id) };
   }
 

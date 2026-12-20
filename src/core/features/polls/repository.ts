@@ -10,7 +10,9 @@ export class PollsRepository {
  readonly reminders: PollReminders;
  constructor(private readonly db:D1Database, private readonly secret:string,private readonly origin:string){this.reminders=new PollReminders(db,secret,origin);}
  private view(row:Omit<Poll,"reminderOffsetsMinutes"> & {reminderOffsetsJson:string}):Poll {const {reminderOffsetsJson,...poll}=row;return {...poll,reminderOffsetsMinutes:JSON.parse(reminderOffsetsJson) as number[]};}
- async list(){return (await this.db.prepare(`SELECT ${pollFields} FROM meeting_polls ORDER BY created_at DESC,id DESC LIMIT 100`).all<Omit<Poll,"reminderOffsetsMinutes"> & {reminderOffsetsJson:string}>()).results.map(row=>this.view(row));}
+ async list(page?: { limit: number; offset: number }){return (await this.db.prepare(`SELECT ${pollFields} FROM meeting_polls p
+   ${page ? "WHERE NOT EXISTS (SELECT 1 FROM api_event_hosts h WHERE h.event_type_id=p.event_type_id)" : ""}
+   ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?`).bind(page?.limit ?? 100,page?.offset ?? 0).all<Omit<Poll,"reminderOffsetsMinutes"> & {reminderOffsetsJson:string}>()).results.map(row=>this.view(row));}
  async get(id:string){const row=await this.db.prepare(`SELECT ${pollFields} FROM meeting_polls WHERE id=?`).bind(id).first<Omit<Poll,"reminderOffsetsMinutes"> & {reminderOffsetsJson:string}>();return row?this.view(row):null;}
  async candidates(id:string){return (await this.db.prepare("SELECT id,start_at AS startAt,end_at AS endAt FROM poll_candidates WHERE poll_id=? ORDER BY start_at,id").bind(id).all<Candidate>()).results;}
  async participants(id:string){return (await this.db.prepare("SELECT id,name,email,revision FROM poll_participants WHERE poll_id=? ORDER BY created_at,id").bind(id).all<Participant>()).results;}

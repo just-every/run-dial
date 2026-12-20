@@ -55,11 +55,11 @@ export function eventConfigurationTools(services: AppServices): ToolDefinition[]
       clauses: ["EVENT-008"], run: async args => ({ result: required(await services.bookings.approvalSettings(args.id)) }),
     }),
     eventWrite(services, {
-      name: "dial.event.save_approval", title: "Save event approval settings", description: "Save native host-approval settings. The native service rejects an approval window longer than seven days.",
+      name: "dial.event.save_approval", title: "Save event approval settings", description: "Require or maintain native host approval. Only a person may turn it off. The native service rejects an approval window longer than seven days.",
       input: eventIdInput.extend({ approval: z.object({ required: z.boolean(), windowHours: z.number().int().min(1).default(24) }).strict() }).strict(), clauses: ["EVENT-008"],
       items: args => [`Host approval: ${args.approval.required ? "required" : "not required"}`, `Approval window: ${args.approval.windowHours} hours`],
       run: async args => {
-        const result = await services.bookings.saveApprovalSettings(args.id, args.approval);
+        const result = await services.bookings.saveApprovalSettings(args.id, args.approval, true);
         if (result.kind !== "saved") throw new ToolRefusal(result.kind);
         return { result: result.settings };
       },

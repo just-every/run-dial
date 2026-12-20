@@ -16,6 +16,7 @@ const bucketHandle = async (bucket: string) => bucket.length <= bucketLimit && r
 // The door ignores undeclared arguments. Explicitly refuse identity selectors
 // so a seller cannot mistake an unfiltered page for an exact lookup.
 const reportInput = reportPeriodSchema.extend({
+  hostId: z.never().optional(), teamId: z.never().optional(),
   opportunityId: z.never().optional(), installationId: z.never().optional(), bookingReference: z.never().optional(),
 });
 
@@ -23,11 +24,11 @@ export function reportingTools(services: AppServices): ToolDefinition[] {
   return [
     nativeTool({
       name: "dial.reports.scheduling", title: "Read scheduling analytics", scope: "dial:read", readOnly: true,
-      description: "Run the native single-host scheduling report in host dates, at most 366 days. Defaults to the 30 days through today. Supply utm_campaign to limit every tile to that exact, case-sensitive campaign. Definitions, imported counts and exact native money outcomes accompany every tile.",
+      description: "Run the native single-host scheduling report in host dates. Defaults to the 30 days through today. Supply utm_campaign to limit every tile to that exact, case-sensitive campaign. Definitions, imported counts and exact native money outcomes accompany every tile.",
       input: reportInput, outputSchema: objectOutput, classes: ["sensitive"], clauses: ["REPORT-001", "PAY-003"], untrusted: true,
       classify: () => bookingReadClass(),
       async run(args) {
-        const result = await services.reports.report(args);
+        const result = await services.reports.report({ ...args, nativeHostOnly: true });
         if (result.kind !== "report") throw new ToolRefusal(result.kind);
         const { utm_campaign, tiles, ...report } = result.report;
         return { result: {
@@ -49,22 +50,22 @@ export function reportingTools(services: AppServices): ToolDefinition[] {
       name: "dial.reports.drill_through", title: "Read report tile bookings", scope: "dial:read", readOnly: true,
       description: "Use the native report member set to page exactly the bookings counted by one tile or returned bucket key. Repeat the report's host dates, eventTypeId and utm_campaign filters. Use tile attendance and bucket attended for the current mark. Attribution is visitor input. opportunityAssociation identifies only a machine-supplied link. Recheck upstream facts independently. Never infer qualification, attendance, payment or consent from a link. Up to 500 records per page, default 100.",
       input: reportInput.required({ fromDate: true, throughDate: true }).extend({ tile: z.enum(reportTileKeys), bucket: z.string().max(bucketLimit).optional(),
-        limit: z.number().int().min(1).max(500).default(100), offset: z.number().int().min(0).max(1_000_000).default(0) }),
+        limit: z.number().int().min(1).max(500).default(100), offset: z.number().int().min(0).default(0) }),
       outputSchema: objectOutput, classes: ["sensitive"], clauses: ["REPORT-001", "REPORT-002"], untrusted: true,
       classify: args => bookingReadClass(args.limit),
       async run({ tile, bucket, limit, offset, ...period }, ctx) {
         let nativeBucket = bucket;
         if (bucket?.startsWith("private-bucket:")) {
-          const report = await services.reports.report(period);
+          const report = await services.reports.report({ ...period, nativeHostOnly: true });
           if (report.kind !== "report") throw new ToolRefusal(report.kind);
           const candidates = report.report.tiles.find(entry => entry.key === tile)?.groups.flatMap(group => group.rows) ?? [];
           const handles = await Promise.all(candidates.map(async row => ({ native: row.bucket, handle: await bucketHandle(row.bucket) })));
           nativeBucket = handles.find(entry => entry.handle === bucket)?.native;
           if (!nativeBucket) throw new ToolRefusal("report_bucket_not_found");
         }
-        const members = await services.reports.members(period, tile, nativeBucket);
+        const members = await services.reports.members({ ...period, nativeHostOnly: true }, tile, nativeBucket);
         if (members.kind !== "members") throw new ToolRefusal(members.kind);
-        const listed = await services.bookings.listForOperatorWithCount({ ids: members.ids, eventTypeId: period.eventTypeId, limit, offset });
+        const listed = await services.bookings.listForOperatorWithCount({ nativeHostOnly: true, ids: members.ids, eventTypeId: period.eventTypeId, limit, offset });
         const associations = await reportOpportunities(ctx.db, listed.bookings.map(row => row.id));
         return { result: {
           bookings: listed.bookings.map(row => ({ ...bookingResult(row), opportunityAssociation: associations.get(row.id) ?? null })),

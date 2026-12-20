@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { autonomousPolicy, heldPolicy } from "../../modules/agent-door/conformance/crypto.mjs";
 import { errorCode } from "../../modules/agent-door/conformance/protocol.mjs";
 import { contract } from "../contract.mjs";
 import { eventInput, profile } from "./native-owner.mjs";
@@ -125,10 +126,33 @@ contract(["REPORT-001", "BOOK-011", "LINK-003"], "machine receipts follow only t
     assert.ok(!JSON.stringify(linked).includes("opp_41"));
     const list = "dial.bookings.list";
     const pair = { installationId: "west_01", opportunityId: "opp_42" };
+    const readGrant = { ...grant, scopes: ["opportunities:read"], opportunityInstallationId: pair.installationId };
+    await owner(apps, { ...readGrant, hostId: undefined }, 400);
+    await owner("/api/app/api-credentials", readGrant, 400);
+    const reader = await owner(apps, readGrant, 201), readOnly = await authorize(reader);
+    const outcomes = async (token, filters = {}, status = 200) => {
+      const response = await request(origin + "/api/v1/booking-outcomes", { method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+        body: JSON.stringify({ ...pair, ...filters }) });
+      assert.equal(response.status, status);
+      return response.json();
+    };
+    await outcomes(machine, {}, 403);
+    await outcomes(readOnly, { installationId: "east_02" }, 403);
+    await outcomes(readOnly, { hostId: host.id }, 400);
+    await associate(readOnly, link, 403);
+    assert.equal((await outcomes(readOnly, { opportunityId: "opp_41" })).totalCount, 0);
+    const narrow = args => tool("dial.bookings.outcomes", args, "dial:outcomes");
     const find = (filters = {}) => read(list, { ...pair, ...filters });
     const exact = await find();
     assert.deepEqual(exact.bookings.map(row => row.id), [bookingReference]);
     assert.deepEqual(exact.bookings[0].opportunityAssociation, association);
+    assert.deepEqual((await outcomes(readOnly)).bookings, exact.bookings);
+    assert.deepEqual((await narrow(pair)).result.structuredContent.bookings, exact.bookings);
+    assert.equal(errorCode(await narrow({ ...pair, hostId: host.id })), "invalid_arguments");
+    assert.equal(errorCode(await narrow({ installationId: pair.installationId })), "invalid_arguments");
+    assert.equal(errorCode(await tool(list, pair, "dial:outcomes")), "insufficient_scope");
+    assert.equal((await find({ offset: 1000001 })).totalCount, 1);
     for (const filters of [{ opportunityId: "opp_41" }, { opportunityId: "OPP_42" }, { installationId: "West_01" }]) {
       assert.equal((await find(filters)).totalCount, 0);
     }
@@ -150,6 +174,7 @@ contract(["REPORT-001", "BOOK-011", "LINK-003"], "machine receipts follow only t
     await associate(foreign, unlink, 201);
     assert.equal((await rows()).find(row => row.id === other).opportunityAssociation, null);
     assert.equal((await find({ installationId: "east_02" })).totalCount, 0);
+    assert.equal((await narrow({ id: other })).result.structuredContent.bookings[0].opportunityAssociation, null);
     const manage = "/api/public" + new URL(manageUrl).pathname;
     const selection = await visitor(manage + "/reschedule/selection", slot(14));
     const moved = await visitor(manage + "/reschedule", { ...slot(14), nonce: selection.nonce });
@@ -190,13 +215,53 @@ contract(["REPORT-001", "BOOK-011", "LINK-003"], "machine receipts follow only t
     }
     await visitor("/api/public" + new URL(cancelled.manageUrl).pathname + "/cancel", { reason: "Plans changed" });
     assert.equal((await find()).totalCount, 4);
+    // A signed move keeps the visitor's private link and choices. A transfer cuts off even replay.
+    const visitorPath = "/api/public" + new URL(hidden.manageUrl).pathname;
+    const prior = await visitor(visitorPath);
+    const [current] = (await narrow({ id: hidden.bookingReference })).result.structuredContent.bookings;
+    const moveArgs = { id: current.id, occurrenceId: current.occurrence.id, ...slot(11, 7), idempotency_key: randomUUID() };
+    const move = () => tool("dial.bookings.reschedule", moveArgs, "dial:reschedule");
+    assert.equal((await move()).result.structuredContent.state, "rescheduled");
+    const updated = await visitor(visitorPath);
+    assert.equal(updated.occurrence.startAt, slot(11, 7).startAt);
+    for (const field of ["bookingReference", "inviteeTimezone", "event", "location", "guests"]) assert.deepEqual(updated[field], prior[field]);
+    await runtime.adopt(heldPolicy());
+    const approvedRead = await narrow(pair);
+    assert.equal(approvedRead.decision.disposition, "approval");
+    assert.equal((await runtime.decide(approvedRead)).body.approval.state, "executed");
     // Seed a separate active person without sending an invitation. Transfer via the owner door.
     const operatorId = randomUUID();
     await db.prepare(`INSERT INTO oa_operators(id,email,display_name,role,status,created_at)
       VALUES (?, 'separate@example.invalid', 'Separate Host', 'member', 'active', ?)`).bind(operatorId, Date.now()).run();
     const separate = await owner("/api/app/api-hosts", { operatorId }, 201);
     await owner(`/api/app/api-hosts/${separate.id}/events`, { eventTypeId: transferred.id, transferBookings: true });
+    const resumed = await tool("dial.bookings.outcomes", pair, "dial:outcomes", approvedRead.result.requestState);
+    assert.equal(resumed.result.structuredContent.totalCount, 3);
+    await runtime.adopt(autonomousPolicy());
+    assert.equal(errorCode(await move()), "not_found");
+    assert.ok(!(await read("dial.event.list", {})).some(row => row.id === transferred.id));
+    assert.ok(!(await read("dial.availability.get_hours", {})).events.some(row => row.id === transferred.id));
+    assert.equal(errorCode(await tool("dial.availability.get_limits", { scope: transferred.id })), "not_found");
     assert.equal((await find({ eventTypeId: transferred.id })).totalCount, 0);
+    const otherReader = await authorize(await owner(apps, { ...readGrant, hostId: separate.id }, 201));
+    const onlyOther = (await outcomes(otherReader)).bookings;
+    assert.deepEqual(onlyOther.map(row => row.id), [hidden.bookingReference]);
+    const id = hidden.bookingReference, occurrenceId = onlyOther[0].occurrence.id;
+    assert.equal(errorCode(await narrow({ id })), "not_found");
+    assert.equal(errorCode(await tool("dial.bookings.read", { id })), "not_found");
+    assert.equal(errorCode(await tool("dial.custom_fields.read", { entity: "booking", id })), "not_found");
+    const email = "buyer7@example.invalid";
+    assert.ok(!(await read("dial.clients.list", {})).clients.some(row => row.email === email));
+    assert.equal(errorCode(await tool("dial.clients.history", { email })), "client_not_found");
+    assert.equal((await read(list, { eventTypeId: transferred.id })).totalCount, 0);
+    assert.equal((await read(drill, { fromDate: day(-500), throughDate: day(1), eventTypeId: transferred.id, tile: "created" })).totalCount, 0);
+    assert.equal(errorCode(await tool("dial.availability.slots", { eventTypeId: transferred.id }, "dial:availability")), "not_found");
+    assert.equal(errorCode(await tool("dial.bookings.cancel", { id, occurrenceId, idempotency_key: randomUUID() }, "dial:cancel")), "not_found");
+    assert.equal((await outcomes(otherReader)).bookings[0].state, "rescheduled");
+    const deny = { ...autonomousPolicy(), rules: [{ id: "private", class: "sensitive", do: "blocked" }] };
+    await runtime.adopt(deny);
+    assert.equal(errorCode(await narrow(pair)), "policy_blocked");
+    await runtime.adopt(autonomousPolicy());
     await owner(apps + "/" + west.application.id + "/revoke", {}, 204);
     await associate(renewed, { ...correction, supersedes: second.id, opportunityId: null }, 401);
     await runtime.restart();
@@ -208,6 +273,10 @@ contract(["REPORT-001", "BOOK-011", "LINK-003"], "machine receipts follow only t
     }
     assert.deepEqual(pages.map(row => row.id), [bookingReference, cancelled.bookingReference, upcoming.bookingReference]);
     assert.deepEqual((await find()).bookings, pages);
+    assert.deepEqual((await narrow(pair)).result.structuredContent.bookings, pages);
+    assert.deepEqual((await outcomes(readOnly)).bookings, pages);
+    await owner(apps + "/" + reader.application.id + "/revoke", {}, 204);
+    await outcomes(readOnly, {}, 401);
     assert.deepEqual(pages[0].opportunityAssociation, association);
     assert.deepEqual(pages[0].occurrence, { id: changed.occurrence.id, startAt: start, endAt: end });
     assert.equal(pages[0].attendance.status, "attended");

@@ -21,7 +21,7 @@ export const operatorListSchema = z.object({
   to: instantSchema.optional(),
   order: z.enum(["created"]).optional(),
   limit: z.coerce.number().int().min(1).max(500).optional(),
-  offset: z.coerce.number().int().min(0).max(1_000_000).optional(),
+  offset: z.coerce.number().int().min(0).optional(),
   deliveryFailed: z.enum(["true", "false"]).transform((value) => value === "true").optional(),
   query: z.string().trim().min(1).max(160).optional(),
   // A drill-through from the scheduling report (REPORT-001): the tile, its bucket and the report's period in host dates.

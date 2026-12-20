@@ -9,12 +9,12 @@ export function bookingApprovalTools(services: AppServices): ToolDefinition[] {
   return [
     nativeTool({
       name: "dial.bookings.approvals_list", title: "List pending booking approvals", scope: "dial:read", readOnly: true,
-      description: "List the first 100 native pending approval requests, including public payment state and frozen amounts without authorization secrets.",
-      input: z.object({}).strict(), outputSchema: objectOutput, classes: ["sensitive"], clauses: ["BOOK-002", "PAY-007"], untrusted: true,
-      classify: () => bookingReadClass(100),
-      async run() {
-        const approvals = await services.bookings.pendingApprovals();
-        return { result: { approvals: approvals.map(request => ({ ...request, inviteeName: resourceText(request.inviteeName), eventTitle: resourceText(request.eventTitle) })), limit: 100 } };
+      description: "Page pending approval requests on the native host with offset and limit (up to 100), including public payment state and frozen amounts without authorization secrets.",
+      input: z.object({ limit: z.number().int().min(1).max(100).default(100), offset: z.number().int().min(0).default(0) }).strict(), outputSchema: objectOutput, classes: ["sensitive"], clauses: ["BOOK-002", "PAY-007"], untrusted: true,
+      classify: args => bookingReadClass(args.limit),
+      async run(page) {
+        const approvals = await services.bookings.pendingApprovals(page);
+        return { result: { approvals: approvals.map(request => ({ ...request, inviteeName: resourceText(request.inviteeName), eventTitle: resourceText(request.eventTitle) })), ...page } };
       },
     }),
   ];

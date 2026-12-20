@@ -16,7 +16,7 @@ export const notTools: NonNullable<AgentDoorOptions["notTools"]> = [
   { clauses: ["CAL-001", "CAL-010", "PAY-001", "PAY-006", "FLOW-005"], reason: "connector" },
   { clauses: ["DATA-003", "MIGRATE-001"], reason: "import-door" },
   { clauses: ["OPER-001", "OPER-002"], reason: "installation" },
-  { clauses: ["PROFILE-002", "BRAND-001", "BOOK-011", "AGENT-005", "LINK-001", "LINK-002", "POLL-001"], reason: "screen" },
+  { clauses: ["PROFILE-002", "BRAND-001", "AGENT-005", "LINK-001", "LINK-002", "POLL-001"], reason: "screen" },
 ];
 
 /** One installation door. There is no SDK/device/session credential conversion. */
@@ -25,7 +25,9 @@ export function dialAgentDoor(env: AppBindings, runtime: RuntimeEnvironment, ser
   const business = dialBusinessSettings({ db: env.DB, trust });
   const eventReaders = dialResources(services);
   const people = dialPeople({ db: env.DB, session: request => services.operators.auth.getSession(request) });
+  const instructions = "Use /docs/agents and the sponsoring native owner's current company policy. Establish hours and publish, then check dial.availability.slots. Only book agreed visitor choices. Use a fresh idempotency_key per change, the current occurrenceId for moves, cancellations and attendance, and dial.bookings.outcomes to recheck exact links and results. Never infer consent or attendance. Each action needs its own scope. Follow named review when requested. No sends, charges, approval bypass, account creation or provider sign-ins.";
   const options = {
+    instructions,
     seed: "dial", name: "Dial", specialist, db: env.DB, origin: new URL(runtime.APP_URL).origin,
     trust, capabilities, tools: dialTools(services), resources: [], notTools,
     async eventVisible(event, principal) {
@@ -43,7 +45,7 @@ export function dialAgentDoor(env: AppBindings, runtime: RuntimeEnvironment, ser
       jobs: [{ id: "scheduling-read", title: "Read scheduling configuration", scopes: ["dial:read"] }],
     },
     prompts: [{ name: "coordinate", title: "Coordinate scheduling", description: "Use Dial's current native scheduling tools under the sponsor's policy.", clauses: ["AGENT-001"],
-      messages: () => [{ role: "user", content: { type: "text", text: "Act as a scheduling coordinator for the sponsoring native owner. Inspect current records, use server-computed classes, preserve native revisions, and obtain named approvals when required. Queued work, mail edges, team administration, subscriptions and resource refresh are undeclared. Never invent a grant, send, charge or delayed effect. MCP supports 2026-07-28 and 2025-11-25." } }],
+      messages: () => [{ role: "user", content: { type: "text", text: instructions } }],
     }],
   } satisfies AgentDoorOptions & { capabilities: typeof capabilities };
   const door = createAgentDoor(options);

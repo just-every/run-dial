@@ -1,3 +1,4 @@
+import { transferredEvents } from "../core/features/bookings/delegation";
 import { z } from "zod";
 import { ToolRefusal } from "../../modules/agent-door/errors.ts";
 import type { ToolDefinition } from "../../modules/agent-door/types.ts";
@@ -18,7 +19,10 @@ export function linkTools(services: AppServices): ToolDefinition[] {
     nativeTool({
       name: "dial.booking_links.list", title: "List private booking links", description: "List native single-use and one-off link definitions, offered times, expiry, holds and state. Share bearer URLs and tokens are excluded.",
       scope: "dial:read", readOnly: true, input: z.object({}).strict(), outputSchema: arrayOutput, classes: ["standard"], clauses: ["LINK-001", "LINK-002"],
-      classify: () => standard(0), run: async () => ({ result: await services.bookingLinks.list() }),
+      classify: () => standard(0), async run(_args, ctx) {
+        const transferred = await transferredEvents(ctx.db);
+        return { result: (await services.bookingLinks.list()).filter(link => !transferred.has(link.eventTypeId)) };
+      },
     }),
     nativeTool({
       name: "dial.booking_links.revoke", title: "Revoke private booking link", description: "Revoke a native private booking capability and immediately release any live offered-time hold.",

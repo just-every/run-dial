@@ -1,3 +1,4 @@
+import { ToolRefusal } from "../../modules/agent-door/errors.ts";
 import { z } from "zod";
 import type { ToolDefinition } from "../../modules/agent-door/types.ts";
 
@@ -34,7 +35,7 @@ export function deliveryTools(services: AppServices): ToolDefinition[] {
     }),
     nativeTool({
       name: "dial.delivery.preferences_update", title: "Update own booking mail preference", scope: "dial:write", readOnly: false,
-      description: "Set the authenticated native owner's booking-mail mute preference. Applies to that owner's booking notices and reminders at send time.",
+      description: "Mute booking mail for the authenticated native owner. Only the owner can reverse a mute. Applies to that owner's booking notices and reminders at send time.",
       input: z.object({ bookingMailMuted: z.boolean() }).strict(), outputSchema: objectOutput, classes: ["standard"], clauses: ["NOTIFY-008"],
       async classify(_args, ctx) { await services.deliveryPreferences.get(ctx.person.id); return standard(); },
       revisionType: "string", async revision(_args, ctx) {
@@ -48,7 +49,10 @@ export function deliveryTools(services: AppServices): ToolDefinition[] {
             "Invitees and other operators retain their own native notification rules.", `Prepared by ${ctx.actor.label}.`] };
       },
       async run({ bookingMailMuted }, ctx) {
-        return { result: { ...await services.deliveryPreferences.set(ctx.person.id, bookingMailMuted), preparedBy: ctx.actor } };
+        const preferences = bookingMailMuted ? await services.deliveryPreferences.set(ctx.person.id, true)
+          : await services.deliveryPreferences.get(ctx.person.id);
+        if (!bookingMailMuted && preferences.bookingMailMuted) throw new ToolRefusal("mail_muted");
+        return { result: { ...preferences, preparedBy: ctx.actor } };
       },
     }),
     nativeTool({

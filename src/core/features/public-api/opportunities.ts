@@ -2,10 +2,26 @@ import { Hono } from "hono";
 import { hashToken } from "../../platform/auth/tokens";
 import { createId, nowIso } from "../../shared/ids";
 import { validate } from "../../shared/validation";
-import { opportunityInput } from "./request-schemas";
+import { opportunityBookings } from "../bookings";
+import { opportunityInput, outcomeInput } from "./request-schemas";
 import { bookingAllowed, idempotent, refusal, type ApiEnvironment } from "./support";
 
 export const opportunityRoutes = new Hono<ApiEnvironment>()
+  // Keep both private identifiers out of query strings, logs and mutation receipts.
+  .post("/api/v1/booking-outcomes", validate("json", outcomeInput), async c => {
+    c.set("inertMutation", true);
+    const db = c.get("apiDatabase"), credential = c.get("apiCredential");
+    const { installationId, opportunityId, limit, offset } = c.req.valid("json");
+    const hostId = credential.hostId;
+    if (!hostId || !await db.prepare(`SELECT 1 FROM api_credentials t
+      JOIN api_oauth_applications a ON a.id=t.oauth_application_id
+      WHERE t.id=? AND t.oauth_grant_id IS NULL AND a.grant_type='client_credentials'
+        AND a.opportunity_installation_id=? AND a.host_id=? AND t.host_id=a.host_id
+        AND a.team_id IS NULL AND t.team_id IS NULL`).bind(credential.id, installationId, hostId).first()) {
+      return refusal(c, 403, "installation_forbidden", "Use the host and installation registered for this machine application.");
+    }
+    return c.json(await opportunityBookings(db, { installationId, opportunityId, hostId }, { limit, offset }));
+  })
   .post("/api/v1/booking-opportunities", validate("json", opportunityInput), async c => {
     const db = c.get("apiDatabase"), credential = c.get("apiCredential");
     const input = c.req.valid("json");

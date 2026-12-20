@@ -1,3 +1,4 @@
+import type { BookingDelegation } from "./delegation";
 import { resolveBookingLocation } from "../event-types";
 import { hasSupportedInstantPrecision } from "../../shared/instants";
 import type { AvailabilityService, SlotExclusion } from "../availability";
@@ -34,7 +35,7 @@ export async function recoverOperatorBooking(dependencies: Pick<CreationDependen
   return await dependencies.repository.operatorCreationErased(identity.keyHash, input.operatorId) ? { kind: "attempt_erased" as const } : undefined;
 }
 
-export async function createOperatorBooking(dependencies: CreationDependencies, input: OperatorCreationPayload): Promise<OperatorBookingCreateResult> {
+export async function createOperatorBooking(dependencies: CreationDependencies, input: OperatorCreationPayload, delegation?: BookingDelegation): Promise<OperatorBookingCreateResult> {
   if (!isIsoInstant(input.startAt) || !hasSupportedInstantPrecision(input.startAt) || !isCanonicalIanaTimeZone(input.inviteeTimezone)) return { kind: "invalid_timezone" };
   const prior = await recoverOperatorBooking(dependencies, input);
   if (prior) return prior;
@@ -43,6 +44,8 @@ export async function createOperatorBooking(dependencies: CreationDependencies, 
   if (selection.kind !== "valid") return await recoverOperatorBooking(dependencies, input) ?? selection;
   const event = resolveBookingLocation(selection.event, input);
   if (!event) return { kind: "invalid_answers" };
+  if (delegation && (delegation.eventId !== event.id || input.requestId || input.overrideNoticeAndHorizon ||
+    event.status !== "published" || event.locationType === "google_meet" || selection.calendarRequired !== false)) return { kind: "calendar_unavailable" };
   const invitee = validateInvitee(event, { name: input.name, email: input.email, answers: input.answers });
   if (!invitee) return await recoverOperatorBooking(dependencies, input) ?? { kind: "invalid_answers" };
   const limits = await dependencies.repository.limitExclusions(selection.event.id, selection.profile.timezone, selection.slot.startAt, selection.slot.endAt, invitee.email);
@@ -56,7 +59,7 @@ export async function createOperatorBooking(dependencies: CreationDependencies, 
   const now = nowIso();
   const claim = await dependencies.repository.claimForOperator({
     bookingId,
-    creationIdentity,
+    creationIdentity, delegation,
     requestId: input.requestId,
     occurrenceId,
     manageTokenId,
@@ -72,7 +75,7 @@ export async function createOperatorBooking(dependencies: CreationDependencies, 
     occupiedEndAt: new Date(Date.parse(selection.slot.endAt) + selection.event.afterBufferMinutes * 60_000).toISOString(),
     now,
     calendarPayload: selection.calendarRequired !== false ? { bookingId, occurrenceId, icalUid: `dial-${bookingId}@dial`, eventTitle: selection.event.title, startAt: selection.slot.startAt, endAt: selection.slot.endAt, hostTimezone: selection.profile.timezone, lockedTimezone: selection.event.bookingPolicy?.lockedTimezone, invitee: { name: invitee.name, email: invitee.email }, location: event.locationValue, locationType: event.locationType } : undefined,
-    emails: await dependencies.confirmationEmails({ profile: selection.profile, event, invitee, startAt: selection.slot.startAt, endAt: selection.slot.endAt, inviteeTimezone: input.inviteeTimezone, browserTimezone, manageToken, bookingId, calendarRequired: selection.calendarRequired }),
+    emails: delegation ? [] : await dependencies.confirmationEmails({ profile: selection.profile, event, invitee, startAt: selection.slot.startAt, endAt: selection.slot.endAt, inviteeTimezone: input.inviteeTimezone, browserTimezone, manageToken, bookingId, calendarRequired: selection.calendarRequired }),
   }, input.operatorId);
   if (claim !== "claimed") return await recoverOperatorBooking(dependencies, input) ?? { kind: claim };
   const booking = await dependencies.repository.getById(bookingId);

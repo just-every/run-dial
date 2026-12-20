@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { ToolRefusal } from "../../modules/agent-door/errors.ts";
 import type { ClassAndFacts, JsonSchema, JsonSchemaObject, ToolContext, ToolDefinition } from "../../modules/agent-door/types.ts";
+import { checkSchedulingTarget } from "./scheduling-access";
 import { requireNativeOwner } from "../core/features/operators/authority";
 
 export type { ClassAndFacts, ToolContext } from "../../modules/agent-door/types.ts";
@@ -8,9 +9,10 @@ export const standard = (items = 1): ClassAndFacts[] => [{ class: "standard", fa
 export const live = (service: string): ClassAndFacts => ({ class: "live", facts: { measure: 1, service } });
 export const external = (recipients: number, counterparty: "internal" | "known" | "new" | "public" = "known"): ClassAndFacts => ({ class: "external", facts: { measure: recipients, counterparty } });
 
-type Definition<T extends z.ZodType> = Omit<ToolDefinition, "inputSchema" | "run" | "classify" | "summary" | "revision" | "authority"> & {
+type Definition<T extends z.ZodType> = Omit<ToolDefinition, "inputSchema" | "run" | "classify" | "summary" | "revision" | "authority" | "authorize"> & {
   input: T;
   run(args: z.output<T>, ctx: ToolContext): ReturnType<ToolDefinition["run"]>;
+  authorize?(args: z.output<T>, ctx: ToolContext): Promise<void>;
   classify(args: z.output<T>, ctx: ToolContext): ReturnType<ToolDefinition["classify"]>;
   summary?: (args: z.output<T>, ctx: ToolContext) => ReturnType<NonNullable<ToolDefinition["summary"]>>;
   revision?: (args: z.output<T>, ctx: ToolContext) => ReturnType<NonNullable<ToolDefinition["revision"]>>;
@@ -18,30 +20,33 @@ type Definition<T extends z.ZodType> = Omit<ToolDefinition, "inputSchema" | "run
 };
 
 export function nativeTool<T extends z.ZodType>(definition: Definition<T>): ToolDefinition {
-  const { input, run, classify, summary, revision, authority, ...rest } = definition;
+  const { input, run, classify, summary, revision, authority, authorize, ...rest } = definition;
   const parsed = (args: Record<string, unknown>) => {
     const result = input.safeParse(args);
     if (!result.success) throw new ToolRefusal("invalid_arguments");
     return result.data;
   };
-  const check = async (ctx: ToolContext) => {
+  const check = async (ctx: ToolContext, args: Record<string, unknown>) => {
     try { await requireNativeOwner(ctx.db, ctx.person.id); }
     catch { throw new ToolRefusal("role_forbidden"); }
+    const values = parsed(args);
+    await checkSchedulingTarget(ctx.db, definition.name, args);
+    await authorize?.(values, ctx);
+    return values;
   };
   const inputSchema = z.toJSONSchema(input, { io: "input", unrepresentable: "any" }) as JsonSchemaObject;
   delete inputSchema.$schema;
   return {
     ...rest, inputSchema, untrusted: true,
-    async authorize(_args, ctx) { await check(ctx); },
+    async authorize(args, ctx) { await check(ctx, args); },
     async classify(args, ctx, completed) {
-      await check(ctx);
-      const input = parsed(args);
+      const input = await check(ctx, args);
       return completed ? [...completed] : classify(input, ctx);
     },
-    async run(args, ctx) { await check(ctx); return run(parsed(args), ctx); },
-    ...(summary ? { summary: async (args: Record<string, unknown>, ctx: ToolContext) => { await check(ctx); return summary(parsed(args), ctx); } } : {}),
-    ...(revision ? { revision: async (args: Record<string, unknown>, ctx: ToolContext) => { await check(ctx); return revision(parsed(args), ctx); } } : {}),
-    ...(authority === "none" ? { authority } : authority ? { authority: async (args: Record<string, unknown>, ctx: ToolContext) => { await check(ctx); return authority(parsed(args), ctx); } } : {}),
+    async run(args, ctx) { return run(await check(ctx, args), ctx); },
+    ...(summary ? { summary: async (args: Record<string, unknown>, ctx: ToolContext) => { return summary(await check(ctx, args), ctx); } } : {}),
+    ...(revision ? { revision: async (args: Record<string, unknown>, ctx: ToolContext) => { return revision(await check(ctx, args), ctx); } } : {}),
+    ...(authority === "none" ? { authority } : authority ? { authority: async (args: Record<string, unknown>, ctx: ToolContext) => { return authority(await check(ctx, args), ctx); } } : {}),
   };
 }
 

@@ -1,3 +1,4 @@
+import { requireNativeTargets } from "./scheduling-access";
 import { z } from "zod";
 import { ToolRefusal } from "../../modules/agent-door/errors.ts";
 import type { ToolDefinition } from "../../modules/agent-door/types.ts";
@@ -41,6 +42,10 @@ export function availabilityScheduleTools(services: AppServices): ToolDefinition
       name: "dial.availability.save_schedule", title: "Save named schedule", description: "Replace native named hours and update every event using them. Only Your hours may contain holidays and time off, which apply across all events.",
       scope: "dial:write", readOnly: false, input: eventIdInput.extend({ schedule: scheduleInputSchema }).strict(), outputSchema: objectOutput,
       classes: ["standard", "live", "external"], clauses: ["AVAIL-001", "AVAIL-011"],
+      async authorize(args, ctx) {
+        const schedule = required(await services.namedSchedules.get(args.id));
+        await requireNativeTargets(ctx.db, await affected(schedule, args.schedule));
+      },
       classify: async args => eventChangeClasses(await affected(required(await services.namedSchedules.get(args.id)), args.schedule)),
       revisionType: "string", revision: async args => required(await services.namedSchedules.get(args.id)).updatedAt,
       summary: async args => {

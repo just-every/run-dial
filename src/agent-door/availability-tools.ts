@@ -2,6 +2,8 @@ import { z } from "zod";
 import { ToolRefusal } from "../../modules/agent-door/errors.ts";
 import type { ToolDefinition } from "../../modules/agent-door/types.ts";
 import type { AppServices } from "../core/app/services";
+import { nativeEvent, transferredEvents } from "../core/features/bookings/delegation";
+import { hostDateSchema, ianaTimeZoneSchema } from "../core/shared/scheduling";
 import { bookingLimitsSchema } from "../core/features/availability/booking-limits";
 import { hasSupportedInstantPrecision } from "../core/shared/instants";
 import { availabilityScheduleTools } from "./availability-schedule-tools";
@@ -21,7 +23,11 @@ export function availabilityTools(services: AppServices): ToolDefinition[] {
     nativeTool({
       ...read, name: "dial.availability.get_hours", title: "Read Your hours", description: "Read native host hours, holidays, time off, named schedules, limits and each event's hours choice.",
       input: z.object({}).strict(), clauses: ["AVAIL-001", "AVAIL-010", "AVAIL-011"],
-      run: async () => ({ result: await services.yourHours.read() }),
+      async run(_args, ctx) {
+        const hours = await services.yourHours.read(), transferred = await transferredEvents(ctx.db);
+        return { result: { ...hours, events: hours.events.filter(event => !transferred.has(event.id)),
+          others: hours.others.map(schedule => ({ ...schedule, eventIds: schedule.eventIds.filter(id => !transferred.has(id)) })) } };
+      },
     }),
     eventWrite(services, {
       name: "dial.availability.choose_event_hours", title: "Choose an event's hours", description: "Use Your hours, a native named schedule, or the event's own hours, optionally starting from Your hours or another event. Native missing-source refusals are preserved.",
@@ -72,6 +78,24 @@ export function availabilityTools(services: AppServices): ToolDefinition[] {
         const result = await services.availability.diagnoseOperatorTime(args.id, args.startAt, { overrideNoticeAndHorizon: args.overrideNoticeAndHorizon }, new Date(ctx.now()), args.durationMinutes);
         if (result.kind !== "evaluated") throw new ToolRefusal(result.kind);
         return { result: result.diagnosis };
+      },
+    }),
+    nativeTool({
+      ...read, scope: "dial:availability", name: "dial.availability.slots", title: "List available times",
+      description: "Read one week of native published slots from a host date. Omit week to start today. No hold. Booking rechecks conflicts.",
+      input: z.object({ eventTypeId: eventIdInput.shape.id, week: hostDateSchema.optional(),
+        inviteeTimezone: ianaTimeZoneSchema.optional(), durationMinutes: z.number().int().min(5).max(480).optional() }).strict(),
+      clauses: ["AVAIL-001", "AVAIL-004", "EVENT-011"],
+      async run(args, ctx) {
+        required(await nativeEvent(ctx.db, args.eventTypeId));
+        const profile = required(await services.hostProfile.getProfile());
+        const event = await eventRecord(services, args.eventTypeId);
+        if (event.status !== "published" || event.requestOnly) throw new ToolRefusal("event_unavailable");
+        const result = required(await services.availability.listPublicWeek(profile.handle, event.slug, args.week,
+          args.inviteeTimezone, new Date(ctx.now()), args.durationMinutes));
+        if ("kind" in result) throw new ToolRefusal(result.kind);
+        if (result.state !== "available") throw new ToolRefusal("calendar_unavailable");
+        return { result: { week: result.week, hostTimezone: profile.timezone, slots: result.slots, calendarRequired: result.calendarRequired } };
       },
     }),
     ...availabilityScheduleTools(services),

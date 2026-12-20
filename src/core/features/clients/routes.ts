@@ -4,7 +4,7 @@ import type { AppEnvironment } from "../../app/context";
 import { validate } from "../../shared/validation";
 import { apiError } from "../../shared/http";
 
-const pagination = z.object({ limit: z.coerce.number().int().min(1).max(100).default(100), offset: z.coerce.number().int().min(0).max(1_000_000).default(0) });
+const pagination = z.object({ limit: z.coerce.number().int().min(1).max(100).default(100), offset: z.coerce.number().int().min(0).default(0) });
 
 /** Native operator session only. No public email lookup or remembered-details
  * authority is provided by this read-only scheduling-history door.

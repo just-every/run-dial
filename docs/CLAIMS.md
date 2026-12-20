@@ -2,7 +2,7 @@
 
 # Implemented contract claims
 
-The contract census is 90 done / 37 partial / 62 missing (189 clauses).
+The contract census is 90 done / 38 partial / 61 missing (189 clauses).
 
 Read each claim with its full requirement and acceptance in [CONTRACT.md](../CONTRACT.md). A partial or missing claim keeps its remaining work explicit.
 
@@ -524,7 +524,7 @@ Gap: None.
 
 BOOK-011 is done: Attendance.
 
-Evidence: `tests/booking-axe.test.mjs` ("public booking, operator and public-site accessibility sweep at desktop and mobile"), `tests/booking-axe/keyboard-bookings.mjs`, `tests/move-in-runtime.test.mjs`, `tests/person-erasure.test.mjs`
+Evidence: `tests/booking-axe.test.mjs` ("public booking, operator and public-site accessibility sweep at desktop and mobile"), `tests/booking-axe/keyboard-bookings.mjs`, `tests/move-in-runtime.test.mjs`, `tests/person-erasure.test.mjs`, `tests/agent-door/scheduling-policy.test.mjs`
 
 Gap: Role refusals carried by `OPER-001`.
 
@@ -996,11 +996,11 @@ Evidence: `tests/custom-fields.test.mjs`
 
 Gap: None.
 
-AGENT-001 is missing: Agent authority, limits and audit.
+AGENT-001 is partial: Agent authority, limits and audit.
 
-Evidence: None.
+Evidence: `src/agent-door/booking-actions.ts`, `tests/agent-door/scheduling-policy.test.mjs`, `tests/agent-door/booking-opportunity.test.mjs`
 
-Gap: No implementing code yet.
+Gap: Synchronous scheduling and current outcomes on the native host. Finer event and invitee grants, queued work, proposal editing and full admin audit remain.
 
 AGENT-002 is missing: Exception negotiator.
 
@@ -1024,7 +1024,7 @@ AGENT-005 is missing: Meeting happened check.
 
 Evidence: None.
 
-Gap: No agent evidence assembly, attendance proposals or host-confirmation flow ships; BOOK-011 supports manual attendance marks only.
+Gap: Evidence assembly and proposals remain open. BOOK-011 accepts operator or authorized agent testimony.
 
 AGENT-006 is missing: No-show recovery.
 

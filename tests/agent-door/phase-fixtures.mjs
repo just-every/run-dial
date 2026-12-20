@@ -38,5 +38,11 @@ export default async function prepare(context) {
  const requestBody={inviteeName:'Taylor Brooks',inviteeEmail:'synthetic-dial-4@example.invalid',inviteeTimezone:'UTC',note:'Please find another time.',windows:[{date:date.toISOString().slice(0,10),startMinute:1020,endMinute:1080}]};
  const review=await data(`/api/public/events/${profile.handle}/${event.slug}/request/review`,requestBody);
  await data(`/api/public/events/${profile.handle}/${event.slug}/request?nonce=${encodeURIComponent(review.nonce)}`,requestBody);
- return {values:{nativeEvent:event,link,poll,clientTarget,clientSource,agentSlug:'synthetic-dial-agent-'+randomUUID()}};
+ // Only age synthetic fixture time. The signed tool must still enforce the end-time gate.
+ const ended=await db.prepare("SELECT id,current_occurrence_id AS occurrenceId FROM bookings WHERE id=?").bind(sourceBooking.bookingReference).first();
+ const past=new Date(Date.now()-(index+1)*86400000),end=new Date(past.getTime()+1800000).toISOString();
+ await db.prepare("UPDATE booking_occurrences SET start_at=?,end_at=?,occupied_start_at=?,occupied_end_at=?,host_date=? WHERE id=?")
+  .bind(past.toISOString(),end,past.toISOString(),end,past.toISOString().slice(0,10),ended.occurrenceId).run();
+ const slotStart=new Date(date.getTime()+6*3600000).toISOString(),moveStart=new Date(date.getTime()+7*3600000).toISOString();
+ return {values:{ended,slotDay:slotStart.slice(0,10),slotStart,moveStart,nativeEvent:event,link,poll,clientTarget,clientSource,agentSlug:'synthetic-dial-agent-'+randomUUID()}};
 }

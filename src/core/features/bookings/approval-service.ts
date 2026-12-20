@@ -53,15 +53,16 @@ export class ApprovalService {
     }
     token(nonce: string) { return deriveOpaqueToken(nonce, this.deps.runtime.SESSION_SECRET, "booking-approval.v1"); }
     async settings(eventId: string) { return await this.deps.eventTypes.getEventType(eventId) ? this.deps.repository.approvals.settings(eventId) : undefined; }
-    async saveSettings(eventId: string, input: ApprovalSettings) {
+    async saveSettings(eventId: string, input: ApprovalSettings, preserveRequired = false) {
         const event = await this.deps.eventTypes.getEventType(eventId);
         if (!event)
             return { kind: "not_found" as const };
         if(input.windowHours>168)return {kind:"approval_window_too_long" as const};
-        await this.deps.repository.approvals.saveSettings(eventId, input);
+        if (!await this.deps.repository.approvals.saveSettings(eventId, input, preserveRequired))
+            return { kind: "host_approval_required" as const };
         return { kind: "saved" as const, settings: input };
     }
-    async pending() { return (await this.deps.repository.approvals.pending()).map(request => ({ id: request.id, bookingId: request.bookingId, state: request.state, inviteeName: request.inviteeName, inviteeEmail: request.inviteeEmail, eventTitle: request.eventTitle, startAt: request.startAt, endAt: request.endAt, expiresAt: request.expiresAt,...(request.paymentJson?{payment:publicApprovalPayment(approvalPayment(request.paymentJson))}:{}) })); }
+    async pending(page?: { limit: number; offset: number }) { return (await this.deps.repository.approvals.pending(page)).map(request => ({ id: request.id, bookingId: request.bookingId, state: request.state, inviteeName: request.inviteeName, inviteeEmail: request.inviteeEmail, eventTitle: request.eventTitle, startAt: request.startAt, endAt: request.endAt, expiresAt: request.expiresAt,...(request.paymentJson?{payment:publicApprovalPayment(approvalPayment(request.paymentJson))}:{}) })); }
     async due() { return this.deps.repository.approvals.due(); }
     async emails(input: Parameters<typeof approvalMail>[0], state: ApprovalRequest["state"]) {
         return [approvalMail(input, input.inviteeEmail, state), ...(await this.deps.repository.listOperatorRecipients()).map(({ email, id, generation }) => approvalMail({ ...input, hostUrl: new URL("/app/bookings", this.deps.runtime.APP_URL).toString() }, email, state, { id, generation }))];

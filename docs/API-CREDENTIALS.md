@@ -33,6 +33,30 @@ Save the returned receipt `id`, `revision` and `recordedAt`. Retry the identical
 
 Only native bookings with an event type in scope are eligible. One current association follows the booking through reschedules. A receipt records a machine assertion at Dial's server time. Independently verify the expected application and installation, current upstream facts, host attendance, payment and consent before acting. Visitor attribution and operator annotations provide separate evidence. This write sends no notices and changes no campaign count.
 
+### Read the current outcomes for one opportunity
+
+Choose **Machine application** and **Read linked outcomes for one host**.
+Register a single host and upstream installation, with `scopes` set to
+`["opportunities:read"]`. Exchange using that scope. A link writer needs
+separate permission to read. Personal credentials, team or workspace grants
+and delegated OAuth clients cannot obtain this scope.
+
+Use `POST /api/v1/booking-outcomes` with the bearer in the authorization header
+and the exact case-sensitive pair in the JSON body. This is a read. Using the
+body keeps the identifiers out of URLs.
+
+```json
+{"installationId":"west_01","opportunityId":"opp_42","limit":50,"offset":0}
+```
+
+Page `bookings` by offset against `totalCount` (up to 100 per page). Each item
+has the booking ID, current state, occurrence ID and times, attendance status
+and mark time when known, and current machine association. Check the writer
+application and evidence separately. Corrections, withdrawals and host transfers
+affect the next read. A cancellation keeps its link. No visitor contact details
+or management URLs are included. Signed Business agents use
+`dial.bookings.outcomes` with separate `dial:outcomes` consent.
+
 ### Reproduce locally
 
 With the pinned toolchain installed, run `corepack pnpm@10.12.4 run build` and `node --test tests/agent-door/booking-opportunity.test.mjs`. The disposable Worker uses synthetic applications, held queues and an isolated provider edge. The test books through public selection and confirmation, moves one booking, then dates its current occurrence in the past to exercise both host marks. It pages [the exact pair](../src/agent-door/README.md) across dates after a host transfer, cancellation, writer revocation and restart. It prints the fresh downstream booking reference, occurrence, receipt, attendance change and exact drill-through arguments. Use those dates with [the report calls](../src/agent-door/README.md). The illustrative ID above expires with its lab. No external system is contacted to verify a deal.

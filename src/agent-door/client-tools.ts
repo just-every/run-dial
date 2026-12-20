@@ -6,7 +6,7 @@ import { stateDigest } from "./booking-native-state";
 import { nativeTool,objectOutput,standard } from "./native-tool";
 
 const email = z.string().trim().email().max(320);
-const page = z.object({ limit: z.number().int().min(1).max(100).default(100), offset: z.number().int().min(0).max(1_000_000).default(0) }).strict();
+const page = z.object({ limit: z.number().int().min(1).max(100).default(100), offset: z.number().int().min(0).default(0) }).strict();
 const sensitive = (measure: number) => [{ class: "sensitive" as const, facts: { measure, kind: "client scheduling records" } }];
 
 export function clientTools(services: AppServices): ToolDefinition[] {
@@ -17,7 +17,7 @@ export function clientTools(services: AppServices): ToolDefinition[] {
     return `dial://clients/${profile.id}`;
   };
   const known = async (address: string) => {
-    if (!(await services.clients.history(address, 1, 0)).totalCount) throw new ToolRefusal("client_not_found");
+    if (!(await services.clients.history(address, 1, 0, true)).totalCount) throw new ToolRefusal("client_not_found");
     return records.details(address);
   };
   const revision = async (address: string) => (await records.profile(address))?.revision ?? 0;
@@ -25,15 +25,16 @@ export function clientTools(services: AppServices): ToolDefinition[] {
     nativeTool({
       name: "dial.clients.list", title: "List clients", description: "Read primary-invitee client identities and booking counts, including merged aliases. Paginated up to 100 clients.",
       scope: "dial:read", readOnly: true, input: page, outputSchema: objectOutput, classes: ["sensitive"], clauses: ["CLIENT-001"],
-      classify: async args => sensitive((await services.clients.list(args.limit, args.offset)).clients.length),
-      run: async args => ({ result: await services.clients.list(args.limit, args.offset) }),
+      classify: async args => sensitive((await services.clients.list(args.limit, args.offset, true)).clients.length),
+      run: async args => ({ result: await services.clients.list(args.limit, args.offset, true) }),
     }),
     nativeTool({
       name: "dial.clients.history", title: "Read client history", description: "Read native client notes, text fields, aliases and paginated bookings with answers, attendance, payment state and annotations. No booking manage capabilities.",
       scope: "dial:read", readOnly: true, input: page.extend({ email }).strict(), outputSchema: objectOutput, classes: ["sensitive"], clauses: ["CLIENT-001", "CUSTOM-002"], untrusted: true,
-      classify: async args => sensitive((await services.clients.history(args.email, args.limit, args.offset)).ids.length + 1),
+      classify: async args => sensitive((await services.clients.history(args.email, args.limit, args.offset, true)).ids.length + 1),
       async run(args) {
-        const history = await services.clients.history(args.email, args.limit, args.offset);
+        const history = await services.clients.history(args.email, args.limit, args.offset, true);
+        if (!history.totalCount) throw new ToolRefusal("client_not_found");
         const bookings = [];
         for (const id of history.ids) {
           const booking = await services.bookings.getForOperator(id);

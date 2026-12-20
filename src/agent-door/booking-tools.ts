@@ -1,3 +1,5 @@
+import { z } from "zod";
+import { bookingActions } from "./booking-actions";
 import { ToolRefusal } from "../../modules/agent-door/errors.ts";
 import type { ToolDefinition } from "../../modules/agent-door/types.ts";
 import type { AppServices } from "../core/app/services";
@@ -28,7 +30,7 @@ export function bookingTools(services: AppServices): ToolDefinition[] {
           const page = await opportunityBookings(ctx.db, { installationId, opportunityId, hostId: profile.id }, { ...filters, ...bounds });
           return { result: { ...page, limit: filters.limit, offset: filters.offset, hostTimezone: profile.timezone } };
         }
-        const result = await services.bookings.listForOperatorWithCount({ ...filters, ...bounds });
+        const result = await services.bookings.listForOperatorWithCount({ nativeHostOnly: true, ...filters, ...bounds });
         return { result: { bookings: result.bookings.map(bookingResult), totalCount: result.totalCount, limit: filters.limit, offset: filters.offset, hostTimezone: profile?.timezone ?? null } };
       },
     }),
@@ -41,6 +43,24 @@ export function bookingTools(services: AppServices): ToolDefinition[] {
         return { result: bookingResult(required(await services.bookings.getForOperator(id))) };
       },
     }),
+    nativeTool({
+      name: "dial.bookings.outcomes", title: "Check current booking outcomes", scope: "dial:outcomes", readOnly: true,
+      description: "Supply a booking id or both case-sensitive installationId and opportunityId. Returns only native-host state, current occurrence, current machine association and attendance status and time. Page pairs by offset and limit. Verify writer and evidence independently.",
+      input: z.object({ hostId: z.never().optional(), teamId: z.never().optional(),
+        id: bookingId.shape.id.optional(), installationId: bookingList.shape.installationId,
+        opportunityId: bookingList.shape.opportunityId, limit: bookingList.shape.limit, offset: bookingList.shape.offset,
+      }).strict().refine(args => args.id ? !args.installationId && !args.opportunityId && !args.offset : args.installationId && args.opportunityId),
+      outputSchema: objectOutput, classes: ["sensitive"], clauses: ["BOOK-004", "BOOK-011", "REPORT-001"],
+      classify: args => bookingReadClass(args.id ? 1 : args.limit),
+      async run({ id, installationId, opportunityId, limit, offset }, ctx) {
+        const host = required(await services.hostProfile.getProfile());
+        const lookup = id ? { id } : { installationId: required(installationId), opportunityId: required(opportunityId) };
+        const result = await opportunityBookings(ctx.db, { ...lookup, hostId: host.id }, { limit, offset });
+        if (id && !result.totalCount) throw new ToolRefusal("not_found");
+        return { result };
+      },
+    }),
+    ...bookingActions(services),
     ...bookingApprovalTools(services), ...bookingCalendarTools(services),
     ...requestTools(services), ...reportingTools(services), ...deliveryTools(services),
   ];

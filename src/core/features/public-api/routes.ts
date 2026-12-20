@@ -1,7 +1,7 @@
 import { offeredTimeRoutes } from "./offered-times";
 import { Hono } from "hono";
 import { opportunityRoutes } from "./opportunities";
-import { authenticateCredential, offerScope, opportunityScope, requireScope } from "../api-credentials";
+import { authenticateCredential, offerScope, outcomeScope, opportunityScope, requireScope } from "../api-credentials";
 import { BookingsRepository } from "../bookings";
 import { createId } from "../../shared/ids";
 import { validate } from "../../shared/validation";
@@ -26,7 +26,7 @@ export const publicApiRoutes=new Hono<ApiEnvironment>()
     const configurationRead=read&&(path.includes("event-types")||path.includes("teams")||path.includes("polls"))&&credential.scopes.includes("event-types:manage");
     const offerPath = path === "/api/v1/offered-times" || path === "/api/v1/offered-times/events";
     const offerAvailability = path === "/api/v1/availability" && read && credential.hostId && credential.scopes.includes(offerScope);
-    const requiredScope = path === "/api/v1/booking-opportunities" ? opportunityScope : offerPath ? offerScope : scope;
+    const requiredScope = path === "/api/v1/booking-outcomes" ? outcomeScope : path === "/api/v1/booking-opportunities" ? opportunityScope : offerPath ? offerScope : scope;
     const denied=offerAvailability||path.endsWith("/openapi.json")||configurationRead?undefined:await requireScope(c,credential,requiredScope);if(denied)return denied;
     if(!await hostAllowed(c,credential))return refusal(c,404,"not_found","This record does not exist.");
     await next();

@@ -11,6 +11,13 @@ export const opportunityInput = z.object({
   supersedes: dialId.nullable(),
 }).strict();
 
+export const outcomeInput = z.object({
+  installationId: opportunityInput.shape.installationId,
+  opportunityId: z.string().regex(opportunityReference),
+  limit: z.number().int().min(1).max(100).default(50),
+  offset: z.number().int().min(0).default(0),
+}).strict();
+
 const instant=z.string().datetime({offset:true}).transform(value=>new Date(value).toISOString());
 export const offeredTimesInput = z.object({
   eventTypeId: z.string().regex(/^[0-9A-Z]{26}$/),
