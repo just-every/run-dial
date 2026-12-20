@@ -39,7 +39,33 @@ IDs, contact details and capabilities out of public links. A machine application
 can [associate an exact booking](../../docs/API-CREDENTIALS.md#link-a-booking-to-a-sales-opportunity)
 through the private integration flow. No agent tool writes these links.
 
-With `dial:read` and native owner authority, run these calls using host dates.
+With `dial:read` and native owner authority, find bookings for one known pair
+without knowing the campaign, booking ID or dates. Supply both case-sensitive
+IDs together (1–128 ASCII letters, digits, underscores or hyphens each).
+
+```text
+dial.bookings.list({"installationId":"west_01","opportunityId":"opp_42","limit":1,"offset":0})
+dial.bookings.list({"installationId":"west_01","opportunityId":"opp_42","limit":1,"offset":1})
+```
+
+Only the latest machine receipt per booking on the native host qualifies.
+The compact rows include `id`, `state`, `opportunityAssociation`, current
+`occurrence` ID and start/end instants, and the host's current attendance
+mark or null. Use `dial.bookings.read` with the returned `id` for detail.
+Additional list filters narrow the matches before paging. Default order is
+current start then booking ID. Advance `offset` by `limit` (default 100,
+maximum 500) until reaching `totalCount`. Pages are live. Restart at zero
+after moves or corrections. An empty result says nothing about other hosts.
+
+Check the receipt's application against the expected writer for this installation.
+Even an authorized writer can link the wrong booking. Recheck the pair and
+booking against the upstream record under independent authority. Check attendance
+separately from the link and scheduled time. A cancellation keeps the link,
+a correction replaces it, and withdrawal removes it from discovery. Owner
+history retains the revisions. Revoking the writer stops new writes and leaves
+its receipts intact. Dial makes no upstream request.
+
+For campaign reporting, run these calls using host dates.
 The first call counts the campaign. Page the second call with `limit` and
 `offset` to inspect its currently attended bookings. Use `tile: "created"`
 without a bucket to include unmarked bookings created in the period.
@@ -57,8 +83,7 @@ Otherwise check its `bookingReference` equals that ID, verify the expected
 `opportunityId` in that installation under separate authority. Recheck
 current upstream facts independently before acting. This receipt only
 records who linked the records, how and when. It proves no qualification,
-attendance, payment or consent. There is no opportunity search or upstream
-fetch here. Re-read the report after a move or correction.
+attendance, payment or consent. Re-read the report after a move or correction.
 
 In `dial.delivery.list`, match the booking's current `occurrence.id` to
 `occurrenceId`. Filter `recipientRole` for `guest` or `invitee` and use

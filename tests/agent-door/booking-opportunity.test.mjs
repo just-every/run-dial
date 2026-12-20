@@ -13,9 +13,9 @@ contract(["REPORT-001", "BOOK-011", "LINK-003"], "machine receipts follow only t
     assert.equal(response.status, status, path);
     if (status !== 204) return response.json();
   };
-  const visitor = async (path, input, status) => {
+  const visitor = async (path, input, status, ip = 240) => {
     const response = await request(origin + path, { method: input ? "POST" : "GET",
-      headers: { Origin: origin, "Content-Type": "application/json", "CF-Connecting-IP": "192.0.2.240" },
+      headers: { Origin: origin, "Content-Type": "application/json", "CF-Connecting-IP": "192.0.2." + ip },
       body: JSON.stringify(input) });
     if (status) assert.equal(response.status, status);
     else assert.ok(response.ok, "visitor HTTP " + response.status);
@@ -31,14 +31,15 @@ contract(["REPORT-001", "BOOK-011", "LINK-003"], "machine receipts follow only t
     const event = await owner("/api/app/event-types", eventInput("sales"), 201);
     await owner(`/api/app/event-types/${event.id}/publish`, {});
     const day = offset => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
-    const slot = hour => ({ startAt: day(21) + "T" + hour + ":00:00.000Z", inviteeTimezone: "UTC" });
+    const slot = (hour, offset = 21) => ({ startAt: day(offset) + "T" + hour + ":00:00.000Z", inviteeTimezone: "UTC" });
     const base = `/api/public/book/${profile.handle}/sales`;
     const attribution = { source: "deal-42", utm_campaign: "Launch" };
-    const book = async hour => {
-      const { nonce } = await visitor(base + "/selection", slot(hour));
-      const input = { ...slot(hour), nonce, attribution, name: "Synthetic Buyer", email: "buyer@example.invalid", answers: {} };
-      await visitor(base + "/confirm", { ...input, attribution: { ...attribution, opportunityId: "deal-42" } }, 400);
-      return visitor(base + "/confirm", input);
+    const book = async (hour, offset, route = base, tags = attribution) => {
+      const visit = (path, body, status) => visitor(route + path, body, status, offset);
+      const { nonce } = await visit("/selection", slot(hour, offset));
+      const input = { ...slot(hour, offset), nonce, attribution: tags, name: "Synthetic Buyer", email: offset ? `buyer${offset}@example.invalid` : "buyer@example.invalid", answers: {} };
+      await visit("/confirm", { ...input, attribution: { ...attribution, opportunityId: "deal-42" } }, 400);
+      return visit("/confirm", input);
     };
     const { bookingReference, manageUrl } = await book(12);
     const other = (await book(16)).bookingReference;
@@ -122,15 +123,33 @@ contract(["REPORT-001", "BOOK-011", "LINK-003"], "machine receipts follow only t
     assert.deepEqual(linked.find(row => row.id === bookingReference).opportunityAssociation, association);
     assert.equal(linked.find(row => row.id === other).opportunityAssociation, null);
     assert.ok(!JSON.stringify(linked).includes("opp_41"));
+    const list = "dial.bookings.list";
+    const pair = { installationId: "west_01", opportunityId: "opp_42" };
+    const find = (filters = {}) => read(list, { ...pair, ...filters });
+    const exact = await find();
+    assert.deepEqual(exact.bookings.map(row => row.id), [bookingReference]);
+    assert.deepEqual(exact.bookings[0].opportunityAssociation, association);
+    for (const filters of [{ opportunityId: "opp_41" }, { opportunityId: "OPP_42" }, { installationId: "West_01" }]) {
+      assert.equal((await find(filters)).totalCount, 0);
+    }
+    for (const invalid of [{ opportunityId: "opp_42" }, { installationId: "west_01" }, { ...pair, opportunityId: "opp_42 " }]) {
+      assert.equal(errorCode(await tool(list, invalid)), "invalid_arguments");
+    }
+    const refused = await tool(list, pair, "events:read");
+    assert.equal(refused.status, 403);
+    assert.equal(refused.result, undefined);
     // Even identical opaque IDs at different installations are distinct.
     const control = { ...link, installationId: "east_02", bookingReference: other, opportunityId: "opp_42" };
     const third = await associate(foreign, control, 201);
     const both = await rows();
     assert.equal(both.find(row => row.id === other).opportunityAssociation.installationId, "east_02");
     assert.deepEqual(both.find(row => row.id === bookingReference).opportunityAssociation, association);
+    assert.deepEqual((await find()).bookings, exact.bookings);
+    assert.deepEqual((await find({ installationId: "east_02" })).bookings.map(row => row.id), [other]);
     const unlink = { ...control, opportunityId: null, supersedes: third.id };
     await associate(foreign, unlink, 201);
     assert.equal((await rows()).find(row => row.id === other).opportunityAssociation, null);
+    assert.equal((await find({ installationId: "east_02" })).totalCount, 0);
     const manage = "/api/public" + new URL(manageUrl).pathname;
     const selection = await visitor(manage + "/reschedule/selection", slot(14));
     const moved = await visitor(manage + "/reschedule", { ...slot(14), nonce: selection.nonce });
@@ -141,6 +160,10 @@ contract(["REPORT-001", "BOOK-011", "LINK-003"], "machine receipts follow only t
     assert.notEqual(changed.occurrence.id, detail.occurrence.id);
     assert.equal(changed.occurrence.startAt, slot(14).startAt);
     assert.deepEqual(changed.opportunityAssociation, association);
+    const [rescheduled] = (await find()).bookings;
+    assert.equal(rescheduled.occurrence.id, changed.occurrence.id);
+    assert.equal(rescheduled.occurrence.startAt, slot(14).startAt);
+    assert.equal(rescheduled.attendance, null);
     const mark = (status, expected) => owner(path + "/attendance", { status, note: "Host testimony" }, expected);
     await mark("attended", 409);
     // Age only the synthetic current occurrence. Both judgments use the real end-time gate.
@@ -151,10 +174,54 @@ contract(["REPORT-001", "BOOK-011", "LINK-003"], "machine receipts follow only t
     const [missed] = await rows("attendance", "no_show");
     assert.equal(missed.attendance.status, "no_show");
     assert.deepEqual(missed.opportunityAssociation, association);
+    assert.equal((await find()).bookings[0].attendance.status, "no_show");
     await mark("attended");
+
+    // Different dates and campaigns, including a visitor who supplied both IDs as text.
+    const tags = { source: "opp_42", utm_campaign: "west_01" };
+    const transferred = await owner("/api/app/event-types", eventInput("separate"), 201);
+    await owner(`/api/app/event-types/${transferred.id}/publish`, {});
+    const hidden = await book(10, 7, base.replace("/sales", "/separate"), tags);
+    const cancelled = await book(11, 12, base, tags);
+    const upcoming = await book(13, 32, base, tags);
+    const lookalike = await book(15, 8, base, tags);
+    for (const booking of [hidden, cancelled, upcoming]) {
+      await associate(machine, { ...pair, bookingReference: booking.bookingReference, supersedes: null }, 201);
+    }
+    await visitor("/api/public" + new URL(cancelled.manageUrl).pathname + "/cancel", { reason: "Plans changed" });
+    assert.equal((await find()).totalCount, 4);
+    // Seed a separate active person without sending an invitation. Transfer via the owner door.
+    const operatorId = randomUUID();
+    await db.prepare(`INSERT INTO oa_operators(id,email,display_name,role,status,created_at)
+      VALUES (?, 'separate@example.invalid', 'Separate Host', 'member', 'active', ?)`).bind(operatorId, Date.now()).run();
+    const separate = await owner("/api/app/api-hosts", { operatorId }, 201);
+    await owner(`/api/app/api-hosts/${separate.id}/events`, { eventTypeId: transferred.id, transferBookings: true });
+    assert.equal((await find({ eventTypeId: transferred.id })).totalCount, 0);
     await owner(apps + "/" + west.application.id + "/revoke", {}, 204);
     await associate(renewed, { ...correction, supersedes: second.id, opportunityId: null }, 401);
     await runtime.restart();
+    const pages = [];
+    for (let offset = 0; offset <= 3; offset++) {
+      const page = await find({ limit: 1, offset });
+      assert.deepEqual([page.totalCount, page.limit, page.offset, page.bookings.length], [3, 1, offset, offset < 3 ? 1 : 0]);
+      pages.push(...page.bookings);
+    }
+    assert.deepEqual(pages.map(row => row.id), [bookingReference, cancelled.bookingReference, upcoming.bookingReference]);
+    assert.deepEqual((await find()).bookings, pages);
+    assert.deepEqual(pages[0].opportunityAssociation, association);
+    assert.deepEqual(pages[0].occurrence, { id: changed.occurrence.id, startAt: start, endAt: end });
+    assert.equal(pages[0].attendance.status, "attended");
+    assert.equal(pages[1].state, "cancelled");
+    assert.equal(pages[1].attendance, null);
+    assert.equal(pages[2].occurrence.startAt, slot(13, 32).startAt);
+    for (const row of pages) {
+      assert.equal(row.opportunityAssociation.bookingReference, row.id);
+      assert.equal(row.opportunityAssociation.applicationId, west.application.id);
+    }
+    assert.ok(!JSON.stringify(pages).includes(lookalike.bookingReference));
+    assert.deepEqual((await find({ attendance: "attended" })).bookings, [pages[0]]);
+    assert.equal((await find({ installationId: "east_02" })).totalCount, 0);
+    console.log(JSON.stringify({ list, pair, pages: pages.map(row => [row.id, row.state, row.occurrence.startAt, row.attendance?.status]) }));
     const [held] = await rows("attendance", "attended");
     assert.equal(held.id, bookingReference);
     assert.equal(held.occurrence.id, changed.occurrence.id);

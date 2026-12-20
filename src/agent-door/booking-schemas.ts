@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { opportunityReference } from "../core/features/api-credentials";
 import { hostDateSchema, ianaTimeZoneSchema } from "../core/shared/scheduling";
 import { hasSupportedInstantPrecision } from "../core/shared/instants";
 
@@ -10,6 +11,8 @@ export const bookingInstant = z.string().datetime({ offset: true })
 
 /** The native operator list rules, without the HTTP string encoding of booleans. */
 export const bookingList = z.object({
+  installationId: z.string().regex(opportunityReference).optional(),
+  opportunityId: z.string().regex(opportunityReference).optional(),
   attendance: z.enum(["attended", "no_show", "unmarked"]).optional(),
   rescheduleRequest: z.enum(["open", "picked", "expired", "cancelled"]).optional(),
   state: z.enum(["confirmed", "cancelled", "rescheduled"]).optional(),
@@ -22,6 +25,8 @@ export const bookingList = z.object({
   offset: z.number().int().min(0).max(1_000_000).default(0),
   deliveryFailed: z.boolean().optional(), query: z.string().trim().min(1).max(160).optional(),
 }).strict().superRefine((input, context) => {
+  if (Boolean(input.installationId) !== Boolean(input.opportunityId))
+    context.addIssue({ code: "custom", message: "Supply installationId and opportunityId together." });
   if (input.fromDate && input.throughDate && input.fromDate > input.throughDate)
     context.addIssue({ code: "custom", path: ["throughDate"], message: "The end must follow the start." });
   if ((input.fromDate || input.throughDate) && (input.from || input.to))

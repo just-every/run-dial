@@ -1,6 +1,7 @@
 import { ToolRefusal } from "../../modules/agent-door/errors.ts";
 import type { ToolDefinition } from "../../modules/agent-door/types.ts";
 import type { AppServices } from "../core/app/services";
+import { opportunityBookings } from "../core/features/bookings/opportunities";
 import { hostDateFilterBounds } from "../core/features/bookings/operator-date-filters";
 import { bookingApprovalTools } from "./booking-approvals";
 import { bookingCalendarTools } from "./booking-calendar";
@@ -16,13 +17,17 @@ export function bookingTools(services: AppServices): ToolDefinition[] {
   return [
     nativeTool({
       name: "dial.bookings.list", title: "List bookings", scope: "dial:read", readOnly: true,
-      description: "List bookings with submitted source and UTM attribution. Host dates use the host profile zone. Returns up to 500 safe records and totalCount; default 100.",
+      description: "List bookings with submitted source and UTM attribution. Supply installationId and opportunityId together for exact current machine links on the native host, across all dates by default. This returns compact booking references, writer receipts, current times and independent attendance. Verify the writer and upstream facts separately. Host dates use the host profile zone. Returns up to 500 safe records and totalCount; default 100.",
       input: bookingList, outputSchema: objectOutput, classes: ["sensitive"], clauses: ["BOOK-004", "REPORT-002"], untrusted: true,
       classify: args => bookingReadClass(args.limit),
-      async run({ fromDate, throughDate, ...filters }) {
+      async run({ fromDate, throughDate, installationId, opportunityId, ...filters }, ctx) {
         const profile = await services.hostProfile.getProfile();
-        if ((fromDate || throughDate) && !profile) throw new ToolRefusal("host_profile_required");
+        if ((fromDate || throughDate || installationId) && !profile) throw new ToolRefusal("host_profile_required");
         const bounds = profile ? hostDateFilterBounds(fromDate, throughDate, profile.timezone) : {};
+        if (installationId && opportunityId && profile) {
+          const page = await opportunityBookings(ctx.db, { installationId, opportunityId, hostId: profile.id }, { ...filters, ...bounds });
+          return { result: { ...page, limit: filters.limit, offset: filters.offset, hostTimezone: profile.timezone } };
+        }
         const result = await services.bookings.listForOperatorWithCount({ ...filters, ...bounds });
         return { result: { bookings: result.bookings.map(bookingResult), totalCount: result.totalCount, limit: filters.limit, offset: filters.offset, hostTimezone: profile?.timezone ?? null } };
       },

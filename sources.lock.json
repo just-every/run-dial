@@ -983,7 +983,7 @@
       "executable": false
     },
     "docs/API-CREDENTIALS.md": {
-      "sha256": "9bed9db3530a15a17ddcd93aa280845d645b3aa2bcf9ac47ea473822df87c3f7",
+      "sha256": "64b8b3ee3d4f8dfa097d4b28e5a3dc02e4524366a68df0a935d3468e3f36a5b6",
       "executable": false
     },
     "docs/backups.md": {
@@ -5407,11 +5407,11 @@
       "executable": false
     },
     "src/agent-door/booking-schemas.ts": {
-      "sha256": "de17889015c57e3f0983e3d86d8bae2b588f9221e7dbe224b1413861fa8518f9",
+      "sha256": "eb3d5a4581f4dce9c67deedc712b6d7b589a7d9cadafa72c9d78ff5e2df2fced",
       "executable": false
     },
     "src/agent-door/booking-tools.ts": {
-      "sha256": "5b74bd821a6cca64a456029a46cce901bb98e0c6dc1c30c9af3f7daa7d3b6df1",
+      "sha256": "2c1476f926d3f9f70fc9da90c812aa89a5041a5501516be7936a5990a5512a26",
       "executable": false
     },
     "src/agent-door/brand-tools.ts": {
@@ -5503,7 +5503,7 @@
       "executable": false
     },
     "src/agent-door/README.md": {
-      "sha256": "f935f0fed3ef4cd000560954afcdd54a0e404f850e07f44e20aefafe0588bafb",
+      "sha256": "e0eebcbbdc47963f2a401024fe11804c0141b0b0efcc2b15444d5f889adbb040",
       "executable": false
     },
     "src/agent-door/registry-metadata.ts": {
@@ -6287,7 +6287,7 @@
       "executable": false
     },
     "src/core/features/bookings/opportunities.ts": {
-      "sha256": "11de71357557843b4f73b5f65ff1b1c1022ee1640745286e20f7fffaecf4c1ad",
+      "sha256": "91fbf07606d2dcb1eb2f43b2ff4cbbc01782cfb87bed33ce67483c467c6a5e21",
       "executable": false
     },
     "src/core/features/bookings/paid-confirmation.ts": {
@@ -9279,7 +9279,7 @@
       "executable": false
     },
     "tests/agent-door/booking-opportunity.test.mjs": {
-      "sha256": "ef70874bc5c11cb68fb57d67693aba6eeddacaea9f50c46f52552afbca733810",
+      "sha256": "0d9e283a081f9da8deb09126dd09a7f38dbda53c46c3cba1f9f5ca8b74bee806",
       "executable": false
     },
     "tests/agent-door/campaign-attendance.test.mjs": {

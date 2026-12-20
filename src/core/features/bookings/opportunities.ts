@@ -1,3 +1,6 @@
+import { nowIso } from "../../shared/ids";
+import { operatorBookingOrder, operatorBookingWhere, type OperatorBookingFilters } from "./operator-filters";
+
 type Association = {
   id: string;
   revision: number;
@@ -26,4 +29,43 @@ export async function reportOpportunities(db: D1Database, bookingIds: string[]) 
 export async function opportunityHistory(db: D1Database, bookingId: string) {
   return (await db.prepare(`SELECT ${fields} FROM booking_opportunities WHERE booking_id=? ORDER BY revision`)
     .bind(bookingId).all<Association>()).results;
+}
+
+type Match = Association & {
+  state: string;
+  occurrenceId: string;
+  startAt: string;
+  endAt: string;
+  status: string | null;
+  markedAt: string | null;
+};
+
+// Resolve the latest revision across ALL installations, including withdrawals.
+// The single native host owns unassigned events. A transfer takes effect on read.
+export async function opportunityBookings(db: D1Database,
+  pair: { installationId: string; opportunityId: string; hostId: string },
+  filters: OperatorBookingFilters & { limit: number; offset: number }) {
+  const { clause, values } = operatorBookingWhere(filters, nowIso());
+  const members = `FROM (SELECT ${fields} FROM booking_opportunities) r
+    JOIN bookings b ON b.id=r.bookingReference
+    JOIN booking_occurrences o ON ${clause}
+    LEFT JOIN api_event_hosts h ON h.event_type_id=b.event_type_id
+    LEFT JOIN booking_attendance a ON a.booking_id=b.id
+    WHERE r.installationId=? AND r.opportunityId=?
+      AND b.event_type_id IS NOT NULL AND b.imported=0 AND (h.host_id IS NULL OR h.host_id=?)
+      AND r.id=(SELECT id FROM booking_opportunities WHERE booking_id=b.id ORDER BY revision DESC LIMIT 1)`;
+  const args = [...values, pair.installationId, pair.opportunityId, pair.hostId];
+  // Keep provenance, count and page in one read transaction.
+  const [count, page] = await db.batch([
+    db.prepare(`SELECT count(*) AS totalCount ${members}`).bind(...args),
+    db.prepare(`SELECT r.*, b.state, o.id AS occurrenceId, o.start_at AS startAt, o.end_at AS endAt,
+      a.status, a.marked_at AS markedAt ${members} ORDER BY ${operatorBookingOrder(filters)} LIMIT ? OFFSET ?`)
+      .bind(...args, filters.limit, filters.offset),
+  ]);
+  const bookings = (page.results as Match[]).map(({ state, occurrenceId, startAt, endAt, status, markedAt, ...opportunityAssociation }) => ({
+    id: opportunityAssociation.bookingReference, state, opportunityAssociation,
+    occurrence: { id: occurrenceId, startAt, endAt },
+    attendance: status ? { status, markedAt } : null,
+  }));
+  return { bookings, totalCount: (count.results[0] as { totalCount: number }).totalCount };
 }

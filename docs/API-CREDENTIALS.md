@@ -35,7 +35,7 @@ Only native bookings with an event type in scope are eligible. One current assoc
 
 ### Reproduce locally
 
-With the pinned toolchain installed, run `corepack pnpm@10.12.4 run build` and `node --test tests/agent-door/booking-opportunity.test.mjs`. The disposable Worker uses synthetic applications, held queues and an isolated provider edge. The test books twice through public selection and confirmation, moves one booking, then dates its current occurrence in the past to exercise both host marks. It prints the fresh downstream booking reference, occurrence, receipt, attendance change and exact drill-through arguments. Use those dates with [the report calls](../src/agent-door/README.md). The illustrative ID above expires with its lab. No external system is contacted to verify a deal.
+With the pinned toolchain installed, run `corepack pnpm@10.12.4 run build` and `node --test tests/agent-door/booking-opportunity.test.mjs`. The disposable Worker uses synthetic applications, held queues and an isolated provider edge. The test books through public selection and confirmation, moves one booking, then dates its current occurrence in the past to exercise both host marks. It pages [the exact pair](../src/agent-door/README.md) across dates after a host transfer, cancellation, writer revocation and restart. It prints the fresh downstream booking reference, occurrence, receipt, attendance change and exact drill-through arguments. Use those dates with [the report calls](../src/agent-door/README.md). The illustrative ID above expires with its lab. No external system is contacted to verify a deal.
 
 ## Delegated OAuth connection
 
