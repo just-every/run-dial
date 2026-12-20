@@ -6,6 +6,13 @@ selects that file and declares Dial's source identity, actual build outputs, nat
 bindings, public setting names, secret names, provider effects and recovery policy.
 The producer is the exported Base delivery runtime. It contains no product detection.
 
+Managed import adds optional secrets missing from the setup form. Keep the
+broker's `RER_AGENT_INSTALLER_KEYS` out of both spec secret lists, public build
+variables and `rer-setup.json`. The broker supplies the public verification ring
+at runtime. Preserve the optional binding in `deploy.json` for direct deployments.
+Without a ring, Dial still accepts native owner setup and returns an empty 404
+from `POST /api/rer/agent-grants`.
+
 Run `node scripts/projects/integrations.mjs check` to validate the committed source
 selection and generated descriptor/workflow without credentials or network access.
 This is a structural source check, not hosted integration acceptance. Run
@@ -31,9 +38,11 @@ then `pnpm deployment-spec:generate` and commit the result. Verify runs
 
 After building and packaging, run
 `node --test tests/imported-setup.test.mjs tests/delivery/imported-setup.test.mjs`.
-These checks compare the setup secrets with both specs and read `/setup/state`
-from the packaged Worker locally with and without synthetic Stripe settings.
-They also check that an unknown input and a public Connect client ID are refused.
+These checks compare the setup secrets with both specs and reject unknown
+inputs, reserved setup names and a public Connect client ID. They exercise the
+packaged Worker locally with synthetic Stripe settings and the broker binding
+independently present or absent, including owner bootstrap, installer signature
+verification and the native sponsor requirement.
 
 RER reads the owner-claim email and hidden generated token from the canonical
 manifest and uses native `POST /auth/bootstrap` for imported installations.

@@ -685,7 +685,6 @@
     "SETUP_TOKEN"
   ],
   "optionalSecretNames": [
-    "RER_AGENT_INSTALLER_KEYS",
     "MAIL_API_KEY",
     "MAIL_WEBHOOK_KEY",
     "GOOGLE_OAUTH_CLIENT_SECRET",

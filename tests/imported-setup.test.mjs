@@ -11,6 +11,12 @@ test('imported setup secrets keep their required or optional status in the publi
   assert.deepEqual(published.secretNames, policy.secretNames);
   assert.deepEqual(published.optionalSecretNames, policy.optionalSecretNames);
 
+  // Managed import adds secrets omitted from the form, including optional ones.
+  const setupNames = [...manifest.fields.map(field => field.name), ...published.secretNames, ...published.optionalSecretNames];
+  assert.deepEqual(setupNames.filter(name => name.startsWith('RER_')), []);
+  assert.ok(!policy.publicVariableNames.includes('RER_AGENT_INSTALLER_KEYS'));
+  assert.ok(!Object.hasOwn(published.publicVariables, 'RER_AGENT_INSTALLER_KEYS'));
+
   const secrets = manifest.fields.filter(field => field.kind === 'secret');
   assert.ok(secrets.some(field => field.name === 'STRIPE_CONNECT_CLIENT_ID' && field.input === 'entered' && field.required === false));
   for (const { name, required } of secrets) {

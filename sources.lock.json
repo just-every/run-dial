@@ -1731,7 +1731,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "a80c39e60f6824685cb5d14cd423dc3ec0cb894a7d7c988cfad298636f2dc64e",
+      "sha256": "1f1c8cb8d39352a4efd23332d31596585b74fc5425f3b3fee5b610d2bf9adae6",
       "executable": false
     },
     "migrations/core/0001_configuration_spine.sql": {
@@ -4859,7 +4859,7 @@
       "executable": false
     },
     "scripts/delivery/base/packaging.json": {
-      "sha256": "9cb2df279fadf856ed1b45272c89cef087804d848822e2541b4b7072106cdddb",
+      "sha256": "48b36be7cfa9fa6dfbb4e9afc7facef5ed94e9edb357d6b15d20078f21e6f92e",
       "executable": false
     },
     "scripts/delivery/base/paths.mjs": {
@@ -4903,7 +4903,7 @@
       "executable": false
     },
     "scripts/delivery/README.md": {
-      "sha256": "a0200e0034b6a864952204fcb6019d2f2f944c8d5eefb3edad219af8bf77b141",
+      "sha256": "a150f7263904a54c2d7f9c791cd09c5ae911170e688e9f07d0cd1673024e5cef",
       "executable": false
     },
     "scripts/deploy.mjs": {
@@ -10087,7 +10087,7 @@
       "executable": false
     },
     "tests/delivery/imported-setup.test.mjs": {
-      "sha256": "f6e2306c164ef652a567d3753251970956f833d3932af65e3fa3a3e5c1eef562",
+      "sha256": "3d0c3d5c17dcd4be015b7227fa845b7fe18715de2cab505a7b0b82fc64867223",
       "executable": false
     },
     "tests/deploy-adoption.test.mjs": {
@@ -10331,7 +10331,7 @@
       "executable": false
     },
     "tests/imported-setup.test.mjs": {
-      "sha256": "5f9dfae5f82dddcc269e29d15960dfbbdba2813505bcf940b919a03dae6be6c8",
+      "sha256": "d24329861873575553500fa35aea62445560fc3879465d18a5667aff2c138572",
       "executable": false
     },
     "tests/invitee-time.test.mjs": {
