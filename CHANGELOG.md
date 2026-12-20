@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.5.12 — 2026-12-20
+
+Use `GET /docs/agents` with `Accept: application/json` to check public tool
+names, scopes, read hints and requirements before authorizing an agent.
+The declaration reports available deployment identifiers. Verify the active
+artifact independently. Browser requests still receive HTML.
+
+`events:read` admits the change feed. Client and poll changes also require
+`dial:read` and current native access. Transferring an event removes its poll
+history from the old host's results. The participant count must qualify for
+autonomous sensitive access without an applicable daily cap. Use the separate
+poll read for metered or reviewed work. Owners can follow older approvals and
+reviews independently, even through pages with no visible requests.
+
+No migration. Before reverting, isolate `dial.events.list` because 0.5.11 can
+expose poll history. Pause writes and queues, settle decisions and revoke
+affected access. Serve 0.5.11 with those reads isolated on the retained stores.
+Keep 0107, keys, queues, receipts, audit, revocations and retirement records.
+Do not replay deliveries.
+
 ## 0.5.11 — 2026-12-20
 
 Grant the scheduling coordinator each permission separately. It can find open

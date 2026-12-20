@@ -6,7 +6,7 @@ verb with its scope, possible classes and contract clauses.
 Dial mounts one copied `createAgentDoor` in the production Worker, inside native
 archive admission and ahead of application authentication and setup redirects.
 The CLI stays on `rer-v0.2.245`. The door uses Base commit
-`24e5e9d80b010453909014bc019b1d9e863fd5b7`. The copy record acknowledges
+`270c0a32603162ce6a0ac1c945230a0d3fe2e419`. The copy record acknowledges
 Dial's native receipt admission, event visibility and unit fixture adaptations
 against this release. MCP negotiates `2026-07-28` and `2025-11-25`.
 `2025-03-26` refuses with HTTP 400 and JSON-RPC -32022.
@@ -18,12 +18,18 @@ versions of Base that gate optional families. Dial declares its `events:read`
 scope, standard class, exact input/output schemas and native journey. It reads
 Base's retained, access-filtered policy and approval facts through
 `modules/agent-door/events.ts`.
-Existing native client and poll changes are also delivered when their native
-readers still authorize the subscriber. Client metadata also needs `dial:read`,
-native client history and autonomous sensitive permission without a daily cap.
-Use the separate client history tool for metered or reviewed reads. Booking and
-opportunity changes have no retained feed here. Query current records again. This bounded listing does not claim
-subscriptions, signed webhook delivery or events for every native product change.
+Client and poll metadata also need `dial:read`, current native owner access
+and autonomous sensitive permission. A poll transfer hides both tally changes
+and closures from the old host. Returning it restores history only when the
+current policy and grant permit it. Use `dial.polls.read` or `dial.clients.history`
+for metered, reviewed or approval-required work. Booking and opportunity
+changes have no retained feed here. Query current records again. Subscriptions
+and webhook delivery remain unavailable.
+
+On `/agents`, follow older approvals and reviews independently. For each of
+`/agents/api/approvals` and `/agents/api/reviews`, follow its own `Link` header
+with `rel="next"` even after an empty page. Stop when that link is absent.
+Seeing a request grants no additional decision rights.
 
 The scheduling coordinator reads native profiles, event configuration, hours,
 calendar health, bookings, requests, delivery status, reports, clients, polls,
@@ -62,8 +68,14 @@ record checks still apply. Authenticated `tools/list` can be narrower.
 For `dial.events.list`, `events:read` is the primary scope.
 `requirements.eventVisibility.nativeRecordScopes` applies only to results
 from native record readers. Those need `dial:read` and current visibility.
-The `clients` conditions also require existing history and autonomous
-sensitive access without a daily cap. An empty page can advance the cursor.
+`nativeOwner` requires active native ownership. The `clients` conditions require
+current host history and autonomous sensitive access without a sensitive or
+wildcard daily cap. For `polls`, `currentHost` requires the poll to remain on
+this host. `measure: "participantCount"` applies the sensitive rule to the
+current number of participants. It must permit autonomous access and no
+daily limit may apply to that read. These conditions govern individual results.
+Policy and participant approval facts have separate checks. Pass `cursor` as
+`after` until an empty page repeats the cursor.
 
 ### Check the declaration and serving release separately
 

@@ -83,14 +83,18 @@ contract(["BASE-AGENT-013", "BASE-AGENT-010"], "the unclaimed Worker declares pu
         requirements: {
           idempotencyKey: !readOnly,
           ...(name === "dial.events.list" ? { eventVisibility: {
-            nativeRecordScopes: ["dial:read"], clients: { history: true, sensitive: "autonomous", dailyCap: false },
+            nativeRecordScopes: ["dial:read"], nativeOwner: true,
+            clients: { history: true, sensitive: "autonomous", dailyCap: false },
+            polls: { currentHost: true, sensitive: "autonomous", measure: "participantCount", applicableDailyCap: false },
           } } : {}),
         },
       }));
     assert.deepEqual(declaration, { schema: "dial-agent-tools/1", seed: surface.seed, resource: resource.resource, tools });
     const registered = await registeredTools(hosted, surface);
-    assert.deepEqual(declaration.tools.map(({ name, scope, annotations }) => [name, scope, annotations.readOnlyHint]),
-      registered.map(tool => [tool.name, tool.scope, tool.readOnly]));
+    assert.deepEqual(declaration.tools.map(({ name, scope, annotations, classes, requirements }) =>
+      [name, scope, annotations.readOnlyHint, classes, requirements.idempotencyKey, requirements.nativeProofKind]),
+    registered.map(tool => [tool.name, tool.scope, tool.readOnly, tool.classes,
+      tool.inputSchema.required?.includes("idempotency_key") ?? false, tool.proofKind]));
     assert.deepEqual([...new Set(tools.map(tool => tool.scope))].sort(), resource.scopes_supported);
     assert.deepEqual([...html.matchAll(/data-agent-tool="([^"]+)"/g)].map(match => match[1]), tools.map(tool => tool.name));
     for (const [name, scope, read] of [

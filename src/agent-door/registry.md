@@ -1,8 +1,8 @@
 # Native agent registry
 
-Dial declares synchronous native work under `tools`, `policy`, `pause`, `audit`, and `idempotency`. Every call requires the current sponsoring native owner's authority. Classes below are the possible server-computed classes; the proposed effect and current records determine the actual classes.
+Dial declares synchronous native work under `tools`, `policy`, `pause`, `audit`, `idempotency`, and `events`. Every call requires the current sponsoring native owner's authority. Classes below are the possible server-computed classes; the proposed effect and current records determine the actual classes.
 
-Tools that prepare queued work, administer providers or require a native human act remain outside this registry. [The adoption guide](README.md) lists each excluded verb, native location, clauses and reason. No provider cost is registered. The built-in `dial.events.list` uses Base's retained-event adapter (`modules/agent-door/events.ts`), its closed cursor/limit schema and access filtering. Complete product change feeds, subscriptions and webhook delivery remain undeclared.
+Tools that prepare queued work, administer providers or require a native human act remain outside this registry. [The adoption guide](README.md) lists each excluded verb, native location, clauses and reason. No provider cost is registered. The built-in `dial.events.list` uses Base's retained-event adapter (`modules/agent-door/events.ts`), its closed cursor/limit schema and access filtering. See [the JSON declaration](README.md#inspect-the-public-tools-before-requesting-access) for additional client and poll visibility requirements. Complete product change feeds, subscriptions and webhook delivery remain undeclared.
 
 | Tool | Scope | Access | Possible classes | Clauses |
 | --- | --- | --- | --- | --- |

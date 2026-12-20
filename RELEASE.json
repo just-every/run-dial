@@ -1,9 +1,9 @@
 {
-  "version": "0.5.11",
-  "previousVersion": "0.5.10",
+  "version": "0.5.12",
+  "previousVersion": "0.5.11",
   "rer": "0.2.245",
   "date": "2026-12-20",
-  "publicReleaseNotes": "Grant agents separate permissions to find slots, book, move, cancel, mark attendance and check outcomes. Scheduling is silent. Hosts can identify agent actions in booking history and grant a machine access to linked outcomes for one host.",
+  "publicReleaseNotes": "Check tool scopes and read hints before granting access. Poll changes now follow current host rights and sensitive policy. Owners can page back to older approvals and reviews.",
   "screenshots": [
     {
       "path": ".github/assets/screenshots/bookings-1600.webp",
@@ -14,18 +14,13 @@
     }
   ],
   "contractChanges": {
-    "AGENT-001": "Six separately scoped scheduling tools check live native authority, policy and booking revisions.",
-    "BOOK-002": "Agents can claim agreed open slots without overriding availability or sending notices.",
-    "BOOK-008": "Agents can cancel an eligible future occurrence silently.",
-    "BOOK-009": "Agents can move an eligible booking without changing visitor choices.",
-    "BOOK-011": "Attendance can be marked after the end and corrected against the current mark.",
-    "AUTH-008": "A machine application can read linked outcomes for one host and one upstream installation with opportunities:read.",
-    "REPORT-002": "Lookup uses the latest exact association and current host. Attendance is independent of the association.",
-    "CLIENT-001": "Client change metadata requires current native client access and sensitive permission.",
-    "BASE-AGENT-002": "Tool discovery respects the admitted scopes."
+    "POLL-001": "Tally and closure history requires current host access and an autonomous sensitive read for the participant count with no applicable daily cap.",
+    "BASE-AGENT-010": "Retained poll history checks current read permission on each scan. Approval facts keep their own visibility.",
+    "BASE-AGENT-013": "GET /docs/agents offers public registration metadata as JSON alongside the browser reference.",
+    "AGENT-001": "Owners can reach older approval and review requests through pages with no visible items. Decisions still check current rights."
   },
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Back up the stores and check current consent before granting each scope. No migration. To revert, stop writes and queues, resolve pending approvals and revoke new grants and machine readers. Restore 0.5.10 on the retained stores with affected reads paused. Keep 0107, keys, retirements, audit and receipts. Do not replay work."
+  "agentUpdateInstructions": "Back up the stores. No migration. Before reverting, isolate dial.events.list, pause writes and queues, settle approvals and reviews and revoke affected access. Serve 0.5.11 on retained stores with event reads isolated until fixed. Keep 0107, keys, queues, receipts, audit, revocations and retirement records. Do not replay deliveries."
 }

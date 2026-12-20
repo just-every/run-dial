@@ -6,6 +6,7 @@ import type { ClassAndFacts, CallResult, Person, Principal, Runtime, ToolContext
 import { appendEvents } from './events.ts'
 import { error, json } from './errors.ts'
 import { matchingRefs, preparedBy, businessRole } from './people.ts'
+import { queueResponse, queueWindow } from './queue.ts'
 import { executeApproval } from './approval-execution.ts'
 
 export interface SavedApproval {
@@ -50,13 +51,12 @@ export function approvalView(rt: Runtime, row: ApprovalRecord) {
     prepared_by: preparedBy(saved.principal), rules: saved.result.decision?.classes.map(({ class: cls, rule, do: action }) => ({ class: cls, rule, do: action })) }
 }
 export const canReadApproval = async (rt: Runtime, person: Person, saved: SavedApproval) => (saved as any).tombstone ? !!businessRole(rt.options.people, person) : person.id === saved.principal.person.id || (await matchingRefs(rt, person, saved.principal.person.id, saved.approvers)).length > 0
+export function approvalQueue(rt: Runtime, person: Person, after?: number) {
+  return queueWindow(rt, person, 'approvals', after, async (viewer, row: ApprovalRecord) =>
+    await canReadApproval(viewer, person, JSON.parse(row.saved)) ? approvalView(rt, row) : null)
+}
 export async function approvalDoor(rt: Runtime, request: Request, person: Person, id?: string, action?: string): Promise<Response> {
-  if (!id) {
-    if (request.method !== 'GET') return error('method_not_allowed', 405)
-    const rows = (await rt.options.db.prepare('SELECT * FROM agent_door_approvals ORDER BY rowid DESC LIMIT 200').all<ApprovalRecord>()).results
-    const visible = await Promise.all(rows.map(async row => await canReadApproval(rt, person, JSON.parse(row.saved)) ? approvalView(rt, row) : null))
-    return json({ approvals: visible.filter(row => row !== null) })
-  }
+  if (!id) return queueResponse(request, 'approvals', after => approvalQueue(rt, person, after))
   const row = await rt.options.db.prepare('SELECT * FROM agent_door_approvals WHERE id=?').bind(id).first<ApprovalRecord>()
   if (!row) return error('not_found', 404)
   const saved: SavedApproval = JSON.parse(row.saved)

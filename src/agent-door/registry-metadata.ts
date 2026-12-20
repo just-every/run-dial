@@ -9,7 +9,9 @@ function eventVisibility(readers: ResourceDefinition[]) {
   const scopes = readers.flatMap(reader => reader.scope ? [reader.scope] : []);
   return {
     nativeRecordScopes: [...new Set(scopes)].sort(),
+    nativeOwner: true,
     clients: { history: true, sensitive: "autonomous", dailyCap: false },
+    polls: { currentHost: true, sensitive: "autonomous", measure: "participantCount", applicableDailyCap: false },
   };
 }
 

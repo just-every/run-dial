@@ -6,7 +6,20 @@ Keep the edition's existing interface and authorization decisions authoritative.
 
 A review-disposition call that completes must retain its linked review; a native refusal must audit `refused` with the returned code, open no review, and preserve any bracketing native witness.
 
-Conformance reads the whole review history by following the review list's `Link: rel="next"` cursor. A seed with a vendored `reviews.ts` takes the paged list from this module's `reviews.ts`; an unpaged copy shows only its newest 200 stored reviews, so a journey that opens more than 200 reviews loses its earliest links.
+## Approval and review queues
+
+Refresh `queue.ts`, `approvals.ts`, `reviews.ts` and `pages.ts` together in a
+vendored door. No migration or adapter change is needed. Preserve query strings
+on `/agents` and pass through the list APIs' `Link` headers. Conformance already
+follows review links. Custom clients should [follow both lists](README.md#finding-older-work)
+through empty pages. A cursor grants no authority.
+
+To check a copy, put 400 newer items for other people ahead of a named person's
+work. Follow both Older links twice and confirm the original actions still use
+that person's session and the exact approval evidence. To undo, restore the
+previous runtime files together and drop the new dashboard query parameters.
+This restores the prior discovery limits without changing stored work or
+reversing any completed decision.
 
 ## Declare a native company-policy decision
 

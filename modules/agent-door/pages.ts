@@ -1,12 +1,13 @@
 import { pendingRetirement } from './retired-refs.ts'
 import { retirementNotice } from './page-words.ts'
 import type { AuditRow } from './audit.ts'
-import { approvalDoor, type approvalView } from './approvals.ts'
+import { approvalDoor, approvalQueue, type approvalView } from './approvals.ts'
 import { businessRole, matchingRefs } from './people.ts'
 import { policyState, publicState, unanswered, declaredClasses, setupUrl } from './policy-store.ts'
 import { CATALOGUE, classDefinition, type ClassId } from './policy/catalogue.ts'
 import { SCHEMA } from './policy/document.ts'
-import { reviewDoor, type reviewView } from './reviews.ts'
+import { queueCursor, type Queue } from './queue.ts'
+import { reviewQueue, type reviewView } from './reviews.ts'
 import type { ApprovalDisplaySummary, Person, PolicyState, Runtime } from './types.ts'
 import { pageScript, pageStyle } from './page-style.ts'
 import { installerGrants } from './installer-grants.ts'
@@ -102,16 +103,29 @@ function setup(rt: Runtime, state: PolicyState, owner: boolean): string {
   return `<section aria-labelledby="policy-title">${content}</section>`
 }
 
+function queueSection(queue: Queue, rows: string, cursors: Record<Queue, number | undefined>, next?: number) {
+  if (!rows && !next && !cursors[queue]) return ''
+  const title = queue === 'approvals' ? 'Waiting for approval' : 'To review'
+  const link = (label: string, after?: number) => {
+    const params = new URLSearchParams()
+    for (const [name, value] of Object.entries({ ...cursors, [queue]: after })) {
+      if (value !== undefined) params.set(name + 'After', String(value))
+    }
+    return `<a href="/agents${params.size ? '?' + escape(params.toString()) : ''}#${queue}-title">${label} ${queue}</a>`
+  }
+  const links = (cursors[queue] ? link('Newest') : '') + (next ? link('Older', next) : '')
+  const items = rows ? `<ul class="stack">${rows}</ul>` : empty(`No pending ${queue} on this page.`)
+  return `<section aria-labelledby="${queue}-title"><h2 id="${queue}-title">${title}</h2>${items}${links ? `<nav aria-label="Browse ${queue}">${links}</nav>` : ''}</section>`
+}
+
 function reviewFeed(rt: Runtime, items: Review[]): string {
   const visible = items.filter(item => item.state === 'open' || item.state === 'flagged')
-  if (!visible.length) return ''
-  return `<section aria-labelledby="reviews-title"><h2 id="reviews-title">To review</h2><ul class="stack">${visible.map(item => `<li data-review-id="${escape(item.id)}" data-review-state="${escape(item.state)}"><p class="row-title">${escape(actionName(rt, item.tool, uriOf(item.summary)))}${item.state === 'flagged' ? ' <span class="tag">Flagged</span>' : ''}</p><p class="meta">${escape(attribution(item))} · ${escape(item.classes.map(factsSentence).join('; '))}</p>${actionSummary(item.summary)}<div class="actions">${action(`/agents/api/reviews/${encodeURIComponent(item.id)}/reviewed`, 'Mark reviewed', 'data-review-action="reviewed"')}${action(`/agents/api/reviews/${encodeURIComponent(item.id)}/flag`, 'Flag', 'class="secondary" data-review-action="flag"')}${item.undo.available ? action(`/agents/api/reviews/${encodeURIComponent(item.id)}/undo`, 'Undo', 'class="secondary" data-review-action="undo"') : ''}</div></li>`).join('')}</ul></section>`
+  return visible.map(item => `<li data-review-id="${escape(item.id)}" data-review-state="${escape(item.state)}"><p class="row-title">${escape(actionName(rt, item.tool, uriOf(item.summary)))}${item.state === 'flagged' ? ' <span class="tag">Flagged</span>' : ''}</p><p class="meta">${escape(attribution(item))} · ${escape(item.classes.map(factsSentence).join('; '))}</p>${actionSummary(item.summary)}<div class="actions">${action(`/agents/api/reviews/${encodeURIComponent(item.id)}/reviewed`, 'Mark reviewed', 'data-review-action="reviewed"')}${action(`/agents/api/reviews/${encodeURIComponent(item.id)}/flag`, 'Flag', 'class="secondary" data-review-action="flag"')}${item.undo.available ? action(`/agents/api/reviews/${encodeURIComponent(item.id)}/undo`, 'Undo', 'class="secondary" data-review-action="undo"') : ''}</div></li>`).join('')
 }
 
 function approvalFeed(rt: Runtime, items: Approval[]): string {
   const pending = items.filter(item => item.state === 'pending')
-  if (!pending.length) return ''
-  return `<section aria-labelledby="approvals-title"><h2 id="approvals-title">Waiting for approval</h2><ul class="stack">${pending.map(item => `<li><a class="row-title" href="/agents/approvals/${segment(item.id)}" data-approval-id="${escape(item.id)}">${escape(actionName(rt, item.tool, uriOf(item.summary)))}</a><p class="meta">${escape(attribution(item))} · expires ${time(item.expires_at)}</p>${actionSummary(item.summary)}</li>`).join('')}</ul></section>`
+  return pending.map(item => `<li><a class="row-title" href="/agents/approvals/${segment(item.id)}" data-approval-id="${escape(item.id)}">${escape(actionName(rt, item.tool, uriOf(item.summary)))}</a><p class="meta">${escape(attribution(item))} · expires ${time(item.expires_at)}</p>${actionSummary(item.summary)}</li>`).join('')
 }
 
 function activity(rt: Runtime, rows: AuditRow[]): string {
@@ -138,21 +152,23 @@ function grantList(grants: GrantView[]): string {
 async function dashboard(rt: Runtime, request: Request, person: Person): Promise<Response> {
   const role = businessRole(rt.options.people, person), canAudit = role === 'owner' || role === 'editor'
   const today = Math.floor(rt.now() / 86400000), weekStart = (today - (new Date(rt.now()).getUTCDay() + 6) % 7) * 86400000
-  const [state, approvalResponse, reviewResponse, counts, recent] = await Promise.all([
-    policyState(rt), approvalDoor(rt, request, person), reviewDoor(rt, request, person),
+  const params = new URL(request.url).searchParams
+  const approvals = queueCursor(params, 'approvalsAfter'), reviews = queueCursor(params, 'reviewsAfter')
+  if (approvals === null || reviews === null) return shell(rt, 'Agents', '<h1>Invalid page</h1><a href="/agents">Open newest items</a>', 400, true)
+  const cursors = { approvals, reviews }
+  const [state, approvalPage, reviewPage, counts, recent] = await Promise.all([
+    policyState(rt), approvalQueue(rt, person, approvals), reviewQueue(rt, person, reviews),
     canAudit ? rt.options.db.prepare("SELECT c.value AS class,json_extract(a.row,'$.decision') AS decision,count(*) AS count FROM agent_door_audit a,json_each(a.classes) c WHERE a.at>=? AND a.at<=? GROUP BY c.value,json_extract(a.row,'$.decision') ORDER BY c.value,decision")
       .bind(new Date(weekStart).toISOString(), new Date(rt.now()).toISOString()).all<Count>() : null,
     canAudit ? rt.options.db.prepare('SELECT row FROM agent_door_audit ORDER BY sequence DESC LIMIT 20').all<{ row: string }>() : null,
   ])
-  if (!approvalResponse.ok || !reviewResponse.ok) return shell(rt, 'Agents', '<h1>Agents</h1><p>Agent work could not load. Reload to try again.</p>', 503, true)
-  const approvals = await approvalResponse.json() as { approvals: Approval[] }
-  const reviews = await reviewResponse.json() as { reviews: Review[] }
   const paused = state.paused || state.localPaused, complete = publicState(rt, state).policy.complete
   const policy = canAudit ? setup(rt, state, role === 'owner') : ''
   let content = `<div class="heading"><div><h1>Agents</h1><p data-agents-state>${paused ? 'Agents are paused.' : 'Agents are on.'}</p>${state.paused ? '<p>Paused in Business.</p>' : ''}</div>${role === 'owner' ? `<div class="actions">${action('/agents/api/pause', state.localPaused ? 'Resume agents' : 'Pause agents', 'data-agents-pause', `<input type="hidden" name="paused" value="${!state.localPaused}">`)}</div>` : ''}</div>`
   if (canAudit && await pendingRetirement(rt.options.db, state.document)) content += `<p data-policy-retirement>${escape(retirementNotice)} <a href="${escape(rt.options.trust ? setupUrl(rt, state) : '#policy-title')}">${rt.options.trust ? 'Manage policy in Business' : 'Edit policy'}</a></p>`
   if (!complete) content += policy
-  content += approvalFeed(rt, approvals.approvals) + reviewFeed(rt, reviews.reviews) || '<section aria-label="Waiting for you"><p>Nothing is waiting for you.</p></section>'
+  content += queueSection('approvals', approvalFeed(rt, approvalPage.items), cursors, approvalPage.next)
+    + queueSection('reviews', reviewFeed(rt, reviewPage.items), cursors, reviewPage.next) || '<section aria-label="Waiting for you"><p>Nothing is waiting for you.</p></section>'
   if (recent) content += activity(rt, recent.results.map(record => JSON.parse(record.row) as AuditRow))
   if (counts) content += countTable(counts.results, weekStart)
   if (role === 'owner' && rt.options.installer) content += grantList(await installerGrants(rt))
@@ -186,7 +202,7 @@ async function approvalPage(rt: Runtime, request: Request, person: Person, id: s
   return shell(rt, name, content + zone)
 }
 
-/** Server-rendered person door. Visibility is delegated to the same JSON APIs. */
+/** Server-rendered person door. The JSON APIs use the same visibility-filtered queues. */
 export async function agentPage(rt: Runtime, request: Request, person: Person | null): Promise<Response> {
   if (request.method !== 'GET' && request.method !== 'HEAD') return shell(rt, 'Agents', '<h1>Method not allowed</h1>', 405)
   const path = new URL(request.url).pathname

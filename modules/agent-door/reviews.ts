@@ -4,6 +4,7 @@ import type { ClassAndFacts, Principal, Runtime, Person, ToolContext, ApprovalDi
 import { undoContext, type Effect } from './execution.ts'
 import { error, json, ToolRefusal } from './errors.ts'
 import { matchingRefs, businessRole } from './people.ts'
+import { queueResponse, queueWindow } from './queue.ts'
 import { appendEvents } from './events.ts'
 
 interface SavedReview { decision_id: string; tool: string; classes: ClassAndFacts[]; principal: Principal; reviewers: string[]; undo?: unknown; door: ToolContext['door']; summary?: ApprovalDisplaySummary }
@@ -15,28 +16,22 @@ export async function openReview(rt: Runtime, tool: string, principal: Principal
   await rt.options.db.prepare(`INSERT INTO agent_door_reviews(id,state,saved) SELECT ?,?,${stored.sql} WHERE NOT EXISTS(SELECT 1 FROM agent_door_audit WHERE id=? AND json_extract(row,'$.tombstone') IS NOT NULL)`).bind(id, 'open', stored.value, decision_id).run()
   return { id }
 }
-const reviewsPath = '/agents/api/reviews', reviewWindow = 200
 export function reviewView(rt: Runtime, row: ReviewRecord) {
   const saved: SavedReview = JSON.parse(row.saved)
   if ((saved as any).tombstone) return { id: row.id, state: row.state, ...(saved as any) }
   return { id: row.id, decision_id: saved.decision_id, state: row.state, tool: saved.tool, classes: saved.classes, marked_by: row.marked_by, marked_at: row.marked_at,
     summary: saved.summary, undo: { available: saved.undo !== undefined && !!rt.tools.find(tool => tool.name === saved.tool)?.undo && row.state !== 'undone' }, prepared_by: { agent: saved.principal.agent.name, for: saved.principal.person.name } }
 }
+export function reviewQueue(rt: Runtime, person: Person, after?: number) {
+  return queueWindow(rt, person, 'reviews', after, async (viewer, row: ReviewRecord) => {
+    const saved: SavedReview = JSON.parse(row.saved)
+    const visible = (saved as any).tombstone ? !!businessRole(rt.options.people, person)
+      : (await matchingRefs(viewer, person, saved.principal.person.id, saved.reviewers)).length > 0
+    return visible ? reviewView(rt, row) : null
+  })
+}
 export async function reviewDoor(rt: Runtime, request: Request, person: Person, id?: string, action?: string) {
-  if (!id) {
-    if (request.method !== 'GET') return error('method_not_allowed', 405)
-    // Each call scans at most 200 stored reviews, newest first. A full scan links the next older window,
-    // which may hold no row this person can see. The dashboard always reads the newest window.
-    const url = new URL(request.url), cursor = url.pathname === reviewsPath ? url.searchParams.get('after') : null
-    if (cursor !== null && !/^[1-9]\d{0,15}$/.test(cursor)) return error('invalid_arguments')
-    const after = cursor === null ? null : Number(cursor)
-    if (after !== null && !Number.isSafeInteger(after)) return error('invalid_arguments')
-    const rows = (await rt.options.db.prepare(`SELECT rowid AS position,* FROM agent_door_reviews${after === null ? '' : ' WHERE rowid<?'} ORDER BY rowid DESC LIMIT ${reviewWindow + 1}`).bind(...(after === null ? [] : [after])).all<ReviewRecord & { position: number }>()).results
-    const scanned = rows.slice(0, reviewWindow), oldest = scanned.at(-1)?.position
-    const visible = await Promise.all(scanned.map(async row => { const saved: SavedReview = JSON.parse(row.saved); return ((saved as any).tombstone ? !!businessRole(rt.options.people, person) : (await matchingRefs(rt, person, saved.principal.person.id, saved.reviewers)).length) ? reviewView(rt, row) : null }))
-    const next: Record<string, string> = rows.length > reviewWindow && oldest !== undefined ? { link: `<${reviewsPath}?after=${oldest}>; rel="next"` } : {}
-    return json({ reviews: visible.filter(row => row !== null) }, 200, next)
-  }
+  if (!id) return queueResponse(request, 'reviews', after => reviewQueue(rt, person, after))
   const row = await rt.options.db.prepare('SELECT * FROM agent_door_reviews WHERE id=?').bind(id).first<ReviewRecord>()
   if (!row) return error('not_found', 404)
   const saved: SavedReview = JSON.parse(row.saved)

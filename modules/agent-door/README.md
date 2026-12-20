@@ -30,8 +30,27 @@ An approved local agent can use its granted tool scopes immediately. The default
 | `POST /agents/api/agents/:id/revoke` | Owner revocation of a recorded agent. |
 | `GET` / `PUT /agents/api/policy` | Standalone owner policy read and complete-document confirmation; PUT body `{"document":{...}}`. Paired policy is managed by Business. |
 | `POST /agents/api/pause` | Owner local Pause; body `{"paused":true}` or `false`. |
-| `GET /agents/api/approvals[/:id]`, `POST /agents/api/approvals/:id/approve` or `/reject` | Pending reads and named-person decisions; POST body includes the exact saved `revision` and `summary_sha256`. |
-| `GET /agents/api/reviews[?after=:cursor]`, `POST /agents/api/reviews/:id/reviewed`, `/flag` or `/undo` | Review list, person marks and native reversal where supported. A list call scans the newest 200 stored reviews before its cursor and returns those the person may see; when older reviews remain it sends `Link: </agents/api/reviews?after=:cursor>; rel="next"`, and a linked window may be empty. |
+| `GET /agents/api/approvals[?after=:cursor]`, `GET /agents/api/approvals/:id`, `POST /agents/api/approvals/:id/approve` or `/reject` | Approval history and named-person decisions. The POST body includes the exact saved `revision` and `summary_sha256`. |
+| `GET /agents/api/reviews[?after=:cursor]`, `POST /agents/api/reviews/:id/reviewed`, `/flag` or `/undo` | Review list, person marks and native reversal where supported. |
+
+### Finding older work
+
+On `/agents`, use **Older approvals** or **Older reviews** even if the first
+page is empty. Each link advances one queue and keeps the other's position
+(`approvalsAfter` and `reviewsAfter`). **Newest approvals** and **Newest reviews**
+return to the head of that queue. The dashboard shows pending approvals and
+open or flagged reviews. The lists also include visible history.
+
+Both list APIs keep their original response shape, `{"approvals":[...]}` or
+`{"reviews":[...]}`. Follow the same-origin relative `Link` header, for example
+`Link: </agents/api/approvals?after=202>; rel="next"`, with the person's session.
+**Stop only when the link is absent.** Each request checks visibility for up to
+200 stored rows, newest first, and reads one extra row to detect more work.
+Even several consecutive windows can be empty. The cursor marks the last
+position scanned, exclusive on the next read. New arrivals stay above that
+position. Each request uses current permissions and state. Supply a single
+positive safe decimal integer without leading zeros or omit the cursor.
+Invalid cursors return 400.
 
 Person API mutations require the application Origin and native person session;
 an Authorization header cannot stand in for that session. The edition supplies
@@ -75,6 +94,16 @@ Embedded calls supply explicit principal scopes and use the same execution
 pipeline and audit attribution. Resource authorization, events and subscriptions
 retain the originating agent/client and scopes; `currentScopes` can intersect
 these with current native grants, including at approval execution.
+
+A Business bearer's expiry ends its use for MCP, including retries (401).
+The hold saves the admitted principal, scopes and consent without the bearer
+or its expiry. A named person can still approve the exact revision and summary
+in their own session after the bearer expires. The action can execute once
+while the rule's wait and current authority still allow it. Execution rechecks
+the sponsor, grants, revocation, Stop, policy and action evidence. An expired
+signed policy returns `refused` with `policy_unavailable` at execution. A pending
+hold past its own deadline returns 409 `approval_expired` on decision. Neither
+paging nor approval renews a credential. An MCP retry needs valid credentials.
 
 Access/security tools may declare a checked target-only `widens: false` contract
 with a native grant-subset journey instead of sponsor escalation. Tools declaring
