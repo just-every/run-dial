@@ -1,9 +1,9 @@
 {
-  "version": "0.5.8",
-  "previousVersion": "0.5.7",
+  "version": "0.5.9",
+  "previousVersion": "0.5.8",
   "rer": "0.2.245",
-  "date": "2026-12-19",
-  "publicReleaseNotes": "Agents can trace submitted campaign and source values from scheduling reports to bookings, including long campaign names. Delivery records distinguish guest confirmations, reschedules and cancellations when the notice kind was recorded. These link values come from visitors and do not verify a CRM deal.",
+  "date": "2026-12-20",
+  "publicReleaseNotes": "Agents can filter scheduling reports and drill through to bookings by exact campaign name. Hosts can correct attendance after a booking ends. Only the latest mark counts toward the attendance rate.",
   "screenshots": [
     {
       "path": ".github/assets/screenshots/bookings-1600.webp",
@@ -14,14 +14,11 @@
     }
   ],
   "contractChanges": {
-    "LINK-003": "Sensitive booking reads, lists and report members include submitted UTM and source values with links and bearer credentials redacted.",
     "REPORT-001": "Long source buckets use opaque handles for exact drill-through. Scheduling reports and drill-throughs accept an exact utm_campaign filter across all tiles.",
-    "BOOK-011": "Hosts can correct an ended booking’s attendance in booking detail. Reports count only the current mark.",
-    "EVENT-009": "Guest notices record their purpose separately from invitee templates.",
-    "NOTIFY-004": "Agents can distinguish guest changes and cancellations by occurrence, role and notice kind."
+    "BOOK-011": "Hosts can correct an ended booking’s attendance in booking detail. Reports count only the current mark."
   },
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Back up Dial 0.5.7 and update in place with rer 0.2.245. Preserve existing bookings, integrations and queued deliveries. No migration is required."
+  "agentUpdateInstructions": "Back up Dial 0.5.8 and update in place with rer 0.2.245. No migration is required. To roll back, run 0.5.8 on the same stores without replaying deliveries."
 }

@@ -943,7 +943,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "c6827b37b6e24822ac873e3b1d03c49872cc451916edb5495a89a41e1e8d41a6",
+      "sha256": "515849cd87f4d0166d64340836399fea4c266e97bbbf91c826533a729ac6c6da",
       "executable": false
     },
     "CLAUDE.md": {
@@ -4535,7 +4535,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "2757ef4ce1c4d0790dc0a9ccc6f47d81b673554fb6dc06d272ddc961c905552b",
+      "sha256": "546ebb8de1f67bf08fa91a39114b077a851302a7c705409a58b1771c3f7977c2",
       "executable": false
     },
     "pnpm-lock.yaml": {
@@ -4567,7 +4567,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "e9d1e2939f8149b0b8df65887b7f450718712f6d0c7b5542cd4ea00bf2014443",
+      "sha256": "a1ac431122f48f538fc8a936e50c128b606c6c7fd30259308aa77770e45847d1",
       "executable": false
     },
     "RELEASE.md": {
@@ -5375,7 +5375,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "2e03653c922c17bcfcdc356d59e27940bfd6e775ee2e2dafa7a56e53c596357e",
+      "sha256": "7e537843361c72d80db73910c7bca2b202313b487dc12d15437d1da4f86717da",
       "executable": false
     },
     "src/agent-door/accounting-tools.ts": {
@@ -9266,6 +9266,10 @@
       "sha256": "20961716764de784f15459a5acb1c73dd06e1d12d92cc92829974d719cc3d0fc",
       "executable": false
     },
+    "tests/agent-door/campaign-attendance.test.mjs": {
+      "sha256": "0fa6adcd7fd06f43390ca5679ff5555849819e588299c3c68d4b2f8aeb0c3ba8",
+      "executable": false
+    },
     "tests/agent-door/core-journey.mjs": {
       "sha256": "2120e2bfeccdee726cce43a092ba8bd4a72008397ad4aef73fb54f5fb44419d2",
       "executable": false
@@ -11175,7 +11179,7 @@
       "executable": false
     },
     "tests/scheduling-report.test.mjs": {
-      "sha256": "0e3ca79cbb8ee9d111103aadf01fbee860f841142275f3b138ba2ef01d77b69c",
+      "sha256": "384d2cf382c702eea6b8f9900b701011a5e202b74ac8e2fad72f672a4115120b",
       "executable": false
     },
     "tests/sendgrid-provider-migration.test.mjs": {

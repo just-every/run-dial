@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.5.9 — 2026-12-20
+
+Pass `utm_campaign` to `dial.reports.scheduling` to filter every tile by an
+exact, case-sensitive campaign name. Repeat the campaign, host dates and any
+event type in `dial.reports.drill_through`. Choose the `attendance` tile and
+`attended` bucket to see which bookings were held.
+
+Hosts can open More on an ended booking to correct attendance. The history
+keeps both marks. Only the latest counts, and unmarked bookings stay out
+of the rate. Corrections leave guest notices unchanged.
+
+Back up 0.5.8 before updating in place. No migration is required. To roll
+back, run 0.5.8 on the same stores without replaying deliveries.
+
 ## 0.5.8 — 2026-12-19
 
 Agents can trace submitted campaign and source values from scheduling reports to bookings, including long campaign names. Delivery records distinguish guest confirmations, reschedules and cancellations when the notice kind was recorded. These link values come from visitors and do not verify a CRM deal.
