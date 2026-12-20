@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { hostDateSchema } from "../../shared/scheduling";
 import { hasSupportedInstantPrecision } from "../../shared/instants";
-import { reportTileKeys } from "../reports/client";
+import { reportBucketSchema, reportPeriodSchema, reportTileKeys } from "../reports/client";
 import { bookingPaymentStates } from "./payment-state-filter";
 
 export const instantSchema = z.string().datetime({ offset: true })
@@ -26,12 +26,13 @@ export const operatorListSchema = z.object({
   query: z.string().trim().min(1).max(160).optional(),
   // A drill-through from the scheduling report (REPORT-001): the tile, its bucket and the report's period in host dates.
   report: z.enum(reportTileKeys).optional(),
-  bucket: z.string().max(200).optional(),
+  bucket: reportBucketSchema,
+  utm_campaign: reportPeriodSchema.shape.utm_campaign,
   periodFrom: hostDateSchema.optional(),
   periodThrough: hostDateSchema.optional(),
 }).superRefine((input, context) => {
   if (input.report && !(input.periodFrom && input.periodThrough)) context.addIssue({ code: "custom", path: ["periodFrom"], message: "A report drill-through names its period." });
-  if (!input.report && (input.bucket || input.periodFrom || input.periodThrough)) context.addIssue({ code: "custom", path: ["report"], message: "A period or bucket belongs to a report tile." });
+  if (!input.report && (input.bucket || input.utm_campaign || input.periodFrom || input.periodThrough)) context.addIssue({ code: "custom", path: ["report"], message: "A period, bucket or campaign belongs to a report tile." });
   if (input.fromDate && input.throughDate && input.fromDate > input.throughDate) context.addIssue({ code: "custom", path: ["throughDate"], message: "The end of the date range must follow its start." });
   if ((input.fromDate || input.throughDate) && (input.from || input.to)) context.addIssue({ code: "custom", path: ["fromDate"], message: "Choose either host dates or instant boundaries for the date range." });
   if (input.from && input.to && input.from > input.to) context.addIssue({ code: "custom", path: ["to"], message: "The end of the date range must follow its start." });

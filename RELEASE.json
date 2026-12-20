@@ -15,7 +15,8 @@
   ],
   "contractChanges": {
     "LINK-003": "Sensitive booking reads, lists and report members include submitted UTM and source values with links and bearer credentials redacted.",
-    "REPORT-001": "Long source buckets use opaque handles for exact drill-through.",
+    "REPORT-001": "Long source buckets use opaque handles for exact drill-through. Scheduling reports and drill-throughs accept an exact utm_campaign filter across all tiles.",
+    "BOOK-011": "Hosts can correct an ended booking’s attendance in booking detail. Reports count only the current mark.",
     "EVENT-009": "Guest notices record their purpose separately from invitee templates.",
     "NOTIFY-004": "Agents can distinguish guest changes and cancellations by occurrence, role and notice kind."
   },

@@ -1,13 +1,10 @@
 import { Hono } from "hono";
-import { z } from "zod";
 import type { AppEnvironment } from "../../app/context";
 import { apiError } from "../../shared/http";
-import { hostDateSchema } from "../../shared/scheduling";
 import { validate } from "../../shared/validation";
 import { operatorListSchema, resolveOperatorBookingQuery } from "../bookings";
 import { bookingCsv } from "./booking-csv";
-
-const periodSchema = z.object({ fromDate: hostDateSchema.optional(), throughDate: hostDateSchema.optional(), eventTypeId: z.string().length(26).optional() }).strict();
+import { reportPeriodSchema } from "./schema";
 
 /** Build after feature imports settle: bookings also uses the report drill-through service. */
 export function reportRoutes() {
@@ -24,7 +21,7 @@ export function reportRoutes() {
     if (query.timezone) context.header("X-Host-Timezone", query.timezone);
     return context.body(bookingCsv(rows));
   })
-  .get("/api/app/reports/scheduling", validate("query", periodSchema), async context => {
+  .get("/api/app/reports/scheduling", validate("query", reportPeriodSchema), async context => {
     const result = await context.get("services").reports.report(context.req.valid("query"));
     if (result.kind === "report") return context.json(result.report);
     return reportRefusal(context, result.kind);

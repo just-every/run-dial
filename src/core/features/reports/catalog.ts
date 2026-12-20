@@ -23,4 +23,4 @@ export type ReportTile = {
   count: number; imported: number;
   figures: ReportFigure[]; groups: Array<{ title: string; rows: ReportRow[] }>;
 };
-export type SchedulingReport = { period: { fromDate: string; throughDate: string; timezone: string }; eventTypeId: string | null; tiles: ReportTile[] };
+export type SchedulingReport = { period: { fromDate: string; throughDate: string; timezone: string }; eventTypeId: string | null; utm_campaign?: string; tiles: ReportTile[] };

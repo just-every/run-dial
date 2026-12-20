@@ -22,7 +22,7 @@ export async function bookingJourney({request, origin, cookie, tool}) {
   const base = `/api/public/book/${profile.handle}/${event.slug}`;
   const day = new Date(Date.now() + 21 * 86400000);
   const slot = hour => ({startAt: new Date(day.setUTCHours(hour, 0, 0, 0)).toISOString(), inviteeTimezone: 'UTC'});
-  const attribution = {source: 'deal-42', utm_campaign: 'winter'.repeat(60), utm_content: 'https://example.invalid/manage/private'};
+  const attribution = {source: 'deal-42', utm_campaign: 'winter'.padEnd(500, 'w'), utm_content: 'https://example.invalid/manage/private'};
   const input = {...slot(12), nonce: (await post(base + '/selection', slot(12))).nonce, attribution,
     name: 'Synthetic Buyer', email: 'buyer@example.invalid', guests: ['guest@example.invalid'], answers: {}};
   const {bookingReference: id, manageUrl} = await post(base + '/confirm', input);
@@ -40,18 +40,28 @@ export async function bookingJourney({request, origin, cookie, tool}) {
   const {deliveries} = await read('dial.delivery.list', {id});
   const guests = booking.deliveries.filter(row => row.recipientRole === 'guest');
   assert.deepEqual(guests.map(row => row.noticeKind), ['confirmation', 'reschedule', 'cancellation']);
+  const native = await request(origin + '/api/app/bookings/' + id, {headers: {Cookie: cookie, Origin: origin}});
+  assert.equal(native.status, 200);
+  const detail = await native.json();
+  assert.deepEqual(detail.attribution, attribution);
+  const notices = rows => rows.filter(row => row.recipientRole === 'guest').map(row => [row.id, row.occurrenceId, row.noticeKind]);
+  assert.deepEqual(notices(detail.deliveries), notices(guests));
   const cancellation = deliveries.find(row => row.id === guests[2].id);
   assert.equal(cancellation.recipientRole, 'guest');
   assert.equal(cancellation.noticeKind, 'cancellation');
   assert.equal(cancellation.occurrenceId, booking.occurrence.id);
   assert.ok(!deliveries.some(row => row.kind === 'reminder' && row.state === 'pending'));
   const filter = {eventTypeId: event.id};
+  const campaign = {...filter, utm_campaign: attribution.utm_campaign};
   const report = await read('dial.reports.scheduling', filter);
+  const filtered = await read('dial.reports.scheduling', campaign);
+  assert.equal(filtered.utm_campaign, attribution.utm_campaign);
   const {bucket} = report.tiles.find(tile => tile.key === 'source').groups.flatMap(group => group.rows)
     .find(row => row.label === attribution.utm_campaign);
-  const members = await read('dial.reports.drill_through', {...filter, tile: 'source', bucket,
+  assert.match(bucket, /^private-bucket:/);
+  const members = args => read('dial.reports.drill_through', {...args, tile: 'source', bucket,
     fromDate: report.period.fromDate, throughDate: report.period.throughDate});
-  for (const page of [members, await read('dial.bookings.list', filter)]) {
+  for (const page of [await members(filter), await members(campaign), await read('dial.bookings.list', filter)]) {
     assert.deepEqual(page.bookings.map(item => [item.id, item.attribution]), [[id, booking.attribution]]);
   }
 }

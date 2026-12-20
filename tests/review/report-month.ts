@@ -33,9 +33,16 @@ export const reportMonth: Seed[] = [
 
 const add = (instant: string, minutes: number) => new Date(Date.parse(instant) + minutes * 60_000).toISOString();
 
-export async function seedReportMonth(db: D1Database, input: { operatorId: string; events: Record<"intro" | "deep", { id: string; slug: string; title: string }> }) {
+type ReportHost = { operatorId: string; events: Record<"intro" | "deep", { id: string; slug: string; title: string }> };
+
+export async function seedReportMonth(db: D1Database, input: ReportHost) {
+  await db.batch(reportStatements(db, input, reportMonth));
+  return { count: reportMonth.length };
+}
+
+export function reportStatements(db: D1Database, input: ReportHost, seeds: Seed[]) {
   const statements: D1PreparedStatement[] = [];
-  for (const [index, seed] of reportMonth.entries()) {
+  for (const [index, seed] of seeds.entries()) {
     const id = `qa-report-${String(index + 1).padStart(16, "0")}`, event = input.events[seed.event], current = seed.current ?? seed.first;
     const firstOccurrence = `qa-report-first-${String(index + 1).padStart(10, "0")}`, currentOccurrence = seed.current ? `qa-report-now-${String(index + 1).padStart(12, "0")}` : firstOccurrence;
     statements.push(
@@ -57,6 +64,5 @@ export async function seedReportMonth(db: D1Database, input: { operatorId: strin
       .bind(`qa-report-money-${String(index + 1).padStart(8, "0")}-${move}`, id, entry.kind, entry.cents, entry.status ?? "succeeded", entry.kind === "balance" ? "invitee" : "operator", entry.kind === "balance" ? null : input.operatorId,
         entry.kind === "refund" ? `pi_test_report_${index + 1}` : null, entry.status === "failed" ? null : `ref_test_report_${index + 1}_${move}`, `report-money-${index + 1}-${move}`, entry.at, entry.at));
   }
-  await db.batch(statements);
-  return { count: reportMonth.length };
+  return statements;
 }

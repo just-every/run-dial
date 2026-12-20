@@ -1,3 +1,5 @@
+import type { ReportPeriod } from "./schema";
+
 export type BookingFact = {
   id: string; state: "confirmed" | "rescheduled" | "cancelled"; imported: boolean;
   createdAt: string; firstStartAt: string; startAt: string; endAt: string;
@@ -16,7 +18,7 @@ const movementKind: Record<string, BookingFact["money"][number]["kind"]> = { bal
 export class ReportFactsRepository {
   constructor(private readonly db: D1Database) {}
 
-  async facts(range: { from: string; to: string }, eventTypeId?: string): Promise<BookingFact[]> {
+  async facts(range: { from: string; to: string }, { eventTypeId, utm_campaign }: ReportPeriod): Promise<BookingFact[]> {
     const { from, to } = range;
     const result = await this.db.prepare(`SELECT b.id, b.state, b.imported, b.created_at AS createdAt, b.attribution_json AS attributionJson, b.cancelled_at AS cancelledAt, b.cancelled_reason AS cancelledReason,
         o.start_at AS startAt, o.end_at AS endAt,
@@ -28,11 +30,12 @@ export class ReportFactsRepository {
       LEFT JOIN booking_attendance a ON a.booking_id = b.id
       LEFT JOIN booking_payments p ON p.booking_id = b.id
       WHERE (?3 IS NULL OR b.event_type_id = ?3)
+        AND (?4 IS NULL OR json_extract(b.attribution_json, '$.utm_campaign') = ?4)
         AND ((b.created_at BETWEEN ?1 AND ?2) OR (o.start_at BETWEEN ?1 AND ?2) OR (b.cancelled_at BETWEEN ?1 AND ?2) OR (p.paid_at BETWEEN ?1 AND ?2)
           OR EXISTS (SELECT 1 FROM booking_occurrences f WHERE f.booking_id = b.id AND f.sequence = 0 AND f.start_at BETWEEN ?1 AND ?2)
           OR EXISTS (SELECT 1 FROM booking_history h WHERE h.booking_id = b.id AND h.action = 'rescheduled' AND h.created_at BETWEEN ?1 AND ?2)
           OR EXISTS (SELECT 1 FROM payment_movements m WHERE m.booking_id = b.id AND m.status = 'succeeded' AND m.updated_at BETWEEN ?1 AND ?2))
-      ORDER BY b.created_at, b.id`).bind(from, to, eventTypeId ?? null).all<Row>();
+      ORDER BY b.created_at, b.id`).bind(from, to, eventTypeId ?? null, utm_campaign ?? null).all<Row>();
     return result.results.map(({ attributionJson, rescheduledJson, moneyJson, imported, paidAt, paidCents, ...row }) => ({ ...row, imported: imported === 1, attribution: JSON.parse(attributionJson) as Record<string, string>, rescheduledAt: JSON.parse(rescheduledJson) as string[],
       money: [...(paidAt && paidCents ? [{ kind: "payment" as const, amountCents: paidCents, at: paidAt }] : []), ...(JSON.parse(moneyJson) as Array<{ kind: string; amountCents: number; at: string }>).map(entry => ({ kind: movementKind[entry.kind], amountCents: entry.amountCents, at: entry.at }))] }));
   }
