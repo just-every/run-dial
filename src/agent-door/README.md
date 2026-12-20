@@ -36,6 +36,54 @@ and branding use the real native reader with its public-address checks. Creating
 a product or changing a price never charges a person. There is no provider cost
 registration; verification policy uses `spend: {none:true}`.
 
+## Inspect the public tools before requesting access
+
+Send `GET /docs/agents` with `Accept: application/json` to the installation.
+No account, token or discovery scope is needed. HTML remains the default for
+browsers, wildcards and ties between explicit HTML and JSON preferences.
+`HEAD` selects the same type with an empty body. Both representations use
+`Vary: Accept` and `Cache-Control: no-store`.
+
+For `schema: "dial-agent-tools/1"`, check `seed` and the absolute `resource`
+against the intended installation and its `/.well-known/oauth-protected-resource/mcp`.
+Match the full `tools[].name` exactly. Each entry gives the primary `scope`,
+the registered boolean `annotations.readOnlyHint`, possible policy `classes`
+and `requirements`. Require literal `true` for a read. For example,
+`dial.bookings.outcomes` reads with `dial:outcomes` and
+`dial.bookings.attendance` writes with `dial:attendance`.
+`requirements.idempotencyKey` indicates a required `idempotency_key` argument.
+If present, `nativeProofKind` identifies required native human proof.
+
+A shared scope such as `dial:read` can cover many tools, including sensitive
+reads. Asking for that scope cannot restrict access to one tool. Review every
+tool sharing the scope and stop if that breadth is unacceptable. A read hint
+says nothing about the caller's rights. Live sponsor, policy, approval and
+record checks still apply. Authenticated `tools/list` can be narrower.
+For `dial.events.list`, `events:read` is the primary scope.
+`requirements.eventVisibility.nativeRecordScopes` applies only to results
+from native record readers. Those need `dial:read` and current visibility.
+The `clients` conditions also require existing history and autonomous
+sensitive access without a daily cap. An empty page can advance the cursor.
+
+### Check the declaration and serving release separately
+
+Recompute `declarationSha256` as lowercase SHA-256 hex over UTF-8 JSON of
+`{schema, seed, resource, tools}`. Sort object keys recursively, preserve array
+order and serialize without whitespace as in `src/core/shared/stable-json.ts`.
+This detects changes to the declaration. It excludes `release` and cannot
+authenticate the responding Worker.
+
+`release.seedVersion` is the source manifest label. When `release.status` is
+`reported`, compare `deployment.sourceSha`, `fingerprint` and `versionId`
+with `source.sha`, `fingerprint` and `provider.versionId` in a separately trusted
+deploy receipt for this origin. The fingerprint covers deployment inputs,
+including module and asset hashes. Missing or invalid bindings give
+`status: "unavailable"` and `deployment: null`. The Worker supplies no independent
+artifact proof (`artifactProof: "unavailable"`). If release verification is
+required, stop without independent evidence binding the active Worker version
+at this origin to the approved artifact digest. A matching response from
+`/health` alone cannot establish that link.
+
 ## Delegate scheduling
 
 Use the signed Business door at `/mcp`. Verify the active native owner, agent,

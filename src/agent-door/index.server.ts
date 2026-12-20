@@ -9,6 +9,7 @@ import { dialResources } from "./resources";
 import { templateMatches } from "../../modules/agent-door/registry.ts";
 import { registryMetadata } from "./registry-metadata";
 import { agentDocumentation } from "./documentation";
+import { deploymentHealth } from "../base/deployment-health";
 
 export const capabilities = ["tools", "policy", "pause", "audit", "idempotency", "events"] as const;
 export const specialist = "scheduling coordinator";
@@ -55,7 +56,9 @@ export function dialAgentDoor(env: AppBindings, runtime: RuntimeEnvironment, ser
   const eventReaders = dialResources(services, { options, tools: options.tools, now: Date.now });
   const door = createAgentDoor(options);
   return { door, async handle(request: Request) {
-    if (new URL(request.url).pathname === "/docs/agents") return agentDocumentation(request, registryMetadata(options));
+    if (new URL(request.url).pathname === "/docs/agents") {
+      return agentDocumentation(request, registryMetadata(options, eventReaders), deploymentHealth(env).deployment);
+    }
     return await business.handle(request) ?? await door.handle(request);
   } };
 }
