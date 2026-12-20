@@ -943,7 +943,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "e03ac24d285d38870cab8ead872989c5fb0cdc6f835f2d13f0c85e307cb97925",
+      "sha256": "d441ddc4c7d8da84b5fbf584346fd8021189d3d73fa009bbc959a4fc8e6c0558",
       "executable": false
     },
     "CLAUDE.md": {
@@ -1019,7 +1019,7 @@
       "executable": false
     },
     "docs/install.md": {
-      "sha256": "d0d2eaae9fd821ee6e9d639d4ffd3f56d5ccf1ceef9416190392fc1448b1ba37",
+      "sha256": "e91578651a3e2c0c08dff5bde8c7de26370506d4c249b2843c1c8d09a6d09cc9",
       "executable": false
     },
     "docs/overview.md": {
@@ -4551,7 +4551,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "1046c14425f009fd8e68fd1f290a9dbf048fa9651131c1c7f1df3ec21701f245",
+      "sha256": "c77a0bddcfbabd056161113d017ed874c801e387dabc16241106a39579cbddfb",
       "executable": false
     },
     "pnpm-lock.yaml": {
@@ -4583,7 +4583,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "542515ebf0cfa472c3c303cc957a45c160ffd882f9306865ec6bcd8aa125c0c5",
+      "sha256": "5380deebadf9649404598da32972dafa92512e3a9ca8e757545e81023bcbf64c",
       "executable": false
     },
     "RELEASE.md": {
@@ -5391,7 +5391,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "b40bc08baeeec7dd74f3d3ca356196b5a634e8fc9f57eff326f6ed8997c53f01",
+      "sha256": "a5ea408049eb562a2c124b02b04609bd6fcf271c085ef63dc9c7eee96640e329",
       "executable": false
     },
     "src/agent-door/accounting-tools.ts": {

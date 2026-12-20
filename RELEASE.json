@@ -1,9 +1,9 @@
 {
-  "version": "0.5.13",
-  "previousVersion": "0.5.12",
+  "version": "0.5.14",
+  "previousVersion": "0.5.13",
   "rer": "0.2.245",
   "date": "2026-12-20",
-  "publicReleaseNotes": "Owners and authorized agents can add more than 20 private fields per record type. Backups preserve the extra fields and answers. Imported setup now accepts the optional Stripe Connect client ID as a secret.",
+  "publicReleaseNotes": "Managed import now leaves installer verification keys out of owner setup. A paired Business can read schedules with separate authorization. Standalone installer access stays off by default. Stripe Connect remains optional.",
   "screenshots": [
     {
       "path": ".github/assets/screenshots/bookings-1600.webp",
@@ -14,12 +14,10 @@
     }
   ],
   "contractChanges": {
-    "CUSTOM-001": "Owners and authorized agents can create private fields concurrently without a fixed count per record type.",
-    "CUSTOM-002": "Archive restore accepts expanded field lists and validates individual definitions and values.",
-    "PAY-001": "Imported setup and the deployment spec both declare the optional Stripe Connect client ID as a secret."
+    "AUTH-006": "Managed setup excludes installer verification keys. First-owner admission remains separate from agent access."
   },
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "No migration. Pause writes and queues before rollback. Back up privately and serve 0.5.12 on the retained stores. Preserve 0107, fields, answers, grants, pending decisions, keys, audit, receipts and revocations. Do not replay work. 0.5.12 refuses restores above 20 fields per type. Restore expanded archives with compatible updated code."
+  "agentUpdateInstructions": "No migration. Keep installer keys out of Managed answers. Before rollback pause new Managed imports, writes and queues. Back up privately and serve 0.5.13 on the retained stores. Keep 0107, keys, grants, decisions, audit, revocations and receipts. Reconcile without replay. Keep new Managed imports paused until the corrected spec is back."
 }

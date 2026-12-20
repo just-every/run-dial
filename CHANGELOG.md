@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.5.14 — 2026-12-20
+
+Managed import now leaves installer verification keys out of owner setup.
+Free bookings still need no Stripe settings. For Connect, supply all three
+Stripe settings privately.
+
+A paired Business can use its own authorized `dial:read` token without
+installer keys. Standalone installer grants for `scheduling-read` still
+require an explicitly configured verification key and an active owner.
+Managed import does not provision installer access.
+
+No migration. Before rollback, pause new Managed imports, writes and queues.
+Back up privately and serve 0.5.13 on the same stores. Retain 0107, keys,
+grants, decisions, audit, revocations and receipts. Reconcile pending work
+without replay. Keep new Managed imports paused because 0.5.13 declares
+a reserved installer input.
+
 ## 0.5.13 — 2026-12-20
 
 Owners and authorized agents can add private fields beyond 20 per record

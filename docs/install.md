@@ -30,8 +30,8 @@ You need none of the provider accounts to try Dial on your computer. A deployed 
    cd run-dial
    ```
 
-   A tag retains its own dependency pins. This guide describes current `main`,
-   which pins **rer 0.2.140**.
+   A tag retains its own dependency pins. See `package.json` in your checkout
+   for the exact rer version.
 
 2. From a checkout you cloned yourself, start Dial:
 
@@ -180,7 +180,7 @@ After a healthy deploy, `rer` claims the hosted owner and removes the one-time s
 
 If the email does not arrive, check the owner address, SendGrid credentials, verified sender and mailbox delivery. A successful deploy or health check does not prove email delivery. A setup token cannot sign you in after the owner has been claimed.
 
-Dial pins **rer 0.2.140**, including hosted owner sign-in without email delivery. From the same checkout that deployed the installation, with its deploy record and the same Cloudflare credentials, run:
+The pinned rer supports hosted owner sign-in without email delivery. From the same checkout that deployed the installation, with its deploy record and the same Cloudflare credentials, run:
 
 ```bash
 rer signin
@@ -242,6 +242,19 @@ later deploys.
 `SESSION_SECRET` and `SETUP_TOKEN` are optional inputs for a new Worker: rer generates fresh values when they are omitted. If you supply them, use random values of at least 32 characters. The session secret is needed for archive continuity; keep it securely with your recovery settings. The setup token is used by rer to claim the owner and then removed from the Worker; it is not a sign-in credential to enter in the browser.
 
 Later deploys retain stored Worker secrets by name. Changing an environment variable or env-file value does not replace an existing Worker secret. Use the explicit `rer deploy --set-secret NAME --env-file /absolute/private/dial-deploy.env` operation for an intentional secret change; it records the new Worker version. Changing `OWNER_EMAIL` is not an owner-transfer or recovery workflow.
+
+### Scheduling access for agents
+
+Managed setup leaves installer access off. Do not enter installer keys in
+Configure. A paired Business can use a separately authorized `dial:read`
+token without installer keys. Review the agent reference at `/docs/agents`
+first. This scope can expose bookings, client history and payment details.
+
+On a standalone deployment, the installer needs an explicit verification
+key and an active owner to issue a scheduling grant. Without a key, the
+grant endpoint returns 404. Signing in as owner does not enable it.
+Stopping Business access leaves separate installer grants active. Revoke
+those grants in **Agents**.
 
 ### Stripe payments (optional)
 
