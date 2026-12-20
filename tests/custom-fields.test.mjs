@@ -32,11 +32,19 @@ contract('CUSTOM-001','private routes define all field types, validate values an
  assert.equal((await f.request(`/api/app/custom-fields/eventType/${targets.eventType}/missing-definition`,{method:'PUT',body:{value:'unknown field'}})).status,404);
  assert.equal((await f.request(`/api/app/custom-fields/eventType/missing/${first.id}`,{method:'PUT',body:{value:'missing'}})).status,404);
  assert.equal((await f.request('/api/app/custom-fields',{method:'POST',body:{entity:'booking',label:'Choice',kind:'single_choice',options:['dup','dup']}})).status,400);
- const seed = JSON.parse(await (await import('node:fs/promises')).readFile(new URL('../seed.json',import.meta.url),'utf8'));
- for(let index=4;index<seed.limits.maxCustomFieldsPerEntity-2;index++)await f.json('/api/app/custom-fields',{method:'POST',body:{entity:'eventType',label:`Annotation ${index}`,kind:'text',options:[]}},201);
- const raced=await Promise.all(Array.from({length:6},(_,index)=>f.request('/api/app/custom-fields',{method:'POST',body:{entity:'eventType',label:`Concurrent ${index}`,kind:'text',options:[]}})));
- assert.equal(raced.filter(response=>response.status===201).length,2);assert.equal(raced.filter(response=>response.status===409).length,4);
- assert.equal((await f.json('/api/app/custom-fields')).filter(field=>field.entity==='eventType').length,seed.limits.maxCustomFieldsPerEntity);
+ // Race six creates from 18 existing fields, then save a value beyond the former ceiling.
+ for(let index=4;index<18;index++)await f.json('/api/app/custom-fields',{method:'POST',body:{entity:'eventType',label:`Annotation ${index}`,kind:'text',options:[]}},201);
+ const raced=await Promise.all(Array.from({length:6},(_,index)=>f.json('/api/app/custom-fields',{method:'POST',body:{entity:'eventType',label:`Concurrent ${index}`,kind:'text',options:[]}},201)));
+ const fields=(await f.json('/api/app/custom-fields')).filter(field=>field.entity==='eventType');
+ assert.equal(fields.length,24);
+ assert.equal(new Set(raced.map(field=>field.id)).size,6);
+ for(const field of raced)assert.deepEqual(fields.find(row=>row.id===field.id),field);
+ const later=fields.at(-1), path=`/api/app/custom-fields/eventType/${targets.eventType}`;
+ await f.json(`${path}/${later.id}`,{method:'PUT',body:{value:privateText}});
+ await f.json(`${path}/${later.id}`,{method:'PUT',body:{value:privateText+' revised'}});
+ const entries=await f.json(path);
+ assert.equal(entries.find(row=>row.id===first.id).value,privateText);
+ assert.equal(entries.find(row=>row.id===later.id).value,privateText+' revised');
 });
 contract('CUSTOM-002','native session protects annotations; export restore preserves values and erasure cascades without leaking public data',async()=>{
  const field=definitions.find(entry=>entry.entity==='booking');

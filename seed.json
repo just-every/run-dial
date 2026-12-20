@@ -862,8 +862,7 @@
       "image/avif"
     ],
     "maxBrandMarkBytes": 300000,
-    "maxBrandFontBytes": 1000000,
-    "maxCustomFieldsPerEntity": 20
+    "maxBrandFontBytes": 1000000
   },
   "accessibility": {
     "level": "WCAG 2.2 AA",
