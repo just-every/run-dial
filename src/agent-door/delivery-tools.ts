@@ -51,7 +51,9 @@ export function deliveryTools(services: AppServices): ToolDefinition[] {
       async run({ bookingMailMuted }, ctx) {
         const preferences = bookingMailMuted ? await services.deliveryPreferences.set(ctx.person.id, true)
           : await services.deliveryPreferences.get(ctx.person.id);
-        if (!bookingMailMuted && preferences.bookingMailMuted) throw new ToolRefusal("mail_muted");
+        if (!bookingMailMuted && preferences.bookingMailMuted) throw new ToolRefusal("mail_muted", "The operator has muted booking mail.", {
+          next: "Only the operator can turn booking mail back on in Dial.",
+        });
         return { result: { ...preferences, preparedBy: ctx.actor } };
       },
     }),

@@ -1,0 +1,49 @@
+import { ToolRefusal } from "../../modules/agent-door/errors.ts";
+
+// Keep native result codes exhaustive and independent of private request values.
+const answers = {
+  not_found: ["A required Dial record is missing or unavailable to this host.", "Check the current host and use the relevant list tool to find the record."],
+  event_not_found: ["The event type is unavailable.", "Find the current event ID with dial.event.list."],
+  event_unavailable: ["This event does not accept direct bookings.", "Check its publication and request settings with dial.event.get."],
+  host_profile_required: ["This lookup requires a host profile.", "Check dial.profile.get and have the host complete setup in Dial."],
+  profile_not_configured: ["The host profile has no time zone for this override.", "Have the host set a time zone in Dial before editing dates."],
+  profile_timezone_invalid: ["The host profile has an invalid time zone.", "Check dial.profile.get and correct the profile to use an IANA time zone."],
+  override_in_past: ["The override date has passed in the host's time zone.", "Choose today or a later date in the host's time zone."],
+  invalid_override: ["The date override has invalid availability windows.", "Check the host date and supply ordered, non-overlapping time ranges."],
+  schedule_not_found: ["The named schedule is unavailable.", "Find the current schedule ID with dial.availability.list_schedules."],
+  start_not_found: ["The source event for copying hours is unavailable.", "Check startFrom against the events in dial.availability.get_hours."],
+  invalid_time: ["The proposed start time is invalid.", "Supply startAt as a UTC timestamp with at most millisecond precision."],
+  invalid_duration: ["This event does not offer the requested duration.", "Read dial.event.get and choose an offered duration in minutes."],
+  calendar_unavailable: ["Dial could not complete the calendar check.", "Check dial.calendar.health and confirm that the operation supports this event's calendar requirements."],
+  link_used: ["The booking link has already been used.", "Check dial.booking_links.list for an active link for this event."],
+  link_expired: ["The booking link has expired.", "Check dial.booking_links.list for an active link for this event."],
+
+  revision_conflict: ["The booking has changed since it was read.", "Read dial.bookings.read again and check the current occurrence and attendance mark before making changes."],
+  payment_required: ["This booking needs payment handling that this tool cannot perform.", "Leave the payment and booking change to an authorised person in Dial."],
+  not_available: ["This booking cannot be changed through this tool in its current state.", "Check the occurrence and open requests with dial.bookings.read, then refer the change to the host."],
+  policy_blocked: ["The event's booking policy prevents this change.", "Check the change limits with dial.event.get_policy and leave any exception to the host."],
+  invalid_timezone: ["The booking time or invitee time zone is invalid.", "Use a UTC startAt and a canonical IANA inviteeTimezone."],
+  invalid_answers: ["The invitee details do not match the current booking form.", "Check the questions and required answers with dial.event.get."],
+  slot_invalid: ["The requested time does not meet the event's availability rules.", "Use dial.availability.diagnose to check the time and dial.availability.slots to find alternatives."],
+  slot_taken: ["The requested time is no longer available.", "Refresh dial.availability.slots and confirm a new time with the invitee."],
+  blocked: ["Dial blocks bookings for this invitee.", "Stop this booking and refer the restriction to the workspace owner."],
+  payload_mismatch: ["An earlier booking attempt used different details with this key.", "Check dial.bookings.list for the original booking before starting a separate request."],
+  attempt_erased: ["The earlier booking attempt was erased.", "Do not recreate the erased booking or retry this attempt."],
+  not_ended: ["The booking has not ended yet.", "Wait until the occurrence ends and verify attendance before marking it."],
+
+  invalid_period: ["The report starts after its end date.", "Use a fromDate on or before throughDate in the host's time zone."],
+  client_not_found: ["The client is unavailable to this host.", "Check the current client and any merged aliases with dial.clients.list."],
+  client_identical: ["Both addresses identify the same client.", "Use dial.clients.list to verify that the source and target are distinct clients."],
+  field_not_found: ["The custom field is unavailable for this record.", "Check the entity and field ID with dial.custom_fields.list."],
+  invalid_field_value: ["The value does not match the custom field definition.", "Read the field type and allowed choices with dial.custom_fields.list."],
+} satisfies Record<string, [message: string, next: string]>;
+
+export function missingEvent() {
+  const [message, next] = answers.event_not_found;
+  return new ToolRefusal("not_found", message, { next });
+}
+
+export function refusal(code: keyof typeof answers) {
+  const [message, next] = answers[code];
+  return new ToolRefusal(code, message, { next });
+}

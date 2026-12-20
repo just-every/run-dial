@@ -1,5 +1,6 @@
 import { auditRows } from './audit-rows.mjs';
 import { seconds } from './crypto.mjs';
+import { captureErasureEvidence } from './erasure.mjs';
 
 export class FixtureDatabaseError extends Error {
  constructor() {
@@ -24,7 +25,10 @@ export function phaseFixtures(c, prepare) {
   c.clients.clear();
   if (!prepare) return;
   try {
+   // Setup attribution needs every prior ID. Its all-agent policy total
+   // cannot stand in for the scoped evidence check before native cleanup.
    const before = new Set((await auditRows(c, { agents: [null], includeFixtures: true })).rows.map(row => row.id));
+   await captureErasureEvidence(c);
    const result = await prepare({ phase, tool: c.tool, now: seconds(c.now) * 1000 });
    if (!object(result) || Object.keys(result).some(key => !['values', 'clients', 'sponsors'].includes(key)) || !object(result.values ?? {}) || !object(result.clients ?? {}) || !object(result.sponsors ?? {})) throw new Error('Native phase preparation must return {values,clients,sponsors}.');
    for (const [kind, sponsor] of Object.entries(result.sponsors ?? {})) {

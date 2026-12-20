@@ -130,10 +130,14 @@ export interface AgentDoorOptions {
   /** Native visibility for retained events when resource tools are not mounted. */
   eventVisible?(event: AgentEvent, principal: Principal): Promise<boolean>
   onEvent?(event: AgentEvent): void | Promise<void>; now?(): number
+  /** The seed's own refusal codes -> {message, next}; an entry replaces the door's entry for the same code. */
+  answers?: Record<string, import('./answers.ts').AnswerEntry>
 }
 export interface DecisionMeta { company_policy?: CompanyPolicyDecision; id: string; disposition: string; revision: number | null; classes: Array<{ class: string; facts: object; rule: string | null; do: string }> }
 export interface CallResult {
   outcome: 'done' | 'pending' | 'refused'; code?: string; result?: unknown; decision: DecisionMeta | null
+  /** A refusal's words: what happened and what the agent can do next (`ToolRefusal` message, else the answers table). */
+  message?: string; next?: string
   fields?: Record<string, unknown>; resources?: Array<{ uri: string; name: string }>; review?: { id: string }
   approval?: { id: string; url: string; expires_at: string }; receipt?: Record<string, unknown>; requestState?: string; untrusted?: boolean; execution_id?: string
 }

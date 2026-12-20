@@ -18,7 +18,17 @@ const revision = async (_args: unknown, ctx: ToolContext) => (await current(ctx)
 async function nativeResult(work: () => Promise<unknown>) {
   try { return await work(); }
   catch (error) {
-    if (error instanceof SiteLookError) throw new ToolRefusal(error.code, error.message);
+    if (error instanceof SiteLookError) {
+      if (error.code === "website_invalid") throw new ToolRefusal(error.code, "The website address is invalid.", {
+        next: "Supply the public website URL in the url field.",
+      });
+      if (error.code === "site_look_unread") throw new ToolRefusal(error.code, "Dial has no saved website look to edit.", {
+        next: "Confirm the website with the owner before using dial.site_look.apply to update the booking page.",
+      });
+      throw new ToolRefusal(error.code, "The booking page look changed while Dial was saving it.", {
+        next: "Read dial.site_look.read and review the current look before applying changes.",
+      });
+    }
     throw error;
   }
 }

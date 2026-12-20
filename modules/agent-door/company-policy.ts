@@ -1,7 +1,7 @@
 import type { CompanyPolicyDecision, NativeTarget, Runtime, ToolContext, ClassAndFacts } from './types.ts'
 import type { Decision } from './policy/decide.ts'
 import { approverRefs, durationSeconds } from './policy/document.ts'
-import { ToolRefusal } from './errors.ts'
+import { refused } from './answers.ts'
 
 function freeze<T>(value: T): T {
   if (value && typeof value === 'object') {
@@ -28,7 +28,7 @@ export async function companyDecision(rt: Runtime, tool: string, args: Record<st
     const { emit: _emit, approvers: _approvers, ...identity } = ctx
     answer = await rt.options.companyPolicy.decide(freeze(structuredClone({ tool, args, classes, target, policy })), Object.freeze(identity))
   } catch {
-    throw new ToolRefusal('company_policy_unavailable')
+    throw refused('company_policy_unavailable')
   }
   try {
     if (!answer || typeof answer !== 'object' || Array.isArray(answer)) throw new Error()
@@ -41,6 +41,6 @@ export async function companyDecision(rt: Runtime, tool: string, args: Record<st
     }
     return freeze(structuredClone(answer)) as CompanyPolicyDecision
   } catch {
-    throw new ToolRefusal('company_policy_invalid')
+    throw refused('company_policy_invalid')
   }
 }

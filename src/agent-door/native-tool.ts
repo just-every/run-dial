@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ToolRefusal } from "../../modules/agent-door/errors.ts";
+import { refusal } from "./refusals";
 import type { ClassAndFacts, JsonSchema, JsonSchemaObject, ToolContext, ToolDefinition } from "../../modules/agent-door/types.ts";
 import { checkSchedulingTarget } from "./scheduling-access";
 import { requireNativeOwner } from "../core/features/operators/authority";
@@ -23,12 +24,18 @@ export function nativeTool<T extends z.ZodType>(definition: Definition<T>): Tool
   const { input, run, classify, summary, revision, authority, authorize, ...rest } = definition;
   const parsed = (args: Record<string, unknown>) => {
     const result = input.safeParse(args);
-    if (!result.success) throw new ToolRefusal("invalid_arguments");
+    if (!result.success) throw new ToolRefusal("invalid_arguments", "The arguments do not match this Dial tool's input requirements.", {
+      next: "Check the tool's inputSchema in tools/list and correct the missing or invalid fields.",
+    });
     return result.data;
   };
   const check = async (ctx: ToolContext, args: Record<string, unknown>) => {
     try { await requireNativeOwner(ctx.db, ctx.person.id); }
-    catch { throw new ToolRefusal("role_forbidden"); }
+    catch {
+      throw new ToolRefusal("role_forbidden", "Dial could not verify the sponsoring operator as a workspace owner.", {
+        next: "Have a workspace owner review the agent's access in Dial.",
+      });
+    }
     const values = parsed(args);
     await checkSchedulingTarget(ctx.db, definition.name, args);
     await authorize?.(values, ctx);
@@ -51,7 +58,7 @@ export function nativeTool<T extends z.ZodType>(definition: Definition<T>): Tool
 }
 
 export function required<T>(record: T | undefined | null): T {
-  if (record === undefined || record === null) throw new ToolRefusal("not_found");
+  if (record === undefined || record === null) throw refusal("not_found");
   return record;
 }
 

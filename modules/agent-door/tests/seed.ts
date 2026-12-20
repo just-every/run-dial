@@ -69,7 +69,7 @@ export default {
         revisionType: config.revisionType,
         revision: async args => config.revisionType === 'string' ? (await env.DB.prepare('SELECT token FROM test_revisions WHERE id=?').bind(args.id).first<{ token: string }>())?.token ?? null : (await read(args.id as string))?.version ?? null,
         async run(args, ctx) {
-          if (args.value === 'synthetic-base-refused') throw new ToolRefusal('native_refused')
+          if (args.value === 'synthetic-base-refused') throw new ToolRefusal('native_refused', 'Synthetic refusal: native_refused.')
           await env.DB.prepare('INSERT INTO test_contexts(kind,person,agent,actor,approvers,audit,consent) VALUES(?,?,?,?,?,?,?)').bind('run',ctx.person.id,ctx.agent.id,JSON.stringify(ctx.actor),JSON.stringify(ctx.approvers),JSON.stringify((await env.DB.prepare("SELECT row FROM agent_door_audit WHERE json_extract(row,'$.outcome')='running' ORDER BY sequence DESC LIMIT 1").first()) ?? null),ctx.consent ?? null).run()
           const before = await read(args.id as string)
           await env.DB.prepare("INSERT INTO test_records(id,value,version,exposure) VALUES(?,?,1,'internal') ON CONFLICT(id) DO UPDATE SET value=excluded.value,version=version+1").bind(args.id, args.value).run()
@@ -84,7 +84,7 @@ export default {
       defineTool({ name: 'synthetic.records.send', title: 'Send record', description: 'External exposure is stored on the native record.', scope: 'records:write', readOnly: false, summary: args => ({ target: { id: String(args.id) } }), inputSchema: idInput, outputSchema: idInput, classes: ['external', 'sensitive'], clauses: ['BASE-AGENT-006'],
         classify: async args => [{ class: 'external', facts: { measure: 1, counterparty: (await read(args.id as string))?.exposure === 'known' ? 'known' : 'new' } }, { class: 'sensitive', facts: { measure: 1, kind: 'tax' } }],
         async run(args, ctx) { await env.DB.prepare('INSERT INTO test_sent(id) VALUES(?)').bind(args.id).run(); ctx.emit('record.sent', `synthetic://record/${args.id}`); return { result: { id: args.id } } } }),
-      defineTool({ name: 'synthetic.access.change', title: 'Change authority', description: 'Change authority of a named person.', scope: 'records:write', readOnly: false, summary: args => ({ target: { id: String(args.id) }, role: String(args.role ?? 'admin') }), inputSchema: object({ id: text, role: {type:'string',enum:['admin','member']} }, ['id']), outputSchema: idInput, classes: ['access'], clauses: ['BASE-AGENT-006'], authority: async args => ({ subject: args.id as string, widens: args.role !== 'member' }), classify: (args,ctx) => { if (args.role !== 'member' && String(args.id).toLowerCase() === ctx.person.email.toLowerCase()) throw new ToolRefusal('classifier_refused'); return [{ class: 'access', facts: { measure: 1, direction: args.role === 'member' ? 'narrows' : 'widens' } }] }, async run(args, ctx) { await env.DB.prepare("UPDATE oa_operators SET role=? WHERE id=? AND role<>'owner'").bind(args.role ?? 'admin',args.id).run(); ctx.emit('operator.role.changed', `synthetic://operator/${args.id}`); return { result: { id: args.id } } } }),
+      defineTool({ name: 'synthetic.access.change', title: 'Change authority', description: 'Change authority of a named person.', scope: 'records:write', readOnly: false, summary: args => ({ target: { id: String(args.id) }, role: String(args.role ?? 'admin') }), inputSchema: object({ id: text, role: {type:'string',enum:['admin','member']} }, ['id']), outputSchema: idInput, classes: ['access'], clauses: ['BASE-AGENT-006'], authority: async args => ({ subject: args.id as string, widens: args.role !== 'member' }), classify: (args,ctx) => { if (args.role !== 'member' && String(args.id).toLowerCase() === ctx.person.email.toLowerCase()) throw new ToolRefusal('classifier_refused', 'Synthetic refusal: classifier_refused.'); return [{ class: 'access', facts: { measure: 1, direction: args.role === 'member' ? 'narrows' : 'widens' } }] }, async run(args, ctx) { await env.DB.prepare("UPDATE oa_operators SET role=? WHERE id=? AND role<>'owner'").bind(args.role ?? 'admin',args.id).run(); ctx.emit('operator.role.changed', `synthetic://operator/${args.id}`); return { result: { id: args.id } } } }),
     ]
     if (config.mutationReplay) tools.push(...mutationTools(env.DB))
     if (config.nativePeople) tools.push(...peopleTools({ ...config, DB: env.DB }).filter(tool => tool.name === 'base.people.create'))
@@ -96,9 +96,9 @@ export default {
       scope: 'records:read', readOnly: true, inputSchema: object({ required: { type: 'boolean' } }, []), outputSchema: object({ records: { type: 'array', items: { type: 'object' } } }),
       classes: ['standard'], clauses: ['BASE-AGENT-012'], classify: () => [{ class: 'standard', facts: { measure: 1 } }],
       async run(args, ctx) {
-        if (!ctx.approvers.length) throw new ToolRefusal('native_approval_required')
+        if (!ctx.approvers.length) throw new ToolRefusal('native_approval_required', 'Synthetic refusal: native_approval_required.')
         const grant = await env.DB.prepare('SELECT granted FROM test_client_grants WHERE client=?').bind(ctx.clientId ?? '').first<{ granted: number }>()
-        if (!grant?.granted && args.required) throw new ToolRefusal('native_client_revoked')
+        if (!grant?.granted && args.required) throw new ToolRefusal('native_client_revoked', 'Synthetic refusal: native_client_revoked.')
         return { result: { records: grant?.granted ? (await env.DB.prepare('SELECT * FROM test_records WHERE exposure=? ORDER BY id').bind(ctx.clientId).all()).results : [] } }
       },
     }))
@@ -139,7 +139,9 @@ export default {
         return typeof args.id === 'string' && !!await env.DB.prepare("SELECT 1 FROM rer_erasure_operations WHERE entity='record' AND phase='deleting' AND json_extract(subject,'$.id')=?").bind(args.id).first()
       } } : undefined,
       currentScopes: async principal => { const grant = await env.DB.prepare('SELECT scopes FROM test_grants WHERE agent=?').bind(principal.agent.id).first<{ scopes: string }>(); return grant ? JSON.parse(grant.scopes) : principal.scopes },
-      tools: config.nativePeople ? tools.filter(tool => tool.name === 'base.people.create') : config.toolNames ? config.toolNames.map((name: string) => ({ ...tools[0], name })) : tools, limits: config.limits, people,
+      tools: config.nativePeople ? tools.filter(tool => tool.name === 'base.people.create') : config.toolNames ? config.toolNames.map(
+        (tool: string | Pick<ToolDefinition, 'name' | 'scope' | 'exposure'>) => ({ ...tools[0], ...(typeof tool === 'string' ? { name: tool } : tool) }),
+      ) : tools, limits: config.limits, people,
       installer: config.installerKeys === undefined || config.installerKeys === null ? undefined : {
         keys: installerOverride.keys ?? config.installerKeys,
         sponsor: async () => people.person(installerOverride.sponsor ?? (await env.DB.prepare('SELECT claim_id FROM oa_bootstrap WHERE singleton=1').first<{ claim_id: string }>())!.claim_id),

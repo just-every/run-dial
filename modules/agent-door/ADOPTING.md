@@ -341,6 +341,23 @@ strict subset after the action and refuses a smuggled grant-adding argument
 without an effect. Output point names identify every narrowing tool. No tool
 is exempted from execution, policy, audit, schema or journey coverage.
 
+## Refresh tool discovery
+
+For local and Business agents, MCP `tools/list` checks each tool's declared
+scope against the credential scopes that remain after `currentScopes`. The
+door still hides invoke-only tools and tools with unanswered policy classes.
+A listed tool can still require approval or fail a native check. A direct call
+to an exposed tool outside the grant returns HTTP 403 (`insufficient_scope`).
+
+Refresh the recorded agent-door copy, including `transport.ts`, `principal.ts`
+and `pipeline.ts` together. This change needs no schema or grant migration.
+If the seed filters discovery locally, compare the lists for disjoint grants
+and narrow one grant between requests. Remove only duplicate scope filtering
+after the lists agree. Keep stricter seed restrictions, resource filters and
+call authorization. To undo, restore the previous copy, its recorded pin and
+any removed local filter together. Older copies without that filter can
+advertise tools outside the grant.
+
 ## Keep worker tools behind invoke
 
 Set `exposure: 'invoke'` on a tool definition to admit it only through this
@@ -424,7 +441,7 @@ no separate client identity.
 
 If the seed has mutable client grants, declare `currentScopes(principal)` to
 read them from its native store. The door intersects this with the original
-credential scopes before calls and again at approval execution and subscription
+credential scopes for discovery, calls, approval execution and subscription
 delivery. It cannot widen the token or saved approval. Removing the tool's scope
 before approval execution returns `insufficient_scope`, runs no native action,
 and retains the execution audit linked to its original decision. Seeds without

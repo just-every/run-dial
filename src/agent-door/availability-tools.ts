@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ToolRefusal } from "../../modules/agent-door/errors.ts";
+import { refusal } from "./refusals";
 import type { ToolDefinition } from "../../modules/agent-door/types.ts";
 import type { AppServices } from "../core/app/services";
 import { nativeEvent, transferredEvents } from "../core/features/bookings/delegation";
@@ -43,7 +43,7 @@ export function availabilityTools(services: AppServices): ToolDefinition[] {
       },
       run: async args => {
         const result = await services.yourHours.choose(args.id, args.hours);
-        if (result !== "saved") throw new ToolRefusal(result);
+        if (result !== "saved") throw refusal(result);
         return { result: await eventRecord(services, args.id) };
       },
     }),
@@ -76,7 +76,7 @@ export function availabilityTools(services: AppServices): ToolDefinition[] {
       }).strict(), clauses: ["AVAIL-009", "AVAIL-004", "EVENT-011"],
       run: async (args, ctx) => {
         const result = await services.availability.diagnoseOperatorTime(args.id, args.startAt, { overrideNoticeAndHorizon: args.overrideNoticeAndHorizon }, new Date(ctx.now()), args.durationMinutes);
-        if (result.kind !== "evaluated") throw new ToolRefusal(result.kind);
+        if (result.kind !== "evaluated") throw refusal(result.kind);
         return { result: result.diagnosis };
       },
     }),
@@ -90,11 +90,11 @@ export function availabilityTools(services: AppServices): ToolDefinition[] {
         required(await nativeEvent(ctx.db, args.eventTypeId));
         const profile = required(await services.hostProfile.getProfile());
         const event = await eventRecord(services, args.eventTypeId);
-        if (event.status !== "published" || event.requestOnly) throw new ToolRefusal("event_unavailable");
+        if (event.status !== "published" || event.requestOnly) throw refusal("event_unavailable");
         const result = required(await services.availability.listPublicWeek(profile.handle, event.slug, args.week,
           args.inviteeTimezone, new Date(ctx.now()), args.durationMinutes));
-        if ("kind" in result) throw new ToolRefusal(result.kind);
-        if (result.state !== "available") throw new ToolRefusal("calendar_unavailable");
+        if ("kind" in result) throw refusal(result.kind);
+        if (result.state !== "available") throw refusal("calendar_unavailable");
         return { result: { week: result.week, hostTimezone: profile.timezone, slots: result.slots, calendarRequired: result.calendarRequired } };
       },
     }),

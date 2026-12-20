@@ -18,11 +18,25 @@ export async function beforeDestruction(c, name) {
  if (c.surface.tools.some(tool => tool.name === `${c.surface.seed}.events.list`)) {
   (c.effectEvents ??= []).push(...(await readEvents(c)).events);
  }
- const snapshot = await auditRows(c), reviews = await reviewPages(c);
+ return captureErasureEvidence(c);
+}
+
+/** Native fixture cleanup can also erase earlier calls, even between policies.
+ * Read only the tested principals (including past native clients), excluding
+ * setup. Refresh live attribution by ID without overwriting it with a marker. */
+export async function captureErasureEvidence(c) {
+ const snapshot = await auditRows(c);
  if (snapshot.differs !== 0) throw new Error('Pre-erasure audit evidence is invalid');
+ const reviews = await reviewPages(c), linked = new Set();
  c.erasureEvidence ??= new Map(); c.erasureReviews ??= new Map();
- for (const row of snapshot.rows) if (!row.tombstone) c.erasureEvidence.set(row.id, structuredClone(row));
- for (const review of reviews) if (review.code !== 'subject_erased' && !review.tombstone) c.erasureReviews.set(review.id, structuredClone(review));
+ for (const row of snapshot.rows) {
+  if (row.tombstone || row.code === 'subject_erased') continue;
+  c.erasureEvidence.set(row.id, structuredClone(row));
+  if (row.review?.id) linked.add(row.review.id);
+ }
+ for (const review of reviews) {
+  if (linked.has(review.id) && review.code !== 'subject_erased' && !review.tombstone) c.erasureReviews.set(review.id, structuredClone(review));
+ }
  return new Set(snapshot.rows.map(row => row.id));
 }
 
@@ -72,13 +86,21 @@ export async function erasedCall(c, before, name, marker, decision) {
  return row;
 }
 
+// The text carries the code and tombstone, plus the door's fixed message and next sentences when the door has them.
+const erasedText = (content, marker) => {
+ if (!Array.isArray(content) || content.length !== 1 || content[0]?.type !== 'text' || Object.keys(content[0]).length !== 2) return false;
+ let body; try { body = JSON.parse(content[0].text); } catch { return false; }
+ const { code, tombstone: carried, message, next, ...rest } = body ?? {};
+ return code === 'subject_erased' && isDeepStrictEqual(carried, marker) && !Object.keys(rest).length
+  && [message, next].every(words => words === undefined || typeof words === 'string');
+};
 export async function erasedAnswer(c, answer, before, name) {
  if (errorCode(answer) !== 'subject_erased') return;
  const marker = answer.result?._meta?.['com.runeditrun/error']?.tombstone;
  if (!tombstone(marker) || answer.status !== 200 || !answer.result?.isError || answer.decision != null
   || answer.result.structuredContent !== undefined || Object.keys(answer.result._meta).sort().join() !== 'com.runeditrun/decision,com.runeditrun/error'
   || Object.keys(answer.result._meta['com.runeditrun/error']).sort().join() !== 'code,tombstone'
-  || !isDeepStrictEqual(answer.result.content, [{ type: 'text', text: JSON.stringify({ code: 'subject_erased', tombstone: marker }) }])) throw new Error('Erased results must expose only subject_erased and its tombstone');
+  || !erasedText(answer.result.content, marker)) throw new Error('Erased results must expose only subject_erased, its tombstone and the door\'s words for it');
  const known = c.erasedAdmissions?.get(marker.erasure_id);
  if (known) {
   const after = await auditRows(c);

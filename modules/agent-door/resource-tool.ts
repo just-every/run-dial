@@ -1,6 +1,6 @@
 import type { ResourceContext, ResourceDefinition, Runtime, ToolContext, ToolDefinition } from './types.ts'
 import { templateMatches } from './registry.ts'
-import { ToolRefusal } from './errors.ts'
+import { refused } from './answers.ts'
 import { policyState } from './policy-store.ts'
 
 const resourceContext = (ctx: ToolContext): ResourceContext => ({ person: ctx.person, agent: ctx.agent, scopes: [...ctx.scopes], clientId: ctx.clientId, db: ctx.db,
@@ -19,7 +19,7 @@ export function resourceTool(rt: Runtime, uri: string): ToolDefinition | undefin
   if (!resource) return undefined
   let classified: ReturnType<typeof projection> | undefined
   const consentFence = async (ctx: ToolContext) => {
-    if (ctx.consent && (await policyState(rt)).revoked.consents.includes(ctx.consent)) throw new ToolRefusal('consent_revoked')
+    if (ctx.consent && (await policyState(rt)).revoked.consents.includes(ctx.consent)) throw refused('consent_revoked')
   }
   return {
     name: 'resources/read', title: resource.name, description: resource.description ?? resource.name,
@@ -30,14 +30,14 @@ export function resourceTool(rt: Runtime, uri: string): ToolDefinition | undefin
       classified = undefined
       let record: Awaited<ReturnType<typeof resource.read>>
       try { record = await resource.read(uri, resourceContext(ctx)) } catch { record = null }
-      if (!record) throw new ToolRefusal('resource_unavailable')
+      if (!record) throw refused('resource_unavailable')
       classified = projection(record)
       return resource.classify(record, resourceContext(ctx))
     },
     async run(_args, ctx) {
       const current = classified
       classified = undefined
-      if (current === undefined) throw new ToolRefusal('resource_unavailable')
+      if (current === undefined) throw refused('resource_unavailable')
       await consentFence(ctx)
       return { result: { contents: [{ uri, mimeType: resource.mimeType ?? 'application/json', text: current.text,
         ...(current.untrusted ? { _meta: { 'com.runeditrun/untrusted': true } } : {}) }] } }

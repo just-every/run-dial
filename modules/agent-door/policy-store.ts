@@ -30,10 +30,11 @@ export const unanswered = (rt: Runtime, state: PolicyState) => declaredClasses(r
 export const setupUrl = (rt: Runtime, state: PolicyState) => rt.options.trust && state.business
   ? `${rt.options.trust.issuer}/business/${encodeURIComponent(state.business)}/settings/policy` : `${rt.options.origin}/agents`
 export function policyRefusal(rt: Runtime, state: PolicyState, classes = declaredClasses(rt)) {
-  if (state.paused || state.localPaused) return { code: 'agents_paused', fields: {} }
-  if (rt.options.trust && state.expires !== null && state.expires <= rt.now()) return { code: 'policy_unavailable', fields: {} }
+  if (state.paused || state.localPaused) return { code: 'agents_paused' as const, fields: state.paused
+    ? { paused_by: 'business', resume_url: setupUrl(rt, state) } : { paused_by: 'local', resume_url: `${rt.options.origin}/agents` } }
+  if (rt.options.trust && state.expires !== null && state.expires <= rt.now()) return { code: 'policy_unavailable' as const, fields: { expired_at: new Date(state.expires).toISOString() } }
   const missing = classes.filter(cls => !answered(state.document, cls))
-  if (!state.document || missing.length) return { code: 'policy_unset', fields: { unanswered: missing, setup_url: setupUrl(rt, state) } }
+  if (!state.document || missing.length) return { code: 'policy_unset' as const, fields: { unanswered: missing, setup_url: setupUrl(rt, state) } }
   return null
 }
 export function publicState(rt: Runtime, state: PolicyState) {

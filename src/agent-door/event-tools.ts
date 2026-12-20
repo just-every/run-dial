@@ -4,6 +4,7 @@ import { ToolRefusal } from "../../modules/agent-door/errors.ts";
 import type { ToolDefinition } from "../../modules/agent-door/types.ts";
 import type { AppServices } from "../core/app/services";
 import { eventDetailsInputSchema,eventTypeCreationSchema,eventTypeInputSchema } from "../core/features/event-types/event-input";
+import { missingEvent } from "./refusals";
 import { eventConfigurationTools } from "./event-configuration-tools";
 import { eventHoursTools } from "./event-hours-tools";
 import { eventIdInput,eventRecord,eventWrite,validateEventQuestions } from "./event-tool-support";
@@ -85,7 +86,11 @@ export function eventTools(services: AppServices): ToolDefinition[] {
       items: (_args, event) => ["Publish this event for real bookings", `Public path: ${event.slug}`, "Check the native mail and calendar requirements before publication"],
       run: async args => {
         const result = await services.eventTypes.publishEventType(args.id);
-        if (result.kind !== "published") throw new ToolRefusal(result.kind === "event_not_found" ? "not_found" : "event_not_ready", "The event could not be published.", result.kind === "not_ready" ? { requirements: result.readiness.missing } : {});
+        if (result.kind === "event_not_found") throw missingEvent();
+        if (result.kind === "not_ready") throw new ToolRefusal("event_not_ready", "The event could not be published.", {
+          requirements: result.readiness.missing,
+          next: "Check dial.event.readiness and resolve the missing requirements before trying again.",
+        });
         return { result: result.eventType };
       },
     }),
@@ -95,7 +100,11 @@ export function eventTools(services: AppServices): ToolDefinition[] {
       items: () => ["Publish this event in request-only mode", "Require a valid host profile, alternative requests and a verified mail sender"],
       run: async args => {
         const result = await services.eventTypes.openRequests(args.id);
-        if (result.kind !== "published") throw new ToolRefusal(result.kind === "event_not_found" ? "not_found" : "event_not_ready", "The event could not be opened for requests.", result.kind === "not_ready" ? { requirements: result.readiness.missing } : {});
+        if (result.kind === "event_not_found") throw missingEvent();
+        if (result.kind === "not_ready") throw new ToolRefusal("event_not_ready", "The event could not be opened for requests.", {
+          requirements: result.readiness.missing,
+          next: "Check dial.event.readiness and resolve the missing requirements before trying again.",
+        });
         return { result: result.eventType };
       },
     }),
@@ -109,7 +118,7 @@ export function eventTools(services: AppServices): ToolDefinition[] {
       input: eventIdInput, clauses: ["EVENT-001", "EVENT-005"], destructive: true,
       items: () => ["Delete this event type and its offer configuration; retain existing bookings"],
       run: async args => {
-        if (!await services.eventTypes.deleteEventType(args.id)) throw new ToolRefusal("not_found");
+        if (!await services.eventTypes.deleteEventType(args.id)) throw missingEvent();
         return { result: { id: args.id, deleted: true } };
       },
     }),

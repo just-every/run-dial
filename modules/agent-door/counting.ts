@@ -1,5 +1,5 @@
 import { auditInsert, type AuditRow, type Evidence, type SqlGuard } from './audit.ts'
-import { ToolRefusal } from './errors.ts'
+import { refused } from './answers.ts'
 import { policyRefusal, policyState } from './policy-store.ts'
 import type { ClassAndFacts, Principal, Runtime, PolicyState } from './types.ts'
 
@@ -52,19 +52,19 @@ function admissionGuard(rt: Runtime, row: AuditRow, principal: Principal, state:
 async function admissionFailure(rt: Runtime, row: AuditRow, principal: Principal, claim?: Claim): Promise<never> {
   const db = rt.options.db
   const state = await policyState(rt)
-  if (principal.consent && state.revoked.consents.includes(principal.consent)) throw new ToolRefusal('consent_revoked')
+  if (principal.consent && state.revoked.consents.includes(principal.consent)) throw refused('consent_revoked')
   const agent = await db.prepare('SELECT sponsor,revoked FROM agent_door_agents WHERE id=?').bind(principal.agent.id).first<{ sponsor: string; revoked: number }>()
-  if (!agent || agent.revoked || agent.sponsor !== principal.person.id || state.revoked.agents.includes(principal.agent.id)) throw new ToolRefusal('unauthenticated')
+  if (!agent || agent.revoked || agent.sponsor !== principal.person.id || state.revoked.agents.includes(principal.agent.id)) throw refused('unauthenticated')
   const refusal = policyRefusal(rt, state, row.classes.map(item => item.class))
-  if (refusal) throw new ToolRefusal(refusal.code, undefined, refusal.fields)
+  if (refusal) throw refused(refusal.code, refusal.fields)
   const erased = await db.prepare("SELECT 1 FROM agent_door_audit WHERE id IN (?,?) AND json_extract(row,'$.tombstone') IS NOT NULL").bind(row.operation_id, row.decision_id).first()
-  if (erased) throw new ToolRefusal('subject_erased')
+  if (erased) throw refused('subject_erased')
   if (claim) {
     const winner = await db.prepare('SELECT digest FROM agent_door_calls WHERE agent=? AND key=?')
       .bind(principal.agent.id, claim.key).first<{ digest: string }>()
-    if (winner) throw new ToolRefusal(winner.digest === claim.digest ? 'call_in_progress' : 'idempotency_conflict')
+    if (winner) throw refused(winner.digest === claim.digest ? 'call_in_progress' : 'idempotency_conflict')
   }
-  throw new ToolRefusal('decision_busy')
+  throw refused('decision_busy')
 }
 /** The execution's audit, usage and idempotency ownership commit together. */
 export async function startExecution(rt: Runtime, row: AuditRow, principal: Principal, classes: ClassAndFacts[], state: PolicyState, evidence: Evidence, leased: boolean, claim?: Claim) {

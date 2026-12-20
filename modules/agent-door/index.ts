@@ -1,5 +1,6 @@
 import { ACCESS_REVOCATION_PATH, revokeAccess } from '../agent-access-revocation/index.ts'
-import type { AgentDoor, AgentDoorOptions, Runtime } from './types.ts'
+import type { AgentDoor, AgentDoorOptions, CallResult, Runtime } from './types.ts'
+import { explain } from './explain.ts'
 import { capabilitySet, offers } from './capabilities.mjs'
 import { registry } from './registry.ts'
 import { eventsTool, appendEvents } from './events.ts'
@@ -23,6 +24,7 @@ export { defineTool } from './registry.ts'
 export { preparedRead } from './prepared-read.ts'
 export { INSTALLER_GRANT_PATH, INSTALLER_GRANT_TYPE } from './installer-grants.ts'
 export { ToolRefusal } from './errors.ts'
+export { answerFor, doorAnswers, type AnswerEntry, type DoorAnswer } from './answers.ts'
 export { operatorAuthPeople, operatorPolicyRefs } from './operator-people.ts'
 export type * from './types.ts'
 export type { ClassId, ClassFacts } from './policy/catalogue.ts'
@@ -66,13 +68,18 @@ export function createAgentDoor(options: AgentDoorOptions): AgentDoor {
       return null
     },
     async invoke(name, args, who, proofReference) {
+      const answered = async (result: CallResult): Promise<CallResult> => {
+        const words = await explain(rt, result)
+        return words ? { ...result, ...(words.message === undefined ? {} : { message: words.message }), ...(words.next === undefined ? {} : { next: words.next }) } : result
+      }
       const person = await options.people.person(who.person.id)
-      if (!person?.active || person.id !== who.person.id) return { outcome: 'refused', code: 'unauthenticated', decision: null }
+      if (!person?.active || person.id !== who.person.id) return answered({ outcome: 'refused', code: 'unauthenticated', decision: null })
       const principal = { person, agent: who.agent, consent: who.consent, scopes: [...who.scopes], clientId: who.clientId }
-      if (revoked(await policyState(rt), { agent: principal.agent })) return { outcome: 'refused', code: 'unauthenticated', decision: null }
+      if (revoked(await policyState(rt), { agent: principal.agent })) return answered({ outcome: 'refused', code: 'unauthenticated', decision: null })
       const capacity = await admit(rt, principal)
-      if (capacity !== null) return { outcome: 'refused', code: capacity === 'revoked' ? 'unauthenticated' : 'rate_limited', decision: null }
-      return (await callTool(rt, name, args, principal, 'embedded', undefined, undefined, undefined, proofReference, who.operationId)).result
+      if (capacity !== null) return answered(capacity === 'revoked' ? { outcome: 'refused', code: 'unauthenticated', decision: null }
+        : { outcome: 'refused', code: 'rate_limited', decision: null, fields: { retry_after: capacity, limit: rt.options.limits!.requestsPerMinute } })
+      return answered((await callTool(rt, name, args, principal, 'embedded', undefined, undefined, undefined, proofReference, who.operationId)).result)
     },
     async emit(event) {
       await appendEvents(rt, [{ type: event.type, uri: event.uri, actor: { kind: 'person', person: { id: event.person.id, name: event.person.name } }, data: event.data }])

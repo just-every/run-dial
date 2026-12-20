@@ -9,7 +9,9 @@ import { arrayOutput,nativeTool,objectOutput,required,standard } from "./native-
 
 function requireNoClosures(input: ScheduleInput) {
   const fields = closureFields(input);
-  if (fields.length) throw new ToolRefusal("invalid_request", "Holidays and time off belong to Your hours, which every event uses.", { fields });
+  if (fields.length) throw new ToolRefusal("invalid_request", "Holidays and time off belong to Your hours, which every event uses.", {
+    fields, next: "Remove these fields from the named schedule and use dial.availability.save_closures for host-wide changes.",
+  });
 }
 
 export function availabilityScheduleTools(services: AppServices): ToolDefinition[] {

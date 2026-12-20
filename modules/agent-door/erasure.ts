@@ -1,5 +1,5 @@
 import type { CallResult, Runtime, ToolContext } from './types.ts'
-import { ToolRefusal } from './errors.ts'
+import { refused } from './answers.ts'
 import { retiredDigest } from './retired-refs.ts'
 import { rosterRetirementStatements } from '../business-settings/retire.ts'
 
@@ -52,7 +52,7 @@ export async function erasedReplay(rt: Runtime, agent: string, key: string, oper
   return null
 }
 export async function captureFence(rt: Runtime, name: string, args: Record<string, unknown>, ctx: ToolContext) {
-  if (await rt.options.erasure?.fenced(name, args, ctx)) throw new ToolRefusal('subject_erasure_in_progress')
+  if (await rt.options.erasure?.fenced(name, args, ctx)) throw refused('subject_erasure_in_progress')
 }
 /** Check every installed agent table and every column, including future migrations. */
 export async function checkAgentArtifacts(db: D1Database, map: AgentArtifactMap) {

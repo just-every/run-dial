@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ToolRefusal } from "../../modules/agent-door/errors.ts";
+import { refusal } from "./refusals";
 import type { ToolDefinition } from "../../modules/agent-door/types.ts";
 import type { AppServices } from "../core/app/services";
 import { definitionSchema,entitySchema } from "../ext/custom-fields/model";
@@ -24,7 +25,9 @@ export function customTools(services: AppServices): ToolDefinition[] {
       classify: () => standard(), summary: args => ({ items: [`Create ${args.kind} definition for ${args.entity}`, args.label, ...args.options] }),
       async run(args, ctx) {
         const created = await fields.create(args);
-        if (!created) throw new ToolRefusal("field_limit");
+        if (!created) throw new ToolRefusal("field_limit", "This record type has reached its custom field limit.", {
+          next: "Check dial.custom_fields.list for an existing field that fits.",
+        });
         ctx.emit("dial.custom_field.created", `dial://custom-fields/${created.id}`, { actorLabel: ctx.actor.label });
         return { result: created };
       },
@@ -44,7 +47,7 @@ export function customTools(services: AppServices): ToolDefinition[] {
       },
       summary: async args => { const definition = await field(args.fieldId); return { target: { id: definition.id, name: definition.label }, items: [`Delete ${definition.entity} field definition and every saved value`] }; },
       async run(args, ctx) {
-        if (!await fields.remove(args.fieldId)) throw new ToolRefusal("field_not_found");
+        if (!await fields.remove(args.fieldId)) throw refusal("field_not_found");
         ctx.emit("dial.custom_field.removed", `dial://custom-fields/${args.fieldId}`, { actorLabel: ctx.actor.label });
         return { result: { removed: true } };
       },
@@ -69,7 +72,7 @@ export function customTools(services: AppServices): ToolDefinition[] {
       },
       async run(args, ctx) {
         const outcome = await fields.set(args.entity, args.id, args.fieldId, args.value);
-        if (outcome !== "saved") throw new ToolRefusal(outcome === "missing" ? "field_not_found" : "invalid_field_value");
+        if (outcome !== "saved") throw refusal(outcome === "missing" ? "field_not_found" : "invalid_field_value");
         ctx.emit("dial.custom_field.value_saved", `dial://custom-fields/${args.fieldId}`, { entity: args.entity, id: args.id, actorLabel: ctx.actor.label });
         return { result: { saved: true } };
       },

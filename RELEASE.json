@@ -1,9 +1,9 @@
 {
-  "version": "0.5.10",
-  "previousVersion": "0.5.9",
+  "version": "0.5.11",
+  "previousVersion": "0.5.10",
   "rer": "0.2.245",
   "date": "2026-12-20",
-  "publicReleaseNotes": "Agents can find bookings by sales installation and opportunity ID, including moves and cancellations. Each match shows the latest machine receipt, current occurrence and independent attendance. Hosts can open and reload booking details with or without a link.",
+  "publicReleaseNotes": "Grant agents separate permissions to find slots, book, move, cancel, mark attendance and check outcomes. Scheduling is silent. Hosts can identify agent actions in booking history and grant a machine access to linked outcomes for one host.",
   "screenshots": [
     {
       "path": ".github/assets/screenshots/bookings-1600.webp",
@@ -14,18 +14,18 @@
     }
   ],
   "contractChanges": {
-    "AUTH-008": "Administrators can grant opportunities:link to a machine application bound to one installation.",
-    "API-001": "POST /api/v1/booking-opportunities records a link, correction or withdrawal for an authorized native booking.",
-    "REPORT-002": "dial.bookings.list accepts an exact installation and opportunity pair and checks the current native host and latest receipt before counting or paging.",
-    "REPORT-001": "Drill-through shows the current association separately from visitor attribution and attendance.",
-    "OPER-004": "Native booking detail reads include the association history, empty for a new unlinked booking.",
-    "DATA-001": "Archives preserve revisions and restore applications with access revoked.",
-    "DATA-002": "Booking erasure removes the revisions and anonymizes the actions."
+    "AGENT-001": "Six separately scoped scheduling tools check live native authority, policy and booking revisions.",
+    "BOOK-002": "Agents can claim agreed open slots without overriding availability or sending notices.",
+    "BOOK-008": "Agents can cancel an eligible future occurrence silently.",
+    "BOOK-009": "Agents can move an eligible booking without changing visitor choices.",
+    "BOOK-011": "Attendance can be marked after the end and corrected against the current mark.",
+    "AUTH-008": "A machine application can read linked outcomes for one host and one upstream installation with opportunities:read.",
+    "REPORT-002": "Lookup uses the latest exact association and current host. Attendance is independent of the association.",
+    "CLIENT-001": "Client change metadata requires current native client access and sensitive permission.",
+    "BASE-AGENT-002": "Tool discovery respects the admitted scopes."
   },
   "extensionPointChanges": [],
-  "migrations": [
-    "migrations/core/0107_booking_opportunities.sql"
-  ],
+  "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Back up Dial 0.5.9 and apply 0107 once with rer 0.2.245. Verify booking and report reads before enabling link writers. To roll back, stop writes and queues, revoke linking applications and serve 0.5.9 on the same stores. Retain 0107, its migration record and all history. Keep writes and queues stopped until compatible code returns. Do not replay deliveries."
+  "agentUpdateInstructions": "Back up the stores and check current consent before granting each scope. No migration. To revert, stop writes and queues, resolve pending approvals and revoke new grants and machine readers. Restore 0.5.10 on the retained stores with affected reads paused. Keep 0107, keys, retirements, audit and receipts. Do not replay work."
 }

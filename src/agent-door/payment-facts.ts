@@ -59,7 +59,12 @@ export async function feeRecipients(services: AppServices, db: D1Database, id: s
 export async function paymentCommand<T>(command: () => Promise<T>): Promise<T> {
   try { return await command(); }
   catch (error) {
-    if (error instanceof AccountingFailure || error instanceof NoticeFailure) throw new ToolRefusal(error.code);
+    if (error instanceof AccountingFailure) throw new ToolRefusal(error.code, "Dial could not confirm the accounting operation.", {
+      next: "Check dial.accounting.status and dial.accounting.reconciliation before attempting another export.",
+    });
+    if (error instanceof NoticeFailure) throw new ToolRefusal(error.code, "Dial could not confirm the workspace notice operation.", {
+      next: "Check the destination with dial.notices.status and have an operator review its connection in Dial.",
+    });
     throw error;
   }
 }

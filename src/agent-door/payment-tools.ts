@@ -4,7 +4,7 @@ import { ToolRefusal } from "../../modules/agent-door/errors.ts";
 import type { ToolDefinition } from "../../modules/agent-door/types.ts";
 import type { AppServices } from "../core/app/services";
 import { eventPriceInputSchema } from "../core/features/payments/pricing";
-import { paymentTermsInputSchema } from "../core/features/payments/terms";
+import { paymentTermsInputSchema, termsRefusalMessages } from "../core/features/payments/terms";
 import { nativeTool, required, standard, live, objectOutput } from "./native-tool";
 import { usdAmount } from "./payment-facts";
 import { paymentMoneyTools } from "./payment-money-tools";
@@ -37,7 +37,12 @@ export function paymentTools(services: AppServices): ToolDefinition[] {
       summary: async args => ({ ...await eventSummary(args.id), ...(args.price.amountCents !== null ? { amount: usdAmount(args.price.amountCents) } : {}), items: args.price.durationPrices.map(price => `${price.durationMinutes} minutes: ${price.amountCents / 100} USD`) }),
       run: async args => {
         const result = await services.payments.savePrice(await event(args.id), args.price);
-        if (result.kind !== "saved") throw new ToolRefusal(result.kind === "deposit_conflict" ? "deposit_conflict" : "invalid_price");
+        if (result.kind === "deposit_conflict") throw new ToolRefusal("deposit_conflict", "The proposed price conflicts with the event deposit.", {
+          next: "Check dial.payments.terms_get and ensure every duration supports the deposit and remaining balance.",
+        });
+        if (result.kind !== "saved") throw new ToolRefusal("invalid_price", "The prices do not match the event's offered durations.", {
+          next: "Check dial.event.get and supply a base price or a unique price for each offered duration.",
+        });
         return { result: result.price };
       },
     }),
@@ -60,7 +65,9 @@ export function paymentTools(services: AppServices): ToolDefinition[] {
       ] }),
       run: async args => {
         const result = await services.payments.saveTerms(await event(args.id), args.terms);
-        if (result.kind !== "saved") throw new ToolRefusal(result.refusal);
+        if (result.kind !== "saved") throw new ToolRefusal(result.refusal, "The proposed payment terms conflict with the event settings.", {
+          next: termsRefusalMessages[result.refusal],
+        });
         return { result: result.terms };
       },
     }),

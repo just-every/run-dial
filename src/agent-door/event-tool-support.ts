@@ -54,7 +54,9 @@ export function eventWrite<T extends z.ZodType<{ id: string }>>(services: AppSer
 export async function validateEventQuestions(services: AppServices, id: string, questions: EventTypeRecord["questions"]) {
   const config = await services.correspondence.read(id);
   if (config && !services.correspondence.validateQuestions(config, questions).success) {
-    throw new ToolRefusal("template_question_in_use", "Edit invitation and email templates before removing a referenced question or making its calendar answer private.");
+    throw new ToolRefusal("template_question_in_use", "An invitation or email template still uses this question.", {
+      next: "Remove the reference with dial.event.save_correspondence before deleting the question or making its calendar answer private.",
+    });
   }
 }
 

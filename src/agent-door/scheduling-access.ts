@@ -1,16 +1,16 @@
-import { ToolRefusal } from "../../modules/agent-door/errors.ts";
+import { refusal } from "./refusals";
 import { transferredEvents } from "../core/features/bookings/delegation";
 
 export async function requireNativeTargets(db: D1Database, events: { id: string }[]) {
   const transferred = await transferredEvents(db);
-  if (events.some(event => transferred.has(event.id))) throw new ToolRefusal("not_found");
+  if (events.some(event => transferred.has(event.id))) throw refusal("not_found");
 }
 
 // A transfer removes the event and its dependent records from the default host.
 // Check before exposing a summary or an old receipt as well as before execution.
 // The product handles missing records (including completed deletes) separately.
 export async function checkSchedulingTarget(db: D1Database, name: string, args: Record<string, unknown>) {
-  const refuse = () => { throw new ToolRefusal("not_found"); };
+  const refuse = () => { throw refusal("not_found"); };
   const checkEvent = async (id: unknown) => {
     if (typeof id === "string" && await db.prepare("SELECT 1 FROM api_event_hosts WHERE event_type_id=?").bind(id).first()) refuse();
   };

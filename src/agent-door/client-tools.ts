@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ToolRefusal } from "../../modules/agent-door/errors.ts";
+import { refusal } from "./refusals";
 import type { ToolDefinition } from "../../modules/agent-door/types.ts";
 import type { AppServices } from "../core/app/services";
 import { stateDigest } from "./booking-native-state";
@@ -13,11 +14,11 @@ export function clientTools(services: AppServices): ToolDefinition[] {
   const records = services.clients.records;
   const uri = async (address: string) => {
     const profile = await records.profile(address);
-    if (!profile) throw new ToolRefusal("client_not_found");
+    if (!profile) throw refusal("client_not_found");
     return `dial://clients/${profile.id}`;
   };
   const known = async (address: string) => {
-    if (!(await services.clients.history(address, 1, 0, true)).totalCount) throw new ToolRefusal("client_not_found");
+    if (!(await services.clients.history(address, 1, 0, true)).totalCount) throw refusal("client_not_found");
     return records.details(address);
   };
   const revision = async (address: string) => (await records.profile(address))?.revision ?? 0;
@@ -34,7 +35,7 @@ export function clientTools(services: AppServices): ToolDefinition[] {
       classify: async args => sensitive((await services.clients.history(args.email, args.limit, args.offset, true)).ids.length + 1),
       async run(args) {
         const history = await services.clients.history(args.email, args.limit, args.offset, true);
-        if (!history.totalCount) throw new ToolRefusal("client_not_found");
+        if (!history.totalCount) throw refusal("client_not_found");
         const bookings = [];
         for (const id of history.ids) {
           const booking = await services.bookings.getForOperator(id);
@@ -56,7 +57,7 @@ export function clientTools(services: AppServices): ToolDefinition[] {
       summary: async args => ({ target: { email: (await known(args.email)).email }, items: ["Add a private client note", args.body] }),
       async run(args, ctx) {
         const id = await records.add(args.email, { body: `${ctx.actor.label}\n\n${args.body}`, operatorId: ctx.person.id });
-        if (!id) throw new ToolRefusal("client_not_found");
+        if (!id) throw refusal("client_not_found");
         ctx.emit("dial.client.note_added", await uri(args.email), { id, actorLabel: ctx.actor.label });
         return { result: { id } };
       },
@@ -68,7 +69,9 @@ export function clientTools(services: AppServices): ToolDefinition[] {
       summary: async args => ({ target: { email: (await known(args.email)).email }, items: [args.label, args.value] }),
       async run(args, ctx) {
         const id = await records.add(args.email, { label: args.label, value: args.value });
-        if (!id) throw new ToolRefusal("client_field_refused");
+        if (!id) throw new ToolRefusal("client_field_refused", "Dial could not add the client text field.", {
+          next: "Check dial.clients.history for the client and the limit of 20 text fields.",
+        });
         ctx.emit("dial.client.field_added", await uri(args.email), { id, actorLabel: ctx.actor.label });
         return { result: { id } };
       },
@@ -83,7 +86,7 @@ export function clientTools(services: AppServices): ToolDefinition[] {
         const outcome = await records.merge(args.source, args.target, ctx.person.id, {
           id: ctx.agent.id, label: ctx.actor.label, approvers: ctx.approvers,
         });
-        if (outcome !== "merged") throw new ToolRefusal(outcome === "missing" ? "client_not_found" : "client_identical");
+        if (outcome !== "merged") throw refusal(outcome === "missing" ? "client_not_found" : "client_identical");
         ctx.emit("dial.client.merged", await uri(args.target), { actorLabel: ctx.actor.label });
         return { result: { merged: true } };
       },

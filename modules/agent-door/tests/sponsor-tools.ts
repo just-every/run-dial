@@ -14,13 +14,13 @@ export function sponsorTools(db: D1Database, auth: ReturnType<typeof createOpera
   const record = (id: string) => db.prepare('SELECT id,exposure FROM test_records WHERE id=?').bind(id).first<{ id: string; exposure: string }>()
   async function authorize(ctx: ToolContext) {
     const sponsor = await operator(ctx.person.id)
-    if (sponsor?.status !== 'active' || !['owner', 'admin'].includes(sponsor.role)) throw new ToolRefusal('operator_role_required')
+    if (sponsor?.status !== 'active' || !['owner', 'admin'].includes(sponsor.role)) throw new ToolRefusal('operator_role_required', 'Synthetic refusal: operator_role_required.')
   }
   async function teammate(args: Record<string, unknown>, ctx: ToolContext) {
     await authorize(ctx)
     const target = await operator(args.id as string)
-    if (!target) throw new ToolRefusal('operator_not_found')
-    if (target.id === ctx.person.id || target.role === 'owner') throw new ToolRefusal('delegated_owner_change')
+    if (!target) throw new ToolRefusal('operator_not_found', 'Synthetic refusal: operator_not_found.')
+    if (target.id === ctx.person.id || target.role === 'owner') throw new ToolRefusal('delegated_owner_change', 'Synthetic refusal: delegated_owner_change.')
     return target
   }
   return [
@@ -31,13 +31,13 @@ export function sponsorTools(db: D1Database, auth: ReturnType<typeof createOpera
       authority: async () => null,
       async classify(args, ctx) {
         await authorize(ctx)
-        if (!await record(args.id as string)) throw new ToolRefusal('record_not_found')
+        if (!await record(args.id as string)) throw new ToolRefusal('record_not_found', 'Synthetic refusal: record_not_found.')
         return [{ class: 'access', facts: { measure: 1, direction: args.visibility === 'shared' ? 'widens' : 'narrows' } }]
       },
       summary: args => ({ target: { id: args.id as string }, items: [args.visibility as string] }),
       async run(args, ctx) {
         await authorize(ctx)
-        if (!await record(args.id as string)) throw new ToolRefusal('record_not_found')
+        if (!await record(args.id as string)) throw new ToolRefusal('record_not_found', 'Synthetic refusal: record_not_found.')
         await db.prepare('UPDATE test_records SET exposure=?,version=version+1 WHERE id=?').bind(args.visibility, args.id).run()
         ctx.emit('record.visibility.changed', `synthetic://record/${args.id}`)
         return { result: { id: args.id } }
@@ -57,10 +57,10 @@ export function sponsorTools(db: D1Database, auth: ReturnType<typeof createOpera
       async summary(args, ctx) { const target = await teammate(args, ctx); return { target: { id: target.id }, role: args.role as string } },
       async run(args, ctx) {
         const current = await teammate(args, ctx)
-        if (current.role === args.role) throw new ToolRefusal('role_unchanged')
+        if (current.role === args.role) throw new ToolRefusal('role_unchanged', 'Synthetic refusal: role_unchanged.')
         try {
           await auth.delegatedAdministration({ personId: ctx.person.id, auditLabel: ctx.actor.label, agentId: ctx.agent.id }).setRole(args.id as string, args.role as 'admin' | 'member')
-        } catch (cause) { if (cause instanceof AuthError) throw new ToolRefusal(cause.code); throw cause }
+        } catch (cause) { if (cause instanceof AuthError) throw new ToolRefusal(cause.code, `Synthetic refusal: ${cause.code}.`); throw cause }
         ctx.emit('operator.role.changed', `synthetic://operator/${args.id}`)
         return { result: { id: args.id } }
       },

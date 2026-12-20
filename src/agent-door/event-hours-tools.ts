@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ToolRefusal } from "../../modules/agent-door/errors.ts";
+import { refusal } from "./refusals";
 import type { ToolDefinition } from "../../modules/agent-door/types.ts";
 import type { AppServices } from "../core/app/services";
 import { recurringAvailabilitySchema } from "../core/features/event-types/event-input";
@@ -31,7 +31,7 @@ export function eventHoursTools(services: AppServices): ToolDefinition[] {
       items: args => [`Replace availability for host date ${args.override.hostDate}`, `Override: ${JSON.stringify(args.override)}`],
       run: async args => {
         const result = await services.eventTypes.replaceDateAvailabilityOverride(args.id, args.override);
-        if (result.kind !== "saved") throw new ToolRefusal(result.kind);
+        if (result.kind !== "saved") throw refusal(result.kind);
         return { result: result.override };
       },
     }),
@@ -41,7 +41,7 @@ export function eventHoursTools(services: AppServices): ToolDefinition[] {
       items: args => [`Delete the override for host date ${args.hostDate}; restore recurring hours for that date`],
       run: async args => {
         const result = await services.eventTypes.deleteDateAvailabilityOverride(args.id, args.hostDate);
-        if (result !== "deleted") throw new ToolRefusal(result);
+        if (result !== "deleted") throw refusal(result);
         return { result: { id: args.id, hostDate: args.hostDate, deleted: true } };
       },
     }),

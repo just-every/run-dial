@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ToolRefusal } from "../../modules/agent-door/errors.ts";
+import { refusal } from "./refusals";
 import type { ToolDefinition } from "../../modules/agent-door/types.ts";
 import type { AppServices } from "../core/app/services";
 import type { BookingRecord } from "../core/features/bookings";
@@ -30,24 +31,28 @@ const receipt = (booking: BookingRecord, ctx: ToolContext) => {
 export function bookingActions(services: AppServices): ToolDefinition[] {
   const published = async (id: string) => {
     const event = required(await services.eventTypes.getEventType(id));
-    if (event.status !== "published" || event.requestOnly) throw new ToolRefusal("event_unavailable");
-    if (required(await services.bookings.approvalSettings(id)).required) throw new ToolRefusal("host_approval_required");
-    if (await services.payments.quote(id, event.durationMinutes)) throw new ToolRefusal("payment_required");
+    if (event.status !== "published" || event.requestOnly) throw refusal("event_unavailable");
+    if (required(await services.bookings.approvalSettings(id)).required) throw new ToolRefusal("host_approval_required", "The host must approve bookings for this event.", {
+      next: "Have the invitee request approval through the booking page or refer an existing booking to its host.",
+    });
+    if (await services.payments.quote(id, event.durationMinutes)) throw refusal("payment_required");
     return event;
   };
   const existing = async (args: z.output<typeof current>, ctx: ToolContext) => {
     required(await nativeBooking(ctx.db, args.id));
     const booking = required(await services.bookings.getForOperator(args.id));
-    if (booking.occurrence.id !== args.occurrenceId || booking.state === "cancelled") throw new ToolRefusal("revision_conflict");
+    if (booking.occurrence.id !== args.occurrenceId || booking.state === "cancelled") throw refusal("revision_conflict");
     return { ...grant(ctx, required(booking.eventTypeId)), booking };
   };
   const change = async (args: z.output<typeof current>, ctx: ToolContext) => {
     const record = await existing(args, ctx);
     const { booking } = record;
-    if (booking.payment || booking.money) throw new ToolRefusal("payment_required");
-    if (booking.calendarState !== "not_required") throw new ToolRefusal("calendar_write_required");
+    if (booking.payment || booking.money) throw refusal("payment_required");
+    if (booking.calendarState !== "not_required") throw new ToolRefusal("calendar_write_required", "Changing this booking requires a calendar update.", {
+      next: "Have the host change the booking in Dial so the calendar stays in sync.",
+    });
     if (booking.imported || Date.parse(booking.occurrence.startAt) <= ctx.now() || booking.rescheduleRequest?.state === "open")
-      throw new ToolRefusal("not_available");
+      throw refusal("not_available");
     return record;
   };
   const write = {
@@ -78,7 +83,7 @@ export function bookingActions(services: AppServices): ToolDefinition[] {
         await published(args.eventTypeId);
         const result = await services.bookings.createForOperator({ ...args, operatorId: ctx.person.id,
           idempotencyKey: "agent:" + await stateDigest([ctx.agent.id, ctx.consent, ctx.idempotencyKey]) }, grant(ctx, args.eventTypeId));
-        if (!("booking" in result)) throw new ToolRefusal(result.kind);
+        if (!("booking" in result)) throw refusal(result.kind);
         return receipt(result.booking, ctx);
       },
     }),
@@ -90,11 +95,13 @@ export function bookingActions(services: AppServices): ToolDefinition[] {
       async run(args, ctx) {
         const delegated = await change(args, ctx);
         await published(delegated.eventId);
-        if (delegated.booking.changePolicy?.rescheduleReason) throw new ToolRefusal("policy_blocked");
+        if (delegated.booking.changePolicy?.rescheduleReason) throw refusal("policy_blocked");
         if (args.inviteeTimezone !== delegated.booking.inviteeTimezone ||
-          args.durationMinutes !== undefined && args.durationMinutes !== delegated.booking.durationMinutes) throw new ToolRefusal("visitor_choice_changed");
+          args.durationMinutes !== undefined && args.durationMinutes !== delegated.booking.durationMinutes) throw new ToolRefusal("visitor_choice_changed", "The proposed move changes the invitee's duration or time zone.", {
+            next: "Use the original durationMinutes and inviteeTimezone from dial.bookings.read.",
+          });
         const result = await services.bookings.rescheduleForOperator({ ...args, operatorId: ctx.person.id }, delegated);
-        if (result.kind !== "rescheduled") throw new ToolRefusal(result.kind);
+        if (result.kind !== "rescheduled") throw refusal(result.kind);
         return receipt(result.booking, ctx);
       },
     }),
@@ -105,9 +112,9 @@ export function bookingActions(services: AppServices): ToolDefinition[] {
       summary: (args, ctx) => summary(args, ctx, ["Cancel this booking", args.reason ?? ""]),
       async run(args, ctx) {
         const delegated = await change(args, ctx);
-        if (delegated.booking.changePolicy?.cancellationReason) throw new ToolRefusal("policy_blocked");
+        if (delegated.booking.changePolicy?.cancellationReason) throw refusal("policy_blocked");
         const booking = await services.bookings.cancelDelegated(delegated.booking, delegated, args.reason);
-        if (!booking) throw new ToolRefusal("not_available");
+        if (!booking) throw refusal("not_available");
         return receipt(booking, ctx);
       },
     }),
@@ -119,9 +126,9 @@ export function bookingActions(services: AppServices): ToolDefinition[] {
       summary: (args, ctx) => summary(args, ctx, [`Record ${args.status} replacing ${args.previousMarkedAt ?? "unmarked"}`, args.note]),
       async run(args, ctx) {
         const delegated = await existing(args, ctx);
-        if ((delegated.booking.attendance?.markedAt ?? null) !== args.previousMarkedAt) throw new ToolRefusal("revision_conflict");
+        if ((delegated.booking.attendance?.markedAt ?? null) !== args.previousMarkedAt) throw refusal("revision_conflict");
         const result = await services.bookings.markAttendance(args.id, ctx.person.id, args.status, args.note, delegated);
-        if (result.kind !== "marked") throw new ToolRefusal(result.kind);
+        if (result.kind !== "marked") throw refusal(result.kind);
         return receipt(required(result.booking), ctx);
       },
     }),

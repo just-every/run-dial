@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { bookingActions } from "./booking-actions";
 import { ToolRefusal } from "../../modules/agent-door/errors.ts";
+import { refusal } from "./refusals";
 import type { ToolDefinition } from "../../modules/agent-door/types.ts";
 import type { AppServices } from "../core/app/services";
 import { opportunityBookings } from "../core/features/bookings/opportunities";
@@ -24,7 +25,7 @@ export function bookingTools(services: AppServices): ToolDefinition[] {
       classify: args => bookingReadClass(args.limit),
       async run({ fromDate, throughDate, installationId, opportunityId, ...filters }, ctx) {
         const profile = await services.hostProfile.getProfile();
-        if ((fromDate || throughDate || installationId) && !profile) throw new ToolRefusal("host_profile_required");
+        if ((fromDate || throughDate || installationId) && !profile) throw refusal("host_profile_required");
         const bounds = profile ? hostDateFilterBounds(fromDate, throughDate, profile.timezone) : {};
         if (installationId && opportunityId && profile) {
           const page = await opportunityBookings(ctx.db, { installationId, opportunityId, hostId: profile.id }, { ...filters, ...bounds });
@@ -56,7 +57,9 @@ export function bookingTools(services: AppServices): ToolDefinition[] {
         const host = required(await services.hostProfile.getProfile());
         const lookup = id ? { id } : { installationId: required(installationId), opportunityId: required(opportunityId) };
         const result = await opportunityBookings(ctx.db, { ...lookup, hostId: host.id }, { limit, offset });
-        if (id && !result.totalCount) throw new ToolRefusal("not_found");
+        if (id && !result.totalCount) throw new ToolRefusal("not_found", "The booking is unavailable to this host.", {
+          next: "Check the booking ID with dial.bookings.list.",
+        });
         return { result };
       },
     }),

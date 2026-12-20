@@ -10,6 +10,7 @@ import { acquireDecision, releaseDecision, startExecution } from './counting.ts'
 import { decide } from './policy/decide.ts'
 import { companyDecision, restrictDecision } from './company-policy.ts'
 import { ToolRefusal } from './errors.ts'
+import { refused } from './answers.ts'
 import { canonical } from './policy/document.ts'
 import { policyRefusal, policyState } from './policy-store.ts'
 import { savedTool } from './resource-tool.ts'
@@ -60,29 +61,29 @@ export async function executeApproval(rt: Runtime, id: string, saved: SavedAppro
         if (admission === 'waited') {
           const current = await livePrincipal(rt, principal)
           state = await policyState(rt)
-          if (principal.consent && state.revoked.consents.includes(principal.consent)) throw new ToolRefusal('consent_revoked')
-          if (!current || revoked(state, principal)) throw new ToolRefusal('sponsor_unavailable')
+          if (principal.consent && state.revoked.consents.includes(principal.consent)) throw refused('consent_revoked')
+          if (!current || revoked(state, principal)) throw refused('sponsor_unavailable')
           const agent = await rt.options.db.prepare('SELECT revoked,sponsor FROM agent_door_agents WHERE id=?').bind(principal.agent.id).first<{ revoked: number; sponsor: string }>()
-          if (agent?.revoked || agent && agent.sponsor !== principal.person.id) throw new ToolRefusal('sponsor_unavailable')
-          if (saved.principal.scopes.some(scope => !current.scopes.includes(scope)) || tool.scope && !current.scopes.includes(tool.scope)) throw new ToolRefusal('insufficient_scope')
+          if (agent?.revoked || agent && agent.sponsor !== principal.person.id) throw refused('sponsor_unavailable')
+          if (saved.principal.scopes.some(scope => !current.scopes.includes(scope)) || tool.scope && !current.scopes.includes(tool.scope)) throw refused('insufficient_scope')
           const refusal = policyRefusal(rt, state, tool.classes)
-          if (refusal) throw new ToolRefusal(refusal.code, undefined, refusal.fields)
-          if (state.revision !== saved.revision) throw new ToolRefusal('approval_evidence_changed')
-          if (rt.now() >= Date.parse(saved.expires_at)) throw new ToolRefusal('approval_expired')
+          if (refusal) throw refused(refusal.code, refusal.fields)
+          if (state.revision !== saved.revision) throw refused('approval_evidence_changed')
+          if (rt.now() >= Date.parse(saved.expires_at)) throw refused('approval_expired')
           principal = current
           approvers.length = 0
           for (const mark of approvals) {
             const person = await rt.options.people.person(mark.person)
-            if (!person?.active || !(await matchingRefs(rt, person, principal.person.id, [mark.ref])).length) throw new ToolRefusal('approval_evidence_changed')
+            if (!person?.active || !(await matchingRefs(rt, person, principal.person.id, [mark.ref])).length) throw refused('approval_evidence_changed')
             if (!approvers.some(item => item.id === person.id)) approvers.push({ id: person.id, name: person.name })
           }
           ctx = context(rt, principal, saved.door, [], approvers)
           const authority = typeof tool.authority === 'function' ? await tool.authority(saved.args, ctx) : null
-          if (tool.widens === false && authority?.widens) throw new ToolRefusal('narrowing_contract_violation')
-          if (selfEscalation(authority, principal)) throw new ToolRefusal('self_escalation')
+          if (tool.widens === false && authority?.widens) throw refused('narrowing_contract_violation')
+          if (selfEscalation(authority, principal)) throw refused('self_escalation')
           if (tool.revision && saved.expected_revision !== undefined) {
             const current = await tool.revision(saved.args, ctx)
-            if (current !== saved.expected_revision) throw new ToolRefusal('revision_conflict', undefined, { current_revision: current })
+            if (current !== saved.expected_revision) throw refused('revision_conflict', { current_revision: current })
           }
           classes = await classify(tool, saved.args, ctx)
           row.classes = classes
@@ -96,7 +97,7 @@ export async function executeApproval(rt: Runtime, id: string, saved: SavedAppro
         recordDecision(row, result.decision)
         if (!sameFacts(saved.classes, classes) || await digest({ ...await summary(tool, saved.args, ctx, target), ...(company ? { company_policy: company } : {}) }) !== saved.summary_sha256 || canonical(fresh.classes) !== canonical(saved.evidence.rules) || canonical(company ?? null) !== canonical(saved.evidence.company_policy ?? null) || fresh.result !== 'approval') throw new Error('approval_evidence_changed')
         row.approval = { id, by }
-        if (rt.now() >= Date.parse(saved.expires_at)) throw new ToolRefusal('approval_expired')
+        if (rt.now() >= Date.parse(saved.expires_at)) throw refused('approval_expired')
         await startExecution(rt, row, principal, classes, state, evidence, true)
         locked = false
         const run = await runTool(rt, tool, saved.args, principal, result, saved.door, approvers, row.id)
@@ -104,8 +105,10 @@ export async function executeApproval(rt: Runtime, id: string, saved: SavedAppro
       }
     }
   } catch (cause) {
+    const kept = ['decision_busy', 'approval_evidence_changed', 'consent_revoked']
+    const own = cause instanceof ToolRefusal && (locked || kept.includes(cause.code) || rt.options.companyPolicy && ['company_policy_invalid', 'company_policy_unavailable'].includes(cause.code))
     if (cause instanceof ToolRefusal && locked) result.fields = cause.details
-    result = { ...result, outcome: 'refused', code: cause instanceof ToolRefusal && (locked || rt.options.companyPolicy && ['company_policy_invalid', 'company_policy_unavailable'].includes(cause.code)) ? cause.code : cause instanceof Error && ['decision_busy', 'approval_evidence_changed', 'consent_revoked'].includes(cause.message) ? cause.message : 'execution_failed' }
+    result = { ...result, outcome: 'refused', code: own ? cause.code : cause instanceof Error && kept.includes(cause.message) ? cause.message : 'execution_failed', message: own ? cause.message : undefined }
   } finally { if (locked) await releaseDecision(rt, row.id) }
   if (result.outcome === 'done') result.receipt = { id: crypto.randomUUID(), decision_id: saved.decision_id, approval_id: id, prepared_by: preparedBy(saved.principal), approved_by: by }
   result.execution_id = row.id

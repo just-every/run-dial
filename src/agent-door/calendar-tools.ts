@@ -2,6 +2,7 @@ import { z } from "zod";
 import { ToolRefusal } from "../../modules/agent-door/errors.ts";
 import type { ToolDefinition } from "../../modules/agent-door/types.ts";
 import type { AppServices } from "../core/app/services";
+import { refusal } from "./refusals";
 import { external,live,nativeTool,objectOutput,required,standard,type ToolContext } from "./native-tool";
 
 type NativeConnection = {
@@ -21,8 +22,12 @@ const emptyInput = z.object({}).strict();
 
 async function revocableConnection(ctx: ToolContext, id: string) {
   const record = required(await connection(ctx, id));
-  if (record.status === "disconnected") throw new ToolRefusal("not_connected");
-  if (!record.operatorId) throw new ToolRefusal("calendar_authority_missing", "The native calendar connection has no authorising operator.");
+  if (record.status === "disconnected") throw new ToolRefusal("not_connected", "The calendar is already disconnected.", {
+    next: "Check dial.calendar.grants to confirm the grant is gone.",
+  });
+  if (!record.operatorId) throw new ToolRefusal("calendar_authority_missing", "The native calendar connection has no authorising operator.", {
+    next: "Have the workspace owner review the connection in Dial.",
+  });
   return record;
 }
 
@@ -46,7 +51,9 @@ export function calendarTools(services: AppServices): ToolDefinition[] {
       input: emptyInput, clauses: ["CAL-001", "CAL-002", "CAL-010"],
       run: async () => {
         const result = await services.calendar.listCalendars();
-        if (result.kind !== "ok") throw new ToolRefusal("calendar_unavailable", "Calendar data cannot be read right now.", { reason: result.code });
+        if (result.kind !== "ok") throw new ToolRefusal("calendar_unavailable", "Calendar data cannot be read right now.", {
+          reason: result.code, next: "Check dial.calendar.health and ask the host to reconnect if required.",
+        });
         return { result: { calendars: result.calendars } };
       },
     }),
@@ -71,7 +78,10 @@ export function calendarTools(services: AppServices): ToolDefinition[] {
       },
       run: async args => {
         const result = await services.calendar.selectCalendars(args);
-        if (result.kind !== "saved") throw new ToolRefusal(result.kind === "invalid_selection" ? "invalid_calendar_selection" : "calendar_unavailable");
+        if (result.kind === "invalid_selection") throw new ToolRefusal("invalid_calendar_selection", "Dial cannot use the selected calendars.", {
+          next: "Use dial.calendar.list to select one writable destination and one to ten readable conflict calendars.",
+        });
+        if (result.kind !== "saved") throw refusal("calendar_unavailable");
         return { result: result.health };
       },
     }),

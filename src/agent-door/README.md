@@ -5,8 +5,8 @@ verb with its scope, possible classes and contract clauses.
 
 Dial mounts one copied `createAgentDoor` in the production Worker, inside native
 archive admission and ahead of application authentication and setup redirects.
-The runtime and CLI pin is `rer-v0.2.245`, Base commit
-`245a890c6cf6b3ea77b78566c0d9d3e53af58b6e`. The copy record acknowledges
+The CLI stays on `rer-v0.2.245`. The door uses Base commit
+`24e5e9d80b010453909014bc019b1d9e863fd5b7`. The copy record acknowledges
 Dial's native receipt admission, event visibility and unit fixture adaptations
 against this release. MCP negotiates `2026-07-28` and `2025-11-25`.
 `2025-03-26` refuses with HTTP 400 and JSON-RPC -32022.
@@ -19,7 +19,10 @@ scope, standard class, exact input/output schemas and native journey. It reads
 Base's retained, access-filtered policy and approval facts through
 `modules/agent-door/events.ts`.
 Existing native client and poll changes are also delivered when their native
-readers still authorize the subscriber. This bounded listing does not claim
+readers still authorize the subscriber. Client metadata also needs `dial:read`,
+native client history and autonomous sensitive permission without a daily cap.
+Use the separate client history tool for metered or reviewed reads. Booking and
+opportunity changes have no retained feed here. Query current records again. This bounded listing does not claim
 subscriptions, signed webhook delivery or events for every native product change.
 
 The scheduling coordinator reads native profiles, event configuration, hours,
@@ -80,7 +83,7 @@ The built journeys in `tests/agent-door/scheduling-policy.test.mjs` and
 `tests/agent-door/booking-opportunity.test.mjs` cover this path. To roll back,
 stop new agent work, settle or reject pending approvals and revoke new scopes
 and machine readers. Restore the previous Worker against the retained store.
-There is no migration. Keep bookings, marks, associations, audit, consent and
+Keep affected reads paused on older code. There is no migration. Keep bookings, marks, associations, audit, consent and
 retry records. Reconcile by ID without replaying work or sending notices.
 
 ### Shared limits for upstream

@@ -39,7 +39,9 @@ export function linkTools(services: AppServices): ToolDefinition[] {
         return { target: { id: link.id, name: event?.title ?? link.kind }, items: ["Revoke private booking authority and release remaining offered-time holds", `Current state: ${link.state}`] };
       },
       async run(args, ctx) {
-        if (!await services.bookingLinks.revoke(args.id)) throw new ToolRefusal("link_not_found");
+        if (!await services.bookingLinks.revoke(args.id)) throw new ToolRefusal("link_not_found", "The booking link is unavailable for revocation.", {
+          next: "Check the link ID and status with dial.booking_links.list.",
+        });
         ctx.emit("dial.booking_link.revoked", uri(args.id), { actorLabel: ctx.actor.label });
         return { result: { revoked: true } };
       },

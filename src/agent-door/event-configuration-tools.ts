@@ -4,6 +4,7 @@ import type { ToolDefinition } from "../../modules/agent-door/types.ts";
 import type { AppServices } from "../core/app/services";
 import { eventBookingPolicySchema } from "../core/shared/booking-policy";
 import { correspondenceConfigSchema,requestRoutingSchema } from "../core/shared/correspondence";
+import { missingEvent } from "./refusals";
 import { nowIso } from "../core/shared/ids";
 import { eventIdInput,eventWrite } from "./event-tool-support";
 import { nativeTool,objectOutput,required,standard } from "./native-tool";
@@ -29,7 +30,9 @@ export function eventConfigurationTools(services: AppServices): ToolDefinition[]
       input: eventIdInput.extend({ policy: eventBookingPolicySchema }).strict(), clauses: [...policyClauses, "PAY-003"],
       items: args => [`Booking policy: ${JSON.stringify(args.policy)}`],
       run: async args => {
-        if (await services.payments.cutoffConflicts(args.id, args.policy.cancellationCutoffMinutes)) throw new ToolRefusal("window_inside_cutoff", "The cancellation cutoff must not start inside the free cancellation window.");
+        if (await services.payments.cutoffConflicts(args.id, args.policy.cancellationCutoffMinutes)) throw new ToolRefusal("window_inside_cutoff", "The cancellation cutoff starts inside the free cancellation window.", {
+          next: "Read dial.payments.terms_get and keep cancellationCutoffMinutes at or below the free window in minutes.",
+        });
         return { result: required(await services.bookingPolicies.save(args.id, args.policy, nowIso())) };
       },
     }),
@@ -44,9 +47,14 @@ export function eventConfigurationTools(services: AppServices): ToolDefinition[]
       run: async args => {
         required(await services.correspondence.read(args.id));
         const parsed = await services.correspondence.parse(args.id, args.correspondence);
-        if (!parsed.success) throw new ToolRefusal("invalid_template", parsed.error.issues.map(issue => issue.message).join(" "), { fields: parsed.error.issues.map(issue => issue.path.join(".")) });
-        if (parsed.data.requestRouting && (await services.correspondence.unknownOperators(parsed.data.requestRouting.operatorIds)).length) throw new ToolRefusal("request_recipient_unknown", "Request email can go only to people who currently have access.");
-        if (!await services.correspondence.save(args.id, parsed.data, nowIso())) throw new ToolRefusal("not_found");
+        if (!parsed.success) throw new ToolRefusal("invalid_template", "The event correspondence contains an invalid template.", {
+          fields: parsed.error.issues.map(issue => issue.path.join(".")),
+          next: "Check the listed fields for line breaks in titles or subjects, unknown variables and private answers in calendar invitations.",
+        });
+        if (parsed.data.requestRouting && (await services.correspondence.unknownOperators(parsed.data.requestRouting.operatorIds)).length) throw new ToolRefusal("request_recipient_unknown", "A request email recipient lacks access to Dial.", {
+          next: "Check requestRouting.operatorIds with the workspace owner and select current operators.",
+        });
+        if (!await services.correspondence.save(args.id, parsed.data, nowIso())) throw missingEvent();
         return { result: parsed.data };
       },
     }),
@@ -60,7 +68,13 @@ export function eventConfigurationTools(services: AppServices): ToolDefinition[]
       items: args => [`Host approval: ${args.approval.required ? "required" : "not required"}`, `Approval window: ${args.approval.windowHours} hours`],
       run: async args => {
         const result = await services.bookings.saveApprovalSettings(args.id, args.approval, true);
-        if (result.kind !== "saved") throw new ToolRefusal(result.kind);
+        if (result.kind === "not_found") throw missingEvent();
+        if (result.kind === "approval_window_too_long") throw new ToolRefusal(result.kind, "The approval window exceeds seven days.", {
+          next: "Set approval.windowHours to an integer from 1 to 168.",
+        });
+        if (result.kind === "host_approval_required") throw new ToolRefusal(result.kind, "Only a person can turn off host approval.", {
+          next: "Keep approval.required true or have the host review the setting in Dial.",
+        });
         return { result: result.settings };
       },
     }),
@@ -73,7 +87,7 @@ export function eventConfigurationTools(services: AppServices): ToolDefinition[]
       input: eventIdInput.extend({ guestLimit: z.number().int().min(0).max(20) }).strict(), clauses: ["EVENT-009"],
       items: args => [`Guest limit for new bookings: ${args.guestLimit}`],
       run: async args => {
-        if (!await services.bookings.saveGuestSettings(args.id, args.guestLimit)) throw new ToolRefusal("not_found");
+        if (!await services.bookings.saveGuestSettings(args.id, args.guestLimit)) throw missingEvent();
         return { result: { guestLimit: args.guestLimit } };
       },
     }),

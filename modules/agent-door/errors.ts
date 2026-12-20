@@ -1,7 +1,8 @@
 export class ToolRefusal extends Error {
   code: string
   details: Record<string, unknown>
-  constructor(code: string, message = code, details: Record<string, unknown> = {}) {
+  /** `message` says what happened, naming the record; `details.next` (or the code's entry in the answers table) says what the agent can do next. */
+  constructor(code: string, message: string, details: Record<string, unknown> = {}) {
     super(message); this.name = 'ToolRefusal'; this.code = code; this.details = details
   }
 }

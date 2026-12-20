@@ -23,13 +23,17 @@ export const notTools: NonNullable<AgentDoorOptions["notTools"]> = [
 export function dialAgentDoor(env: AppBindings, runtime: RuntimeEnvironment, services: AppServices) {
   const trust = dialOwnerTrust(runtime);
   const business = dialBusinessSettings({ db: env.DB, trust });
-  const eventReaders = dialResources(services);
   const people = dialPeople({ db: env.DB, session: request => services.operators.auth.getSession(request) });
   const instructions = "Use /docs/agents and the sponsoring native owner's current company policy. Establish hours and publish, then check dial.availability.slots. Only book agreed visitor choices. Use a fresh idempotency_key per change, the current occurrenceId for moves, cancellations and attendance, and dial.bookings.outcomes to recheck exact links and results. Never infer consent or attendance. Each action needs its own scope. Follow named review when requested. No sends, charges, approval bypass, account creation or provider sign-ins.";
-  const options = {
+  const options: AgentDoorOptions = {
     instructions,
     seed: "dial", name: "Dial", specialist, db: env.DB, origin: new URL(runtime.APP_URL).origin,
     trust, capabilities, tools: dialTools(services), resources: [], notTools,
+    async currentScopes(principal) {
+      const owner = await people.person(principal.person.id);
+      if (!owner?.active || principal.source === "business" && await people.businessStopped?.()) return [];
+      return principal.scopes;
+    },
     async eventVisible(event, principal) {
       const reader = eventReaders.find(resource => templateMatches(resource.uriTemplate, event.uri));
       if (!reader || reader.scope && !principal.scopes.includes(reader.scope)) return false;
@@ -47,7 +51,8 @@ export function dialAgentDoor(env: AppBindings, runtime: RuntimeEnvironment, ser
     prompts: [{ name: "coordinate", title: "Coordinate scheduling", description: "Use Dial's current native scheduling tools under the sponsor's policy.", clauses: ["AGENT-001"],
       messages: () => [{ role: "user", content: { type: "text", text: instructions } }],
     }],
-  } satisfies AgentDoorOptions & { capabilities: typeof capabilities };
+  };
+  const eventReaders = dialResources(services, { options, tools: options.tools, now: Date.now });
   const door = createAgentDoor(options);
   return { door, async handle(request: Request) {
     if (new URL(request.url).pathname === "/docs/agents") return agentDocumentation(request, registryMetadata(options));

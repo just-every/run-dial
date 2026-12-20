@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { ToolDefinition } from "../../modules/agent-door/types.ts";
 import { ToolRefusal } from "../../modules/agent-door/errors.ts";
+import { refusal } from "./refusals";
 import type { AppServices } from "../core/app/services";
 import { reportPeriodSchema, reportTileKeys } from "../core/features/reports/client";
 import { reportOpportunities } from "../core/features/bookings/opportunities";
@@ -29,7 +30,7 @@ export function reportingTools(services: AppServices): ToolDefinition[] {
       classify: () => bookingReadClass(),
       async run(args) {
         const result = await services.reports.report({ ...args, nativeHostOnly: true });
-        if (result.kind !== "report") throw new ToolRefusal(result.kind);
+        if (result.kind !== "report") throw refusal(result.kind);
         const { utm_campaign, tiles, ...report } = result.report;
         return { result: {
           ...report,
@@ -57,14 +58,16 @@ export function reportingTools(services: AppServices): ToolDefinition[] {
         let nativeBucket = bucket;
         if (bucket?.startsWith("private-bucket:")) {
           const report = await services.reports.report({ ...period, nativeHostOnly: true });
-          if (report.kind !== "report") throw new ToolRefusal(report.kind);
+          if (report.kind !== "report") throw refusal(report.kind);
           const candidates = report.report.tiles.find(entry => entry.key === tile)?.groups.flatMap(group => group.rows) ?? [];
           const handles = await Promise.all(candidates.map(async row => ({ native: row.bucket, handle: await bucketHandle(row.bucket) })));
           nativeBucket = handles.find(entry => entry.handle === bucket)?.native;
-          if (!nativeBucket) throw new ToolRefusal("report_bucket_not_found");
+          if (!nativeBucket) throw new ToolRefusal("report_bucket_not_found", "The selected bucket is missing from this report.", {
+            next: "Run dial.reports.scheduling again and use a bucket from the same tile and filters.",
+          });
         }
         const members = await services.reports.members({ ...period, nativeHostOnly: true }, tile, nativeBucket);
-        if (members.kind !== "members") throw new ToolRefusal(members.kind);
+        if (members.kind !== "members") throw refusal(members.kind);
         const listed = await services.bookings.listForOperatorWithCount({ nativeHostOnly: true, ids: members.ids, eventTypeId: period.eventTypeId, limit, offset });
         const associations = await reportOpportunities(ctx.db, listed.bookings.map(row => row.id));
         return { result: {

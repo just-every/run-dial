@@ -4,6 +4,7 @@ import { REPLAY_WINDOW_MS, captureFence } from './erasure.ts'
 import type { ClassAndFacts, CallResult, NativeTarget, Principal, Runtime, ToolContext, ToolDefinition, UndoContext, ApprovalDisplaySummary } from './types.ts'
 import { validateSchema } from './json-schema.ts'
 import { ToolRefusal } from './errors.ts'
+import { refused } from './answers.ts'
 import { canonical } from './policy/document.ts'
 import { preparedBy } from './people.ts'
 import { classDefinition } from './policy/catalogue.ts'
@@ -47,21 +48,21 @@ export async function livePrincipal(rt: Runtime, saved: Principal): Promise<Prin
 export async function runTool(rt: Runtime, tool: ToolDefinition, args: Record<string, unknown>, principal: Principal, result: CallResult, door: ToolContext['door'], approvers: ToolContext['approvers'] = [], usageId = result.decision!.id): Promise<{ result: CallResult; effects: Effect[]; undo?: unknown }> {
   const effects: Effect[] = []
   try {
-    if (await businessEnded(rt, principal)) throw new ToolRefusal('sponsor_unavailable')
+    if (await businessEnded(rt, principal)) throw refused('sponsor_unavailable')
     const current = await narrowPrincipal(rt, principal)
     // Preserve the admission snapshot exactly; a removed grant requires fresh work.
-    if (principal.scopes.some(scope => !current.scopes.includes(scope))) throw new ToolRefusal('insufficient_scope')
+    if (principal.scopes.some(scope => !current.scopes.includes(scope))) throw refused('insufficient_scope', { scope: principal.scopes.filter(scope => !current.scopes.includes(scope)).join(' ') })
     principal = current
-    if (principal.consent && (await policyState(rt)).revoked.consents.includes(principal.consent)) throw new ToolRefusal('consent_revoked')
-    if (tool.scope && !principal.scopes.includes(tool.scope)) throw new ToolRefusal('insufficient_scope')
+    if (principal.consent && (await policyState(rt)).revoked.consents.includes(principal.consent)) throw refused('consent_revoked')
+    if (tool.scope && !principal.scopes.includes(tool.scope)) throw refused('insufficient_scope', { scope: tool.scope })
     principal = await nativeProof(rt, tool, args, principal, principal.nativeProof?.reference)
-    if (await continuationItem(tool, args, context(rt, principal, door, [], approvers), principal.operationId) !== principal.continuationItemId) throw new ToolRefusal('operation_mismatch')
+    if (await continuationItem(tool, args, context(rt, principal, door, [], approvers), principal.operationId) !== principal.continuationItemId) throw refused('operation_mismatch')
     await captureFence(rt, tool.name, args, context(rt, principal, door, effects, approvers))
     const value = await tool.run(args, context(rt, principal, door, effects, approvers))
     if (!validateSchema(tool.outputSchema, value.result)) return { result: { ...result, outcome: 'refused', code: 'output_invalid' }, effects, undo: value.undo }
     return { result: { ...result, outcome: 'done', result: value.result, resources: value.resources, untrusted: tool.untrusted }, effects, undo: value.undo }
   } catch (cause) {
-    if (cause instanceof ToolRefusal) { await removeUsage(rt, usageId); return { result: { ...result, outcome: 'refused', code: cause.code, fields: cause.details }, effects: [] } }
+    if (cause instanceof ToolRefusal) { await removeUsage(rt, usageId); return { result: { ...result, outcome: 'refused', code: cause.code, fields: cause.details, message: cause.message }, effects: [] } }
     throw cause
   }
 }

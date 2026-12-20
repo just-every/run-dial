@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.5.11 — 2026-12-20
+
+Grant the scheduling coordinator each permission separately. It can find open
+slots, silently book an agreed free appointment, move or cancel a future
+occurrence, mark or correct attendance after it ends, and read outcomes.
+Existing grants stay unchanged. Booking history identifies the scheduling agent.
+Tasks that require payment, a provider write or a host decision stay with the
+authorized person. No notifications are sent by these actions.
+
+Use `dial.bookings.list` with the exact installation and opportunity IDs to
+recheck a link after a correction. Settings can grant a machine application
+`opportunities:read` for one host and installation. A link alone proves no
+attendance, consent or sales attribution. Tool discovery follows current scopes.
+Client change metadata requires current client access and sensitive permission.
+
+No migration. To revert, stop writes and queues, resolve pending work, revoke
+new grants and machine readers and serve 0.5.10 on the same stores. Keep
+affected reads paused because older code can expose transferred records and
+client metadata. Retain 0107 and all receipts. Do not replay deliveries.
+
 ## 0.5.10 — 2026-12-20
 
 With `dial:read`, find bookings for one sales opportunity across all dates
