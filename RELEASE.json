@@ -1,9 +1,9 @@
 {
-  "version": "0.5.9",
-  "previousVersion": "0.5.8",
+  "version": "0.5.10",
+  "previousVersion": "0.5.9",
   "rer": "0.2.245",
   "date": "2026-12-20",
-  "publicReleaseNotes": "Agents can filter scheduling reports and drill through to bookings by exact campaign name. Hosts can correct attendance after a booking ends. Only the latest mark counts toward the attendance rate.",
+  "publicReleaseNotes": "Agents can find bookings by sales installation and opportunity ID, including moves and cancellations. Each match shows the latest machine receipt, current occurrence and independent attendance. Hosts can open and reload booking details with or without a link.",
   "screenshots": [
     {
       "path": ".github/assets/screenshots/bookings-1600.webp",
@@ -14,11 +14,18 @@
     }
   ],
   "contractChanges": {
-    "REPORT-001": "Long source buckets use opaque handles for exact drill-through. Scheduling reports and drill-throughs accept an exact utm_campaign filter across all tiles.",
-    "BOOK-011": "Hosts can correct an ended booking’s attendance in booking detail. Reports count only the current mark."
+    "AUTH-008": "Administrators can grant opportunities:link to a machine application bound to one installation.",
+    "API-001": "POST /api/v1/booking-opportunities records a link, correction or withdrawal for an authorized native booking.",
+    "REPORT-002": "dial.bookings.list accepts an exact installation and opportunity pair and checks the current native host and latest receipt before counting or paging.",
+    "REPORT-001": "Drill-through shows the current association separately from visitor attribution and attendance.",
+    "OPER-004": "Native booking detail reads include the association history, empty for a new unlinked booking.",
+    "DATA-001": "Archives preserve revisions and restore applications with access revoked.",
+    "DATA-002": "Booking erasure removes the revisions and anonymizes the actions."
   },
   "extensionPointChanges": [],
-  "migrations": [],
+  "migrations": [
+    "migrations/core/0107_booking_opportunities.sql"
+  ],
   "breaking": false,
-  "agentUpdateInstructions": "Back up Dial 0.5.8 and update in place with rer 0.2.245. No migration is required. To roll back, run 0.5.8 on the same stores without replaying deliveries."
+  "agentUpdateInstructions": "Back up Dial 0.5.9 and apply 0107 once with rer 0.2.245. Verify booking and report reads before enabling link writers. To roll back, stop writes and queues, revoke linking applications and serve 0.5.9 on the same stores. Retain 0107, its migration record and all history. Keep writes and queues stopped until compatible code returns. Do not replay deliveries."
 }

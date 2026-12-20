@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.5.10 — 2026-12-20
+
+With `dial:read`, find bookings for one sales opportunity across all dates
+with `dial.bookings.list({"installationId":"west_01","opportunityId":"opp_42"})`.
+Both IDs are exact and case-sensitive. Dial checks the current native host
+and latest machine receipt before counting and paging. Results include
+moves and cancellations, current occurrence times and separate attendance.
+Hosts can open or reload booking details even when no link exists.
+
+In Settings, verify the upstream installation ID and grant **Link bookings
+to sales opportunities** to a machine application. Existing grants gain
+no permission. Use the latest receipt to correct or withdraw a link.
+Withdrawal removes the match. Revoking the writer stops new writes and
+preserves previous evidence. Report drill-through shows the current link
+separately from visitor attribution. Verify the writer and upstream facts
+independently. A link proves no qualification, attendance, payment or consent.
+
+Back up 0.5.9 and record the serving version and bindings. For hosted D1,
+take a Time Travel bookmark before upgrading. Apply
+`0107_booking_opportunities.sql` once and verify booking and report reads.
+
+To roll back, stop writes and queues, revoke linking applications and
+serve 0.5.9 on the same stores. Keep 0107, its migration record and all
+history. Leave writes and queues stopped until compatible code returns.
+Do not restore an older snapshot or replay deliveries.
+
 ## 0.5.9 — 2026-12-20
 
 Pass `utm_campaign` to `dial.reports.scheduling` to filter every tile by an

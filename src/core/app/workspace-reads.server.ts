@@ -33,6 +33,7 @@ export async function readWorkspaceReads(path: string, request: Request, bound: 
   // This internal router reuses the native GET handlers, validation and errors.
   // Its fixed read inventory is never supplied by the caller and is never served as an HTTP surface.
   const app = new Hono<AppEnvironment>().use("*", async (context, next) => {
+    context.set("apiDatabase", bound.DB);
     context.set("services", services); context.set("runtime", runtime); context.set("session", operator);
     await next();
   }).get("/api/app/session", context => context.json({ operator }))
