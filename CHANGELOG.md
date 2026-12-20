@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.5.10 — 2026-12-20
+
+In Settings, register a machine application with **Link bookings to sales
+opportunities** and verify its upstream installation ID. The application
+can link a native booking in scope, correct the link or withdraw it using
+the latest receipt. Existing credentials gain no access.
+
+With `dial:read`, use `dial.reports.drill_through` to read the link after a
+reschedule or attendance correction. Visitor text and host notes cannot
+create a link. Revoking the application stops writes and leaves the last
+assertion visible. Withdrawal clears the link. Check application access
+and current upstream facts separately. A link proves no qualification,
+attendance, payment or consent.
+
+Back up 0.5.9 and record the serving version and bindings. For hosted D1,
+take a Time Travel bookmark immediately before upgrading. Apply
+`0107_booking_opportunities.sql` once. Verify booking and report reads.
+
+To roll back, pause writes and queues, revoke linking applications and run
+0.5.9 on the same stores. Keep 0107, the migration ledger and all history.
+Leave writes paused until compatible code returns. Do not restore an older
+snapshot or replay deliveries.
+
 ## 0.5.9 — 2026-12-20
 
 Pass `utm_campaign` to `dial.reports.scheduling` to filter every tile by an

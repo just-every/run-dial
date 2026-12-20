@@ -1,9 +1,9 @@
 {
-  "version": "0.5.9",
-  "previousVersion": "0.5.8",
+  "version": "0.5.10",
+  "previousVersion": "0.5.9",
   "rer": "0.2.245",
   "date": "2026-12-20",
-  "publicReleaseNotes": "Agents can filter scheduling reports and drill through to bookings by exact campaign name. Hosts can correct attendance after a booking ends. Only the latest mark counts toward the attendance rate.",
+  "publicReleaseNotes": "An administrator can authorize a machine application to link a specific Dial booking to a sales opportunity in one upstream installation. Agents can read the latest link alongside corrected attendance, separately from visitor attribution.",
   "screenshots": [
     {
       "path": ".github/assets/screenshots/bookings-1600.webp",
@@ -14,11 +14,16 @@
     }
   ],
   "contractChanges": {
-    "REPORT-001": "Long source buckets use opaque handles for exact drill-through. Scheduling reports and drill-throughs accept an exact utm_campaign filter across all tiles.",
-    "BOOK-011": "Hosts can correct an ended booking’s attendance in booking detail. Reports count only the current mark."
+    "AUTH-008": "Only a machine application registered with an installation ID can receive opportunities:link.",
+    "API-001": "POST /api/v1/booking-opportunities records a link, correction or withdrawal against a native booking in scope.",
+    "REPORT-001": "Scoped drill-through returns the latest machine link separately from visitor attribution and attendance.",
+    "DATA-001": "Archives retain association revisions with application access revoked.",
+    "DATA-002": "Erasure removes booking associations and retains anonymized actions."
   },
   "extensionPointChanges": [],
-  "migrations": [],
+  "migrations": [
+    "migrations/core/0107_booking_opportunities.sql"
+  ],
   "breaking": false,
-  "agentUpdateInstructions": "Back up Dial 0.5.8 and update in place with rer 0.2.245. No migration is required. To roll back, run 0.5.8 on the same stores without replaying deliveries."
+  "agentUpdateInstructions": "Back up Dial 0.5.9 and apply 0107 once with rer 0.2.245. Existing grants gain no permission. Check booking and report reads before resuming writes. For rollback, stop writes and queue processing, revoke linking apps and run 0.5.9 on the same stores. Preserve 0107, its migration record and all history. Keep writes stopped until the compatible version returns. Do not replay deliveries."
 }
