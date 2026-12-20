@@ -28,6 +28,13 @@ Managed Configure form, so an imported repository needs no pasted specification.
 After changing build bindings, migrations or packaging policy, run `pnpm build`
 then `pnpm deployment-spec:generate` and commit the result. Verify runs
 `pnpm deployment-spec:check` against the built Worker and refuses drift.
+
+After building and packaging, run
+`node --test tests/imported-setup.test.mjs tests/delivery/imported-setup.test.mjs`.
+These checks compare the setup secrets with both specs and read `/setup/state`
+from the packaged Worker locally with and without synthetic Stripe settings.
+They also check that an unknown input and a public Connect client ID are refused.
+
 RER reads the owner-claim email and hidden generated token from the canonical
 manifest and uses native `POST /auth/bootstrap` for imported installations.
 The manifest's signed path remains `/auth/owner-claim` for registry installations.
