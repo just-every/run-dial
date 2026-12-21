@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.19 — 2026-12-21
+
+If a private offer’s creation reply is lost and consent changes, the sponsoring owner can now find the exact offer using the original creation key and private request details. No link or offer ID is needed. The owner can check the hold, withdraw an open offer or trace a confirmed booking. Recovery returns no booking URL and sends nothing.
+
+Under the creating grant use dial.booking_links.outcome with the original creationKey, then dial.booking_links.handoff by ID. Keep the URL private. bookableStarts can change before selection and confirmation. After consent loss follow the native owner procedure in src/agent-door/README.md. Leave ambiguous results unresolved. Never issue a replacement. No setup or migration change. Before rollback, isolate calls, decisions, retries, queues and jobs outside the Worker. Stop leaves links live. Reconcile effects and native holds separately, reject pending proposals, withdraw outstanding offers and verify denial before retiring grants. Drain and freeze writers, back up privately and restore signed 0.5.18 on the same stores and bindings in isolation. Keep recovery clients paused. Preserve the ledger through 0107, keys, grants, revocations, decisions, bookings, erasures, audit, evidence, receipts and queues without replay or resend.
+
 ## 0.5.18 — 2026-12-21
 
 When one offered time becomes busy, the creating manager can retrieve the same private link with the remaining bookable starts. Dial returns no link if every time is unavailable or a calendar check is incomplete. Retrieval reserves nothing and sends nothing.

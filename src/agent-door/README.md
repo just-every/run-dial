@@ -277,58 +277,11 @@ does not recreate them. The lost-reply case never performs a handoff.
 Separate test visitors retain their own capability and selection to prove
 denial after withdrawal and expiry.
 
-#### Owner recovery proof and retained-store undo
-
-2026-12-21T08:37:44Z UTC (`date -u +%Y-%m-%dT%H:%M:%SZ`), signed Dial
-0.5.18 base `10a1c31090e02122a441bf51d63f3f3260212422`.
-The base's outcome checks the creating principal including consent. Its
-owner list lacks creation correlation and the consumed booking reference.
-The new route uses the existing verifier and agent-scoped operation binding.
-It needs the retained original store and unchanged secret. Lookup work scales
+Recovery uses the retained verifier and agent-scoped operation binding.
+It requires the original store and unchanged secret. Lookup work scales
 with the owner's registered agents. There is no new storage or agent scope.
-
-The following commands use the fleet reaper, Node 22.20.0 and pnpm 10.12.4.
-All final checks exited 0. The five new tests and 16 existing offer journeys
-use disposable built Workers with synthetic signed traffic and intercepted
-outbound requests. No existing assertions changed. The first new test run
-exited 1 because it expected a separate broad write grant to refuse revocation.
-The final test asserts that authority explicitly, and requires denial for
-offer-read withdrawal and for changed-consent outcome and handoff. It checks
-a new grant's independent offer, wrong owner, sign-out, restart and similar
-offers. The remaining tests cover an ambiguous key, pending selection,
-natural expiry, released holds and a single confirmed booking with unchanged
-notice count across recovery. No live issuer, provider, inbox, deployment,
-full suite or rollback rehearsal was exercised.
-
-```sh
-export PATH="$HOME/.toolchain/node_modules/.bin:$PATH" COREPACK_HOME="$HOME/.corepack"
-npm_config_ignore_scripts=false corepack pnpm@10.12.4 install --frozen-lockfile
-export npm_config_ignore_scripts=false TMPDIR="$HOME/tmp"
-mkdir -p "$TMPDIR"
-"$HOME/reap" corepack pnpm@10.12.4 run build
-"$HOME/reap" corepack pnpm@10.12.4 run typecheck
-unset HTTP_PROXY HTTPS_PROXY ALL_PROXY http_proxy https_proxy all_proxy
-"$HOME/reap" node --test tests/agent-door/owner-recovery.test.mjs
-"$HOME/reap" node --test --test-concurrency=2 tests/agent-door/offered-times.test.mjs tests/agent-door/offer-policy.test.mjs
-"$HOME/reap" corepack pnpm@10.12.4 exec eslint src/core/features/booking-links/{repository,routes,service,types}.ts tests/agent-door/{offer-fixture,owner-recovery.test}.mjs --max-warnings=0
-"$HOME/reap" corepack pnpm@10.12.4 run boundaries
-node scripts/contract-docs.mjs write
-node scripts/contract-docs.mjs check --clauses LINK-002 AUTH-007 AGENT-001 BOOK-001 BOOK-002 AVAIL-002 BASE-AGENT-012
-"$HOME/reap" corepack pnpm@10.12.4 run validate
-node scripts/edition-authoring/cli.mjs lock
-node scripts/edition-authoring/cli.mjs check
-git diff --check
-git diff --cached --check
-```
-
-To undo only this change, pause intake, approvals, consumers and scheduled
-work. Resolve pending offers before removing this route. Reject outstanding
-proposals, withdraw unwanted active offers and verify state and hold release.
-Keep unresolved cases paused. Reconcile bookings and notice status privately.
-Drain and freeze writers, back up privately, then restore the signed 0.5.18
-base above on the same stores and bindings. Keep recovery clients paused.
-Retain migrations through 0107, secrets, grants, decisions, revocations,
-erasures, holds, bookings, receipts, audit and queues. Do not replay or resend.
+Run `node --test tests/agent-door/owner-recovery.test.mjs` after building
+to exercise the five synthetic journeys with intercepted outbound traffic.
 
 #### Recover a private link after times change
 
@@ -468,18 +421,24 @@ git diff --check
 
 #### Roll back with the store intact
 
-Pause intake, decisions, retries, queues and jobs outside the Worker.
-Reconcile effects by original key or ID while the creating grant can still
-read outcomes. Check native holds separately. Reject pending proposals.
-Have the owner withdraw every outstanding delegated link and verify that
-both the link and existing selections fail before retiring access.
-Stop blocks Business agents but leaves issued links live.
+Isolate intake, calls, decisions, retries, queues and jobs outside the
+Worker. Business Stop leaves issued links live. Keep this isolation in
+place even after Stop. Use controlled reads to reconcile effects, receipts,
+notices and exact bookings under the original grant where possible. After
+consent loss use the sponsoring owner's recovery procedure above. Account
+for native holds separately and reject pending proposals.
 
-Drain requests, freeze writers and back up privately. Restore 0.5.17 on the
-same stores and bindings. Keep clients that require `bookableStarts` paused.
-The previous handoff refuses a partially unavailable offer and omits this
-field. Preserve migrations through 0107, keys, grants, consent, revocations,
-audit, usage, decisions, receipts, erasures, bookings and queued work.
+Withdraw every outstanding delegated offer. Verify denial before retiring
+grants and consent. With no URL, check the exact revoked state and hold
+release. In a synthetic rehearsal also verify that new selections and
+prior claims fail. Leave unresolved cases isolated. Check access denial.
+
+Drain requests, freeze writers and back up privately. Restore signed 0.5.18
+in isolation with the same stores, bindings and keys. It retains
+`bookableStarts` but lacks native recovery and its consumed-offer guard.
+Keep recovery clients and affected writes paused. Preserve the ledger,
+migrations through 0107, grants, consent, revocations, audit, usage,
+decisions, receipts, evidence, erasures, holds, bookings and queued work.
 Reconcile by ID without replay or resend.
 
 ### Shared limits for upstream
