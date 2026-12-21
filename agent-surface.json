@@ -642,6 +642,23 @@
       ]
     },
     {
+      "name": "dial.availability.capacity",
+      "scope": "dial:availability",
+      "readOnly": true,
+      "classes": [
+        "standard",
+        "sensitive"
+      ],
+      "clauses": [
+        "AVAIL-001",
+        "AVAIL-004",
+        "AVAIL-009",
+        "AVAIL-010",
+        "EVENT-011",
+        "AGENT-001"
+      ]
+    },
+    {
       "name": "dial.bookings.outcomes",
       "scope": "dial:outcomes",
       "readOnly": true,
@@ -3916,6 +3933,25 @@
       ]
     },
     {
+      "id": "capacity",
+      "tool": "dial.availability.capacity",
+      "args": {
+        "eventTypeId": {
+          "$fixture": "nativeEvent",
+          "pointer": "/id"
+        },
+        "fromDate": {
+          "$fixture": "slotDay",
+          "pointer": ""
+        }
+      },
+      "expect": [
+        {
+          "class": "standard"
+        }
+      ]
+    },
+    {
       "id": "book",
       "tool": "dial.bookings.create",
       "args": {
@@ -3978,6 +4014,34 @@
         }
       },
       "expect": [
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "capacity_customer",
+      "tool": "dial.availability.capacity",
+      "args": {
+        "eventTypeId": {
+          "$fixture": "nativeEvent",
+          "pointer": "/id"
+        },
+        "fromDate": {
+          "$fixture": "slotDay",
+          "pointer": ""
+        },
+        "customerBooking": {
+          "id": {
+            "$from": "move",
+            "pointer": "/id"
+          }
+        }
+      },
+      "expect": [
+        {
+          "class": "standard"
+        },
         {
           "class": "sensitive"
         }

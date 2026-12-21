@@ -15,7 +15,9 @@
   ],
   "contractChanges": {
     "LINK-002": "Native recovery requires a unique match for the sponsoring owner and returns the proposed starts, hold and booking reference. Withdrawal refuses consumed prospect offers.",
-    "AGENT-001": "The native owner can reconcile a lost reply after consent changes. Agent scopes, handoff and outcome still require their existing grants."
+    "AGENT-001": "The native owner can reconcile a lost reply after consent changes. Agent scopes, handoff and outcome still require their existing grants. Existing dial:availability grants can call dial.availability.capacity. Including the customer's own booking also needs dial:outcomes or dial:read and the sensitive class.",
+    "AVAIL-009": "The signed read dial.availability.capacity names the rules that exclude starts on each host date in a range of up to 31 days, with counts only.",
+    "AVAIL-004": "A capacity answer reads the calendar fresh and reports each date whose source cannot be read as unknown."
   },
   "extensionPointChanges": [],
   "migrations": [],

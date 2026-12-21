@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { bookingLimitViolationsSql } from "./booking-limit-sql";
 import { bookingLimitCandidate } from "./booking-limit-periods";
-import { bookingLimitsForRange } from "./booking-limit-range";
+import { bookingLimitsForRange, type LimitCheck } from "./booking-limit-range";
 
 const cap = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).nullable();
 
@@ -90,7 +90,7 @@ export class BookingLimits {
     days: number,
     excludedBookingId?: string,
     inviteeEmail?: string,
-  ): Promise<(startAt: string, endAt: string) => BookingLimitExclusion[]> {
+  ): Promise<LimitCheck> {
     const [host, event] = await Promise.all([this.get("host"), this.get(eventId)]);
     return bookingLimitsForRange(this.binding, {
       host,

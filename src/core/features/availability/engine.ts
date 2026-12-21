@@ -47,8 +47,11 @@ export type SlotExclusion =
   | BookingLimitExclusion;
 export type SlotEvaluation = { valid: boolean; exclusions: SlotExclusion[] };
 
+export type SlotCandidate = { slot: AvailableSlot; fits: boolean; exclusions: SlotExclusion[]; seatsLeft: number | null };
+
 export type SlotEngineInput = {
-  additionalExclusions?: (startAt: string, endAt: string) => BookingLimitExclusion[];
+  /** `planned` counts further bookings of this event on the same host date, as if they were already made. */
+  additionalExclusions?: (startAt: string, endAt: string, planned?: BusyInterval[]) => BookingLimitExclusion[];
   hostTimeZone: string;
   recurringWindows: AvailabilityWindow[];
   overrides: DateOverride[];
@@ -65,22 +68,28 @@ export function listAvailableSlots(input: SlotEngineInput): AvailableSlot[] {
   const now = input.now ?? new Date();
   const result: AvailableSlot[] = [];
   for (let day = 0; day < input.days; day += 1) {
-    const hostDate = datePlus(input.fromHostDate, day);
-    const windows = windowsForDate(input.recurringWindows, input.overrides, hostDate);
-    const timelines = windowSpans(hostDate, input.hostTimeZone, windows, input.constraints.slotIncrementMinutes);
-    for (const window of windows) {
-      const timeline = timelines.get(window)!;
-      for (const instant of timeline.starts) {
-        const start = new Date(instant);
-        const end = new Date(instant + input.constraints.durationMinutes * 60_000);
-        const fits = fitsWindow(timeline.spans, start, end);
-        // Starts were aligned to this original window during the UTC scan.
-        const evaluation = evaluateCandidate(input, hostDate, start, end, now, window, fits, true);
-        if (evaluation.valid) result.push({ startAt: start.toISOString(), endAt: end.toISOString(), hostDate, hostOffset: zonedOffsetLabel(start, input.hostTimeZone) });
-      }
+    for (const candidate of dateCandidates(input, datePlus(input.fromHostDate, day), now)) {
+      if (!candidate.exclusions.length) result.push(candidate.slot);
     }
   }
   return [...new Map(result.map((slot) => [slot.startAt, slot])).values()].sort((left, right) => left.startAt.localeCompare(right.startAt));
+}
+
+/** Every start the host date's windows offer, with the rules that exclude it. */
+export function dateCandidates(input: SlotEngineInput, hostDate: string, now: Date): SlotCandidate[] {
+  const windows = windowsForDate(input.recurringWindows, input.overrides, hostDate);
+  const timelines = windowSpans(hostDate, input.hostTimeZone, windows, input.constraints.slotIncrementMinutes);
+  return windows.flatMap((window) => {
+    const timeline = timelines.get(window)!;
+    return timeline.starts.map((instant) => {
+      const start = new Date(instant);
+      const end = new Date(instant + input.constraints.durationMinutes * 60_000);
+      const fits = fitsWindow(timeline.spans, start, end);
+      // Starts were aligned to this original window during the UTC scan.
+      const { exclusions, seatsLeft } = evaluateCandidate(input, hostDate, start, end, now, window, fits, true);
+      return { slot: { startAt: start.toISOString(), endAt: end.toISOString(), hostDate, hostOffset: zonedOffsetLabel(start, input.hostTimeZone) }, fits, exclusions, seatsLeft };
+    });
+  });
 }
 
 export function evaluateSlot(
@@ -98,7 +107,8 @@ export function evaluateSlot(
   const fitting = matching.filter((window) => fitsWindow(spans.get(window)!.spans, start, end));
   const window = fitting.find((candidate) => (minuteOfDay - candidate.startMinute) % input.constraints.slotIncrementMinutes === 0) ?? fitting[0] ?? matching[0];
   const onMinute = zonedParts(start, input.hostTimeZone).second === 0 && start.getUTCMilliseconds() === 0;
-  return evaluateCandidate(input, hostDate, start, end, now, window, Boolean(window && fitting.includes(window)), Boolean(window && onMinute && (minuteOfDay - window.startMinute) % input.constraints.slotIncrementMinutes === 0));
+  const { exclusions } = evaluateCandidate(input, hostDate, start, end, now, window, Boolean(window && fitting.includes(window)), Boolean(window && onMinute && (minuteOfDay - window.startMinute) % input.constraints.slotIncrementMinutes === 0));
+  return { valid: exclusions.length === 0, exclusions };
 }
 
 function evaluateCandidate(
@@ -106,7 +116,7 @@ function evaluateCandidate(
   hostDate: string, start: Date, end: Date, now: Date,
   window: { startMinute: number; endMinute: number } | undefined,
   durationFits: boolean, startAligned: boolean,
-): SlotEvaluation {
+) {
   const exclusions: SlotExclusion[] = [];
   exclusions.push(...input.additionalExclusions?.(start.toISOString(), end.toISOString()) ?? []);
   if (!window || !durationFits) exclusions.push(input.overrides.some((override) => override.hostDate === hostDate) ? "date_override" : "schedule");
@@ -134,7 +144,8 @@ function evaluateCandidate(
   if (bufferHitsClaim || bufferHitsBusy) exclusions.push("buffer");
   if (input.constraints.hostDayBookingLimit !== null && input.internalClaims.filter((claim) => claim.hostDate === hostDate).length >= input.constraints.hostDayBookingLimit) exclusions.push("host_day_limit");
 
-  return { valid: exclusions.length === 0, exclusions };
+  const seatsLeft = input.constraints.groupCapacity == null ? null : Math.max(0, input.constraints.groupCapacity - ownSeats.length);
+  return { exclusions, seatsLeft };
 }
 
 function overlaps(startOne: number, endOne: number, startTwo: number, endTwo: number) {

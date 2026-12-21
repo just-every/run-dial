@@ -2,13 +2,14 @@ import type { BookingLinksService } from "../booking-links";
 import type { LinkEvent } from "../booking-links";
 import { resolveEventDuration } from "../../shared/event-duration";
 import { hasSupportedInstantPrecision } from "../../shared/instants";
-import type { EventTypesService } from "../event-types";
+import type { EventTypeRecord, EventTypesService } from "../event-types";
 import type { HostProfileService } from "../host-profile";
-import { hostDateAt } from "./timezone";
-import { loadAvailabilityInput, type OperatorAvailabilityOptions } from "./input";
+import { datePlus, hostDateAt } from "./timezone";
+import { loadAvailabilityInput, readAvailabilityInput, type OperatorAvailabilityOptions } from "./input";
 import { hostDateForInstant, buildRecommendationContext, listAvailableSlots, rankSlots, type AvailableSlot, type BusyInterval } from "./engine";
 import { AvailabilityRepository } from "./repository";
 import { diagnoseAvailability } from "./diagnostics";
+import { capacityOn, type CapacityDate } from "./capacity";
 
 export type CalendarBusyRead =
   | { kind: "ok"; calendarRequired?: boolean; observedAt: string; intervals: BusyInterval[] }
@@ -123,6 +124,28 @@ export class AvailabilityService {
     if (selectedDuration === undefined) return { kind: "invalid_duration" as const };
     const loaded = await this.loadInput({ ...event, durationMinutes: selectedDuration }, profile.timezone, hostDateForInstant(startAt, profile.timezone), 1, now, "fresh", options);
     return loaded ? { kind: "evaluated" as const, diagnosis: diagnoseAvailability(loaded.input, startAt, now) } : { kind: "calendar_unavailable" as const };
+  }
+
+  /**
+   * What each host date in the range really holds for one event, from fresh reads. The calendar is read a week at a
+   * time, so a source that fails leaves only its own dates unknown. Nothing is reserved.
+   */
+  async capacityForRange(event: EventTypeRecord, hostTimeZone: string, firstDate: string, days: number, now: Date) {
+    const dates: CapacityDate[] = [];
+    let calendar: { connected: boolean; observedAt: string } | null = null;
+    for (let offset = 0; offset < days; offset += 7) {
+      const week = Array.from({ length: Math.min(7, days - offset) }, (_, day) => datePlus(firstDate, offset + day));
+      const read = await readAvailabilityInput({ repository: this.repository, calendar: this.calendar, eventTypes: this.eventTypes },
+        event, hostTimeZone, week[0], week.length, now, "fresh", { overrideNoticeAndHorizon: false });
+      if ("unreadable" in read) {
+        dates.push(...week.map(date => ({ date, status: "unknown" as const, unreadable: read.unreadable })));
+        continue;
+      }
+      // The oldest of the weekly reads is the one the whole answer rests on.
+      calendar ??= { connected: read.calendarRequired, observedAt: read.calendarObservedAt };
+      dates.push(...week.map(date => capacityOn(read.input, date, now)));
+    }
+    return { dates, calendar };
   }
 
   private async listEventWeek(

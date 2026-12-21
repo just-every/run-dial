@@ -410,7 +410,7 @@ Gap: None.
 
 AVAIL-004 is done: Freshness and failure.
 
-Evidence: `tests/lifecycle-journey.test.mjs`, `tests/host-setup-journey.test.mjs`
+Evidence: `tests/lifecycle-journey.test.mjs`, `tests/host-setup-journey.test.mjs`, `tests/agent-door/capacity.test.mjs`
 
 Gap: None.
 
@@ -440,13 +440,13 @@ Gap: Single event type; team kinds at capacity missing.
 
 AVAIL-009 is done: Operator diagnostics.
 
-Evidence: `tests/availability-diagnostics.test.mjs`
+Evidence: `tests/availability-diagnostics.test.mjs`, `tests/agent-door/capacity.test.mjs`
 
 Gap: None.
 
 AVAIL-010 is done: Booking frequency and meeting-time limits.
 
-Evidence: `scripts/availability-controls-journey.mjs`, `tests/availability-diagnostics.test.mjs`, `src/core/features/availability/booking-limits.ts`; `evidence/contract/2026-10-17/AVAIL-010/`
+Evidence: `scripts/availability-controls-journey.mjs`, `tests/availability-diagnostics.test.mjs`, `src/core/features/availability/booking-limits.ts`, `tests/agent-door/capacity.test.mjs`; `evidence/contract/2026-10-17/AVAIL-010/`
 
 Gap: Independent-host ownership and role scope are carried by `TEAM-001`, `OPER-001` and `OPER-006`.
 
@@ -998,9 +998,9 @@ Gap: None.
 
 AGENT-001 is partial: Agent authority, limits and audit.
 
-Evidence: `src/agent-door/booking-actions.ts`, `tests/agent-door/scheduling-policy.test.mjs`, `tests/agent-door/booking-opportunity.test.mjs`, `tests/agent-door/offer-policy.test.mjs`, `tests/agent-door/offered-times.test.mjs`, `tests/agent-door/owner-recovery.test.mjs`
+Evidence: `src/agent-door/booking-actions.ts`, `tests/agent-door/scheduling-policy.test.mjs`, `tests/agent-door/booking-opportunity.test.mjs`, `tests/agent-door/offer-policy.test.mjs`, `tests/agent-door/offered-times.test.mjs`, `tests/agent-door/owner-recovery.test.mjs`, `tests/agent-door/capacity.test.mjs`
 
-Gap: Synchronous scheduling, named private offers and current outcomes on the native host. Finer event and invitee grants, queued work, proposal editing and full admin audit remain.
+Gap: Synchronous scheduling, dated capacity, named private offers and current outcomes on the native host. Finer event and invitee grants, queued work, proposal editing and full admin audit remain.
 
 AGENT-002 is missing: Exception negotiator.
 

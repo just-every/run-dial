@@ -7,6 +7,7 @@ import { hostDateSchema, ianaTimeZoneSchema } from "../core/shared/scheduling";
 import { bookingLimitsSchema } from "../core/features/availability/booking-limits";
 import { hasSupportedInstantPrecision } from "../core/shared/instants";
 import { availabilityScheduleTools } from "./availability-schedule-tools";
+import { capacityTool } from "./capacity-tool";
 import { eventChangeClasses,eventIdInput,eventRecord,eventWrite } from "./event-tool-support";
 import { nativeTool,objectOutput,required,standard } from "./native-tool";
 
@@ -98,6 +99,7 @@ export function availabilityTools(services: AppServices): ToolDefinition[] {
         return { result: { week: result.week, hostTimezone: profile.timezone, slots: result.slots, calendarRequired: result.calendarRequired } };
       },
     }),
+    capacityTool(services),
     ...availabilityScheduleTools(services),
   ];
 }

@@ -8,18 +8,29 @@ import { endOfHostDate } from "./date-bounds";
 import { withoutIntervals } from "./intervals";
 
 export type OperatorAvailabilityOptions = { overrideNoticeAndHorizon: boolean; overridePublishedAvailability?: boolean; includeRecommendations?: boolean };
-/** One authoritative, bounded read context for offers, selection and private diagnostics. */
-export async function loadAvailabilityInput(
+/** The source that kept a read from completing. Nothing in its range may be offered. */
+export type UnreadableSource = { source: "calendar" | "event"; code: string };
+type LoadParameters = Parameters<typeof readAvailabilityInput>;
+
+/** Offers, selection and private diagnostics need only know that the read did not complete. */
+export async function loadAvailabilityInput(...parameters: LoadParameters) {
+  const read = await readAvailabilityInput(...parameters);
+  return "unreadable" in read ? undefined : read;
+}
+
+/** One authoritative, bounded read context for every availability answer. */
+export async function readAvailabilityInput(
   dependencies: { repository: AvailabilityRepository; calendar: CalendarBusyReader; eventTypes: EventTypesService },
   event: LinkEvent, hostTimeZone: string, firstDate: string, days: number,
   now: Date, freshness: "cached" | "fresh", operatorOverride: OperatorAvailabilityOptions,
   excludedBookingId?: string,
 ) {
-  if (event.requestOnly) return undefined;
-  if (event.groupCapacity != null && await dependencies.repository.groupConfigurationIssue(event)) return undefined;
+  if (event.requestOnly) return unreadable("event", "request_only");
+  const groupIssue = event.groupCapacity == null ? undefined : await dependencies.repository.groupConfigurationIssue(event);
+  if (groupIssue) return unreadable("event", groupIssue);
   const rangeStart = firstInstantOfHostDate(firstDate, hostTimeZone);
   const rangeEnd = endOfHostDate(datePlus(firstDate, days - 1), hostTimeZone);
-  if (!rangeStart || !rangeEnd) return undefined;
+  if (!rangeStart || !rangeEnd) return unreadable("event", "invalid_host_date");
   const busyStart = new Date(rangeStart.getTime() - event.beforeBufferMinutes * 60_000).toISOString();
   const busyEnd = new Date(rangeEnd.getTime() + event.afterBufferMinutes * 60_000).toISOString();
   const [busy, internalClaims, overrides, limitExclusions] = await Promise.all([
@@ -28,7 +39,9 @@ export async function loadAvailabilityInput(
     event.bookingLink?.dates ? Promise.resolve(event.bookingLink.dates.map(date => ({ hostDate: date.hostDate, mode: "open" as const, windows: date.windows }))) : dependencies.eventTypes.effectiveDateOverrides(event.id, firstDate, days),
     dependencies.repository.limitsForRange(event.id, hostTimeZone, firstDate, days, excludedBookingId),
   ]);
-  if (busy.kind !== "ok" || !overrides || (event.locationType === "google_meet" && busy.calendarRequired === false)) return undefined;
+  if (busy.kind !== "ok") return unreadable("calendar", busy.code);
+  if (!overrides) return unreadable("event", "date_overrides_unavailable");
+  if (event.locationType === "google_meet" && busy.calendarRequired === false) return unreadable("calendar", "calendar_not_connected");
   const ownEvents = await dependencies.repository.listOwnCalendarEvents(busyStart, busyEnd, busy.observedAt);
   const input: SlotEngineInput = {
     additionalExclusions: limitExclusions,
@@ -59,6 +72,7 @@ export async function loadAvailabilityInput(
     // internal claims hold live bookings, and a cancelled or moved booking's old event must not keep its time blocked.
     calendarBusy: withoutIntervals(busy.intervals, ownEvents),
   };
-  return { input, calendarRequired: busy.calendarRequired !== false, range: { start: rangeStart.getTime(), end: rangeEnd.getTime() } };
+  return { input, calendarRequired: busy.calendarRequired !== false, calendarObservedAt: busy.observedAt, range: { start: rangeStart.getTime(), end: rangeEnd.getTime() } };
 }
+const unreadable = (source: UnreadableSource["source"], code: string): { unreadable: UnreadableSource } => ({ unreadable: { source, code } });
 const allDayWindows = Array.from({ length: 7 }, (_, weekday) => ({ weekday, startMinute: 0, endMinute: 1440 }));

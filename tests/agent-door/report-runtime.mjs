@@ -7,7 +7,7 @@ import { accessToken, autonomousPolicy, seconds, signJws } from "../../modules/a
 import { createProtocol } from "../../modules/agent-door/conformance/protocol.mjs";
 
 // One disposable built Worker for the signed agent and the native host. Keep all delivery work local.
-export async function reportRuntime({ interceptMail } = {}) {
+export async function reportRuntime({ interceptMail, bindings = {}, outbound } = {}) {
   const surface = JSON.parse(await readFile("agent-surface.json", "utf8"));
   const email = surface.verification.owner.email, issuer = "https://synthetic-dial-issuer.invalid";
   const kid = randomUUID(), installationId = randomUUID(), business = "synthetic-dial-1";
@@ -18,7 +18,10 @@ export async function reportRuntime({ interceptMail } = {}) {
     OWNER_EMAIL: email, SETUP_TOKEN: randomUUID(), RER_OWNER_CLAIM_ISSUER: issuer,
     RER_OWNER_CLAIM_INSTALLATION_ID: installationId, RER_OWNER_CLAIM_APP_ORIGIN: origin,
     RER_OWNER_CLAIM_PUBLIC_KEYS: JSON.stringify({ [kid]: { ...await webcrypto.subtle.exportKey("jwk", publicKey), kid, alg: "ES256", use: "sig" } }),
+    ...bindings,
   }, outboundService: request => {
+    const answer = outbound?.(request);
+    if (answer) return answer;
     if (interceptMail && request.method === "POST" && request.url === "https://api.sendgrid.com/v3/mail/send") {
       return interceptMail(request.clone()).then(() => providerEdge.fetch(request, { fixture: { accessToken: mail } }));
     }
@@ -63,7 +66,7 @@ export async function reportRuntime({ interceptMail } = {}) {
     const privateTool = async (name, args, scope, options = {}) => context.tool(name, args, {
       track: false, requestState: options.requestState, token: await accessToken(context, { scope, ...options.claims }),
     });
-    return { privateTool, release: preparation.queues.release, api: context.personRequest, db, calls, request, origin, cookie, tool, stop,
+    return { privateTool, release: preparation.queues.release, api: context.personRequest, db, calls, request, origin, cookie, email, tool, stop,
       adopt: context.adopt, decide: context.decideApproval, mcp: context.mcp,
       revoke: () => context.adopt(autonomousPolicy(), { revoked: { agents: [], consents: [context.consent] } }),
       restart: () => hosted.rebind([]), readDatabase: () => hosted.database("DB"), close: hosted.close };

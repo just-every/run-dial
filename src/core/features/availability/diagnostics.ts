@@ -22,6 +22,9 @@ const labels: Partial<Record<SlotExclusion, string>> = {
   dial_booking: "overlaps an existing Dial booking",
   calendar_busy: "overlaps conflict-calendar busy time",
 };
+export function exclusionLabel(rule: SlotExclusion) {
+  return labels[rule] ?? (rule === "invitee_gap" ? "the minimum gap for this invitee is not met" : `the ${rule.replaceAll("_", " ")} limit would be exceeded`);
+}
 export function unavailableTimeMessage(exclusions: SlotExclusion[]) {
-  return `That time is unavailable: ${exclusions.map((rule) => labels[rule] ?? (rule === "invitee_gap" ? "the minimum gap for this invitee is not met" : `the ${rule.replaceAll("_", " ")} limit would be exceeded`)).join("; ")}.`;
+  return `That time is unavailable: ${exclusions.map(exclusionLabel).join("; ")}.`;
 }

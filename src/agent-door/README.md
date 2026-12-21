@@ -128,6 +128,46 @@ issued under it while it is absent. Restoring it can reactivate unexpired,
 unrevoked grants on the same store. Preserve grant, revocation and audit
 records when rolling back.
 
+## Answer from real capacity
+
+Before promising a customer a date, or answering about an order already
+accepted, call `dial.availability.capacity` (`dial:availability`). Existing
+slot-lookup grants cover it.
+
+| Argument | Use |
+| --- | --- |
+| `eventTypeId`, `fromDate` | The published event and first host date. |
+| `throughDate` | Last host date, up to 31 days in all. Defaults to `fromDate`. |
+| `durationMinutes`, `inviteeTimezone` | An offered length, and a zone to show beside the host's. |
+| `customerBooking` | `{id}` or `{installationId, opportunityId}` for the customer you are answering. Also needs `dial:outcomes` or `dial:read`, and policy must allow the sensitive class. |
+
+Each date has one status:
+
+| Status | Meaning |
+| --- | --- |
+| `free` | Every offered start is open. |
+| `partly_booked` | Some starts are open. `moreBookings` is how many more separate bookings fit that date, with buffers and limits. Shared group times show `seatsLeft` instead. |
+| `full` | The host works that date and nothing is left. |
+| `not_offered` | Closed, or outside the notice or booking window. |
+| `unknown` | A source could not be read. Never treat it as free. Tell the customer you will confirm, and check `dial.calendar.health`. |
+
+`freeStarts` gives runs of starts `everyMinutes` apart, in UTC and local time
+with the offset. `clockChange` marks a daylight-saving date. `committed` counts
+bookings, their minutes and temporary holds across the host's events.
+`excluded` names each rule and how many starts it removes. One start can have
+several. No other customer's details appear. `calendar.state` of
+`not_connected` means Dial knows only its own bookings.
+
+Quote `computedAt` and the time zone with the answer. **The read holds
+nothing.** Read again just before promising, then use the action in `next`:
+`hold` offers the time privately and keeps it for that customer, and `book`
+confirms it. Both check again and refuse a time that has gone. A null action
+cannot work for this event as it is set up.
+
+To roll back, restore the previous Worker on the same store. There is no
+migration and nothing to clean up. Agents then get `tool_not_found` and
+should return to `dial.availability.slots`, one week at a time.
+
 ## Delegate scheduling
 
 Use the signed Business door at `/mcp`. Verify the active native owner, agent,
@@ -143,7 +183,8 @@ cannot repair expired consent, a blocked rule or a transferred target.
    Publish the intended event. Do not turn off host approval or reverse a mute.
 2. Call `dial.availability.slots` (`dial:availability`) with `eventTypeId` and
    optional host date `week`, visitor zone and duration. Page by week. Nothing is
-   held. The native service checks busy time, holds, buffers and limits again
+   held. For a promise or a range of dates use `dial.availability.capacity`
+   above. The native service checks busy time, holds, buffers and limits again
    at booking. Keep calendar access and provider approvals with their owner.
 3. With an agreed time and visitor choices, call `dial.bookings.create`
    (`dial:book`) with the event ID, `startAt`, `inviteeTimezone`, name, email,

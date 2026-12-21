@@ -4,6 +4,8 @@ import { bookingLimitPeriods } from "./booking-limit-periods";
 import { datePlus, hostDateAt } from "./timezone";
 
 type Occurrence = { eventId: string | null; startAt: string; endAt: string };
+/** Planned intervals are further bookings of this event on the slot's own host date, so they share its day, week and month. */
+export type LimitCheck = (startAt: string, endAt: string, planned?: { startAt: string; endAt: string }[]) => BookingLimitExclusion[];
 type Limits = { host: BookingLimitsConfig; event: BookingLimitsConfig };
 const scopes = ["host", "event"] as const;
 
@@ -17,7 +19,7 @@ export async function bookingLimitsForRange(
   days: number,
   excludedBookingId?: string,
   inviteeEmail?: string,
-): Promise<(startAt: string, endAt: string) => BookingLimitExclusion[]> {
+): Promise<LimitCheck> {
   z.string().min(1).parse(eventId);
   z.number().int().positive().max(Number.MAX_SAFE_INTEGER).parse(days);
   const firstPeriods = bookingLimitPeriods(firstDate, zone);
@@ -53,7 +55,7 @@ export async function bookingLimitsForRange(
   }));
   const periodsByDate = new Map<string, ReturnType<typeof bookingLimitPeriods>>();
   const usageByPeriod = new Map<string, { count: number; durationMs: number }>();
-  return (startAt, endAt) => {
+  return (startAt, endAt, planned = []) => {
     const start = new Date(startAt);
     const endMs = Date.parse(endAt);
     const startMs = start.getTime();
@@ -64,6 +66,7 @@ export async function bookingLimitsForRange(
     if (day < firstDate || day > lastDate) throw new RangeError("Slot is outside the booking limit snapshot range");
     const exclusions: BookingLimitExclusion[] = [];
     if (hasCaps) {
+      const plannedMs = planned.reduce((sum, interval) => sum + Date.parse(interval.endAt) - Date.parse(interval.startAt), 0);
       let periods = periodsByDate.get(day);
       if (!periods) {
         periods = bookingLimitPeriods(day, zone);
@@ -86,8 +89,8 @@ export async function bookingLimitsForRange(
             }
             usageByPeriod.set(key, usage);
           }
-          if (countCap !== null && usage.count + 1 > countCap) exclusions.push(`${scope}_${period.name}_count`);
-          if (minuteCap !== null && usage.durationMs + endMs - startMs > minuteCap * 60000) {
+          if (countCap !== null && usage.count + planned.length + 1 > countCap) exclusions.push(`${scope}_${period.name}_count`);
+          if (minuteCap !== null && usage.durationMs + plannedMs + endMs - startMs > minuteCap * 60000) {
             exclusions.push(`${scope}_${period.name}_minutes`);
           }
         }

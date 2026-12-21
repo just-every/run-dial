@@ -53,6 +53,7 @@ Tools that prepare queued work, administer providers or require a native human a
 | `dial.bookings.list` | `dial:read` | read | sensitive | `BOOK-004`, `REPORT-002` |
 | `dial.bookings.read` | `dial:read` | read | sensitive | `BOOK-004`, `BOOK-010`, `BOOK-011`, `PAY-003` |
 | `dial.availability.slots` | `dial:availability` | read | standard | `AVAIL-001`, `AVAIL-004`, `EVENT-011` |
+| `dial.availability.capacity` | `dial:availability` | read | standard, sensitive | `AVAIL-001`, `AVAIL-004`, `AVAIL-009`, `AVAIL-010`, `EVENT-011`, `AGENT-001` |
 | `dial.bookings.outcomes` | `dial:outcomes` | read | sensitive | `BOOK-004`, `BOOK-011`, `REPORT-001` |
 | `dial.bookings.create` | `dial:book` | write | live, sensitive | `BOOK-001`, `BOOK-002`, `BOOK-012`, `AGENT-001` |
 | `dial.bookings.reschedule` | `dial:reschedule` | write | live, sensitive | `BOOK-001`, `BOOK-009`, `BOOK-010`, `AGENT-001` |
