@@ -194,3 +194,31 @@ contract(["AGENT-001", "LINK-002", "BOOK-010"], "a new block or host approval ru
     assert.deepEqual(r.calls, []);
   } finally { await r.close(); }
 });
+
+contract(["AGENT-001", "BASE-AGENT-007", "LINK-002"], "approval binds every offered start and rechecks the last choice before taking any holds", async () => {
+  const r = await offerFixture();
+  try {
+    await r.adopt(heldPolicy());
+    const args = r.input(Array.from({ length: 12 }, (_, i) => 10 + i));
+    const pending = await r.call("offer_times", args);
+    assert.equal(pending.decision.disposition, "approval");
+    const handle = pending.result._meta["com.runeditrun/approval"];
+    const { approval } = await (await r.api("/agents/api/approvals/" + handle.id)).json();
+    assert.deepEqual(approval.summary.items.filter(item => item.endsWith("Z")), args.offeredStarts);
+    await r.privacy();
+    assert.equal(await r.count("booking_links"), 0);
+    const native = await r.owner("booking-links", { eventTypeId: r.event.id, kind: "single_use", offeredStarts: [at(21)],
+      holdHours: 12, expiresAt: new Date(Date.now() + 86400000).toISOString() }, 201);
+    assert.equal((await r.decide(pending)).body.approval.state, "refused");
+    assert.equal(await r.count("booking_links"), 1);
+    await r.owner("booking-links/" + native.id + "/revoke", {});
+    const single = r.input([12]);
+    const request = await r.call("offer_times", single);
+    assert.equal((await r.decide(request)).body.approval.state, "executed");
+    const issued = await r.ok("offer_times", single);
+    assert.deepEqual(issued.offeredStarts, single.offeredStarts);
+    assert.equal(await r.count("delivery_outbox"), 0);
+    await r.privacy();
+    assert.deepEqual(r.calls, []);
+  } finally { await r.close(); }
+});

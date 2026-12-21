@@ -887,7 +887,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "368715de51b29405557fa1a4578fdc7dc7ea791b71b85a8b89e7565dcdc127bc",
+      "sha256": "2e06161f1d874dee07d599fee3953e2b5c2c9cd50cc9104f6c33b62c3e89256a",
       "executable": false
     },
     "ADAPTERS.md": {
@@ -895,7 +895,7 @@
       "executable": false
     },
     "agent-surface.json": {
-      "sha256": "9f86b40d48c8d750bcf5dfd97e539aecbb5afd7dc8ec3e80faae6baaff4d45f4",
+      "sha256": "3e2ed17a591c8b531fbe7d3f5f030067f9a1f5e0ba6250a6d22ee14f48f332fb",
       "executable": false
     },
     "AGENTS.consumer.md": {
@@ -951,7 +951,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "9fb4379679fe3f2666f1c15d0a73a07acd0452f627b8b6529c25e7473fa9237c",
+      "sha256": "f97d5ddd27e21a099eda027a3f4c18fdec1ca7f8b48f77aa3e660ef9e48188d4",
       "executable": false
     },
     "DEMO.md": {
@@ -5483,7 +5483,7 @@
       "executable": false
     },
     "src/agent-door/index.server.ts": {
-      "sha256": "b574b3777f96a737d3e0ed84aca052c53b4002901a1378978e8fc7db29de0cf5",
+      "sha256": "32d4c8a21b1cdd7e593a4462b5c9981be27459a12f83b20921a6d386871a0b35",
       "executable": false
     },
     "src/agent-door/link-tools.ts": {
@@ -5503,7 +5503,7 @@
       "executable": false
     },
     "src/agent-door/offer-create.ts": {
-      "sha256": "80130a31d1a067dad2198779b22334bf489e41efd9c702db0daa8e985d181a02",
+      "sha256": "26267b845db834cdd5618afaaf47fab2d6eb7eecfd5e69f21268341bd11a2ff4",
       "executable": false
     },
     "src/agent-door/offer-handoff.ts": {
@@ -5535,7 +5535,7 @@
       "executable": false
     },
     "src/agent-door/README.md": {
-      "sha256": "c1b7b93fd9000ec7bca6b7be31b63b746d60cc94b31f130154e27db081d69010",
+      "sha256": "8aad157c03f3e71e2fe8143e4edfe130f1cd5948a8af5ce53a7d5a0c2775112d",
       "executable": false
     },
     "src/agent-door/refusals.ts": {
@@ -5547,7 +5547,7 @@
       "executable": false
     },
     "src/agent-door/registry.md": {
-      "sha256": "3283568f5343514749f96ae62f8411ed9e858d5d2102486600fca628fb7aa8ef",
+      "sha256": "03d29876ace51988667f5d1375c39c3b270d5995c2ef10eef97829686d223ef8",
       "executable": false
     },
     "src/agent-door/reporting-tools.ts": {
@@ -5587,7 +5587,7 @@
       "executable": false
     },
     "src/agent-door/tools.ts": {
-      "sha256": "f76c29bcb367b5643b8d2bc03714a51ab55f39bf025967ddb332cf8c9dba4172",
+      "sha256": "30d6e3b8512918b4c712d5d71c96783594fd481df5c1b41058cac702945139da",
       "executable": false
     },
     "src/agent-door/workspace-tools.ts": {
@@ -6211,7 +6211,7 @@
       "executable": false
     },
     "src/core/features/booking-links/types.ts": {
-      "sha256": "fafba89c675043d549b00fd77173fedd623025a6b6b5e67d90c40c6c77cb92e0",
+      "sha256": "d6da3488114a08f963d4a505384ce81543e650df67c25508a246273c3544ac25",
       "executable": false
     },
     "src/core/features/booking-links/ui.tsx": {
@@ -9363,19 +9363,19 @@
       "executable": false
     },
     "tests/agent-door/offer-fixture.mjs": {
-      "sha256": "80106918b97842d11e264139cb650dcc3562c0ca2369b625e0a58dfc559be5ff",
+      "sha256": "c9d3f66f5904ee4b8c889c111a1b93f8bab996a613daf91f1873bc521ef1fdcf",
       "executable": false
     },
     "tests/agent-door/offer-policy.test.mjs": {
-      "sha256": "817842db252b1044cb6c322591f7697fc4f86b8612aae71903636c6c2cda7eff",
+      "sha256": "0e06d2073bbf9f16dd0893d38e0e2bd48b1f9ebfe15159ba00c40ab8186fa40d",
       "executable": false
     },
     "tests/agent-door/offered-times.test.mjs": {
-      "sha256": "20d4937834c329adecb08f51797a35bbd38052054ae775e91baa522f46ba703b",
+      "sha256": "660f84ab9cae3890744b9317f77fcbfce081b8df4945ffbdd4a979dd949eb5e9",
       "executable": false
     },
     "tests/agent-door/phase-fixtures.mjs": {
-      "sha256": "c00cd438fb1459c0296c87d5276e1854e8853af5a49580ec80eaecf3d5a1e9e5",
+      "sha256": "4fd2efc76ca27938b845b50f93fcdc18d5d0eec50470c412512077913602344e",
       "executable": false
     },
     "tests/agent-door/poll-events.test.mjs": {

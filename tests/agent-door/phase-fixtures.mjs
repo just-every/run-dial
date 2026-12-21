@@ -45,6 +45,7 @@ export default async function prepare(context) {
   .bind(past.toISOString(),end,past.toISOString(),end,past.toISOString().slice(0,10),ended.occurrenceId).run();
  const slotStart=new Date(date.getTime()+6*3600000).toISOString(),moveStart=new Date(date.getTime()+7*3600000).toISOString();
  const offerStarts=[5,8,9].map(hours=>new Date(date.getTime()+hours*3600000).toISOString());
+ const variableStarts=[10,11].map(hours=>new Date(date.getTime()+hours*3600000).toISOString());
  const offerProspect={name:"Synthetic Prospect",email:`prospect-${randomUUID()}@example.invalid`};
- return {values:{offerStarts,offerProspect,ended,slotDay:slotStart.slice(0,10),slotStart,moveStart,nativeEvent:event,link,poll,clientTarget,clientSource,agentSlug:'synthetic-dial-agent-'+randomUUID()}};
+ return {values:{offerStarts,variableStarts,offerProspect,ended,slotDay:slotStart.slice(0,10),slotStart,moveStart,nativeEvent:event,link,poll,clientTarget,clientSource,agentSlug:'synthetic-dial-agent-'+randomUUID()}};
 }

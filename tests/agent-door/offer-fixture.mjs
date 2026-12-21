@@ -8,7 +8,7 @@ export const write = args => ({ ...args, idempotency_key: randomUUID() });
 export const day = new Date(Date.now() + 21 * 86400000).toISOString().slice(0, 10);
 export const at = hour => day + "T" + hour + ":00:00.000Z";
 export const privateField = "com.runeditrun/private-booking-url";
-const scopes = { offer: "offer", events: "offer-read", outcome: "offer-read", handoff: "offer-handoff", revoke: "write" };
+const scopes = { offer: "offer", offer_times: "offer-times", events: "offer-read", outcome: "offer-read", handoff: "offer-handoff", revoke: "write" };
 
 export function result(answer) {
   assert.ok(answer.result?.structuredContent, "expected successful tool, received " + (errorCode(answer) ?? answer.status));

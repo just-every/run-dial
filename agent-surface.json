@@ -1005,6 +1005,23 @@
       ]
     },
     {
+      "name": "dial.booking_links.offer_times",
+      "scope": "dial:offer-times",
+      "readOnly": false,
+      "classes": [
+        "access",
+        "sensitive",
+        "live",
+        "external"
+      ],
+      "clauses": [
+        "LINK-001",
+        "LINK-002",
+        "AUTH-007",
+        "AGENT-001"
+      ]
+    },
+    {
       "name": "dial.booking_links.handoff",
       "scope": "dial:offer-handoff",
       "readOnly": true,
@@ -3789,6 +3806,53 @@
       }
     },
     {
+      "id": "variable_offer",
+      "tool": "dial.booking_links.offer_times",
+      "args": {
+        "hostId": {
+          "$from": "offer_events",
+          "pointer": "/hostId"
+        },
+        "eventTypeId": {
+          "$from": "offer_events",
+          "pointer": "/events/0/eventTypeId"
+        },
+        "revision": {
+          "$from": "offer_events",
+          "pointer": "/events/0/revision"
+        },
+        "offeredStarts": {
+          "$fixture": "variableStarts",
+          "pointer": ""
+        },
+        "prospect": {
+          "$fixture": "offerProspect",
+          "pointer": ""
+        }
+      },
+      "expect": [
+        {
+          "class": "access"
+        },
+        {
+          "class": "sensitive"
+        },
+        {
+          "class": "live"
+        },
+        {
+          "class": "external"
+        }
+      ],
+      "target": {
+        "kind": "event",
+        "id": {
+          "$from": "offer_events",
+          "pointer": "/events/0/eventTypeId"
+        }
+      }
+    },
+    {
       "id": "offer_handoff",
       "tool": "dial.booking_links.handoff",
       "args": {
@@ -3985,6 +4049,34 @@
         },
         "offeredStarts": {
           "$fixture": "offerStarts",
+          "pointer": ""
+        },
+        "prospect": {
+          "name": "Host",
+          "email": {
+            "$sponsor": "email"
+          }
+        }
+      }
+    },
+    {
+      "id": "variable_offer_sponsor",
+      "tool": "dial.booking_links.offer_times",
+      "args": {
+        "hostId": {
+          "$from": "offer_events",
+          "pointer": "/hostId"
+        },
+        "eventTypeId": {
+          "$from": "offer_events",
+          "pointer": "/events/0/eventTypeId"
+        },
+        "revision": {
+          "$from": "offer_events",
+          "pointer": "/events/0/revision"
+        },
+        "offeredStarts": {
+          "$fixture": "variableStarts",
           "pointer": ""
         },
         "prospect": {

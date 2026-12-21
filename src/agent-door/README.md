@@ -178,7 +178,7 @@ and machine readers. Restore the previous Worker against the retained store.
 Keep affected reads paused on older code. There is no migration. Keep bookings, marks, associations, audit, consent and
 retry records. Reconcile by ID without replaying work or sending notices.
 
-### Offer three times to one named prospect
+### Offer 1–12 available starts to one named prospect
 
 Check `GET /docs/agents` with `Accept: application/json`, then the signed
 `tools/list` on `/mcp`. Have the issuer explicitly grant the following scopes
@@ -191,11 +191,17 @@ data, a live effect and widened access. It sends nothing.
 | MCP tool | Scope | Arguments and result |
 | --- | --- | --- |
 | `dial.booking_links.events` | `dial:offer-read` | Pass `{}`. Choose the current host and a published, free event with immediate confirmation. Keep its revision, default duration, minimum spacing and zone information. |
-| `dial.availability.slots` | `dial:availability` | Pass `eventTypeId`, host date `week` and IANA `inviteeTimezone`. Use the default duration. Pick three returned instants separated by the duration and both buffers. |
-| `dial.booking_links.offer` | `dial:offer` | Supply the host, event, revision, three starts, exact prospect and fresh random `idempotency_key` as below. Use explicit offsets or UTC. Optional `expiresAt` defaults to 48 hours from creation. `holdHours` is 0–168, defaults to 48 and ends by expiry. Zero leaves slots unheld. |
+| `dial.availability.slots` | `dial:availability` | Pass `eventTypeId`, host date `week` and IANA `inviteeTimezone`. Use the default duration. Pick 1–12 distinct returned instants separated by at least the duration and both buffers. Respect the event’s locked timezone. |
+| `dial.booking_links.offer_times` | `dial:offer-times` | Supply the host, event, revision, 1–12 starts, exact prospect and fresh random `idempotency_key` as below. Use explicit offsets or UTC. Optional `expiresAt` defaults to 48 hours from creation. `holdHours` is 0–168, defaults to 48 and ends by expiry. Zero leaves slots unheld. |
 | `dial.booking_links.handoff` | `dial:offer-handoff` | Pass `{id}` under the creating agent, sponsor, specialist, client and consent. The private client reads only the successful fresh response's `result._meta["com.runeditrun/private-booking-url"]`. Keep that value and all identity inputs out of transcripts, logs, evidence and retry records. |
 | `dial.booking_links.outcome` | `dial:offer-read` | Pass `{id}` or `{creationKey}` under the same grant. Use the exact original creation key. Inspect the link state and any matching current booking and occurrence. |
 | `dial.booking_links.revoke` | `dial:write` | Pass `{id, idempotency_key}` with a fresh key. This existing wider scope permits other writes. The native owner can withdraw instead via `POST /api/app/booking-links/{id}/revoke` with `{}`. |
+
+Use only the choices you intend to offer. One start is sufficient. The original
+`dial.booking_links.offer` with `dial:offer` and the separate host-scoped
+REST `offered-times:write` credential still require exactly three starts.
+Neither grants `dial:offer-times`. Never pad the list or split a single offer
+across multiple links. Each additional link could be redeemed separately.
 
 If held, inspect the summary and decision on `/agents`. Match the approval ID to the private
 request. The recipient reference is opaque. Only the designated person can
@@ -235,13 +241,13 @@ const r = await offerFixture()
 try {
   const { hostId, events } = await r.ok("events", {})
   const { eventTypeId, revision } = events.find(e => e.eventTypeId === r.event.id)
-  const offeredStarts = [at(12), at(14), at(16)]
+  const offeredStarts = [at(12), at(14)]
   const { slots } = result(await r.privateTool("dial.availability.slots",
     { eventTypeId, week: day, inviteeTimezone: "Asia/Tokyo" }, "dial:availability"))
   assert.ok(offeredStarts.every(t => slots.some(s => s.startAt === t)))
   const offer = { hostId, eventTypeId, revision, offeredStarts, prospect: r.prospect,
     holdHours: 48, idempotency_key: randomUUID() }
-  const { id } = await r.ok("offer", offer)
+  const { id } = await r.ok("offer_times", offer)
   const link = await r.handoff(id)
   const claim = await r.select(link, offeredStarts[0])
   await r.confirm({ ...claim, name: "Someone else" }, 404)
@@ -249,7 +255,7 @@ try {
   const status = await r.ok("outcome", { creationKey: offer.idempotency_key })
   assert.equal(status.booking.id, booking.body.bookingReference)
   await r.select(link, offeredStarts[1], [404, 409, 410])
-  const next = await r.ok("offer", r.input([13, 15, 17]))
+  const next = await r.ok("offer_times", r.input([13]))
   await r.ok("revoke", write({ id: next.id }))
   assert.equal((await r.ok("outcome", { id: next.id })).state, "revoked")
   await r.privacy(link)
@@ -270,10 +276,11 @@ booking reference and checks the private stores without printing any URL.
 
 Pause new work, reject outstanding proposals and revoke the new grants.
 Stop blocks Business agents. It does not withdraw links already handed out.
-Use the native owner to revoke all outstanding offers before restoring the
-previous Worker, releasing holds and invalidating selections. No schema
-migration is needed. Older code cannot redeem versioned verifiers. Keep
-consent, revocations, audit, usage, replay records, erasure history and
+Have the native owner revoke each affected active link by ID before restoring
+the previous Worker, releasing holds and invalidating selections. No schema
+migration is needed. The previous Worker understands these same single-use
+records and verifiers, so rolling back code alone leaves active offers valid.
+Keep consent, revocations, audit, usage, replay records, erasure history and
 confirmed bookings. Reconcile by ID without redispatch or a second booking.
 
 ### Shared limits for upstream

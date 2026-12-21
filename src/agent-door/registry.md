@@ -81,6 +81,7 @@ Tools that prepare queued work, administer providers or require a native human a
 | `dial.polls.close` | `dial:write` | write | standard, access, live | `POLL-001` |
 | `dial.booking_links.events` | `dial:offer-read` | read | standard | `LINK-002`, `EVENT-002` |
 | `dial.booking_links.offer` | `dial:offer` | write | access, sensitive, live, external | `LINK-001`, `LINK-002`, `AUTH-007`, `AGENT-001` |
+| `dial.booking_links.offer_times` | `dial:offer-times` | write | access, sensitive, live, external | `LINK-001`, `LINK-002`, `AUTH-007`, `AGENT-001` |
 | `dial.booking_links.handoff` | `dial:offer-handoff` | read | sensitive | `AUTH-007`, `LINK-002`, `AGENT-001` |
 | `dial.booking_links.outcome` | `dial:offer-read` | read | sensitive | `LINK-001`, `LINK-002`, `AGENT-001` |
 | `dial.booking_links.grants` | `dial:read` | read | standard | `LINK-001`, `LINK-002` |

@@ -91,7 +91,8 @@ contract(["AGENT-001", "BASE-AGENT-012", "LINK-002"], "lost creation and handoff
     await deny("revision_conflict", { revision: "y".repeat(43) });
     await deny("overlapping_times", { offeredStarts: [at(14), at(12), day + "T12:30:00Z"] });
     await deny("overlapping_times", { offeredStarts: [at(12), at(14), day + "T07:00:00-05:00"] });
-    await deny("invalid_arguments", { offeredStarts: [at(12), at(14)] });
+    await deny("invalid_arguments", { offeredStarts: [] });
+    await deny("invalid_arguments", { offeredStarts: [at(12), at(14), at(16), at(18)] });
     await deny("invalid_arguments", { send: true });
     await deny("invalid_arguments", { prospect: { address: "0".repeat(64), identity: "0".repeat(64), domain: "0".repeat(64) } });
     await deny("invalid_expiry", { expiresAt: new Date(Date.now() - 10000).toISOString() });
@@ -130,6 +131,101 @@ contract(["AGENT-001", "BASE-AGENT-012", "LINK-002"], "lost creation and handoff
     assert.ok((await r.slots()).includes(at(12)));
     await r.privacy(first);
     assert.equal(await r.count("bookings"), 0);
+    assert.equal(await r.count("delivery_outbox"), 0);
+    assert.deepEqual(r.calls, []);
+  } finally { await r.close(); }
+});
+
+contract(["AGENT-001", "LINK-002", "AUTH-007", "BASE-AGENT-012"], "two live choices survive a lost reply and reconcile only the redeemed occurrence", async () => {
+  const r = await offerFixture();
+  try {
+    const args = r.input([12, 14]);
+    const { tools } = (await r.mcp("tools/list")).result;
+    const tool = tools.find(item => item.name === "dial.booking_links.offer_times");
+    assert.equal(tool._meta["com.runeditrun/scope"], "dial:offer-times");
+    const starts = tool.inputSchema.properties.offeredStarts;
+    assert.equal(starts.minItems, 1);
+    assert.equal(starts.maxItems, 12);
+    assert.equal(errorCode(await r.call("offer", args)), "invalid_arguments");
+    for (const scope of ["offer", "write", "offer-handoff", "offer-read", "read"])
+      assert.equal(errorCode(await r.call("offer_times", args, scope)), "insufficient_scope");
+    const deny = async (code, patch) => assert.equal(errorCode(await r.call("offer_times", write({ ...args, ...patch }))), code);
+    await deny("invalid_arguments", { offeredStarts: [] });
+    await deny("invalid_arguments", { offeredStarts: Array.from({ length: 13 }, (_, i) => at(i + 10)) });
+    await deny("invalid_arguments", { offeredStarts: [day + "T12:00:00"] });
+    await deny("invalid_arguments", { send: true });
+    await deny("invalid_arguments", { prospect: undefined });
+    await deny("overlapping_times", { offeredStarts: [at(12), day + "T07:00:00-05:00"] });
+    await deny("overlapping_times", { offeredStarts: [day + "T12:30:00Z", at(12)] });
+    await deny("revision_conflict", { revision: "y".repeat(43) });
+    await deny("invalid_expiry", { expiresAt: new Date(Date.now() - 10000).toISOString() });
+    assert.equal(await r.count("booking_links"), 0);
+    const lookup = { creationKey: args.idempotency_key };
+    await r.call("offer_times", args);
+    await r.restart();
+    const { id, state } = await r.ok("outcome", lookup);
+    assert.equal(state, "active");
+    const answer = await r.call("offer_times", args);
+    const replay = result(answer);
+    assert.deepEqual(JSON.parse(answer.result.content[0].text), replay);
+    for (const privateValue of [r.prospect.email, r.prospect.name, "?link="])
+      assert.ok(!JSON.stringify(answer.body).includes(privateValue));
+    assert.equal(replay.id, id);
+    assert.deepEqual(replay.offeredStarts, args.offeredStarts);
+    assert.equal(errorCode(await r.call("offer_times", { ...args, offeredStarts: [at(12)] })), "idempotency_conflict");
+    assert.equal(await r.count("booking_links"), 1);
+    const link = await r.handoff(id);
+    assert.equal(await r.count("delivery_outbox"), 0);
+    const offered = await r.visit(r.base + "/availability?link=" + link);
+    assert.deepEqual(offered.body.slots.map(slot => slot.startAt), args.offeredStarts);
+    await r.select(link, at(16), 409);
+    const selection = await r.select(link, at(14));
+    await r.confirm({ ...selection, email: "different@example.invalid" }, 404);
+    const booking = await r.confirm(selection);
+    const outcome = await r.ok("outcome", lookup);
+    assert.deepEqual(outcome, await r.ok("outcome", { id }));
+    assert.equal(outcome.booking.id, booking.body.bookingReference);
+    assert.equal(outcome.booking.occurrence.startAt, at(14));
+    assert.equal(outcome.state, "used");
+    assert.equal(outcome.dispatch, "none");
+    assert.ok((await r.slots()).includes(at(12)));
+    await r.select(link, at(12), [404, 409, 410]);
+    await r.privacy(link);
+    assert.deepEqual(r.calls, []);
+  } finally { await r.close(); }
+});
+
+contract(["AGENT-001", "LINK-002", "AVAIL-003"], "one, three and twelve live starts hold exactly the chosen times and a busy last start refuses the whole offer", async () => {
+  const r = await offerFixture();
+  try {
+    const available = await r.slots();
+    const hours = Array.from({ length: 12 }, (_, i) => i + 10);
+    for (const size of [1, 3, 12]) {
+      const args = r.input(hours.slice(0, size));
+      assert.ok(args.offeredStarts.every(start => available.includes(start)));
+      const { id, offeredStarts, dispatch } = await r.ok("offer_times", args);
+      assert.equal(dispatch, "none");
+      assert.deepEqual(offeredStarts, args.offeredStarts);
+      const link = await r.handoff(id);
+      assert.deepEqual((await r.visit(r.base + "/availability?link=" + link)).body.slots.map(s => s.startAt), offeredStarts);
+      const held = await r.slots();
+      assert.ok(offeredStarts.every(start => !held.includes(start)));
+      await r.ok("revoke", write({ id }));
+      assert.deepEqual(await r.slots(), available);
+      await r.privacy(link);
+    }
+    const unheld = await r.ok("offer_times", { ...r.input(hours), holdHours: 0 });
+    const last = await r.ok("offer_times", r.input([21]));
+    assert.equal(errorCode(await r.call("handoff", { id: unheld.id })), "slot_invalid");
+    await r.ok("revoke", write({ id: unheld.id }));
+    assert.equal(errorCode(await r.call("offer_times", r.input(hours))), "slot_unavailable");
+    assert.equal(await r.count("booking_links"), 5);
+    assert.ok((await r.slots()).includes(at(10)));
+    await r.stop();
+    assert.equal((await r.call("offer_times", r.input([10]))).status, 401);
+    assert.equal((await r.call("handoff", { id: last.id })).status, 401);
+    await r.owner("booking-links/" + last.id + "/revoke", {});
+    assert.equal((await r.owner("booking-links")).find(row => row.id === last.id).state, "revoked");
     assert.equal(await r.count("delivery_outbox"), 0);
     assert.deepEqual(r.calls, []);
   } finally { await r.close(); }
@@ -210,6 +306,8 @@ contract(["LINK-002", "AUTH-007"], "native REST offers keep their private first 
       assert.equal(response.status, status);
       return response.json();
     };
+    await issue([at(12), at(14)], randomUUID(), 400);
+    await issue([at(12), at(14), at(16), at(18)], randomUUID(), 400);
     await issue([at(12), day + "T12:30:00Z", at(14)], randomUUID(), 400);
     const { offeredStarts, idempotency_key } = r.input();
     const { id, url } = await issue(offeredStarts, idempotency_key, 201);

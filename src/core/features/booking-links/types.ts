@@ -17,12 +17,13 @@ export const oneOffOverridesSchema = z.object({
   }
   if (new Set(value.dates.map(date => date.hostDate)).size !== value.dates.length) context.addIssue({ code: "custom", path: ["dates"], message: "Each date may appear once." });
 });
+export const maxOfferedStarts = 12;
 export const createBookingLinkSchema = z.object({
   eventTypeId: z.string().regex(/^[0-9A-Z]{26}$/),
   kind: z.enum(["single_use", "one_off"]),
   expiresAt: z.string().datetime({ offset: true }),
   overrides: oneOffOverridesSchema.optional(),
-  offeredStarts: z.array(z.string().datetime({offset:true})).min(1).max(12).optional(),
+  offeredStarts: z.array(z.string().datetime({offset:true})).min(1).max(maxOfferedStarts).optional(),
   holdHours: z.number().int().min(0).max(168).optional(),
 }).superRefine((value, context) => {
   if (value.offeredStarts && (value.kind !== "single_use" || new Set(value.offeredStarts.map(x=>new Date(x).toISOString())).size !== value.offeredStarts.length)) context.addIssue({code:"custom",path:["offeredStarts"],message:"Offer distinct times on a single-use link."});
