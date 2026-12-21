@@ -213,6 +213,123 @@ the identical call. A missing or inaccessible result leaves the outcome
 unknown. Stop and reconcile with the owner. A fresh permitted handoff
 retrieves the same active capability after another availability check.
 
+#### Recover a lost creation when consent has gone
+
+Stop creation and automatic retries. A Business issuance can change consent
+even for the same agent. Access typically lasts 300 seconds and the offer
+defaults to 48 hours. Losing access, revoking consent or stopping Business
+does not withdraw an offer. A new grant cannot use the old outcome or
+handoff. Broad `dial:write` separately allows revocation by known ID.
+Do not issue wider scopes to recover an offer.
+
+Use the active sponsoring owner's native session on the original installation.
+Send same-origin JSON with the session cookie, keeping request and response
+out of logs, transcripts, query strings and support reports. This is a private
+HTTP operation. No agent ID, offer ID, consent or bearer URL is needed.
+
+1. POST to `/api/app/booking-links/recover-offer`. From the original private
+   creation arguments send **only** `creationKey` (the exact `idempotency_key`),
+   `eventTypeId`, `revision`, `prospect` (original `name` and `email`) and
+   `offeredStarts` (all 1–12 instants in original order, with offsets or UTC).
+   Use the original revision even if settings changed. Dial trims the name,
+   preserves its case, folds the email and keeps plus tags. It compares UTC
+   instants and checks the retained creation binding for the owner's agents.
+2. A 200 private, no-store response gives `id`, `eventTypeId`, `proposedStarts`,
+   `state`, `expiresAt`, `holdUntil`, `holdActive`, `consumedAt` and `bookingId`.
+   It issues no capability, makes no selection and queues nothing.
+   Invalid input returns 400. Missing or revoked sessions return 401 and
+   the owner role gate returns 403 for lesser roles. A 404 leaves the result
+   **unknown**. Another owner, transferred event, mismatched context, missing
+   binding after erasure or archive restore, or multiple exact matches across
+   agents cannot establish a unique result. Stop. Never guess from the list,
+   timestamps or similar offers. Keep unresolved work paused.
+3. For `active`, check the deadline and `holdActive`. An unheld offer can still
+   book. A selection alone creates no booking. To withdraw, POST `{}` to
+   `/api/app/booking-links/{id}/revoke` using exactly the recovered ID.
+   Read recovery again even if the withdrawal reply is lost or returns 404.
+   Require `revoked` and an inactive hold, or reconcile `expired` or `used`.
+   Compare that ID in GET `/api/app/booking-links`. A past hold deadline
+   alone does not retire the offer. A released slot may have other blockers.
+   Without the capability, server state is the available evidence of denial.
+   Do not reconstruct a URL or submit a live confirmation to test denial.
+4. If confirmation won, withdrawal refuses the spent offer. For `used`, read
+   GET `/api/app/bookings/{bookingId}` using the returned association. Check
+   current state, occurrence and both time zones. A move or cancellation can
+   change the current result. Missing evidence stays unknown. Withdrawal
+   never cancels a booking. Inspect existing notice records separately.
+   Queued notices and provider acceptance cannot establish inbox delivery.
+   Do not replay creation, selection, confirmation or sends.
+
+Keep these observations separate in private reconciliation. The built
+journey uses a synthetic day 21 UTC days ahead, with host zone
+`America/New_York`. All times below are UTC on that day.
+
+| Observation | Evidence in the journey |
+| --- | --- |
+| Original proposal | 16:00, 12:00, 14:00 in request order |
+| Private handoff | 16:00, 14:00 while a competing hold blocks 12:00 |
+| Public picker availability for `Asia/Tokyo` | 12:00, 14:00, 16:00 after release |
+| Selection and confirmation | 14:00 selected, then one confirmed occurrence with ordinary notices intercepted locally |
+
+Record each observed set and its zone privately when available. Historical
+handoff, picker choices and visitor zone are unknown if unseen. Recovery
+does not recreate them. The lost-reply case never performs a handoff.
+Separate test visitors retain their own capability and selection to prove
+denial after withdrawal and expiry.
+
+#### Owner recovery proof and retained-store undo
+
+2026-12-21T08:37:44Z UTC (`date -u +%Y-%m-%dT%H:%M:%SZ`), signed Dial
+0.5.18 base `10a1c31090e02122a441bf51d63f3f3260212422`.
+The base's outcome checks the creating principal including consent. Its
+owner list lacks creation correlation and the consumed booking reference.
+The new route uses the existing verifier and agent-scoped operation binding.
+It needs the retained original store and unchanged secret. Lookup work scales
+with the owner's registered agents. There is no new storage or agent scope.
+
+The following commands use the fleet reaper, Node 22.20.0 and pnpm 10.12.4.
+All final checks exited 0. The five new tests and 16 existing offer journeys
+use disposable built Workers with synthetic signed traffic and intercepted
+outbound requests. No existing assertions changed. The first new test run
+exited 1 because it expected a separate broad write grant to refuse revocation.
+The final test asserts that authority explicitly, and requires denial for
+offer-read withdrawal and for changed-consent outcome and handoff. It checks
+a new grant's independent offer, wrong owner, sign-out, restart and similar
+offers. The remaining tests cover an ambiguous key, pending selection,
+natural expiry, released holds and a single confirmed booking with unchanged
+notice count across recovery. No live issuer, provider, inbox, deployment,
+full suite or rollback rehearsal was exercised.
+
+```sh
+export PATH="$HOME/.toolchain/node_modules/.bin:$PATH" COREPACK_HOME="$HOME/.corepack"
+npm_config_ignore_scripts=false corepack pnpm@10.12.4 install --frozen-lockfile
+export npm_config_ignore_scripts=false TMPDIR="$HOME/tmp"
+mkdir -p "$TMPDIR"
+"$HOME/reap" corepack pnpm@10.12.4 run build
+"$HOME/reap" corepack pnpm@10.12.4 run typecheck
+unset HTTP_PROXY HTTPS_PROXY ALL_PROXY http_proxy https_proxy all_proxy
+"$HOME/reap" node --test tests/agent-door/owner-recovery.test.mjs
+"$HOME/reap" node --test --test-concurrency=2 tests/agent-door/offered-times.test.mjs tests/agent-door/offer-policy.test.mjs
+"$HOME/reap" corepack pnpm@10.12.4 exec eslint src/core/features/booking-links/{repository,routes,service,types}.ts tests/agent-door/{offer-fixture,owner-recovery.test}.mjs --max-warnings=0
+"$HOME/reap" corepack pnpm@10.12.4 run boundaries
+node scripts/contract-docs.mjs write
+node scripts/contract-docs.mjs check --clauses LINK-002 AUTH-007 AGENT-001 BOOK-001 BOOK-002 AVAIL-002 BASE-AGENT-012
+"$HOME/reap" corepack pnpm@10.12.4 run validate
+node scripts/edition-authoring/cli.mjs lock
+node scripts/edition-authoring/cli.mjs check
+git diff --check
+git diff --cached --check
+```
+
+To undo only this change, pause intake, approvals, consumers and scheduled
+work. Resolve pending offers before removing this route. Reject outstanding
+proposals, withdraw unwanted active offers and verify state and hold release.
+Keep unresolved cases paused. Reconcile bookings and notice status privately.
+Drain and freeze writers, back up privately, then restore the signed 0.5.18
+base above on the same stores and bindings. Keep recovery clients paused.
+Retain migrations through 0107, secrets, grants, decisions, revocations,
+erasures, holds, bookings, receipts, audit and queues. Do not replay or resend.
+
 #### Recover a private link after times change
 
 Send these `tools/call` parameters to `/mcp` with fresh signed access for

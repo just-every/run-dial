@@ -1,3 +1,4 @@
+import { hasSupportedInstantPrecision } from "../../shared/instants";
 import { z } from "zod";
 import { hostDateSchema, timeWindowSchema, validateNonOverlappingWindows } from "../../shared/scheduling";
 import type { EventTypeRecord } from "../event-types";
@@ -38,3 +39,13 @@ export type BookingLinkRecord = {
   createdAt: string; updatedAt: string; tokenHash: string | null;
 };
 export type LinkEvent = EventTypeRecord & { bookingLink?: { id: string; kind:BookingLinkInput["kind"]; expiresAt: string; offeredStarts?: string[]; dates?: z.infer<typeof oneOffOverridesSchema>["dates"] } };
+
+export const recoverOfferSchema = z.object({
+  creationKey: z.string().min(1).max(200),
+  eventTypeId: createBookingLinkSchema.shape.eventTypeId,
+  revision: z.string().regex(/^[\w-]{43}$/),
+  prospect: z.object({ name: z.string().trim().min(1).max(160), email: z.string().trim().email().max(320) }).strict(),
+  offeredStarts: z.array(z.string().datetime({ offset: true }).refine(hasSupportedInstantPrecision)
+    .refine(value => Number.isFinite(Date.parse(value))).transform(value => new Date(value).toISOString())).min(1).max(maxOfferedStarts),
+}).strict();
+export type RecoverOfferInput = z.infer<typeof recoverOfferSchema>;

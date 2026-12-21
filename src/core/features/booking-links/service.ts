@@ -4,7 +4,8 @@ import type { OfferedSlot } from "./holds";
 import { createOpaqueToken, hashToken } from "../../platform/auth/tokens";
 import { createId, nowIso } from "../../shared/ids";
 import type { EventTypesService } from "../event-types";
-import type { BookingLinkInput, BookingLinkRecord, LinkEvent } from "./types";
+import type { SessionRecord } from "../operators";
+import type { RecoverOfferInput, BookingLinkInput, BookingLinkRecord, LinkEvent } from "./types";
 import { oneOffOverridesSchema } from "./types";
 import { BookingLinksRepository } from "./repository";
 
@@ -55,6 +56,28 @@ export class BookingLinksService {
   async accepts(token: string, prospect: Prospect) {
     const link = await this.repository.byToken(await hashToken(token, this.secret));
     return !!link?.tokenHash && matchesRecipient(this.secret, link.tokenHash, prospect);
+  }
+  async recoverOffer(session: SessionRecord, input: RecoverOfferInput) {
+    // Keys are scoped to an agent. Never assume a key is unique across the owner's agents.
+    const agents = await this.repository.sponsoredAgents(session.id);
+    const operations = await Promise.all(agents.map(async ({ id }) => ({
+      agent: id, operation: await creationTag(this.secret, id, input.creationKey),
+    })));
+    const links = await this.repository.ownerOffers(session, operations, input.eventTypeId);
+    const recipient = await this.bindRecipient(input.prospect);
+    const matches = links.filter(link => {
+      const bound = parseVerifier(link.tokenHash);
+      if (!bound || bound.identity !== recipient.identity || bound.revision !== input.revision || !link.offeredSlotsJson) return false;
+      const slots = JSON.parse(link.offeredSlotsJson) as OfferedSlot[];
+      return slots.length === input.offeredStarts.length && slots.every((slot, i) => slot.startAt === input.offeredStarts[i]);
+    });
+    if (matches.length !== 1) return;
+    const [link] = matches;
+    const status = state(link);
+    return { id: link.id, eventTypeId: link.eventTypeId, proposedStarts: input.offeredStarts,
+      state: status, expiresAt: link.expiresAt, holdUntil: link.holdUntil,
+      holdActive: status === "active" && !!link.holdUntil && link.holdUntil > nowIso(),
+      consumedAt: link.consumedAt, bookingId: link.consumedBookingId };
   }
   async delegated(principal: OfferPrincipal, target: { id: string } | { creationKey: string }) {
     const link = await this.repository.offer("id" in target ? target :

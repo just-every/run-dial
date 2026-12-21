@@ -15,13 +15,15 @@ export function result(answer) {
   return answer.result.structuredContent;
 }
 
-export async function offerFixture(settings = {}) {
+export async function offerFixture(settings = {}, onMail) {
   const mail = [];
   const prospect = { name: "Prospect " + randomUUID(), email: "test+" + randomUUID() + "@example.invalid" };
   const r = await reportRuntime({ interceptMail: async request => {
     const body = await request.json();
     const to = body.personalizations.flatMap(item => item.to);
-    mail.push(to.length === 1 && to[0].email === prospect.email ? "recipient" : "other");
+    const destination = to.length === 1 && to[0].email === prospect.email ? "recipient" : "other";
+    mail.push(destination);
+    onMail?.(body, destination);
   } });
   const call = (verb, args, scope = scopes[verb], options) =>
     r.privateTool("dial.booking_links." + verb, args, "dial:" + scope, options);

@@ -218,7 +218,7 @@ Gap: None.
 
 LINK-002 is done: Host-offered specific times.
 
-Evidence: `tests/offered-times.test.mjs`, `tests/agent-door/offered-times.test.mjs`, `tests/agent-door/offer-policy.test.mjs`, `tests/booking-wire/offered-times-journey.mjs`, `src/core/features/booking-links/holds.ts`
+Evidence: `tests/offered-times.test.mjs`, `tests/agent-door/offered-times.test.mjs`, `tests/agent-door/owner-recovery.test.mjs`, `tests/agent-door/offer-policy.test.mjs`, `tests/booking-wire/offered-times-journey.mjs`, `src/core/features/booking-links/holds.ts`
 
 Gap: Native live-time selection, copyable link/email, configurable or absent holds, exact private offers, atomic release on booking, expiry/revocation and fresh final validation.
 
@@ -998,7 +998,7 @@ Gap: None.
 
 AGENT-001 is partial: Agent authority, limits and audit.
 
-Evidence: `src/agent-door/booking-actions.ts`, `tests/agent-door/scheduling-policy.test.mjs`, `tests/agent-door/booking-opportunity.test.mjs`, `tests/agent-door/offer-policy.test.mjs`, `tests/agent-door/offered-times.test.mjs`
+Evidence: `src/agent-door/booking-actions.ts`, `tests/agent-door/scheduling-policy.test.mjs`, `tests/agent-door/booking-opportunity.test.mjs`, `tests/agent-door/offer-policy.test.mjs`, `tests/agent-door/offered-times.test.mjs`, `tests/agent-door/owner-recovery.test.mjs`
 
 Gap: Synchronous scheduling, named private offers and current outcomes on the native host. Finer event and invitee grants, queued work, proposal editing and full admin audit remain.
 
