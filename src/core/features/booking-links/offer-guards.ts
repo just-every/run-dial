@@ -5,7 +5,7 @@ import { paymentHoldPredicate } from "../payments";
 import { offeredHoldPredicate, type OfferedSlot } from "./holds";
 import { offerableEvent, type OfferAuthority, type OfferGuard } from "./prospect";
 
-export function eventGuard(event: EventTypeRecord, authority: OfferAuthority): OfferGuard {
+export function eventGuard(event: EventTypeRecord, authority: Pick<OfferAuthority, "host" | "admission">): OfferGuard {
   const { host, admission } = authority;
   const group = groupClaimPredicate(event.id, event.groupCapacity);
   return {
@@ -16,12 +16,12 @@ export function eventGuard(event: EventTypeRecord, authority: OfferAuthority): O
   };
 }
 
-/** Reuse native seat, capacity, hold and limit predicates at the winning write. */
-export async function slotGuard(db: D1Database, event: EventTypeRecord, zone: string, slot: OfferedSlot): Promise<OfferGuard> {
+/** Creation competes with every hold. A fresh handoff can use its own hold. */
+export async function slotGuard(db: D1Database, event: EventTypeRecord, zone: string, slot: OfferedSlot, exceptLinkId?: string): Promise<OfferGuard> {
   const { startAt, endAt, occupiedStartAt, occupiedEndAt } = slot;
   const predicates = [
     slotLedgerPredicate({ eventId: event.id, ...slot }),
-    offeredHoldPredicate(occupiedStartAt, occupiedEndAt),
+    offeredHoldPredicate(occupiedStartAt, occupiedEndAt, exceptLinkId),
     paymentHoldPredicate(occupiedStartAt, occupiedEndAt),
     approvalHoldPredicate(occupiedStartAt, occupiedEndAt),
     await new BookingLimits(db).predicate(event.id, zone, startAt, endAt),

@@ -213,6 +213,33 @@ the identical call. A missing or inaccessible result leaves the outcome
 unknown. Stop and reconcile with the owner. A fresh permitted handoff
 retrieves the same active capability after another availability check.
 
+#### Recover a private link after times change
+
+Send these `tools/call` parameters to `/mcp` with fresh signed access for
+the same grant. Replace the placeholders privately. If you already know the
+link ID, start with the second call.
+
+```jsonl
+{"name":"dial.booking_links.outcome","arguments":{"creationKey":"<original idempotency_key>"}}
+{"name":"dial.booking_links.handoff","arguments":{"id":"<outcome.result.structuredContent.id>"}}
+{"name":"dial.booking_links.outcome","arguments":{"id":"<same link ID>"}}
+```
+
+Read `result.structuredContent.bookableStarts` on a successful handoff.
+It lists only the original starts that passed fresh checks, in offer order
+and UTC, across all offered dates. The private URL stays the same. Handoff
+creates no hold, extends no deadline and sends nothing. A start can disappear
+or return on a later read. Selection and confirmation check availability again.
+
+* A creation collision returns `slot_unavailable` without a partial offer.
+  Replaying a successful creation returns the original `offeredStarts`.
+* If all choices are busy, handoff returns `slot_invalid` without a URL.
+  An incomplete calendar check returns `calendar_unavailable` without a URL.
+  Retry the read under current authority. Never create a replacement on retry.
+* After use, handoff returns `link_used`. Check the last call's `state`,
+  `booking.id` and `booking.occurrence` for the exact result. Other bookings
+  for this event or prospect are separate.
+
 `accepted` records creation. Handoff proves neither dispatch nor delivery.
 The link allows one native confirmation with the trimmed case-sensitive name
 and folded email including any plus tag. Matching details do not prove control
@@ -246,18 +273,26 @@ try {
     { eventTypeId, week: day, inviteeTimezone: "Asia/Tokyo" }, "dial:availability"))
   assert.ok(offeredStarts.every(t => slots.some(s => s.startAt === t)))
   const offer = { hostId, eventTypeId, revision, offeredStarts, prospect: r.prospect,
-    holdHours: 48, idempotency_key: randomUUID() }
+    holdHours: 0, idempotency_key: randomUUID() }
   const { id } = await r.ok("offer_times", offer)
-  const link = await r.handoff(id)
+  const original = await r.handoff(id)
+  const competing = await r.ok("offer_times", r.input([14]))
+  await r.restart()
+  const current = await r.ok("outcome", { creationKey: offer.idempotency_key })
+  assert.equal(current.id, id)
+  const handoff = await r.call("handoff", { id: current.id })
+  const link = r.privateLink(handoff)
+  assert.ok(link === original)
+  assert.deepEqual(result(handoff).bookableStarts, [at(12)])
+  await r.select(link, at(14), 409)
   const claim = await r.select(link, offeredStarts[0])
   await r.confirm({ ...claim, name: "Someone else" }, 404)
   const booking = await r.confirm(claim)
   const status = await r.ok("outcome", { creationKey: offer.idempotency_key })
   assert.equal(status.booking.id, booking.body.bookingReference)
   await r.select(link, offeredStarts[1], [404, 409, 410])
-  const next = await r.ok("offer_times", r.input([13]))
-  await r.ok("revoke", write({ id: next.id }))
-  assert.equal((await r.ok("outcome", { id: next.id })).state, "revoked")
+  await r.ok("revoke", write({ id: competing.id }))
+  assert.equal((await r.ok("outcome", { id: competing.id })).state, "revoked")
   await r.privacy(link)
   console.log(status.state, status.response, status.dispatch, status.delivery, status.revenue)
 } finally { await r.close() }
@@ -272,6 +307,48 @@ calls the corresponding `dial.booking_links.*` verb under its own scope.
 fields, `nonce`, `name`, `email` and `answers`. The script verifies the native
 booking reference and checks the private stores without printing any URL.
 
+#### Local verification for LINK-002, AUTH-007 and AGENT-001
+
+2026-12-21T05:47:01Z UTC (`date -u +%Y-%m-%dT%H:%M:%SZ`) on the
+0.5.17 base `d6907b91ef62ace352e64fff4dc1c8dd8ec58284`.
+The new 12-start assertion reproduced `slot_invalid` on the original build
+with `"$HOME/reap" node --test --test-name-pattern="one, three and twelve" tests/agent-door/offered-times.test.mjs`
+(exit 1). After the change, all 16 focused built Worker tests passed.
+
+* In `tests/agent-door/offered-times.test.mjs`, “one, three and twelve”
+  now requires the same URL and exactly 10:00 through 20:00 UTC after
+  another hold takes 21:00. Selecting 21:00 fails and 10:00 succeeds.
+  A new colliding creation must still fail without adding a link.
+* In that file, “the same unheld offer” checks the public choices, stale
+  selection refusal, no URL when all starts are lost, recovery after release
+  and restart, unchanged creation receipt, and two competing confirmations.
+  Only one exact booking wins. Retrying it adds no effects and a used link
+  cannot be retrieved. “a host-day cap” checks a second week independently.
+* In `tests/agent-door/offer-policy.test.mjs`, “an approved private read”
+  checks that a buffer conflict and a direct hold after approval leave just
+  one choice on resume. The private URL stays out of approval responses.
+
+The following checks passed with Node 22.20.0, pnpm 10.12.4 and the fleet
+reaper. The example above also returned the five expected status words.
+The evidence covers synthetic local requests only. It does not establish
+live calendar availability, delivery, deployed behavior or full-suite coverage.
+
+```sh
+export PATH="$HOME/.toolchain/node_modules/.bin:$PATH" COREPACK_HOME="$HOME/.corepack" npm_config_ignore_scripts=false
+"$HOME/reap" corepack pnpm@10.12.4 install --frozen-lockfile
+unset HTTP_PROXY HTTPS_PROXY ALL_PROXY http_proxy https_proxy all_proxy
+"$HOME/reap" corepack pnpm@10.12.4 run build:app
+"$HOME/reap" corepack pnpm@10.12.4 run typecheck
+"$HOME/reap" node --test --test-concurrency=2 tests/agent-door/offered-times.test.mjs tests/agent-door/offer-policy.test.mjs
+"$HOME/reap" corepack pnpm@10.12.4 exec eslint src/agent-door/offer-handoff.ts src/core/features/booking-links/offer-guards.ts tests/agent-door/offer-policy.test.mjs tests/agent-door/offered-times.test.mjs --max-warnings=0
+"$HOME/reap" corepack pnpm@10.12.4 run boundaries
+node scripts/contract-docs.mjs check --clauses LINK-002 AUTH-007 AGENT-001 BOOK-001 BOOK-002 AVAIL-002 AVAIL-003 BASE-AGENT-007
+"$HOME/reap" corepack pnpm@10.12.4 run validate
+node scripts/edition-authoring/cli.mjs lock
+node scripts/edition-authoring/cli.mjs check
+git diff --check
+```
+
 #### Roll back with the store intact
 
 Pause new work, reject outstanding proposals and revoke the new grants.
@@ -280,6 +357,8 @@ Have the native owner revoke each affected active link by ID before restoring
 the previous Worker, releasing holds and invalidating selections. No schema
 migration is needed. The previous Worker understands these same single-use
 records and verifiers, so rolling back code alone leaves active offers valid.
+The previous handoff refuses a partially unavailable offer and omits
+`bookableStarts`. Stop clients that rely on that field before reverting.
 Keep consent, revocations, audit, usage, replay records, erasure history and
 confirmed bookings. Reconcile by ID without redispatch or a second booking.
 

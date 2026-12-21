@@ -887,7 +887,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "2e06161f1d874dee07d599fee3953e2b5c2c9cd50cc9104f6c33b62c3e89256a",
+      "sha256": "b5289c481fc98f678576323b9cf52c68501384ec53ee3ccf265e143a02786201",
       "executable": false
     },
     "ADAPTERS.md": {
@@ -951,7 +951,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "f97d5ddd27e21a099eda027a3f4c18fdec1ca7f8b48f77aa3e660ef9e48188d4",
+      "sha256": "e1c29c70a41cbba69a738e7c24c30016555e6e9243a6151bc68176ed533405b3",
       "executable": false
     },
     "DEMO.md": {
@@ -5507,7 +5507,7 @@
       "executable": false
     },
     "src/agent-door/offer-handoff.ts": {
-      "sha256": "cb864c84fb9babe7414cfa91afc31de1ff98ca129d3c3ba80e9f07d07ef4b05c",
+      "sha256": "c6ac50db5218e3f008c1d4c4c29c122446c9f1e7e344c6e26595eb6d1efff5a3",
       "executable": false
     },
     "src/agent-door/offer-reads.ts": {
@@ -5535,7 +5535,7 @@
       "executable": false
     },
     "src/agent-door/README.md": {
-      "sha256": "8aad157c03f3e71e2fe8143e4edfe130f1cd5948a8af5ce53a7d5a0c2775112d",
+      "sha256": "ae702a39670619905dba9d13a254006e7678321a455a6f07e2e350a9264919c2",
       "executable": false
     },
     "src/agent-door/refusals.ts": {
@@ -6179,7 +6179,7 @@
       "executable": false
     },
     "src/core/features/booking-links/offer-guards.ts": {
-      "sha256": "bb478f12d2f655cb0d5378524daa1e6a9d6fd018a9e1f3beaa516e6f2efc8740",
+      "sha256": "9d61586cc3186bd09244f528d257591308cc90b0cddfa92de1b06bd6dc23c690",
       "executable": false
     },
     "src/core/features/booking-links/offered-time-choices.tsx": {
@@ -9367,11 +9367,11 @@
       "executable": false
     },
     "tests/agent-door/offer-policy.test.mjs": {
-      "sha256": "0e06d2073bbf9f16dd0893d38e0e2bd48b1f9ebfe15159ba00c40ab8186fa40d",
+      "sha256": "cde168c4f103e9f8e1ecb58cc4a0482bf200c5fe84e7b8d737f89dac4a5ebe71",
       "executable": false
     },
     "tests/agent-door/offered-times.test.mjs": {
-      "sha256": "660f84ab9cae3890744b9317f77fcbfce081b8df4945ffbdd4a979dd949eb5e9",
+      "sha256": "88caa6b2f428e34f74114cf03f6c96e25d85760284466f41bfe543877479216a",
       "executable": false
     },
     "tests/agent-door/phase-fixtures.mjs": {

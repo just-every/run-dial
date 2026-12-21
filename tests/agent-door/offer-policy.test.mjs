@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { autonomousPolicy, heldPolicy } from "../../modules/agent-door/conformance/crypto.mjs";
 import { errorCode } from "../../modules/agent-door/conformance/protocol.mjs";
 import { contract } from "../contract.mjs";
-import { at, offerFixture, write } from "./offer-fixture.mjs";
+import { at, day, offerFixture, privateField, result, write } from "./offer-fixture.mjs";
 
 const blocked = { ...autonomousPolicy(), rules: [{ id: "block", class: "*", do: "blocked" }] };
 const review = { ...autonomousPolicy(), rules: [{ id: "review", class: "*", do: "review" }], reviewers: ["sponsor"] };
@@ -44,6 +44,35 @@ contract(["AGENT-001", "BASE-AGENT-007", "LINK-002"], "signed approval checks pr
     assert.equal(await r.count("booking_links"), 2);
     assert.equal(await r.count("delivery_outbox"), 0);
     await r.privacy(link);
+    assert.deepEqual(r.calls, []);
+  } finally { await r.close(); }
+});
+
+contract(["AGENT-001", "BASE-AGENT-007", "LINK-002"], "an approved private read rechecks a competing native hold on resume", async () => {
+  const r = await offerFixture();
+  try {
+    const { id } = await r.ok("offer", { ...r.input(), holdHours: 0 });
+    const original = await r.handoff(id);
+    await r.adopt(heldPolicy());
+    const pending = await r.call("handoff", { id });
+    assert.equal(pending.decision.disposition, "approval");
+    const decision = await r.decide(pending);
+    assert.equal(decision.body.approval.state, "executed");
+    for (const body of [pending.body, decision.body]) {
+      assert.ok(!JSON.stringify(body).includes(privateField));
+      assert.ok(!JSON.stringify(body).includes(original));
+    }
+    // The first conflict is buffer-only. The second takes the exact start.
+    await r.owner("booking-links", { eventTypeId: r.event.id, kind: "single_use", offeredStarts: [day + "T12:30:00.000Z", at(14)],
+      holdHours: 12, expiresAt: new Date(Date.now() + 86400000).toISOString() }, 201);
+    const resumed = await r.call("handoff", { id }, undefined, { requestState: pending.result.requestState });
+    assert.ok(r.privateLink(resumed) === original);
+    assert.deepEqual(result(resumed).bookableStarts, [at(16)]);
+    await r.select(original, at(12), 409);
+    await r.select(original, at(16));
+    assert.equal(await r.count("booking_links"), 2);
+    assert.equal(await r.count("delivery_outbox"), 0);
+    await r.privacy(original);
     assert.deepEqual(r.calls, []);
   } finally { await r.close(); }
 });
