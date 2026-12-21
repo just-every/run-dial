@@ -351,16 +351,19 @@ git diff --check
 
 #### Roll back with the store intact
 
-Pause new work, reject outstanding proposals and revoke the new grants.
-Stop blocks Business agents. It does not withdraw links already handed out.
-Have the native owner revoke each affected active link by ID before restoring
-the previous Worker, releasing holds and invalidating selections. No schema
-migration is needed. The previous Worker understands these same single-use
-records and verifiers, so rolling back code alone leaves active offers valid.
-The previous handoff refuses a partially unavailable offer and omits
-`bookableStarts`. Stop clients that rely on that field before reverting.
-Keep consent, revocations, audit, usage, replay records, erasure history and
-confirmed bookings. Reconcile by ID without redispatch or a second booking.
+Pause intake, decisions, retries, queues and jobs outside the Worker.
+Reconcile effects by original key or ID while the creating grant can still
+read outcomes. Check native holds separately. Reject pending proposals.
+Have the owner withdraw every outstanding delegated link and verify that
+both the link and existing selections fail before retiring access.
+Stop blocks Business agents but leaves issued links live.
+
+Drain requests, freeze writers and back up privately. Restore 0.5.17 on the
+same stores and bindings. Keep clients that require `bookableStarts` paused.
+The previous handoff refuses a partially unavailable offer and omits this
+field. Preserve migrations through 0107, keys, grants, consent, revocations,
+audit, usage, decisions, receipts, erasures, bookings and queued work.
+Reconcile by ID without replay or resend.
 
 ### Shared limits for upstream
 

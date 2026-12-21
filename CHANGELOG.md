@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.18 — 2026-12-21
+
+When one offered time becomes busy, the creating manager can retrieve the same private link with the remaining bookable starts. Dial returns no link if every time is unavailable or a calendar check is incomplete. Retrieval reserves nothing and sends nothing.
+
+Use dial.booking_links.outcome with the original creationKey, then dial.booking_links.handoff with the recovered ID under the creating grant. Read bookableStarts for the current choices and keep the URL in private response metadata. Selection and confirmation recheck availability. No migration or setup change. To roll back, pause intake, retries and consumers. Reconcile effects and native holds separately, reject proposals and withdraw outstanding offers. Verify denial before retiring access. Stop alone leaves links live. Drain and freeze writers, back up privately and restore 0.5.17 on the same stores and bindings. Keep clients that require bookableStarts paused. Retain 0107, keys, grants, revocations, decisions, bookings, erasures, audit, receipts and queues without replay or resend.
+
 ## 0.5.17 — 2026-12-21
 
 A manager with the new dial:offer-times scope can offer 1–12 distinct available starts for one free event with immediate confirmation. One named prospect can book once. Creation and private handoff send nothing. Existing dial:offer and REST offered-times:write grants still require exactly three starts.
