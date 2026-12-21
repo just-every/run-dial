@@ -1,9 +1,9 @@
 {
-  "version": "0.5.15",
-  "previousVersion": "0.5.14",
+  "version": "0.5.16",
+  "previousVersion": "0.5.15",
   "rer": "0.2.245",
-  "date": "2026-12-20",
-  "publicReleaseNotes": "Managed builds use the qualified Delivery workflow and run pnpm 10.12.4 through npx for installation, build and full verification. No global pnpm installation is needed.",
+  "date": "2026-12-21",
+  "publicReleaseNotes": "A delegated manager can offer three available times to one named prospect for a free event with immediate confirmation. A separate private handoff returns the single-use link. Dial sends no invitation. Reconcile by offer ID or creation key to find the exact booking. Matching details do not prove mailbox ownership, delivery, attendance or revenue.",
   "screenshots": [
     {
       "path": ".github/assets/screenshots/bookings-1600.webp",
@@ -13,9 +13,12 @@
       "height": 1000
     }
   ],
-  "contractChanges": {},
+  "contractChanges": {
+    "LINK-002": "A named prospect can redeem one of three offered times once. Withdrawal and redemption release the other holds.",
+    "AGENT-001": "Separate scopes control offer discovery and reconciliation, creation and private handoff. Existing grants gain no offer permissions."
+  },
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "No migration or setup change. Before rollback pause imports, writes and queues. Back up privately and serve 0.5.14 on the retained stores. Keep 0107, keys, grants, revocations, decisions, audit and receipts. Reconcile by ID without replay. Keep Managed imports paused because 0.5.14 fails Managed prepare."
+  "agentUpdateInstructions": "No schema or setup change. Grant dial:offer-read, dial:availability, dial:offer and dial:offer-handoff explicitly. Before rollback pause intake and queues, reconcile original holds and receipts, reject outstanding proposals, withdraw open offers and retire new grants. Freeze writers and back up privately. Serve 0.5.15 on the same stores and bindings. Keep all migrations through 0107, keys, bookings, erasures, revocations, decisions, audit, receipts and queues. Keep offer work paused and reconcile by ID without replay or resend."
 }

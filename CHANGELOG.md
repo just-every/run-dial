@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.16 — 2026-12-21
+
+A delegated manager can offer three available times to one named prospect for a free event with immediate confirmation. A separate private handoff returns the single-use link. Dial sends no invitation. Reconcile by offer ID or creation key to find the exact booking. Matching details do not prove mailbox ownership, delivery, attendance or revenue.
+
+No schema or setup change. Grant dial:offer-read, dial:availability, dial:offer and dial:offer-handoff explicitly. Before rollback pause intake and queues, reconcile original holds and receipts, reject outstanding proposals, withdraw open offers and retire new grants. Freeze writers and back up privately. Serve 0.5.15 on the same stores and bindings. Keep all migrations through 0107, keys, bookings, erasures, revocations, decisions, audit, receipts and queues. Keep offer work paused and reconcile by ID without replay or resend.
+
 ## 0.5.15 — 2026-12-20
 
 Managed builds use the qualified Delivery workflow. Each project step
