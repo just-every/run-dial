@@ -1,9 +1,9 @@
 {
-  "version": "0.5.16",
-  "previousVersion": "0.5.15",
+  "version": "0.5.17",
+  "previousVersion": "0.5.16",
   "rer": "0.2.245",
   "date": "2026-12-21",
-  "publicReleaseNotes": "A delegated manager can offer three available times to one named prospect for a free event with immediate confirmation. A separate private handoff returns the single-use link. Dial sends no invitation. Reconcile by offer ID or creation key to find the exact booking. Matching details do not prove mailbox ownership, delivery, attendance or revenue.",
+  "publicReleaseNotes": "A manager with the new dial:offer-times scope can offer 1–12 distinct available starts for one free event with immediate confirmation. One named prospect can book once. Creation and private handoff send nothing. Existing dial:offer and REST offered-times:write grants still require exactly three starts.",
   "screenshots": [
     {
       "path": ".github/assets/screenshots/bookings-1600.webp",
@@ -14,11 +14,11 @@
     }
   ],
   "contractChanges": {
-    "LINK-002": "A named prospect can redeem one of three offered times once. Withdrawal and redemption release the other holds.",
-    "AGENT-001": "Separate scopes control offer discovery and reconciliation, creation and private handoff. Existing grants gain no offer permissions."
+    "LINK-002": "Managers can offer one to twelve available starts. Dial rechecks every choice before placing any holds.",
+    "AGENT-001": "The new dial.booking_links.offer_times tool requires its own scope. Existing grants and approvals keep their original limits."
   },
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "No schema or setup change. Grant dial:offer-read, dial:availability, dial:offer and dial:offer-handoff explicitly. Before rollback pause intake and queues, reconcile original holds and receipts, reject outstanding proposals, withdraw open offers and retire new grants. Freeze writers and back up privately. Serve 0.5.15 on the same stores and bindings. Keep all migrations through 0107, keys, bookings, erasures, revocations, decisions, audit, receipts and queues. Keep offer work paused and reconcile by ID without replay or resend."
+  "agentUpdateInstructions": "Grant dial:offer-times separately. Use dial:offer-read and dial:availability for discovery and dial:offer-handoff for private retrieval. Recover a lost reply through dial.booking_links.outcome with the original creationKey. No migration or setup change. Before rollback, pause intake and consumers, reconcile original holds and receipts, reject proposals and withdraw outstanding offers before retiring access. Stop alone leaves links usable. Drain and freeze writers, back up privately and restore 0.5.16 on the same stores and bindings. Retain 0107, keys, grants, revocations, decisions, bookings, erasures, audit, receipts and queues. Keep new work paused and reconcile by ID without replay or resend."
 }

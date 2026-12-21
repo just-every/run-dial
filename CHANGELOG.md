@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.17 — 2026-12-21
+
+A manager with the new dial:offer-times scope can offer 1–12 distinct available starts for one free event with immediate confirmation. One named prospect can book once. Creation and private handoff send nothing. Existing dial:offer and REST offered-times:write grants still require exactly three starts.
+
+Grant dial:offer-times separately. Use dial:offer-read and dial:availability for discovery and dial:offer-handoff for private retrieval. Recover a lost reply through dial.booking_links.outcome with the original creationKey. No migration or setup change. Before rollback, pause intake and consumers, reconcile original holds and receipts, reject proposals and withdraw outstanding offers before retiring access. Stop alone leaves links usable. Drain and freeze writers, back up privately and restore 0.5.16 on the same stores and bindings. Retain 0107, keys, grants, revocations, decisions, bookings, erasures, audit, receipts and queues. Keep new work paused and reconcile by ID without replay or resend.
+
 ## 0.5.16 — 2026-12-21
 
 A delegated manager can offer three available times to one named prospect for a free event with immediate confirmation. A separate private handoff returns the single-use link. Dial sends no invitation. Reconcile by offer ID or creation key to find the exact booking. Matching details do not prove mailbox ownership, delivery, attendance or revenue.
