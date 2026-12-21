@@ -943,7 +943,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "8f9ac3ecd3e5fea12d15e09fce206626e3abfedc210a60b3aa70e03e12898fc4",
+      "sha256": "018bfae9aa508fa0ebb743bf9a454fc1104cb93bf5ab3a47d20ce6e3e14aa7f3",
       "executable": false
     },
     "CLAUDE.md": {
@@ -4551,7 +4551,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "9ba96fdb76606f79f0425f21ee24ce46d7de855707f251f551a92ce79983e072",
+      "sha256": "766859e4e8769b9f48e006beafb1bfd3d32d383a80dd54e679d6855e878c3af8",
       "executable": false
     },
     "pnpm-lock.yaml": {
@@ -4583,7 +4583,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "f6795fc1730f05b6070f669c239ee3635ebb407d217eb01e38101139df0e79b5",
+      "sha256": "df904e823e5f1004ea9947411424c7f9feceb73062f12091e2ab7f268938ba0d",
       "executable": false
     },
     "RELEASE.md": {
@@ -5391,7 +5391,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "1a1b25faa8bc87356f467ecd35b8bd46a0a3316f5821da478bb660ef5c687408",
+      "sha256": "0ffb9f1f5cae496a213f4cfb347a6f88cb7da958c9876e47e821d5397901770d",
       "executable": false
     },
     "src/agent-door/accounting-tools.ts": {
@@ -5443,7 +5443,7 @@
       "executable": false
     },
     "src/agent-door/capacity-tool.ts": {
-      "sha256": "b9413f18602b64e570be6b89b7ed57c733789f7acfdef6e7ef1c9943fc0fc498",
+      "sha256": "4eb0d1a110f102c1798f44744091f42e8708f27c2dcc75d39d4979d124ec6919",
       "executable": false
     },
     "src/agent-door/client-tools.ts": {
@@ -5539,7 +5539,7 @@
       "executable": false
     },
     "src/agent-door/README.md": {
-      "sha256": "99f920354c97bca05a70b85f3a3f9fd600cedf28a8d5ab004f8a21b24c481b54",
+      "sha256": "087e477882f5171bba72494b13c38a2aa4f2b73f8835a4c4fab94161d09841a4",
       "executable": false
     },
     "src/agent-door/refusals.ts": {
@@ -9355,7 +9355,7 @@
       "executable": false
     },
     "tests/agent-door/capacity.test.mjs": {
-      "sha256": "80c02984cca62fdbc32221c7c661f9ffcba9efe37d289e8b61a3294df1f36896",
+      "sha256": "ab068aca7f244ddaf024374b1e4463f0f3a0c1474a3649e90c55bd028512a5c8",
       "executable": false
     },
     "tests/agent-door/core-journey.mjs": {

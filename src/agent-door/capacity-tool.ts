@@ -4,7 +4,7 @@ import type { ToolDefinition } from "../../modules/agent-door/types.ts";
 import type { AppServices } from "../core/app/services";
 import { exclusionLabel, zonedOffsetLabel, zonedParts, type CapacityDate } from "../core/features/availability";
 import { offerableEvent } from "../core/features/booking-links/prospect";
-import { nativeEvent } from "../core/features/bookings/delegation";
+import { delegatedGuard, nativeEvent } from "../core/features/bookings/delegation";
 import { opportunityBookings } from "../core/features/bookings/opportunities";
 import { resolveEventDuration } from "../core/shared/event-duration";
 import { hostDateSchema, ianaTimeZoneSchema } from "../core/shared/scheduling";
@@ -57,13 +57,22 @@ export function capacityTool(services: AppServices): ToolDefinition {
     });
     return page;
   };
-  // Name only the actions that can work for this event as it is now.
-  const nextActions = async (eventTypeId: string, calendarConnected: boolean, moving: boolean, ctx: ToolContext) => {
-    const direct = Boolean(await ctx.db.prepare(`SELECT 1 FROM event_types e WHERE e.id=? AND ${offerableEvent}`).bind(eventTypeId).first());
+  // Name only the actions that can work now, by the same guard that decides the write.
+  const nextActions = async (eventTypeId: string, calendarConnected: boolean, own: Awaited<ReturnType<typeof ownBookings>> | undefined, ctx: ToolContext) => {
+    const offerable = (id: string, guard = delegatedGuard(undefined, "created")) => ctx.db.prepare(
+      `SELECT 1 FROM event_types e WHERE e.id=? AND ${offerableEvent} AND ${guard.sql}`).bind(id, ...guard.params).first();
+    const grant = (eventId: string) => ({ operationId: ctx.operationId, operatorId: ctx.person.id, eventId });
+    const movable = async (id: string) => {
+      const booking = await services.bookings.getForOperator(id);
+      return Boolean(booking?.eventTypeId && !booking.changePolicy?.rescheduleReason
+        && await offerable(booking.eventTypeId, delegatedGuard(grant(booking.eventTypeId), "rescheduled", booking)));
+    };
+    const move = !calendarConnected && (await Promise.all((own?.bookings ?? []).map(({ id }) => movable(id)))).includes(true);
     return {
-      hold: direct ? { tool: "dial.booking_links.offer_times", scope: "dial:offer-times" } : null,
-      book: direct && !calendarConnected ? { tool: "dial.bookings.create", scope: "dial:book" } : null,
-      ...(moving ? { move: direct && !calendarConnected ? { tool: "dial.bookings.reschedule", scope: "dial:reschedule" } : null } : {}),
+      hold: await offerable(eventTypeId) ? { tool: "dial.booking_links.offer_times", scope: "dial:offer-times" } : null,
+      book: !calendarConnected && await offerable(eventTypeId, delegatedGuard(grant(eventTypeId), "created"))
+        ? { tool: "dial.bookings.create", scope: "dial:book" } : null,
+      ...(own ? { move: move ? { tool: "dial.bookings.reschedule", scope: "dial:reschedule" } : null } : {}),
       otherwise: "Where an action is null, the customer books on the event's page or the host makes the change in Dial.",
     };
   };
@@ -115,7 +124,7 @@ export function capacityTool(services: AppServices): ToolDefinition {
         ...(own && customerBookings ? { customerBookings, customerBookingsTotal: own.totalCount } : {}),
         reserved: false,
         notice: "Nothing is held by this answer. Any free time can go until it is booked or held.",
-        next: await nextActions(event.id, calendar?.connected ?? true, Boolean(own), ctx),
+        next: await nextActions(event.id, calendar?.connected ?? true, own, ctx),
       } };
     },
   });

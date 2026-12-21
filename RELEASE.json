@@ -1,9 +1,9 @@
 {
-  "version": "0.5.19",
-  "previousVersion": "0.5.18",
+  "version": "0.5.20",
+  "previousVersion": "0.5.19",
   "rer": "0.2.245",
   "date": "2026-12-21",
-  "publicReleaseNotes": "If a private offer’s creation reply is lost and consent changes, the sponsoring owner can now find the exact offer using the original creation key and private request details. No link or offer ID is needed. The owner can check the hold, withdraw an open offer or trace a confirmed booking. Recovery returns no booking URL and sends nothing.",
+  "publicReleaseNotes": "Before promising a date, an agent can check up to 31 host dates with dial.availability.capacity: free starts, how many more bookings fit, why starts are excluded, the time zone and when it was computed. Existing dial:availability grants gain this read, including counts of committed bookings and holds, but no other customer’s details. The answer reserves nothing. The calendar is read a week at a time from the first date, and one failed calendar read makes that whole week unknown. With no calendar connected, Dial knows only its own bookings.",
   "screenshots": [
     {
       "path": ".github/assets/screenshots/bookings-1600.webp",
@@ -14,13 +14,12 @@
     }
   ],
   "contractChanges": {
-    "LINK-002": "Native recovery requires a unique match for the sponsoring owner and returns the proposed starts, hold and booking reference. Withdrawal refuses consumed prospect offers.",
-    "AGENT-001": "The native owner can reconcile a lost reply after consent changes. Agent scopes, handoff and outcome still require their existing grants. Existing dial:availability grants can call dial.availability.capacity. Including the customer's own booking also needs dial:outcomes or dial:read and the sensitive class.",
+    "AGENT-001": "Existing dial:availability grants can call dial.availability.capacity, including counts of committed bookings and holds. Including the customer's own booking also needs dial:outcomes or dial:read and the sensitive class. The result names only the hold, book and move actions that can work now.",
     "AVAIL-009": "The signed read dial.availability.capacity names the rules that exclude starts on each host date in a range of up to 31 days, with counts only.",
-    "AVAIL-004": "A capacity answer reads the calendar fresh and reports each date whose source cannot be read as unknown."
+    "AVAIL-004": "A capacity answer reads the calendar fresh in blocks of seven dates and reports every date in a block that cannot be read as unknown."
   },
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Under the creating grant use dial.booking_links.outcome with the original creationKey, then dial.booking_links.handoff by ID. Keep the URL private. bookableStarts can change before selection and confirmation. After consent loss follow the native owner procedure in src/agent-door/README.md. Leave ambiguous results unresolved. Never issue a replacement. No setup or migration change. Before rollback, isolate calls, decisions, retries, queues and jobs outside the Worker. Stop leaves links live. Reconcile effects and native holds separately, reject pending proposals, withdraw outstanding offers and verify denial before retiring grants. Drain and freeze writers, back up privately and restore signed 0.5.18 on the same stores and bindings in isolation. Keep recovery clients paused. Preserve the ledger through 0107, keys, grants, revocations, decisions, bookings, erasures, audit, evidence, receipts and queues without replay or resend."
+  "agentUpdateInstructions": "Existing dial:availability grants can call dial.availability.capacity without a new grant. Tell the owner that this includes counts of committed bookings and holds. Revoke the grant if that is not wanted. Including the customer’s own booking also needs dial:outcomes or dial:read and a policy that allows the sensitive class. Quote computedAt and the time zone, never promise an unknown date, and read again just before booking or holding. A null action in next cannot work now. No setup or migration change. To undo, restore signed 0.5.19 on the same store. There is nothing to migrate or clean up. Agents then get tool_not_found and return to dial.availability.slots."
 }

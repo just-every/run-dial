@@ -104,11 +104,21 @@ contract(["AGENT-001", "AVAIL-010", "EVENT-011"], "caps, shared seats, holds and
     const friday = plus(monday, 4);
     const seats = async () => (await r.capacity({ eventTypeId: shared.id, fromDate: friday })).dates[0];
     assert.equal((await seats()).freeStarts[0].seatsLeft, 3);
-    assert.ok((await r.book(at(friday, "09:00"), person("Seat"), shared.id)).result.structuredContent);
+    const seat = (await r.book(at(friday, "09:00"), person("Seat"), shared.id)).result.structuredContent;
     const taken = await seats();
     assert.equal(taken.status, "partly_booked");
     assert.equal(taken.freeStarts[0].seatsLeft, 2);
     assert.equal(taken.moreBookings, null);
+
+    // An action is named only while it can work. A webhook on new bookings rules out one that sends nothing, and a cancelled booking cannot move. The address is never called.
+    const actions = async () => (await r.capacity({ eventTypeId: shared.id, fromDate: friday, customerBooking: { id: seat.id } }, both)).next;
+    const tools = next => [next.hold, next.book, next.move].map(action => action?.tool ?? null);
+    assert.deepEqual(tools(await actions()), ["dial.booking_links.offer_times", "dial.bookings.create", "dial.bookings.reschedule"]);
+    await r.owner("webhooks", { endpoint: "https://8.8.8.8/synthetic", events: ["booking.created.v1"], scope: "workspace", scopeId: null });
+    assert.deepEqual(tools(await actions()), ["dial.booking_links.offer_times", null, "dial.bookings.reschedule"]);
+    assert.ok(errorCode(await r.book(at(friday, "09:00"), person("Refused"), shared.id)));
+    await r.ok("bookings.cancel", write({ id: seat.id, occurrenceId: seat.occurrence.id }), "dial:cancel");
+    assert.deepEqual(tools(await actions()), ["dial.booking_links.offer_times", null, null]);
 
     // Midnight to 04:00 holds eight half hours on an ordinary date, six in spring and ten in autumn.
     const night = await r.publish("night", { bookingHorizonDays: 365,

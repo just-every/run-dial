@@ -161,10 +161,14 @@ several. No other customer's details appear. `calendar.state` of
 Quote `computedAt` and the time zone with the answer. **The read holds
 nothing.** Read again just before promising, then use the action in `next`:
 `hold` offers the time privately and keeps it for that customer, and `book`
-confirms it. Both check again and refuse a time that has gone. A null action
-cannot work for this event as it is set up.
+confirms it. Both check again and refuse a time that has gone. With
+`customerBooking`, `move` names the action that moves it. A null action
+cannot work for this event or booking as it is now.
 
-To roll back, restore the previous Worker on the same store. There is no
+The calendar is read in blocks of seven dates from `fromDate`. One failed
+read makes every date in its block unknown. The other blocks still answer.
+
+To roll back, restore signed 0.5.19 on the same store. There is no
 migration and nothing to clean up. Agents then get `tool_not_found` and
 should return to `dial.availability.slots`, one week at a time.
 
@@ -461,6 +465,9 @@ git diff --check
 ```
 
 #### Roll back with the store intact
+
+Signed 0.5.19 keeps owner recovery, so undoing 0.5.20 needs none of the
+steps below. They apply when restoring 0.5.18 or earlier.
 
 Isolate intake, calls, decisions, retries, queues and jobs outside the
 Worker. Business Stop leaves issued links live. Keep this isolation in

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.20 — 2026-12-21
+
+Before promising a date, an agent can check up to 31 host dates with dial.availability.capacity: free starts, how many more bookings fit, why starts are excluded, the time zone and when it was computed. Existing dial:availability grants gain this read, including counts of committed bookings and holds, but no other customer’s details. The answer reserves nothing. The calendar is read a week at a time from the first date, and one failed calendar read makes that whole week unknown. With no calendar connected, Dial knows only its own bookings.
+
+Existing dial:availability grants can call dial.availability.capacity without a new grant. Tell the owner that this includes counts of committed bookings and holds. Revoke the grant if that is not wanted. Including the customer’s own booking also needs dial:outcomes or dial:read and a policy that allows the sensitive class. Quote computedAt and the time zone, never promise an unknown date, and read again just before booking or holding. A null action in next cannot work now. No setup or migration change. To undo, restore signed 0.5.19 on the same store. There is nothing to migrate or clean up. Agents then get tool_not_found and return to dial.availability.slots.
+
 ## 0.5.19 — 2026-12-21
 
 If a private offer’s creation reply is lost and consent changes, the sponsoring owner can now find the exact offer using the original creation key and private request details. No link or offer ID is needed. The owner can check the hold, withdraw an open offer or trace a confirmed booking. Recovery returns no booking URL and sends nothing.
