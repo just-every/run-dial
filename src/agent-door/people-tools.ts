@@ -62,7 +62,7 @@ export function peopleTools(services: AppServices): ToolDefinition[] {
         bookingPage: person.removedAt ? null : `${ctx.origin}/book/${person.handle}` })) } }),
     }),
     nativeTool({
-      name: "dial.people.add", title: "Add a person who takes bookings", description: "Add a second or later person with a page, time zone, hours, time off, event types and bookings of their own. One person's bookings and time off never change another's free times. They get no sign-in and no connected calendar: Dial checks only their Dial bookings and hours. The handle of someone removed brings them back with their events as drafts to publish again. The first person needs a profile first.",
+      name: "dial.people.add", title: "Add a person who takes bookings", description: "Add a second or later person with a page, time zone, hours, time off, event types and bookings of their own. One person's bookings and time off never change another's free times. They get no sign-in, no connected calendar and no mail of their own: Dial checks only their Dial bookings and hours, and where a tool says it emails the hosts, that means this Dial's operators. The handle of someone removed brings them back with their events as drafts to publish again. The first person needs a profile first.",
       scope: "dial:write", readOnly: false, input: profileInput, outputSchema: objectOutput,
       classes: ["live", "external"], clauses: ["TEAM-001", "PROFILE-001"], classify: publicProfile,
       summary: args => ({ target: { name: args.name }, items: publicText(args) }),
