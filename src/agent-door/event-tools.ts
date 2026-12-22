@@ -9,7 +9,7 @@ import { eligibleBookingUrl } from "../core/features/host-setup/eligibility";
 import { missingEvent } from "./refusals";
 import { eventConfigurationTools } from "./event-configuration-tools";
 import { eventHoursTools } from "./event-hours-tools";
-import { eventIdInput,eventRecord,eventWrite,validateEventQuestions } from "./event-tool-support";
+import { eventIdInput,eventRecord,eventWrite,requireFreeSlug,validateEventQuestions,withFreeSlug } from "./event-tool-support";
 import { without } from "../core/shared/without";
 import { arrayOutput,nativeTool,objectOutput,required,standard } from "./native-tool";
 
@@ -31,11 +31,14 @@ export function eventTools(services: AppServices): ToolDefinition[] {
       run: async args => ({ result: await eventRecord(services, args.id) }),
     }),
     nativeTool({
-      name: "dial.event.create", title: "Create draft event type", description: "Create a native draft. Omitted hours use Your hours, which start as Monday to Friday 09:00–17:00 host time if never set. Check the returned availability before publishing, which is a separate command.",
+      name: "dial.event.create", title: "Create draft event type", description: "Create a native draft. The slug is one event type's across everyone here, so give each person's event its own. Omitted hours use Your hours, which start as Monday to Friday 09:00–17:00 host time if never set. Check the returned availability before publishing, which is a separate command.",
       scope: "dial:write", readOnly: false, input: eventTypeCreationSchema.strict().safeExtend({ person: personInput }), outputSchema: objectOutput,
       classes: ["standard"], clauses: editClauses, classify: () => standard(),
-      summary: (args, { named }) => ({ target: { name: args.title }, items: [`Create a draft event type${named ? ` for ${named.name}` : ""}`, `Settings: ${JSON.stringify(without(args, "person"))}`] }),
-      run: async (args, { whose }) => ({ result: await services.eventTypes.createEventType(without(args, "person"), whose?.id) }),
+      summary: async (args, { named, whose }) => {
+        await requireFreeSlug(services, args.slug, whose?.handle);
+        return { target: { name: args.title }, items: [`Create a draft event type${named ? ` for ${named.name}` : ""}`, `Settings: ${JSON.stringify(without(args, "person"))}`] };
+      },
+      run: async (args, { whose }) => ({ result: await withFreeSlug(services, args.slug, whose?.handle, undefined, services.eventTypes.createEventType(without(args, "person"), whose?.id)) }),
     }),
     nativeTool({
       name: "dial.event.duplicate", title: "Duplicate event type", description: "Copy a native event type into a new draft with its native settings and schedule binding.",
@@ -49,19 +52,25 @@ export function eventTools(services: AppServices): ToolDefinition[] {
     eventWrite(services, {
       name: "dial.event.update_details", title: "Update event details", description: "Replace native event details while preserving hours and alternative-request settings. Referenced template questions remain protected.",
       input: z.object({ id: eventIdInput.shape.id, details: eventDetailsInputSchema.strict() }).strict(), clauses: editClauses,
-      items: args => ["Replace event details", `Details: ${JSON.stringify(args.details)}`],
+      items: async (args, event) => {
+        await requireFreeSlug(services, args.details.slug, event.person?.handle, args.id);
+        return ["Replace event details", `Details: ${JSON.stringify(args.details)}`];
+      },
       run: async args => {
         await validateEventQuestions(services, args.id, args.details.questions);
-        return { result: required(await services.eventTypes.updateEventDetails(args.id, args.details)) };
+        return { result: required(await withFreeSlug(services, args.details.slug, undefined, args.id, services.eventTypes.updateEventDetails(args.id, args.details))) };
       },
     }),
     eventWrite(services, {
       name: "dial.event.update", title: "Replace event configuration", description: "Replace the full native event configuration, including weekly hours and alternative requests. Changed hours detach the event from a shared schedule.",
       input: z.object({ id: eventIdInput.shape.id, event: eventTypeInputSchema.strict() }).strict(), clauses: [...editClauses, "AVAIL-001", "AVAIL-011"],
-      items: args => ["Replace complete event configuration", `Settings: ${JSON.stringify(args.event)}`],
+      items: async (args, event) => {
+        await requireFreeSlug(services, args.event.slug, event.person?.handle, args.id);
+        return ["Replace complete event configuration", `Settings: ${JSON.stringify(args.event)}`];
+      },
       run: async args => {
         await validateEventQuestions(services, args.id, args.event.questions);
-        return { result: required(await services.eventTypes.updateEventType(args.id, args.event)) };
+        return { result: required(await withFreeSlug(services, args.event.slug, undefined, args.id, services.eventTypes.updateEventType(args.id, args.event))) };
       },
     }),
     eventWrite(services, {

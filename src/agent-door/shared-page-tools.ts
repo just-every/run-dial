@@ -13,7 +13,7 @@ const pageInput = z.object({
   handle: address.describe("First part of the address: the business, not a person's handle."), slug: address,
   name: z.string().trim().min(1).max(120).describe("The business name customers see until the booking has its person."),
   title: z.string().trim().min(1).max(160), description: z.string().trim().max(2000),
-  eventTypeIds: z.array(id).min(2).max(25).describe("One event type of each person who can take these bookings."),
+  eventTypeIds: z.array(id).min(1).max(25).describe("One event type of each person who can take these bookings. One is enough while only one person is left."),
 }).strict();
 const publicPage = () => [live("Dial shared booking page"), external(1, "public")];
 const pageMissing = () => new ToolRefusal("not_found", "There is no shared page with this id.", { next: "Read the pages with dial.shared_pages.list." });
@@ -30,7 +30,7 @@ export function sharedPageTools({ sharedPages }: AppServices): ToolDefinition[] 
       run: async (_args, { origin }) => ({ result: { pages: await Promise.all((await sharedPages.pages.list()).map(async page => projection(origin, page, await sharedPages.members(page.eventTypeIds)))) } }),
     }),
     nativeTool({
-      name: "dial.shared_pages.save", title: "Save a shared booking page", description: "Make or replace one public page over several people's event types. It offers a time when at least one person is free and gives the booking to exactly one: of those free, the one with the fewest bookings ahead. dial.bookings.read shows why in the booking's history. The event types need the same durations, questions and change policy, one fixed location each, and no price, approval, guests or group seats. Publish each event type too; each person's own page keeps working. A customer who moves a booking stays with the same person. Customers book on the page itself; to book for one, call dial.availability.slots and dial.bookings.create with one person's event type, not the page's id.",
+      name: "dial.shared_pages.save", title: "Save a shared booking page", description: "Make or replace one public page over several people's event types. It offers a time when at least one person is free and gives the booking to exactly one: of those free, the one with the fewest bookings ahead. dial.bookings.read shows why in the booking's history. The event types need the same durations, questions and change policy, one fixed location each, and no price, approval, guests or group seats. Publish each event type too; each person's own page keeps working. A customer who moves a booking stays with the same person. Customers book on the page itself; to book for one, call dial.availability.slots and dial.bookings.create with one person's event type, not the page's id. When someone is away or leaves, the page goes on with whoever is left, even one person, so keep it open.",
       scope: "dial:write", readOnly: false, input: pageInput, outputSchema: objectOutput,
       classes: ["live", "external"], clauses: ["TEAM-003"], classify: publicPage,
       revisionType: "string", revision: async args => args.id ? (await sharedPages.pages.get(args.id))?.updatedAt ?? null : null,
@@ -53,7 +53,7 @@ export function sharedPageTools({ sharedPages }: AppServices): ToolDefinition[] 
       },
     }),
     nativeTool({
-      name: "dial.shared_pages.remove", title: "Close a shared booking page", description: "Close the page's address. Bookings made through it, the people and their own pages stay. dial.shared_pages.save makes it again.",
+      name: "dial.shared_pages.remove", title: "Close a shared booking page", description: "Close the page's address for good. Not needed when a person leaves: the page goes on with the others. A visitor of a closed page is shown the people whose own page is open. Bookings made through it, the people and their own pages stay. dial.shared_pages.save makes it again.",
       scope: "dial:write", readOnly: false, input: z.object({ id }).strict(), outputSchema: objectOutput,
       classes: ["live", "external"], clauses: ["TEAM-003"], classify: publicPage,
       revisionType: "string", revision: async args => (await sharedPages.pages.get(args.id))?.updatedAt ?? null,

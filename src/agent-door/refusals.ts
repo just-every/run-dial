@@ -28,6 +28,7 @@ const answers = {
   policy_blocked: ["The event's booking policy prevents this change.", "Check the change limits with dial.event.get_policy and leave any exception to the host."],
   invalid_timezone: ["The booking time or invitee time zone is invalid.", "Use a UTC startAt and a canonical IANA inviteeTimezone."],
   slot_invalid: ["The requested time does not meet the event's availability rules.", "Use dial.availability.diagnose to check the time and dial.availability.slots to find alternatives."],
+  location_differs: ["The other person's event does not offer the place this booking has, and offers no single fixed place instead. Nothing was changed.", "Compare the locations of both events with dial.event.get. Give the other person's event the same location, or one fixed one, then move the booking again."],
   slot_taken: ["The requested time is no longer available.", "Refresh dial.availability.slots and confirm a new time with the invitee."],
   blocked: ["Dial blocks bookings for this invitee.", "Stop this booking and refer the restriction to the workspace owner."],
   payload_mismatch: ["An earlier booking attempt used different details with this key.", "Check dial.bookings.list for the original booking before starting a separate request."],
@@ -55,6 +56,13 @@ export function invalidDetails(issues: FieldIssue[], phone: PhoneReading | undef
     : " Several countries share the host's time zone, so only numbers with their country code can be read. To accept local numbers, set the business's country with dial.profile.save.";
   return new ToolRefusal("invalid_answers", resourceText(issueText(issues)), { field: issues[0]?.field, problems: issues.map(({ field, message }) => ({ field, message: resourceText(message) })),
     next: `Correct ${issues.map(issue => issue.field).join(", ")} and book again; nothing was booked. dial.event.get lists the questions, answers and locations.${howRead}` });
+}
+
+/** Which rules the time breaks. The minimum notice alone is one the desk may go below on purpose. */
+export function unavailableTime(reasons: string[]) {
+  const [message, next] = answers.slot_invalid;
+  return new ToolRefusal("slot_invalid", message, { reasons, next: reasons.length === 1 && reasons[0] === "minimum_notice"
+    ? "The time is free but inside the event's minimum notice, which protects the host from late bookings. If the desk means to use it anyway, repeat the call with belowNotice true. Otherwise find a later time with dial.availability.slots." : next });
 }
 
 export function refusal(code: keyof typeof answers) {

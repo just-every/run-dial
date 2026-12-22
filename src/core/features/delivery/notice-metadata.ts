@@ -1,6 +1,6 @@
 /** Only return known labels, never payload text, addresses or provider keys. */
 export type NoticeMetadata = {
-  recipientRole: "guest" | "invitee" | "operator" | null;
+  recipientRole: "guest" | "invitee" | "operator" | "person" | null;
   noticeKind: "confirmation" | "reschedule" | "cancellation" | "reminder" | null;
 };
 
@@ -9,6 +9,7 @@ export type NoticeMetadata = {
 export const noticeColumns = `
   CASE WHEN d.kind IN ('mail_send','reminder') THEN
     CASE WHEN json_extract(d.payload_json,'$.guest')=1 THEN 'guest'
+         WHEN json_type(d.payload_json,'$.personAccess') IS NOT NULL THEN 'person'
          WHEN json_extract(d.payload_json,'$.recipientRole') IN ('invitee','operator')
          THEN json_extract(d.payload_json,'$.recipientRole') END
   END AS recipientRole,

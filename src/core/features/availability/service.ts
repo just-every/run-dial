@@ -98,7 +98,7 @@ export class AvailabilityService {
    * BOOK-009 separately opts a reschedule out of published windows. Neither
    * path can bypass a busy interval, internal claim, buffer, or host-day cap.
    */
-  async verifyOperatorSelection(eventTypeId: string, startAt: string, options: { overrideNoticeAndHorizon: boolean; overridePublishedAvailability?: boolean }, now = new Date(), excludedBookingId?: string, durationMinutes?: number, retainedDurationMinutes?: number, excludedLinkId?: string) {
+  async verifyOperatorSelection(eventTypeId: string, startAt: string, options: { overrideNoticeAndHorizon: boolean; belowNotice?: boolean; overridePublishedAvailability?: boolean }, now = new Date(), excludedBookingId?: string, durationMinutes?: number, retainedDurationMinutes?: number, excludedLinkId?: string) {
     if (!hasSupportedInstantPrecision(startAt)) return { kind: "slot_invalid" as const, exclusions: ["start_increment" as const] };
     const event = await this.eventTypes.getEventType(eventTypeId), profile = await this.profiles.getProfile(event);
     if (!profile || !event) return { kind: "not_found" as const };

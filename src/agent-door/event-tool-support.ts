@@ -51,6 +51,27 @@ export function eventWrite<T extends z.ZodType<{ id: string }>>(services: AppSer
   });
 }
 
+/** An event's address is one event's across everybody here. Say so before anyone is asked to approve the change. */
+export async function requireFreeSlug(services: AppServices, slug: string, handle?: string, own?: string) {
+  const events = await services.eventTypes.listEventTypes(), used = events.find(event => event.slug === slug && event.id !== own);
+  if (!used) return;
+  const taken = new Set(events.map(event => event.slug)), named = (end: string) => `${slug.slice(0, 80 - end.length - 1)}-${end}`;
+  let free = named(handle ?? "2");
+  for (let count = 2; taken.has(free) || free.length > 80; count++) free = named(String(count));
+  throw new ToolRefusal("slug_taken", `The address "${slug}" already belongs to another event type here${used.person ? ` (${used.person.name}'s)` : ""}. Nothing was ${own ? "changed" : "made"}.`, {
+    field: "slug", usedBy: { eventTypeId: used.id, title: used.title }, freeSlug: free, next: `Call again with a free slug, such as "${free}".`,
+  });
+}
+
+/** The store keeps an address to one event, so a change that lost a race to it did nothing either. */
+export async function withFreeSlug<T>(services: AppServices, slug: string, handle: string | undefined, own: string | undefined, work: Promise<T>): Promise<T> {
+  try { return await work; }
+  catch (error) {
+    if (/UNIQUE constraint failed: event_types\.slug/.test(`${error} ${error instanceof Error ? error.cause : ""}`)) await requireFreeSlug(services, slug, handle, own);
+    throw error;
+  }
+}
+
 export async function validateEventQuestions(services: AppServices, id: string, questions: EventTypeRecord["questions"]) {
   const config = await services.correspondence.read(id);
   if (config && !services.correspondence.validateQuestions(config, questions).success) {

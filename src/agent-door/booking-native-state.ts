@@ -33,8 +33,8 @@ export async function bookingRecipients(ctx: ToolContext, booking: BookingRecord
 }
 
 export function bookingResult(booking: BookingRecord) {
-  const money = booking.money;
-  return { ...safeBooking(booking), calendarConflicts: booking.calendarConflicts.map(conflict => ({
+  const money = booking.money, safe = safeBooking(booking);
+  return { ...safe, ...(JSON.stringify(safe).includes("[link omitted]") ? { linksOmitted: "Only this copy is shortened. Dial keeps the full text, and the mail it sends shows the link." } : {}), calendarConflicts: booking.calendarConflicts.map(conflict => ({
     id: conflict.id, occurrenceId: conflict.occurrenceId, providerEventId: conflict.providerEventId,
     canonicalStartAt: conflict.canonicalStartAt, canonicalEndAt: conflict.canonicalEndAt,
     externalStartAt: conflict.externalStartAt, externalEndAt: conflict.externalEndAt,

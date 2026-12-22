@@ -622,9 +622,33 @@ The scopes stay `dial:read` and `dial:write`. With one person nothing changes an
 4. Read `person` in the answer to check whose it is. A record without `person`
    belongs to the first person.
 5. `dial.people.remove` is refused with `person_has_bookings` and lists what is
-   ahead. Cancel each, or book it with someone else and then cancel it: a new time
-   alone keeps the person. The same handle in `dial.people.add`
-   brings the person back with their events unpublished.
+   ahead. Give each to someone else (below) or cancel it: a new time alone keeps
+   the person. The same handle in `dial.people.add` brings the person back with
+   their events unpublished.
+
+**Tell the person.** The first person hears about bookings as an operator. For an
+added person, save `noticeEmail` with `dial.people.add` or `dial.profile.save`: Dial
+then emails them their own bookings, changes, cancellations and reminders, in the
+hosts' words and under the same mail settings. `notices.people` in the answer to a
+booking, change or cancellation says whether that mail is queued, or that Dial has no
+address and you must tell them. An address that already gets the news as an operator,
+the invitee or a guest gets no second copy.
+
+**Give a booking to someone else.** `dial.bookings.reschedule` with `toEventTypeId`,
+an event type of the other person, moves it in one step. Pass the current `startAt`
+to keep the time. The other person must be free, or nothing changes. The old time is
+freed, and the answers, history and private link stay. The invitee gets one email
+that says who they see now and what else changed. The other person's event needs the
+booking's location, or one fixed one: otherwise `location_differs`. The old event's
+own change rules still apply.
+
+**Below the notice.** `belowNotice: true` on a booking or a move books inside the
+event's minimum notice on purpose, and the history says so. Working hours, closures,
+clashes, limits and the horizon still hold. `slot_invalid` lists its `reasons`; only
+`minimum_notice` alone can be passed this way.
+
+**Give your reason.** Every tool that changes something takes `why`, except those that
+only revoke or only record. The owner sees it with the approval request.
 
 `dial.shared_pages.save` makes one public page over an event type of each person.
 A time is offered when at least one is free. The booking goes to the free person
@@ -633,12 +657,14 @@ with the fewest bookings ahead, and `dial.bookings.read` gives the reason in the
 questions and policy. `dial.shared_pages.list` says in `issues` why someone is not
 offered now, for example after their event type changed. Customers book on the page.
 To book for one, use one person's event type with `dial.bookings.create`. Two people
-can be booked at the same time, so give each their own meeting link.
+can be booked at the same time, so give each their own meeting link. When someone
+leaves, the page goes on with whoever is left, even one person: keep it. A visitor of a
+page that has closed is shown everyone whose own page can still be booked.
 
-Event slugs are unique across everyone. The connected calendar, Google Meet and
+Event slugs are unique across everyone. A used one is refused with `slug_taken` and a
+`freeSlug`. The connected calendar, Google Meet and
 the avatar belong to the first person, so check another person's outside
-appointments with them. Host copies of mail go to the operators, not to the
-person. API credentials and webhooks cannot be limited to an added person.
+appointments with them. API credentials and webhooks cannot be limited to an added person.
 
 #### Go back to 0.5.22
 

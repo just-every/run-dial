@@ -46,11 +46,12 @@ export async function delegatedObligation(db: D1Database, eventId: string, actio
 
 // Recheck at the winning statement, including transfers during a busy read.
 // A record-only action cannot start a workflow, webhook, calendar or payment.
+// `leaving`: the booking goes to another person's event, so this one gives no slot and may already be closed.
 export function delegatedGuard(grant: BookingDelegation | undefined,
-  action: DelegatedAction, booking?: BookingRecord) {
+  action: DelegatedAction, booking?: BookingRecord, leaving = false) {
   if (!grant) return { sql: "1", params: [] };
   const mark = action === "attendance" || action === "no-show";
-  const slot = action === "created" || action === "rescheduled";
+  const slot = !leaving && (action === "created" || action === "rescheduled");
   const clauses = [
     "e.id IS ?",
     "EXISTS (SELECT 1 FROM bs_settings WHERE singleton=1 AND stopped=0)",

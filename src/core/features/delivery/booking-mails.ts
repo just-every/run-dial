@@ -173,10 +173,13 @@ export function bookingChangeHtml(input: BookingMailDetails & {
   inviteeName: string;
   inviteeEmail: string;
   manageUrl?: string;
+  /** Set when the booking went from one person to another; the sentence says what else changed. */
+  handover?: { from: string; sentence: string; sameTime: boolean };
 }) {
-  const timeFacts = [...previousBookingTimeFacts(input), ...bookingTimeFacts(input, "New")];
+  const timeFacts = input.handover?.sameTime ? bookingTimeFacts(input) : [...previousBookingTimeFacts(input), ...bookingTimeFacts(input, "New")];
   const facts: BrandedMailFact[] = [
     { label: "Event", value: input.eventTitle },
+    ...(input.handover ? [{ label: "With", value: `${input.hostName} (before: ${input.handover.from})` }] : []),
     ...timeFacts,
     { label: "Duration", value: `${input.durationMinutes} minutes` },
     { label: bookingLocationLabel(input), value: locationText(input) },
@@ -191,7 +194,7 @@ export function bookingChangeHtml(input: BookingMailDetails & {
     actions.push({ label: "Add to calendar", href: inviteeCalendarUrl(input.manageUrl) });
   }
   const text = [
-    `${input.eventTitle} with ${input.hostName} was rescheduled by ${input.actor}.`,
+    input.handover ? `${input.handover.sentence}\nEvent: ${input.eventTitle}` : `${input.eventTitle} with ${input.hostName} was rescheduled by ${input.actor}.`,
     timeFactsText(timeFacts),
     ...(input.reason ? [`Reason: ${input.reason}`] : []),
     ...(input.recipientRole === "operator" ? [`Calendar state: ${calendarStatus(input.calendarState)}.`] : []),
@@ -204,8 +207,8 @@ export function bookingChangeHtml(input: BookingMailDetails & {
   ].join("\n");
   const html = renderBrandedMail({
     businessName: input.hostName,
-    heading: "Booking rescheduled",
-    intro: `Booking rescheduled by ${input.actor}.`,
+    heading: input.handover ? `Now with ${input.hostName}` : "Booking rescheduled",
+    intro: input.handover?.sentence ?? `Booking rescheduled by ${input.actor}.`,
     facts,
     actions,
   });

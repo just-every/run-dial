@@ -24,7 +24,7 @@ export function bookingTools(services: AppServices, mail?: AgentMail): ToolDefin
   return [
     nativeTool({
       name: "dial.bookings.list", title: "List bookings", scope: "dial:read", readOnly: true,
-      description: "List bookings with submitted source and UTM attribution. Supply installationId and opportunityId together for exact current machine links on the native host, across all dates by default. This returns compact booking references, writer receipts, current times and independent attendance. Verify the writer and upstream facts separately. Host dates use the host profile zone. Returns up to 500 safe records and totalCount; default 100.",
+      description: "List bookings with submitted source and UTM attribution. Supply installationId and opportunityId together for exact current machine links on the native host, across all dates by default. This returns compact booking references, writer receipts, current times and independent attendance. Verify the writer and upstream facts separately. Host dates use the host profile zone. Returns up to 500 safe records and totalCount; default 100. \"[link omitted]\" shortens this copy only.",
       input: bookingList.safeExtend({ person: personInput }), outputSchema: objectOutput, classes: ["sensitive"], clauses: ["BOOK-004", "REPORT-002"], untrusted: true,
       classify: args => bookingReadClass(args.limit),
       async run({ fromDate, throughDate, installationId, opportunityId, ...filters }, ctx) {
@@ -41,7 +41,7 @@ export function bookingTools(services: AppServices, mail?: AgentMail): ToolDefin
     }),
     nativeTool({
       name: "dial.bookings.read", title: "Read booking", scope: "dial:read", readOnly: true,
-      description: "Read a booking with unverified source and UTM attribution, history, attendance, delivery roles and notice kinds, and money outcomes. Use dial.delivery.list for retry status.",
+      description: "Read a booking with unverified source and UTM attribution, history, attendance, delivery roles and notice kinds, and money outcomes. Use dial.delivery.list for retry status. \"[link omitted]\" stands for a web address in this copy only: Dial keeps the full text and its mail shows the link.",
       input: bookingId, outputSchema: objectOutput, classes: ["sensitive"], clauses: ["BOOK-004", "BOOK-010", "BOOK-011", "PAY-003"], untrusted: true,
       classify: () => bookingReadClass(),
       async run({ id }) {

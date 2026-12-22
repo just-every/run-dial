@@ -167,6 +167,12 @@ export type BookingEmail = {
   changeReason?: string;
   messageKind?: "confirmation" | "reschedule" | "cancellation";
   operatorAccess?: { id: string; generation: number };
+  /** The hosts' mail to an added person about a booking of their own (role "operator"). */
+  personAccess?: { id: string };
+  /** The booking went to somebody else: this person is told once and never reminded. */
+  handedOver?: true;
+  /** The sentence that says who the booking is with now. A template speaks only of time, so the mail opens with this. */
+  personChanged?: string;
   manageUrl?: string;
   to: string;
   subject: string;
@@ -184,7 +190,7 @@ export const askedByInvitee = (emails: BookingEmail[], at: string) =>
   emails.map(email => email.recipientRole === "invitee" && !email.guest ? { ...email, inviteeActedAt: at } : email);
 
 export type BookingClaim = {
-  /** TEAM-003: why a shared page gave this booking to this person. */
+  /** What the first history entry says: why a shared page chose this person (TEAM-003), or that the desk went below the notice. */
   assignedBecause?: string;
   offerHostRevision?: string;
   clickIds?: ClickIds;

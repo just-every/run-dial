@@ -12,7 +12,8 @@ export class BookingLinksRepository {
   async list() { return (await this.db.prepare(`SELECT ${fields} FROM booking_links l LEFT JOIN booking_link_tokens t ON t.link_id=l.id ORDER BY l.created_at DESC`).all<BookingLinkRecord>()).results; }
   async byToken(hash: string) { return this.db.prepare(`SELECT ${fields} FROM booking_links l JOIN booking_link_tokens t ON t.link_id=l.id WHERE t.token_hash=? OR t.token_hash BETWEEN ? AND ?`)
     .bind(hash, `offer1.${hash}.`, `offer1.${hash}/`).first<BookingLinkRecord>(); }
-  async byBooking(bookingId:string) { return this.db.prepare(`SELECT ${fields} FROM booking_links l LEFT JOIN booking_link_tokens t ON t.link_id=l.id WHERE l.consumed_booking_id=?`).bind(bookingId).first<BookingLinkRecord>(); }
+  /** A link's own rules hold for its booking only while the booking is still for the event the link offered. */
+  async byBooking(bookingId:string) { return this.db.prepare(`SELECT ${fields} FROM booking_links l JOIN bookings b ON b.id=l.consumed_booking_id AND b.event_type_id=l.event_type_id LEFT JOIN booking_link_tokens t ON t.link_id=l.id WHERE l.consumed_booking_id=?`).bind(bookingId).first<BookingLinkRecord>(); }
   async offer(target: { id: string } | { operation: string }) {
     return this.db.prepare(`SELECT ${fields} FROM booking_links l JOIN booking_link_tokens t ON t.link_id=l.id
       WHERE ${"id" in target ? "l.id" : "t.id"}=?`).bind("id" in target ? target.id : target.operation).first<BookingLinkRecord>();

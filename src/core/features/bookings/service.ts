@@ -5,7 +5,7 @@ import { ApprovalService } from "./approval-service";
 import type { ApprovalSettings } from "./approvals";
 import { guestNotice, normalizedGuests } from "./guests";
 import type { BookingLinksService } from "../booking-links";
-import { resolveBookingLocation } from "../event-types";
+import { offeredLocations, resolveBookingLocation } from "../event-types";
 import { suppressesMail } from "../../platform/mail/development";
 import type { RescheduleRequestInput } from "./reschedule-requests";
 import { requestEmail } from "./reschedule-request-mail";
@@ -14,7 +14,7 @@ import { resolveEventDuration } from "../../shared/event-duration";
 import type { FieldIssue } from "../../shared/field-issues";
 import { phoneReading } from "../../shared/phone";
 import { intervalDuration } from "./duration";
-import { createOperatorBooking, recoverOperatorBooking, type OperatorBookingCreateResult } from "./operator-creation";
+import { belowNoticeNote, createOperatorBooking, recoverOperatorBooking, type OperatorBookingCreateResult } from "./operator-creation";
 import type { OperatorCreationPayload } from "./operator-creation-receipts";
 export type { OperatorBookingCreateResult } from "./operator-creation";
 import type { AvailabilityService } from "../availability";
@@ -23,7 +23,7 @@ import { toPublicProfile, type HostProfileService, type ProfileRecord } from "..
 import { createOpaqueToken, deriveOpaqueToken, hashToken } from "../../platform/auth/tokens";
 import { createId, nowIso } from "../../shared/ids";
 import { isCanonicalIanaTimeZone } from "../../shared/scheduling";
-import type { PersonFilter } from "../../shared/people-sql";
+import type { PersonFilter, PersonRef } from "../../shared/people-sql";
 import type { RuntimeEnvironment } from "../../shared/runtime-env";
 import { hostDateForInstant } from "../availability";
 import { BookingsRepository } from "./repository";
@@ -478,12 +478,19 @@ export class BookingsService {
     return Boolean(booking) && this.repository.moveToSourceTime(booking!, to, ["system", `agent:${delegation.operationId}`], reason, nowIso());
   }
 
-  async rescheduleForOperator(input: { id: string; operatorId: string; startAt: string; inviteeTimezone: string; reason?: string; overridePublishedAvailability: boolean; durationMinutes?: number }, delegation?: BookingDelegation & { booking: BookingRecord }) {
+  /** `toEventTypeId` gives the booking to the person whose event that is: the slot is checked and claimed in their
+   * calendar, and the booking keeps its id, answers, history and manage link. */
+  async rescheduleForOperator(input: { id: string; operatorId: string; startAt: string; inviteeTimezone: string; reason?: string; overridePublishedAvailability: boolean; durationMinutes?: number; toEventTypeId?: string; belowNotice?: boolean }, delegation?: BookingDelegation & { booking: BookingRecord }) {
     if (!isIsoInstant(input.startAt) || !isCanonicalIanaTimeZone(input.inviteeTimezone)) return { kind: "invalid_timezone" as const };
     const booking = delegation?.booking ?? await this.repository.getById(input.id);
     if (!booking || !booking.eventTypeId) return { kind: "not_found" as const };
-    const selection = await this.availability.verifyOperatorSelection(booking.eventTypeId, input.startAt, { overrideNoticeAndHorizon: input.overridePublishedAvailability, overridePublishedAvailability: input.overridePublishedAvailability }, new Date(), booking.id, input.durationMinutes, booking.durationMinutes);
+    const selection = await this.availability.verifyOperatorSelection(input.toEventTypeId ?? booking.eventTypeId, input.startAt, { overrideNoticeAndHorizon: input.overridePublishedAvailability, belowNotice: input.belowNotice, overridePublishedAvailability: input.overridePublishedAvailability }, new Date(), booking.id, input.durationMinutes, booking.durationMinutes);
     if (selection.kind !== "valid") return selection;
+    const from = input.toEventTypeId ? await this.profiles.getProfile(booking) : undefined;
+    const handover = input.toEventTypeId ? placeAfterHandover(selection.event, booking) : undefined;
+    if (input.toEventTypeId && (!from || !handover)) return { kind: "location_differs" as const };
+    const now = nowIso();
+    const note = [from && `From ${from.name} to ${selection.profile.name}.`, input.belowNotice && belowNoticeNote(selection.event, selection.slot.startAt, now)].filter(Boolean).join(" ");
     if (booking.calendarState !== "not_required" && selection.calendarRequired === false) return { kind: "calendar_unavailable" as const };
     if (delegation && (input.overridePublishedAvailability || selection.calendarRequired !== false ||
       booking.calendarState !== "not_required")) return { kind: "calendar_unavailable" as const };
@@ -498,15 +505,16 @@ export class BookingsService {
       manageCapability, delegation,
       booking,
       operatorId: input.operatorId,
-      reason: input.reason?.trim() || undefined,
+      reason: [note, input.reason?.trim()].filter(Boolean).join(" ") || undefined,
+      handover,
       selection: { startAt: selection.slot.startAt, endAt: selection.slot.endAt, inviteeTimezone: input.inviteeTimezone },
       hostDate: hostDateForInstant(selection.slot.startAt, selection.profile.timezone),
       hostTimezone: selection.profile.timezone,
       occupiedStartAt: new Date(Date.parse(selection.slot.startAt) - selection.event.beforeBufferMinutes * 60_000).toISOString(),
       occupiedEndAt: new Date(Date.parse(selection.slot.endAt) + selection.event.afterBufferMinutes * 60_000).toISOString(),
-      now: nowIso(),
+      now,
       calendarPayload: selection.calendarRequired !== false ? { bookingId: booking.id, icalUid: booking.icalUid, eventTitle: selection.event.title, startAt: selection.slot.startAt, endAt: selection.slot.endAt, hostTimezone: selection.profile.timezone, lockedTimezone: booking.lockedTimezone, invitee: { name: booking.inviteeName, email: booking.inviteeEmail }, location: booking.locationValue, locationType: booking.locationType } : undefined,
-      emails: delegation?.silent ? [] : await this.changeEmails(selection.profile, booking, "booking_changed", input.reason, { actor: "an operator", newStartAt: selection.slot.startAt, newEndAt: selection.slot.endAt, newInviteeTimezone: input.inviteeTimezone, manageUrl, calendarRequired: selection.calendarRequired }),
+      emails: delegation?.silent ? [] : await this.changeEmails(selection.profile, booking, "booking_changed", input.reason, { actor: "an operator", newStartAt: selection.slot.startAt, newEndAt: selection.slot.endAt, newInviteeTimezone: input.inviteeTimezone, manageUrl, calendarRequired: selection.calendarRequired, ...(from && handover ? { handover: { from: from.name, event: handover } } : {}) }),
     });
     if (outcome === "slot_taken") return { kind: "slot_taken" as const };
     const updated = await this.repository.getById(booking.id);
@@ -766,14 +774,24 @@ export class BookingsService {
       inviteeName: invitee.name, inviteeEmail: invitee.email, answers: answerDetails,
       ...(input.payment ? { payment: input.payment } : {}),
     };
-    return [
+    return this.withPerson([
       { to: invitee.email, recipientRole: "invitee", messageKind: "confirmation", confirmationLanguage, manageUrl, subject: `${confirmationLanguage === "es" ? spanishConfirmation.subject : "Confirmed"}: ${event.title}`, ...bookingConfirmationMail({ ...details, confirmationLanguage, recipientRole: "invitee", manageUrl }), ...calendarFile },
       ...(invitee.guests ?? []).map(to => guestNotice({ eventTitle: event.title, startAt, endAt, location: event.locationType === "google_meet" ? undefined : event.locationValue }, to, "confirmation")),
       ...operators.map(({ email: to, id, generation }) => ({ to, operatorAccess: { id, generation }, recipientRole: "operator" as const, subject: `New booking: ${event.title}`, ...bookingConfirmationMail({ ...details, recipientRole: "operator" }) })),
-    ];
+    ], event.person, () => ({ subject: `New booking: ${event.title}`, ...bookingConfirmationMail({ ...details, recipientRole: "operator" }) }));
   }
 
-  private async changeEmails(profile: ProfileRecord, booking: BookingRecord, template: "booking_changed" | "booking_cancelled", reason?: string, change: { actor: string; newStartAt?: string; newEndAt?: string; newInviteeTimezone?: string; manageUrl?: string; calendarRequired?: boolean; money?: { amount: string; reference: string; kind: "payment" | "deposit" | "setup"; notes: string[] } } = { actor: "the invitee" }): Promise<BookingEmail[]> {
+  /** An added person hears about their own booking in the hosts' words, once, at the address recorded for them.
+   * An address that already gets this news as an operator, the invitee or a guest is not written to again. */
+  private async withPerson(emails: BookingEmail[], person: PersonRef | undefined, mail: () => Pick<BookingEmail, "subject" | "text" | "html" | "mailTemplate" | "handedOver">): Promise<BookingEmail[]> {
+    const to = person && (await this.profiles.people.mailbox(person.id))?.email;
+    if (!person || !to || emails.some(email => email.to.trim().toLowerCase() === to.toLowerCase())) return emails;
+    return [...emails, { to, personAccess: { id: person.id }, recipientRole: "operator", ...mail() }];
+  }
+
+  private async changeEmails(profile: ProfileRecord, before: BookingRecord, template: "booking_changed" | "booking_cancelled", reason?: string, change: { actor: string; newStartAt?: string; newEndAt?: string; newInviteeTimezone?: string; manageUrl?: string; calendarRequired?: boolean; money?: { amount: string; reference: string; kind: "payment" | "deposit" | "setup"; notes: string[] }; handover?: { from: string; event: EventTypeRecord } } = { actor: "the invitee" }): Promise<BookingEmail[]> {
+    const to = change.handover?.event;
+    const booking = to ? { ...before, eventTitle: to.title, locationType: to.locationType, locationLabel: to.locationLabel, locationValue: to.locationValue, hostTimezone: profile.timezone, person: to.person } : before;
     const changed = template === "booking_cancelled";
     const normalizedReason = reason?.trim() || undefined;
     const inviteeManageUrl = changed ? undefined : change.manageUrl ?? await this.repository.storedManageUrl(booking.id);
@@ -806,25 +824,44 @@ export class BookingsService {
     if (changed) {
       const template = { kind: "booking-cancellation" as const, hostName: profile.name, actor: change.actor, ...(normalizedReason ? { reason: normalizedReason } : {}), ...(change.money ? { payment: change.money } : {}) };
       const inviteeMail = bookingCancellationMail({ ...mailDetails, calendarState: (change.calendarRequired ?? (booking.calendarState !== "not_required")) ? "pending" : "not_required", actor: template.actor, reason: template.reason, recipientRole: "invitee", inviteeName: booking.inviteeName, inviteeEmail: booking.inviteeEmail });
-      return [
+      const hostMail = () => {
+        const { subject, text, html } = bookingCancellationMail({ ...mailDetails, calendarState: (change.calendarRequired ?? (booking.calendarState !== "not_required")) ? "pending" : "not_required", actor: template.actor, reason: template.reason, recipientRole: "operator", inviteeName: booking.inviteeName, inviteeEmail: booking.inviteeEmail });
+        return { subject, text, html, mailTemplate: template };
+      };
+      return this.withPerson([
         { to: booking.inviteeEmail, recipientRole: "invitee" as const, messageKind: "cancellation", subject: inviteeMail.subject, text: inviteeMail.text, html: inviteeMail.html, mailTemplate: template },
         ...(await this.repository.guests.list(booking.id)).map(to => guestNotice({ eventTitle: booking.eventTitle, startAt, endAt, location: booking.meetingUrl ?? booking.locationValue }, to, "cancellation")),
-      ...(await this.repository.listOperatorRecipients()).map(({ email: to, id, generation }) => {
-          const operatorMail = bookingCancellationMail({ ...mailDetails, calendarState: (change.calendarRequired ?? (booking.calendarState !== "not_required")) ? "pending" : "not_required", actor: template.actor, reason: template.reason, recipientRole: "operator", inviteeName: booking.inviteeName, inviteeEmail: booking.inviteeEmail });
-          return { to, operatorAccess: { id, generation }, recipientRole: "operator" as const, subject: operatorMail.subject, text: operatorMail.text, html: operatorMail.html, mailTemplate: template };
-        }),
-      ];
+        ...(await this.repository.listOperatorRecipients()).map(({ email: to, id, generation }) => ({ to, operatorAccess: { id, generation }, recipientRole: "operator" as const, ...hostMail() })),
+      ], booking.person, hostMail);
     }
-    const inviteeMail = bookingChangeHtml({ ...mailDetails, recipientRole: "invitee", ...(inviteeManageUrl ? { manageUrl: inviteeManageUrl } : {}) });
-    return [
-      { to: booking.inviteeEmail, recipientRole: "invitee", messageKind: "reschedule", changeReason: normalizedReason, subject: `Rescheduled: ${booking.eventTitle}`, text: inviteeMail.text, ...(inviteeManageUrl ? { manageUrl: inviteeManageUrl } : {}), html: inviteeMail.html },
+    const handover = (whose: "Your" | "This") => change.handover ? { from: change.handover.from, ...handoverWords(whose, change.handover.from, profile.name, before, booking, startAt, whose === "Your" ? mailDetails.previousInviteeTime : mailDetails.previousHostTime) } : undefined;
+    const forInvitee = handover("Your");
+    const subject = forInvitee ? `Now with ${profile.name}: ${booking.eventTitle}` : `Rescheduled: ${booking.eventTitle}`;
+    const inviteeMail = bookingChangeHtml({ ...mailDetails, handover: forInvitee, recipientRole: "invitee", ...(inviteeManageUrl ? { manageUrl: inviteeManageUrl } : {}) });
+    const hostMail = () => ({ subject, ...bookingChangeHtml({ ...mailDetails, handover: handover("This"), recipientRole: "operator" }) });
+    const told = await this.withPerson([
+      { to: booking.inviteeEmail, recipientRole: "invitee", messageKind: "reschedule", changeReason: normalizedReason, ...(forInvitee ? { personChanged: forInvitee.sentence } : {}), subject, text: inviteeMail.text, ...(inviteeManageUrl ? { manageUrl: inviteeManageUrl } : {}), html: inviteeMail.html },
       ...(await this.repository.guests.list(booking.id)).map(to => guestNotice({ eventTitle: booking.eventTitle, startAt, endAt, location: booking.meetingUrl ?? booking.locationValue }, to, "reschedule")),
-      ...(await this.repository.listOperatorRecipients()).map(({ email: to, id, generation }) => {
-        const operatorMail = bookingChangeHtml({ ...mailDetails, recipientRole: "operator" });
-        return { to, operatorAccess: { id, generation }, recipientRole: "operator" as const, subject: `Rescheduled: ${booking.eventTitle}`, text: operatorMail.text, html: operatorMail.html };
-      }),
-    ];
+      ...(await this.repository.listOperatorRecipients()).map(({ email: to, id, generation }) => ({ to, operatorAccess: { id, generation }, recipientRole: "operator" as const, ...hostMail() })),
+    ], booking.person, hostMail);
+    return forInvitee ? this.withPerson(told, before.person, () => ({ ...hostMail(), handedOver: true })) : told;
   }
+}
+
+/** The booking's place with the other person: what the invitee chose where that person offers it too, else that person's
+ * one fixed place. Nothing when the invitee would have to choose or answer again. */
+function placeAfterHandover(event: EventTypeRecord, booking: BookingRecord): EventTypeRecord | undefined {
+  const offered = offeredLocations(event).filter(location => location.type !== "google_meet"), asked = (type: string) => type === "invitee_phone" || type === "ask_invitee";
+  const same = offered.find(location => location.type === booking.locationType && (asked(location.type) || location.value.trim() === booking.locationValue));
+  const place = same ?? (offered.length === 1 && !asked(offered[0].type) ? offered[0] : undefined);
+  return place && { ...event, locationType: place.type, locationLabel: place.label, locationValue: same ? booking.locationValue : place.value.trim() };
+}
+
+function handoverWords(whose: "Your" | "This", from: string, to: string, before: BookingRecord, after: BookingRecord, startAt: string, previousTime: string) {
+  const sameTime = startAt === before.occurrence.startAt;
+  return { sameTime, sentence: [`${whose} booking is now with ${to} instead of ${from}.`,
+    sameTime ? "The time has not changed." : `The time has changed too. It was ${previousTime}.`,
+    ...(after.locationValue === before.locationValue ? [] : [`The place is new: ${after.locationLabel}, ${after.locationValue}.`])].join(" ") };
 }
 
 function formatUsdAmount(cents: number) { return `$${(cents / 100).toFixed(2)} USD`; }

@@ -6,6 +6,7 @@ import type { ClassAndFacts, JsonSchema, JsonSchemaObject, ToolContext, ToolDefi
 import { checkSchedulingTarget } from "./scheduling-access";
 import { resolvePerson, type Whose } from "./whose";
 import { requireNativeOwner } from "../core/features/operators/authority";
+import { without } from "../core/shared/without";
 
 export type { ClassAndFacts, ToolContext } from "../../modules/agent-door/types.ts";
 export const standard = (items = 1): ClassAndFacts[] => [{ class: "standard", facts: { measure: items } }];
@@ -31,8 +32,9 @@ type Definition<T extends z.ZodType> = Omit<ToolDefinition, "inputSchema" | "run
 
 export function nativeTool<T extends z.ZodType>(definition: Definition<T>): ToolDefinition {
   const { input, needsPerson, removedToo, run, classify, summary, revision, authority, authorize, ...rest } = definition;
+  const takesWhy = !definition.readOnly && definition.widens === undefined && authority !== "none";
   const parsed = (args: Record<string, unknown>) => {
-    const result = input.safeParse(args);
+    const result = input.safeParse(takesWhy ? without(args, "why") : args);
     if (!result.success) {
       // The door has already named whatever the published schema shows. This is a rule it cannot
       // show: name the field and the rule, never the value or a name the caller invented.
@@ -56,7 +58,7 @@ export function nativeTool<T extends z.ZodType>(definition: Definition<T>): Tool
     }
     const values = parsed(args);
     await checkSchedulingTarget(ctx.db, definition.name, args);
-    const whose = takesPerson && (needsPerson?.(values) ?? true) ? await resolvePerson(ctx.db, args.person, definition.readOnly || removedToo === true) : { whose: null };
+    const whose = takesPerson && (needsPerson?.(values) ?? true) ? await resolvePerson(ctx, args.person, definition.readOnly || removedToo === true) : { whose: null };
     const native: NativeContext = { ...ctx, ...whose };
     await authorize?.(values, native);
     return [values, native] as const;
@@ -64,6 +66,9 @@ export function nativeTool<T extends z.ZodType>(definition: Definition<T>): Tool
   const inputSchema = z.toJSONSchema(input, { io: "input", unrepresentable: "any" }) as JsonSchemaObject;
   delete inputSchema.$schema;
   const takesPerson = "person" in (inputSchema.properties ?? {});
+  // The owner decides on what the request shows, so a change can carry its reason there. Two kinds of tool publish a
+  // closed schema that Base checks field by field: those that only revoke, and those that only record.
+  if (takesWhy) inputSchema.properties = { ...inputSchema.properties, why: { type: "string", maxLength: 500, description: "Your reason, shown to the owner if this needs approval." } };
   return {
     ...rest, inputSchema, untrusted: true,
     async authorize(args, ctx) { await check(ctx, args); },
@@ -72,7 +77,10 @@ export function nativeTool<T extends z.ZodType>(definition: Definition<T>): Tool
       return completed ? [...completed] : classify(...checked);
     },
     async run(args, ctx) { return run(...await check(ctx, args)); },
-    ...(summary ? { summary: async (args: Record<string, unknown>, ctx: ToolContext) => summary(...await check(ctx, args)) } : {}),
+    ...(summary ? { summary: async (args: Record<string, unknown>, ctx: ToolContext) => {
+      const shown = await summary(...await check(ctx, args)), why = takesWhy && typeof args.why === "string" ? args.why.trim() : "";
+      return why ? { ...shown, items: [...shown.items ?? [], `Reason given: ${why}`] } : shown;
+    } } : {}),
     ...(revision ? { revision: async (args: Record<string, unknown>, ctx: ToolContext) => revision(...await check(ctx, args)) } : {}),
     ...(authority === "none" ? { authority } : authority ? { authority: async (args: Record<string, unknown>, ctx: ToolContext) => authority(...await check(ctx, args)) } : {}),
   };

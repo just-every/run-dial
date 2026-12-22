@@ -1,11 +1,15 @@
 import { createId, nowIso } from "../../shared/ids";
 import { nextEventTimestampSql } from "../../shared/event-revision";
-import { peopleSql, personOfBooking } from "../../shared/people-sql";
+import { isPerson, peopleSql, personOfBooking, personOfEvent, transferredEvent } from "../../shared/people-sql";
 import { phoneReading } from "../../shared/phone";
 import { without } from "../../shared/without";
 import type { ProfileInput, ProfileRecord } from "./repository";
 
-export type Person = { id: string; handle: string; name: string; timezone: string; first: boolean; removedAt: string | null };
+export type Person = { id: string; handle: string; name: string; timezone: string; first: boolean; removedAt: string | null; noticeEmail: string | null };
+/** Someone a client can book now, by a page of their own. */
+export type OpenPerson = { handle: string; name: string; title: string };
+/** `hosts`: this address belongs to an operator, who already gets the hosts' mail about every booking. */
+export type Mailbox = { id: string; name: string; email: string | null; hosts: boolean };
 type Row = Omit<ProfileRecord, "focusAreas" | "socialProof" | "phoneNumbers"> & { focusAreas: string; socialProof: string; removedAt: string | null };
 // The country belongs to the business, so everyone here reads local phone numbers by the one the first profile states.
 const columns = "id,handle,name,title,biography,timezone,(SELECT country FROM host_profiles WHERE singleton_key='default') AS country,focus_areas_json AS focusAreas,social_proof_json AS socialProof,removed_at AS removedAt,created_at AS createdAt,updated_at AS updatedAt";
@@ -28,9 +32,37 @@ export class PeopleRepository {
   constructor(private readonly db: D1Database) {}
 
   async list(): Promise<Person[]> {
-    const { results } = await this.db.prepare(`SELECT id,handle,name,timezone,is_first AS first,removed_at AS removedAt FROM ${peopleSql} ORDER BY is_first DESC,created_at,id`)
+    const { results } = await this.db.prepare(`SELECT id,handle,name,timezone,is_first AS first,removed_at AS removedAt,(SELECT notice_email FROM api_hosts a WHERE a.id=p.id) AS noticeEmail FROM ${peopleSql} p ORDER BY is_first DESC,created_at,id`)
       .all<Omit<Person, "first"> & { first: number }>();
     return results.map(row => ({ ...row, first: row.first === 1 }));
+  }
+
+  /** Who a visitor of a closed page can still book. Only a Dial that has had several people names anyone here,
+   * and only someone whose page is up and lists an event that takes direct bookings. */
+  async open(): Promise<OpenPerson[]> {
+    const { results } = await this.db.prepare(`SELECT p.handle,p.name,COALESCE((SELECT title FROM api_hosts a WHERE a.id=p.id),(SELECT title FROM host_profiles h WHERE h.id=p.id)) AS title
+      FROM ${peopleSql} p WHERE p.removed_at IS NULL AND EXISTS (SELECT 1 FROM api_hosts WHERE handle IS NOT NULL)
+        AND EXISTS (SELECT 1 FROM event_types e WHERE e.status='published' AND e.listed=1 AND e.request_only=0 AND NOT ${transferredEvent("e.id")} AND ${isPerson(personOfEvent("e.id"))})
+      ORDER BY p.is_first DESC,p.created_at,p.id LIMIT 50`).all<OpenPerson>();
+    return results;
+  }
+
+  /** Where an added person hears about their own bookings. The first person hears as this Dial's operator. */
+  async mailbox(id: string) {
+    const row = await this.db.prepare(`SELECT p.id,p.name,p.notice_email AS email,EXISTS (SELECT 1 FROM operators o JOIN oa_operators a ON a.id=o.id
+      WHERE o.removed_at IS NULL AND a.status='active' AND a.role='owner' AND o.normalized_email=lower(trim(p.notice_email))) AS hosts FROM api_hosts p WHERE p.id=? AND p.handle IS NOT NULL`)
+      .bind(id).first<Omit<Mailbox, "hosts"> & { hosts: number }>();
+    return row ? { ...row, hosts: row.hosts === 1 } : undefined;
+  }
+
+  /** Mail already waiting for them follows them to a new address, unless an operator has it and hears anyway.
+   * Without an address it is refused when it is due. */
+  async setNoticeEmail(id: string, email: string | null) {
+    const now = nowIso();
+    await this.db.batch([
+      this.db.prepare("UPDATE api_hosts SET notice_email=? WHERE id=? AND handle IS NOT NULL").bind(email, id),
+      ...(email ? [this.db.prepare("UPDATE delivery_outbox SET payload_json=json_set(payload_json,'$.to',?),updated_at=? WHERE state='pending' AND json_extract(payload_json,'$.wireMail') IS NULL AND json_extract(payload_json,'$.personAccess.id')=? AND NOT EXISTS (SELECT 1 FROM operators WHERE removed_at IS NULL AND normalized_email=lower(?))").bind(email, now, id, email)] : []),
+    ]);
   }
 
   async get(id: string) {

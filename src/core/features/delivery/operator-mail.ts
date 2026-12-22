@@ -9,6 +9,9 @@ const operatorMail = `(json_extract(d.payload_json, '$.recipientRole') = 'operat
        AND substr(${mailKey}, -10) = ':submitted'))))`;
 const recipient = "lower(trim(COALESCE(json_extract(d.payload_json, '$.wireMail.to'), json_extract(d.payload_json, '$.to'))))";
 
+/** An added person has no sign-in. Their mail stands on the address recorded for them, and stops when that is taken away. */
+const personAddress = (id: string, address: string) => `EXISTS (SELECT 1 FROM api_hosts person WHERE person.id = ${id} AND lower(trim(person.notice_email)) = ${address})`;
+
 /** Include this in the access-change transaction, while the identity is removed.
  * Annotate authority separately from frozen provider bytes and attempt history.
  * Completed/failed delivery history stays intact, including late bounce handling;
@@ -33,11 +36,13 @@ export function revokeOperatorMail(binding: D1Database, identity: { id: string; 
 export async function operatorMailRevoked(binding: D1Database, outboxId: string) {
   return Boolean(await binding.prepare(`SELECT 1 FROM delivery_outbox d WHERE d.id = ?
     AND d.kind IN ('mail_send', 'reminder') AND ${operatorMail}
-    AND (json_extract(d.payload_json, '$.operatorAccessRevoked') = 1 OR d.last_error_code = 'operator_removed' OR NOT EXISTS
+    AND CASE WHEN json_type(d.payload_json, '$.personAccess') IS NOT NULL
+      THEN NOT ${personAddress("json_extract(d.payload_json, '$.personAccess.id')", recipient)}
+      ELSE (json_extract(d.payload_json, '$.operatorAccessRevoked') = 1 OR d.last_error_code = 'operator_removed' OR NOT EXISTS
       (SELECT 1 FROM operators o JOIN oa_operators authority ON authority.id=o.id WHERE o.removed_at IS NULL AND authority.status='active' AND authority.role='owner' AND o.normalized_email = ${recipient}
         AND ((json_type(d.payload_json, '$.operatorAccess') IS NULL AND o.access_generation = 0)
           OR (o.id = json_extract(d.payload_json, '$.operatorAccess.id')
-            AND o.access_generation = json_extract(d.payload_json, '$.operatorAccess.generation')))))`)
+            AND o.access_generation = json_extract(d.payload_json, '$.operatorAccess.generation'))))) END`)
     .bind(outboxId).first());
 }
 
@@ -58,8 +63,10 @@ export function operatorRecipientAdmission(recipient: {
   to: string;
   recipientRole: "operator" | "invitee";
   operatorAccess?: { id: string; generation: number };
+  personAccess?: { id: string };
 }): { sql: string; params: (string | number)[] } {
   if (recipient.recipientRole === "invitee") return { sql: "1", params: [] };
+  if (recipient.personAccess) return { sql: personAddress("?", "?"), params: [recipient.personAccess.id, recipient.to.trim().toLowerCase()] };
   if (!recipient.operatorAccess) throw new Error("Operator mail is missing its recipient admission");
   return {
     sql: `EXISTS (SELECT 1 FROM operators recipient

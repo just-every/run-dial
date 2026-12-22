@@ -25,6 +25,8 @@ export const hostProfileRoutes = new Hono<AppEnvironment>()
       if (!profile) return apiError(context, 404, "profile_not_found", "The requested public profile does not exist.");
       return context.json({ profile: toPublicProfile(profile), eventTypes: await context.get("services").eventTypes.listPublicListedEventTypes(profile.id) });
     })
+    // For a visitor whose page has closed. Empty in a Dial that has only ever had one person.
+    .get("/api/public/home/people", async (context) => context.json({ people: await context.get("services").hostProfile.people.open() }))
     .get("/api/public/home/profile", async (context) => {
       const profile = await context.get("services").hostProfile.getProfile();
       return profile

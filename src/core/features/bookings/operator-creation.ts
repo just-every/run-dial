@@ -43,7 +43,7 @@ export async function createOperatorBooking(dependencies: CreationDependencies, 
   const prior = await recoverOperatorBooking(dependencies, input);
   if (prior) return prior;
   const creationIdentity = await operatorCreationIdentity(input, dependencies.runtime.SESSION_SECRET);
-  const selection = await dependencies.availability.verifyOperatorSelection(input.eventTypeId, input.startAt, { overrideNoticeAndHorizon: input.overrideNoticeAndHorizon }, new Date(), undefined, input.durationMinutes);
+  const selection = await dependencies.availability.verifyOperatorSelection(input.eventTypeId, input.startAt, { overrideNoticeAndHorizon: input.overrideNoticeAndHorizon, belowNotice: input.belowNotice }, new Date(), undefined, input.durationMinutes);
   if (selection.kind !== "valid") return await recoverOperatorBooking(dependencies, input) ?? selection;
   const phone = phoneReading(selection.profile), details = { name: input.name, email: input.email, answers: input.answers };
   const { event, issue } = resolveBookingLocation(selection.event, input, phone);
@@ -72,6 +72,7 @@ export async function createOperatorBooking(dependencies: CreationDependencies, 
     manageTokenExpiresAt: new Date(Date.parse(selection.slot.startAt) + manageTokenLifetimeMs).toISOString(),
     event,
     invitee,
+    assignedBecause: input.belowNotice ? belowNoticeNote(selection.event, selection.slot.startAt, now) : undefined,
     attribution: input.attribution,
     selection: { startAt: selection.slot.startAt, endAt: selection.slot.endAt, inviteeTimezone: input.inviteeTimezone },
     hostTimezone: selection.profile.timezone,
@@ -85,6 +86,11 @@ export async function createOperatorBooking(dependencies: CreationDependencies, 
   if (claim !== "claimed") return await recoverOperatorBooking(dependencies, input) ?? { kind: claim };
   const booking = await dependencies.repository.getById(bookingId);
   return booking ? { kind: "created", booking } : await recoverOperatorBooking(dependencies, input) ?? { kind: "slot_taken" };
+}
+
+/** The record says so only when the start really was inside the notice, not whenever a call allowed it. */
+export function belowNoticeNote(event: EventTypeRecord, startAt: string, now: string) {
+  return Date.parse(startAt) - Date.parse(now) < event.minimumNoticeMinutes * 60_000 ? `Booked inside the event's ${event.minimumNoticeMinutes}-minute notice on purpose.` : undefined;
 }
 
 function isIsoInstant(value: string) { return Number.isFinite(Date.parse(value)) && value.endsWith("Z"); }

@@ -8,7 +8,7 @@ import { offeredHoldPredicate } from "../booking-links";
 import { RescheduleRequestsRepository } from "./reschedule-requests";
 import { bookingCorrespondenceStatements } from "./booking-correspondence";
 import { contactHost } from "./contact-host";
-import { inviteeChangePolicyPredicate } from "../event-types";
+import { inviteeChangePolicyPredicate, type EventTypeRecord } from "../event-types";
 import { bookingPresentationStatements } from "./booking-presentation";
 import { BookingLimits, activeApprovalIntervals, approvalHoldPredicate } from "../availability";
 import { operatorBookingWhere, operatorBookingOrder, type OperatorBookingFilters } from "./operator-filters";
@@ -193,8 +193,8 @@ export class BookingsRepository {
         "INSERT INTO booking_manage_tokens (id, booking_id, token_hash, expires_at, created_at, updated_at) SELECT ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM bookings WHERE id = ?)",
       ).bind(input.manageTokenId, input.bookingId, input.manageTokenHash, input.manageTokenExpiresAt, input.now, input.now, input.bookingId),
       this.binding.prepare(
-        "INSERT INTO booking_history (id, booking_id, occurrence_id, action, actor_type, actor_id, new_start_at, created_at) SELECT ?, ?, ?, 'created', ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM bookings WHERE id = ?)",
-      ).bind(createId(), input.bookingId, input.occurrenceId, ...historyActor(operatorId, input.delegation), input.selection.startAt, input.now, input.bookingId),
+        "INSERT INTO booking_history (id, booking_id, occurrence_id, action, actor_type, actor_id, new_start_at, created_at, reason) SELECT ?, ?, ?, 'created', ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM bookings WHERE id = ?)",
+      ).bind(createId(), input.bookingId, input.occurrenceId, ...historyActor(operatorId, input.delegation), input.selection.startAt, input.now, input.assignedBecause ?? null, input.bookingId),
       ...(input.requestId ? [this.binding.prepare("UPDATE availability_requests SET state = 'handled', booking_id = ?, handled_at = ?, state_changed_by_operator_id = ?, updated_at = ? WHERE id = ? AND state = 'submitted' AND EXISTS (SELECT 1 FROM bookings WHERE id = ?)").bind(input.bookingId, input.now, operatorId, input.now, input.requestId, input.bookingId)] : []),
       ...(input.requestId && requestForAcknowledgement ? [linkedBookingAcknowledgement(this.binding, input.requestId, input.bookingId, input.hostName, requestForAcknowledgement.eventTitle, input.now)] : []),
       ...(input.delegation?.silent ? [] : outboxStatements(this.binding, input.bookingId, input.occurrenceId, input.calendarPayload, input.emails, input.now)),
@@ -434,6 +434,8 @@ export class BookingsRepository {
     operatorId: string;
     manageCapability?: { previousTokenId: string | undefined; id: string; hash: string };
     reason?: string;
+    /** The other person's event the booking goes to, with the place it now has. The slot is claimed in that person's calendar. */
+    handover?: EventTypeRecord;
     selection: BookingSelection;
     hostDate: string;
     hostTimezone: string;
@@ -443,15 +445,19 @@ export class BookingsRepository {
     calendarPayload: Record<string, unknown> | undefined;
     emails: BookingEmail[];
   }): Promise<"rescheduled" | "slot_taken"> {
-    const delegated = delegatedGuard(input.delegation, "rescheduled", input.booking);
+    const { handover } = input, eventId = handover?.id ?? input.booking.eventTypeId!;
+    const leaving = delegatedGuard(input.delegation, "rescheduled", input.booking, Boolean(handover));
+    const joining = delegatedGuard(handover && input.delegation && { ...input.delegation, eventId }, "rescheduled");
+    const delegated = { sql: `${leaving.sql} AND ${joining.sql}`, params: [...leaving.params, ...joining.params] };
     const policy = input.delegation ? inviteeChangePolicyPredicate({ bookingId: input.booking.id, action: "reschedule", now: input.now }) : { sql: "1", params: [] };
     const occurrenceId = createId();
     const nextSequence = input.booking.occurrence.sequence + 1;
-    const calendar={bookingId:input.booking.id}, holds=offeredHoldPredicate(calendar,input.occupiedStartAt,input.occupiedEndAt), paid=paymentHoldPredicate(calendar,input.occupiedStartAt,input.occupiedEndAt), approvalHold=approvalHoldPredicate(calendar,input.occupiedStartAt,input.occupiedEndAt);
-    const limits = await new BookingLimits(this.binding).predicate(input.booking.eventTypeId!, input.hostTimezone, input.selection.startAt, input.selection.endAt, input.booking.inviteeEmail, input.booking.id);
-    const current = await this.binding.prepare("SELECT group_capacity AS capacity FROM event_types WHERE id=?").bind(input.booking.eventTypeId).first<{ capacity: number | null }>();
-    const group = groupClaimPredicate(input.booking.eventTypeId!, current?.capacity);
-    const ledger = slotLedgerPredicate({ eventId: input.booking.eventTypeId!, startAt: input.selection.startAt, endAt: input.selection.endAt, occupiedStartAt: input.occupiedStartAt, occupiedEndAt: input.occupiedEndAt, excludedBookingId: input.booking.id });
+    const calendar=handover ? {eventId} : {bookingId:input.booking.id}, holds=offeredHoldPredicate(calendar,input.occupiedStartAt,input.occupiedEndAt), paid=paymentHoldPredicate(calendar,input.occupiedStartAt,input.occupiedEndAt), approvalHold=approvalHoldPredicate(calendar,input.occupiedStartAt,input.occupiedEndAt);
+    const limits = await new BookingLimits(this.binding).predicate(eventId, input.hostTimezone, input.selection.startAt, input.selection.endAt, input.booking.inviteeEmail, input.booking.id);
+    const current = await this.binding.prepare("SELECT group_capacity AS capacity FROM event_types WHERE id=?").bind(eventId).first<{ capacity: number | null }>();
+    const group = groupClaimPredicate(eventId, current?.capacity);
+    const ledger = slotLedgerPredicate({ eventId, startAt: input.selection.startAt, endAt: input.selection.endAt, occupiedStartAt: input.occupiedStartAt, occupiedEndAt: input.occupiedEndAt, excludedBookingId: input.booking.id });
+    const won = "EXISTS (SELECT 1 FROM booking_occurrences WHERE id = ? AND is_current = 1)";
     const statements: D1PreparedStatement[] = [
       this.binding.prepare(
         `INSERT INTO booking_occurrences (id, booking_id, sequence, start_at, end_at, occupied_start_at, occupied_end_at, host_date, state, is_current, created_at)
@@ -465,11 +471,16 @@ export class BookingsRepository {
            AND ${delegated.sql} AND ${policy.sql}
            AND (? = 0 OR COALESCE((SELECT id FROM booking_manage_tokens WHERE booking_id = ? AND rotated_at IS NULL AND invalidated_at IS NULL ORDER BY created_at DESC LIMIT 1), '') = ?)
            AND ${group.sql} AND ${ledger.sql} AND NOT EXISTS (SELECT 1 FROM event_types et WHERE et.id = ? AND et.host_day_booking_limit IS NOT NULL AND (SELECT count(*) FROM booking_occurrences o JOIN bookings b ON b.id = o.booking_id WHERE o.is_current = 1 AND o.blocks_time = 1 AND b.state IN ('confirmed', 'rescheduled') AND b.id <> ? AND o.host_date = ? AND ${personOfBooking("b.id")} IS ${personOfEvent("et.id")}) >= et.host_day_booking_limit) AND ${holds.sql} AND ${limits.sql} AND ${paid.sql} AND ${approvalHold.sql}`,
-      ).bind(occurrenceId, input.booking.id, nextSequence, input.selection.startAt, input.selection.endAt, input.occupiedStartAt, input.occupiedEndAt, input.hostDate, input.now, input.booking.occurrence.id, input.booking.id, ...delegated.params, ...policy.params, input.manageCapability ? 1 : 0, input.booking.id, input.manageCapability?.previousTokenId ?? "", ...group.params, ...ledger.params, input.booking.eventTypeId, input.booking.id, input.hostDate, ...holds.params, ...limits.params, ...paid.params, ...approvalHold.params),
+      ).bind(occurrenceId, input.booking.id, nextSequence, input.selection.startAt, input.selection.endAt, input.occupiedStartAt, input.occupiedEndAt, input.hostDate, input.now, input.booking.occurrence.id, input.booking.id, ...delegated.params, ...policy.params, input.manageCapability ? 1 : 0, input.booking.id, input.manageCapability?.previousTokenId ?? "", ...group.params, ...ledger.params, eventId, input.booking.id, input.hostDate, ...holds.params, ...limits.params, ...paid.params, ...approvalHold.params),
       this.binding.prepare("UPDATE booking_occurrences SET state = 'rescheduled', is_current = 0, replaced_by_occurrence_id = ?, closed_at = ? WHERE id = ? AND is_current = 1 AND EXISTS (SELECT 1 FROM booking_occurrences WHERE id = ? AND booking_id = ?)").bind(occurrenceId, input.now, input.booking.occurrence.id, occurrenceId, input.booking.id),
       this.binding.prepare("UPDATE delivery_outbox SET state = 'failed', last_error_code = 'superseded_occurrence', updated_at = ? WHERE booking_id = ? AND occurrence_id = ? AND kind IN ('calendar_upsert', 'reminder') AND state = 'pending' AND EXISTS (SELECT 1 FROM booking_occurrences WHERE id = ? AND booking_id = ?)").bind(input.now, input.booking.id, input.booking.occurrence.id, occurrenceId, input.booking.id),
       this.binding.prepare("UPDATE booking_occurrences SET is_current = 1 WHERE id = ? AND EXISTS (SELECT 1 FROM booking_occurrences WHERE id = ? AND state = 'rescheduled' AND is_current = 0)").bind(occurrenceId, input.booking.occurrence.id),
       this.binding.prepare("UPDATE bookings SET state = 'rescheduled', current_occurrence_id = ?, invitee_timezone = ?, calendar_required = ?, calendar_state = 'pending', updated_at = ? WHERE id = ? AND EXISTS (SELECT 1 FROM booking_occurrences WHERE id = ? AND is_current = 1)").bind(occurrenceId, input.selection.inviteeTimezone, input.calendarPayload ? 1 : 0, input.now, input.booking.id, occurrenceId),
+      ...(handover ? [
+        this.binding.prepare(`UPDATE bookings SET event_type_id = ?, event_slug = ?, event_title = ?, location_type = ?, location_label = ?, location_value = ?, host_timezone = ? WHERE id = ? AND ${won}`).bind(eventId, handover.slug, handover.title, handover.locationType, handover.locationLabel, handover.locationValue, input.hostTimezone, input.booking.id, occurrenceId),
+        this.binding.prepare(`DELETE FROM booking_people WHERE booking_id = ? AND ${won}`).bind(input.booking.id, occurrenceId),
+        this.binding.prepare(`INSERT INTO booking_people (booking_id, host_id) SELECT ?, e.host_id FROM api_event_hosts e JOIN api_hosts p ON p.id = e.host_id AND p.handle IS NOT NULL WHERE e.event_type_id = ? AND ${won}`).bind(input.booking.id, eventId, occurrenceId),
+      ] : []),
       this.binding.prepare("INSERT INTO booking_history (id, booking_id, occurrence_id, action, actor_type, actor_id, previous_start_at, new_start_at, reason, created_at) SELECT ?, ?, ?, 'rescheduled', ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM booking_occurrences WHERE id = ? AND is_current = 1)").bind(createId(), input.booking.id, occurrenceId, ...historyActor(input.operatorId, input.delegation), input.booking.occurrence.startAt, input.selection.startAt, input.reason ?? null, input.now, occurrenceId),
       this.binding.prepare("UPDATE booking_manage_tokens SET expires_at = ?, updated_at = ? WHERE booking_id = ? AND rotated_at IS NULL AND invalidated_at IS NULL AND EXISTS (SELECT 1 FROM booking_occurrences WHERE id = ? AND is_current = 1)").bind(new Date(Date.parse(input.selection.startAt) + 90 * 86400000).toISOString(), input.now, input.booking.id, occurrenceId),
       ...(input.manageCapability ? [

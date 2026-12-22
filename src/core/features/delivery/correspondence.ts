@@ -1,4 +1,4 @@
-import { appendInvitationManageLink, renderCalendarCorrespondence, renderMailCorrespondence } from "../../shared/correspondence";
+import { appendInvitationManageLink, defaultCorrespondenceTemplates, renderCalendarCorrespondence, renderMailCorrespondence } from "../../shared/correspondence";
 import type { MailBrand } from "./mail-brand";
 import { formatTimeRange } from "./booking-mail-times";
 import { inviteeCalendarUrl, renderBrandedMail } from "./branded-layout";
@@ -14,10 +14,19 @@ export function templatedCalendar<T extends { title: string; description: string
   return { ...event, ...rendered, description: appendInvitationManageLink(rendered.description, data.invitationManageUrl) };
 }
 
+/** The built-in reschedule words say that the time moved, which may be untrue when the person changed. A business's own words stay. */
+function handoverConfig({ config, questions }: BookingCorrespondence) {
+  const { rescheduleSubject, rescheduleBody } = config.templates;
+  return { ...config, templates: { ...config.templates, rescheduleSubject: rescheduleSubject ?? "Now with {host name}: {event name}",
+    rescheduleBody: rescheduleBody ?? `${defaultCorrespondenceTemplates(questions).confirmationBody}\n\n{message}` } };
+}
+
 export function templatedMail(payload: Record<string, unknown>, kind: "confirmation" | "reschedule" | "cancellation" | "reminder" | "rescheduleRequest" | "rescheduleRequestReminder", data: BookingCorrespondence, manageUrl: string, brand?: MailBrand) {
   const template = payload.mailTemplate as { reason?: unknown } | undefined;
   const values = { ...data.values, "manage link": manageUrl, message: typeof template?.reason === "string" ? template.reason : typeof payload.changeReason === "string" ? payload.changeReason : "" };
-  const message = renderMailCorrespondence(data.config, kind, values, { questions: data.questions });
+  const handover = kind === "reschedule" && typeof payload.personChanged === "string" ? payload.personChanged : undefined;
+  const message = renderMailCorrespondence(handover ? handoverConfig(data) : data.config, kind, values, { questions: data.questions });
+  if (handover) message.text = `${handover}\n\n${message.text}`;
   const calendarUrl = inviteeCalendarUrl(manageUrl);
   const text = `${message.text}${message.text.includes(manageUrl) ? "" : `\n\nManage this booking: ${manageUrl}`}\nAdd to calendar: ${calendarUrl}`;
   return { ...payload, ...message, text, manageUrl, html: renderBrandedMail({ brand, businessName: data.values["host name"], heading: message.subject, paragraphs: [message.text], actions: [{ label: "Manage booking", href: manageUrl }, { label: "Add to calendar", href: calendarUrl }] }) };
