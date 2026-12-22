@@ -43,8 +43,10 @@ export async function locationJourney({ data, call, state, deliver, future, chec
     }
     if (option.type === "invitee_phone") {
       await call(`${base}/confirm`, { ...payload, locationInput: "not a phone" }, 400);
-      payload.locationInput = "(415) 555-2672";
-      value = "+14155552672";
+      // This host is in Brisbane: an American local number is refused rather than guessed.
+      await call(`${base}/confirm`, { ...payload, locationInput: "(415) 555-2672" }, 400);
+      payload.locationInput = "0400 555 672";
+      value = "+61400555672";
     }
     assert.equal((await state()).bookings.length, before.bookings.length);
     const receipt = await data(`${base}/confirm`, payload, 201);
@@ -72,12 +74,12 @@ export async function locationJourney({ data, call, state, deliver, future, chec
   }
   // EVENT-004/DATA-002: the invitee phone given as a location is erased with the invitee's records.
   const phoneEmail = "location-callback@dial.test", stored = snapshot => JSON.stringify(Object.entries(snapshot).filter(([table]) => !table.startsWith("wire_")));
-  assert.equal((await state()).bookings.find(row => row.invitee_email === phoneEmail).location_value, "+14155552672");
+  assert.equal((await state()).bookings.find(row => row.invitee_email === phoneEmail).location_value, "+61400555672");
   const preview = await data("/api/app/privacy/preview", { email: phoneEmail });
   await data("/api/app/privacy/erase", { email: phoneEmail, confirmation: preview.confirmation, expiresAt: preview.expiresAt });
   const erased = await state();
   assert.ok(!erased.bookings.some(row => row.invitee_email === phoneEmail));
-  assert.ok(!stored(erased).includes("4155552672"), "the invitee phone location survives in no product table after erasure");
+  assert.ok(!stored(erased).includes("400555672"), "the invitee phone location survives in no product table after erasure");
   const slot = (await data(`${base}/availability?week=${future}`)).slots[0];
   const operatorInput = { idempotencyKey: randomUUID(), eventTypeId: event.id, startAt: slot.startAt, inviteeTimezone: "UTC", name: "Agreed location guest", email: "location-agreed@dial.test", answers: {}, overrideNoticeAndHorizon: false };
   await call("/api/app/bookings", operatorInput, 400);

@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { AppEnvironment } from "../../app/context";
 import { apiError } from "../../shared/http";
 import { ianaTimeZoneSchema } from "../../shared/scheduling";
+import { businessCountrySchema } from "../../shared/phone";
 import { validate } from "../../shared/validation";
 import { toPublicProfile } from "./public";
 
@@ -15,6 +16,7 @@ export const profileSchema = z.object({
   timezone: ianaTimeZoneSchema,
   focusAreas: z.array(z.object({ label: z.string().min(1).max(40) })).max(6),
   socialProof: z.array(z.object({ quote: z.string().min(1).max(280), attribution: z.string().min(1).max(120) })).max(3),
+  country: businessCountrySchema.nullable().optional(),
 });
 
 export const hostProfileRoutes = new Hono<AppEnvironment>()

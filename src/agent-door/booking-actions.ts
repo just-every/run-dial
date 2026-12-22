@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { ToolRefusal } from "../../modules/agent-door/errors.ts";
-import { refusal } from "./refusals";
+import { invalidDetails, refusal } from "./refusals";
 import type { ToolDefinition } from "../../modules/agent-door/types.ts";
 import type { AppServices } from "../core/app/services";
 import type { BookingRecord } from "../core/features/bookings";
@@ -175,6 +175,7 @@ export function bookingActions(services: AppServices, mail?: AgentMail): ToolDef
           idempotencyKey: "agent:" + await stateDigest([ctx.agent.id, ctx.consent, ctx.idempotencyKey]) }, { ...grant(ctx, args.eventTypeId), silent: isSilent(args) });
         if (!("booking" in result)) {
           if (result.kind === "calendar_unavailable" || result.kind === "slot_taken") await blockedBy(args.eventTypeId, "created", offerInstead, ctx);
+          if (result.kind === "invalid_answers") throw invalidDetails(result.issues, (await services.hostProfile.getProfile())?.phoneNumbers);
           throw refusal(result.kind);
         }
         return receipt(result.booking, ctx, await notices("book", args, result.booking));

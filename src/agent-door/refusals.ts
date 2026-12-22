@@ -1,4 +1,7 @@
 import { ToolRefusal } from "../../modules/agent-door/errors.ts";
+import { issueText, type FieldIssue } from "../core/shared/field-issues";
+import type { PhoneReading } from "../core/shared/phone";
+import { resourceText } from "./resource-definition";
 
 // Keep native result codes exhaustive and independent of private request values.
 const answers = {
@@ -23,7 +26,6 @@ const answers = {
   not_available: ["This booking cannot be changed through this tool in its current state.", "Check the occurrence and open requests with dial.bookings.read, then refer the change to the host."],
   policy_blocked: ["The event's booking policy prevents this change.", "Check the change limits with dial.event.get_policy and leave any exception to the host."],
   invalid_timezone: ["The booking time or invitee time zone is invalid.", "Use a UTC startAt and a canonical IANA inviteeTimezone."],
-  invalid_answers: ["The invitee details do not match the current booking form.", "Check the questions and required answers with dial.event.get."],
   slot_invalid: ["The requested time does not meet the event's availability rules.", "Use dial.availability.diagnose to check the time and dial.availability.slots to find alternatives."],
   slot_taken: ["The requested time is no longer available.", "Refresh dial.availability.slots and confirm a new time with the invitee."],
   blocked: ["Dial blocks bookings for this invitee.", "Stop this booking and refer the restriction to the workspace owner."],
@@ -43,6 +45,15 @@ const answers = {
 export function missingEvent() {
   const [message, next] = answers.event_not_found;
   return new ToolRefusal("not_found", message, { next });
+}
+
+/** Names every detail to mend and how. `phone` is how this business's local numbers are read. */
+export function invalidDetails(issues: FieldIssue[], phone: PhoneReading | undefined) {
+  const howRead = !phone || phone.from === "profile" ? "" : phone.country
+    ? ` Local phone numbers are read as ${phone.country} numbers, ${phone.from === "timezone" ? "from the host's time zone" : "because the host's time zone names no country"}. If the business is in another country, set country with dial.profile.save.`
+    : " Several countries share the host's time zone, so only numbers with their country code can be read. To accept local numbers, set the business's country with dial.profile.save.";
+  return new ToolRefusal("invalid_answers", resourceText(issueText(issues)), { field: issues[0]?.field, problems: issues.map(({ field, message }) => ({ field, message: resourceText(message) })),
+    next: `Correct ${issues.map(issue => issue.field).join(", ")} and book again; nothing was booked. dial.event.get lists the questions, answers and locations.${howRead}` });
 }
 
 export function refusal(code: keyof typeof answers) {

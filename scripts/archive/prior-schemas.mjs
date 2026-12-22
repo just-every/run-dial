@@ -1,5 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
-import { migrationReplay } from '@runeditrun/rer/modules/portability/migration-history';
+import { policy as portabilityPolicy, schemaIdentity } from '@runeditrun/rer/modules/portability/catalogue';
 import { applicationCatalog, catalogQuery } from './catalog.mjs';
 import { migrationFiles } from './schema.mjs';
 import { exported } from './policy.mjs';
@@ -12,6 +12,8 @@ const json = new DatabaseSync(':memory:');
 const confirmation = json.prepare("SELECT CASE WHEN json_type(?1, '$.inviteeConfirmationEnabled') IS NULL THEN json_set(?1, '$.inviteeConfirmationEnabled', json('true')) ELSE ?1 END AS templates_json");
 const invitation = json.prepare("SELECT CASE WHEN json_type(?1, '$.invitationManageLinkEnabled') IS NULL THEN json_set(?1, '$.invitationManageLinkEnabled', json('true')) ELSE ?1 END AS templates_json");
 export const rowUpgrades = {
+  // An older profile never stated a country; NULL leaves phone numbers to its time zone.
+  'core/0111_business_country.sql': (table, row) => table === 'host_profiles' ? { ...row, country: null } : row,
   // Approvals and reviews are installation-local and never archived.
   'core/0108_agent_saved_authority.sql': (_table, row) => row,
   // Existing applications have no authority to supply opportunity associations.
@@ -100,18 +102,25 @@ export const rowUpgrades = {
  * before it reads the proof, so the group upgrades from its earliest set: a
  * data-only migration's entry leaves a row it already migrated unchanged (as the
  * guarded json_set of 0063 and 0064 does). A set whose schema matches the current
- * one (later migrations changed only data) is left to Base's own migration placement. */
+ * one (later migrations changed only data) is left to Base's own migration placement.
+ * The history runs once: each schema is read as its last migration lands, because
+ * an import holds its database open while this works. */
 export async function priorSchemas(policy) {
-  const files = await migrationFiles(), result = new Map();
-  const identity = names => migrationReplay(files.map(m => ({ name: m.file, statements: [m.sql], sha256: m.sha256 })), policy).schemaAfter(names);
-  const current = await identity(files.map(m => m.file));
-  for (let k = files.length - 1; k > 0 && Object.hasOwn(rowUpgrades, files[k].file); k--) {
+  const files = await migrationFiles(), result = new Map(), config = portabilityPolicy(policy);
+  let first = files.length;
+  while (first > 1 && Object.hasOwn(rowUpgrades, files[first - 1].file)) first--;
+  const stages = [], db = new DatabaseSync(':memory:');
+  const reader = { prepare: sql => { const query = db.prepare(sql); let values = []; return { bind(...args) { values = args; return this; }, async all() { return { results: query.all(...values) }; } }; } };
+  try {
+    for (const [index, { sql }] of files.entries()) {
+      db.exec(sql);
+      if (index + 1 >= first) stages[index + 1] = { schema: await schemaIdentity(reader, config), catalog: applicationCatalog(db.prepare(catalogQuery).all()) };
+    }
+  } finally { db.close(); }
+  const current = stages[files.length].schema;
+  for (let k = files.length - 1; k >= first; k--) {
     const earlier = files.slice(0, k), later = files.slice(k).map(m => rowUpgrades[m.file]);
-    const db = new DatabaseSync(':memory:');
-    let catalog;
-    try { for (const { sql } of earlier) db.exec(sql); catalog = applicationCatalog(db.prepare(catalogQuery).all()); }
-    finally { db.close(); }
-    const schema = await identity(earlier.map(m => m.file));
+    const { schema, catalog } = stages[k];
     if (schema === current) continue;
     const proof = JSON.stringify({ migrations: earlier.map(({ file, sha256 }) => ({ file, sha256 })), catalog });
     const emptyTables = exported.filter(name => !catalog.some(entry => entry.type === 'table' && entry.name === name));

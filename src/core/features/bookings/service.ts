@@ -11,6 +11,8 @@ import type { RescheduleRequestInput } from "./reschedule-requests";
 import { requestEmail } from "./reschedule-request-mail";
 import { bookingRedirect, cleanAttribution, type BookingAttribution } from "./link-context";
 import { resolveEventDuration } from "../../shared/event-duration";
+import type { FieldIssue } from "../../shared/field-issues";
+import { phoneReading } from "../../shared/phone";
 import { intervalDuration } from "./duration";
 import { createOperatorBooking, recoverOperatorBooking, type OperatorBookingCreateResult } from "./operator-creation";
 import type { OperatorCreationPayload } from "./operator-creation-receipts";
@@ -51,7 +53,8 @@ export type BookingConfirmationResult =
   | { kind: "approval_required"; approval: { url:string; expiresAt:string } }
   | { kind: "created"; booking: BookingConfirmation }
   | { kind: "replayed"; booking: BookingConfirmation }
-  | { kind: "invalid_nonce" | "expired_nonce" | "slot_invalid" | "calendar_unavailable" | "invalid_answers" | "payload_mismatch" | "slot_taken" | "blocked" | "invalid_duration" | "card_consent_required" | "billing_address_required" | "payment_terms_changed" }
+  | { kind: "invalid_nonce" | "expired_nonce" | "slot_invalid" | "calendar_unavailable" | "payload_mismatch" | "slot_taken" | "blocked" | "invalid_duration" | "card_consent_required" | "billing_address_required" | "payment_terms_changed" }
+  | { kind: "invalid_answers"; issues: FieldIssue[] }
   | { kind: "tax_changed"; taxCents: number }
   | { kind: "payment_required"; payment: PaymentStep }
   | { kind: "payments_unavailable"; reason: string };
@@ -158,7 +161,8 @@ export class BookingsService {
   }
 
   async confirmPublic(input: { clickIds?: ClickIds; embedded?: boolean; redemption?:{code?:string}; handle: string; slug: string; nonce: string; startAt: string; inviteeTimezone: string; name: string; email: string; answers: unknown; guests?: string[]; durationMinutes?: number; attribution?: BookingAttribution; link?: string; locationId?: string; locationInput?: string; cardConsent?: { accepted: boolean; version: string }; billingAddress?: BillingAddress; shownTaxCents?: number; shownPriceCents?:number; shownPaymentCents?:number }): Promise<BookingConfirmationResult> {
-    if (!isIsoInstant(input.startAt) || !isCanonicalIanaTimeZone(input.inviteeTimezone)) return { kind: "invalid_answers" };
+    if (!isIsoInstant(input.startAt)) return { kind: "invalid_answers", issues: [{ field: "startAt", message: "Start time: send the startAt of the chosen time, in UTC and ending in Z." }] };
+    if (!isCanonicalIanaTimeZone(input.inviteeTimezone)) return { kind: "invalid_answers", issues: [{ field: "inviteeTimezone", message: "Time zone: send an IANA time zone such as Australia/Brisbane." }] };
     const nonceHash = await hashToken(input.nonce, this.runtime.SESSION_SECRET);
     const nonce = await this.repository.getNonce(nonceHash);
     const now = nowIso();
@@ -166,7 +170,7 @@ export class BookingsService {
     if (nonce.expiresAt <= now && !nonce.consumedAt) return { kind: "expired_nonce" };
     const attribution = cleanAttribution(input.attribution);
     const clicks = clickIdsSchema.safeParse(input.clickIds ?? {});
-    if (!clicks.success) return { kind: "invalid_answers" };
+    if (!clicks.success) return { kind: "invalid_answers", issues: [{ field: "clickIds", message: "Click IDs: send them as the advertising link gave them, or leave them out." }] };
     const clickIds = clicks.data;
     const payloadHash = await hashPayload({ ...(Object.keys(clickIds).length ? {clickIds} : {}), ...(input.embedded ? {embedded:true} : {}), ...(input.redemption?{redemption:input.redemption}:{}), ...(input.shownPriceCents===undefined?{}:{shownPriceCents:input.shownPriceCents}), ...(input.shownPaymentCents===undefined?{}:{shownPaymentCents:input.shownPaymentCents}), ...(input.guests === undefined ? {} : { guests: input.guests }), startAt: input.startAt, inviteeTimezone: input.inviteeTimezone, name: input.name.trim(), email: input.email.trim().toLowerCase(), answers: input.answers, ...(Object.keys(attribution).length ? { attribution } : {}), ...(input.durationMinutes === undefined ? {} : { durationMinutes: input.durationMinutes }), ...(input.locationId === undefined ? {} : { locationId: input.locationId }), ...(input.locationInput === undefined ? {} : { locationInput: input.locationInput }), ...(input.cardConsent === undefined ? {} : { cardConsent: input.cardConsent }), ...(input.billingAddress === undefined ? {} : { billingAddress: input.billingAddress, shownTaxCents: input.shownTaxCents }) });
     const profile = await this.profiles.getPublicProfile(input.handle);
@@ -185,18 +189,20 @@ export class BookingsService {
     if (offer && offer.kind !== "active") return {kind:"expired_nonce"};
     // Never disclose which identity field differs or consume the selection on mismatch.
     if (input.link && !await this.bookingLinks?.accepts(input.link, input)) return { kind: "invalid_nonce" };
-    const event = resolveBookingLocation(originalEvent, input);
-    if (!event) return {kind:"invalid_answers"};
+    const phone = phoneReading(profile), details = { name: input.name, email: input.email, answers: input.answers };
+    const { event, issue } = resolveBookingLocation(originalEvent, input, phone);
+    if (!event) return { kind: "invalid_answers", issues: [...validateInvitee(originalEvent, details, phone).issues ?? [], issue] };
     if (event.status !== "published") return { kind: "slot_invalid" };
     const selectedDuration = intervalDuration(nonce.selectionStartAt, nonce.selectionEndAt);
     if (selectedDuration === undefined) return { kind: "invalid_nonce" };
     const requestedDuration = input.durationMinutes ?? selectedDuration;
     if (resolveEventDuration(event, requestedDuration) === undefined) return { kind: "invalid_duration" };
     if (requestedDuration !== selectedDuration) return { kind: "invalid_nonce" };
-    const invitee = validateInvitee(event, { name: input.name, email: input.email, answers: input.answers });
-    if (!invitee) return { kind: "invalid_answers" };
-    const guests = normalizedGuests(input.guests, invitee.email, await this.repository.guests.limit(event.id));
-    if (!guests || (event.groupCapacity != null && guests.length > 0)) return { kind: "invalid_answers" };
+    const { invitee, issues } = validateInvitee(event, details, phone);
+    if (!invitee) return { kind: "invalid_answers", issues };
+    const guestLimit = event.groupCapacity != null ? 0 : await this.repository.guests.limit(event.id);
+    const guests = normalizedGuests(input.guests, invitee.email, guestLimit);
+    if (!guests) return { kind: "invalid_answers", issues: [{ field: "guests", message: guestLimit ? `Guests: enter up to ${guestLimit} different email addresses, without the invitee's own.` : "Guests: this event takes no guests, so leave them out." }] };
     invitee.guests = guests;
     if (await this.repository.isBlocked(invitee.email)) return await this.confirmationReplay(nonceHash, payloadHash, profile, input.nonce) ?? { kind: "blocked" };
     const selection = await this.availability.verifyResolvedPublicSelection(profile, { ...event, ...(offer?.event.bookingLink ? {bookingLink:offer.event.bookingLink} : {}) }, input.startAt, new Date(), undefined, selectedDuration);

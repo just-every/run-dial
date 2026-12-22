@@ -3,6 +3,7 @@ import { dirname, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 export const shardCount = 22;
+export const agentDoorShard = 11;
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 // Native fixtures bind literal loopback ports: the 15700-15899 fixture block (the Vite or
@@ -69,8 +70,14 @@ export async function testPartitions() {
     shards[2 + offset].push(file);
     for (const port of ports) held[2 + offset].add(port);
   }
-  const selected = [...shards.flat(), ...Object.values(journeys).flat()];
-  if (new Set(selected).size !== files.length || selected.length !== files.length) {
+  // The agent door's tests run the built Worker, so they share one shard, which builds it once (ci-verify.mjs).
+  // It is the shard with the lightest files. The build job already runs campaign-attendance.
+  const agentDoor = (await readdir(new URL("../tests/agent-door/", import.meta.url)))
+    .filter(file => file.endsWith(".test.mjs") && file !== "campaign-attendance.test.mjs").sort().map(file => `tests/agent-door/${file}`);
+  for (const file of agentDoor) for (const port of await fixedPorts(file)) if (held[agentDoorShard].has(port)) throw new Error(`Port ${port} of ${file} is already held in CI shard ${agentDoorShard}`);
+  shards[agentDoorShard].push(...agentDoor);
+  const selected = [...shards.flat(), ...Object.values(journeys).flat()], expected = files.length + agentDoor.length;
+  if (new Set(selected).size !== expected || selected.length !== expected) {
     throw new Error("CI test partitions must cover every test file exactly once");
   }
   return { shards, journeys };

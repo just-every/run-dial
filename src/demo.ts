@@ -7,6 +7,7 @@ import { BookingsRepository } from "./core/features/bookings/repository";
 import { validateInvitee } from "./core/features/bookings/types";
 import { datePlus, wallClockInstants, weekdayForDate } from "./core/features/availability/timezone";
 import { createOpaqueToken, hashToken } from "./core/platform/auth/tokens";
+import { phoneReading } from "./core/shared/phone";
 import { parseRuntimeEnvironment } from "./core/shared/runtime-env";
 import { hostDateToday } from "./core/shared/scheduling";
 
@@ -71,7 +72,7 @@ export async function seedDemo(env: AppBindings, { now }: { ownerEmail: string; 
     if (await repository.getById(id)) continue;
     const event = events.find((item) => item.slug === plan.slug)!;
     const question = event.questions[0];
-    const invitee = validateInvitee(event, { ...demoInvitees[plan.invitee], answers: plan.answer && question?.key ? { [question.key]: plan.answer } : {} });
+    const { invitee } = validateInvitee(event, { ...demoInvitees[plan.invitee], answers: plan.answer && question?.key ? { [question.key]: plan.answer } : {} }, phoneReading(profile));
     if (!invitee) throw new Error(`Demo invitee for booking ${index} is invalid`);
     const hostDate = workingDay(today, plan.day);
     const [start] = wallClockInstants(hostDate, plan.minute, profile.timezone);

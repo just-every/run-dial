@@ -44,6 +44,7 @@ try {
     console.log(`CI ${group} ${selection}: ${selected.join(", ")}`);
     // The request journey starts and restarts a strict-port Worker around D1
     // writes. Keep its cold start out of the concurrent Chromium routing run.
+    if (selected.some(file => file.startsWith("tests/agent-door/"))) await run("pnpm", ["run", "build"]);
     const concurrency = selected.includes("tests/requests.test.mjs") ? 1 : 2;
     await run(process.execPath, ["--test", `--test-concurrency=${concurrency}`, ...selected]);
   } else {

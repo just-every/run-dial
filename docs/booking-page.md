@@ -9,6 +9,7 @@ Open **Profile** in the operator app. Dial has one host and one profile. Fill in
 - **Name**, **Title** and **Biography**.
 - **Public handle.** This is the address of your booking page: lowercase letters, digits and hyphens, up to 80 characters. If you change it, the old address stops working.
 - **Host timezone.** Use a full timezone name, such as Australia/Brisbane. Every availability window uses this timezone.
+- **Business country.** Clients can write a phone number the way people in this country do. Dial takes the country from your timezone when the timezone belongs to one country. Some timezones are shared by several countries, such as Europe/Berlin: choose your country, or clients must start their number with + and the country code. A timezone of no country, such as UTC, reads local numbers as American ones until you choose. Your country is not shown to clients, and changing it never changes a number Dial already holds.
 - **Focus areas.** Up to six labels.
 - **Social proof.** Up to three quotes with attributions, typed by you. Dial never collects reviews.
 
@@ -20,7 +21,7 @@ Open **Event types** and choose **New event type**. Each has an **Event name**, 
 
 **Location.** Pick **Google Meet**, **Meeting link**, **Host phone number** or **In-person address**. Clients see only the label until they book, then the link, number or address appears in the receipt, email and any connected calendar event. Google Meet requires a connected Google Calendar; the other locations can work without one.
 
-**Questions.** Name and email are always asked. Add your own, up to 25, as text, textarea, single choice, multiple choice or checkbox, each required or optional. New event types start with an optional Agenda question.
+**Questions.** Name and email are always asked. Add your own, up to 25, as text, textarea, phone number, single choice, dropdown, multiple choice or checkbox, each required or optional. A phone number is read by your **Business country** and stored in one form, such as +61400555013, however the client wrote it. New event types start with an optional Agenda question.
 
 **Scheduling rules.** Also under **More options**:
 
@@ -62,7 +63,7 @@ A time is offered only if it fits your saved schedule, respects your scheduling 
 2. **Details.** The client sees **Confirm this time** with your questions and who receives their answers, then chooses **Confirm booking**.
 3. **Confirmed.** A receipt shows the time in both timezones, the location, **Add to calendar** and **Manage booking**.
 
-Dial rechecks your saved schedule and existing Dial bookings at confirmation, plus live busy times when a calendar is connected. If the time was taken, the client chooses again; if a connected calendar cannot be checked, confirmation stops.
+Dial rechecks your saved schedule and existing Dial bookings at confirmation, plus live busy times when a calendar is connected. If a detail cannot be accepted, Dial names the field and says what to enter, with an example for a phone number. If the time was taken, the client chooses again; if a connected calendar cannot be checked, confirmation stops.
 
 **Manage booking** opens a private link, with no account. Until the start time the client can reschedule on the same picker or cancel with an optional reason. The link works for 90 days after the start.
 

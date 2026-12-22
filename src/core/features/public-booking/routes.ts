@@ -4,7 +4,7 @@ import { billingAddressSchema } from "../payments";
 import { Hono, type Context } from "hono";
 import { z } from "zod";
 import type { AppEnvironment } from "../../app/context";
-import { apiError } from "../../shared/http";
+import { apiError, fieldIssuesError } from "../../shared/http";
 import { validate } from "../../shared/validation";
 import { hostDateSchema, ianaTimeZoneSchema } from "../../shared/scheduling";
 
@@ -59,7 +59,7 @@ export const publicBookingRoutes = new Hono<AppEnvironment>()
       ? apiError(context, 410, "booking_nonce_expired", "This booking selection has expired. Choose a new time.")
       : apiError(context, 404, "booking_nonce_not_found", "This booking selection is not valid.");
   })
-  .post("/api/public/book/:handle/:slug/confirm", validate("param", eventSchema), validate("json", confirmationSchema), async (context) => {
+  .post("/api/public/book/:handle/:slug/confirm", validate("param", eventSchema), validate("json", confirmationSchema, "explain"), async (context) => {
     const body = context.req.valid("json");
     const result = await context.get("services").bookings.confirmPublic({ ...body, handle: context.req.valid("param").handle, slug: context.req.valid("param").slug, nonce: body.nonce ?? "" });
     return confirmationResult(context, result);
@@ -197,7 +197,7 @@ function confirmationResult(context: Context<AppEnvironment>, result: Awaited<Re
   if (result.kind === "payments_unavailable") return paymentsUnavailable(context, result.reason);
   if (result.kind === "replayed") return context.json(result.booking);
   if (result.kind === "entitlement_refused") return apiError(context,409,result.reason,`${result.reason==="credit_remainder_below_minimum"?"Stripe requires a remaining payment of at least $0.50. Use another credit or remove it. ":""}This appointment credit cannot be used. Remaining balance: ${result.balance}.${result.expiresAt?` Expired: ${result.expiresAt}.`:""}`,[String(result.balance),...(result.expiresAt?[result.expiresAt]:[])]);
-  if (result.kind === "invalid_answers") return apiError(context, 400, "invalid_answers", "Review the required booking details.");
+  if (result.kind === "invalid_answers") return fieldIssuesError(context, "invalid_answers", result.issues);
   if (result.kind === "card_consent_required") return apiError(context, 400, "card_consent_required", "Agree to the saved card and the stated fees to book this event.", ["cardConsent"]);
   if (result.kind === "billing_address_required") return apiError(context, 400, "billing_address_required", "Enter the billing address that sales tax is calculated for.", ["billingAddress"]);
   if (result.kind === "payment_terms_changed") return apiError(context,409,"payment_terms_changed","The price changed. Review the current total before authorizing.",["shownPaymentCents"]);

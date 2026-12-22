@@ -1,7 +1,7 @@
 import { Hono, type Context } from "hono";
 import { z } from "zod";
 import type { AppEnvironment } from "../../app/context";
-import { apiError } from "../../shared/http";
+import { apiError, fieldIssuesError } from "../../shared/http";
 import { ianaTimeZoneSchema } from "../../shared/scheduling";
 import { validate } from "../../shared/validation";
 import { unavailableTimeMessage, type SlotExclusion } from "../availability";
@@ -51,7 +51,7 @@ export const bookingOperatorRoutes = new Hono<AppEnvironment>()
     context.header("X-Total-Count", String(totalCount));
     return context.json(bookings);
   })
-  .post("/api/app/bookings", validate("json", operatorCreateSchema), async (context) => {
+  .post("/api/app/bookings", validate("json", operatorCreateSchema, "explain"), async (context) => {
     const body = context.req.valid("json");
     const input = { ...body, operatorId: context.get("session").id };
     const recover = async () => {
@@ -69,6 +69,7 @@ export const bookingOperatorRoutes = new Hono<AppEnvironment>()
     }
     const result = await context.get("services").bookings.createForOperator(input);
     if (result.kind === "created" || result.kind === "replayed") return context.json(result.booking, result.kind === "created" ? 201 : 200);
+    if (result.kind === "invalid_answers") return fieldIssuesError(context, "invalid_booking", result.issues);
     return createResult(context, result.kind, result.kind === "slot_invalid" ? result.exclusions : undefined);
   })
   .get("/api/app/bookings/:id", validate("param", z.object({ id: z.string().min(1).max(200) })), async (context) => {
@@ -127,12 +128,12 @@ export const bookingOperatorRoutes = new Hono<AppEnvironment>()
     return context.json(result.booking);
   });
 
-function createResult(context: Context<AppEnvironment>, kind: Exclude<Awaited<ReturnType<AppEnvironment["Variables"]["services"]["bookings"]["createForOperator"]>>["kind"], "created" | "replayed">, exclusions?: SlotExclusion[]) {
+function createResult(context: Context<AppEnvironment>, kind: Exclude<Awaited<ReturnType<AppEnvironment["Variables"]["services"]["bookings"]["createForOperator"]>>["kind"], "created" | "replayed" | "invalid_answers">, exclusions?: SlotExclusion[]) {
   if (kind === "invalid_duration") return apiError(context, 400, "invalid_duration", "Choose a duration offered by this event.", ["durationMinutes"]);
   if (kind === "attempt_erased") return apiError(context, 410, "booking_attempt_erased", "This booking was erased. Start a new booking to create another one.");
   if (kind === "payload_mismatch") return apiError(context, 409, "booking_attempt_changed", "The booking details changed. Start a new booking.");
   if (kind === "not_found") return apiError(context, 404, "event_not_found", "The event type does not exist.");
-  if (kind === "invalid_timezone" || kind === "invalid_answers") return apiError(context, 400, "invalid_booking", "Review the invitee details and timezone.");
+  if (kind === "invalid_timezone") return apiError(context, 400, "invalid_booking", "Choose a start time to the millisecond in UTC, and an IANA time zone for the invitee.", ["startAt", "inviteeTimezone"]);
   if (kind === "calendar_unavailable") return apiError(context, 503, "calendar_provider_unavailable", "Calendar availability is temporarily unavailable.");
   if (kind === "slot_invalid" && exclusions?.length) return apiError(context, 409, "slot_unavailable", unavailableTimeMessage(exclusions), exclusions);
   if (kind === "blocked") return apiError(context, 409, "booking_unavailable", "This booking cannot be created. Contact the host directly.");

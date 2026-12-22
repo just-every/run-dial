@@ -8,6 +8,7 @@ import { readSettings } from '@runeditrun/rer/adapter-settings';
 import { snapshotInput } from './archive-input.mjs';
 import { dialPolicy, guardedBucket } from './archive-policy.mjs';
 import { restoreMigrations } from './migration-replay.mjs';
+import { failureCode } from './child-failure.mjs';
 import { electYourHours, yourHoursMigration } from '../archive/your-hours.mjs';
 async function* records(path) {
  const file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW);
@@ -68,7 +69,10 @@ export async function transfer(direction, path, journal) {
 if (process.argv[1] && import.meta.url === new URL(process.argv[1], 'file:').href) {
  try { console.log(JSON.stringify({ ok: true, ...await transfer(process.argv[2], process.argv[3], process.argv[4]) })); }
  catch (error) {
-  const reason = error instanceof PortabilityError ? error.code.split(':')[0] : /^archive-[a-z-]+$/.test(error.message) ? error.message : error.message === 'archive_json' ? 'archive_json' : error.code ?? 'native_error';
-  console.log(JSON.stringify({ ok: false, reason, exitCode: reason === 'archive_json' || reason === 'archive_format' ? 2 : error instanceof PortabilityError || /^archive-|EEXIST/.test(reason) ? 4 : 1 })); process.exitCode = 1;
+  const reason = error instanceof PortabilityError ? error.code.split(':')[0] : /^archive-[a-z-]+$/.test(error.message) ? error.message : error.message === 'archive_json' ? 'archive_json' : failureCode(error);
+  // The caller prints only the reason; the command's private log keeps where an unexpected failure came from.
+  if (!(error instanceof PortabilityError) && !/^archive[-_]/.test(reason)) console.error(error);
+  console.log(JSON.stringify({ ok: false, reason, exitCode: reason === 'archive_json' || reason === 'archive_format' ? 2 : error instanceof PortabilityError || /^archive-|EEXIST/.test(reason) ? 4 : 1 }));
+  process.exit(1); // A local runtime that failed to start keeps its handles open; nothing is left to wait for.
  }
 }

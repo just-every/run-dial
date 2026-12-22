@@ -1,11 +1,11 @@
 import type { PublicLocationOption } from "../../event-types/client";
-import { normalizePhoneNumber } from "../../../shared/phone";
 
 export function bookingLocationError(locations: PublicLocationOption[] | undefined, id: string, value: string): string | undefined {
   if (!locations) return undefined;
   const location = locations.find(location => location.key === id);
   if (!location) return "Choose a meeting location.";
-  if (location.input === "phone" && !normalizePhoneNumber(value)) return "Enter a valid US or international phone number.";
+  // The server knows which country's local numbers this business reads, so it alone judges the form.
+  if (location.input === "phone" && !value.trim()) return "Enter a phone number.";
   if (location.input === "place" && !value.trim()) return "Enter the meeting location.";
   return undefined;
 }

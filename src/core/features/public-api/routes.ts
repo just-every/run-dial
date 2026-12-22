@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import { opportunityRoutes } from "./opportunities";
 import { authenticateCredential, offerScope, outcomeScope, opportunityScope, requireScope } from "../api-credentials";
 import { BookingsRepository } from "../bookings";
+import { issueText } from "../../shared/field-issues";
 import { createId } from "../../shared/ids";
 import { validate } from "../../shared/validation";
 import { bookingAllowed, bookingView, eventAllowed, hostAllowed, idempotent, rateLimit, refusal, type ApiEnvironment } from "./support";
@@ -55,7 +56,7 @@ export const publicApiRoutes=new Hono<ApiEnvironment>()
     const booking=await bookingAllowed(c,c.get("apiCredential"),c.req.param("id"));
     return booking?c.json(bookingView(booking)):refusal(c,404,"not_found","This booking does not exist.");
   })
-  .post("/api/v1/bookings",validate("json",create),async c=>{
+  .post("/api/v1/bookings",validate("json",create,"explain"),async c=>{
     const body=c.req.valid("json"),credential=c.get("apiCredential"),services=c.get("services");
     const event=await services.eventTypes.getEventType(body.eventTypeId),profile=await hostAllowed(c,credential);
     if(!event||!profile||!await eventAllowed(c,credential,event.id))return refusal(c,404,"not_found","This event type does not exist.");
@@ -68,6 +69,7 @@ export const publicApiRoutes=new Hono<ApiEnvironment>()
         if(!booking)throw new Error("api_booking_missing");
         return {status:201,body:bookingView(booking),bookingId:booking.id};
       }
+      if(result.kind==="invalid_answers")return {status:422,body:{error:{...error(result.kind,issueText(result.issues)).error,details:result.issues.map(issue=>issue.field)}}};
       if(result.kind==="approval_required"||result.kind==="payment_required")return {status:202,body:{state:result.kind}};
       return {status:result.kind==="calendar_unavailable"||result.kind==="payments_unavailable"?503:422,body:error(result.kind)};
     });

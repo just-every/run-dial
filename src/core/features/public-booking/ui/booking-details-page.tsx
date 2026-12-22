@@ -23,7 +23,7 @@ import { ConfirmationAttempt } from "./confirmation-attempt";
 import { retainConfiguredAnswers } from "./answer-retention";
 import { seedSelection } from "./document-seeds";
 import { forgetSelection, rememberSelection } from "./selection-storage";
-import { detailsErrors, questionErrorKey } from "./details-validation";
+import { detailsErrors, questionErrorKey, refusedDetails } from "./details-validation";
 import { Question } from "./public-question";
 import { forgetRecoveryDraft, readRecoveryDraft, rememberRecoveryDraft } from "./booking-recovery-draft";
 import { dateInZone } from "./day-picker-model";
@@ -122,7 +122,7 @@ function BookingDetailsContent({ handle, slug, capability, embedded }: { handle:
       });
       if (!currentSubmission()) return;
       if (!response.ok) {
-        const failure = await response.clone().json().catch(() => undefined) as { error?: { code?: string } } | undefined;
+        const failure = await response.clone().json().catch(() => undefined) as { error?: { code?: string; fields?: Array<{ field: string; message: string }> } } | undefined;
         if (!currentSubmission()) return;
         const message = await errorMessage(response);
         if (!currentSubmission()) return;
@@ -142,6 +142,11 @@ function BookingDetailsContent({ handle, slug, capability, embedded }: { handle:
           return;
         }
         setNotice(message);
+        if (refused && failure?.error?.fields) {
+          const { errors, rest } = refusedDetails(failure.error.fields, data!.eventType.questions);
+          setFields(errors);
+          if (Object.keys(errors).length) setNotice(["Correct the highlighted fields before confirming.", ...rest].join(" "));
+        }
         if (refused && failure?.error?.code === "invalid_answers") await refreshSelection();
         if (refused && failure?.error?.code === "tax_changed") tax.refresh();
         if (refused && (failure?.error?.code?.startsWith("credit_") || failure?.error?.code === "membership_unpaid")) setAppliedCredit(undefined);

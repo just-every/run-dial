@@ -8,6 +8,14 @@ const reasons = new Set([
   'wrong_product', 'schema_mismatch', 'table_inventory', 'configuration_inventory',
   'archive_json', 'native_error', 'incomplete', 'EEXIST', 'ENOENT', 'EACCES', 'ENOSPC',
 ]);
+// Codes Node, undici, Miniflare and the operating system fix themselves, and how a child without a receipt ended.
+const machineCode = /^(?:ERR_[A-Z0-9_]{2,60}|UND_ERR_[A-Z0-9_]{2,60}|E[A-Z0-9]{2,20}|signal_SIG[A-Z0-9]{2,10}|exit_\d{1,3})$/;
+const log = String.raw`(?:\r?\nFull output: [^\r\n]*)?$`;
+const messages = [
+  ['portability', new RegExp(String.raw`^The portability module refused or failed the archive operation \(([^()\r\n]+)\)\.${log}`)],
+  ['transfer', new RegExp(String.raw`^Dial transfer (?:failed|ended without a complete receipt) \(([^()\r\n]+)\); preserve the archive and inspect the private log\.${log}`)],
+  ['migration_history', new RegExp(String.raw`^Dial could not read the migration history of this installation \(([^()\r\n]+)\)\. Nothing was changed; run the same command again\.${log}`)],
+];
 const number = value => Number.isSafeInteger(value) ? value : null;
 
 // Captured output stays in memory. Only fixed categories and numeric process
@@ -28,10 +36,10 @@ export function archiveDiagnostic(output, verb, state, phase = 'command') {
     try { event = JSON.parse(line); } catch { continue; }
     if (event?.version !== 1 || event.event !== 'error' || event.verb !== verb || event.exitCode !== exitCode) continue;
     if (codes.has(event.code)) diagnostic.code = event.code;
-    const reason = typeof event.message === 'string'
-      ? (/^The portability module refused or failed the archive operation \(([^()\r\n]+)\)\.(?:\r?\nFull output: [^\r\n]*)?$/.exec(event.message)
-        ?? /^Dial transfer failed \(([^()\r\n]+)\); preserve the archive and inspect the private log\.(?:\r?\nFull output: [^\r\n]*)?$/.exec(event.message))?.[1] : undefined;
-    diagnostic.reason = codes.has(event.code) && reasons.has(reason) ? reason : 'unclassified';
+    const found = typeof event.message === 'string' ? messages.map(([part, pattern]) => ({ part, reason: pattern.exec(event.message)?.[1] })).find(item => item.reason) : undefined;
+    const known = codes.has(event.code) && found && (reasons.has(found.reason) || machineCode.test(found.reason));
+    diagnostic.reason = known ? found.reason : 'unclassified';
+    if (known) diagnostic.part = found.part; else delete diagnostic.part;
   }
   return diagnostic;
 }

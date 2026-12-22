@@ -3,7 +3,8 @@ import type { BookingAttribution } from "./link-context";
 import type { EventQuestionInput, EventTypeRecord } from "../event-types";
 import type { MailAttachment } from "../../platform/mail";
 import type { BookingCancellationTemplate, NoticeMetadata } from "../delivery";
-import { normalizePhoneNumber } from "../../shared/phone";
+import type { FieldIssue } from "../../shared/field-issues";
+import { normalizePhoneNumber, phoneInstruction, type PhoneReading } from "../../shared/phone";
 
 export type InviteeAnswers = Record<string, string | string[]>;
 export type ValidatedInvitee = { name: string; email: string; answers: InviteeAnswers; guests?: string[] };
@@ -209,33 +210,41 @@ export type BookingClaim = {
   emails: BookingEmail[];
 };
 
-export function validateInvitee(event: EventTypeRecord, candidate: { name: string; email: string; answers: unknown }): ValidatedInvitee | undefined {
+/** Every detail that must change is named at once, with what to enter; a refused value itself is never repeated. */
+export function validateInvitee(event: EventTypeRecord, candidate: { name: string; email: string; answers: unknown }, phone: PhoneReading): { invitee: ValidatedInvitee; issues?: undefined } | { invitee?: undefined; issues: FieldIssue[] } {
+  const issues: FieldIssue[] = [];
   const name = candidate.name.trim();
   const email = candidate.email.trim().toLowerCase();
-  if (name.length === 0 || name.length > 160 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(email) || email.length > 320) return undefined;
-  if (!isRecord(candidate.answers)) return undefined;
+  if (name.length === 0 || name.length > 160) issues.push({ field: "name", message: "Name: enter the name the booking is for, up to 160 characters." });
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(email) || email.length > 320) issues.push({ field: "email", message: "Email: enter an email address such as name@example.com." });
+  const given = isRecord(candidate.answers) ? candidate.answers : {};
   const answers: InviteeAnswers = {};
   const questionKeys = new Set<string>();
   for (const question of event.questions) {
-    if (!question.key) return undefined;
+    if (!question.key) throw new Error("booking_question_key_missing");
     questionKeys.add(question.key);
-    const value = candidate.answers[question.key];
-    if (value === undefined) {
-      if (question.required) return undefined;
-      continue;
-    }
-    const parsed = validateAnswer(question, value);
-    if (parsed === undefined || (question.required && emptyAnswer(parsed))) return undefined;
-    answers[question.key] = parsed;
+    const value = given[question.key];
+    if (value === undefined && !question.required) continue;
+    const parsed = value === undefined ? undefined : validateAnswer(question, value, phone);
+    if (parsed === undefined || (question.required && emptyAnswer(parsed))) issues.push({ field: `answers.${question.key}`, message: `${question.label}: ${answerInstruction(question, phone)}` });
+    else answers[question.key] = parsed;
   }
-  if (Object.keys(candidate.answers).some((key) => !questionKeys.has(key))) return undefined;
-  return { name, email, answers };
+  if (!isRecord(candidate.answers) || Object.keys(given).some((key) => !questionKeys.has(key))) issues.push({ field: "answers", message: questionKeys.size
+    ? `Answers: send only this event's questions, by key: ${[...questionKeys].join(", ")}.` : "Answers: this event asks no questions, so send none." });
+  return issues.length ? { issues } : { invitee: { name, email, answers } };
 }
 
-function validateAnswer(question: EventQuestionInput, value: unknown): string | string[] | undefined {
+function answerInstruction(question: EventQuestionInput, phone: PhoneReading) {
+  if (question.kind === "phone") return phoneInstruction(phone);
+  if (question.kind === "text" || question.kind === "textarea") return `enter an answer of up to ${question.kind === "text" ? 500 : 4_000} characters.`;
+  const options = question.options.map(option => option.label).join(", ");
+  return question.kind === "single_choice" || question.kind === "dropdown" ? `choose one of: ${options}.` : `choose ${question.required ? "at least one" : "any"} of: ${options}.`;
+}
+
+function validateAnswer(question: EventQuestionInput, value: unknown, phone: PhoneReading): string | string[] | undefined {
   if (question.kind === "phone") {
     if (typeof value !== "string") return undefined;
-    return value.trim() === "" ? "" : normalizePhoneNumber(value);
+    return value.trim() === "" ? "" : normalizePhoneNumber(value, phone);
   }
   if (question.kind === "text" || question.kind === "textarea") {
     if (typeof value !== "string") return undefined;

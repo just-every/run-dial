@@ -2,6 +2,7 @@
   "opens": "the public booking page at /book/<company-name-handle>, each service published on Your hours",
   "takes": {
     "name": { "label": "booking page name", "optional": true },
+    "country": { "label": "business country for local phone numbers", "optional": true },
     "about": { "label": "booking page introduction", "optional": true },
     "people": { "label": "hosts", "optional": true },
     "offers": { "label": "bookable services", "default": [{ "name": "Introductory call", "minutes": 30 }] },

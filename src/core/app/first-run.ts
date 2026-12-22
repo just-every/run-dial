@@ -13,6 +13,7 @@ import { createServices } from "./services";
 import { parseRuntimeEnvironment } from "../shared/runtime-env";
 import { localRuntimeBindings } from "../shared/local-runtime-bindings";
 import { createId, nowIso } from "../shared/ids";
+import { businessCountrySchema, numberCountry, phoneReading } from "../shared/phone";
 import { profileSchema } from "../features/host-profile/routes";
 import { defaultEventTypeInput } from "../features/event-types/defaults";
 import { eventTypeCreationSchema, recurringAvailabilitySchema } from "../features/event-types/event-input";
@@ -22,6 +23,7 @@ const ranges = z.union([z.string(), z.array(z.string()), z.null()]);
 const contentSchema = z.object({
   name: z.string().trim().min(1).max(120).optional(),
   timeZone: z.string(),
+  country: businessCountrySchema.optional(),
   about: z.string().trim().max(2000).optional(),
   address: z.string().trim().max(1000).optional(),
   phone: z.string().trim().max(1000).optional(),
@@ -45,6 +47,11 @@ function location(content: z.infer<typeof contentSchema>) {
   return { locationType: "invitee_phone" as const, locationLabel: "Phone call", locationValue: "" };
 }
 
+/** Where the time zone names no one country, the company's own number does when it starts with + and a country code. */
+function phoneCountry(content: z.infer<typeof contentSchema>) {
+  return phoneReading({ timezone: content.timeZone }).from === "timezone" ? undefined : numberCountry(content.phone ?? "");
+}
+
 /** Publication waits only on what the owner connects; anything else missing is this hook's fault. */
 const ownersStep = new Set(["transactional_mail", "destination_calendar"]);
 
@@ -60,7 +67,7 @@ export async function applyFirstRun(given: AppBindings, raw: Record<string, unkn
     const people = (content.people ?? []).map(person => person.role ? `${person.name}, ${person.role}` : person.name).join(" · ");
     await services.hostProfile.saveProfile(profileSchema.parse({
       handle: slug(content.name, "book"), name: content.name, title: (people || "Book a time").slice(0, 180),
-      biography: content.about || `Book a time with ${content.name}.`, timezone: content.timeZone, focusAreas: [], socialProof: [],
+      biography: content.about || `Book a time with ${content.name}.`, timezone: content.timeZone, country: content.country ?? phoneCountry(content), focusAreas: [], socialProof: [],
     }));
   }
 

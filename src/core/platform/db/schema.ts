@@ -24,6 +24,7 @@ export const hostProfiles = sqliteTable("host_profiles", {
   avatarKey: text("avatar_key"),
   avatarContentType: text("avatar_content_type"),
   timezone: text("timezone").notNull(),
+  country: text("country"),
   ...timestamps,
 });
 

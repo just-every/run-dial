@@ -2,10 +2,11 @@ import { WorkspaceLoadState } from "../../../app/ui/route-load-error";
 import { useWorkspaceRead } from "../../../app/workspace-reads";
 import { HostAvatar } from "./host-avatar";
 import { AvatarEditor } from "./avatar-editor";
+import { getCountries } from "libphonenumber-js/min";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, errorMessage } from "../../../api/client";
 import { PageHeader, SectionHeading } from "../../../app/ui/page-header";
-import { Button, Card, Input, Textarea, noticeClassName } from "../../../app/ui/primitives";
+import { Button, Card, Input, Select, Textarea, noticeClassName } from "../../../app/ui/primitives";
 import { useHydrated } from "../../../app/use-hydrated";
 import { TimezonePicker } from "../../../shared/timezone-picker";
 import type { ProfileInput, ProfileRecord } from "../repository";
@@ -20,6 +21,7 @@ export function ProfilePage() {
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [readingChanged, setReadingChanged] = useState(false);
 
   const load = useCallback(async () => {
     const epoch = ++loadEpoch.current; setError("");
@@ -40,6 +42,7 @@ export function ProfilePage() {
 
   function update<K extends keyof ProfileInput>(key: K, value: ProfileInput[K]) {
     edited.current = true;
+    if (key === "country" || key === "timezone") setReadingChanged(true);
     setSaved(false);
     setProfile((current) => (current ? { ...current, [key]: value } : current));
   }
@@ -53,7 +56,7 @@ export function ProfilePage() {
     setError("");
     try {
       const response = await api.api.app.profile.$patch({ json: profile });
-      if (response.ok) { setProfile(await response.json()); setSaved(true); }
+      if (response.ok) { setProfile(await response.json()); setReadingChanged(false); setSaved(true); }
       else setError(await errorMessage(response));
     } catch { setError("The save result could not be checked. Your profile details are kept here; retry to apply them."); }
     finally { inFlight.current = false; setSaving(false); }
@@ -73,6 +76,7 @@ export function ProfilePage() {
               <Field label="Title"><Input maxLength={180} value={profile.title} onChange={(event) => update("title", event.target.value)} required /></Field>
               <Field label="Public handle"><Input maxLength={80} value={profile.handle} onChange={(event) => update("handle", event.target.value.toLowerCase())} required /></Field>
               <TimezonePicker label="Host timezone" value={profile.timezone} onChange={(zone) => update("timezone", zone)} required />
+              <Field label="Business country" className="sm:col-span-2"><Select aria-describedby="business-country-hint" value={profile.country ?? ""} onChange={(event) => update("country", event.target.value || null)}><option value="">Use the host timezone</option>{countries.map(({ code, name }) => <option key={code} value={code}>{name}</option>)}</Select><span id="business-country-hint" className="text-sm font-normal leading-6 text-soft">{"phoneNumbers" in profile && !readingChanged ? readingNote(profile.phoneNumbers) : "Clients can write phone numbers as people in this country do. Save to see how their numbers are read."}</span></Field>
               <Field label="Biography" className="sm:col-span-2"><Textarea maxLength={2000} value={profile.biography} onChange={(event) => update("biography", event.target.value)} required /></Field>
             </div>
           </Card>
@@ -96,6 +100,15 @@ export function ProfilePage() {
       </fieldset>
     </form>
   );
+}
+
+const countryNames = new Intl.DisplayNames("en", { type: "region" });
+const countries = getCountries().map(code => ({ code, name: countryNames.of(code) ?? code })).sort((left, right) => left.name.localeCompare(right.name, "en"));
+
+function readingNote({ country, from, example }: ProfileRecord["phoneNumbers"]) {
+  if (!country) return "Several countries share your timezone, so clients must start their number with + and the country code. Choose your country to accept local numbers.";
+  const read = `Local numbers are read as ${countryNames.of(country)} numbers, such as ${example}`;
+  return from === "profile" ? `${read}.` : from === "timezone" ? `${read}, from your timezone.` : `${read}, because your timezone names no country. Choose your country if it is another one.`;
 }
 
 function Field({ label, children, className = "" }: { label: string; children: React.ReactNode; className?: string }) {

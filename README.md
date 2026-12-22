@@ -103,7 +103,7 @@ building, verifying, resetting, or moving data.
 
 ## Set it up for a business
 
-An agent gives `rer setup --answers FILE --non-interactive` a `company` (name, timeZone, address or phone, about, people, `offers` as `[{"name", "minutes"}]`, `hours` as `{"tue": "10:00-16:00"}`; see `src/first-run.json` for the defaults), and Dial's first start publishes them at `/book/<name-as-handle>`, each service on Your hours.
+An agent gives `rer setup --answers FILE --non-interactive` a `company` (name, timeZone, address or phone, `country` as a two-letter code for reading clients' local phone numbers where the time zone is shared by several countries, about, people, `offers` as `[{"name", "minutes"}]`, `hours` as `{"tue": "10:00-16:00"}`; see `src/first-run.json` for the defaults), and Dial's first start publishes them at `/book/<name-as-handle>`, each service on Your hours.
 It writes only what the owner has not set (profile, Your hours, event types), never in a demo; mail and calendar stay the owner's steps, and the owner still copies the link and finishes `/setup`.
 
 ## First-run workspace setup

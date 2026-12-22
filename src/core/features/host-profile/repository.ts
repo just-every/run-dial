@@ -1,4 +1,5 @@
 import { ulid } from "ulid";
+import { phoneReading, type PhoneReading } from "../../shared/phone";
 import { upsertProfile } from "./profile-writes";
 
 export type FocusAreaInput = { label: string };
@@ -11,9 +12,12 @@ export type ProfileInput = {
   timezone: string;
   focusAreas: FocusAreaInput[];
   socialProof: SocialProofInput[];
+  /** The business's country, whose local phone numbers clients write. Left out keeps what is saved; null clears it. */
+  country?: string | null;
 };
 
-export type ProfileRecord = ProfileInput & { id: string; createdAt: string; updatedAt: string; avatarKey?: string | null; avatarContentType?: string | null };
+/** `phoneNumbers` says how local phone numbers are read now, and why. */
+export type ProfileRecord = ProfileInput & { id: string; createdAt: string; updatedAt: string; avatarKey?: string | null; avatarContentType?: string | null; phoneNumbers: PhoneReading };
 
 export class HostProfileRepository {
   private readonly binding: D1Database;
@@ -24,14 +28,15 @@ export class HostProfileRepository {
 
   async get(): Promise<ProfileRecord | undefined> {
     const [parent, areas, proof] = await this.binding.batch([
-      this.binding.prepare("SELECT id, handle, name, title, biography, timezone, created_at AS createdAt, updated_at AS updatedAt, avatar_key AS avatarKey, avatar_content_type AS avatarContentType FROM host_profiles WHERE singleton_key = 'default'"),
+      this.binding.prepare("SELECT id, handle, name, title, biography, timezone, country, created_at AS createdAt, updated_at AS updatedAt, avatar_key AS avatarKey, avatar_content_type AS avatarContentType FROM host_profiles WHERE singleton_key = 'default'"),
       this.binding.prepare("SELECT label FROM profile_focus_areas WHERE profile_id = (SELECT id FROM host_profiles WHERE singleton_key = 'default') ORDER BY position"),
       this.binding.prepare("SELECT quote, attribution FROM social_proof_entries WHERE profile_id = (SELECT id FROM host_profiles WHERE singleton_key = 'default') ORDER BY position"),
     ]);
-    const profile = parent.results[0] as Omit<ProfileRecord, "focusAreas" | "socialProof"> | undefined;
+    const profile = parent.results[0] as Omit<ProfileRecord, "focusAreas" | "socialProof" | "phoneNumbers"> | undefined;
     if (!profile) return undefined;
     return {
       ...profile,
+      phoneNumbers: phoneReading(profile),
       focusAreas: areas.results as FocusAreaInput[],
       socialProof: proof.results as SocialProofInput[],
     };

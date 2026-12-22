@@ -1,5 +1,7 @@
 import type { BookingDelegation } from "./delegation";
 import { resolveBookingLocation } from "../event-types";
+import type { FieldIssue } from "../../shared/field-issues";
+import { phoneReading } from "../../shared/phone";
 import { hasSupportedInstantPrecision } from "../../shared/instants";
 import type { AvailabilityService, SlotExclusion } from "../availability";
 import { hostDateForInstant } from "../availability";
@@ -15,7 +17,8 @@ import { validateInvitee, type BookingEmail, type BookingRecord, type ValidatedI
 
 export type OperatorBookingCreateResult =
   | { kind: "created" | "replayed"; booking: BookingRecord }
-  | { kind: "not_found" | "invalid_timezone" | "invalid_answers" | "calendar_unavailable" | "slot_taken" | "blocked" | "payload_mismatch" | "attempt_erased" | "invalid_duration" }
+  | { kind: "not_found" | "invalid_timezone" | "calendar_unavailable" | "slot_taken" | "blocked" | "payload_mismatch" | "attempt_erased" | "invalid_duration" }
+  | { kind: "invalid_answers"; issues: FieldIssue[] }
   | { kind: "slot_invalid"; exclusions: SlotExclusion[] };
 type CreationDependencies = {
   repository: BookingsRepository; availability: AvailabilityService; runtime: RuntimeEnvironment;
@@ -42,12 +45,13 @@ export async function createOperatorBooking(dependencies: CreationDependencies, 
   const creationIdentity = await operatorCreationIdentity(input, dependencies.runtime.SESSION_SECRET);
   const selection = await dependencies.availability.verifyOperatorSelection(input.eventTypeId, input.startAt, { overrideNoticeAndHorizon: input.overrideNoticeAndHorizon }, new Date(), undefined, input.durationMinutes);
   if (selection.kind !== "valid") return await recoverOperatorBooking(dependencies, input) ?? selection;
-  const event = resolveBookingLocation(selection.event, input);
-  if (!event) return { kind: "invalid_answers" };
+  const phone = phoneReading(selection.profile), details = { name: input.name, email: input.email, answers: input.answers };
+  const { event, issue } = resolveBookingLocation(selection.event, input, phone);
+  if (!event) return { kind: "invalid_answers", issues: [issue, ...validateInvitee(selection.event, details, phone).issues ?? []] };
   if (delegation && (delegation.eventId !== event.id || input.requestId || input.overrideNoticeAndHorizon ||
     event.status !== "published" || event.locationType === "google_meet" || selection.calendarRequired !== false)) return { kind: "calendar_unavailable" };
-  const invitee = validateInvitee(event, { name: input.name, email: input.email, answers: input.answers });
-  if (!invitee) return await recoverOperatorBooking(dependencies, input) ?? { kind: "invalid_answers" };
+  const { invitee, issues } = validateInvitee(event, details, phone);
+  if (!invitee) return await recoverOperatorBooking(dependencies, input) ?? { kind: "invalid_answers", issues };
   const limits = await dependencies.repository.limitExclusions(selection.event.id, selection.profile.timezone, selection.slot.startAt, selection.slot.endAt, invitee.email);
   if (limits.length) return await recoverOperatorBooking(dependencies, input) ?? { kind: "slot_invalid", exclusions: limits };
   if (await dependencies.repository.isBlocked(invitee.email)) return await recoverOperatorBooking(dependencies, input) ?? { kind: "blocked" };

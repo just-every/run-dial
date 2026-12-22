@@ -1,11 +1,9 @@
-import { normalizePhoneNumber } from "../../shared/phone";
-import type { EventTypeRecord } from "./repository";
-
 export const locationTypes = ["google_meet", "fixed_link", "phone", "invitee_phone", "in_person", "ask_invitee", "custom"] as const;
 export type EventLocationType = typeof locationTypes[number];
 export type EventLocationOption = { id: string; type: EventLocationType; label: string; value: string; prompt?: string };
 export type PublicLocationOption = { key: string; label: string; input?: "phone" | "place"; prompt?: string };
 type LocationSource = { locationType: EventLocationType; locationLabel: string; locationValue: string; locations?: EventLocationOption[] };
+export const inviteePhonePrompt = "Phone number the host should call";
 
 /** Older event records have a single primary location; their stable key survives edits. */
 export function offeredLocations(event: LocationSource): EventLocationOption[] {
@@ -13,7 +11,7 @@ export function offeredLocations(event: LocationSource): EventLocationOption[] {
 }
 export function publicLocations(event: LocationSource): PublicLocationOption[] {
   return offeredLocations(event).map(({ id, type, label, prompt }) => ({ key: id, label,
-    ...(type === "invitee_phone" ? { input: "phone" as const, prompt: prompt || "Phone number the host should call" } : {}),
+    ...(type === "invitee_phone" ? { input: "phone" as const, prompt: prompt || inviteePhonePrompt } : {}),
     ...(type === "ask_invitee" ? { input: "place" as const, prompt } : {}),
   }));
 }
@@ -24,19 +22,4 @@ export function locationIssue(location: EventLocationOption): string | undefined
   // Receipts, mail and calendars link only safe web URLs; any other fixed value is delivered as text.
   if (!location.value.trim()) return "This location needs its private value.";
   return undefined;
-}
-export function resolveBookingLocation(event: EventTypeRecord, input: { locationId?: string; locationInput?: string }): EventTypeRecord | undefined {
-  const options = offeredLocations(event);
-  const selected = input.locationId ? options.find(location => location.id === input.locationId) : options.length === 1 ? options[0] : undefined;
-  if (!selected || locationIssue(selected)) return undefined;
-  let value = selected.value.trim();
-  if (selected.type === "invitee_phone") {
-    const phone = normalizePhoneNumber(input.locationInput ?? "");
-    if (!phone) return undefined;
-    value = phone;
-  } else if (selected.type === "ask_invitee") {
-    value = input.locationInput?.trim() ?? "";
-    if (!value || value.length > 1000) return undefined;
-  } else if (input.locationInput?.trim()) return undefined;
-  return { ...event, locationType: selected.type, locationLabel: selected.label, locationValue: value };
 }
