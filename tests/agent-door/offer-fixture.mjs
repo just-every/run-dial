@@ -79,6 +79,8 @@ export async function offerFixture(settings = {}, onMail) {
         assert.ok(needles.every(value => !data.includes(value)), "private data in " + table);
       }
     };
-    return { ...r, prospect, host, event, mail, owner, visit, call, ok, base, slots, input, select, confirm, handoff, privateLink, count, privacy };
+    /** All queued mail except the one that asks the owner to answer a waiting request. */
+    const mailBeyondAsking = () => count("delivery_outbox WHERE json_extract(payload_json,'$.messageKind') IS NOT 'approvals_waiting' OR json_extract(payload_json,'$.recipientRole') IS NOT 'operator'");
+    return { ...r, prospect, host, event, mail, owner, visit, call, ok, base, slots, input, select, confirm, handoff, privateLink, count, mailBeyondAsking, privacy };
   } catch (error) { await r.close(); throw error; }
 }

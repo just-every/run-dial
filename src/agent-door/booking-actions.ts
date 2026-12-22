@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { ToolRefusal } from "../../modules/agent-door/errors.ts";
-import { invalidDetails, refusal, unavailableTime } from "./refusals";
+import { bookingStarted, invalidDetails, refusal, unavailableTime } from "./refusals";
 import type { PersonRef } from "../core/shared/people-sql";
 import type { ToolDefinition } from "../../modules/agent-door/types.ts";
 import type { AppServices } from "../core/app/services";
@@ -116,8 +116,8 @@ export function bookingActions(services: AppServices, mail?: AgentMail): ToolDef
     const { booking } = record;
     if (booking.payment || booking.money) throw refusal("payment_required");
     if (booking.imported && Date.parse(booking.occurrence.startAt) > ctx.now()) throw refusal("moved_in_booking");
-    if (booking.imported || Date.parse(booking.occurrence.startAt) <= ctx.now() || booking.rescheduleRequest?.state === "open")
-      throw refusal("not_available");
+    if (Date.parse(booking.occurrence.startAt) <= ctx.now()) throw bookingStarted();
+    if (booking.rescheduleRequest?.state === "open") throw refusal("not_available");
     if (booking.calendarState !== "not_required")
       throw new ToolRefusal("calendar_write_required", "Changing this booking requires a calendar update.", { next: changeInDial(booking, action, await contactStopped(booking)) });
     return record;

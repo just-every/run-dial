@@ -27,6 +27,16 @@ export type BookingMailDetails = {
   payment?: { amount: string; reference: string; businessName?: string; kind?: "payment" | "deposit" | "setup"; tax?: string; balance?: string; balanceDueAt?: string; balanceUrl?: string; policy?: string[]; notes?: string[] };
 };
 
+/** A title that already says whom the visit is with is not told so again. */
+const titleWithHost = ({ eventTitle, hostName }: Pick<BookingMailDetails, "eventTitle" | "hostName">) =>
+  eventTitle.toLowerCase().includes(hostName.toLowerCase()) ? eventTitle : `${eventTitle} with ${hostName}`;
+
+/** "Operator" is Dial's own word. A client and a colleague know them as the host. */
+const byWhom = (actor: string) => actor === "an operator" ? "the host" : actor;
+
+/** The host's side writes its reason to the client, so a colleague's copy says whose eyes it was for. */
+const toldToClient = (input: { recipientRole?: string; actor: string }) => input.recipientRole === "operator" && input.actor === "an operator";
+
 const recipientZone = (input: BookingMailDetails & { recipientRole?: "invitee" | "operator" }) => input.lockedTimezone ?? (input.recipientRole === "operator" ? input.hostTimezone : input.inviteeTimezone);
 const dueText = (input: BookingMailDetails & { recipientRole?: "invitee" | "operator" }) => input.payment?.balanceDueAt ? new Intl.DateTimeFormat("en-US", { timeZone: recipientZone(input), year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" }).format(new Date(input.payment.balanceDueAt)) : "";
 const paymentLine = (payment: NonNullable<BookingMailDetails["payment"]>) => payment.kind === "setup" ? `Card saved with Stripe for the stated fees · Stripe reference ${payment.reference}` : `${payment.amount} paid · Stripe reference ${payment.reference}`;
@@ -89,7 +99,7 @@ export function bookingConfirmationMail(input: BookingMailDetails & {
   if (input.recipientRole === "invitee" && input.payment?.balanceUrl) actions.push({ label: "Pay the balance", href: input.payment.balanceUrl });
   const answerText = input.answers.length ? `\n\nAnswers:\n${input.answers.map(({ label, value }) => `${label}: ${value}`).join("\n")}` : "";
   const joinText = bookingJoinUrl(input) ? `\n\nJoin session: ${bookingJoinUrl(input)}` : "";
-  const summary = `${input.eventTitle} with ${input.hostName}\n${timeFactsText(timeFacts)}\nDuration: ${input.durationMinutes} minutes${paymentText(input)}\nLocation: ${bookingLocationLabel(input)}: ${location}${input.recipientRole === "operator" ? `\nCalendar setup: ${calendarStatus(input.calendarState)}.` : ""}`;
+  const summary = `${titleWithHost(input)}\n${timeFactsText(timeFacts)}\nDuration: ${input.durationMinutes} minutes${paymentText(input)}\nLocation: ${bookingLocationLabel(input)}: ${location}${input.recipientRole === "operator" ? `\nCalendar setup: ${calendarStatus(input.calendarState)}.` : ""}`;
   const text = input.recipientRole === "invitee"
     ? `${summary}${answerText}${joinText}\n\nManage this booking: ${input.manageUrl}\nAdd to calendar: ${input.manageUrl ? inviteeCalendarUrl(input.manageUrl) : ""}`
     : `${summary}${answerText}\n\nInvitee: ${input.inviteeName} <${input.inviteeEmail}>${joinText}`;
@@ -139,6 +149,8 @@ export function bookingLinkReadyMail(input: BookingMailDetails & { manageUrl: st
 
 export function bookingReminderHtml(input: BookingMailDetails & {
   recipientRole: "invitee" | "operator";
+  inviteeName: string;
+  inviteeEmail: string;
   timeRange: string;
   location: string;
   manageUrl?: string;
@@ -157,7 +169,7 @@ export function bookingReminderHtml(input: BookingMailDetails & {
       { label: `Time (${input.lockedTimezone ?? (input.recipientRole === "invitee" ? input.inviteeTimezone : input.hostTimezone)})`, value: input.timeRange },
       { label: "Duration", value: `${input.durationMinutes} minutes` },
       { label: bookingLocationLabel(input), value: input.location },
-      ...(input.recipientRole === "operator" ? [{ label: "Calendar setup", value: calendarStatus(input.calendarState) }] : []),
+      ...(input.recipientRole === "operator" ? [{ label: "Calendar setup", value: calendarStatus(input.calendarState) }, { label: "Invitee", value: `${input.inviteeName} <${input.inviteeEmail}>` }] : []),
     ],
     actions,
   });
@@ -185,7 +197,7 @@ export function bookingChangeHtml(input: BookingMailDetails & {
     { label: bookingLocationLabel(input), value: locationText(input) },
     ...changeFacts(input),
   ];
-  if (input.reason) facts.push({ label: "Reason", value: input.reason });
+  if (input.reason) facts.push({ label: toldToClient(input) ? "Told to the client" : "Reason", value: input.reason });
   if (input.recipientRole === "operator") facts.push({ label: "Calendar state", value: calendarStatus(input.calendarState) });
   if (input.recipientRole === "operator") facts.push({ label: "Invitee", value: `${input.inviteeName} <${input.inviteeEmail}>` });
   const actions = joinAction(input);
@@ -194,9 +206,9 @@ export function bookingChangeHtml(input: BookingMailDetails & {
     actions.push({ label: "Add to calendar", href: inviteeCalendarUrl(input.manageUrl) });
   }
   const text = [
-    input.handover ? `${input.handover.sentence}\nEvent: ${input.eventTitle}` : `${input.eventTitle} with ${input.hostName} was rescheduled by ${input.actor}.`,
+    input.handover ? `${input.handover.sentence}\nEvent: ${input.eventTitle}` : `${titleWithHost(input)} was rescheduled by ${byWhom(input.actor)}.`,
     timeFactsText(timeFacts),
-    ...(input.reason ? [`Reason: ${input.reason}`] : []),
+    ...(input.reason ? [...(toldToClient(input) ? ["Told to the client:"] : []), `Reason: ${input.reason}`] : []),
     ...(input.recipientRole === "operator" ? [`Calendar state: ${calendarStatus(input.calendarState)}.`] : []),
     `Duration: ${input.durationMinutes} minutes`,
     `${bookingLocationLabel(input)}: ${locationText(input)}`,
@@ -208,7 +220,7 @@ export function bookingChangeHtml(input: BookingMailDetails & {
   const html = renderBrandedMail({
     businessName: input.hostName,
     heading: input.handover ? `Now with ${input.hostName}` : "Booking rescheduled",
-    intro: input.handover?.sentence ?? `Booking rescheduled by ${input.actor}.`,
+    intro: input.handover?.sentence ?? `Booking rescheduled by ${byWhom(input.actor)}.`,
     facts,
     actions,
   });
@@ -222,7 +234,8 @@ export function bookingCancellationMail(input: BookingMailDetails & {
   inviteeName: string;
   inviteeEmail: string;
 }) {
-  const reasonLine = `Reason: ${input.reason?.trim() || "No reason provided"}.`;
+  const reason = input.reason?.trim();
+  const reasonLines = [...(reason && toldToClient(input) ? ["Told to the client:"] : []), `Reason: ${reason || "No reason provided"}.`];
   const timeFacts = bookingTimeFacts(input, "Previous");
   const location = locationText(input);
   // The cancellation outcome already names the refund/fee amount. Keep its processor reference beside it
@@ -240,22 +253,22 @@ export function bookingCancellationMail(input: BookingMailDetails & {
   ];
   if (input.recipientRole === "operator") facts.push({ label: "Invitee", value: `${input.inviteeName} <${input.inviteeEmail}>` });
   const text = [
-    `Booking cancelled by ${input.actor}.`,
+    `Booking cancelled by ${byWhom(input.actor)}.`,
     `Event: ${input.eventTitle}`,
     `Host: ${input.hostName}`,
     timeFactsText(timeFacts),
     `Duration: ${input.durationMinutes} minutes`,
     `Location: ${bookingLocationLabel(input)}: ${location}`,
     ...moneyLines,
-    reasonLine,
+    ...reasonLines,
     ...(input.recipientRole === "operator" ? [`Calendar state: ${calendarStatus(input.calendarState)}.`] : []),
     ...(input.recipientRole === "operator" ? [`Invitee: ${input.inviteeName} <${input.inviteeEmail}>`] : []),
   ].join("\n");
   const html = renderBrandedMail({
     businessName: input.hostName,
     heading: "Booking cancelled",
-    intro: `Booking cancelled by ${input.actor}.`,
-    paragraphs: [reasonLine],
+    intro: `Booking cancelled by ${byWhom(input.actor)}.`,
+    paragraphs: reasonLines,
     facts,
   });
   return { subject: `Booking cancelled: ${input.eventTitle}`, text, html };

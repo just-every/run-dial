@@ -7,8 +7,9 @@ export type { DeliveryJob, DeliveryJobDispatcher } from "./service";
 export { noticeColumns, type NoticeMetadata } from "./notice-metadata";
 export { DeliveryRecovery } from "./recovery";
 export { revokeOperatorMail } from "./operator-mail";
+export { approvalMailRecipients, queueApprovalMail } from "./approval-mails";
 export { bookingCancellationMail, bookingChangeHtml, bookingConfirmationMail, bookingLinkReadyMail, formatTimeRange, requestSubmissionMail, requestUpdateMail } from "./mail";
 export type { BookingCancellationTemplate } from "./mail";
 
-export { renderBrandedMail } from './branded-layout';
+export { escapeHtml, renderBrandedMail } from './branded-layout';
 export { operatorRecipientAdmission } from './operator-mail';

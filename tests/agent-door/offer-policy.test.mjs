@@ -42,7 +42,7 @@ contract(["AGENT-001", "BASE-AGENT-007", "LINK-002"], "signed approval checks pr
     await r.owner("profile", { ...r.host, title: "New host title" }, 200, "PATCH");
     await decide(changed, "refused");
     assert.equal(await r.count("booking_links"), 2);
-    assert.equal(await r.count("delivery_outbox"), 0);
+    assert.equal(await r.mailBeyondAsking(), 0);
     await r.privacy(link);
     assert.deepEqual(r.calls, []);
   } finally { await r.close(); }
@@ -71,7 +71,7 @@ contract(["AGENT-001", "BASE-AGENT-007", "LINK-002"], "an approved private read 
     await r.select(original, at(12), 409);
     await r.select(original, at(16));
     assert.equal(await r.count("booking_links"), 2);
-    assert.equal(await r.count("delivery_outbox"), 0);
+    assert.equal(await r.mailBeyondAsking(), 0);
     await r.privacy(original);
     assert.deepEqual(r.calls, []);
   } finally { await r.close(); }
@@ -117,7 +117,7 @@ contract(["AGENT-001", "BASE-AGENT-005", "BASE-AGENT-011"], "review, blocked rul
     assert.equal((await r.owner("booking-links"))[0].state, "active");
     await r.owner("booking-links/" + id + "/revoke", {});
     assert.equal(await r.count("booking_links"), 1);
-    assert.equal(await r.count("delivery_outbox"), 0);
+    assert.equal(await r.mailBeyondAsking(), 0);
     assert.deepEqual(r.calls, []);
   } finally { await r.close(); }
 });
@@ -143,7 +143,7 @@ contract(["AGENT-001", "LINK-002", "AUTH-007"], "a real host transfer closes dis
     await r.confirm(claim, 404);
     assert.equal(await r.count("bookings"), 0);
     assert.equal(await r.count("booking_links"), 1);
-    assert.equal(await r.count("delivery_outbox"), 0);
+    assert.equal(await r.mailBeyondAsking(), 0);
     assert.deepEqual(r.calls, []);
   } finally { await r.close(); }
 });
@@ -221,7 +221,7 @@ contract(["AGENT-001", "LINK-002", "BOOK-010"], "a new block or host approval ru
     await r.confirm(attempt, 404);
     assert.equal(await r.count("bookings"), 0);
     assert.equal(await r.count("booking_approval_requests"), 0);
-    assert.equal(await r.count("delivery_outbox"), 0);
+    assert.equal(await r.mailBeyondAsking(), 0);
     await r.privacy(link);
     assert.deepEqual(r.calls, []);
   } finally { await r.close(); }
@@ -249,7 +249,7 @@ contract(["AGENT-001", "BASE-AGENT-007", "LINK-002"], "approval binds every offe
     assert.equal((await r.decide(request)).body.approval.state, "executed");
     const issued = await r.ok("offer_times", single);
     assert.deepEqual(issued.offeredStarts, single.offeredStarts);
-    assert.equal(await r.count("delivery_outbox"), 0);
+    assert.equal(await r.mailBeyondAsking(), 0);
     await r.privacy();
     assert.deepEqual(r.calls, []);
   } finally { await r.close(); }

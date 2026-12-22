@@ -295,6 +295,13 @@ names a shorter wait keeps it. The request does not end with the token that
 asked for it. A No, Stop, Pause, unpairing and a withdrawn token, consent or
 agent end it at once. It holds no time in the calendar.
 
+Dial mails the link to the operators whom the policy lets answer, never to a client
+or an added person. Requests made within two minutes of the first share its mail, and
+the next mail goes at least ten minutes after it. The mail names the action and the
+agent, not whom it is about; that is on the signed-in page. A request that is settled
+before the mail goes is left out, and with nothing left no mail goes. Dial's mail must
+work: `dial.delivery.check` says whether it does. The mail asks once and is not repeated.
+
 To collect the answer, repeat the same call with the same `idempotency_key` and
 any live token of that agent. It returns the waiting request, then its one
 receipt. A yes is decided under the policy in force then: what is now blocked
@@ -318,6 +325,26 @@ answers `policy_unavailable` and the request keeps waiting.
 
 Agents' bookings, moves and cancellations are silent again on 0.5.21, and its
 tool descriptions say so. List the tools again after going either way.
+
+### Close a day at once
+
+Somebody is ill at seven in the morning. Read `dial.availability.get_hours`, add today
+to its `timeOff` and send the whole list with `dial.availability.save_closures`. A
+change that only takes bookable times away is `standard` work, so it takes effect at
+once unless company policy holds that class. The same holds for
+`dial.availability.save_schedule`, `dial.event.replace_availability` and
+`dial.event.save_date_override`.
+
+Dial judges the resulting start times, not the name of the call. A change that opens
+one time on a published page is `live` and `external`, even when it also closes others.
+Leaving an earlier day off out of the list opens that day. Moving the start of a
+day by less than the event's slot step makes new start times, which counts as opening.
+So close first, and send what opens as a call of its own.
+
+`visitsInClosedTime` in the answer lists the visits that already stand there, by id,
+title and start. Dial moves and cancels none of them and tells nobody. Move or cancel each one
+with its own call. To undo the closure, save the list without the day: that opens time,
+so it waits for the owner where `live` or `external` does.
 
 ### Offer 1–12 available starts to one named prospect
 

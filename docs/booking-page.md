@@ -1,6 +1,6 @@
 # Your booking page
 
-Your booking page is what clients see: your profile, your event types, and a three-step flow for picking a time. Your profile lives at `/book/your-handle` and each event type at `/book/your-handle/your-slug`. The address `/` on your install is Dial's front page, with a link to your booking profile once you have set one up.
+Your booking page is what clients see: your profile, your event types, and a three-step flow for picking a time. Your profile lives at `/book/your-handle` and each event type at `/book/your-handle/your-slug`. The address `/` on your install is the front page. Once something can be booked, it shows your business's name and a link to each open shared page and to each person who takes bookings. A page that is unpublished, or that you do not list on your profile, is not named there.
 
 ## Your host profile
 
@@ -19,10 +19,10 @@ Open **Profile** in the operator app. It holds the first person's profile. Your 
 
 Several people can take bookings in one Dial. Ask your agent to add them; there is no screen for it yet. Each person has their own page address, time zone, working hours, time off, event types and bookings. A booking or a day off for one never changes another's free times, and each client's emails name the person they are seeing.
 
-- **A shared page.** Your agent can also make one page over several people. It offers a time when at least one of them is free and gives the booking to one of those, the one with the fewest bookings ahead. The booking's history says why. The page goes on when only one person is left. A visitor of a page that has closed is shown everyone who can still be booked.
+- **A shared page.** Your agent can also make one page over several people. It offers a time when at least one of them is free and gives the booking to one of those, the one with the fewest bookings ahead. The booking's history says why. The page goes on when only one person is left. A visitor of a page that has closed is shown everyone who can still be booked. The old page of someone who left says that they no longer take bookings here.
 - **Calendar.** The connected Google calendar, Google Meet and the picture belong to the first person. For everyone else, Dial checks their hours and their Dial bookings only.
 - **Who sees what.** People you add do not get a sign-in. The operator app shows everyone's bookings together, in the first person's time zone, and new-booking emails go to the operators. Give your agent an email address for a person you added, and Dial also emails them about their own bookings.
-- **Someone is ill or leaves.** Your agent can give a booking to another person in one step, if that person is free. The client gets one email that says who they see now. Dial refuses to remove a person who still has bookings ahead: give those to someone else, or cancel them, first. Their past bookings and reports stay.
+- **Someone is ill or leaves.** Your agent can close a person's day at once, without waiting for your yes, unless your policy holds such changes. The visits already booked stay, and your agent is told which they are. Opening time on a public page still waits for you. Your agent can give a booking to another person in one step, if that person is free. The client gets one email that says who they see now. Dial refuses to remove a person who still has bookings ahead: give those to someone else, or cancel them, first. Their past bookings and reports stay.
 
 ## Event types
 

@@ -4,10 +4,15 @@ import type { ToolDefinition } from "../../modules/agent-door/types.ts";
 import { ToolRefusal } from "../../modules/agent-door/errors.ts";
 import type { AppServices } from "../core/app/services";
 import type { EventTypeRecord } from "../core/features/event-types/repository";
-import { external, live, nativeTool, objectOutput, required, standard, type ClassAndFacts, type ToolContext } from "./native-tool";
+import { external, live, nativeTool, objectOutput, standard, type ClassAndFacts, type ToolContext } from "./native-tool";
+import { missingEvent } from "./refusals";
 
 export const eventIdInput = z.object({ id: z.string().length(26) }).strict();
-export const eventRecord = async (services: AppServices, id: string) => required(await services.eventTypes.getEventType(id));
+export const eventRecord = async (services: AppServices, id: string) => {
+  const event = await services.eventTypes.getEventType(id);
+  if (!event) throw missingEvent();
+  return event;
+};
 
 export function eventChangeClasses(events: EventTypeRecord[], destructive = false): ClassAndFacts[] {
   const published = events.filter(event => event.status === "published");
@@ -24,24 +29,27 @@ type EventWrite<T extends z.ZodType<{ id: string }>> = {
   run(args: z.output<T>, ctx: ToolContext): ReturnType<ToolDefinition["run"]>;
   items(args: z.output<T>, event: EventTypeRecord): string[] | Promise<string[]>;
   affected?(args: z.output<T>, ctx: ToolContext): Promise<EventTypeRecord[]>;
+  /** Judges the change itself, for one that is lighter work than any other change of a published page. */
+  changeClasses?(args: z.output<T>, events: EventTypeRecord[], ctx: ToolContext): Promise<ClassAndFacts[]>;
   publicWrite?: boolean;
   destructive?: boolean;
 };
 
 /** All event mutations name their current native target and use its persisted revision. */
 export function eventWrite<T extends z.ZodType<{ id: string }>>(services: AppServices, definition: EventWrite<T>): ToolDefinition {
-  const { items, affected, publicWrite, destructive, ...tool } = definition;
+  const { items, affected, changeClasses, publicWrite, destructive, ...tool } = definition;
   return nativeTool({
     ...tool, scope: "dial:write", readOnly: false, outputSchema: objectOutput,
     ...(affected ? { authorize: async (args: z.output<T>, ctx: ToolContext) => {
       await requireNativeTargets(ctx.db, await affected(args, ctx));
     } } : {}),
     classes: publicWrite ? ["live", "external"] : destructive ? ["live", "external", "destructive"] : ["standard", "live", "external"],
-    target: async args => { await required(await services.eventTypes.getEventType(String(args.id))); return {kind: "event", id: String(args.id)}; },
+    target: async args => ({ kind: "event", id: (await eventRecord(services, String(args.id))).id }),
     revisionType: "string",
     revision: async args => (await eventRecord(services, args.id)).updatedAt,
     classify: async (args, ctx) => {
       const targets = affected ? await affected(args, ctx) : [await eventRecord(services, args.id)];
+      if (changeClasses) return changeClasses(args, targets, ctx);
       return publicWrite ? [live("Dial booking pages"), external(1, "public")] : eventChangeClasses(targets, destructive);
     },
     summary: async args => {

@@ -96,7 +96,7 @@ export function peopleTools(services: AppServices): ToolDefinition[] {
       },
     }),
     nativeTool({
-      name: "dial.people.remove", title: "Remove a person who takes bookings", description: "Take down a person's page and event types and revoke their open booking links. Refused while they still have future bookings, waiting approvals or payments in progress, which are listed: give those to someone else with dial.bookings.reschedule and toEventTypeId, or cancel them, first. Disable their event types before that, so nobody books them meanwhile. A shared page they were on goes on with whoever is left: do not close it. Past bookings and reports stay. dial.people.add with the same handle brings them back.",
+      name: "dial.people.remove", title: "Remove a person who takes bookings", description: "Take down a person's page and event types and revoke their open booking links. Refused while they still have future bookings, waiting approvals or payments in progress, which are listed: give those to someone else with dial.bookings.reschedule and toEventTypeId, or cancel them, first. Before that, close their diary from the day after their last day with dial.availability.save_closures and a long timeOff, so nobody books them past it; disabling their event types would also end the days they still work. A shared page they were on goes on with whoever is left: do not close it. Past bookings and reports stay. dial.people.add with the same handle brings them back.",
       scope: "dial:write", readOnly: false, input: z.object({ person: personInput.unwrap() }).strict(), outputSchema: objectOutput,
       // An approved removal is carried out once and then read back by the agent's own repeat of the call.
       removedToo: true,

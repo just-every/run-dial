@@ -47,6 +47,7 @@ Mail goes out from your verified sender address; Dial never reads replies sent t
 - **Changes.** A reschedule or cancellation emails the client and every operator once.
 - **Reminders.** The client and every operator get one 24 hours and one 1 hour before the start. A reminder whose time has already passed is never scheduled. Rescheduling replaces them and canceling removes them. These offsets are fixed for now.
 - **Requests.** Clients get an acknowledgment, then one more email when you handle or close it. Operators are told of each new request.
+- **Your yes.** When an agent asks for something that needs a person's approval, Dial emails the link to whoever may answer. Requests made close together share one email, and a client never gets it. It is sent once and not repeated.
 
 To stop booking mail for yourself, tick **Mute booking mail for me** under **Your booking mail** in **Settings**. Client emails are never muted, and sign-in links, requests and connection alerts still reach you. A failed send is retried up to five times over an hour, then marked failed, and you can send it again without a duplicate.
 

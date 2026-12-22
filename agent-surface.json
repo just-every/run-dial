@@ -2827,7 +2827,7 @@
             {
               "weekday": 0,
               "startMinute": 0,
-              "endMinute": 1440
+              "endMinute": 1320
             },
             {
               "weekday": 1,
@@ -2877,7 +2877,12 @@
       "args": {
         "blockUsHolidays": false,
         "reopenedHolidays": [],
-        "timeOff": []
+        "timeOff": [
+          {
+            "startDate": "2030-02-04",
+            "endDate": "2030-02-05"
+          }
+        ]
       },
       "expect": [
         {
@@ -3211,7 +3216,7 @@
             {
               "weekday": 0,
               "startMinute": 0,
-              "endMinute": 1440
+              "endMinute": 1320
             },
             {
               "weekday": 1,
@@ -3286,7 +3291,7 @@
           {
             "weekday": 0,
             "startMinute": 0,
-            "endMinute": 1440
+            "endMinute": 1380
           },
           {
             "weekday": 1,
@@ -3338,12 +3343,12 @@
           "pointer": "/id"
         },
         "override": {
-          "hostDate": "2030-01-03",
+          "hostDate": "2030-01-06",
           "mode": "open",
           "windows": [
             {
-              "startMinute": 540,
-              "endMinute": 1020
+              "startMinute": 0,
+              "endMinute": 1440
             }
           ]
         }
@@ -3651,7 +3656,7 @@
           "$from": "create",
           "pointer": "/id"
         },
-        "hostDate": "2030-01-03"
+        "hostDate": "2030-01-06"
       },
       "expect": [
         {

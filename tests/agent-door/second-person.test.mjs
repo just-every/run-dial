@@ -103,6 +103,10 @@ contract(["TEAM-001", "AGENT-001", "NOTIFY-001"], "an agent runs a second person
     await write("event.disable", { id: other });
     for (const [name, startAt] of [["Gus", at(54)], ["Eli", at(55)]]) await write("bookings.reschedule", give(await find(name, "joss"), startAt));
     await write("people.remove", { person: second.id });
+    const front = async () => (await (await r.request(`${r.origin}/`)).text()).match(/href="\/book[^"]*"/g) ?? [];
+    assert.deepEqual(await front(), ['href="/book/clinic/visit"', 'href="/book/ines"'], "the front page leads to what can be booked, and to nobody who left");
+    const left = async handle => (await (await r.request(`${r.origin}/api/public/home/people?closed=${handle}`)).json()).left;
+    assert.deepEqual([await left("joss"), await left("ines"), await left("nobody")], ["Joss Amin", null, null]);
     const times = await (await r.request(`${r.origin}/api/public/book/clinic/visit/availability?week=${at(80).slice(0, 10)}`)).json();
     assert.ok(times.slots.length, "one person left still takes bookings on the shared page");
     await write("shared_pages.remove", { id: shared.id });
@@ -110,6 +114,6 @@ contract(["TEAM-001", "AGENT-001", "NOTIFY-001"], "an agent runs a second person
     assert.deepEqual(await open(), ["ines"]);
     assert.doesNotMatch(await (await r.request(`${r.origin}/`)).text(), /waiting for its owner/);
     await write("event.disable", { id: ines });
-    assert.deepEqual(await open(), [], "nobody is named who cannot be booked");
+    assert.deepEqual([await open(), await front()], [[], []], "nobody is named who cannot be booked");
   } finally { await r.close(); }
 });

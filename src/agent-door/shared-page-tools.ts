@@ -34,7 +34,8 @@ export function sharedPageTools({ sharedPages }: AppServices): ToolDefinition[] 
       scope: "dial:write", readOnly: false, input: pageInput, outputSchema: objectOutput,
       classes: ["live", "external"], clauses: ["TEAM-003"], classify: publicPage,
       revisionType: "string", revision: async args => args.id ? (await sharedPages.pages.get(args.id))?.updatedAt ?? null : null,
-      summary: args => ({ target: { ...(args.id ? { id: args.id } : {}), name: args.name }, items: [`Publish shared page at /book/${args.handle}/${args.slug}`, `Name: ${args.name}`, `Title: ${args.title}`, `Description: ${args.description}`, `Event types: ${args.eventTypeIds.join(", ")}`] }),
+      summary: async args => ({ target: { ...(args.id ? { id: args.id } : {}), name: args.name }, items: [`Publish shared page at /book/${args.handle}/${args.slug}`, `Name: ${args.name}`, `Title: ${args.title}`, `Description: ${args.description}`,
+        ...(await sharedPages.members([...new Set(args.eventTypeIds)].sort())).map(({ event, profile }) => `Books ${profile.name}: ${event.title}, ${event.durationMinutes} minutes`)] }),
       async run({ id: pageId, ...input }, { origin }) {
         if (pageId && !await sharedPages.pages.get(pageId)) throw pageMissing();
         const members = await sharedPages.members([...new Set(input.eventTypeIds)].sort()),people = new Set(members.map(({ profile }) => profile.id));

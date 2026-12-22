@@ -35,7 +35,7 @@ function PublicProfileContent({ handle }: { handle: string }) {
     } catch { if (current === epoch.current) setError("This profile could not be loaded. Please retry."); }
   }, [handle]);
   useEffect(() => { void load(); return () => { epoch.current += 1; }; }, [load]);
-  const others = useOpenPeople(data?.eventTypes.length === 0);
+  const { people: others } = useOpenPeople(data?.eventTypes.length === 0);
   if (missing) return <PublicRecoveryPage />;
   if (!data) return <PublicTheme><PublicHeader /><main className="pb-loading">{error ? <><p role="alert">{error}</p><button type="button" className="pb-secondary-button" disabled={!hydrated} onClick={() => void load()}>Reload profile</button></> : "Loading this booking profile…"}</main></PublicTheme>;
   const { profile, eventTypes } = data;
