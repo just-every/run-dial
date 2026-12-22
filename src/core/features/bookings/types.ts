@@ -1,5 +1,6 @@
 import type { ClickIds } from "../analytics";
 import type { BookingAttribution } from "./link-context";
+import type { BookingMessage } from "./messages";
 import type { EventQuestionInput, EventTypeRecord } from "../event-types";
 import type { MailAttachment } from "../../platform/mail";
 import type { BookingCancellationTemplate, NoticeMetadata } from "../delivery";
@@ -32,6 +33,8 @@ export type BookingHistoryEntry = {
   newStartAt: string | null;
   reason: string | null;
   createdAt: string;
+  /** The message this booking or change came from, when whoever made it named one. */
+  message?: BookingMessage;
 };
 export type BookingDelivery = Partial<NoticeMetadata> & {
   confirmationSuppressed?: boolean;

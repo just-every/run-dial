@@ -518,7 +518,7 @@ Gap: Role refusals carried by `OPER-001`.
 
 BOOK-010 is done: History.
 
-Evidence: `tests/booking-wire.test.mjs`, `src/core/features/bookings/service.ts`, `tests/agent-door/booking-carry.test.mjs`
+Evidence: `tests/booking-wire.test.mjs`, `src/core/features/bookings/service.ts`, `tests/agent-door/booking-carry.test.mjs`, `tests/agent-door/message-to-booking.test.mjs`
 
 Gap: None.
 
@@ -998,7 +998,7 @@ Gap: None.
 
 AGENT-001 is partial: Agent authority, limits and audit.
 
-Evidence: `src/agent-door/booking-actions.ts`, `tests/agent-door/scheduling-policy.test.mjs`, `tests/agent-door/booking-opportunity.test.mjs`, `tests/agent-door/offer-policy.test.mjs`, `tests/agent-door/offered-times.test.mjs`, `tests/agent-door/owner-recovery.test.mjs`, `tests/agent-door/capacity.test.mjs`, `tests/agent-door/booking-carry.test.mjs`, `tests/agent-door/customer-told.test.mjs`
+Evidence: `src/agent-door/booking-actions.ts`, `tests/agent-door/scheduling-policy.test.mjs`, `tests/agent-door/booking-opportunity.test.mjs`, `tests/agent-door/offer-policy.test.mjs`, `tests/agent-door/offered-times.test.mjs`, `tests/agent-door/owner-recovery.test.mjs`, `tests/agent-door/capacity.test.mjs`, `tests/agent-door/booking-carry.test.mjs`, `tests/agent-door/customer-told.test.mjs`, `tests/agent-door/message-to-booking.test.mjs`
 
 Gap: Synchronous scheduling, dated capacity, named private offers, booking changes, deal links, stops and current outcomes on the native host. Finer event and invitee grants, queued work, proposal editing and full admin audit remain.
 

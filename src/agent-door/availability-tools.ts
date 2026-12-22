@@ -8,6 +8,7 @@ import { bookingLimitsSchema } from "../core/features/availability/booking-limit
 import { hasSupportedInstantPrecision } from "../core/shared/instants";
 import { availabilityScheduleTools } from "./availability-schedule-tools";
 import { capacityTool } from "./capacity-tool";
+import { localTime } from "./reply-facts";
 import { eventChangeClasses,eventIdInput,eventRecord,eventWrite } from "./event-tool-support";
 import { nativeTool,objectOutput,required,standard } from "./native-tool";
 
@@ -83,7 +84,7 @@ export function availabilityTools(services: AppServices): ToolDefinition[] {
     }),
     nativeTool({
       ...read, scope: "dial:availability", name: "dial.availability.slots", title: "List available times",
-      description: "Read one week of native published slots from a host date. Omit week to start today. No hold. Booking rechecks conflicts.",
+      description: "Read one week of native published slots from a host date. Omit week to start today. local is the start in the visitor's zone, or in the host's when you give no inviteeTimezone; book with the slot's startAt. No hold. Booking rechecks conflicts.",
       input: z.object({ eventTypeId: eventIdInput.shape.id, week: hostDateSchema.optional(),
         inviteeTimezone: ianaTimeZoneSchema.optional(), durationMinutes: z.number().int().min(5).max(480).optional() }).strict(),
       clauses: ["AVAIL-001", "AVAIL-004", "EVENT-011"],
@@ -96,7 +97,8 @@ export function availabilityTools(services: AppServices): ToolDefinition[] {
           args.inviteeTimezone, new Date(ctx.now()), args.durationMinutes));
         if ("kind" in result) throw refusal(result.kind);
         if (result.state !== "available") throw refusal("calendar_unavailable");
-        return { result: { week: result.week, hostTimezone: profile.timezone, slots: result.slots, calendarRequired: result.calendarRequired } };
+        const timezone = event.bookingPolicy?.lockedTimezone ?? args.inviteeTimezone ?? profile.timezone;
+        return { result: { week: result.week, hostTimezone: profile.timezone, timezone, slots: result.slots.map(slot => ({ ...slot, local: localTime(slot.startAt, timezone) })), calendarRequired: result.calendarRequired } };
       },
     }),
     capacityTool(services),

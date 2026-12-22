@@ -2,6 +2,7 @@ import { attributionKeys } from "../core/features/bookings/link-context";
 import type { AppServices } from "../core/app/services";
 import type { BookingDelivery, BookingOccurrence, BookingRecord } from "../core/features/bookings/types";
 import { explainMailFailure } from "../core/shared/mail-refusals";
+import { customerTimes } from "./reply-facts";
 import { nativeResource, recordCount, resourceText } from "./resource-definition";
 
 /** Delivery payloads and email bodies carry capabilities, including nested frozen mail. */
@@ -29,7 +30,7 @@ export function safeBooking(booking: BookingRecord) {
     state: booking.state, imported: Boolean(booking.imported), calendarState: booking.calendarState, meetingState: booking.meetingState,
     createdAt: booking.createdAt, updatedAt: booking.updatedAt, cancelledAt: booking.cancelledAt,
     cancelledReason: booking.cancelledReason ? resourceText(booking.cancelledReason) : null,
-    occurrence: booking.occurrence,
+    occurrence: booking.occurrence, customer: customerTimes(booking),
     answers: booking.answers.map(answer => ({
       key: answer.key, label: resourceText(answer.label), kind: answer.kind,
       value: Array.isArray(answer.value) ? answer.value.map(resourceText) : resourceText(answer.value),

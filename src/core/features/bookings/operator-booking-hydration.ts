@@ -47,7 +47,7 @@ type DeliveryRow = NoticeMetadata & { id: string; kind: BookingDelivery["kind"];
 type AttendanceRow = { status: string; note: string; operatorId: string; markedAt: string };
 type CalendarConflictRow = BookingCalendarConflict;
 type BookingAnswerRow = AnswerRow & { bookingId: string };
-type BookingHistoryRow = HistoryRow & { bookingId: string };
+type BookingHistoryRow = HistoryRow & { bookingId: string; messageJson: string | null };
 type BookingDeliveryRow = DeliveryRow & { bookingId: string };
 type BookingAttendanceRow = AttendanceRow & { bookingId: string };
 type BookingCalendarConflictRow = CalendarConflictRow & { bookingId: string };
@@ -71,7 +71,7 @@ export async function hydrateOperatorBookings(binding: D1Database, rows: Operato
   const idSet = "IN (SELECT value FROM json_each(?))";
   const [answers, history, deliveries, attendance, calendarConflicts, presentations, policies] = await Promise.all([
     binding.prepare(`SELECT booking_id AS bookingId, question_key AS key, question_label AS label, question_kind AS kind, value_json AS valueJson FROM booking_answers WHERE booking_id ${idSet} ORDER BY created_at`).bind(bookingIdsJson).all<BookingAnswerRow>(),
-    binding.prepare(`SELECT booking_id AS bookingId, id, occurrence_id AS occurrenceId, action, actor_type AS actorType, actor_id AS actorId, previous_start_at AS previousStartAt, new_start_at AS newStartAt, reason, created_at AS createdAt FROM booking_history WHERE booking_id ${idSet} UNION ALL SELECT booking_id AS bookingId,id,occurrence_id AS occurrenceId,action,actor_type AS actorType,actor_id AS actorId,NULL AS previousStartAt,NULL AS newStartAt,reason,created_at AS createdAt FROM booking_request_history WHERE booking_id ${idSet}
+    binding.prepare(`SELECT booking_id AS bookingId, id, occurrence_id AS occurrenceId, action, actor_type AS actorType, actor_id AS actorId, previous_start_at AS previousStartAt, new_start_at AS newStartAt, reason, created_at AS createdAt, message_json AS messageJson FROM booking_history WHERE booking_id ${idSet} UNION ALL SELECT booking_id AS bookingId,id,occurrence_id AS occurrenceId,action,actor_type AS actorType,actor_id AS actorId,NULL AS previousStartAt,NULL AS newStartAt,reason,created_at AS createdAt,NULL AS messageJson FROM booking_request_history WHERE booking_id ${idSet}
       UNION ALL ${paymentHistory(idSet)} ORDER BY createdAt`).bind(bookingIdsJson,bookingIdsJson,bookingIdsJson,bookingIdsJson).all<BookingHistoryRow>(),
     binding.prepare(`SELECT ${noticeColumns}, booking_id AS bookingId, id, kind, occurrence_id AS occurrenceId, payload_json AS payloadJson, state, attempts, last_error_code AS lastErrorCode, created_at AS createdAt, succeeded_at AS succeededAt FROM delivery_outbox d WHERE booking_id ${idSet} ORDER BY created_at`).bind(bookingIdsJson).all<BookingDeliveryRow>(),
     binding.prepare(`SELECT booking_id AS bookingId, status, note, marked_by_operator_id AS operatorId, marked_at AS markedAt FROM booking_attendance WHERE booking_id ${idSet}`).bind(bookingIdsJson).all<BookingAttendanceRow>(),
@@ -84,7 +84,7 @@ export async function hydrateOperatorBookings(binding: D1Database, rows: Operato
   const policyById = new Map(policies.results.map(({ bookingId, ...policy }) => [bookingId, policy]));
   const presentationById = new Map(presentations.results.map(row => [row.bookingId, row]));
   const answersByBooking = groupByBookingId(answers.results, (row) => ({ key: row.key, label: row.label, kind: row.kind, valueJson: row.valueJson }));
-  const historyByBooking = groupByBookingId(history.results, (row) => ({ id: row.id, occurrenceId: row.occurrenceId, action: row.action, actorType: row.actorType, actorId: row.actorId, previousStartAt: row.previousStartAt, newStartAt: row.newStartAt, reason: row.reason, createdAt: row.createdAt }));
+  const historyByBooking = groupByBookingId(history.results, (row) => ({ id: row.id, occurrenceId: row.occurrenceId, action: row.action, actorType: row.actorType, actorId: row.actorId, previousStartAt: row.previousStartAt, newStartAt: row.newStartAt, reason: row.reason, createdAt: row.createdAt, ...(row.messageJson ? { message: JSON.parse(row.messageJson) as BookingHistoryEntry["message"] } : {}) }));
   const deliveriesByBooking = groupByBookingId(deliveries.results, (row) => row);
   const attendanceByBooking = groupByBookingId(attendance.results, (row) => ({ status: row.status, note: row.note, operatorId: row.operatorId, markedAt: row.markedAt }));
   const conflictsByBooking = groupByBookingId(calendarConflicts.results, (row) => ({ id: row.id, occurrenceId: row.occurrenceId, providerEventId: row.providerEventId, providerUpdatedAt: row.providerUpdatedAt, canonicalStartAt: row.canonicalStartAt, canonicalEndAt: row.canonicalEndAt, canonicalLocation: row.canonicalLocation, externalStartAt: row.externalStartAt, externalEndAt: row.externalEndAt, externalLocation: row.externalLocation, state: row.state, createdAt: row.createdAt }));
@@ -145,7 +145,7 @@ function toOperatorDelivery(row: DeliveryRow): BookingDelivery {
 function paymentHistory(idSet: string) {
   const reference = (column: string) => `CASE WHEN ${column} IS NOT NULL THEN ' · Stripe ' || ${column} ELSE '' END`;
   return `SELECT booking_id AS bookingId, id, NULL AS occurrenceId, 'payment_received' AS action, 'invitee' AS actorType, NULL AS actorId, NULL AS previousStartAt, NULL AS newStartAt,
-      printf('%s $%.2f USD', CASE kind WHEN 'deposit' THEN 'Deposit' ELSE 'Payment' END, amount_cents / 100.0) || ${reference("COALESCE(payment_intent_id, checkout_session_id)")} AS reason, paid_at AS createdAt FROM booking_payments WHERE booking_id ${idSet}
+      printf('%s $%.2f USD', CASE kind WHEN 'deposit' THEN 'Deposit' ELSE 'Payment' END, amount_cents / 100.0) || ${reference("COALESCE(payment_intent_id, checkout_session_id)")} AS reason, paid_at AS createdAt, NULL AS messageJson FROM booking_payments WHERE booking_id ${idSet}
     UNION ALL SELECT booking_id AS bookingId, id, NULL AS occurrenceId, 'payment_' || kind AS action, CASE actor_type WHEN 'policy' THEN 'system' ELSE actor_type END AS actorType, actor_id AS actorId, NULL AS previousStartAt, NULL AS newStartAt,
-      printf('$%.2f USD %s · %s', amount_cents / 100.0, status, reason) || CASE WHEN failure_code IS NOT NULL THEN ' · ' || failure_code ELSE '' END || ${reference("processor_ref")} AS reason, created_at AS createdAt FROM payment_movements WHERE booking_id ${idSet}`;
+      printf('$%.2f USD %s · %s', amount_cents / 100.0, status, reason) || CASE WHEN failure_code IS NOT NULL THEN ' · ' || failure_code ELSE '' END || ${reference("processor_ref")} AS reason, created_at AS createdAt, NULL AS messageJson FROM payment_movements WHERE booking_id ${idSet}`;
 }

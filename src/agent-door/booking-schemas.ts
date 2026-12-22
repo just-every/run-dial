@@ -24,7 +24,8 @@ export const bookingList = z.object({
   order: z.literal("created").optional(),
   limit: z.number().int().min(1).max(500).default(100),
   offset: z.number().int().min(0).default(0),
-  deliveryFailed: z.boolean().optional(), query: z.string().trim().min(1).max(160).optional(),
+  deliveryFailed: z.boolean().optional(),
+  query: z.string().trim().min(1).max(160).optional().describe("Find one customer's bookings by part of the name, by email address or by phone number as they write it, or find what a message led to by its reference."),
 }).strict().superRefine((input, context) => {
   if (Boolean(input.installationId) !== Boolean(input.opportunityId))
     context.addIssue({ code: "custom", message: "Supply installationId and opportunityId together." });

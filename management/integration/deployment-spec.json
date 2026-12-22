@@ -666,6 +666,12 @@
       "name": "0111_business_country.sql",
       "sha256": "6af95cabd16dd70ed1e4c48fcc1238947394bfb0ddb4015ea37413a97a5353a0",
       "sql": "-- The country whose local phone numbers clients write, when the owner states it.\n-- NULL leaves it to the host's time zone; no stored phone number is read again.\nALTER TABLE host_profiles ADD COLUMN country TEXT;\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0113_booking_messages.sql",
+      "sha256": "14b869bca741cc63e1c4ff4bac2a342b1c56e3e3be76a891dd383680a2eeefa5",
+      "sql": "-- The message, call note or other request that led to a booking or change, as the\n-- tool that holds it names it: {\"reference\": text, \"link\": https URL, optional}.\n-- NULL where nobody named one. No text of the message is kept here.\nALTER TABLE booking_history ADD COLUMN message_json TEXT CHECK (message_json IS NULL OR (\n  json_valid(message_json) AND json_type(message_json, '$.reference') IS 'text'\n  AND (json_type(message_json, '$.link') IS NULL OR json_extract(message_json, '$.link') LIKE 'https://%')));\nCREATE INDEX booking_history_message_idx ON booking_history(json_extract(message_json, '$.reference')) WHERE message_json IS NOT NULL;\n"
     }
   ],
   "compatibilityDate": "2026-09-08",
