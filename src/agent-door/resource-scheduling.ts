@@ -24,8 +24,9 @@ async function canReadPollHistory(runtime: Runtime, ctx: ResourceContext, partic
 export function schedulingResources(services: AppServices, runtime: Runtime) {
   return [
     nativeResource("hosts", "Host profile", async id => {
-      const profile = await services.hostProfile.getProfile();
-      if (!profile || profile.id !== id) return null;
+      const first = await services.hostProfile.getProfile();
+      const profile = first?.id === id ? first : await services.hostProfile.people.get(id);
+      if (!profile) return null;
       return {
         id: profile.id, handle: profile.handle, name: resourceText(profile.name), title: resourceText(profile.title),
         biography: resourceText(profile.biography), timezone: profile.timezone,

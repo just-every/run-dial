@@ -4,11 +4,11 @@ Dial is a self-hosted scheduler for one business or one independent host. Client
 
 ## Who it is for
 
-Dial is for a single host: a consultant, a clinic, a studio, a small business that takes appointments. You set up one host profile and one or more event types, such as a 30-minute intro call. You can invite other people to run the workspace with you, and they all have the same access.
+Dial is for a small business that takes appointments: a consultant, a clinic, a studio. You set up a host profile and one or more event types, such as a 30-minute intro call. If several people take bookings, your agent can give each of them [a page, hours and bookings of their own](booking-page.md#more-than-one-person). You can invite other people to run the workspace with you, and they all have the same access.
 
 An event type can be free or paid. For a paid one, you connect your own Stripe account and set a price in US dollars, or a price for each length you offer; see [Stripe payments](install.md#stripe-payments-optional). Your client pays on Stripe's checkout page while Dial holds the time for 10 minutes, and the booking is confirmed only when Stripe's signed payment event reaches Dial. The receipt, the client's manage page, the emails and your booking record show the amount and Stripe's reference. You can take a deposit and have Dial email your client a link to pay the balance before the meeting, and state a cancellation policy: cancelling inside the free window refunds your client automatically, and after it a late-cancellation fee you stated is charged to a card your client agreed to save; a no-show fee works the same way after you mark the no-show. You refund in full or in part, with a reason, from the booking record. Without a cancellation policy, your client's own cancellation refunds nothing automatically. Turn on Stripe Tax to add US sales tax by your client's billing address: the tax is shown before they pay and on their receipt. Every payment sends one receipt with your business name, the amount, the tax and Stripe's reference to your client and to you, and you can invoice an unpaid booking from its record on an invoice Stripe hosts. Try a paid event type in Stripe's test mode before you take real payments.
 
-If you need several hosts or team round-robin, Dial is not the right tool. See [what Dial does not do](#what-dial-does-not-do).
+If you need a connected calendar for each person, weighted round-robin or meetings with several hosts at once, Dial is not the right tool. See [what Dial does not do](#what-dial-does-not-do).
 
 ## How a booking works
 
@@ -37,8 +37,8 @@ Read [Your booking page](booking-page.md) for every setting, and [Calendar and e
 
 Dial stays small on purpose. It does not offer:
 
-- Multiple hosts or workspaces, or roles and permissions.
-- Team round-robin or collective scheduling.
+- Multiple workspaces, or roles and permissions. Other people who take bookings get no sign-in or connected calendar of their own.
+- Weights or priorities in sharing out bookings, or meetings that need several hosts at once.
 - Group events, classes, waitlists or resource capacity.
 - Extra guests on a booking.
 - Bookings that wait for your approval before they are confirmed.

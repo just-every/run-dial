@@ -35,14 +35,16 @@ export const entitlementRoutes=new Hono<AppEnvironment>()
  })
  .get('/api/public/book/:handle/:slug/products',validate('param',publicEvent),async c=>{
   const {handle,slug}=c.req.valid('param'),services=c.get('services');
-  const profile=await services.hostProfile.getPublicProfile(handle);
+  // A page shared by several people sells nothing.
+  if(await services.sharedPages.pages.find(handle,slug))return c.json([]);
+  const profile=await services.hostProfile.getPublicProfile(handle,slug);
   const event=profile?await services.eventTypes.resolvePublishedEventForPublicRequest(slug):undefined;
   if(!event||event.status!=='published')return apiError(c,404,'event_not_available','This event type is not available.');
   return c.json(await services.payments.entitlements.offered(event.id));
  })
  .post('/api/public/book/:handle/:slug/credit',validate('param',publicEvent),validate('json',z.object({email:z.string().trim().email().max(320),code:z.string().min(1).max(200).optional(),durationMinutes:z.number().int().min(5).max(480).optional()}).strict()),async c=>{
   const {handle,slug}=c.req.valid('param'),services=c.get('services'),input=c.req.valid('json');
-  const profile=await services.hostProfile.getPublicProfile(handle);
+  const profile=await services.hostProfile.getPublicProfile(handle,slug);
   const event=profile?await services.eventTypes.resolvePublishedEventForPublicRequest(slug):undefined;
   if(!event||event.status!=='published')return apiError(c,404,'event_not_available','This event type is not available.');
   const quote=await services.payments.quote(event.id,input.durationMinutes??event.durationMinutes);
@@ -54,7 +56,7 @@ export const entitlementRoutes=new Hono<AppEnvironment>()
  })
  .post('/api/public/book/:handle/:slug/products/:product/purchase',validate('param',publicProduct),validate('json',z.object({email:z.string().trim().email().max(320),idempotencyKey:z.string().uuid()}).strict()),async c=>{
   const {handle,slug,product}=c.req.valid('param'),services=c.get('services');
-  const profile=await services.hostProfile.getPublicProfile(handle);
+  const profile=await services.hostProfile.getPublicProfile(handle,slug);
   const event=profile?await services.eventTypes.resolvePublishedEventForPublicRequest(slug):undefined;
   if(!event||event.status!=='published')return apiError(c,404,'event_not_available','This event type is not available.');
   const input=c.req.valid('json'),result=await services.payments.entitlements.purchase(event.id,product,input.email,input.idempotencyKey,`/book/${handle}/${slug}`);

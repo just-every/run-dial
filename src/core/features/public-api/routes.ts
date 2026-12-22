@@ -36,7 +36,7 @@ export const publicApiRoutes=new Hono<ApiEnvironment>()
     const query=c.req.valid("query"),credential=c.get("apiCredential");
     const profile=await hostAllowed(c,credential),event=await c.get("services").eventTypes.getEventType(query.eventTypeId);
     if(!profile||!event||!await eventAllowed(c,credential,event.id))return refusal(c,404,"not_found","This event type does not exist.");
-    const result=await c.get("services").availability.listPublicWeek(profile.handle,event.slug,query.week,query.inviteeTimezone,new Date(),query.durationMinutes);
+    const result=await c.get("services").availability.listPublicWeek(event.person?.handle??profile.handle,event.slug,query.week,query.inviteeTimezone,new Date(),query.durationMinutes);
     if(!result)return refusal(c,404,"not_found","This event type is not publicly available.");
     if("kind" in result)return refusal(c,422,result.kind,"The event selection is unavailable.");
     return c.json(result,result.state==="temporarily_unavailable"?503:200);
@@ -60,9 +60,9 @@ export const publicApiRoutes=new Hono<ApiEnvironment>()
     const event=await services.eventTypes.getEventType(body.eventTypeId),profile=await hostAllowed(c,credential);
     if(!event||!profile||!await eventAllowed(c,credential,event.id))return refusal(c,404,"not_found","This event type does not exist.");
     return idempotent(c,body,async()=>{
-      const selected=await services.bookings.issuePublicSelection(profile.handle,event.slug,body.startAt,body.inviteeTimezone,body.durationMinutes);
+      const handle=event.person?.handle??profile.handle,selected=await services.bookings.issuePublicSelection(handle,event.slug,body.startAt,body.inviteeTimezone,body.durationMinutes);
       if(selected.kind!=="issued")return {status:selected.kind==="calendar_unavailable"?503:422,body:error(selected.kind)};
-      const result=await services.bookings.confirmPublic({...body,handle:profile.handle,slug:event.slug,nonce:selected.nonce.nonce});
+      const result=await services.bookings.confirmPublic({...body,handle,slug:event.slug,nonce:selected.nonce.nonce});
       if(result.kind==="created"||result.kind==="replayed"){
         const booking=result.booking.bookingReference?await services.bookings.getForOperator(result.booking.bookingReference):undefined;
         if(!booking)throw new Error("api_booking_missing");

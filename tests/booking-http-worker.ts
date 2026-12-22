@@ -13,6 +13,9 @@ import type { AppEnvironment } from "../src/core/app/context";
 import type { AppServices } from "../src/core/app/services";
 import { EventTypesRepository, EventTypesService } from "../src/core/features/event-types";
 import { eventTypeRoutes } from "../src/core/features/event-types/routes";
+import { PeopleRepository } from "../src/core/features/host-profile/people";
+import { SharedPagesRepository } from "../src/core/features/shared-pages/repository";
+import { SharedPagesService } from "../src/core/features/shared-pages/service";
 import { HostProfileRepository } from "../src/core/features/host-profile/repository";
 import { HostProfileService } from "../src/core/features/host-profile/service";
 import { OperatorsService } from "../src/core/features/operators";
@@ -56,22 +59,24 @@ export default {
 };
 
 function servicesFor(binding: D1Database) {
-  const hostProfile = new HostProfileService(new HostProfileRepository(binding));
+  const hostProfile = new HostProfileService(new HostProfileRepository(binding), new PeopleRepository(binding));
   const eventTypes = new EventTypesService(new EventTypesRepository(binding), hostProfile);
   const bookingLinks = new BookingLinksService(new BookingLinksRepository(binding), eventTypes, runtime.SESSION_SECRET);
   const availability = new AvailabilityService(new AvailabilityRepository(binding), hostProfile, eventTypes, calendar, bookingLinks);
   const payments = new PaymentsService(binding, runtime, new ProcessorRequestsRepository(binding));
+  const bookings = new BookingsService(new BookingsRepository(binding), availability, hostProfile, eventTypes, runtime, {
+    probes: new CalendarDeletionProbesRepository(binding), inspect: async () => { throw new Error("The booking HTTP Worker has no calendar provider."); },
+  }, new EventConfirmationLanguages(binding), bookingLinks, payments);
   return {
     payments,
+    sharedPages: new SharedPagesService(new SharedPagesRepository(binding), eventTypes, hostProfile, availability, bookings, payments),
     operators: new OperatorsService(binding, runtime),
     hostProfile,
     eventTypes,
     bookingLinks,
     availability,
     invitationManage: new InvitationManageService(binding, runtime),
-    bookings: new BookingsService(new BookingsRepository(binding), availability, hostProfile, eventTypes, runtime, {
-      probes: new CalendarDeletionProbesRepository(binding), inspect: async () => { throw new Error("The booking HTTP Worker has no calendar provider."); },
-    }, new EventConfirmationLanguages(binding), bookingLinks, payments),
+    bookings,
     spaSurface: { async serve(_request: Request, status: number) { return new Response("surface", { status }); } },
   };
 }

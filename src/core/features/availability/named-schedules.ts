@@ -1,12 +1,16 @@
 import { createId, nowIso } from "../../shared/ids";
 import { nextEventTimestampSql } from "../../shared/event-revision";
+import { personOfEvent, type PersonFilter } from "../../shared/people-sql";
 import { usFederalHolidays } from "./us-holidays";
 import { datePlus } from "./timezone";
 import type { NamedSchedule, ScheduleInput } from "./schedule-input";
 import type { DateAvailabilityOverrideRecord } from "../event-types";
 
-type Row = { id: string; name: string; windows_json: string; block_us_holidays: number; reopened_holidays_json: string; time_off_json: string; is_default: number; created_at: string; updated_at: string; eventCount: number };
-const projection = (row: Row): NamedSchedule => ({ id: row.id, name: row.name, windows: JSON.parse(row.windows_json), blockUsHolidays: Boolean(row.block_us_holidays), reopenedHolidays: JSON.parse(row.reopened_holidays_json), timeOff: JSON.parse(row.time_off_json), isDefault: Boolean(row.is_default), createdAt: row.created_at, updatedAt: row.updated_at, eventCount: row.eventCount });
+/** One person's usual hours, as a condition on availability_schedules; binds the person when there is one. */
+export const usualHours = (person?: string | null) => person ? "host_default = 1 AND host_id = ?" : "is_default = 1";
+
+type Row = { id: string; name: string; windows_json: string; block_us_holidays: number; reopened_holidays_json: string; time_off_json: string; is_default: number; host_id: string | null; host_default: number; created_at: string; updated_at: string; eventCount: number };
+const projection = (row: Row): NamedSchedule => ({ id: row.id, name: row.name, windows: JSON.parse(row.windows_json), blockUsHolidays: Boolean(row.block_us_holidays), reopenedHolidays: JSON.parse(row.reopened_holidays_json), timeOff: JSON.parse(row.time_off_json), isDefault: Boolean(row.is_default || row.host_default), ...(row.host_id ? { personId: row.host_id } : {}), createdAt: row.created_at, updatedAt: row.updated_at, eventCount: row.eventCount });
 const readSql = "SELECT s.*, (SELECT count(*) FROM event_schedule_bindings b WHERE b.schedule_id = s.id) AS eventCount FROM availability_schedules s";
 
 /** A random ULID-shaped id per materialized window row, made inside one INSERT ... SELECT. */
@@ -47,10 +51,12 @@ export function bindEvent(binding: D1Database, eventId: string, scheduleId: stri
 /** Shared windows are materialized atomically so all existing booking paths see the same hours. */
 export class NamedSchedules {
   constructor(private readonly binding: D1Database) {}
-  async list() { return (await this.binding.prepare(`${readSql} ORDER BY s.name, s.id`).all<Row>()).results.map(projection); }
+  async list(person?: PersonFilter) { return (await this.binding.prepare(`${readSql} ${person === undefined ? "" : "WHERE s.host_id IS ?"} ORDER BY s.name, s.id`).bind(...(person === undefined ? [] : [person])).all<Row>()).results.map(projection); }
   async get(id: string) { const row = await this.binding.prepare(`${readSql} WHERE s.id = ?`).bind(id).first<Row>(); return row ? projection(row) : undefined; }
-  /** Your hours: the one schedule every event uses unless it names another or keeps its own. */
-  async yours() { const row = await this.binding.prepare(`${readSql} WHERE s.is_default = 1`).first<Row>(); return row ? projection(row) : undefined; }
+  /** Your hours: the one schedule every event uses unless it names another or keeps its own. Another person has theirs. */
+  async yours(person?: string | null) { const row = await this.binding.prepare(`${readSql} WHERE ${usualHours(person)}`).bind(...(person ? [person] : [])).first<Row>(); return row ? projection(row) : undefined; }
+  /** The usual hours, holidays and time off of the person whose event this is. */
+  private async yoursFor(eventId: string) { const row = await this.binding.prepare(`${readSql} WHERE CASE WHEN ${personOfEvent("?1")} IS NULL THEN s.is_default = 1 ELSE s.host_default = 1 AND s.host_id = ${personOfEvent("?1")} END`).bind(eventId).first<Row>(); return row ? projection(row) : undefined; }
   async forEvent(eventId: string) { const row = await this.binding.prepare(`${readSql} WHERE s.id = (SELECT schedule_id FROM event_schedule_bindings WHERE event_type_id = ?)`).bind(eventId).first<Row>(); return row ? projection(row) : undefined; }
   async replaceWindows(eventId: string, windows: ScheduleInput["windows"]) {
     const schedule = await this.forEvent(eventId);
@@ -62,17 +68,17 @@ export class NamedSchedules {
     ]);
     return true;
   }
-  async save(input: ScheduleInput, id = createId()) {
+  async save(input: ScheduleInput, id = createId(), person?: string | null) {
     const now = nowIso();
     await this.binding.batch([
-      this.binding.prepare(`INSERT INTO availability_schedules (id,name,windows_json,block_us_holidays,reopened_holidays_json,time_off_json,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,windows_json=excluded.windows_json,block_us_holidays=excluded.block_us_holidays,reopened_holidays_json=excluded.reopened_holidays_json,time_off_json=excluded.time_off_json,updated_at=excluded.updated_at`).bind(id, input.name, JSON.stringify(input.windows), Number(input.blockUsHolidays), JSON.stringify(input.reopenedHolidays), JSON.stringify(input.timeOff), now, now),
+      this.binding.prepare(`INSERT INTO availability_schedules (id,name,windows_json,block_us_holidays,reopened_holidays_json,time_off_json,created_at,updated_at,host_id) VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,windows_json=excluded.windows_json,block_us_holidays=excluded.block_us_holidays,reopened_holidays_json=excluded.reopened_holidays_json,time_off_json=excluded.time_off_json,updated_at=excluded.updated_at`).bind(id, input.name, JSON.stringify(input.windows), Number(input.blockUsHolidays), JSON.stringify(input.reopenedHolidays), JSON.stringify(input.timeOff), now, now, person ?? null),
       ...materializeSchedule(this.binding, id, now),
     ]);
     return (await this.get(id))!;
   }
-  /** Your holidays and time off close dates on every event, whichever hours it uses (AVAIL-011). */
-  async applyClosures(overrides: DateAvailabilityOverrideRecord[], firstDate: string, days: number) {
-    const schedule = await this.yours();
+  /** Your holidays and time off close dates on every event of yours, whichever hours it uses (AVAIL-011). */
+  async applyClosures(eventId: string, overrides: DateAvailabilityOverrideRecord[], firstDate: string, days: number) {
+    const schedule = await this.yoursFor(eventId);
     if (!schedule) return overrides;
     const holidays = new Set<string>();
     if (schedule.blockUsHolidays) for (const year of new Set([Number(firstDate.slice(0, 4)), Number(datePlus(firstDate, days - 1).slice(0, 4))])) {

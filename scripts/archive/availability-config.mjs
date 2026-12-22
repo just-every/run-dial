@@ -7,7 +7,7 @@ export function validateAvailabilityConfig(name, row) {
   }
   if (name === 'availability_schedules') {
     const windows = JSON.parse(row.windows_json), reopened = JSON.parse(row.reopened_holidays_json), off = JSON.parse(row.time_off_json);
-    if (typeof row.name !== 'string' || !row.name.trim() || row.name.length > 120 || ![0, 1].includes(row.block_us_holidays) || ![0, 1].includes(row.is_default) || !Array.isArray(windows) || windows.length > 1000 || windows.some(w => !w || !Number.isInteger(w.weekday) || w.weekday < 0 || w.weekday > 6 || !Number.isInteger(w.startMinute) || !Number.isInteger(w.endMinute) || w.startMinute < 0 || w.endMinute > 1440 || w.startMinute >= w.endMinute)) throw new Error('archive-invalid-availability-schedule');
+    if (typeof row.name !== 'string' || !row.name.trim() || row.name.length > 120 || ![0, 1].includes(row.block_us_holidays) || ![0, 1].includes(row.is_default) || ![0, 1].includes(row.host_default) || !(row.host_id === null ? row.host_default === 0 : typeof row.host_id === 'string' && row.is_default === 0) || !Array.isArray(windows) || windows.length > 1000 || windows.some(w => !w || !Number.isInteger(w.weekday) || w.weekday < 0 || w.weekday > 6 || !Number.isInteger(w.startMinute) || !Number.isInteger(w.endMinute) || w.startMinute < 0 || w.endMinute > 1440 || w.startMinute >= w.endMinute)) throw new Error('archive-invalid-availability-schedule');
     for (let day = 0; day < 7; day++) {
       const ordered = windows.filter(w => w.weekday === day).sort((a, b) => a.startMinute - b.startMinute);
       if (ordered.some((w, i) => i > 0 && ordered[i - 1].endMinute > w.startMinute)) throw new Error('archive-overlapping-schedule');
@@ -26,7 +26,9 @@ export function validateYourHours(tables) {
 }
 
 export function validateAvailabilityReferences(db) {
-  if (db.prepare("SELECT scope FROM booking_limit_policies WHERE scope<>'host' AND NOT EXISTS (SELECT 1 FROM event_types WHERE id=scope)").get()) throw new Error('archive-orphaned-booking-limits');
+  if (db.prepare('SELECT id FROM availability_schedules WHERE host_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM api_hosts WHERE id=host_id)').get()) throw new Error('archive-orphaned-schedule');
+  // A scope is the first person ('host'), one event type or another person.
+  if (db.prepare("SELECT scope FROM booking_limit_policies WHERE scope<>'host' AND NOT EXISTS (SELECT 1 FROM event_types WHERE id=scope) AND NOT EXISTS (SELECT 1 FROM api_hosts WHERE id=scope)").get()) throw new Error('archive-orphaned-booking-limits');
   const order = windows => windows.map(({ weekday, startMinute, endMinute }) => [weekday, startMinute, endMinute]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   for (const binding of db.prepare('SELECT b.event_type_id,s.windows_json FROM event_schedule_bindings b JOIN availability_schedules s ON s.id=b.schedule_id').all()) {
     const stored = db.prepare('SELECT weekday,start_minute AS startMinute,end_minute AS endMinute FROM recurring_availability_windows WHERE event_type_id=?').all(binding.event_type_id);

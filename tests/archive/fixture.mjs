@@ -14,6 +14,21 @@ export const copyReport = {
   accepted_at: '2026-10-07T00:01:02.003Z', created_at: '2026-10-06T23:58:59.001Z', updated_at: '2026-10-07T00:01:02.003Z',
 };
 const end = '2026-10-07T01:00:00.000Z';
+export const secondPerson = '01K6Z21FDK9C9E2RVFQDBCGD54';
+// Another person with their own page, event, usual hours, limits and one booking at the first person's time,
+// taken through the page both people share.
+// Each row starts as a copy of the first row of its table.
+const secondPersonRows = {
+  api_hosts: { id: secondPerson, operator_id: null, handle: 'robin', name: 'Robin Hale', title: 'Planning coach', biography: 'Helps teams plan.', timezone: 'Europe/Lisbon', focus_areas_json: '["Planning"]' },
+  event_types: { id: 'event_types-2', slug: 'event_types.slug-2', title: 'Planning with Robin' },
+  api_event_hosts: { event_type_id: 'event_types-2', host_id: secondPerson },
+  availability_schedules: { id: 'availability_schedules-2', name: 'Usual hours', host_id: secondPerson, host_default: 1, windows_json: '[{"weekday":2,"startMinute":600,"endMinute":900}]', time_off_json: '[{"startDate":"2026-11-02","endDate":"2026-11-06"}]' },
+  booking_limit_policies: { scope: secondPerson, limits_json: '{"dayCount":4,"weekCount":null,"monthCount":null,"dayMinutes":null,"weekMinutes":null,"monthMinutes":null,"inviteeGapMinutes":0}' },
+  team_event_types: { event_type_id: 'event_types-2' },
+  booking_history: { id: 'booking_history-2', booking_id: 'bookings-2', occurrence_id: 'booking_occurrences-2', reason: 'Plan with us: Robin Hale has the fewest bookings ahead of those free at this time (0).' },
+  bookings: { id: 'bookings-2', event_type_id: 'event_types-2', event_slug: 'event_types.slug-2', event_title: 'Planning with Robin', host_timezone: 'Europe/Lisbon', ical_uid: 'bookings.ical_uid-2', current_occurrence_id: 'booking_occurrences-2', invitee_name: 'Sam Ortiz', invitee_email: 'second-invitee@example.test' },
+  booking_occurrences: { id: 'booking_occurrences-2', booking_id: 'bookings-2' },
+};
 const correspondence = JSON.stringify({ inviteeConfirmationEnabled: false, invitationManageLinkEnabled: false, templates: {
   calendarTitle: '{event name} with {invitee full name}',
   calendarDescription: '{date and time}\n{duration}\n{location}',
@@ -49,7 +64,7 @@ const overrides = {
   booking_links: { kind:'single_use',overrides_json:null,expires_at:end,consumed_at:instant,consumed_booking_id:'bookings-1',revoked_at:null },
   booking_reschedule_requests: { state:'open',message:'Please choose a new time.',release_time:1,actor_id:'owner',expires_at:end,reminder_at:null,reminded_at:null },
   booking_request_history: {action:'reschedule_requested',actor_type:'operator',actor_id:'owner',reason:'Please choose a new time.'},
-  availability_schedules: { name: 'Working hours', windows_json: '[{"weekday":1,"startMinute":540,"endMinute":600}]', block_us_holidays: 1, reopened_holidays_json: '["2026-11-11"]', time_off_json: '[{"startDate":"2026-12-23","endDate":"2026-12-27"}]' },
+  availability_schedules: { host_id: null, name: 'Working hours', windows_json: '[{"weekday":1,"startMinute":540,"endMinute":600}]', block_us_holidays: 1, reopened_holidays_json: '["2026-11-11"]', time_off_json: '[{"startDate":"2026-12-23","endDate":"2026-12-27"}]' },
   booking_limit_policies: { scope: 'host', limits_json: '{"dayCount":null,"weekCount":null,"monthCount":10,"dayMinutes":null,"weekMinutes":240,"monthMinutes":null,"inviteeGapMinutes":120}' },
   event_booking_policies: { locked_timezone: 'Australia/Brisbane', reschedule_cutoff_minutes: 120, cancellation_cutoff_minutes: 60, reschedule_cap: 3 },
   booking_presentation: { locked_timezone: 'Australia/Brisbane', browser_timezone: 'America/New_York' },
@@ -93,6 +108,8 @@ const overrides = {
   booking_answers: { value_json: JSON.stringify(JSON.stringify({ answer: 'Preserve this answer', text: 'Preserve structured answer text', nested: { refresh_token: secret + '_ANSWER' } })) },
   booking_history: { action: 'created', actor_type: 'operator', actor_id: 'owner' },
   booking_opportunities: { installation_id: 'synthetic-west', opportunity_id: 'opp_42', application_id: 'api_oauth_applications-1' },
+  teams: { name: 'Planning team', handle: 'planning-team', slug: 'plan', page_title: 'Plan with us', page_description: 'Whoever is free takes the call.' },
+  booking_people: { booking_id: 'bookings-2', host_id: secondPerson },
   booking_attendance: { status: 'attended' },
   blocked_address_rules: { kind: 'email', value: 'blocked@example.test' },
   availability_requests: { state: 'submitted', nonce_hash: secret + '_NONCE', invitee_timezone: 'America/New_York', browser_timezone: 'America/Los_Angeles' },
@@ -139,8 +156,10 @@ export async function fixture() {
     }));
     for (const foreign of db.prepare(`PRAGMA foreign_key_list(${quote(name)})`).all()) row[foreign.from] = foreign.table === 'operators' || foreign.table === 'oa_operators' ? 'owner' : `${foreign.table}-1`;
     Object.assign(row, overrides[name]);
-    if (name === 'bookings') { row.invitee_name_folded = foldBookingSearch(row.invitee_name); row.invitee_email_folded = foldBookingSearch(row.invitee_email); }
-    db.prepare(`INSERT INTO ${quote(name)} (${Object.keys(row).map(quote)}) VALUES (${Object.keys(row).map(() => '?')})`).run(...Object.values(row));
+    for (const values of secondPersonRows[name] ? [row, { ...row, ...secondPersonRows[name] }] : [row]) {
+      if (name === 'bookings') { values.invitee_name_folded = foldBookingSearch(values.invitee_name); values.invitee_email_folded = foldBookingSearch(values.invitee_email); }
+      db.prepare(`INSERT INTO ${quote(name)} (${Object.keys(values).map(quote)}) VALUES (${Object.keys(values).map(() => '?')})`).run(...Object.values(values));
+    }
   }
   for (const row of healthChanges.slice(1)) db.prepare(`INSERT INTO calendar_connection_health_changes (${Object.keys(row).map(quote)}) VALUES (${Object.keys(row).map(() => '?')})`).run(...Object.values(row));
   for (const trigger of triggers) db.exec(trigger.sql);

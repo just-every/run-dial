@@ -60,6 +60,8 @@ export type BookingCalendarConflict = {
   createdAt: string;
 };
 export type BookingRecord = {
+  /** Whose booking it is, when that is not the first person. */
+  person?: import("../../shared/people-sql").PersonRef;
   rescheduleRequest?: import("./reschedule-requests").RescheduleRequest;
   changePolicy?: import("../../shared/change-policy").ChangePolicyDecision;
   lockedTimezone?: string;
@@ -176,6 +178,8 @@ export type BookingEmail = {
 };
 
 export type BookingClaim = {
+  /** TEAM-003: why a shared page gave this booking to this person. */
+  assignedBecause?: string;
   offerHostRevision?: string;
   clickIds?: ClickIds;
   embedded?: boolean;

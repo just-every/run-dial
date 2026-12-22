@@ -28,7 +28,7 @@ export async function fieldRuntime() {
    await db.batch(splitSql(await readFile(new URL(extension,directory),'utf8')).map(sql=>db.prepare(sql)));
    assert.deepEqual(await snapshot(),before,'additive field migration preserves every populated prior application table');
   } finally {source.db.close();}
-  await db.prepare("UPDATE event_types SET slug='custom-event'").run();
+  await db.prepare("UPDATE event_types SET slug='custom-event' WHERE id=?").bind(targets.eventType).run();
   await db.prepare("UPDATE bookings SET location_type='link',location_label='Video call',location_value='https://meeting.example.test/private'").run();
   // Prevent old synthetic fixture delivery work from being enqueued while proving private field writes.
   await db.prepare("UPDATE delivery_outbox SET state='succeeded'").run();

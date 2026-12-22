@@ -2,7 +2,10 @@ import { z } from "zod";
 import { refusal } from "./refusals";
 import type { ToolDefinition } from "../../modules/agent-door/types.ts";
 import type { AppServices } from "../core/app/services";
-import { nativeEvent, transferredEvents } from "../core/features/bookings/delegation";
+import { nativeEvent } from "../core/features/bookings/delegation";
+import type { PersonRef } from "../core/shared/people-sql";
+import { theirEvents } from "./scheduling-access";
+import { personInput } from "./whose";
 import { hostDateSchema, ianaTimeZoneSchema } from "../core/shared/scheduling";
 import { bookingLimitsSchema } from "../core/features/availability/booking-limits";
 import { hasSupportedInstantPrecision } from "../core/shared/instants";
@@ -11,7 +14,9 @@ import { capacityTool } from "./capacity-tool";
 import { eventChangeClasses,eventIdInput,eventRecord,eventWrite } from "./event-tool-support";
 import { nativeTool,objectOutput,required,standard } from "./native-tool";
 
-const scopeInput = z.object({ scope: z.union([z.literal("host"), z.string().length(26)]) }).strict();
+const scopeInput = z.object({ scope: z.union([z.literal("host"), z.string().length(26)]), person: personInput }).strict();
+const needsPerson = (args: { scope: string }) => args.scope === "host";
+const limitScope = (scope: string, whose: PersonRef | null) => scope === "host" ? whose?.id ?? scope : scope;
 const hoursChoice = z.union([
   z.object({ uses: z.literal("own"), startFrom: z.union([z.literal("yours"), z.string().length(26)]).optional() }).strict(),
   z.object({ uses: z.union([z.literal("yours"), z.string().length(26)]) }).strict(),
@@ -22,12 +27,12 @@ export function availabilityTools(services: AppServices): ToolDefinition[] {
   const requireScope = async (scope: string) => { if (scope !== "host") await eventRecord(services, scope); };
   return [
     nativeTool({
-      ...read, name: "dial.availability.get_hours", title: "Read Your hours", description: "Read native host hours, holidays, time off, named schedules, limits and each event's hours choice.",
-      input: z.object({}).strict(), clauses: ["AVAIL-001", "AVAIL-010", "AVAIL-011"],
+      ...read, name: "dial.availability.get_hours", title: "Read Your hours", description: "Read a person's native hours, holidays, time off, named schedules, limits and each event's hours choice.",
+      input: z.object({ person: personInput }).strict(), clauses: ["AVAIL-001", "AVAIL-010", "AVAIL-011"],
       async run(_args, ctx) {
-        const hours = await services.yourHours.read(), transferred = await transferredEvents(ctx.db);
-        return { result: { ...hours, events: hours.events.filter(event => !transferred.has(event.id)),
-          others: hours.others.map(schedule => ({ ...schedule, eventIds: schedule.eventIds.filter(id => !transferred.has(id)) })) } };
+        const hours = await services.yourHours.read(ctx.whose?.id ?? null), theirs = await theirEvents(ctx.db, ctx.whose);
+        return { result: { ...(ctx.named ? { person: ctx.named } : {}), ...hours, events: hours.events.filter(event => theirs(event.id)),
+          others: hours.others.map(schedule => ({ ...schedule, eventIds: schedule.eventIds.filter(theirs) })) } };
       },
     }),
     eventWrite(services, {
@@ -49,24 +54,28 @@ export function availabilityTools(services: AppServices): ToolDefinition[] {
       },
     }),
     nativeTool({
-      ...read, name: "dial.availability.get_limits", title: "Read booking limits", description: "Read native booking counts, meeting-minute caps and invitee gap for the host or one existing event.",
-      input: scopeInput, clauses: ["AVAIL-010"],
-      run: async args => { await requireScope(args.scope); return { result: await services.bookingLimits.get(args.scope) }; },
+      ...read, name: "dial.availability.get_limits", title: "Read booking limits", description: "Read native booking counts, meeting-minute caps and invitee gap for a person's whole calendar (scope host) or one existing event.",
+      input: scopeInput, needsPerson, clauses: ["AVAIL-010"],
+      run: async (args, { whose }) => { await requireScope(args.scope); return { result: await services.bookingLimits.get(limitScope(args.scope, whose)) }; },
     }),
     nativeTool({
-      name: "dial.availability.save_limits", title: "Save booking limits", description: "Replace native host or event booking limits; existing event scope is verified before writing.",
-      scope: "dial:write", readOnly: false, input: scopeInput.extend({ limits: bookingLimitsSchema }).strict(), outputSchema: objectOutput,
+      name: "dial.availability.save_limits", title: "Save booking limits", description: "Replace native booking limits for a person's whole calendar (scope host) or one event; existing event scope is verified before writing.",
+      scope: "dial:write", readOnly: false, input: scopeInput.extend({ limits: bookingLimitsSchema }).strict(), needsPerson, outputSchema: objectOutput,
       classes: ["standard", "live", "external"], clauses: ["AVAIL-010"],
-      classify: async args => eventChangeClasses(args.scope === "host" ? await services.eventTypes.listEventTypes() : [await eventRecord(services, args.scope)]),
+      classify: async (args, ctx) => {
+        if (args.scope !== "host") return eventChangeClasses([await eventRecord(services, args.scope)]);
+        const theirs = await theirEvents(ctx.db, ctx.whose);
+        return eventChangeClasses((await services.eventTypes.listEventTypes()).filter(event => theirs(event.id)));
+      },
       revisionType: "string", revision: async (args, ctx) => {
         await requireScope(args.scope);
-        return (await ctx.db.prepare("SELECT updated_at AS updatedAt FROM booking_limit_policies WHERE scope=?").bind(args.scope).first<{ updatedAt: string }>())?.updatedAt ?? null;
+        return (await ctx.db.prepare("SELECT updated_at AS updatedAt FROM booking_limit_policies WHERE scope=?").bind(limitScope(args.scope, ctx.whose)).first<{ updatedAt: string }>())?.updatedAt ?? null;
       },
-      summary: async args => {
-        const target = args.scope === "host" ? { name: "Host-wide booking limits" } : await eventRecord(services, args.scope).then(event => ({ id: event.id, name: event.title }));
+      summary: async (args, { named }) => {
+        const target = args.scope === "host" ? { name: named ? `Booking limits of ${named.name}` : "Host-wide booking limits" } : await eventRecord(services, args.scope).then(event => ({ id: event.id, name: event.title }));
         return { target, items: [`Replace ${args.scope === "host" ? "host-wide" : "event"} booking limits`, `Limits: ${JSON.stringify(args.limits)}`] };
       },
-      run: async args => { await requireScope(args.scope); return { result: await services.bookingLimits.save(args.scope, args.limits) }; },
+      run: async (args, { whose }) => { await requireScope(args.scope); return { result: await services.bookingLimits.save(limitScope(args.scope, whose), args.limits) }; },
     }),
     nativeTool({
       ...read, name: "dial.availability.diagnose", title: "Diagnose a proposed time", description: "Run native operator diagnostics with fresh calendar availability. The optional override affects only notice and horizon in this diagnosis; it never creates a booking or bypasses conflict checks.",
@@ -89,8 +98,8 @@ export function availabilityTools(services: AppServices): ToolDefinition[] {
       clauses: ["AVAIL-001", "AVAIL-004", "EVENT-011"],
       async run(args, ctx) {
         required(await nativeEvent(ctx.db, args.eventTypeId));
-        const profile = required(await services.hostProfile.getProfile());
         const event = await eventRecord(services, args.eventTypeId);
+        const profile = required(await services.hostProfile.getProfile(event));
         if (event.status !== "published" || event.requestOnly) throw refusal("event_unavailable");
         const result = required(await services.availability.listPublicWeek(profile.handle, event.slug, args.week,
           args.inviteeTimezone, new Date(ctx.now()), args.durationMinutes));

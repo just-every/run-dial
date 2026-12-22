@@ -41,19 +41,19 @@ export const availabilityResponseSchema = z.object({
 export const publicBookingRoutes = new Hono<AppEnvironment>()
   .get("/api/public/book/:handle/:slug/availability", validate("param", eventSchema), validate("query", availabilityQuerySchema.optional()), async (context) => {
     const { handle, slug } = context.req.valid("param");
-    const query = context.req.valid("query") ?? {};
-    const result = await context.get("services").availability.listPublicWeek(handle, slug, query.week, query.inviteeTimezone, new Date(), query.durationMinutes, query.link);
+    const query = context.req.valid("query") ?? {}, shared = await sharedPage(context);
+    const result = shared ? await context.get("services").sharedPages.week(shared, query.week, query.inviteeTimezone, query.durationMinutes) : await context.get("services").availability.listPublicWeek(handle, slug, query.week, query.inviteeTimezone, new Date(), query.durationMinutes, query.link);
     if (!result) return apiError(context, 404, "event_not_available", "This event type is not publicly available.");
     if ("kind" in result) return result.kind === "invalid_duration" ? invalidDuration(context) : apiError(context,410,result.kind,result.kind === "link_used" ? "This link has already been used." : "This booking link has expired.");
     return context.json(result);
   })
   .post("/api/public/book/:handle/:slug/selection", validate("param", eventSchema), validate("json", selectionSchema), async (context) => {
-    const result = await context.get("services").bookings.issuePublicSelection(context.req.valid("param").handle, context.req.valid("param").slug, context.req.valid("json").startAt, context.req.valid("json").inviteeTimezone, context.req.valid("json").durationMinutes, context.req.valid("json").link);
-    return selectionResult(context, result);
+    const { handle, slug } = context.req.valid("param"), { startAt, inviteeTimezone, durationMinutes, link } = context.req.valid("json"), shared = await sharedPage(context);
+    return selectionResult(context, shared ? await context.get("services").sharedPages.select(shared, startAt, inviteeTimezone, durationMinutes)
+      : await context.get("services").bookings.issuePublicSelection(handle, slug, startAt, inviteeTimezone, durationMinutes, link));
   })
   .get("/api/public/book/:handle/:slug/selection", validate("param", eventSchema), validate("query", selectionLookupSchema), async (context) => {
-    const query = context.req.valid("query");
-    const result = await context.get("services").bookings.getPublicSelection({ ...context.req.valid("param"), link:query.link, nonce: query.nonce ?? "", startAt: query.startAt ?? "", inviteeTimezone: query.inviteeTimezone ?? "" });
+    const result = await publicSelection(context, context.req.valid("param"), context.req.valid("query"));
     if (result.kind === "found") return context.json(result.selection);
     return result.kind === "expired"
       ? apiError(context, 410, "booking_nonce_expired", "This booking selection has expired. Choose a new time.")
@@ -61,8 +61,8 @@ export const publicBookingRoutes = new Hono<AppEnvironment>()
   })
   .post("/api/public/book/:handle/:slug/confirm", validate("param", eventSchema), validate("json", confirmationSchema), async (context) => {
     const body = context.req.valid("json");
-    const result = await context.get("services").bookings.confirmPublic({ ...body, handle: context.req.valid("param").handle, slug: context.req.valid("param").slug, nonce: body.nonce ?? "" });
-    return confirmationResult(context, result);
+    const input = { ...body, ...context.req.valid("param"), nonce: body.nonce ?? "" }, shared = await sharedPage(context);
+    return confirmationResult(context, shared ? await context.get("services").sharedPages.confirm(shared, input) : await context.get("services").bookings.confirmPublic(input));
   })
   .post("/api/public/book/:handle/:slug/tax", validate("param", eventSchema), validate("json", taxQuoteSchema), async (context) => {
     const body = context.req.valid("json");
@@ -130,12 +130,11 @@ export const publicBookingRoutes = new Hono<AppEnvironment>()
     return apiError(context, 404, "manage_token_not_found", "This management link is not valid.");
   })
   .get("/book/:handle/:slug/details", validate("param", eventSchema), validate("query", selectionLookupSchema), async (context) => {
-    const query = context.req.valid("query");
-    const result = await context.get("services").bookings.getPublicSelection({ ...context.req.valid("param"), link:query.link, nonce: query.nonce ?? "", startAt: query.startAt ?? "", inviteeTimezone: query.inviteeTimezone ?? "" });
+    const result = await publicSelection(context, context.req.valid("param"), context.req.valid("query"));
     return result.kind === "found" ? publicSurface(context) : recoverySurface(context, undefined, result.kind === "expired" ? 410 : 404);
   })
   .get("/book/:handle/:slug/confirmed", validate("param", eventSchema), validate("query", confirmedLookupSchema), async (context) => {
-    const result = await context.get("services").bookings.getPublicConfirmation({ ...context.req.valid("param"), token: context.req.valid("query").token ?? "" });
+    const { handle, slug } = context.req.valid("param"), result = await context.get("services").sharedPages.receipt(handle, slug, context.req.valid("query").token ?? "");
     return result.kind === "found" ? publicSurface(context) : recoverySurface(context, undefined, result.kind === "expired" ? 410 : 404);
   })
   .get("/book/:handle/:slug/request", validate("param", eventSchema), async (context) => {
@@ -143,15 +142,17 @@ export const publicBookingRoutes = new Hono<AppEnvironment>()
     return (await knownAlternativeRequestEvent(context, handle, slug)) ? publicSurface(context) : recoverySurface(context);
   })
   .get("/book/:handle/:slug", validate("param", eventSchema), async (context) => {
-    const { handle, slug } = context.req.valid("param");
+    const { handle, slug } = context.req.valid("param"), shared = await sharedPage(context);
+    if (shared) return context.get("services").sharedPages.face(shared) ? publicSurface(context) : recoverySurface(context);
     const offer = await context.get("services").bookingLinks.resolve(slug,context.req.query("link"));
-    const profile = await context.get("services").hostProfile.getPublicProfile(handle);
+    const profile = await context.get("services").hostProfile.getPublicProfile(handle, slug);
     return profile && offer ? offer.kind === "expired" ? recoverySurface(context,undefined,offer.event.bookingLink?.kind === "one_off" ? 404 : 410) : publicSurface(context) : recoverySurface(context);
   })
   .get("/book/:handle", validate("param", handleSchema), async (context) => {
-    return (await context.get("services").hostProfile.getPublicProfile(context.req.valid("param").handle))
-      ? publicSurface(context)
-      : recoverySurface(context);
+    const { handle } = context.req.valid("param"), { hostProfile, sharedPages } = context.get("services");
+    if (await hostProfile.getPublicProfile(handle)) return publicSurface(context);
+    const slug = await sharedPages.pages.slugOf(handle);
+    return slug ? context.redirect(`/book/${handle}/${slug}`) : recoverySurface(context);
   })
   .get("/book/*", (context) => recoverySurface(context))
   .get("/manage/:token", validate("param", recoverySchema), async (context) => {
@@ -162,8 +163,16 @@ export const publicBookingRoutes = new Hono<AppEnvironment>()
   .get("/embed/*", (context) => recoverySurface(context, { blockFraming: true }))
   .get("/privacy", (context) => publicSurface(context));
 
+/** The page over several people at this address, when it is not one person's own. */
+const sharedPage = (context: Context<AppEnvironment>) => context.get("services").sharedPages.find(context.req.param("handle") ?? "", context.req.param("slug") ?? "");
+
+async function publicSelection(context: Context<AppEnvironment>, param: z.output<typeof eventSchema>, query: z.output<typeof selectionLookupSchema>) {
+  const input = { ...param, link: query.link, nonce: query.nonce ?? "", startAt: query.startAt ?? "", inviteeTimezone: query.inviteeTimezone ?? "" }, shared = await sharedPage(context);
+  return shared ? context.get("services").sharedPages.selection(shared, input) : context.get("services").bookings.getPublicSelection(input);
+}
+
 async function knownAlternativeRequestEvent(context: Context<AppEnvironment>, handle: string, slug: string) {
-  const profile = await context.get("services").hostProfile.getPublicProfile(handle);
+  const profile = await context.get("services").hostProfile.getPublicProfile(handle, slug);
   const eventType = await context.get("services").eventTypes.getPublicEvent(slug);
   return Boolean(profile && eventType?.alternativeRequestsEnabled);
 }

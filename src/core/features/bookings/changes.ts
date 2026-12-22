@@ -1,5 +1,6 @@
 import { encodeTime } from "ulid";
 import { nativeHostBooking } from "./delegation";
+import type { PersonFilter } from "../../shared/people-sql";
 import { attributionKeys } from "./link-context";
 import { opportunityFields, type Association } from "./opportunities";
 
@@ -20,6 +21,7 @@ type Row = {
   inviteeName: string; inviteeEmail: string; contactStopped: number;
   state: string; currentOccurrenceId: string; currentStartAt: string; currentEndAt: string;
   attendance: string | null; markedAt: string | null; association: string | null;
+  personId: string | null; personHandle: string | null; personName: string | null;
 };
 
 /**
@@ -28,7 +30,7 @@ type Row = {
  * A moved-in booking's creation is left out: its ID is derived from the source
  * and carries no time, so it has no place in this order. Later changes appear.
  */
-export async function bookingChanges(db: D1Database, after: string | undefined, limit: number, now: number) {
+export async function bookingChanges(db: D1Database, after: string | undefined, limit: number, now: number, person?: PersonFilter) {
   const settled = now - settleMs;
   const position = after?.includes("T") && after.includes(":") ? firstAt(Date.parse(after)) : after ?? "";
   const { results } = await db.prepare(`SELECT h.id AS eventId, h.action, h.created_at AS occurredAt, h.actor_type AS actor,
@@ -37,7 +39,7 @@ export async function bookingChanges(db: D1Database, after: string | undefined, 
       b.invitee_name AS inviteeName, b.invitee_email AS inviteeEmail,
       EXISTS (SELECT 1 FROM blocked_address_rules WHERE kind='email' AND value=b.invitee_email_folded) AS contactStopped,
       b.state, o.id AS currentOccurrenceId, o.start_at AS currentStartAt, o.end_at AS currentEndAt,
-      a.status AS attendance, a.marked_at AS markedAt,
+      a.status AS attendance, a.marked_at AS markedAt, whose.id AS personId, whose.handle AS personHandle, whose.name AS personName,
       (SELECT json_object('id',id,'revision',revision,'bookingReference',bookingReference,'installationId',installationId,
         'opportunityId',opportunityId,'applicationId',applicationId,'recordedAt',recordedAt,'method',method)
         FROM (SELECT ${opportunityFields} FROM booking_opportunities) r WHERE r.bookingReference=b.id ORDER BY r.revision DESC LIMIT 1) AS association
@@ -45,9 +47,10 @@ export async function bookingChanges(db: D1Database, after: string | undefined, 
     JOIN booking_occurrences o ON o.id=b.current_occurrence_id
     LEFT JOIN booking_occurrences was ON was.id=h.occurrence_id
     LEFT JOIN booking_attendance a ON a.booking_id=b.id
-    WHERE h.id>? AND h.id<? AND ${nativeHostBooking} AND NOT (b.imported=1 AND h.action='created')
+    LEFT JOIN booking_people owned ON owned.booking_id=b.id LEFT JOIN api_hosts whose ON whose.id=owned.host_id
+    WHERE h.id>? AND h.id<? AND ${nativeHostBooking} ${person === undefined ? "" : "AND owned.host_id IS ?"} AND NOT (b.imported=1 AND h.action='created')
       AND NOT EXISTS (SELECT 1 FROM person_erasure_locks WHERE email=b.invitee_email_folded)
-    ORDER BY h.id LIMIT ?`).bind(position, firstAt(settled), limit + 1).all<Row>();
+    ORDER BY h.id LIMIT ?`).bind(position, firstAt(settled), ...(person === undefined ? [] : [person]), limit + 1).all<Row>();
   const page = results.slice(0, limit);
   return {
     changes: page.map(row => {
@@ -61,6 +64,7 @@ export async function bookingChanges(db: D1Database, after: string | undefined, 
         attendance: marked ? row.reason : null, reason: marked ? null : row.reason,
         previousStartAt: row.previousStartAt, startAt: row.startAt, occurrenceId: row.occurrenceId,
         booking: {
+          ...(row.personId ? { person: { id: row.personId, handle: row.personHandle!, name: row.personName! } } : {}),
           id: row.bookingId, eventTypeId: row.eventTypeId, eventTitle: row.eventTitle, imported: Boolean(row.imported),
           attribution: Object.fromEntries(attributionKeys.flatMap(key => typeof attribution[key] === "string" ? [[key, attribution[key]]] : [])),
           invitee: { name: row.inviteeName, email: row.inviteeEmail, contactStopped: Boolean(row.contactStopped) },

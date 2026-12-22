@@ -9,6 +9,12 @@ Tools that prepare queued work, administer providers or require a native human a
 | `dial.events.list` | `events:read` | read | standard | `BASE-AGENT-010` |
 | `dial.profile.get` | `dial:read` | read | standard | `PROFILE-001`, `PROFILE-002` |
 | `dial.profile.save` | `dial:write` | write | live, external | `PROFILE-001`, `PROFILE-002`, `AVAIL-005` |
+| `dial.people.list` | `dial:read` | read | standard | `TEAM-001` |
+| `dial.people.add` | `dial:write` | write | live, external | `TEAM-001`, `PROFILE-001` |
+| `dial.people.remove` | `dial:write` | write | live, external | `TEAM-001` |
+| `dial.shared_pages.list` | `dial:read` | read | standard | `TEAM-003` |
+| `dial.shared_pages.save` | `dial:write` | write | live, external | `TEAM-003` |
+| `dial.shared_pages.remove` | `dial:write` | write | live, external | `TEAM-003` |
 | `dial.event.list` | `dial:read` | read | standard | `EVENT-001` |
 | `dial.event.get` | `dial:read` | read | standard | `EVENT-001`, `EVENT-002`, `EVENT-003`, `EVENT-004` |
 | `dial.event.create` | `dial:write` | write | standard | `EVENT-001`, `EVENT-002`, `EVENT-003`, `EVENT-004`, `EVENT-011`, `NOTIFY-009` |

@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { contract } from "./contract.mjs";
-import { errorCode } from "../modules/agent-door/conformance/protocol.mjs";
-import { autonomousPolicy, heldPolicy } from "../modules/agent-door/conformance/crypto.mjs";
-import { reportRuntime } from "./agent-door/report-runtime.mjs";
-import { sourceCalendar } from "./agent-door/move-in-fixture.mjs";
+import { contract } from "../contract.mjs";
+import { errorCode } from "../../modules/agent-door/conformance/protocol.mjs";
+import { autonomousPolicy, heldPolicy } from "../../modules/agent-door/conformance/crypto.mjs";
+import { reportRuntime } from "./report-runtime.mjs";
+import { sourceCalendar } from "./move-in-fixture.mjs";
 
 contract(["DATA-003", "AGENT-001"], "an agent moves a calendar in, follows what still changes at the old scheduler, writes to nobody and takes it back out", async () => {
   const mail = [], r = await reportRuntime({ async interceptMail(request) { mail.push(await request.json()); } });

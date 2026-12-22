@@ -37,7 +37,9 @@ export const eventTypeRoutes = new Hono<AppEnvironment>()
     })
     .get("/api/public/events/:handle/:slug", validate("param", publicEventSchema), validate("query",z.object({link:z.string().max(200).optional()}).optional()), async (context) => {
       const { handle, slug } = context.req.valid("param");
-      const profile = await context.get("services").hostProfile.getPublicProfile(handle);
+      const profile = await context.get("services").hostProfile.getPublicProfile(handle, slug);
+      const shared = profile ? undefined : await context.get("services").sharedPages.find(handle, slug), face = shared && context.get("services").sharedPages.face(shared);
+      if (face) return context.json(face);
       if (!profile) return apiError(context, 404, "profile_not_found", "The requested public profile does not exist.");
       const offer = await context.get("services").bookingLinks.resolve(slug,context.req.valid("query")?.link);
       if (offer?.kind === "used") return context.json({linkState:"used" as const});
@@ -91,8 +93,9 @@ export const eventTypeRoutes = new Hono<AppEnvironment>()
       return event ? context.json(event) : apiError(context, 404, "event_not_found", "The event type does not exist.");
     })
     .get("/api/app/event-types/:id/preview", validate("param", idSchema), async (context) => {
-      const eventType = await context.get("services").eventTypes.getEventTypePreview(context.req.valid("param").id);
-      const profile = await context.get("services").hostProfile.getProfile();
+      const services = context.get("services"), id = context.req.valid("param").id;
+      const eventType = await services.eventTypes.getEventTypePreview(id);
+      const profile = await services.hostProfile.getProfile(await services.eventTypes.getEventType(id));
       if (!eventType || !profile) return apiError(context, 404, "event_not_found", "The event type does not exist.");
       return context.json({ profile, eventType });
     })

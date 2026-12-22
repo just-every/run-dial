@@ -6,6 +6,8 @@ import { nativeTool, objectOutput, required, standard } from "./native-tool";
 import { currentOffer } from "./offer-access";
 import { bookingReadClass } from "./booking-native-state";
 import { refusal } from "./refusals";
+import { theirEvents } from "./scheduling-access";
+import { personInput } from "./whose";
 
 const lookup = z.object({ id: z.string().regex(/^[0-9A-Z]{26}$/).optional(), creationKey: z.string().min(1).max(200).optional() })
   .strict().refine(args => Boolean(args.id) !== Boolean(args.creationKey))
@@ -15,16 +17,16 @@ export function offerReads(services: AppServices) {
   return [
     nativeTool({
       name: "dial.booking_links.events", title: "Find events for offered times",
-      description: "List this host's published free events with immediate confirmation. Read default-duration slots with dial.availability.slots and space starts by at least minimumSpacingMinutes.",
-      scope: "dial:offer-read", readOnly: true, input: z.object({}).strict(), outputSchema: objectOutput,
+      description: "List one host's published free events with immediate confirmation. Read default-duration slots with dial.availability.slots and space starts by at least minimumSpacingMinutes.",
+      scope: "dial:offer-read", readOnly: true, input: z.object({ person: personInput }).strict(), outputSchema: objectOutput,
       classes: ["standard"], clauses: ["LINK-002", "EVENT-002"], classify: () => standard(),
       async run(_args, ctx) {
-        const host = required(await services.hostProfile.getProfile());
+        const host = required(await services.hostProfile.getProfile({ person: ctx.whose ?? undefined }));
         const rows = await ctx.db.prepare(`SELECT e.id FROM event_types e WHERE ${offerableEvent}`).all<{ id: string }>();
-        const allowed = new Set(rows.results.map(row => row.id));
+        const allowed = new Set(rows.results.map(row => row.id)), theirs = await theirEvents(ctx.db, ctx.whose);
         const events = [];
         for (const event of await services.eventTypes.listEventTypes()) {
-          if (!allowed.has(event.id) || event.status !== "published" || event.requestOnly) continue;
+          if (!allowed.has(event.id) || !theirs(event.id) || event.status !== "published" || event.requestOnly) continue;
           events.push({ eventTypeId: event.id, title: event.title, revision: await offerRevision(event, host),
             durationMinutes: event.durationMinutes, groupCapacity: event.groupCapacity ?? null,
             minimumSpacingMinutes: minimumSpacing(event), lockedTimezone: event.bookingPolicy?.lockedTimezone ?? null });

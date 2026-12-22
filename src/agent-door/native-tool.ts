@@ -4,6 +4,7 @@ import { nameable } from "../../modules/agent-door/schema-words.ts";
 import { refusal } from "./refusals";
 import type { ClassAndFacts, JsonSchema, JsonSchemaObject, ToolContext, ToolDefinition } from "../../modules/agent-door/types.ts";
 import { checkSchedulingTarget } from "./scheduling-access";
+import { resolvePerson, type Whose } from "./whose";
 import { requireNativeOwner } from "../core/features/operators/authority";
 
 export type { ClassAndFacts, ToolContext } from "../../modules/agent-door/types.ts";
@@ -11,18 +12,25 @@ export const standard = (items = 1): ClassAndFacts[] => [{ class: "standard", fa
 export const live = (service: string): ClassAndFacts => ({ class: "live", facts: { measure: 1, service } });
 export const external = (recipients: number, counterparty: "internal" | "known" | "new" | "public" = "known"): ClassAndFacts => ({ class: "external", facts: { measure: recipients, counterparty } });
 
+/** A tool with a `person` argument finds here whose calendar the call is for. */
+type NativeContext = ToolContext & Whose;
+
 type Definition<T extends z.ZodType> = Omit<ToolDefinition, "inputSchema" | "run" | "classify" | "summary" | "revision" | "authority" | "authorize"> & {
   input: T;
-  run(args: z.output<T>, ctx: ToolContext): ReturnType<ToolDefinition["run"]>;
-  authorize?(args: z.output<T>, ctx: ToolContext): Promise<void>;
-  classify(args: z.output<T>, ctx: ToolContext): ReturnType<ToolDefinition["classify"]>;
-  summary?: (args: z.output<T>, ctx: ToolContext) => ReturnType<NonNullable<ToolDefinition["summary"]>>;
-  revision?: (args: z.output<T>, ctx: ToolContext) => ReturnType<NonNullable<ToolDefinition["revision"]>>;
-  authority?: "none" | ((args: z.output<T>, ctx: ToolContext) => ReturnType<Exclude<ToolDefinition["authority"], string | undefined>>);
+  /** False when the arguments already say whose it is, as an event or booking id does. */
+  needsPerson?(args: z.output<T>): boolean;
+  /** A change that may name someone already removed. Reads always may. */
+  removedToo?: true;
+  run(args: z.output<T>, ctx: NativeContext): ReturnType<ToolDefinition["run"]>;
+  authorize?(args: z.output<T>, ctx: NativeContext): Promise<void>;
+  classify(args: z.output<T>, ctx: NativeContext): ReturnType<ToolDefinition["classify"]>;
+  summary?: (args: z.output<T>, ctx: NativeContext) => ReturnType<NonNullable<ToolDefinition["summary"]>>;
+  revision?: (args: z.output<T>, ctx: NativeContext) => ReturnType<NonNullable<ToolDefinition["revision"]>>;
+  authority?: "none" | ((args: z.output<T>, ctx: NativeContext) => ReturnType<Exclude<ToolDefinition["authority"], string | undefined>>);
 };
 
 export function nativeTool<T extends z.ZodType>(definition: Definition<T>): ToolDefinition {
-  const { input, run, classify, summary, revision, authority, authorize, ...rest } = definition;
+  const { input, needsPerson, removedToo, run, classify, summary, revision, authority, authorize, ...rest } = definition;
   const parsed = (args: Record<string, unknown>) => {
     const result = input.safeParse(args);
     if (!result.success) {
@@ -48,22 +56,25 @@ export function nativeTool<T extends z.ZodType>(definition: Definition<T>): Tool
     }
     const values = parsed(args);
     await checkSchedulingTarget(ctx.db, definition.name, args);
-    await authorize?.(values, ctx);
-    return values;
+    const whose = takesPerson && (needsPerson?.(values) ?? true) ? await resolvePerson(ctx.db, args.person, definition.readOnly || removedToo === true) : { whose: null };
+    const native: NativeContext = { ...ctx, ...whose };
+    await authorize?.(values, native);
+    return [values, native] as const;
   };
   const inputSchema = z.toJSONSchema(input, { io: "input", unrepresentable: "any" }) as JsonSchemaObject;
   delete inputSchema.$schema;
+  const takesPerson = "person" in (inputSchema.properties ?? {});
   return {
     ...rest, inputSchema, untrusted: true,
     async authorize(args, ctx) { await check(ctx, args); },
     async classify(args, ctx, completed) {
-      const input = await check(ctx, args);
-      return completed ? [...completed] : classify(input, ctx);
+      const checked = await check(ctx, args);
+      return completed ? [...completed] : classify(...checked);
     },
-    async run(args, ctx) { return run(await check(ctx, args), ctx); },
-    ...(summary ? { summary: async (args: Record<string, unknown>, ctx: ToolContext) => { return summary(await check(ctx, args), ctx); } } : {}),
-    ...(revision ? { revision: async (args: Record<string, unknown>, ctx: ToolContext) => { return revision(await check(ctx, args), ctx); } } : {}),
-    ...(authority === "none" ? { authority } : authority ? { authority: async (args: Record<string, unknown>, ctx: ToolContext) => { return authority(await check(ctx, args), ctx); } } : {}),
+    async run(args, ctx) { return run(...await check(ctx, args)); },
+    ...(summary ? { summary: async (args: Record<string, unknown>, ctx: ToolContext) => summary(...await check(ctx, args)) } : {}),
+    ...(revision ? { revision: async (args: Record<string, unknown>, ctx: ToolContext) => revision(...await check(ctx, args)) } : {}),
+    ...(authority === "none" ? { authority } : authority ? { authority: async (args: Record<string, unknown>, ctx: ToolContext) => authority(...await check(ctx, args)) } : {}),
   };
 }
 

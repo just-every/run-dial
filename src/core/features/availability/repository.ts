@@ -1,4 +1,5 @@
 import { groupConfigurationIssue } from "../group-events";
+import { personOfBooking, personOfEvent } from "../../shared/people-sql";
 import type { EventTypeRecord } from "../event-types";
 import { activeApprovalIntervals } from "./approval-holds";
 import type { BusyInterval, InternalClaim } from "./engine";
@@ -15,7 +16,8 @@ export class AvailabilityRepository {
     return new BookingLimits(this.binding).forRange(eventId, zone, date, days, excludedBookingId, inviteeEmail);
   }
 
-  async listInternalClaims(startAt: string, endAt: string, excludedBookingId?: string, capHostDates: string[] = [], excludedLinkId?: string): Promise<InternalClaim[]> {
+  /** Everything holding time on the calendar of the person whose event this is. */
+  async listInternalClaims(eventId: string, startAt: string, endAt: string, excludedBookingId?: string, capHostDates: string[] = [], excludedLinkId?: string): Promise<InternalClaim[]> {
     // Persisted host dates also govern the atomic cap after profile-zone changes.
     const capDates = [...new Set(capHostDates)];
     const dateClause = capDates.length ? ` OR occurrence.host_date IN (${capDates.map(() => "?").join(", ")})` : "";
@@ -29,16 +31,17 @@ export class AvailabilityRepository {
            AND booking.state IN ('confirmed', 'rescheduled')
            AND ((occurrence.occupied_start_at < ?
            AND occurrence.occupied_end_at > ?)${dateClause})
-           AND (? IS NULL OR booking.id <> ?)`,
+           AND (? IS NULL OR booking.id <> ?) AND ${personOfBooking("booking.id")} IS ${personOfEvent("?")}`,
       )
-      .bind(endAt, startAt, ...capDates, excludedBookingId ?? null, excludedBookingId ?? null)
+      .bind(endAt, startAt, ...capDates, excludedBookingId ?? null, excludedBookingId ?? null, eventId)
       .all<InternalClaim>();
     const holds=await this.binding.prepare(`SELECT '' AS hostDate,json_extract(s.value,'$.occupiedStartAt') AS startAt,json_extract(s.value,'$.occupiedEndAt') AS endAt
       FROM booking_links l JOIN booking_link_tokens t ON t.link_id=l.id,json_each(l.offered_slots_json) s
       WHERE l.consumed_at IS NULL AND l.revoked_at IS NULL AND l.expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now') AND l.hold_until>strftime('%Y-%m-%dT%H:%M:%fZ','now')
-        AND json_extract(s.value,'$.occupiedStartAt')<? AND json_extract(s.value,'$.occupiedEndAt')>? AND (? IS NULL OR l.id<>?)`).bind(endAt,startAt,excludedLinkId ?? null,excludedLinkId ?? null).all<InternalClaim>();
+        AND json_extract(s.value,'$.occupiedStartAt')<? AND json_extract(s.value,'$.occupiedEndAt')>? AND (? IS NULL OR l.id<>?)
+        AND ${personOfEvent("l.event_type_id")} IS ${personOfEvent("?")}`).bind(endAt,startAt,excludedLinkId ?? null,excludedLinkId ?? null,eventId).all<InternalClaim>();
     // An active payment hold (PAY-001) occupies its slot until Dial releases it.
-    return [...result.results,...holds.results,...await activeHoldIntervals(this.binding,startAt,endAt,excludedBookingId),...await activeApprovalIntervals(this.binding,startAt,endAt,excludedBookingId)];
+    return [...result.results,...holds.results,...await activeHoldIntervals(this.binding,eventId,startAt,endAt,excludedBookingId),...await activeApprovalIntervals(this.binding,eventId,startAt,endAt,excludedBookingId)];
   }
 
   /** Where Dial's own managed events sat when a busy read was observed: each booking's last confirmed placement (an

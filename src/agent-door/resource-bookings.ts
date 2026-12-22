@@ -17,6 +17,7 @@ export function safeDelivery(delivery: BookingDelivery) {
 export function safeBooking(booking: BookingRecord) {
   return {
     id: booking.id, eventTypeId: booking.eventTypeId, eventSlug: booking.eventSlug,
+    ...(booking.person ? { person: booking.person } : {}),
     attribution: Object.fromEntries(attributionKeys.flatMap(key => {
       const value = booking.attribution[key];
       return typeof value === "string" ? [[key, resourceText(value)]] : [];

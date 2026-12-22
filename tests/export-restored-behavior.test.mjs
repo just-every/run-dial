@@ -2,7 +2,7 @@ import { createArchive } from './archive/artifact.mjs';
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import { contract } from './contract.mjs';
-import { fixture, healthChanges, testPlatform } from './archive/fixture.mjs';
+import { fixture, healthChanges, secondPerson, testPlatform } from './archive/fixture.mjs';
 import { schemaModel } from '../scripts/archive/schema.mjs';
 import { restoreArchive } from './archive/artifact.mjs';
 async function load(path) {
@@ -48,6 +48,33 @@ contract('CAL-006', 'restored Calendar preserves health history, requires reauth
       assert.deepEqual(Object.values(row), ['disconnected', null, null, null, null, null, null]);
       assert.deepEqual(history(disconnected.db), healthChanges, 'a disconnected source retains the same historical facts');
     } finally { disconnected.db.close(); }
+  } finally { source.db.close(); target.db.close(); }
+});
+contract('DATA-001', 'two people and the page they share restore with their own bookings, hours, limits and time off', async () => {
+  const source = await fixture(); const target = await schemaModel();
+  try {
+    const destination = testPlatform(target.db);
+    const refuse = async (change, reason) => {
+      await assert.rejects(restoreArchive(destination, await createArchive(testPlatform(source.db), undefined, { transformRow: change })), reason);
+      assert.equal(target.db.prepare('SELECT count(*) AS n FROM bookings').get().n, 0, 'a refused archive writes nothing');
+    };
+    await refuse((name, row) => name === 'availability_schedules' && row.host_id === null ? { ...row, host_default: 1 } : row, /archive-invalid-availability-schedule/);
+    await refuse((name, row) => name === 'availability_schedules' && row.host_id ? { ...row, host_id: '01K6Z21FDK9C9E2RVFQDBCGD99' } : row, /archive-invalid-data/);
+    await refuse((name, row) => name === 'booking_limit_policies' && row.scope === secondPerson ? { ...row, scope: '01K6Z21FDK9C9E2RVFQDBCGD99' } : row, /archive-invalid-data/);
+    await restoreArchive(destination, await createArchive(testPlatform(source.db)));
+    const rows = (db, table) => db.prepare(`SELECT * FROM ${table}`).all().map(row => JSON.stringify(row)).sort();
+    for (const [table, count] of Object.entries({ host_profiles: 1, api_hosts: 2, event_types: 2, api_event_hosts: 2, teams: 1, team_event_types: 2, bookings: 2, booking_occurrences: 2, booking_people: 1, booking_history: 2, availability_schedules: 2, booking_limit_policies: 2 })) {
+      assert.equal(rows(source.db, table).length, count, `${table} covers both people`);
+      assert.deepEqual(rows(target.db, table), rows(source.db, table), `${table} restores unchanged`);
+    }
+    const { NamedSchedules } = await load('../src/core/features/availability/named-schedules.ts');
+    const { BookingLimits } = await load('../src/core/features/availability/booking-limits.ts');
+    const theirs = await new NamedSchedules(destination.binding).yours(secondPerson);
+    assert.deepEqual([theirs.windows, theirs.timeOff], [[{ weekday: 2, startMinute: 600, endMinute: 900 }], [{ startDate: '2026-11-02', endDate: '2026-11-06' }]]);
+    const limits = new BookingLimits(destination.binding);
+    assert.deepEqual([(await limits.get('host')).monthCount, (await limits.get(secondPerson)).dayCount], [10, 4]);
+    assert.deepEqual({ ...target.db.prepare("SELECT p.host_id,t.handle,t.slug FROM booking_people p JOIN bookings b ON b.id=p.booking_id JOIN team_event_types e ON e.event_type_id=b.event_type_id JOIN teams t ON t.id=e.team_id").get() },
+      { host_id: secondPerson, handle: 'planning-team', slug: 'plan' });
   } finally { source.db.close(); target.db.close(); }
 });
 contract('BASE-OPS-003', 'NOTIFY-001 confirmation choice survives restore; restored outbox, retries, deletion probes and erasure reconciliation cannot recreate historical provider effects', async () => {

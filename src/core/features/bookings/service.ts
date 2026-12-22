@@ -21,6 +21,7 @@ import { toPublicProfile, type HostProfileService, type ProfileRecord } from "..
 import { createOpaqueToken, deriveOpaqueToken, hashToken } from "../../platform/auth/tokens";
 import { createId, nowIso } from "../../shared/ids";
 import { isCanonicalIanaTimeZone } from "../../shared/scheduling";
+import type { PersonFilter } from "../../shared/people-sql";
 import type { RuntimeEnvironment } from "../../shared/runtime-env";
 import { hostDateForInstant } from "../availability";
 import { BookingsRepository } from "./repository";
@@ -87,11 +88,19 @@ export class BookingsService {
 
   async approvalSettings(eventId:string){return this.approvals.settings(eventId);}
   async saveApprovalSettings(eventId:string,input:ApprovalSettings, preserveRequired = false){return this.approvals.saveSettings(eventId,input,preserveRequired);}
-  async pendingApprovals(page?: { limit: number; offset: number }) { return this.approvals.pending(page); }
+  async pendingApprovals(page?: { limit: number; offset: number; person?: PersonFilter }) { return this.approvals.pending(page); }
   async dueApprovals(){return this.approvals.due();}
   async expireApproval(id:string){return this.approvals.expire(id);}
   async decideApproval(id:string,operatorId:string,decision:"approve"|"decline",reason?:string){return this.approvals.decide(id,operatorId,decision,reason);}
   async cancelApproval(id:string,operatorId:string,reason?:string){return this.approvals.decide(id,operatorId,"decline",reason?.trim() || "The host cancelled this request.");}
+
+  /** Which event an open selection is for, and whether it already made its booking. */
+  async selectionHolder(nonce: string) {
+    const held = await this.repository.getNonce(await hashToken(nonce, this.runtime.SESSION_SECRET));
+    return held ? { eventTypeId: held.eventTypeId, consumed: Boolean(held.consumedAt) } : undefined;
+  }
+  /** On a shared page the same selection can go to another person until it makes a booking. */
+  async moveSelection(nonce: string, eventTypeId: string) { return this.repository.moveNonce(await hashToken(nonce, this.runtime.SESSION_SECRET), eventTypeId); }
 
   async guestSettings(eventId: string) { return await this.eventTypes.getEventType(eventId) ? { guestLimit: await this.repository.guests.limit(eventId) } : undefined; }
   async saveGuestSettings(eventId: string, guestLimit: number) { return this.repository.guests.saveLimit(eventId,guestLimit); }
@@ -134,7 +143,7 @@ export class BookingsService {
     if (nonce.consumedAt || nonce.expiresAt <= nowIso()) return { kind: "expired" };
     if (nonce.selectionStartAt !== input.startAt || nonce.inviteeTimezone !== input.inviteeTimezone) return { kind: "not_found" };
     const [profile, event] = await Promise.all([
-      this.profiles.getPublicProfile(input.handle),
+      this.profiles.getPublicProfile(input.handle, input.slug),
       this.bookingLinks ? this.bookingLinks.resolve(input.slug, input.link) : this.eventTypes.getEventType(nonce.eventTypeId).then(event => event ? {kind:"active" as const,event} : undefined),
     ]);
     if (profile && event?.kind === "expired" && "bookingLink" in event.event && event.event.bookingLink?.kind === "single_use" && event.event.id === nonce.eventTypeId && event.event.bookingLink.id === nonce.linkId) return {kind:"expired"};
@@ -157,7 +166,7 @@ export class BookingsService {
     };
   }
 
-  async confirmPublic(input: { clickIds?: ClickIds; embedded?: boolean; redemption?:{code?:string}; handle: string; slug: string; nonce: string; startAt: string; inviteeTimezone: string; name: string; email: string; answers: unknown; guests?: string[]; durationMinutes?: number; attribution?: BookingAttribution; link?: string; locationId?: string; locationInput?: string; cardConsent?: { accepted: boolean; version: string }; billingAddress?: BillingAddress; shownTaxCents?: number; shownPriceCents?:number; shownPaymentCents?:number }): Promise<BookingConfirmationResult> {
+  async confirmPublic(input: { /** Why a shared page chose this person, for the booking's history. */ assignedBecause?: string; clickIds?: ClickIds; embedded?: boolean; redemption?:{code?:string}; handle: string; slug: string; nonce: string; startAt: string; inviteeTimezone: string; name: string; email: string; answers: unknown; guests?: string[]; durationMinutes?: number; attribution?: BookingAttribution; link?: string; locationId?: string; locationInput?: string; cardConsent?: { accepted: boolean; version: string }; billingAddress?: BillingAddress; shownTaxCents?: number; shownPriceCents?:number; shownPaymentCents?:number }): Promise<BookingConfirmationResult> {
     if (!isIsoInstant(input.startAt) || !isCanonicalIanaTimeZone(input.inviteeTimezone)) return { kind: "invalid_answers" };
     const nonceHash = await hashToken(input.nonce, this.runtime.SESSION_SECRET);
     const nonce = await this.repository.getNonce(nonceHash);
@@ -169,7 +178,7 @@ export class BookingsService {
     if (!clicks.success) return { kind: "invalid_answers" };
     const clickIds = clicks.data;
     const payloadHash = await hashPayload({ ...(Object.keys(clickIds).length ? {clickIds} : {}), ...(input.embedded ? {embedded:true} : {}), ...(input.redemption?{redemption:input.redemption}:{}), ...(input.shownPriceCents===undefined?{}:{shownPriceCents:input.shownPriceCents}), ...(input.shownPaymentCents===undefined?{}:{shownPaymentCents:input.shownPaymentCents}), ...(input.guests === undefined ? {} : { guests: input.guests }), startAt: input.startAt, inviteeTimezone: input.inviteeTimezone, name: input.name.trim(), email: input.email.trim().toLowerCase(), answers: input.answers, ...(Object.keys(attribution).length ? { attribution } : {}), ...(input.durationMinutes === undefined ? {} : { durationMinutes: input.durationMinutes }), ...(input.locationId === undefined ? {} : { locationId: input.locationId }), ...(input.locationInput === undefined ? {} : { locationInput: input.locationInput }), ...(input.cardConsent === undefined ? {} : { cardConsent: input.cardConsent }), ...(input.billingAddress === undefined ? {} : { billingAddress: input.billingAddress, shownTaxCents: input.shownTaxCents }) });
-    const profile = await this.profiles.getPublicProfile(input.handle);
+    const profile = await this.profiles.getPublicProfile(input.handle, input.slug);
     if (!profile) return { kind: "invalid_nonce" };
     const offer = this.bookingLinks ? await this.bookingLinks.resolve(input.slug, input.link) : undefined;
     const originalEvent = offer?.event ?? (!input.link ? await this.eventTypes.getEventType(nonce.eventTypeId) : undefined);
@@ -207,7 +216,7 @@ export class BookingsService {
       if (selection.kind === "calendar_unavailable") return { kind: "calendar_unavailable" };
       const occupiedStart = new Date(Date.parse(input.startAt) - event.beforeBufferMinutes * 60_000).toISOString();
       const occupiedEnd = new Date(Date.parse(nonce.selectionEndAt) + event.afterBufferMinutes * 60_000).toISOString();
-      if ((await this.repository.listInternalClaims(occupiedStart, occupiedEnd)).length) return { kind: "slot_taken" };
+      if ((await this.repository.listInternalClaims(event.id, occupiedStart, occupiedEnd)).length) return { kind: "slot_taken" };
       return { kind: "slot_invalid" };
     }
     if (selection.event.id !== event.id || selection.slot.endAt !== nonce.selectionEndAt) return { kind: "slot_invalid" };
@@ -263,7 +272,8 @@ export class BookingsService {
     const emails = await this.confirmationEmails({ profile, event, invitee, startAt: selection.slot.startAt, endAt: selection.slot.endAt, inviteeTimezone: input.inviteeTimezone, manageToken, bookingId, calendarRequired: selection.calendarRequired });
     const claimInput: BookingClaim = {
       ...(input.link ? { offerHostRevision: profile.updatedAt } : {}),
-      clickIds, embedded: input.embedded ?? false,
+      assignedBecause: input.assignedBecause,
+      clickIds,embedded: input.embedded ?? false,
       entitlement,
       attribution,
       postBookingRedirectUrl: bookingRedirect({ event, selection: { startAt: selection.slot.startAt, endAt: selection.slot.endAt, inviteeTimezone: input.inviteeTimezone }, invitee, hostName: profile.name, bookingId, attribution }),
@@ -334,7 +344,7 @@ export class BookingsService {
     const result = await this.repository.findManageToken(await hashToken(token, this.runtime.SESSION_SECRET), nowIso());
     if (!result) { const approval=await this.repository.approvals.byToken(await hashToken(token,this.runtime.SESSION_SECRET)); return approval ? this.approvals.confirmation(approval,token) : {kind:"not_found" as const}; }
     if (result.status !== "active") return { kind: "expired" as const };
-    const profile = await this.profiles.getProfile();
+    const profile = await this.profiles.getProfile(result.booking);
     if (!profile) return { kind: "not_found" as const };
     return { kind: "found" as const, booking: await this.toConfirmation(result.booking, profile, token) };
   }
@@ -358,7 +368,7 @@ export class BookingsService {
     if (!result) return { kind: "not_found" as const };
     if (result.status !== "active") return { kind: "expired" as const };
     const profile = await this.profiles.getPublicProfile(input.handle);
-    if (!profile || result.booking.eventSlug !== input.slug) return { kind: "not_found" as const };
+    if (!profile || result.booking.eventSlug !== input.slug || result.booking.person && result.booking.person.id !== profile.id) return { kind: "not_found" as const };
     return { kind: "found" as const, booking: await this.toConfirmation(result.booking, profile, input.token) };
   }
 
@@ -395,7 +405,7 @@ export class BookingsService {
   }
 
   async requestReschedule(id: string, operatorId: string, input: RescheduleRequestInput) {
-    const booking = await this.repository.getById(id), profile = await this.profiles.getProfile();
+    const booking = await this.repository.getById(id), profile = await this.profiles.getProfile(booking);
     if (!booking || !profile) return { kind: "not_found" as const };
     if (!booking.eventTypeId || booking.state === "cancelled" || booking.occurrence.startAt <= nowIso()) return { kind: "not_available" as const };
     const storedManageUrl = await this.repository.storedManageUrl(id);
@@ -407,7 +417,7 @@ export class BookingsService {
   }
 
   async processRescheduleRequest(id: string, now = new Date()) {
-    const booking = await this.repository.getById(id), profile = await this.profiles.getProfile();
+    const booking = await this.repository.getById(id), profile = await this.profiles.getProfile(booking);
     const request = booking?.rescheduleRequest, stamp = now.toISOString();
     if (!booking || !profile || !request || request.archiveHistorical || !["open","expired"].includes(request.state)) return;
     if (request.expiresAt <= stamp) {
@@ -427,7 +437,7 @@ export class BookingsService {
   /** An operator cancels from the booking record; everything paid is refunded unless they chose less, with a reason. */
   async cancelForOperator(id: string, operatorId: string, reason?: string, refund?: { amountCents: number; reason: string }) {
     const booking = await this.repository.getById(id);
-    const profile = await this.profiles.getProfile();
+    const profile = await this.profiles.getProfile(booking);
     if (!booking || !profile) return { kind: "not_found" as const };
     return this.cancelForHost(booking, profile, { by: { cause: "operator", operatorId, ...(refund ? { refund } : {}) }, actor: { type: "operator", id: operatorId }, reason: reason?.trim() || undefined, mailActor: "an operator", now: nowIso(), inviteeMailOnly: Boolean(booking.imported) });
   }
@@ -518,7 +528,7 @@ export class BookingsService {
   }
 
   private async cancelDeletedInCalendar(booking: BookingRecord, providerEventId: string) {
-    const profile = await this.profiles.getProfile();
+    const profile = await this.profiles.getProfile(booking);
     if (!profile) throw new Error("Host profile is required to notify a managed-event deletion");
     await this.cancelForHost(booking, profile, { by: { cause: "calendar" }, actor: { type: "calendar_provider", id: providerEventId }, reason: "deleted_in_google_calendar", mailActor: "the connected calendar", now: nowIso() });
   }
@@ -597,7 +607,7 @@ export class BookingsService {
     if (result.status !== "active") return { kind: "expired" as const };
     if (result.booking.state !== "cancelled" && result.booking.changePolicy?.cancellationReason) return { kind: "policy_blocked" as const, reason: result.booking.changePolicy.cancellationReason };
     if (result.booking.state !== "cancelled" && (Date.parse(result.booking.occurrence.startAt) <= Date.now() && !openRequest(result.booking))) return { kind: "policy_blocked" as const };
-    const profile = await this.profiles.getProfile();
+    const profile = await this.profiles.getProfile(result.booking);
     if (!profile) return { kind: "not_found" as const };
     // PAY-003: the policy's refund or fee is decided at the cancellation time and its pending movements commit with
     // the cancellation that wins; a repeated cancel finds the booking cancelled and moves no more money.
@@ -617,7 +627,7 @@ export class BookingsService {
     if (access.status !== "active") return { kind: "expired" };
     if (access.booking.changePolicy?.rescheduleReason) return { kind: "policy_blocked", reason: access.booking.changePolicy.rescheduleReason };
     if ((Date.parse(access.booking.occurrence.startAt) <= Date.now() && !openRequest(access.booking))) return { kind: "policy_blocked" };
-    const [profile, event] = await Promise.all([this.profiles.getProfile(), access.booking.eventTypeId ? this.bookingLinks?.resolveForBooking(access.booking.id).then(event=>event ?? this.eventTypes.getEventType(access.booking.eventTypeId!)) ?? this.eventTypes.getEventType(access.booking.eventTypeId) : undefined]);
+    const [profile, event] = await Promise.all([this.profiles.getProfile(access.booking), access.booking.eventTypeId ? this.bookingLinks?.resolveForBooking(access.booking.id).then(event=>event ?? this.eventTypes.getEventType(access.booking.eventTypeId!)) ?? this.eventTypes.getEventType(access.booking.eventTypeId) : undefined]);
     if (!profile || !event || event.status !== "published") return { kind: "slot_invalid" };
     if (openRequest(access.booking) && durationMinutes !== undefined && durationMinutes !== access.booking.durationMinutes) return {kind:"invalid_duration"};
     const verified = await this.availability.verifyManagedSelection(event.id, access.booking.id, startAt, new Date(), durationMinutes, access.booking.durationMinutes);
@@ -645,7 +655,7 @@ export class BookingsService {
     if (nonce.purpose !== "reschedule" || nonce.bookingId !== access.booking.id || nonce.selectionStartAt !== input.startAt || nonce.inviteeTimezone !== input.inviteeTimezone) return { kind: "invalid_nonce" as const };
     if (nonce.expiresAt <= now && !nonce.consumedAt) return { kind: "expired_nonce" as const };
     const payloadHash = await hashPayload({ startAt: input.startAt, inviteeTimezone: input.inviteeTimezone, name: "", email: "", answers: { reason: input.reason?.trim() ?? "" }, ...(input.durationMinutes === undefined ? {} : { durationMinutes: input.durationMinutes }) });
-    const profile = await this.profiles.getProfile();
+    const profile = await this.profiles.getProfile(access.booking);
     if (!profile) return { kind: "not_found" as const };
     if (nonce.consumedAt) {
       if (nonce.payloadHash !== payloadHash) return { kind: "payload_mismatch" as const };

@@ -1,4 +1,5 @@
 import { createId } from "../../shared/ids";
+import { personOfBooking } from "../../shared/people-sql";
 import { approvalHoldPredicate, hostDateForInstant } from "../availability";
 import { paymentHoldPredicate } from "../payments";
 import type { BookingRecord } from "./types";
@@ -11,7 +12,8 @@ export async function moveToSourceTime(db: D1Database, booking: BookingRecord, t
   // Keep the time held before and after, which the import took from the source.
   const occupiedStart = new Date(Date.parse(to.startAt) - (Date.parse(occurrence.startAt) - Date.parse(occurrence.occupiedStartAt))).toISOString();
   const occupiedEnd = new Date(Date.parse(to.endAt) + (Date.parse(occurrence.occupiedEndAt) - Date.parse(occurrence.endAt))).toISOString();
-  const paid = paymentHoldPredicate(to.startAt, to.endAt), approval = approvalHoldPredicate(to.startAt, to.endAt);
+  const calendar = { bookingId: booking.id };
+  const paid = paymentHoldPredicate(calendar, to.startAt, to.endAt), approval = approvalHoldPredicate(calendar, to.startAt, to.endAt);
   const won = "EXISTS (SELECT 1 FROM booking_occurrences WHERE id=? AND booking_id=?)";
   const results = await db.batch([
     db.prepare(`INSERT INTO booking_occurrences (id, booking_id, sequence, start_at, end_at, occupied_start_at, occupied_end_at, host_date, state, is_current, created_at)
@@ -19,7 +21,8 @@ export async function moveToSourceTime(db: D1Database, booking: BookingRecord, t
       WHERE b.id=? AND o.id=? AND o.is_current=1 AND b.imported=1 AND b.state IN ('confirmed','rescheduled') AND b.calendar_provider_event_id IS NULL
         AND NOT EXISTS (SELECT 1 FROM delivery_outbox WHERE booking_id=b.id)
         AND NOT EXISTS (SELECT 1 FROM booking_occurrences other JOIN bookings held ON held.id=other.booking_id
-          WHERE other.is_current=1 AND other.blocks_time=1 AND held.state IN ('confirmed','rescheduled') AND held.id<>b.id AND other.start_at<? AND other.end_at>?)
+          WHERE other.is_current=1 AND other.blocks_time=1 AND held.state IN ('confirmed','rescheduled') AND held.id<>b.id AND other.start_at<? AND other.end_at>?
+          AND ${personOfBooking("held.id")} IS ${personOfBooking("b.id")})
         AND ${paid.sql} AND ${approval.sql}`)
       .bind(id, to.startAt, to.endAt, occupiedStart, occupiedEnd, hostDateForInstant(to.startAt, booking.hostTimezone), now, booking.id, occurrence.id, to.endAt, to.startAt, ...paid.params, ...approval.params),
     db.prepare(`UPDATE booking_occurrences SET state='rescheduled', is_current=0, replaced_by_occurrence_id=?, closed_at=? WHERE id=? AND is_current=1 AND ${won}`).bind(id, now, occurrence.id, id, booking.id),

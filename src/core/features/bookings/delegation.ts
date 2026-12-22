@@ -1,3 +1,4 @@
+import { personOfEvent, transferredEvent } from "../../shared/people-sql";
 import type { BookingRecord } from "./types";
 
 // Only the signed door supplies this argument. Never take it from an HTTP body.
@@ -8,27 +9,28 @@ export function historyActor(operatorId: string, delegation?: BookingDelegation)
   return delegation ? ["system", "agent:" + delegation.operationId] : ["operator", operatorId];
 }
 
-// Transfers are explicit rows. Returning an event to the native host removes its row.
-export const nativeHostBooking = "NOT EXISTS (SELECT 1 FROM api_event_hosts h WHERE h.event_type_id=b.event_type_id)";
+// Transfers to an API partition are explicit rows. Returning an event to the native host removes its row.
+// Another person's events are native too: they have a page and a calendar of their own here.
+export const nativeHostBooking = `NOT ${transferredEvent("b.event_type_id")}`;
 
 export async function transferredEvents(db: D1Database) {
-  const rows = await db.prepare("SELECT event_type_id AS id FROM api_event_hosts").all<{ id: string }>();
+  const rows = await db.prepare("SELECT x.event_type_id AS id FROM api_event_hosts x JOIN api_hosts p ON p.id=x.host_id WHERE p.handle IS NULL").all<{ id: string }>();
   return new Set(rows.results.map(row => row.id));
 }
 
 export function nativeEvent(db: D1Database, id: string) {
-  return db.prepare(`SELECT id FROM event_types WHERE id=? AND NOT EXISTS
-    (SELECT 1 FROM api_event_hosts WHERE event_type_id=event_types.id)`).bind(id).first();
+  return db.prepare(`SELECT id FROM event_types WHERE id=? AND NOT ${transferredEvent("event_types.id")}`).bind(id).first();
 }
 export function nativeBooking(db: D1Database, id: string) {
   return db.prepare(`SELECT id FROM bookings b WHERE b.id=? AND ${nativeHostBooking}`).bind(id).first();
 }
 
-const connectedCalendar = "EXISTS (SELECT 1 FROM calendar_connections WHERE status<>'disconnected')";
+// The connected calendar is the first person's.
+const connectedCalendar = `(${personOfEvent("e.id")} IS NULL AND EXISTS (SELECT 1 FROM calendar_connections WHERE status<>'disconnected'))`;
 const eventWorkflow = "EXISTS (SELECT 1 FROM workflow_rules WHERE event_type_id=e.id AND enabled=1 AND removed_at IS NULL)";
 const eventWebhook = `EXISTS (SELECT 1 FROM webhook_subscriptions s, json_each(s.events_json) j
       WHERE s.enabled=1 AND s.secret_ciphertext IS NOT NULL AND j.value=?
-      AND (s.scope='workspace' OR (s.scope='host' AND s.scope_id=(SELECT id FROM host_profiles WHERE singleton_key='default'))
+      AND (s.scope='workspace' OR (s.scope='host' AND s.scope_id=COALESCE(${personOfEvent("e.id")},(SELECT id FROM host_profiles WHERE singleton_key='default')))
         OR (s.scope='team' AND EXISTS (SELECT 1 FROM team_event_types WHERE team_id=s.scope_id AND event_type_id=e.id))))`;
 
 type DelegatedAction = "created" | "rescheduled" | "canceled" | "attendance" | "no-show";
@@ -51,7 +53,7 @@ export function delegatedGuard(grant: BookingDelegation | undefined,
   const clauses = [
     "e.id IS ?",
     "EXISTS (SELECT 1 FROM bs_settings WHERE singleton=1 AND stopped=0)",
-    "NOT EXISTS (SELECT 1 FROM api_event_hosts WHERE event_type_id=e.id)",
+    `NOT ${transferredEvent("e.id")}`,
     "EXISTS (SELECT 1 FROM oa_operators WHERE id=? AND status='active' AND role='owner')",
     `NOT ${eventWebhook}`,
   ];

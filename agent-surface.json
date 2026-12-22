@@ -38,6 +38,77 @@
       ]
     },
     {
+      "name": "dial.people.list",
+      "scope": "dial:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "TEAM-001"
+      ]
+    },
+    {
+      "name": "dial.people.add",
+      "scope": "dial:write",
+      "readOnly": false,
+      "classes": [
+        "live",
+        "external"
+      ],
+      "clauses": [
+        "TEAM-001",
+        "PROFILE-001"
+      ]
+    },
+    {
+      "name": "dial.people.remove",
+      "scope": "dial:write",
+      "readOnly": false,
+      "classes": [
+        "live",
+        "external"
+      ],
+      "clauses": [
+        "TEAM-001"
+      ]
+    },
+    {
+      "name": "dial.shared_pages.list",
+      "scope": "dial:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "TEAM-003"
+      ]
+    },
+    {
+      "name": "dial.shared_pages.save",
+      "scope": "dial:write",
+      "readOnly": false,
+      "classes": [
+        "live",
+        "external"
+      ],
+      "clauses": [
+        "TEAM-003"
+      ]
+    },
+    {
+      "name": "dial.shared_pages.remove",
+      "scope": "dial:write",
+      "readOnly": false,
+      "classes": [
+        "live",
+        "external"
+      ],
+      "clauses": [
+        "TEAM-003"
+      ]
+    },
+    {
       "name": "dial.event.list",
       "scope": "dial:read",
       "readOnly": true,
@@ -4414,6 +4485,175 @@
           "class": "destructive"
         }
       ]
+    },
+    {
+      "id": "people_add",
+      "tool": "dial.people.add",
+      "args": {
+        "handle": "synthetic-dial-second",
+        "name": "Rowan Ellis",
+        "title": "Project planner",
+        "biography": "Meet with Rowan to plan the next project.",
+        "timezone": "Europe/London",
+        "focusAreas": [],
+        "socialProof": []
+      },
+      "expect": [
+        {
+          "class": "live"
+        },
+        {
+          "class": "external"
+        }
+      ]
+    },
+    {
+      "id": "people_list",
+      "tool": "dial.people.list",
+      "args": {},
+      "expect": [
+        {
+          "class": "standard"
+        }
+      ]
+    },
+    {
+      "id": "shared_event_first",
+      "tool": "dial.event.create",
+      "args": {
+        "person": "synthetic-dial-owner",
+        "slug": {
+          "$fixture": "sharedSlugs",
+          "pointer": "/0"
+        },
+        "title": "Shared planning meeting",
+        "description": "Plan the project with whoever is free.",
+        "durationMinutes": 30,
+        "color": "#dcab3c",
+        "locationType": "fixed_link",
+        "locationLabel": "Meeting link",
+        "locationValue": "https://meet.example.invalid/planning",
+        "listed": true,
+        "alternativeRequestsEnabled": false,
+        "slotIncrementMinutes": 30,
+        "minimumNoticeMinutes": 0,
+        "bookingHorizonDays": 60,
+        "beforeBufferMinutes": 0,
+        "afterBufferMinutes": 0,
+        "hostDayBookingLimit": null,
+        "postBookingRedirect": null,
+        "questions": []
+      },
+      "expect": [
+        {
+          "class": "standard"
+        }
+      ]
+    },
+    {
+      "id": "shared_event_second",
+      "tool": "dial.event.create",
+      "args": {
+        "person": "synthetic-dial-second",
+        "slug": {
+          "$fixture": "sharedSlugs",
+          "pointer": "/1"
+        },
+        "title": "Shared planning meeting",
+        "description": "Plan the project with whoever is free.",
+        "durationMinutes": 30,
+        "color": "#dcab3c",
+        "locationType": "fixed_link",
+        "locationLabel": "Meeting link",
+        "locationValue": "https://meet.example.invalid/planning",
+        "listed": true,
+        "alternativeRequestsEnabled": false,
+        "slotIncrementMinutes": 30,
+        "minimumNoticeMinutes": 0,
+        "bookingHorizonDays": 60,
+        "beforeBufferMinutes": 0,
+        "afterBufferMinutes": 0,
+        "hostDayBookingLimit": null,
+        "postBookingRedirect": null,
+        "questions": []
+      },
+      "expect": [
+        {
+          "class": "standard"
+        }
+      ]
+    },
+    {
+      "id": "shared_page_save",
+      "tool": "dial.shared_pages.save",
+      "args": {
+        "handle": "synthetic-dial-team",
+        "slug": "planning",
+        "name": "Synthetic Planning",
+        "title": "Planning meeting",
+        "description": "Meet whoever is free first.",
+        "eventTypeIds": [
+          {
+            "$from": "shared_event_first",
+            "pointer": "/id"
+          },
+          {
+            "$from": "shared_event_second",
+            "pointer": "/id"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "class": "live"
+        },
+        {
+          "class": "external"
+        }
+      ]
+    },
+    {
+      "id": "shared_page_list",
+      "tool": "dial.shared_pages.list",
+      "args": {},
+      "expect": [
+        {
+          "class": "standard"
+        }
+      ]
+    },
+    {
+      "id": "shared_page_remove",
+      "tool": "dial.shared_pages.remove",
+      "args": {
+        "id": {
+          "$from": "shared_page_save",
+          "pointer": "/id"
+        }
+      },
+      "expect": [
+        {
+          "class": "live"
+        },
+        {
+          "class": "external"
+        }
+      ]
+    },
+    {
+      "id": "people_remove",
+      "tool": "dial.people.remove",
+      "args": {
+        "person": "synthetic-dial-second"
+      },
+      "expect": [
+        {
+          "class": "live"
+        },
+        {
+          "class": "external"
+        }
+      ]
     }
   ],
   "escalations": [
@@ -4517,7 +4757,9 @@
   ],
   "witness": {
     "tool": "dial.profile.get",
-    "args": {}
+    "args": {
+      "person": "synthetic-dial-owner"
+    }
   },
   "verification": {
     "owner": {

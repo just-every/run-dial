@@ -2,7 +2,7 @@
 
 # Implemented contract claims
 
-The contract census is 90 done / 38 partial / 61 missing (189 clauses).
+The contract census is 90 done / 40 partial / 59 missing (189 clauses).
 
 Read each claim with its full requirement and acceptance in [CONTRACT.md](../CONTRACT.md). A partial or missing claim keeps its remaining work explicit.
 
@@ -102,11 +102,11 @@ Evidence: None.
 
 Gap: No implementing code yet.
 
-TEAM-001 is missing: Hosts as independent schedulers.
+TEAM-001 is partial: Hosts as independent schedulers.
 
-Evidence: None.
+Evidence: `tests/agent-door/several-people.test.mjs` ("an agent sets up two people in one Dial, and a week of bookings, a day off and a race for one time never touch the other person"), `src/core/features/host-profile/people.ts`, `src/agent-door/people-tools.ts`
 
-Gap: No implementing code yet.
+Gap: Through the agent door each person has their own profile, address, zone, hours, time off, limits, event types, bookings, customer mail and report, and a person with future bookings is not removed until each is moved or canceled. Open: a connected calendar, conferencing account and avatar per person; adding people by invitation, provisioning or the public API, or in the operator app; a sign-in and own mail for each person; reassignment (`TEAM-007`); the 15-person journey and `OPER-007` capacity; choosing a host in the report screen.
 
 TEAM-002 is missing: Teams and team pages.
 
@@ -246,11 +246,11 @@ Evidence: `tests/booking-wire/confirmation-locale-journey.mjs` — confirmationL
 
 Gap: Main's missing judgment is retained pending clause review; the added native proof does not qualify the whole language requirement. Native Spanish built-in invitee confirmation only for an ordinary single-host free unapproved fixed-location event without guests or a connected calendar. Remaining: held language controls and browser qualification; translated booking pages, routing forms, polls, embeds and manage pages; browser negotiation and German-browser acceptance; page language and 12-hour or 24-hour switching; French, German, Brazilian Portuguese, Italian and Dutch; the complete seven-language invitee-string catalog; other invitee mail families and SMS; paid, approval, guest, group and multi-host combinations. Managed team and locale edited templates and fallback remain with NOTIFY-009; Base Managed Mail Reply-To remains unchanged. No whole-clause completion or release is claimed.
 
-TEAM-003 is missing: Round-robin events.
+TEAM-003 is partial: Round-robin events.
 
-Evidence: None.
+Evidence: `tests/agent-door/several-people.test.mjs` (three simultaneous claims on one shared time: one booking for each of two people and one refusal), `src/core/features/shared-pages/service.ts`
 
-Gap: No implementing code yet.
+Gap: A shared page over matching event types offers a time when at least one person is free and gives the booking atomically to one, by fewest bookings ahead, with the reason in its history. Open: priorities, weights, equal distribution and least-recently-booked ties; the 300-booking, 50-claim and 25-host proofs; "Ask invitee" and other invitee locations, paid, approval and guest events; an operator screen and embeds.
 
 TEAM-004 is missing: Fairness reporting and rebalancing.
 
@@ -920,7 +920,7 @@ Gap: Owner case; role scope missing.
 
 DATA-003 is done: Move-in import.
 
-Evidence: `tests/move-in-runtime.test.mjs`, `tests/move-in-catch-up.test.mjs`, `tests/move-in-browser.test.mjs`, `tests/move-in-portability.test.mjs`, `tests/move-in-download.test.mjs`, `tests/move-in-agent.test.mjs`
+Evidence: `tests/move-in-runtime.test.mjs`, `tests/move-in-catch-up.test.mjs`, `tests/move-in-browser.test.mjs`, `tests/move-in-portability.test.mjs`, `tests/move-in-download.test.mjs`, `tests/agent-door/move-in-agent.test.mjs`
 
 Gap: None.
 

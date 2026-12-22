@@ -4,7 +4,7 @@ Your booking page is what clients see: your profile, your event types, and a thr
 
 ## Your host profile
 
-Open **Profile** in the operator app. Dial has one host and one profile. Fill in:
+Open **Profile** in the operator app. It holds the first person's profile. Your agent can [add more people](#more-than-one-person), each with a page of their own. Fill in:
 
 - **Name**, **Title** and **Biography**.
 - **Public handle.** This is the address of your booking page: lowercase letters, digits and hyphens, up to 80 characters. If you change it, the old address stops working.
@@ -13,6 +13,15 @@ Open **Profile** in the operator app. Dial has one host and one profile. Fill in
 - **Social proof.** Up to three quotes with attributions, typed by you. Dial never collects reviews.
 
 **Avatar.** In Profile, choose an image within the size and file-type limits to add or replace your picture. Choose **Remove avatar** there to clear it. The current picture appears on your public profile and event pages.
+
+## More than one person
+
+Several people can take bookings in one Dial. Ask your agent to add them; there is no screen for it yet. Each person has their own page address, time zone, working hours, time off, event types and bookings. A booking or a day off for one never changes another's free times, and each client's emails name the person they are seeing.
+
+- **A shared page.** Your agent can also make one page over several people. It offers a time when at least one of them is free and gives the booking to one of those, the one with the fewest bookings ahead. The booking's history says why.
+- **Calendar.** The connected Google calendar, Google Meet and the picture belong to the first person. For everyone else, Dial checks their hours and their Dial bookings only.
+- **Who sees what.** People you add do not get a sign-in. The operator app shows everyone's bookings together, in the first person's time zone, and new-booking emails go to the operators.
+- **Someone leaves.** Dial refuses to remove a person who still has bookings ahead. Cancel those, or book them with someone else, first. Their past bookings and reports stay.
 
 ## Event types
 

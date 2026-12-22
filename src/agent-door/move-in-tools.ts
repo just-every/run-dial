@@ -5,12 +5,21 @@ import type { AppServices } from "../core/app/services";
 import { moveInChoices, moveInLocation } from "../core/features/move-in";
 import { live, nativeTool, objectOutput, required, standard } from "./native-tool";
 import { resourceText } from "./resource-definition";
+import { personInput, type Whose } from "./whose";
 
 const scope = "dial:move-in", clauses = ["DATA-003", "AGENT-001"];
 const review = z.object({
   files: z.array(z.object({ name: z.string().max(200), text: z.string().max(524_288) }).strict()).min(1).max(601),
   choices: moveInChoices.omit({ locations: true }).extend({ locations: z.array(moveInLocation.extend({ sourceId: z.string().max(2000) }).strict()).max(100).optional() }).strict().default({}),
+  person: personInput,
 }).strict();
+/** A moved-in calendar becomes the first person's: that is whose hours, zone and clashes the plan is checked against. */
+const intoCalendar = async ({ whose, named }: Whose) => {
+  if (whose) throw new ToolRefusal("move_in_first_person_only", `Dial can move a saved schedule in only for the first person, not yet for ${whose.name}.`, {
+    next: "Add their event types with dial.event.create and close the times already taken with dial.event.save_date_override. Their old scheduler keeps serving those bookings until they pass.",
+  });
+  return named ? { person: named } : {};
+};
 const chosen = ({ choices: { locations, ...choices } }: z.output<typeof review>) => ({ ...choices,
   ...(locations ? { locations: Object.fromEntries(locations.map(({ sourceId, ...place }) => [sourceId, place])) } : {}) });
 const saved = z.object({ jobId: z.string().min(1).max(100), fingerprint: z.string().regex(/^[a-f0-9]{64}$/) }).strict();
@@ -49,21 +58,22 @@ export function moveInTools(services: AppServices): ToolDefinition[] {
   return [
     nativeTool({
       name: "dial.move_in.preview", title: "Look at a saved schedule before moving it in", scope, readOnly: true,
-      description: "Read one person's saved scheduling files and say what would arrive, without writing anything. Pass every file as {name, text}: for Calendly manifest.json with all response files, else the CSV and calendar templates (docs: Moving in). One Dial holds one person's calendar, so a team moves person by person. Read notHeld (future bookings Dial would not hold: keep those times free), arrivingChanged, eventTypes (what each old link becomes, and settings to redo) and notInTheFiles. A newer capture of the same account previews as a catch-up with differences. Up to 1 MiB in one call; larger captures go through Settings, Move in.",
+      description: "Read one person's saved scheduling files and say what would arrive, without writing anything. Pass every file as {name, text}: for Calendly manifest.json with all response files, else the CSV and calendar templates (docs: Moving in). The schedule moves into the first person's calendar, and with several people the answer names them as person. It cannot yet move into another person's. Read notHeld (future bookings Dial would not hold: keep those times free), arrivingChanged, eventTypes (what each old link becomes, and settings to redo) and notInTheFiles. A newer capture of the same account previews as a catch-up with differences. Up to 1 MiB in one call; larger captures go through Settings, Move in.",
       input: review, outputSchema: objectOutput, classes: ["sensitive"], clauses, classify: () => [sensitive()],
-      run: async (args, ctx) => ({ result: await answered(moveIn.agentPreview(upload(args), chosen(args), new Date(ctx.now()).toISOString(), agent(ctx)), recheck) }),
+      run: async (args, ctx) => ({ result: { ...await intoCalendar(ctx), ...await answered(moveIn.agentPreview(upload(args), chosen(args), new Date(ctx.now()).toISOString(), agent(ctx)), recheck) } }),
     }),
     nativeTool({
       name: "dial.move_in.prepare", title: "Save a move for approval", scope, readOnly: false,
       description: "Save the plan for the same files and choices you previewed. Returns the report again with jobId and fingerprint. No event type, booking or hold exists until dial.move_in.apply. Change files or choices by undoing this job first with dial.move_in.undo.",
       input: review, outputSchema: objectOutput, classes: ["standard", "sensitive"], clauses, classify: () => [...standard(), sensitive()],
-      summary: args => ({ target: { name: "Saved schedule" }, items: [`Save a plan from ${args.files.length} files`, "Nothing in the schedule changes yet"] }),
+      summary: (args, { named }) => ({ target: { name: "Saved schedule" }, items: [`Save a plan from ${args.files.length} files${named ? ` for the calendar of ${named.name}` : ""}`, "Nothing in the schedule changes yet"] }),
       async run(args, ctx) {
+        const into = await intoCalendar(ctx);
         const { job: { id, state }, ...report } = await answered((async () => {
           const { job: { id } } = await moveIn.prepare(upload(args), chosen(args), new Date(ctx.now()).toISOString(), agent(ctx));
           return moveIn.agentRead(id, agent(ctx));
         })(), recheck);
-        return { result: { jobId: id, ...report, state,
+        return { result: { ...into, jobId: id, ...report, state,
           next: "Show the report's notHeld, arrivingChanged and eventTypes to whoever answers for this calendar, then call dial.move_in.apply with jobId and fingerprint." } };
       },
     }),

@@ -75,7 +75,7 @@ export default {
       const booking = await repository.getById(bookingId);
       if (!booking) return new Response("Missing booked fixture", { status: 500 });
       const result = await repository.cancel(booking, { type: "invitee" }, "schedule changed", new Date().toISOString(), []);
-      const claims = await repository.listInternalClaims("2030-06-03T00:00:00.000Z", "2030-06-04T00:00:00.000Z");
+      const claims = await repository.listInternalClaims("event-test", "2030-06-03T00:00:00.000Z", "2030-06-04T00:00:00.000Z");
       const current = await env.DB.prepare("SELECT id, state FROM booking_occurrences WHERE booking_id = ? AND is_current = 1").bind(bookingId).all<{ id: string; state: string }>();
       const cancellation = await env.DB.prepare("SELECT occurrence_id AS occurrenceId FROM delivery_outbox WHERE booking_id = ? AND kind = 'calendar_cancel'").bind(bookingId).first<{ occurrenceId: string }>();
       const pendingUpserts = await env.DB.prepare("SELECT count(*) AS count FROM delivery_outbox WHERE booking_id = ? AND kind = 'calendar_upsert' AND state = 'pending'").bind(bookingId).first<{ count: number }>();

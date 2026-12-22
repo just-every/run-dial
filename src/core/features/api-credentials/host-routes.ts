@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { AppEnvironment } from "../../app/context";
 import { apiError } from "../../shared/http";
 import { createId, nowIso } from "../../shared/ids";
+import { personOfEvent } from "../../shared/people-sql";
 import { validate } from "../../shared/validation";
 import { apiHosts, auditCredential, requireCredentialAdmin } from "./authority";
 
@@ -25,6 +26,7 @@ export const credentialHostRoutes=new Hono<AppEnvironment>()
   if(!host)return apiError(c,404,"host_not_found","Choose an active host.");
   const {eventTypeId}=c.req.valid("json");
   if(!await db.prepare("SELECT id FROM event_types WHERE id=?").bind(eventTypeId).first())return apiError(c,404,"event_not_found","Choose an existing event type.");
+  if(await db.prepare(`SELECT ${personOfEvent("?")} AS person`).bind(eventTypeId).first("person"))return apiError(c,409,"event_has_its_own_person","This event belongs to a person with their own calendar, so it cannot move to another host.");
   if(await db.prepare("SELECT id FROM api_hosts WHERE id=?").bind(host.id).first()){
     await db.prepare("INSERT INTO api_event_hosts(event_type_id,host_id) VALUES(?,?) ON CONFLICT(event_type_id) DO UPDATE SET host_id=excluded.host_id").bind(eventTypeId,host.id).run();
   }else await db.prepare("DELETE FROM api_event_hosts WHERE event_type_id=?").bind(eventTypeId).run();

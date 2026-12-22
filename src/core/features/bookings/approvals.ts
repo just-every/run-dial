@@ -1,4 +1,5 @@
 import { createId, nowIso } from "../../shared/ids";
+import { personOfEvent, transferredEvent, type PersonFilter } from "../../shared/people-sql";
 import { foldBookingSearch } from "./search/case-fold.mjs";
 import { slotClaimGuard, nonceAdmission } from "./claim-guard";
 import { operatorRecipientAdmission, renderBrandedMail } from "../delivery/mail";
@@ -41,10 +42,11 @@ export class ApprovalsRepository {
     async get(id: string) { return await this.db.prepare(`SELECT ${columns} FROM booking_approval_requests WHERE id=?`).bind(id).first<ApprovalRequest>() ?? undefined; }
     async forNonce(id: string) { return await this.db.prepare(`SELECT ${columns} FROM booking_approval_requests WHERE nonce_id=?`).bind(id).first<ApprovalRequest>() ?? undefined; }
     async byToken(hash: string) { return await this.db.prepare(`SELECT ${columns} FROM booking_approval_requests WHERE id=(SELECT request_id FROM booking_approval_tokens WHERE token_hash=?)`).bind(hash).first<ApprovalRequest>() ?? undefined; }
-    async pending(page?: { limit: number; offset: number }) {
-        const host = page ? "AND NOT EXISTS (SELECT 1 FROM api_event_hosts h WHERE h.event_type_id=r.event_type_id)" : "";
+    async pending(page?: { limit: number; offset: number; person?: PersonFilter }) {
+        const whose = page?.person === undefined ? "" : `AND ${personOfEvent("r.event_type_id")} IS ?`;
+        const host = page ? `AND NOT ${transferredEvent("r.event_type_id")} ${whose}` : "";
         return (await this.db.prepare(`SELECT ${columns} FROM booking_approval_requests r WHERE state='pending'
-          ${host} ORDER BY created_at,id LIMIT ? OFFSET ?`).bind(page?.limit ?? 100, page?.offset ?? 0).all<ApprovalRequest>()).results;
+          ${host} ORDER BY created_at,id LIMIT ? OFFSET ?`).bind(...(whose ? [page!.person] : []), page?.limit ?? 100, page?.offset ?? 0).all<ApprovalRequest>()).results;
     }
     async due() { return (await this.db.prepare("SELECT id,booking_id AS bookingId FROM booking_approval_requests a WHERE state='pending' AND claim_json IS NOT NULL AND (expires_at<=strftime('%Y-%m-%dT%H:%M:%fZ','now') OR json_extract(payment_json,'$.state') IN ('setup_pending','capture_pending','void_pending','refund_pending')) AND (payment_json IS NULL OR EXISTS(SELECT 1 FROM payment_holds h WHERE h.id=json_extract(a.payment_json,'$.holdId') AND h.state IN ('held','processing') AND h.claim_json IS NOT NULL)) LIMIT 100").all<{
         id: string;

@@ -42,7 +42,7 @@ export function clientTools(services: AppServices): ToolDefinition[] {
         for (const id of history.ids) {
           const booking = await services.bookings.getForOperator(id);
           if (!booking) continue; // Concurrent erasure must not return an old projection.
-          bookings.push({ id: booking.id, name: booking.inviteeName, email: booking.inviteeEmail,
+          bookings.push({ id: booking.id, ...(booking.person ? { person: booking.person } : {}), name: booking.inviteeName, email: booking.inviteeEmail,
             eventTitle: booking.eventTitle, eventTypeId: booking.eventTypeId, state: booking.state,
             startAt: booking.occurrence.startAt, endAt: booking.occurrence.endAt,
             hostTimezone: booking.hostTimezone, inviteeTimezone: booking.inviteeTimezone,
