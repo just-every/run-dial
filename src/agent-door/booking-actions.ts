@@ -11,10 +11,10 @@ import { bookingReadClass, bookingRecipients, hostRecipients, stateDigest } from
 import { external, live, nativeTool, objectOutput, required, type ToolContext } from "./native-tool";
 
 const current = bookingId.extend({ occurrenceId: z.string().length(26) });
-const notify = z.boolean().optional().describe("Dial emails the invitee and hosts unless this is false. Pass false only when somebody else tells them.");
+const notify = z.boolean().optional().describe("Dial emails the invitee and hosts unless this is false. Pass false only when somebody else tells them. true refuses when company policy does not let Dial send.");
 const scoped = { hostId: z.never().optional(), teamId: z.never().optional(), refund: z.never().optional() };
 const telling = { ...scoped, notify, send: z.literal(false).optional() };
-const create = bookingCreate.extend({ ...telling,requestId: z.never().optional(), idempotencyKey: z.never().optional(),
+const create = bookingCreate.extend({ ...telling, requestId: z.never().optional(), idempotencyKey: z.never().optional(),
   attribution: attributionSchema.optional(),
   overrideNoticeAndHorizon: z.literal(false).default(false) });
 const move = current.extend({ ...telling, startAt: reschedule.shape.startAt, reason: reschedule.shape.reason,
@@ -25,7 +25,11 @@ const attendance = current.extend({ status: z.enum(["attended", "no_show"]), not
   previousMarkedAt: z.string().datetime().nullable() });
 
 const grant = (ctx: ToolContext, eventId: string) => ({ eventId, operationId: ctx.operationId, operatorId: ctx.person.id });
-const isSilent = (args: { notify?: boolean; send?: false }) => args.notify === false || args.send === false;
+type Telling = { notify?: boolean; send?: false };
+/** `decideAt` is where the owner answers the external class. It is set only while company policy has no answer. */
+export type AgentMail = { queued(): void; decideAt?: string };
+const ownerQuestion = "Ask the owner to decide whether agents' bookings, moves and cancellations may email the customer, any guests and the hosts";
+const ownerStep = (decideAt: string) => `${ownerQuestion}. They answer the external class (information sent outside the company) in company policy at ${decideAt}: autonomous, review, approval or blocked.`;
 const receipt = (booking: BookingRecord, ctx: ToolContext, notices?: Record<string, unknown>) => {
   const { id, state, occurrence, attendance } = booking;
   return { result: { id, state, occurrence: { id: occurrence.id, startAt: occurrence.startAt, endAt: occurrence.endAt },
@@ -50,13 +54,15 @@ const obligations = {
 } as const;
 type Action = "book" | "move" | "cancel";
 /** What Dial left undone, so nobody assumes that the invitee was told. */
-const unsent = (action: Action, stopped = false, before?: BookingRecord) => {
+const unsent = (action: Action, stopped = false, before?: BookingRecord, decideAt?: string) => {
   const emailed = Boolean(before && holdsManageLink(before));
   return { sent: false, queued: false, remindersScheduled: false, inviteeHasEarlierConfirmation: emailed, contactStopped: stopped,
-    next: stopped ? "Do not write to the invitee. Dial's email to this address is stopped. Tell the host that Dial sent no notice, and leave any contact to them."
+    ...(decideAt ? { ownerDecision: { class: "external", decideAt } } : {}),
+    next: (stopped ? "Do not write to the invitee. Dial's email to this address is stopped. Tell the host that Dial sent the invitee no notice, and leave any contact to them."
       : action === "book" ? "Tell the invitee the time yourself. Dial has sent no confirmation and will send no reminder."
       : emailed ? `Tell the invitee yourself now. Their confirmation email still shows the booking as it was${action === "move" ? ", and Dial will send no reminder for the new time" : ""}.`
-      : `Tell the invitee yourself. Dial sends no notice of this change${action === "move" ? " and no reminder for the new time" : ""}.` };
+      : `Tell the invitee yourself. Dial sends no notice of this change${action === "move" ? " and no reminder for the new time" : ""}.`)
+      + (decideAt ? ` Dial sent no mail because company policy has no answer for the external class. ${ownerStep(decideAt)}` : "") };
 };
 const noticeKinds = { book: "confirmation", move: "reschedule", cancel: "cancellation" } as const;
 /** What the committed queue holds for the invitee. Queued mail is not delivered mail. */
@@ -72,7 +78,11 @@ const told = (action: Action, booking: BookingRecord, before: BookingRecord | un
       : `Dial emails the invitee, so do not send your own message about this. The ${noticeKinds[action]} email is queued, not delivered. Before you say that they were told, check this deliveryId in dial.delivery.list with the booking id.` };
 };
 
-export function bookingActions(services: AppServices, mailQueued?: () => void): ToolDefinition[] {
+export function bookingActions(services: AppServices, mail?: AgentMail): ToolDefinition[] {
+  const decideAt = mail?.decideAt;
+  // Until the owner has answered, these tools send nothing and so do not carry the class that sending does.
+  const classes: ToolDefinition["classes"] = ["live", "sensitive", ...(decideAt ? [] : ["external" as const])];
+  const isSilent = (args: Telling) => args.notify === false || args.send === false || decideAt !== undefined;
   const published = async (id: string) => {
     const event = required(await services.eventTypes.getEventType(id));
     if (event.status !== "published" || event.requestOnly) throw refusal("event_unavailable");
@@ -114,22 +124,26 @@ export function bookingActions(services: AppServices, mailQueued?: () => void): 
     revision: async (args: z.output<typeof current>, ctx: ToolContext) => stateDigest({ ...(await existing(args, ctx)).booking, deliveries: undefined }),
   };
   /** Everybody Dial would email now. A stopped address is left out, as it is at the send. */
-  const recipients = async (args: { notify?: boolean; send?: false }, ctx: ToolContext, invited: string[]) => {
+  const recipients = async (args: Telling, ctx: ToolContext, invited: string[]) => {
+    if (decideAt && args.notify === true) throw new ToolRefusal("policy_unset", "Company policy has no answer yet for the external class, so Dial cannot email anyone about this. Nothing was changed.", {
+      unanswered: ["external"], setup_url: decideAt,
+      next: `${ownerStep(decideAt)} Until then, leave notify out: Dial makes the change without mail and you tell the invitee yourself.`,
+    });
     if (isSilent(args)) return [];
     const hosts = (await hostRecipients(ctx)).filter(host => !host.bookingMailMuted).map(host => host.email);
     const stopped = await Promise.all(invited.map(address => services.publicAbuse.contactStopped(address)));
     return [...invited.filter((_, index) => !stopped[index]), ...hosts];
   };
-  const changeRecipients = async (args: z.output<typeof current> & { notify?: boolean; send?: false }, ctx: ToolContext) => {
+  const changeRecipients = async (args: z.output<typeof current> & Telling, ctx: ToolContext) => {
     const { booking } = await existing(args, ctx);
     return recipients(args, ctx, await bookingRecipients(ctx, booking, true));
   };
   const scheduling = (emailed: string[], counterparty: "known" | "new") => [live("Dial bookings"), ...bookingReadClass(),
     ...(emailed.length ? [external(emailed.length, counterparty)] : [])];
-  const notices = async (action: Action, args: { notify?: boolean; send?: false }, booking: BookingRecord, before?: BookingRecord) => {
+  const notices = async (action: Action, args: Telling, booking: BookingRecord, before?: BookingRecord) => {
     const stopped = await contactStopped(booking);
-    if (!isSilent(args)) mailQueued?.();
-    if (isSilent(args) || stopped) return unsent(action, stopped, before);
+    if (!isSilent(args)) mail?.queued();
+    if (isSilent(args) || stopped) return unsent(action, stopped, before, args.notify === false || args.send === false ? undefined : decideAt);
     const health = await services.delivery.mailHealth();
     return told(action, booking, before, health.state === "unhealthy" ? health.reason ?? "unhealthy" : null);
   };
@@ -143,8 +157,8 @@ export function bookingActions(services: AppServices, mailQueued?: () => void): 
   return [
     nativeTool({
       name: "dial.bookings.create", title: "Book a time and tell the invitee", scope: "dial:book", readOnly: false,
-      description: "Book an agreed slot on a published free event. Dial emails the invitee their confirmation with a private link to move or cancel, emails the hosts and schedules reminders, as when a host books. The link never appears here. Pass notify: false to record the booking without any mail. Supply the visitor's choices. In attribution, say where the call came from (source or utm_source and so on), or repeat the original booking's when you replace it, or reports count it as untagged. No override, approval bypass, payment or calendar write. If the calendar must be written, offer the time with dial.booking_links.offer_times instead. Returns the booking and occurrence IDs, and in notices whether the mail was queued.",
-      input: create, outputSchema: objectOutput, classes: ["live", "sensitive", "external"], clauses: ["BOOK-001", "BOOK-002", "BOOK-012", "AGENT-001"],
+      description: "Book an agreed slot on a published free event. Dial emails the invitee their confirmation with a private link to move or cancel, emails the hosts and schedules reminders, as when a host books. The link never appears here. Never send your own message as well: read notices in the answer, and tell the invitee yourself only when its next says so. That happens when you pass notify: false, or while company policy has no answer for the external class. Supply the visitor's choices. In attribution, say where the call came from (source or utm_source and so on), or repeat the original booking's when you replace it, or reports count it as untagged. No override, approval bypass, payment or calendar write. If the calendar must be written, offer the time with dial.booking_links.offer_times instead. Returns the booking and occurrence IDs, and in notices whether the mail was queued.",
+      input: create, outputSchema: objectOutput, classes, clauses: ["BOOK-001", "BOOK-002", "BOOK-012", "AGENT-001"],
       authorize: async (args, ctx) => { required(await nativeEvent(ctx.db, args.eventTypeId)); },
       target: args => ({ kind: "event", id: String(args.eventTypeId) }),
       classify: async (args, ctx) => scheduling(await recipients(args, ctx, [args.email]), "new"),
@@ -168,8 +182,8 @@ export function bookingActions(services: AppServices, mailQueued?: () => void): 
     }),
     nativeTool({
       ...write, name: "dial.bookings.reschedule", title: "Move a booking and tell the invitee", scope: "dial:reschedule",
-      description: "Move the current occurrence to a freshly checked slot. Retain the visitor's duration, timezone, location, answers and private link. Dial emails the invitee, any guests and the hosts the new time with any reason you give, and replaces the reminders. Pass notify: false to move it without any mail. No calendar write: an invitee who holds a confirmation email can move a booking on a connected calendar with its manage link. notices says whether the mail was queued.",
-      input: move, classes: ["live", "sensitive", "external"], clauses: ["BOOK-001", "BOOK-009", "BOOK-010", "AGENT-001"],
+      description: "Move the current occurrence to a freshly checked slot. Retain the visitor's duration, timezone, location, answers and private link. Dial emails the invitee, any guests and the hosts the new time with any reason you give, and replaces the reminders. Never send your own message as well: read notices in the answer, and tell the invitee yourself only when its next says so. That happens when you pass notify: false, or while company policy has no answer for the external class. No calendar write: an invitee who holds a confirmation email can move a booking on a connected calendar with its manage link. notices says whether the mail was queued.",
+      input: move, classes, clauses: ["BOOK-001", "BOOK-009", "BOOK-010", "AGENT-001"],
       classify: async (args, ctx) => scheduling(await changeRecipients(args, ctx), "known"),
       summary: async (args, ctx) => summary(args, ctx, [`Move to ${args.startAt}`, args.reason ?? ""], telltale(await changeRecipients(args, ctx), true)),
       async run(args, ctx) {
@@ -190,8 +204,8 @@ export function bookingActions(services: AppServices, mailQueued?: () => void): 
     }),
     nativeTool({
       ...write, name: "dial.bookings.cancel", title: "Cancel a booking and tell the invitee", scope: "dial:cancel",
-      description: "Cancel a current future booking and release its claim. Dial emails the invitee, any guests and the hosts with any reason you give, and drops the reminders. Pass notify: false to cancel without any mail. No calendar write, fee or refund: an invitee who holds a confirmation email can cancel a booking on a connected calendar with its manage link. notices says whether the mail was queued.",
-      input: cancel, classes: ["live", "sensitive", "external"], clauses: ["BOOK-008", "BOOK-010", "AGENT-001"],
+      description: "Cancel a current future booking and release its claim. Dial emails the invitee, any guests and the hosts with any reason you give, and drops the reminders. Never send your own message as well: read notices in the answer, and tell the invitee yourself only when its next says so. That happens when you pass notify: false, or while company policy has no answer for the external class. No calendar write, fee or refund: an invitee who holds a confirmation email can cancel a booking on a connected calendar with its manage link. notices says whether the mail was queued.",
+      input: cancel, classes, clauses: ["BOOK-008", "BOOK-010", "AGENT-001"],
       classify: async (args, ctx) => scheduling(await changeRecipients(args, ctx), "known"),
       summary: async (args, ctx) => summary(args, ctx, ["Cancel this booking", args.reason ?? ""], telltale(await changeRecipients(args, ctx), false)),
       async run(args, ctx) {

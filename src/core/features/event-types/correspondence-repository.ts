@@ -1,4 +1,4 @@
-import { correspondenceConfigSchema, defaultCorrespondenceConfig, type CorrespondenceConfig } from "../../shared/correspondence";
+import { correspondenceConfigSchema, defaultCorrespondenceConfig, type CorrespondenceConfig, type CorrespondenceQuestion } from "../../shared/correspondence";
 import { nextEventTimestampSql } from "../../shared/event-revision";
 
 export class EventCorrespondenceRepository {
@@ -26,8 +26,11 @@ export class EventCorrespondenceRepository {
   validateQuestions(candidate: unknown, questions: { key?: string; label: string; private?: boolean }[]) {
     return correspondenceConfigSchema(questions.flatMap(question => question.key ? [{ ...question, key: question.key }] : [])).safeParse(candidate);
   }
-  async parse(eventId: string, candidate: unknown) {
+  async questions(eventId: string): Promise<CorrespondenceQuestion[]> {
     const rows = await this.binding.prepare(`SELECT COALESCE(public_key,'q_'||id) AS key,label,private FROM event_questions WHERE event_type_id=? ORDER BY position`).bind(eventId).all<{ key: string; label: string; private: number }>();
-    return correspondenceConfigSchema(rows.results.map(row => ({ ...row, private: row.private === 1 }))).safeParse(candidate);
+    return rows.results.map(row => ({ ...row, private: row.private === 1 }));
+  }
+  async parse(eventId: string, candidate: unknown) {
+    return correspondenceConfigSchema(await this.questions(eventId)).safeParse(candidate);
   }
 }

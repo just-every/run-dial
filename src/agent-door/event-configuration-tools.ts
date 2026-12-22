@@ -3,7 +3,7 @@ import { ToolRefusal } from "../../modules/agent-door/errors.ts";
 import type { ToolDefinition } from "../../modules/agent-door/types.ts";
 import type { AppServices } from "../core/app/services";
 import { eventBookingPolicySchema } from "../core/shared/booking-policy";
-import { correspondenceConfigSchema,requestRoutingSchema } from "../core/shared/correspondence";
+import { correspondenceConfigSchema,correspondenceTemplateKeys,requestRoutingSchema,templateWords,type CorrespondenceTemplateKey } from "../core/shared/correspondence";
 import { missingEvent } from "./refusals";
 import { nowIso } from "../core/shared/ids";
 import { eventIdInput,eventWrite } from "./event-tool-support";
@@ -16,6 +16,12 @@ const correspondenceInput = z.object({
   requestRouting: requestRoutingSchema.optional(),
   templates: correspondenceConfigSchema().shape.templates,
 }).strict();
+
+const inBraces = (key: CorrespondenceTemplateKey, questions?: Parameters<typeof templateWords>[1]) => templateWords(key, questions).map(word => `{${word}}`);
+/** The published list, grouped by templates that take the same words. */
+const wordsByTemplate = [...new Set(correspondenceTemplateKeys.map(key => inBraces(key).join(", ")))]
+  .map(words => `${correspondenceTemplateKeys.filter(key => inBraces(key).join(", ") === words).join(", ")} take ${words}.`).join(" ");
+const isTemplate = (key: unknown): key is CorrespondenceTemplateKey => (correspondenceTemplateKeys as readonly unknown[]).includes(key);
 
 export function eventConfigurationTools(services: AppServices): ToolDefinition[] {
   const read = { scope: "dial:read", readOnly: true, input: eventIdInput, outputSchema: objectOutput, classes: ["standard"] as ["standard"], classify: () => standard() };
@@ -41,16 +47,22 @@ export function eventConfigurationTools(services: AppServices): ToolDefinition[]
       clauses: ["NOTIFY-009", "REQUEST-004"], run: async args => ({ result: required(await services.correspondence.read(args.id)) }),
     }),
     eventWrite(services, {
-      name: "dial.event.save_correspondence", title: "Save event correspondence", description: "Save native correspondence after current-question and privacy validation. Request routing accepts only existing operators with access.",
+      name: "dial.event.save_correspondence", title: "Save event correspondence", description: "Save native correspondence after current-question and privacy validation. Request routing accepts only existing operators with access. A template may use only these words, in braces and spelled exactly like this. " + wordsByTemplate + " Each also takes {answer.KEY} for a current question key from dial.event.get, except that calendar templates take no private answer. A title or subject is one line. null keeps Dial's own text.",
       input: eventIdInput.extend({ correspondence: correspondenceInput }).strict(), clauses: ["NOTIFY-009", "NOTIFY-008", "REQUEST-004", "CAL-003"],
       items: args => [`Correspondence: ${JSON.stringify(args.correspondence)}`],
       run: async args => {
         required(await services.correspondence.read(args.id));
         const parsed = await services.correspondence.parse(args.id, args.correspondence);
-        if (!parsed.success) throw new ToolRefusal("invalid_template", "The event correspondence contains an invalid template.", {
-          fields: parsed.error.issues.map(issue => issue.path.join(".")),
-          next: "Check the listed fields for line breaks in titles or subjects, unknown variables and private answers in calendar invitations.",
-        });
+        if (!parsed.success) {
+          const { issues } = parsed.error, wrong = [...new Set(issues.map(issue => issue.path[1]).filter(isTemplate))];
+          const questions = wrong.length ? await services.correspondence.questions(args.id) : [];
+          throw new ToolRefusal("invalid_template", "The event correspondence contains an invalid template. Nothing was saved.", {
+            fields: [...new Set(issues.map(issue => issue.path.join(".")))],
+            problems: issues.slice(0, 40).map(issue => ({ field: issue.path.join("."), problem: issue.message.slice(0, 200) })),
+            allowedWords: Object.fromEntries(wrong.map(key => [key, inBraces(key, questions)])),
+            next: "Correct each field in problems. Use only the words that allowedWords lists for that template, in braces and spelled exactly so, or write plain text. Then save the whole correspondence again.",
+          });
+        }
         if (parsed.data.requestRouting && (await services.correspondence.unknownOperators(parsed.data.requestRouting.operatorIds)).length) throw new ToolRefusal("request_recipient_unknown", "A request email recipient lacks access to Dial.", {
           next: "Check requestRouting.operatorIds with the workspace owner and select current operators.",
         });

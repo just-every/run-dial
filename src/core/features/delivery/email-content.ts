@@ -1,10 +1,10 @@
 import type { MailAttachment, MailMessage } from "../../platform/mail";
 
 export function toMailMessage(value: unknown, idempotencyKey: string): MailMessage | undefined {
-  return isDirectMessage(value) ? { to: value.to, subject: value.subject, text: value.text, ...(value.html ? { html: value.html } : {}), ...(value.replyTo ? { replyTo: value.replyTo } : {}), ...(value.attachments ? { attachments: value.attachments } : {}), idempotencyKey } : undefined;
+  return isDirectMessage(value) ? { to: value.to, subject: value.subject, text: value.text, ...(value.html ? { html: value.html } : {}), ...(value.replyTo ? { replyTo: value.replyTo } : {}), ...(value.attachments ? { attachments: value.attachments } : {}), ...(value.kind === "auth" || value.kind === "transactional" ? { kind: value.kind } : {}), idempotencyKey } : undefined;
 }
 
-function isDirectMessage(value: unknown): value is Record<"to" | "subject" | "text", string> & { html?: string; replyTo?: string; attachments?: MailAttachment[] } {
+function isDirectMessage(value: unknown): value is Record<"to" | "subject" | "text", string> & { html?: string; replyTo?: string; attachments?: MailAttachment[]; kind?: unknown } {
   if (!value || typeof value !== "object") return false;
   const candidate = value as Record<string, unknown>;
   return typeof candidate.to === "string" && candidate.to.trim().length > 0

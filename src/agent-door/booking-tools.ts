@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { bookingActions } from "./booking-actions";
+import { bookingActions, type AgentMail } from "./booking-actions";
 import { ToolRefusal } from "../../modules/agent-door/errors.ts";
 import { refusal } from "./refusals";
 import type { ToolDefinition } from "../../modules/agent-door/types.ts";
@@ -19,7 +19,7 @@ import { requestTools } from "./request-tools";
 import { resourceText } from "./resource-definition";
 
 /** Native booking operations and the request, reporting and delivery doors they use. */
-export function bookingTools(services: AppServices, mailQueued?: () => void): ToolDefinition[] {
+export function bookingTools(services: AppServices, mail?: AgentMail): ToolDefinition[] {
   return [
     nativeTool({
       name: "dial.bookings.list", title: "List bookings", scope: "dial:read", readOnly: true,
@@ -99,7 +99,7 @@ export function bookingTools(services: AppServices, mailQueued?: () => void): To
         return { result: { bookingId: args.id, installationId: args.installationId, opportunityId: args.opportunityId, ...receipt } };
       },
     }),
-    ...bookingActions(services, mailQueued),
+    ...bookingActions(services, mail),
     ...bookingApprovalTools(services), ...bookingCalendarTools(services),
     ...requestTools(services), ...reportingTools(services), ...deliveryTools(services),
   ];

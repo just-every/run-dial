@@ -18,6 +18,16 @@ export type CorrespondenceConfig = { inviteeConfirmationEnabled: boolean; invita
 /** Values are already formatted for the recipient, including the named timezone. */
 export type CorrespondenceValues = Record<CorrespondenceVariable, string> & { answers: Readonly<Record<string, string>> };
 const questionKeyPattern = /^q_[A-Za-z0-9_-]{10,80}$/u;
+/** Shared calendar invitations reach people other than the invitee, so they never carry these or a private answer. */
+const bookingMailOnly: readonly string[] = ["manage link", "message"] satisfies CorrespondenceVariable[];
+const calendarTemplate = (key: CorrespondenceTemplateKey) => key === "calendarTitle" || key === "calendarDescription";
+const answerWords = (keys: readonly string[]) => keys.filter(key => questionKeyPattern.test(key)).map(key => `answer.${key}`);
+/** Every word one template takes, as written between braces. */
+export function templateWords(key: CorrespondenceTemplateKey, questions: readonly CorrespondenceQuestion[] = []): string[] {
+  const shared = calendarTemplate(key);
+  return [...correspondenceVariables.filter(name => !shared || !bookingMailOnly.includes(name)),
+    ...answerWords(questions.filter(question => !(shared && question.private)).map(question => question.key))];
+}
 const singleLineKey = (key: CorrespondenceTemplateKey) => key === "calendarTitle" || key.endsWith("Subject");
 
 /** Supply current question metadata, including privacy changes, without persistence IO. */
@@ -30,9 +40,9 @@ export function correspondenceConfigSchema(questions: readonly CorrespondenceQue
       if (template === null) continue;
       if (singleLineKey(key) && hasHeaderControls(template)) context.addIssue({ code: "custom", path: ["templates", key], message: "A title or subject must be a single line." });
       for (const name of invalidTemplateVariables(template, questionKeys)) context.addIssue({ code: "custom", path: ["templates", key], message: `Unknown template variable: ${name}` });
-      if (key === "calendarTitle" || key === "calendarDescription") {
+      if (calendarTemplate(key)) {
         const names = new Set([...template.matchAll(/\{([^{}]+)\}/gu)].map((match) => match[1]));
-        for (const name of ["manage link", "message"]) if (names.has(name)) context.addIssue({ code: "custom", path: ["templates", key], message: `Template variable {${name}} is available in booking emails, not shared calendar invitations.` });
+        for (const name of bookingMailOnly) if (names.has(name)) context.addIssue({ code: "custom", path: ["templates", key], message: `Template variable {${name}} is available in booking emails, not shared calendar invitations.` });
         for (const question of questions) if (question.private && names.has(`answer.${question.key}`)) context.addIssue({ code: "custom", path: ["templates", key], message: `Template variable {answer.${question.key}} is private and cannot appear in a shared calendar.` });
       }
     }
@@ -78,8 +88,7 @@ export function defaultCorrespondenceTemplates(questions: readonly Correspondenc
 
 /** Reject malformed/unclosed braces as well as unknown, case-sensitive names. */
 export function invalidTemplateVariables(template: string, questionKeys: readonly string[] = []): string[] {
-  const allowed = new Set<string>(correspondenceVariables);
-  for (const key of questionKeys) if (questionKeyPattern.test(key)) allowed.add(`answer.${key}`);
+  const allowed = new Set<string>([...correspondenceVariables, ...answerWords(questionKeys)]);
   const invalid = new Set<string>();
   for (const token of template.matchAll(/\{([^{}]*)\}|[{}]/gu)) {
     const name = token[1];

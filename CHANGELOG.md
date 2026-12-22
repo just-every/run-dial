@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.5.22 — 2026-12-22
+
+Agent bookings used to be silent and no longer are. When an agent books, moves or cancels, Dial now emails the customer, any guests and the hosts, as when a host does it. The confirmation carries the private link to move or cancel. The agent never sees that link and is told not to write as well. The owner decides first whether agents may send this mail. Until then, agents’ bookings work as before, without mail. A person who asked Dial to stop cannot make a new booking. They still get the answer to what they do with their own link, and invitations that a calendar provider sends are not covered. A refused message template or tool call now says what is wrong and what fits. The mail was tested with stand-ins, not with a real mail provider.
+
+Before updating, ask the owner whether agents’ bookings, moves and cancellations may email the customer, any guests and the hosts. The owner answers the external class in company policy: autonomous, review, approval or blocked. A policy that already answers external, or has a rule for *, applies to this mail from the first booking after the update, so check it first. Without an answer the three actions still work and send nothing, and notices.ownerDecision names the page where the owner decides. Settle approvals before updating. One that is still waiting is refused afterwards and must be asked for again. A new approval lasts at most 15 minutes, whatever wait the policy names. Apply 0108, the only migration. No number after it is used here. Then list the tools again: descriptions, classes and answers changed. After dial.bookings.create, reschedule or cancel, read notices and do not send your own message unless next says so. Queued is not delivered: check deliveryId in dial.delivery.list. A stopped person cannot make a new booking, and a stop does not cover invitations sent by the calendar provider. A Business must repeat earlier withdrawals of agents and consents in every later policy. A new write with an unknown argument is refused, but an unknown name inside a nested object or list can still be dropped without a word, so compare the answer with what you sent. Mail was tested with stand-ins only. Send yourself one booking before relying on it.
+
+To undo, stop agent work, settle approvals, pause mail and review the queue, because 0.5.21 sends what is still queued. Restore signed 0.5.21 on the same store and keep 0108. Then run once, or publish the next policy sequence:
+
+```sql
+UPDATE agent_door_state SET envelope=json_remove(envelope,'$.receipt_sha256') WHERE id=1;
+```
+
+Until then 0.5.21 refuses to renew the policy. It refuses approvals opened on 0.5.22. Agents’ bookings are silent again there, so list the tools again.
+
 ## 0.5.21 — 2026-12-22
 
 An agent can now tell an owner where each call came from and which open hours nobody took, follow every booking change from a saved position, link a booking to its deal in another system, and record that a person asked not to be written to. An exact email address already on the block list now also stops Dial’s own email to it, including mail already queued. Calendar providers still send their own invitations. An agent’s direct booking, move or cancellation sends the customer nothing, and the answer says so. When a booking has a calendar entry, the agent learns that the customer can change it with the link in their confirmation email.

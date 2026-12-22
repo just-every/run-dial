@@ -255,7 +255,7 @@ export class ProviderDeliveryService {
         if (data && !localizedBuiltIn) payload = templatedMail(payload, kind, data, await this.currentInviteeManageUrl(record, now), kind === "confirmation" ? brand : undefined);
       }
     }
-    const message = toMailMessage(frozen ?? payload, providerKey);
+    const message = toMailMessage(frozen ?? { ...payload, kind: answerKind(record, payload) }, providerKey);
     if (!message) throw new ProviderFailure("invalid_delivery_payload", false);
     if (payload.messageKind === "workflow" && (typeof payload.workflowId !== "string" || typeof payload.workflowVersion !== "number"
       || typeof payload.workflowCreatorId !== "string"
@@ -265,7 +265,7 @@ export class ProviderDeliveryService {
     if (await this.repository.operatorMailRevoked(record)) throw new ProviderFailure("operator_removed", false);
     // PUBLIC-006: checked at the send, so mail queued before the person asked to stop is refused too.
     // What they do themselves after that is still answered.
-    const actedAt = payload.recipientRole === "invitee" && payload.guest !== true ? string(payload.inviteeActedAt) : undefined;
+    const actedAt = inviteeActedAt(payload);
     if (await this.repository.contactStopped(message.to, actedAt)) throw new ProviderFailure("recipient_stopped", false);
     if (isOperatorBookingMail(record, payload) && await this.repository.bookingMailMuted(message.to)) return undefined;
     if (!frozen) await this.repository.freezeMail(record, message, payload.recipientRole === "invitee" && typeof payload.manageUrl === "string" ? payload.manageUrl : undefined);
@@ -319,6 +319,14 @@ export class ProviderDeliveryService {
       return { kind: "unavailable" as const, code: failure.code, transition };
     }
   }
+}
+
+const inviteeActedAt = (payload: Record<string, unknown>) => payload.recipientRole === "invitee" && payload.guest !== true ? string(payload.inviteeActedAt) : undefined;
+/** The relay's labels. A link the invitee asked for is `auth`. A confirmation of what they booked, changed or paid
+ * is `transactional`. A reminder, an offer and anything that the host or an agent set off carry none. */
+function answerKind(record: DeliveryOutboxRecord, payload: Record<string, unknown>) {
+  if (record.kind !== "mail_send" || !inviteeActedAt(payload)) return undefined;
+  return payload.messageKind === "invitation_manage" ? "auth" : "transactional";
 }
 
 function calendarEventFrom(payload: Record<string, unknown>, record: DeliveryOutboxRecord) {

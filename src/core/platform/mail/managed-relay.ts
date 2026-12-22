@@ -2,7 +2,7 @@ import { createMailSender } from "../../../../modules/mail/index.mjs";
 import { recordedRefusal } from "../../shared/mail-refusals";
 import { ProviderFailure } from "../calendar/types";
 
-export type BaseMessage = { deliveryId: string; from: string; to: string[]; subject: string; text: string; html?: string; replyTo?: string; headers?: Record<string, string>; attachments?: { filename: string; contentType: string; content: Uint8Array }[] };
+export type BaseMessage = { deliveryId: string; from: string; to: string[]; subject: string; text: string; html?: string; replyTo?: string; headers?: Record<string, string>; kind?: "auth" | "transactional" | "bulk"; attachments?: { filename: string; contentType: string; content: Uint8Array }[] };
 export type BaseResult = { status: "accepted" | "development" | "rejected" | "rate_limited" | "uncertain"; provider: string; providerMessageId: string | null; code?: string; refusal?: string; retryAfterSeconds?: number };
 export type BaseSender = { send(message: BaseMessage): Promise<BaseResult> };
 type RelayConfig = { apiKey?: string; relayUrl?: string };

@@ -212,6 +212,7 @@ cannot repair expired consent, a blocked rule or a transferred target.
    cancel, emails the hosts and schedules reminders, as when a host books. The
    link never appears in an answer. Read `notices`: `queued` means that the mail
    is waiting, not that it arrived. Do not send a message of your own as well.
+   Write to the visitor yourself only when `next` says so.
    Check `deliveryId` in `dial.delivery.list` before saying they were told. When
    `mailProblem` is set, tell the host that the visitor may not hear.
    With a connected calendar, an enabled webhook or
@@ -248,12 +249,30 @@ cannot repair expired consent, a blocked rule or a transferred target.
    correction. Leave unknown attendance unmarked. No provider evidence is inferred.
 
 Telling people is part of each decision. A booking, move or cancellation that
-sends counts its recipients under the `external` class, so the company policy
-must answer that class too, or all three actions refuse with `policy_unset`. An
-approver sees who will be emailed. With `notify: false` the answer for `external`
+sends counts its recipients under the `external` class, so the owner decides in
+company policy whether agents' bookings may email people. A rule for `*` answers
+that class too. An approver sees who will be emailed.
+
+Until company policy answers `external`, the three actions still work and send
+nothing, as they did before 0.5.22. `notices.ownerDecision` then names the class
+and the page where the owner answers it, and `next` asks the agent to tell the
+visitor. An explicit `notify: true` refuses with `policy_unset` and changes
+nothing. Once the owner answers, later changes send mail. Nothing goes out about
+earlier ones. With `notify: false` the answer for `external`
 is not applied, so a company that blocks agents from contacting people can still
 let them record a booking. An approval that was waiting when Dial
-was updated cannot start sending: it is refused, and the agent asks again.
+was updated cannot start sending: it is refused, and the agent asks again. A new
+approval waits no longer than the agent's credential lasts, at most 15 minutes.
+
+The managed mail service is told that a message is `transactional` when it
+confirms what the visitor did themselves: a booking, change or payment on the
+public pages. A link they asked for and a sign-in link are `auth`. Mail that an agent or host set off,
+copies to hosts and guests, reminders and offers carry no label.
+
+`dial.event.save_correspondence` lists the words that each message template
+takes. When it refuses with `invalid_template`, `problems` says what is wrong
+with each field and `allowedWords` lists the words for those templates,
+including the event's own answers. Nothing is saved until every field fits.
 
 These are synchronous actions for the native host. Creation and moves
 require a published free event with no pending host decision or calendar write.
@@ -265,11 +284,22 @@ link or charges anyone. Native booking history records
 
 The built journeys in `tests/agent-door/scheduling-policy.test.mjs` and
 `tests/agent-door/booking-opportunity.test.mjs` cover this path, and
-`tests/agent-door/customer-told.test.mjs` follows the mail. To roll back,
-stop new agent work, settle or reject pending approvals and revoke new scopes
-and machine readers. Restore the previous Worker against the retained store.
-Keep affected reads paused on older code. There is no migration. Keep bookings, marks, associations, audit, consent and
-retry records. Reconcile by ID without replaying work or sending notices.
+`tests/agent-door/customer-told.test.mjs` follows the mail.
+
+#### Go back to 0.5.21
+
+1. Stop new agent work. Settle or reject waiting approvals. 0.5.21 refuses any
+   that remain, and the agent asks again.
+2. Pause mail and review the queue. 0.5.21 sends what is still queued,
+   including confirmations of bookings that agents made.
+3. Restore signed 0.5.21 on the same store. Keep migration 0108 and all bookings,
+   marks, associations, audit, consent and retry records.
+4. Take the [policy step](#policy-step-for-a-release-older-than-0108) once, or
+   publish the next policy sequence.
+5. Resume mail. Reconcile by ID without replaying work or sending notices.
+
+Agents' bookings, moves and cancellations are silent again on 0.5.21, and its
+tool descriptions say so. List the tools again after going either way.
 
 ### Offer 1–12 available starts to one named prospect
 
@@ -536,6 +566,8 @@ Keep recovery clients and affected writes paused. Preserve the ledger,
 migrations through 0108, grants, consent, revocations, audit, usage,
 decisions, receipts, evidence, erasures, holds, bookings and queued work.
 Reconcile by ID without replay or resend.
+
+#### Policy step for a release older than 0108
 
 A release older than migration 0108 runs on the migrated store. Keep 0108
 applied. That release refuses to renew the policy the newer door last stored,

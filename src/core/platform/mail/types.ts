@@ -11,6 +11,8 @@ export type MailMessage = {
   html?: string;
   replyTo?: string;
   attachments?: MailAttachment[];
+  /** Only for mail that answers what its recipient just did. Left out, the relay treats it as ordinary company mail. */
+  kind?: "auth" | "transactional";
   idempotencyKey: string;
 };
 

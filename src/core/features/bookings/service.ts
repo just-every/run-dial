@@ -260,7 +260,7 @@ export class BookingsService {
     }
     const manageToken = await this.managedTokenFromNonce(input.nonce);
     const manageTokenHash = await hashToken(manageToken, this.runtime.SESSION_SECRET);
-    const emails = await this.confirmationEmails({ profile, event, invitee, startAt: selection.slot.startAt, endAt: selection.slot.endAt, inviteeTimezone: input.inviteeTimezone, manageToken, bookingId, calendarRequired: selection.calendarRequired });
+    const emails = askedByInvitee(await this.confirmationEmails({ profile, event, invitee, startAt: selection.slot.startAt, endAt: selection.slot.endAt, inviteeTimezone: input.inviteeTimezone, manageToken, bookingId, calendarRequired: selection.calendarRequired }), now);
     const claimInput: BookingClaim = {
       ...(input.link ? { offerHostRevision: profile.updatedAt } : {}),
       clickIds, embedded: input.embedded ?? false,

@@ -8,7 +8,8 @@ export async function call(path, body, expected = 200, authenticated = false, me
   const client = connectingClient++;
   const response = await fetch(origin + path, { method, headers: { Origin: origin, "CF-Connecting-IP": `198.18.${Math.floor(client / 250)}.${client % 250 + 1}`, ...(body === undefined ? {} : { "content-type": "application/json" }), ...(authenticated ? { cookie } : {}), ...extraHeaders }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
   const allowed = Array.isArray(expected) ? expected : [expected];
-  assert.ok(allowed.includes(response.status), `${path}: expected${allowed.join("/")}, got${response.status}: ${await response.clone().text()}`);
+  // Read the body here only to report a failure. The caller reads it otherwise, and a discarded clone can spend the original.
+  if (!allowed.includes(response.status)) assert.fail(`${path}: expected${allowed.join("/")}, got${response.status}: ${await response.text()}`);
   return response;
 }
 export const data = async (...args) => (await call(...args)).json();

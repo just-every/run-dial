@@ -35,9 +35,25 @@ contract(["AGENT-001", "NOTIFY-001", "NOTIFY-004", "NOTIFY-003"], "a customer is
     // The company says yes to booking but has not answered for contacting people.
     const unanswered = { ...autonomousPolicy(), rules: ["standard", "live", "sensitive"].map(id => ({ id, class: id, do: "autonomous" })) };
     await r.adopt(unanswered);
-    const unset = await r.call("bookings.create", write(ann), "dial:book");
+    const unset = await r.call("bookings.create", write({ ...ann, notify: true }), "dial:book");
     assert.equal(errorCode(unset), "policy_unset");
     assert.match(JSON.stringify(unset), /"unanswered":\["external"\]/);
+    assert.match(JSON.stringify(unset), /Ask the owner to decide whether agents' bookings, moves and cancellations may email the customer/);
+    // Booking goes on as it did before agents' bookings sent mail, and the answer says what the owner must decide.
+    const early = write({ ...ann, startAt: at(plus(monday, 1), "09:00") }), quiet = await r.ok("bookings.create", early, "dial:book");
+    const silent = (answer, decision = true) => {
+      assert.equal(answer.notices.queued, false);
+      assert.equal(answer.notices.ownerDecision?.class, decision ? "external" : undefined);
+      if (decision) assert.ok(answer.notices.next.includes("Tell the invitee") && answer.notices.next.includes(answer.notices.ownerDecision.decideAt));
+    };
+    silent(quiet);
+    const shifted = await r.ok("bookings.reschedule", write({ ...target(quiet), startAt: at(plus(monday, 1), "10:30"), inviteeTimezone: zone }), "dial:reschedule");
+    silent(shifted);
+    silent(await r.ok("bookings.cancel", write({ ...target(shifted), notify: false }), "dial:cancel"), false);
+    // The owner's answer later sends nothing about what is already done, also when a lost call is repeated.
+    await r.adopt(autonomousPolicy());
+    assert.deepEqual(await r.ok("bookings.create", early, "dial:book"), quiet);
+    assert.equal(await r.count("delivery_outbox"), 0);
     // A person's approval covers the mail, and nothing leaves before it.
     await r.adopt(heldPolicy());
     const args = write(ann), held = await r.call("bookings.create", args, "dial:book");
@@ -72,8 +88,7 @@ contract(["AGENT-001", "NOTIFY-001", "NOTIFY-004", "NOTIFY-003"], "a customer is
     await r.adopt({ ...unanswered, rules: [...unanswered.rules, { id: "external", class: "external", do: "blocked" }] });
     const before = await r.count("delivery_outbox");
     assert.equal(errorCode(await r.call("bookings.create", write(ann), "dial:book")), "policy_blocked");
-    const silent = await r.ok("bookings.create", write({ ...ann, notify: false }), "dial:book");
-    assert.equal(silent.notices.queued, false);
+    silent(await r.ok("bookings.create", write({ ...ann, notify: false }), "dial:book"), false);
     assert.equal(await r.count("delivery_outbox"), before);
   } finally { await r.close(); }
 });

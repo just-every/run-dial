@@ -746,7 +746,7 @@ Gap: Single-host recipients; two-host scoping is `NOTIFY-008`.
 
 NOTIFY-005 is done: Delivery failure.
 
-Evidence: `tests/managed-mail.test.mjs`, `tests/lifecycle-journey.test.mjs`, `tests/booking-wire.test.mjs`
+Evidence: `tests/managed-mail.test.mjs`, `tests/lifecycle-journey.test.mjs`, `tests/booking-wire.test.mjs`, `tests/agent-door/customer-told.test.mjs`, `tests/agent-door/mail-kind.test.mjs`
 
 Gap: Retry-After is clamped to one hour from the first attempt; up to five retries are due by that deadline, with remaining retries immediately due at the deadline and late work final. Permanent failures and bounces retain typed reasons and safe resend.
 
@@ -770,7 +770,7 @@ Gap: None.
 
 NOTIFY-009 is partial: Invitation and message templates.
 
-Evidence: `tests/booking-wire/correspondence-journey.mjs`, `tests/booking-wire/invitation-manage-journey.mjs`, `tests/booking-axe/invitation-manage.mjs`, `tests/booking-wire/reschedule-request-journey.mjs`, `src/core/features/event-types/ui/correspondence-editor.tsx` ; `tests/booking-wire.test.mjs` — "saved calendar correspondence follows reschedules and the invitation-link toggle on Google and Microsoft", `tests/booking-wire/calendar-correspondence-journey.mjs` (exact saved title, host-name refresh and time-bearing description on both provider creates and updates; link-on and link-off creation and reschedule; stable event identity, private-answer and manage-capability exclusion, once-only event and mail delivery)
+Evidence: `tests/booking-wire/correspondence-journey.mjs`, `tests/agent-door/correspondence-words.test.mjs`, `tests/booking-wire/invitation-manage-journey.mjs`, `tests/booking-axe/invitation-manage.mjs`, `tests/booking-wire/reschedule-request-journey.mjs`, `src/core/features/event-types/ui/correspondence-editor.tsx` ; `tests/booking-wire.test.mjs` — "saved calendar correspondence follows reschedules and the invitation-link toggle on Google and Microsoft", `tests/booking-wire/calendar-correspondence-journey.mjs` (exact saved title, host-name refresh and time-bearing description on both provider creates and updates; link-on and link-off creation and reschedule; stable event identity, private-answer and manage-capability exclusion, once-only event and mail delivery)
 
 Gap: Native per-event calendar and invitee confirmation/change/cancellation/reminder/request/request-reminder templates, escaped previews, named unknown/private-variable refusal, duplication and deleted-offer retention. Default-on invitation manage capabilities with a per-event toggle now email a replacement link only to the stored invitee, refuse earlier manage links and audit rotation; both email and sessionless page disclose that earlier links no longer work. Unknown/forged links return 404 and expired/canceled links return 410 without booking details. Managed team/locale templates, direct Reschedule/Cancel links, workflow confirmation suppression and From/Reply-To preview await their foundations. This clause owns CAL-003’s direct Reschedule/Cancel links and template scope beyond native Google, including other providers and managed team/locale templates.  Native two-provider calendar title and time-bearing description proof is complete, including the invitation-link toggle on creation and reschedule. Held: UI and browser qualification, managed team and locale templates, direct Reschedule and Cancel capabilities, workflow confirmation suppression, From and Reply-To preview, and remaining provider-template scope. CAL-010 and CAL-011 custody, MEET-002 and CAL-012 prerequisites, and release prerequisites are unchanged.
 
@@ -998,7 +998,7 @@ Gap: None.
 
 AGENT-001 is partial: Agent authority, limits and audit.
 
-Evidence: `src/agent-door/booking-actions.ts`, `tests/agent-door/scheduling-policy.test.mjs`, `tests/agent-door/booking-opportunity.test.mjs`, `tests/agent-door/offer-policy.test.mjs`, `tests/agent-door/offered-times.test.mjs`, `tests/agent-door/owner-recovery.test.mjs`, `tests/agent-door/capacity.test.mjs`, `tests/agent-door/booking-carry.test.mjs`
+Evidence: `src/agent-door/booking-actions.ts`, `tests/agent-door/scheduling-policy.test.mjs`, `tests/agent-door/booking-opportunity.test.mjs`, `tests/agent-door/offer-policy.test.mjs`, `tests/agent-door/offered-times.test.mjs`, `tests/agent-door/owner-recovery.test.mjs`, `tests/agent-door/capacity.test.mjs`, `tests/agent-door/booking-carry.test.mjs`, `tests/agent-door/customer-told.test.mjs`
 
 Gap: Synchronous scheduling, dated capacity, named private offers, booking changes, deal links, stops and current outcomes on the native host. Finer event and invitee grants, queued work, proposal editing and full admin audit remain.
 

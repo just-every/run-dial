@@ -65,7 +65,7 @@ export class BaseMailSender implements MailSender {
       ...(message.html ? { html: message.html } : {}), ...(message.replyTo ? { replyTo: message.replyTo } : {}),
       ...(message.attachments?.length ? { attachments: message.attachments.map((attachment) => ({ filename: attachment.filename,
         contentType: attachment.contentType ?? "application/octet-stream", content: Uint8Array.from(atob(attachment.contentBase64), (char) => char.charCodeAt(0)) })) } : {}) };
-    if (["sendgrid", "rer"].includes(config.provider) && !suppressesMail(this.runtime)) return this.sendOnce(sender, wire);
+    if (["sendgrid", "rer"].includes(config.provider) && !suppressesMail(this.runtime)) return this.sendOnce(sender, wire, config.provider === "rer" ? message.kind : undefined);
     const result = await sender.send(wire);
     if (result.status === "development" && suppressesMail(this.runtime)) return { providerMessageId: null };
     return checkedResult(result, true);
@@ -73,8 +73,9 @@ export class BaseMailSender implements MailSender {
 
   /** SendGrid and the RER relay have no idempotency facility. A durable admission precedes invocation;
    * unknown outcomes and process loss never become an automatic second send. */
-  private async sendOnce(sender: BaseSender, wire: BaseMessage): Promise<MailSendResult> {
+  private async sendOnce(sender: BaseSender, wire: BaseMessage, kind: MailMessage["kind"]): Promise<MailSendResult> {
     if (!this.db) throw new ProviderFailure("missing_configuration", false);
+    // The label is not part of the message's identity: a release without it can still finish this delivery.
     const bytes = new TextEncoder().encode(JSON.stringify(wire, (_key, value) => value instanceof Uint8Array ? Array.from(value) : value));
     const fingerprint = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)), (byte) => byte.toString(16).padStart(2, "0")).join("");
     const now = new Date().toISOString();
@@ -87,7 +88,7 @@ export class BaseMailSender implements MailSender {
       throw new ProviderFailure(old.state === "rejected" ? "permanent_delivery_failure" : "mail_outcome_unknown", false);
     }
     let result: BaseResult;
-    try { result = await sender.send(wire); }
+    try { result = await sender.send({ ...wire, ...(kind ? { kind } : {}) }); }
     catch (error) {
       // Base validation rejects before invoking the provider. It is a definite
       // failure, including relay features the assigned transport cannot carry.

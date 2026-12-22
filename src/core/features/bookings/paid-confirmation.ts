@@ -4,7 +4,7 @@ import type { RuntimeEnvironment } from "../../shared/runtime-env";
 import type { PaymentsService, PendingMoney, Quote } from "../payments";
 import { paymentMailFacts, type PaymentMailFacts } from "./money-presentation";
 import type { BookingsRepository } from "./repository";
-import type { BookingClaim, BookingEmail } from "./types";
+import { askedByInvitee, type BookingClaim, type BookingEmail } from "./types";
 import { StripeApiError } from "../payments";
 
 export type PaymentStep = { checkoutUrl: string; returnUrl: string; amountCents: number; currency: "usd"; expiresAt: string; mode: "payment" | "setup" };
@@ -35,7 +35,7 @@ export async function beginPaidConfirmation(deps: { repository: BookingsReposito
   }
   const balanceUrl = balanceSalt ? new URL(`/manage/balance/${await payments.money.balanceToken(balanceSalt)}`, runtime.APP_URL).toString() : undefined;
   const facts = paymentMailFacts({ amountCents: quote.amountCents, reference: session.id, snapshot: quote.snapshot, ...(balanceUrl ? { balanceUrl } : {}),...(input.approval ? {businessName:(await payments.settings()).effectiveBusinessName} : {}) }, claim.selection.startAt);
-  await payments.attachCheckout(holdId, session, { ...claim, emails: await deps.confirmationEmails(manageToken, facts) });
+  await payments.attachCheckout(holdId, session, { ...claim, emails: askedByInvitee(await deps.confirmationEmails(manageToken, facts), claim.now) });
   return { kind: "payment_required", payment: { checkoutUrl: session.url!, returnUrl, amountCents: quote.amountCents, currency: "usd", expiresAt: timing.expiresAt, mode: quote.mode } };
 }
 
