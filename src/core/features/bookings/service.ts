@@ -94,10 +94,11 @@ export class BookingsService {
   async decideApproval(id:string,operatorId:string,decision:"approve"|"decline",reason?:string){return this.approvals.decide(id,operatorId,decision,reason);}
   async cancelApproval(id:string,operatorId:string,reason?:string){return this.approvals.decide(id,operatorId,"decline",reason?.trim() || "The host cancelled this request.");}
 
-  /** Which event an open selection is for, and whether it already made its booking. */
+  /** Which event a booking selection is for, and whether it already made its booking. A move's selection
+   * or a private link's cannot be given to another person, so a shared page does not take it. */
   async selectionHolder(nonce: string) {
     const held = await this.repository.getNonce(await hashToken(nonce, this.runtime.SESSION_SECRET));
-    return held ? { eventTypeId: held.eventTypeId, consumed: Boolean(held.consumedAt) } : undefined;
+    return held?.purpose === "confirm" && !held.linkId ? { eventTypeId: held.eventTypeId, consumed: Boolean(held.consumedAt) } : undefined;
   }
   /** On a shared page the same selection can go to another person until it makes a booking. */
   async moveSelection(nonce: string, eventTypeId: string) { return this.repository.moveNonce(await hashToken(nonce, this.runtime.SESSION_SECRET), eventTypeId); }

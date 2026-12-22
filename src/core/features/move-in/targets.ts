@@ -150,6 +150,10 @@ export const importTargets:D1TargetAdapter={
    if(kind==='profile'){
     const rows=(await db.prepare('SELECT id FROM event_types ORDER BY id').all<{id:string}>()).results;guards.push({sql:'(SELECT json_group_array(id) FROM (SELECT id FROM event_types ORDER BY id))=?',params:[JSON.stringify(rows.map(r=>r.id))]});
     for(const event of rows){const related=effects.find(e=>e.expected.targetKind==='event'&&e.expected.targetId===event.id);dependencies.push({requiredEffectId:effect.provenance.id,...(related?{dependentEffectId:related.provenance.id}:{}),cause:{table:'event_types',recordId:event.id},evidence:json({reason:'Host has an event type.'})});}
+    // An added person works beside this profile, with or without events of their own.
+    const added='SELECT id FROM api_hosts WHERE handle IS NOT NULL AND removed_at IS NULL ORDER BY id';
+    const people=(await db.prepare(added).all<{id:string}>()).results;guards.push({sql:`(SELECT json_group_array(id) FROM (${added}))=?`,params:[JSON.stringify(people.map(r=>r.id))]});
+    for(const person of people)dependencies.push({requiredEffectId:effect.provenance.id,cause:{table:'api_hosts',recordId:person.id},evidence:json({reason:'Another person works in this Dial.'})});
    }
   }
   return {observations,dependencies,guards:guards.length?guards:[{sql:'(SELECT count(*) FROM move_in_targets)>=0'}]};
