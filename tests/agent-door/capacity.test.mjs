@@ -162,3 +162,40 @@ contract(["AGENT-001", "AVAIL-004", "CAL-006"], "a date whose calendar cannot be
     assert.deepEqual(r.calls, []);
   } finally { await r.close(); }
 });
+
+contract(["AGENT-001", "AVAIL-009", "REPORT-001"], "after the week an agent can say which open hours nobody took and where its own bookings came from", async () => {
+  const r = await capacityFixture();
+  try {
+    const past = plus(monday, -28), closed = plus(past, 6), week = { fromDate: past, throughDate: closed };
+    const empty = await r.capacity(week);
+    assert.deepEqual(empty.dates.map(date => date.status), [...Array(6).fill("past"), "not_offered"]);
+    const unused = date => starts({ freeStarts: date.unusedStarts });
+    assert.deepEqual(unused(empty.dates[0]), [["09:00", "11:00", 5]]);
+    assert.deepEqual([empty.dates[0].unusedBookings, empty.dates[0].moreBookings, empty.dates[0].freeStarts, empty.dates[0].excluded], [2, 0, [], []]);
+    assert.deepEqual([empty.dates[6].unusedStarts, empty.dates[6].unusedBookings], [[], 0]);
+    const ahead = await r.capacity({ fromDate: monday });
+    assert.deepEqual([ahead.dates[0].status, ahead.dates[0].unusedStarts, ahead.dates[0].unusedBookings], ["free", [], 0]);
+
+    // The caller rang up after a webinar. An unknown tag is refused, never dropped.
+    const attribution = { utm_source: "webinar", utm_campaign: "Launch" }, caller = person("Caller");
+    const args = write({ eventTypeId: r.event.id, startAt: at(monday, "10:30"), inviteeTimezone: "America/New_York", answers: {}, ...caller, attribution });
+    assert.equal(errorCode(await r.call("bookings.create", { ...args, attribution: { channel: "phone" } }, "dial:book")), "invalid_arguments");
+    const { id, occurrence } = await r.ok("bookings.create", args, "dial:book");
+    assert.equal((await r.ok("bookings.create", args, "dial:book")).id, id);
+    assert.deepEqual((await r.ok("bookings.read", { id }, "dial:read")).attribution, attribution);
+
+    // Age only the synthetic occurrence, then mark it through the real end-time gate.
+    const [start, end, from, until] = ["10:30", "11:30", "10:15", "11:45"].map(time => at(past, time));
+    await r.db.prepare("UPDATE booking_occurrences SET start_at=?,end_at=?,occupied_start_at=?,occupied_end_at=?,host_date=? WHERE id=?")
+      .bind(start, end, from, until, past, occurrence.id).run();
+    await r.ok("bookings.attendance", write({ id, occurrenceId: occurrence.id, status: "attended", previousMarkedAt: null }), "dial:attendance");
+    const kept = await r.ok("reports.drill_through", { ...week, tile: "attendance", bucket: "attended" }, "dial:read");
+    assert.deepEqual(kept.bookings.map(booking => [booking.id, booking.attribution]), [[id, attribution]]);
+    const [worked] = (await r.capacity(week)).dates;
+    assert.equal(worked.status, "past");
+    assert.deepEqual(unused(worked), [["09:00", "09:00", 1]]);
+    assert.equal(worked.unusedBookings, 1);
+    assert.deepEqual(worked.committed, { bookings: 1, minutes: 60, heldTimes: 0 });
+    assert.deepEqual(rules(worked), { dial_booking: 4, buffer: 1 });
+  } finally { await r.close(); }
+});

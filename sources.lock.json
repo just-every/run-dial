@@ -5407,7 +5407,7 @@
       "executable": false
     },
     "src/agent-door/booking-actions.ts": {
-      "sha256": "246ff6bde462637d8eae7460b1cec006bcba2db0267561de58a0151106353028",
+      "sha256": "d90437c65245707f754ff718083414d1a46de0f3e908642de817cdc365119c75",
       "executable": false
     },
     "src/agent-door/booking-approvals.ts": {
@@ -5443,7 +5443,7 @@
       "executable": false
     },
     "src/agent-door/capacity-tool.ts": {
-      "sha256": "b9413f18602b64e570be6b89b7ed57c733789f7acfdef6e7ef1c9943fc0fc498",
+      "sha256": "6c499d4ab9e8845825d411995d8ed39d1be02396f5916b1deed2188c4aaa8687",
       "executable": false
     },
     "src/agent-door/client-tools.ts": {
@@ -5539,7 +5539,7 @@
       "executable": false
     },
     "src/agent-door/README.md": {
-      "sha256": "99f920354c97bca05a70b85f3a3f9fd600cedf28a8d5ab004f8a21b24c481b54",
+      "sha256": "9c89d39d3c278aeb7350a5d390c07099186edabcdfc8f0ef8e294f1e087b309d",
       "executable": false
     },
     "src/agent-door/refusals.ts": {
@@ -6059,7 +6059,7 @@
       "executable": false
     },
     "src/core/features/availability/capacity.ts": {
-      "sha256": "194479626e71e0236344c4517d20d0c671be5a14319615feb125adbdd570a46e",
+      "sha256": "48885211ac2032e8c9be55c210053bb11cebbbf09e0a0f34193554bc0c1f92d1",
       "executable": false
     },
     "src/core/features/availability/client.ts": {
@@ -6083,7 +6083,7 @@
       "executable": false
     },
     "src/core/features/availability/index.ts": {
-      "sha256": "907dd1d2b8040dc80a18548fc8040ce6817125950489c3845877aea5e8dc3546",
+      "sha256": "f3dd932f5e5cf04a994a9c610db60dd05527f44a182a91557daa1439e8bc7616",
       "executable": false
     },
     "src/core/features/availability/input.ts": {
@@ -6323,11 +6323,11 @@
       "executable": false
     },
     "src/core/features/bookings/operator-creation-receipts.ts": {
-      "sha256": "5c05b8f56e324b10b6d726eb8801711f1818226d2e2c8023d36809440f84e12b",
+      "sha256": "52654ca5d57f78583ddbd8e16e4f4bd30d081727d71310da5d5da1641904417d",
       "executable": false
     },
     "src/core/features/bookings/operator-creation.ts": {
-      "sha256": "14357a38a34d3514aaefd50a50a86e2d48df498a83adfeca55ab1d0f3270a06c",
+      "sha256": "3cb78ca148b1dbecc72015010534506a8686b4df6f41fe4229e70591b289a6c2",
       "executable": false
     },
     "src/core/features/bookings/operator-date-filters.ts": {
@@ -6371,7 +6371,7 @@
       "executable": false
     },
     "src/core/features/bookings/repository.ts": {
-      "sha256": "dbf81f3f6fe37de0b45d6ab1dd1645255fe26cf4c6fc51773f57ef8e352b8323",
+      "sha256": "8c87335855bd69e4d48ab7a60d40ca48756720e2ddc241c2497456e989e160fd",
       "executable": false
     },
     "src/core/features/bookings/reschedule-request-mail.ts": {
@@ -9355,7 +9355,7 @@
       "executable": false
     },
     "tests/agent-door/capacity.test.mjs": {
-      "sha256": "80c02984cca62fdbc32221c7c661f9ffcba9efe37d289e8b61a3294df1f36896",
+      "sha256": "0c76b5f72e816528e4b7921662308857c9ca3857cf41415e771f0c5a061afe76",
       "executable": false
     },
     "tests/agent-door/core-journey.mjs": {
@@ -9411,11 +9411,23 @@
       "executable": false
     },
     "tests/agent-door/report-runtime.mjs": {
-      "sha256": "cc4454707e788a685a0e349a583f3002ac7d1e04080c685568c49936f1deb4ed",
+      "sha256": "f742da913ccd0daf3f7926f644deeadb698d2695669df2d31ad2d30f03e7b5ef",
       "executable": false
     },
     "tests/agent-door/scheduling-policy.test.mjs": {
       "sha256": "5091d0912b1792a189b1c0816d3f226fe97726c06208aa2fbe72a70a2fd1275a",
+      "executable": false
+    },
+    "tests/agent-door/week-of-calls/clock.c": {
+      "sha256": "70daaa1dc7790e5a504ea467aee858e821ddd02a90d7e7c42f20235028c3cfbd",
+      "executable": false
+    },
+    "tests/agent-door/week-of-calls/run.mjs": {
+      "sha256": "07c7b5a98082bd3f271fadc23be51210261fb68396fa102234747a5545d1f4c8",
+      "executable": false
+    },
+    "tests/agent-door/week-of-calls/story.mjs": {
+      "sha256": "de2df6cb622090c30d92b15d65fd3d4f7ded3bc83076e99b6633e28e2b93cff3",
       "executable": false
     },
     "tests/api-worker.ts": {

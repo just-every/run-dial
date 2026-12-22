@@ -5,6 +5,7 @@ import type { ToolDefinition } from "../../modules/agent-door/types.ts";
 import type { AppServices } from "../core/app/services";
 import type { BookingRecord } from "../core/features/bookings";
 import { nativeBooking, nativeEvent } from "../core/features/bookings/delegation";
+import { attributionSchema, cleanAttribution } from "../core/features/bookings/link-context";
 import { bookingCreate, bookingId, cancellation, reschedule } from "./booking-schemas";
 import { bookingReadClass, stateDigest } from "./booking-native-state";
 import { live, nativeTool, objectOutput, required, type ToolContext } from "./native-tool";
@@ -12,6 +13,7 @@ import { live, nativeTool, objectOutput, required, type ToolContext } from "./na
 const current = bookingId.extend({ occurrenceId: z.string().length(26) });
 const noSend = { hostId: z.never().optional(), teamId: z.never().optional(), notify: z.literal(false).optional(), send: z.literal(false).optional(), refund: z.never().optional() };
 const create = bookingCreate.extend({ ...noSend, requestId: z.never().optional(), idempotencyKey: z.never().optional(),
+  attribution: attributionSchema.optional(),
   overrideNoticeAndHorizon: z.literal(false).default(false) });
 const move = current.extend({ ...noSend, startAt: reschedule.shape.startAt, reason: reschedule.shape.reason,
   inviteeTimezone: reschedule.shape.inviteeTimezone, durationMinutes: reschedule.shape.durationMinutes,
@@ -69,7 +71,7 @@ export function bookingActions(services: AppServices): ToolDefinition[] {
   return [
     nativeTool({
       name: "dial.bookings.create", title: "Book a time without sending", scope: "dial:book", readOnly: false,
-      description: "Book an agreed slot on a published free event. Supply the visitor's choices. No override, approval bypass, payment, notification or calendar write. Returns the booking and occurrence IDs.",
+      description: "Book an agreed slot on a published free event. Supply the visitor's choices. In attribution, say where the call came from (source or utm_source and so on), or repeat the original booking's when you replace it, or reports count it as untagged. No override, approval bypass, payment, notification or calendar write. Returns the booking and occurrence IDs.",
       input: create, outputSchema: objectOutput, classes: ["live", "sensitive"], clauses: ["BOOK-001", "BOOK-002", "BOOK-012", "AGENT-001"],
       authorize: async (args, ctx) => { required(await nativeEvent(ctx.db, args.eventTypeId)); },
       target: args => ({ kind: "event", id: String(args.eventTypeId) }),
@@ -81,7 +83,7 @@ export function bookingActions(services: AppServices): ToolDefinition[] {
       },
       async run(args, ctx) {
         await published(args.eventTypeId);
-        const result = await services.bookings.createForOperator({ ...args, operatorId: ctx.person.id,
+        const result = await services.bookings.createForOperator({ ...args, attribution: cleanAttribution(args.attribution), operatorId: ctx.person.id,
           idempotencyKey: "agent:" + await stateDigest([ctx.agent.id, ctx.consent, ctx.idempotencyKey]) }, grant(ctx, args.eventTypeId));
         if (!("booking" in result)) throw refusal(result.kind);
         return receipt(result.booking, ctx);

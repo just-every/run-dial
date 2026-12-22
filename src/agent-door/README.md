@@ -148,6 +148,7 @@ Each date has one status:
 | `free` | Every offered start is open. |
 | `partly_booked` | Some starts are open. `moreBookings` is how many more separate bookings fit that date, with buffers and limits. Shared group times show `seatsLeft` instead. |
 | `full` | The host works that date and nothing is left. |
+| `past` | Its offered starts have gone by, or are too late to book today. Read `unusedStarts`. |
 | `not_offered` | Closed, or outside the notice or booking window. |
 | `unknown` | A source could not be read. Never treat it as free. Tell the customer you will confirm, and check `dial.calendar.health`. |
 
@@ -155,7 +156,9 @@ Each date has one status:
 with the offset. `clockChange` marks a daylight-saving date. `committed` counts
 bookings, their minutes and temporary holds across the host's events.
 `excluded` names each rule and how many starts it removes. One start can have
-several. No other customer's details appear. `calendar.state` of
+several. No other customer's details appear. `unusedStarts` lists the open
+starts that went by with nobody in them, and `unusedBookings` is how many more
+bookings would have fitted there. `calendar.state` of
 `not_connected` means Dial knows only its own bookings.
 
 Quote `computedAt` and the time zone with the answer. **The read holds
@@ -163,6 +166,9 @@ nothing.** Read again just before promising, then use the action in `next`:
 `hold` offers the time privately and keeps it for that customer, and `book`
 confirms it. Both check again and refuse a time that has gone. A null action
 cannot work for this event as it is set up.
+
+Past dates are judged by the hours, closures, limits and calendar as they read
+now. If hours changed since, the answer follows the new ones.
 
 To roll back, restore the previous Worker on the same store. There is no
 migration and nothing to clean up. Agents then get `tool_not_found` and
@@ -188,7 +194,11 @@ cannot repair expired consent, a blocked rule or a transferred target.
    at booking. Keep calendar access and provider approvals with their owner.
 3. With an agreed time and visitor choices, call `dial.bookings.create`
    (`dial:book`) with the event ID, `startAt`, `inviteeTimezone`, name, email,
-   answers and chosen duration and location. For every change supply a fresh
+   answers and chosen duration and location. Say where the call came from in
+   `attribution`, using the same keys as a tracked link: `source`, `utm_source`,
+   `utm_medium`, `utm_campaign`, `utm_term` and `utm_content`. When you replace
+   a booking, copy the original's `attribution` from `dial.bookings.read`.
+   Without it, reports count the call as untagged. For every change supply a fresh
    `idempotency_key`. Reuse it only to retry the identical request.
 4. Use the current booking `id` and `occurrenceId` to move with
    `dial.bookings.reschedule` (`dial:reschedule`, new time and unchanged zone)
@@ -496,7 +506,7 @@ operation identity and fresh continuation authorization at dispatch through
 ## Read opportunity and campaign outcomes
 
 For sales reporting, treat `attribution` (including `source` and `utm_campaign`) as
-visitor input. Host notes and custom fields are manual testimony. Keep upstream
+visitor input. On a booking an agent created, it is what that agent supplied. Host notes and custom fields are manual testimony. Keep upstream
 IDs, contact details and capabilities out of public links. A machine application
 can [associate an exact booking](../../docs/API-CREDENTIALS.md#link-a-booking-to-a-sales-opportunity)
 through the private integration flow. No agent tool writes these links.
@@ -554,6 +564,23 @@ A cancellation can share the rescheduled occurrence. Older commands without
 a recorded purpose can have a null kind. Inspect state, attempts and retry
 status before acting. Mail success records provider acceptance, not inbox
 receipt. Booking history retains superseded reminders with their error codes.
+
+### Report on a week of calls
+
+An installation has one host, so ask each salesperson's installation in turn and
+add the answers. Use host dates.
+
+1. Mark attendance as calls end, from what the salesperson or meeting record says.
+2. `dial.reports.drill_through` with `tile: "attendance"` and `bucket: "attended"`
+   lists the calls that were kept. Group them by `attribution`. The `source` tile
+   counts bookings created in the period, so it answers a different question.
+3. `dial.availability.capacity` over the same dates gives the unused hours in
+   `unusedStarts`. A `not_offered` working day was closed.
+4. `dial.requests.list` shows who asked for a time that was not offered.
+
+`tests/agent-door/week-of-calls/run.mjs` runs a made-up week for three salespeople
+through the built Worker with a clock that moves, and checks this answer. It needs
+Linux and a C compiler. It is a script to run by hand and no part of the test suite.
 
 Every call re-reads the native owner's authority. Signed Business `owner_id` maps
 through `operator_setup_identity.operator_id` to `oa_operators.id`; token email
