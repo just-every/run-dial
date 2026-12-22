@@ -2,7 +2,7 @@ import { eventDurationOptions } from "../../shared/event-duration";
 import manifest from '../../../../seed.json';
 import { hostDateSchema } from '../../shared/scheduling';
 import type { SourceData } from './source';
-import { stableId, safeText, type Accounting, type Choices, type NativeValue, type Row, type Snapshot } from './model';
+import { stableId, safeText, canonicalZone, type Accounting, type Choices, type NativeValue, type Row, type Snapshot } from './model';
 import { mapLocations } from './map-locations';
 const questionKinds={string:'text',text:'textarea',single_select:'single_choice',multi_select:'multiple_choice'} as const;
 export function mapEvent(raw:SourceData['event_types'][number],data:SourceData,choices:Choices,snapshot:Snapshot,zone:string,asOf:string){
@@ -28,7 +28,12 @@ export function mapEvent(raw:SourceData['event_types'][number],data:SourceData,c
  safeText(location.value,1000,'Location');safeText(location.label,120,'Location label');
  if(location.type==='fixed_link'&&!/^https:\/\/[^\s]+$/u.test(location.value))throw new Error('Fixed location must be an HTTPS URL.');
  const tables:Record<string,Row[]>={event_types:[{id,status:'draft',slug,title,description,duration_minutes:raw.duration,duration_options_json:JSON.stringify(durationOptions),color:raw.color,location_type:location.type,location_label:location.label,location_value:location.value,listed:raw.secret?0:1,alternative_requests_enabled:1,slot_increment_minutes:15,minimum_notice_minutes:240,booking_horizon_days:60,before_buffer_minutes:0,after_buffer_minutes:0,host_day_booking_limit:null,request_only:0,created_at:asOf,updated_at:asOf}],event_questions:[],recurring_availability_windows:[],availability_date_overrides:[],availability_date_override_windows:[]};
- for(const name of ['start increment: 15 minutes','minimum notice: 240 minutes','horizon: 60 days','buffer before: 0 minutes','buffer after: 0 minutes','daily limit: unlimited'])add('settings',name,'changed','Set in Dial: not supplied by the documented event-type response.');
+ // The response has no buffers, but each booking carries the time its host was held.
+ const held=(side:'before'|'after')=>Math.max(0,...data.scheduled_events.filter(b=>b.event_type===raw.uri&&b.status==='active').flatMap(b=>b.event_memberships.map(m=>side==='before'?(Date.parse(b.start_time)-Date.parse(String(m.buffered_start_time)))/60000:(Date.parse(String(m.buffered_end_time))-Date.parse(b.end_time))/60000)).filter(Number.isFinite));
+ for(const name of ['start increment: 15 minutes','minimum notice: 240 minutes','horizon: 60 days','buffer before: 0 minutes','buffer after: 0 minutes','daily limit: unlimited']){
+  const side=name.startsWith('buffer before')?'before':name.startsWith('buffer after')?'after':undefined,minutes=side?held(side):0;
+  add('settings',name,'changed',`Set in Dial: not supplied by the documented event-type response.${minutes?` The source held ${minutes} minutes ${side} its bookings; set that here before publishing.`:''}`);
+ }
  for(const q of [...raw.custom_questions].sort((a,b)=>a.position-b.position)){
  if(!q.enabled||q.type==='phone_number'){add('questions',q.name,'skipped',!q.enabled?'Disabled in source.':'Dial never collects an invitee phone number.');continue;}
  const kind=questionKinds[q.type as keyof typeof questionKinds];if(!kind)throw new Error('Unsupported question type.');
@@ -39,7 +44,7 @@ export function mapEvent(raw:SourceData['event_types'][number],data:SourceData,c
  }
  if(tables.event_questions.length>25)throw new Error('Event exceeds 25 enabled questions.');
  if(!schedule){add('availability','Schedule','skipped','No documented schedule association; configure availability in Dial.');}
- else if(choices.skipAvailability?.includes(raw.uri)||schedule.timezone!==zone){skipSchedule(`Source zone ${schedule.timezone}; choose that host zone or skip availability. Wall-clock times are not converted.`);}
+ else if(choices.skipAvailability?.includes(raw.uri)||canonicalZone(schedule.timezone)!==zone){skipSchedule(`Source zone ${schedule.timezone}; choose that host zone or skip availability. Wall-clock times are not converted.`);}
  else {
  const today=new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(asOf));
  for(const [index,unknownRule] of (schedule.rules??[]).entries()){

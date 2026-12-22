@@ -39,7 +39,8 @@ export function offerTool(services: AppServices, mode: "three" | "variable"): To
     target: args => ({ kind: "event", id: String(args.eventTypeId) }),
     async authorize(args, ctx) {
       required(await nativeEvent(ctx.db, args.eventTypeId));
-      if (!ctx.consent || (await services.hostProfile.getProfile())?.id !== args.hostId) throw refusal("not_found");
+      const host = await services.hostProfile.getProfile(await services.eventTypes.getEventType(args.eventTypeId));
+      if (!ctx.consent || host?.id !== args.hostId) throw refusal("not_found");
     },
     async authority(args, ctx) {
       for (const subject of [ctx.person.email, ctx.person.id, ctx.agent.id]) {

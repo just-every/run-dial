@@ -27,19 +27,28 @@ export function sourceDifferences(data:SourceData,imported:ImportedBooking[],asO
  const eventsByUri=new Map(data.scheduled_events.map(event=>[event.uri,event]));
  const inviteesByUri=new Map(data.invitees.map(invitee=>[invitee.uri,invitee]));
  const rescheduleTargets=new Set<string>(),differences:SourceDifference[]=[];
- for(const booking of imported){
-  if(!['confirmed','rescheduled'].includes(booking.state)||Date.parse(booking.startAt)<=Date.parse(asOf))continue;
-  const add=(kind:DifferenceKind,start:string|null=null,end:string|null=null)=>differences.push({bookingId:booking.id,kind,sourceStartAt:start&&iso(start),sourceEndAt:end&&iso(end)});
-  const raw=byId.get(booking.id);
-  if(!raw){add('missing');continue;}
-  const invitees=data.invitees.filter(invitee=>invitee.event===raw.uri),active=invitees.filter(invitee=>invitee.status==='active');
-  if(raw.status!=='active'||!active.length){
-   const next=invitees.map(invitee=>field(invitee,'rescheduled')===true&&typeof field(invitee,'new_invitee')==='string'?inviteesByUri.get(field(invitee,'new_invitee') as string):undefined).find(Boolean);
-   const target=next&&eventsByUri.get(next.event);
-   if(target&&target.status==='active'){rescheduleTargets.add(target.uri);add('moved',target.start_time,target.end_time);}
-   else add('cancelled');
-   continue;
+ /** Follow every reschedule to the event that still stands, since a person can move more than once. */
+ const movedTo=(raw:SourceData['scheduled_events'][number])=>{
+  const seen=new Set<string>();let event:typeof raw|undefined=raw;
+  while(event&&!seen.has(event.uri)){
+   seen.add(event.uri);const current:string=event.uri,invitees:SourceData['invitees']=data.invitees.filter(invitee=>invitee.event===current);
+   if(event.status==='active'&&invitees.some(invitee=>invitee.status==='active'))return event===raw?undefined:event;
+   const next:SourceData['invitees'][number]|undefined=invitees.map(invitee=>field(invitee,'rescheduled')===true&&typeof field(invitee,'new_invitee')==='string'?inviteesByUri.get(field(invitee,'new_invitee') as string):undefined).find(Boolean);
+   event=next&&eventsByUri.get(next.event);
   }
+  return undefined;
+ };
+ for(const booking of imported){
+  if(!['confirmed','rescheduled'].includes(booking.state))continue;
+  const add=(kind:DifferenceKind,start:string|null=null,end:string|null=null)=>differences.push({bookingId:booking.id,kind,sourceStartAt:start&&iso(start),sourceEndAt:end&&iso(end)});
+  const raw=byId.get(booking.id),ahead=(start:string)=>Date.parse(start)>Date.parse(asOf);
+  const moved=raw&&movedTo(raw);
+  // One person moved is one booking, even after Dial's own time for it has passed.
+  if(moved&&(ahead(booking.startAt)||ahead(moved.start_time))){rescheduleTargets.add(moved.uri);add('moved',moved.start_time,moved.end_time);continue;}
+  if(!ahead(booking.startAt))continue;
+  if(!raw){add('missing');continue;}
+  const active=data.invitees.filter(invitee=>invitee.event===raw.uri&&invitee.status==='active');
+  if(raw.status!=='active'||!active.length){add('cancelled');continue;}
   if(iso(raw.start_time)!==iso(booking.originalStartAt)||iso(raw.end_time)!==iso(booking.originalEndAt)){add('moved',raw.start_time,raw.end_time);continue;}
   add(active.length!==1||active[0].email.trim().toLowerCase()!==booking.inviteeEmail.trim().toLowerCase()?'invitee_changed':'unchanged');
  }

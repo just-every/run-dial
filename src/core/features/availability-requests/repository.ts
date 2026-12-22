@@ -8,6 +8,7 @@ import {
 } from "../../platform/db/request-embed-schema";
 import { operators } from "../../platform/db/schema";
 import { createId, nowIso } from "../../shared/ids";
+import type { PersonRef } from "../../shared/people-sql";
 import { operatorRecipientAdmission, requestSubmissionMail, requestUpdateMail } from "../delivery/mail";
 import { defaultRequestRouting, requestRoutingSchema } from "../../shared/correspondence";
 
@@ -95,6 +96,13 @@ export class AvailabilityRequestsRepository {
       ? await this.db.select().from(availabilityRequests).where(eq(availabilityRequests.state, state)).orderBy(asc(availabilityRequests.submittedAt))
       : await this.db.select().from(availabilityRequests).orderBy(asc(availabilityRequests.submittedAt));
     return Promise.all(records.map((record) => this.hydrate(record)));
+  }
+
+  /** Whose events these are, leaving out the first person's. */
+  async people(eventTypeIds: string[]) {
+    const { results } = await this.binding.prepare(`SELECT x.event_type_id AS eventTypeId,p.id,p.handle,p.name FROM api_event_hosts x JOIN api_hosts p ON p.id=x.host_id
+      WHERE p.handle IS NOT NULL AND x.event_type_id IN (SELECT value FROM json_each(?))`).bind(JSON.stringify(eventTypeIds)).all<PersonRef & { eventTypeId: string }>();
+    return new Map(results.map(({ eventTypeId, ...person }) => [eventTypeId, person]));
   }
 
   /** Creates the inbox item and every initial mail command in the same D1 batch. */

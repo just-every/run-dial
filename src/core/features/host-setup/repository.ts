@@ -1,4 +1,5 @@
 import { createId, nowIso } from "../../shared/ids";
+import { isPerson, peopleSql, personOfEvent } from "../../shared/people-sql";
 import type { ProfileRecord } from "../host-profile";
 import type { EventTypeRecord } from "../event-types";
 
@@ -43,7 +44,7 @@ export class HostSetupRepository {
     // Snapshot guards close the await-to-write race. Triggers invalidate later writes.
     const result = await this.binding.prepare(`INSERT INTO host_link_copy_reports
       (id,event_type_id,canonical_url,accepted_at,created_at,updated_at)
-      SELECT ?,e.id,?,?,?,? FROM event_types e JOIN host_profiles p ON p.singleton_key='default'
+      SELECT ?,e.id,?,?,?,? FROM event_types e JOIN ${peopleSql} p ON ${isPerson(personOfEvent("e.id"))}
       WHERE e.id=? AND e.status='published' AND e.slug=? AND e.updated_at=?
       AND e.request_only=? AND e.alternative_requests_enabled=?
       AND p.id=? AND p.handle=? AND p.name=? AND p.timezone=? AND p.updated_at=?

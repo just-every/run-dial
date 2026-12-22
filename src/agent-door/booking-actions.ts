@@ -24,7 +24,7 @@ const cancel = current.extend({ ...telling, reason: cancellation.shape.reason })
 const attendance = current.extend({ status: z.enum(["attended", "no_show"]), note: z.string().trim().max(4000).default(""),
   previousMarkedAt: z.string().datetime().nullable() });
 
-const grant = (ctx: ToolContext, eventId: string) => ({ eventId, operationId: ctx.operationId, operatorId: ctx.person.id });
+const grant = (ctx: ToolContext, eventId: string | null) => ({ eventId, operationId: ctx.operationId, operatorId: ctx.person.id });
 type Telling = { notify?: boolean; send?: false };
 /** `decideAt` is where the owner answers the external class. It is set only while company policy has no answer. */
 export type AgentMail = { queued(): void; decideAt?: string };
@@ -96,11 +96,13 @@ export function bookingActions(services: AppServices, mail?: AgentMail): ToolDef
     required(await nativeBooking(ctx.db, args.id));
     const booking = required(await services.bookings.getForOperator(args.id));
     if (booking.occurrence.id !== args.occurrenceId || booking.state === "cancelled") throw refusal("revision_conflict");
-    return { ...grant(ctx, required(booking.eventTypeId)), booking };
+    // A booking moved in from another scheduler can have no event type here; it is still this host's.
+    return { ...grant(ctx, booking.imported ? booking.eventTypeId ?? null : required(booking.eventTypeId)), booking };
   };
   const contactStopped = (booking: BookingRecord) => services.publicAbuse.contactStopped(booking.inviteeEmail);
   // The guarded write answers only that it did not win. Say why when follow-on work is the reason.
-  const blockedBy = async (eventId: string, action: Parameters<typeof delegatedObligation>[2], next: string, ctx: ToolContext) => {
+  const blockedBy = async (eventId: string | null, action: Parameters<typeof delegatedObligation>[2], next: string, ctx: ToolContext) => {
+    if (!eventId) return;
     const obligation = await delegatedObligation(ctx.db, eventId, action);
     if (!obligation) return;
     const [code, message] = obligations[obligation];
@@ -110,6 +112,7 @@ export function bookingActions(services: AppServices, mail?: AgentMail): ToolDef
     const record = await existing(args, ctx);
     const { booking } = record;
     if (booking.payment || booking.money) throw refusal("payment_required");
+    if (booking.imported && Date.parse(booking.occurrence.startAt) > ctx.now()) throw refusal("moved_in_booking");
     if (booking.imported || Date.parse(booking.occurrence.startAt) <= ctx.now() || booking.rescheduleRequest?.state === "open")
       throw refusal("not_available");
     if (booking.calendarState !== "not_required")
@@ -188,7 +191,7 @@ export function bookingActions(services: AppServices, mail?: AgentMail): ToolDef
       summary: async (args, ctx) => summary(args, ctx, [`Move to ${args.startAt}`, args.reason ?? ""], telltale(await changeRecipients(args, ctx), true)),
       async run(args, ctx) {
         const delegated = await change(args, ctx, "reschedule");
-        await published(delegated.eventId);
+        await published(required(delegated.eventId));
         if (delegated.booking.changePolicy?.rescheduleReason) throw refusal("policy_blocked");
         if (args.inviteeTimezone !== delegated.booking.inviteeTimezone ||
           args.durationMinutes !== undefined && args.durationMinutes !== delegated.booking.durationMinutes) throw new ToolRefusal("visitor_choice_changed", "The proposed move changes the invitee's duration or time zone.", {

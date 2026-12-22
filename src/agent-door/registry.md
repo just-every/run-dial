@@ -9,6 +9,12 @@ Tools that prepare queued work, administer providers or require a native human a
 | `dial.events.list` | `events:read` | read | standard | `BASE-AGENT-010` |
 | `dial.profile.get` | `dial:read` | read | standard | `PROFILE-001`, `PROFILE-002` |
 | `dial.profile.save` | `dial:write` | write | live, external | `PROFILE-001`, `PROFILE-002`, `AVAIL-005` |
+| `dial.people.list` | `dial:read` | read | standard | `TEAM-001` |
+| `dial.people.add` | `dial:write` | write | live, external | `TEAM-001`, `PROFILE-001` |
+| `dial.people.remove` | `dial:write` | write | live, external | `TEAM-001` |
+| `dial.shared_pages.list` | `dial:read` | read | standard | `TEAM-003` |
+| `dial.shared_pages.save` | `dial:write` | write | live, external | `TEAM-003` |
+| `dial.shared_pages.remove` | `dial:write` | write | live, external | `TEAM-003` |
 | `dial.event.list` | `dial:read` | read | standard | `EVENT-001` |
 | `dial.event.get` | `dial:read` | read | standard | `EVENT-001`, `EVENT-002`, `EVENT-003`, `EVENT-004` |
 | `dial.event.create` | `dial:write` | write | standard | `EVENT-001`, `EVENT-002`, `EVENT-003`, `EVENT-004`, `EVENT-011`, `NOTIFY-009` |
@@ -78,6 +84,12 @@ Tools that prepare queued work, administer providers or require a native human a
 | `dial.clients.add_field` | `dial:write` | write | standard | `CLIENT-001` |
 | `dial.clients.stop` | `dial:stop` | write | standard, sensitive | `PUBLIC-006`, `AGENT-001` |
 | `dial.clients.merge` | `dial:write` | write | standard, destructive | `CLIENT-001` |
+| `dial.move_in.preview` | `dial:move-in` | read | sensitive | `DATA-003`, `AGENT-001` |
+| `dial.move_in.prepare` | `dial:move-in` | write | standard, sensitive | `DATA-003`, `AGENT-001` |
+| `dial.move_in.apply` | `dial:move-in` | write | live, sensitive, standard | `DATA-003`, `AGENT-001` |
+| `dial.move_in.status` | `dial:move-in` | read | sensitive | `DATA-003`, `AGENT-001` |
+| `dial.move_in.settle` | `dial:move-in` | write | live, sensitive | `DATA-003`, `AGENT-001`, `BOOK-010` |
+| `dial.move_in.undo` | `dial:move-in` | write | standard, destructive | `DATA-003`, `AGENT-001` |
 | `dial.polls.grants` | `dial:read` | read | standard | `POLL-001` |
 | `dial.polls.list` | `dial:read` | read | standard | `POLL-001` |
 | `dial.polls.read` | `dial:read` | read | sensitive | `POLL-001` |

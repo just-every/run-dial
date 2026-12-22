@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {profile,eventInput} from './native-owner.mjs';
 import {connectCalendar} from './native-calendar.mjs';
+import {movedInByOwner} from './move-in-fixture.mjs';
 
 let round=0;
 export default async function prepare(context) {
@@ -47,5 +48,7 @@ export default async function prepare(context) {
  const offerStarts=[5,8,9].map(hours=>new Date(date.getTime()+hours*3600000).toISOString());
  const variableStarts=[10,11].map(hours=>new Date(date.getTime()+hours*3600000).toISOString());
  const offerProspect={name:"Synthetic Prospect",email:`prospect-${randomUUID()}@example.invalid`};
- return {values:{offerStarts,variableStarts,offerProspect,ended,slotDay:slotStart.slice(0,10),slotStart,moveStart,nativeEvent:event,link,poll,clientTarget,clientSource,agentSlug:'synthetic-dial-agent-'+randomUUID()}};
+ const moveIn=await movedInByOwner(async(path,form)=>{const session={...headers};delete session['Content-Type'];const response=await request(new URL(path,origin).href,{method:'POST',headers:session,...(form?{body:form}:{})});assert.ok(response.ok,`Native move-in fixture HTTP ${response.status}`);return response.json();},index);
+ const released=await db.prepare("SELECT booking_id AS id FROM move_in_differences WHERE kind='cancelled' AND decision IS NULL ORDER BY rowid DESC").first();
+ return {values:{moveIn:{...moveIn,cancelled:released.id},offerStarts,variableStarts,offerProspect,ended,slotDay:slotStart.slice(0,10),slotStart,moveStart,nativeEvent:event,link,poll,clientTarget,clientSource,agentSlug:'synthetic-dial-agent-'+randomUUID(),sharedSlugs:[1,2].map(()=>'synthetic-dial-shared-'+randomUUID())}};
 }

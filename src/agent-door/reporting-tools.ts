@@ -8,6 +8,7 @@ import { reportOpportunities } from "../core/features/bookings/opportunities";
 import { bookingReadClass, bookingResult, stateDigest } from "./booking-native-state";
 import { resourceText } from "./resource-definition";
 import { nativeTool, objectOutput } from "./native-tool";
+import { personInput } from "./whose";
 
 // A tracked source or cancellation reason may itself contain a private URL.
 // Opaque bucket handles retain exact native drill-through without returning it.
@@ -19,20 +20,22 @@ const bucketHandle = async (bucket: string) => bucket.length <= bucketLimit && r
 const reportInput = reportPeriodSchema.extend({
   hostId: z.never().optional(), teamId: z.never().optional(),
   opportunityId: z.never().optional(), installationId: z.never().optional(), bookingReference: z.never().optional(),
+  person: personInput,
 });
 
 export function reportingTools(services: AppServices): ToolDefinition[] {
   return [
     nativeTool({
       name: "dial.reports.scheduling", title: "Read scheduling analytics", scope: "dial:read", readOnly: true,
-      description: "Run the native single-host scheduling report in host dates. Defaults to the 30 days through today. Supply utm_campaign to limit every tile to that exact, case-sensitive campaign. Definitions, imported counts and exact native money outcomes accompany every tile.",
+      description: "Run the native scheduling report for one person in their host dates. Defaults to the 30 days through today. Supply utm_campaign to limit every tile to that exact, case-sensitive campaign. Definitions, imported counts and exact native money outcomes accompany every tile.",
       input: reportInput, outputSchema: objectOutput, classes: ["sensitive"], clauses: ["REPORT-001", "PAY-003"], untrusted: true,
       classify: () => bookingReadClass(),
-      async run(args) {
-        const result = await services.reports.report({ ...args, nativeHostOnly: true });
+      async run(args, { whose, named }) {
+        const result = await services.reports.report({ ...args, nativeHostOnly: true, person: whose });
         if (result.kind !== "report") throw refusal(result.kind);
         const { utm_campaign, tiles, ...report } = result.report;
         return { result: {
+          ...(named ? { person: named } : {}),
           ...report,
           ...(utm_campaign ? { utm_campaign: resourceText(utm_campaign) } : {}),
           tiles: await Promise.all(tiles.map(async tile => ({
@@ -54,7 +57,8 @@ export function reportingTools(services: AppServices): ToolDefinition[] {
         limit: z.number().int().min(1).max(500).default(100), offset: z.number().int().min(0).default(0) }),
       outputSchema: objectOutput, classes: ["sensitive"], clauses: ["REPORT-001", "REPORT-002"], untrusted: true,
       classify: args => bookingReadClass(args.limit),
-      async run({ tile, bucket, limit, offset, ...period }, ctx) {
+      async run({ tile, bucket, limit, offset, ...dates }, ctx) {
+        const period = { ...dates, person: ctx.whose };
         let nativeBucket = bucket;
         if (bucket?.startsWith("private-bucket:")) {
           const report = await services.reports.report({ ...period, nativeHostOnly: true });
@@ -71,6 +75,7 @@ export function reportingTools(services: AppServices): ToolDefinition[] {
         const listed = await services.bookings.listForOperatorWithCount({ nativeHostOnly: true, ids: members.ids, eventTypeId: period.eventTypeId, limit, offset });
         const associations = await reportOpportunities(ctx.db, listed.bookings.map(row => row.id));
         return { result: {
+          ...(ctx.named ? { person: ctx.named } : {}),
           bookings: listed.bookings.map(row => ({ ...bookingResult(row), opportunityAssociation: associations.get(row.id) ?? null })),
           totalCount: listed.totalCount, limit, offset, tile, bucket: bucket ? resourceText(bucket) : null,
         } };

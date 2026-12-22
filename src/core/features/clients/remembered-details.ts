@@ -1,13 +1,14 @@
 import branding from "../../../branding.json";
 import { createOpaqueToken, hashToken } from "../../platform/auth/tokens";
 import { createId, nowIso } from "../../shared/ids";
+import { ownerOfEvent } from "../../shared/people-sql";
 import { foldEmail } from "../erasure";
 import { renderBrandedMail } from "../delivery/mail";
 import type { BookingsService } from "../bookings";
 
 export class RememberedDetails {
   constructor(private readonly db: D1Database, private readonly secret: string, private readonly origin: string, private readonly bookings: BookingsService) {}
-  private event(handle: string, slug: string) { return this.db.prepare("SELECT e.id FROM event_types e WHERE e.slug=? AND e.status='published' AND EXISTS(SELECT 1 FROM host_profiles WHERE handle=?)").bind(slug,handle).first<{id:string}>(); }
+  private event(handle: string, slug: string) { return this.db.prepare(`SELECT e.id FROM event_types e WHERE e.slug=? AND e.status='published' AND ${ownerOfEvent} AND p.handle=?)`).bind(slug,handle).first<{id:string}>(); }
   /** Known and unknown addresses receive exactly the same acknowledgement. The recipient comes only from a stored booking. */
   async request(handle: string, slug: string, raw: string) {
     const event=await this.event(handle,slug);

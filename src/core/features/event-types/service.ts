@@ -1,6 +1,7 @@
 import { publicationRequirements, requestRequirements } from "./publication-readiness.server";
 import { validHostProfile } from "../host-setup";
 import type { ProfileRecord } from "../host-profile";
+import type { Owned } from "../../shared/people-sql";
 import { toPublicEventType } from "./public";
 import { dateAvailabilityOverrideInputSchema, hostDateToday, isCanonicalIanaTimeZone } from "../../shared/scheduling";
 import type { AvailabilityWindowInput, EventDetailsInput, DateAvailabilityOverrideInput, EventTypeInput, EventTypeRecord } from "./repository";
@@ -9,7 +10,7 @@ export type NewEventHours = { uses: "yours" } | { uses: "own"; windows: Availabi
 export type NewEventType = Omit<EventTypeInput, "availability"> & { availability?: AvailabilityWindowInput[]; hours?: NewEventHours };
 import { EventTypesRepository } from "./repository";
 
-export type HostTimezoneReader = { getHostTimezone(): Promise<string | undefined>; getProfile(): Promise<ProfileRecord | undefined> };
+export type HostTimezoneReader = { getHostTimezone(of?: Owned): Promise<string | undefined>; getProfile(of?: Owned): Promise<ProfileRecord | undefined> };
 export type EventPublicationReadiness = {
   calendar: {
     checkConnection(): Promise<
@@ -63,14 +64,14 @@ export class EventTypesService {
     return eventType ? toPublicEventType(eventType) : undefined;
   }
 
-  listPublicListedEventTypes() {
-    return this.repository.listPublishedListed();
+  listPublicListedEventTypes(personId: string) {
+    return this.repository.listPublishedListed(personId);
   }
 
   /** A new event uses your hours unless it gives its own: `hours`, or windows in the weekly `availability` the API has always taken. */
-  createEventType({ hours, availability, ...input }: NewEventType) {
+  createEventType({ hours, availability, ...input }: NewEventType, person?: string | null) {
     const own = hours?.uses === "own" ? hours.windows : hours ? undefined : availability?.length ? availability : undefined;
-    return own ? this.repository.create({ ...input, availability: own }) : this.repository.create({ ...input, availability: [] }, "yours");
+    return own ? this.repository.create({ ...input, availability: own }, "own", person) : this.repository.create({ ...input, availability: [] }, "yours", person);
   }
 
   async duplicateEventType(id: string) {
@@ -115,7 +116,7 @@ export class EventTypesService {
     const parsed = dateAvailabilityOverrideInputSchema.safeParse(input);
     if (!parsed.success) return { kind: "invalid_override" };
     if (!(await this.repository.hasEventType(eventTypeId))) return { kind: "event_not_found" };
-    const timezone = await this.hostTimezone.getHostTimezone();
+    const timezone = await this.hostTimezone.getHostTimezone(await this.repository.get(eventTypeId));
     if (!timezone) return { kind: "profile_not_configured" };
     if (!isCanonicalIanaTimeZone(timezone)) return { kind: "profile_timezone_invalid" };
     if (parsed.data.hostDate < hostDateToday(timezone)) return { kind: "override_in_past" };
@@ -124,7 +125,7 @@ export class EventTypesService {
 
   async deleteDateAvailabilityOverride(eventTypeId: string, hostDate: string) {
     if (!(await this.repository.hasEventType(eventTypeId))) return "event_not_found" as const;
-    const timezone = await this.hostTimezone.getHostTimezone();
+    const timezone = await this.hostTimezone.getHostTimezone(await this.repository.get(eventTypeId));
     if (!timezone) return "profile_not_configured" as const;
     if (!isCanonicalIanaTimeZone(timezone)) return "profile_timezone_invalid" as const;
     if (hostDate < hostDateToday(timezone)) return "override_in_past" as const;
@@ -132,7 +133,7 @@ export class EventTypesService {
   }
 
   async publishReadiness(eventType: EventTypeRecord) {
-    const [profile, providers] = await Promise.all([this.hostTimezone.getProfile(), this.providerReadiness()]);
+    const [profile, providers] = await Promise.all([this.hostTimezone.getProfile(eventType), this.providerReadiness()]);
     return publicationRequirements(eventType, profile, providers);
   }
 
@@ -147,7 +148,7 @@ export class EventTypesService {
   }
 
   async eventReadiness(eventType: EventTypeRecord, providers: Awaited<ReturnType<EventTypesService["providerReadiness"]>>) {
-    return publicationRequirements(eventType, await this.hostTimezone.getProfile(), providers);
+    return publicationRequirements(eventType, await this.hostTimezone.getProfile(eventType), providers);
   }
 
   /** The last recorded provider health, read without a provider round trip. */
@@ -169,8 +170,9 @@ export class EventTypesService {
 
   /** Readiness from recorded provider health; publication and request opening still check providers live. */
   async getReadiness(id: string) {
-    const [event, profile, recorded] = await Promise.all([this.getEventType(id), this.hostTimezone.getProfile(), this.recordedProviderReadiness()]);
+    const [event, recorded] = await Promise.all([this.getEventType(id), this.recordedProviderReadiness()]);
     if (!event) return undefined;
+    const profile = await this.hostTimezone.getProfile(event);
     const providers = recorded?.providers ?? null;
     const requests = this.requestOpeningReadiness(event, requestRequirements(event, profile, providers?.mail.kind === "healthy"));
     return { ...publicationRequirements(event, profile, providers), requests, checkedAt: recorded?.checkedAt ?? null, recorded: recorded?.state ?? "current" as const };
@@ -191,7 +193,7 @@ export class EventTypesService {
 
   private async requestRequirements(event: EventTypeRecord) {
     const [profile, mailHealthy] = await Promise.all([
-      this.hostTimezone.getProfile(),
+      this.hostTimezone.getProfile(event),
       this.publication?.mail.checkConnection().then(() => true).catch(() => false),
     ]);
     return requestRequirements(event, profile, mailHealthy === true);
@@ -202,7 +204,7 @@ export class EventTypesService {
     if (!event) return { kind: "event_not_found" as const };
     const readiness = await this.requestReadiness(event);
     if (!readiness.ready) return { kind: "not_ready" as const, readiness };
-    const profile = await this.hostTimezone.getProfile();
+    const profile = await this.hostTimezone.getProfile(event);
     if (!validHostProfile(profile)) return { kind: "not_ready" as const, readiness: { ready: false, missing: ["host_profile"] } };
     const opened = await this.repository.openRequestsChecked(event, profile!);
     return opened ? { kind: "published" as const, eventType: opened } : { kind: "not_ready" as const, readiness: { ready: false, missing: ["event_configuration_changed"] } };
@@ -215,7 +217,7 @@ export class EventTypesService {
     if (!eventType) return { kind: "event_not_found" as const };
     const readiness = await this.publishReadiness(eventType);
     if (!readiness.ready) return { kind: "not_ready" as const, readiness };
-    const profile = await this.hostTimezone.getProfile();
+    const profile = await this.hostTimezone.getProfile(eventType);
     if (!validHostProfile(profile)) return { kind: "not_ready" as const, readiness: { ready: false, missing: ["host_profile"] } };
     const published = await this.repository.publishChecked(eventType, profile!);
     if (published) return { kind: "published" as const, eventType: published };

@@ -31,10 +31,10 @@ export function liveGrant(ctx: ToolContext): OfferGuard {
 }
 
 export async function offerEvent(services: AppServices, ctx: ToolContext, id: string, hostId: string, revision?: string) {
-  const host = required(await services.hostProfile.getProfile());
-  if (hostId !== host.id) throw refusal("not_found");
   required(await nativeEvent(ctx.db, id));
   const event = required(await services.eventTypes.getEventType(id));
+  const host = required(await services.hostProfile.getProfile(event));
+  if (hostId !== host.id) throw refusal("not_found");
   if (!await ctx.db.prepare(`SELECT 1 FROM event_types e WHERE e.id=? AND ${offerableEvent}`).bind(id).first())
     throw refusal("event_unavailable");
   const current = await offerRevision(event, host);

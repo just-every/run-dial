@@ -25,7 +25,7 @@ export async function agentUse(binding) {
   assert.equal(policy.status, 200, await policy.text());
   const who = { person: { id: 'owner' }, agent: { id: 'synthetic-dial-1', name: 'Scheduling coordinator', specialist: 'scheduling' }, scopes: ['dial:read'], clientId: 'synthetic-dial-2' };
   for (let index = 0; index < 16; index++) {
-    const result = await door.invoke('dial.profile.get', {}, who);
+    const result = await door.invoke('dial.profile.get', { person: 'host' }, who);
     assert.equal(result.outcome, 'done', JSON.stringify(result));
   }
   return (await binding.prepare('SELECT * FROM agent_door_audit ORDER BY sequence').all()).results.map(row => ({ ...row }));

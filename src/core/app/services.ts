@@ -1,6 +1,8 @@
 import { EventConfirmationLanguages } from "../features/locales";
 import { MailBrandReader } from "../features/delivery/mail-brand";
 import { TeamsRepository } from "../features/teams";
+import { SharedPagesRepository } from "../features/shared-pages/repository";
+import { SharedPagesService } from "../features/shared-pages/service";
 import { RoutingRepository } from "../features/routing";
 import { WebhookSubscriptions } from "../features/webhooks/subscriptions";
 import { WebhookDelivery } from "../features/webhooks/delivery";
@@ -41,6 +43,7 @@ import { EmbedsRepository, EmbedsService } from "../features/embeds";
 import { EventTypesRepository, EventTypesService } from "../features/event-types";
 import { HostProfileRepository } from "../features/host-profile/repository";
 import { HostProfileService } from "../features/host-profile/service";
+import { PeopleRepository } from "../features/host-profile/people";
 import { AvatarStorage } from "../features/host-profile/avatar-storage";
 import { BrandFiles } from "../features/site-look/brand-files";
 import { SiteLookRepository } from "../features/site-look/repository";
@@ -61,7 +64,7 @@ export function createServices(binding: D1Database, runtime: RuntimeEnvironment,
   const noticeTransport=adapters.paymentsTransport??fetch;
   const analytics={settings:new AnalyticsSettings(binding,runtime.SESSION_SECRET),delivery:new AnalyticsDelivery(binding,runtime.SESSION_SECRET,adapters.paymentsTransport??fetch)};
   const notices={destinations:new NoticeDestinations(binding,runtime,noticeTransport),delivery:new NoticeDelivery(binding,runtime,noticeTransport),erasure:new NoticeErasure(binding,runtime,noticeTransport)};
-  const hostProfile = new HostProfileService(new HostProfileRepository(binding));
+  const hostProfile = new HostProfileService(new HostProfileRepository(binding), new PeopleRepository(binding));
   const calendar = new CalendarConnectionService(new CalendarConnectionRepository(binding), runtime, adapters.calendar);
   const mailConfig = mailConfiguration(runtime);
   const mail = adapters.mail ?? ((suppressesMail(runtime) || mailConfig.provider === "sendgrid" || mailConfig.provider === "rer" || mailConfig.provider === "development" || mailConfig.provider === "none") ? new BaseMailSender(binding, runtime)
@@ -91,6 +94,7 @@ export function createServices(binding: D1Database, runtime: RuntimeEnvironment,
     rememberedDetails: new RememberedDetails(binding,runtime.SESSION_SECRET,runtime.APP_URL,bookings),
     notices,
     teams: new TeamsRepository(binding),
+    sharedPages: new SharedPagesService(new SharedPagesRepository(binding), eventTypes, hostProfile, availability, bookings, payments),
     routing: new RoutingRepository(binding),
     webhooks: { subscriptions: new WebhookSubscriptions(binding, runtime.SESSION_SECRET, webhookTransport), delivery: new WebhookDelivery(binding, runtime.SESSION_SECRET, webhookTransport) },
     analytics,

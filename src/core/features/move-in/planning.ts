@@ -3,7 +3,7 @@ import { planD1Import, canonicalJson, sha256, type D1ImportContext, type ImportP
 import { deriveOpaqueToken, hashToken } from '../../platform/auth/tokens';
 import { readSavedFiles, namespace, importLimits, type SavedFile } from './source';
 import { readFileSource } from '../../../../modules/import-kit/src/readers/index.ts';
-import { stableId, json, validZone, safeText, type Choices, type NativeValue, type Snapshot, type Accounting } from './model';
+import { stableId, json, canonicalZone, safeText, type Choices, type NativeValue, type Snapshot, type Accounting } from './model';
 import { mapEvent } from './map-events';
 import { mapBooking } from './map-bookings';
 import { identityOf } from './catch-up';
@@ -19,7 +19,7 @@ export const captureIdentity=(artifacts:Array<{name:string;sha256:string;size:nu
 export async function planMoveIn(files:SavedFile[],choices:Choices,asOf:string,snapshot:Snapshot,context:D1ImportContext,secret:string,nonces:string[],catchUp?:CatchUp){
  if(!Number.isFinite(Date.parse(asOf)))throw new Error('Invalid as-of instant.');
  const {bundle,data,origins,capturedAt,losses}=await readSavedFiles(files);const user=data.user[0];
- const zone=choices.zone??String(snapshot.profile?.timezone??user.timezone);if(!validZone(zone))throw new Error('Choose a valid IANA host timezone.');
+ const zone=canonicalZone(choices.zone??String(snapshot.profile?.timezone??user.timezone));if(!zone)throw new Error('Choose a valid IANA host timezone.');
  const effects=new Map<string,TargetEffect>();
  const artifact=bundle.artifacts[0],capture=captureIdentity(bundle.artifacts);
  const pending:Array<{kind:string;sourceId:string;input:ReturnType<typeof json>}>=[];
@@ -37,10 +37,10 @@ export async function planMoveIn(files:SavedFile[],choices:Choices,asOf:string,s
  }
  const profileId=stableId(user.uri);const profileReason=snapshot.profile?`Existing host profile retained: name ${user.name} → ${snapshot.profile.name}; zone ${user.timezone} → ${snapshot.profile.timezone}; handle ${user.slug} → ${snapshot.profile.handle}.`:'Name, source scheduling handle and chosen timezone retained.';
  let profile:NativeValue|undefined;
- if(known('profile',user.uri)){alreadyHere.profile++;if(choices.zone&&choices.zone!==snapshot.profile?.timezone)throw new Error('Change your saved host timezone in Profile before adopting that schedule zone.');}
+ if(known('profile',user.uri)){alreadyHere.profile++;if(choices.zone&&zone!==snapshot.profile?.timezone)throw new Error('Change your saved host timezone in Profile before adopting that schedule zone.');}
  else{
   if(!snapshot.profile){safeText(user.name,120,'Host name');if(!/^[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(user.slug)||user.slug.length>80)throw new Error('Source handle is invalid; save a valid Dial host profile first.');profile={tables:{host_profiles:[{id:profileId,singleton_key:'default',handle:user.slug,name:user.name,title:'',biography:'',timezone:zone,created_at:asOf,updated_at:asOf}],profile_focus_areas:[],social_proof_entries:[]}};}
-  else if(choices.zone&&choices.zone!==snapshot.profile.timezone)throw new Error('Change your saved host timezone in Profile before adopting that schedule zone.');
+  else if(choices.zone&&zone!==snapshot.profile.timezone)throw new Error('Change your saved host timezone in Profile before adopting that schedule zone.');
   record('profile',user.uri,user,[{kind:'profile',sourceId:user.uri,name:user.name,outcome:profile?'imported':'skipped',reason:profileReason}],profile);
  }
  const events=new Map<string,NativeValue>();
@@ -56,6 +56,8 @@ export async function planMoveIn(files:SavedFile[],choices:Choices,asOf:string,s
  }
  if(nonces.length!==data.scheduled_events.length)throw new Error('Upload booking entropy does not match the source.');
  const {differences,rescheduleTargets}=catchUp?sourceDifferences(data,catchUp.imported,asOf):{differences:[],rescheduleTargets:new Set<string>()};
+ // Times Dial still holds for people this capture says have moved or cancelled.
+ const leaving=new Set(differences.filter(item=>item.kind==='moved'||item.kind==='cancelled').map(item=>item.bookingId));
  for(const [index,raw] of [...data.scheduled_events].sort((a,b)=>a.start_time.localeCompare(b.start_time)||a.uri.localeCompare(b.uri)).entries()){
   const invitees=data.invitees.filter(i=>i.event===raw.uri);
   if(known('booking',raw.uri)){alreadyHere.bookings++;continue;}
@@ -66,6 +68,13 @@ export async function planMoveIn(files:SavedFile[],choices:Choices,asOf:string,s
   }
   const token=await deriveOpaqueToken(nonces[index],secret,'dial.move-in.manage.v1');const tokenHash=await hashToken(token,secret);
   const mapped=mapBooking(raw,data,events,snapshot,zone,asOf,tokenHash,context.authorization.principalId);
+  if(mapped.accounting.bookingOutcome==='overlapping'&&snapshot.busy.every(b=>leaving.has(b.id)||b.start>=new Date(raw.end_time).toISOString()||b.end<=new Date(raw.start_time).toISOString())){
+   // Somebody new took a time that is only waiting to be settled. Saving this record would keep every later
+   // catch-up from bringing it, so note the time under its own name, without the person.
+   const waiting=`${raw.uri}#waiting-${sha256(`${capture}:${asOf}`).slice(0,16)}`,{uri,event_type,name,status,start_time,end_time,event_memberships,invitees_counter}=raw;
+   record('booking',waiting,{event:{uri,event_type,name,status,start_time,end_time,event_memberships,invitees_counter}},[{...mapped.accounting,sourceId:waiting,name:raw.name??'Booking',reason:'Someone new has this time in the source, because the booking Dial holds there moved or was cancelled. Settle that difference, then preview and apply these files again to bring this booking in.'}]);
+   continue;
+  }
   record('booking',raw.uri,{event:raw,invitees},[mapped.accounting],mapped.value);
  }
  const links=data.event_types.flatMap(raw=>{const url=schedulingUrl(raw);return url?[{eventTypeId:stableId(raw.uri),url}]:[];});

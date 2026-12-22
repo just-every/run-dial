@@ -1,0 +1,167 @@
+import { z } from "zod";
+import { ToolRefusal } from "../../modules/agent-door/errors.ts";
+import type { ToolContext, ToolDefinition } from "../../modules/agent-door/types.ts";
+import type { AppServices } from "../core/app/services";
+import { moveInChoices, moveInLocation } from "../core/features/move-in";
+import { live, nativeTool, objectOutput, required, standard } from "./native-tool";
+import { resourceText } from "./resource-definition";
+import { personInput, type Whose } from "./whose";
+
+const scope = "dial:move-in", clauses = ["DATA-003", "AGENT-001"];
+const review = z.object({
+  files: z.array(z.object({ name: z.string().max(200), text: z.string().max(524_288) }).strict()).min(1).max(601),
+  choices: moveInChoices.omit({ locations: true }).extend({ locations: z.array(moveInLocation.extend({ sourceId: z.string().max(2000) }).strict()).max(100).optional() }).strict().default({}),
+  person: personInput,
+}).strict();
+/** A moved-in calendar becomes the first person's: that is whose hours, zone and clashes the plan is checked against. */
+const intoCalendar = async ({ whose, named }: Whose) => {
+  if (whose) throw new ToolRefusal("move_in_first_person_only", `Dial can move a saved schedule in only for the first person, not yet for ${whose.name}.`, {
+    next: "Add their event types with dial.event.create and close the times already taken with dial.event.save_date_override. Their old scheduler keeps serving those bookings until they pass.",
+  });
+  return named ? { person: named } : {};
+};
+const chosen = ({ choices: { locations, ...choices } }: z.output<typeof review>) => ({ ...choices,
+  ...(locations ? { locations: Object.fromEntries(locations.map(({ sourceId, ...place }) => [sourceId, place])) } : {}) });
+const saved = z.object({ jobId: z.string().min(1).max(100), fingerprint: z.string().regex(/^[a-f0-9]{64}$/) }).strict();
+const sensitive = (measure = 1) => ({ class: "sensitive" as const, facts: { measure, kind: "booking and customer records" } });
+/** Batches one apply call writes. A calendar of 27 records then takes two calls of about 430 of D1's 1,000 queries a request. */
+const batches = 8;
+const upload = (args: z.output<typeof review>) => args.files.map(file => ({ name: file.name, bytes: new TextEncoder().encode(file.text) }));
+const agent = (ctx: ToolContext) => ({ id: ctx.person.id, agent: true as const });
+
+export function moveInTools(services: AppServices): ToolDefinition[] {
+  const { moveIn, switchOver, bookings } = services;
+  // The import's own words say what is wrong with a file, a choice or a stale review.
+  const answered = async <T>(work: Promise<T>, next: string) => {
+    try { return await work; }
+    catch (error) {
+      if (error instanceof ToolRefusal) throw error;
+      const message = error instanceof Error && /^[A-Z][a-z]/.test(error.message) && error.message.length < 350 ? resourceText(error.message) : "Dial refused this import step.";
+      throw new ToolRefusal("move_in_refused", message, { next });
+    }
+  };
+  const recheck = "Check dial.move_in.status, then the files and choices, and preview again. Nothing in the schedule changed.";
+  const job = (args: z.output<typeof saved>, ctx: ToolContext) => answered((async () => {
+    const current = await moveIn.agentRead(args.jobId, agent(ctx));
+    if (current.fingerprint !== args.fingerprint) throw new Error("This saved review is not the one named by the fingerprint.");
+    return current;
+  })(), "Take jobId and fingerprint together from dial.move_in.prepare or dial.move_in.status.");
+  const progress = ({ job: { id, state, checkpoint, total } }: Awaited<ReturnType<typeof job>>) => ({ jobId: id, state, done: checkpoint, total });
+  const open = async (bookingId: string) => {
+    const difference = await moveIn.openDifference(bookingId);
+    if (!difference) throw new ToolRefusal("difference_not_open", "The latest catch-up lists no open difference for this booking.", {
+      next: "Read the open differences with dial.move_in.status.",
+    });
+    return difference;
+  };
+
+  return [
+    nativeTool({
+      name: "dial.move_in.preview", title: "Look at a saved schedule before moving it in", scope, readOnly: true,
+      description: "Read one person's saved scheduling files and say what would arrive, without writing anything. Pass every file as {name, text}: for Calendly manifest.json with all response files, else the CSV and calendar templates (docs: Moving in). The schedule moves into the first person's calendar, and with several people the answer names them as person. It cannot yet move into another person's. Read notHeld (future bookings Dial would not hold: keep those times free), arrivingChanged, eventTypes (what each old link becomes, and settings to redo) and notInTheFiles. A newer capture of the same account previews as a catch-up with differences. Up to 1 MiB in one call; larger captures go through Settings, Move in.",
+      input: review, outputSchema: objectOutput, classes: ["sensitive"], clauses, classify: () => [sensitive()],
+      run: async (args, ctx) => ({ result: { ...await intoCalendar(ctx), ...await answered(moveIn.agentPreview(upload(args), chosen(args), new Date(ctx.now()).toISOString(), agent(ctx)), recheck) } }),
+    }),
+    nativeTool({
+      name: "dial.move_in.prepare", title: "Save a move for approval", scope, readOnly: false,
+      description: "Save the plan for the same files and choices you previewed. Returns the report again with jobId and fingerprint. No event type, booking or hold exists until dial.move_in.apply. Change files or choices by undoing this job first with dial.move_in.undo.",
+      input: review, outputSchema: objectOutput, classes: ["standard", "sensitive"], clauses, classify: () => [...standard(), sensitive()],
+      summary: (args, { named }) => ({ target: { name: "Saved schedule" }, items: [`Save a plan from ${args.files.length} files${named ? ` for the calendar of ${named.name}` : ""}`, "Nothing in the schedule changes yet"] }),
+      async run(args, ctx) {
+        const into = await intoCalendar(ctx);
+        const { job: { id, state }, ...report } = await answered((async () => {
+          const { job: { id } } = await moveIn.prepare(upload(args), chosen(args), new Date(ctx.now()).toISOString(), agent(ctx));
+          return moveIn.agentRead(id, agent(ctx));
+        })(), recheck);
+        return { result: { ...into, jobId: id, ...report, state,
+          next: "Show the report's notHeld, arrivingChanged and eventTypes to whoever answers for this calendar, then call dial.move_in.apply with jobId and fingerprint." } };
+      },
+    }),
+    nativeTool({
+      name: "dial.move_in.apply", title: "Move the saved schedule in", scope, readOnly: false,
+      description: "Bring a prepared plan into Dial. Event types arrive as drafts. Bookings hold their times silently: no email, reminder, calendar entry or manage link goes out, because the old scheduler still sends those. Works in steps: while state is applying, call again with a fresh idempotency_key. Only the first step is a decision about live bookings. When completed, Dial has compared every stored record with the plan. Reversible with dial.move_in.undo.",
+      input: saved, outputSchema: objectOutput, classes: ["live", "sensitive", "standard"], clauses,
+      // The first step is the decision, and its approval names the whole plan. Later steps finish that same plan.
+      classify: async (args, ctx) => (await job(args, ctx)).job.checkpoint ? standard() : [live("Dial bookings"), sensitive()],
+      summary: async (args, ctx) => {
+        const { bookings: count, eventTypes, notHeld, host, job: current } = await job(args, ctx);
+        return { target: { id: args.jobId, name: resourceText(host.sourceName) }, items: [
+          `Hold ${count.arriving} future bookings silently`, `Add ${eventTypes.filter(type => type.arrives === "draft").length} event types as drafts`,
+          `${notHeld.length} future bookings are not held by Dial`, `${current.checkpoint} of ${current.total} records already in; this covers the rest`] };
+      },
+      async run(args, ctx) {
+        await job(args, ctx);
+        const result = await answered(moveIn.resume(args.jobId, agent(ctx), batches), "Check dial.move_in.status. If a time was taken since the review, undo this job, then preview and prepare again.");
+        const { state, checkpoint: done, total } = result.job;
+        return { result: { jobId: args.jobId, state, done, total, next: state === "completed"
+          ? "Read dial.move_in.status, and compare dial.bookings.list with your own count. Then record everyone who asked not to be contacted with dial.clients.stop."
+          : "Call dial.move_in.apply again with the same jobId and fingerprint and a fresh idempotency_key." } };
+      },
+    }),
+    nativeTool({
+      name: "dial.move_in.status", title: "Check the move and the switch-over", scope, readOnly: true,
+      description: "Read saved moves, each old link with the Dial link that replaces it, open differences from the latest catch-up, future bookings Dial does not hold, and what is left before the old scheduler can stop. Dial never changes or contacts the old scheduler.",
+      input: z.object({}).strict(), outputSchema: objectOutput, classes: ["sensitive"], clauses, classify: () => [sensitive()],
+      async run(_args, ctx) {
+        await moveIn.backfill(agent(ctx));
+        const now = new Date(ctx.now()), [jobs, state] = await Promise.all([moveIn.agentJobs(agent(ctx)), switchOver.read(now)]);
+        if (!state.imported) return { result: { imported: false, jobs } };
+        const differences = await moveIn.openDifferences(), published = state.eventTypes.some(type => type.status === "published");
+        return { result: { ...state, jobs, openDifferences: differences, ...await moveIn.leftAtSource(agent(ctx), now.toISOString()),
+          order: [
+            "Have the old account's owner turn its event types off, so nobody books there and here at once. An old link does not forward to Dial.",
+            "Take a last capture after that. Preview, prepare and apply it as a catch-up, then settle each open difference. If notHeld names someone new in a time you just settled, prepare and apply the same files once more.",
+            "Close every time left under notHeld on each event type, for example with dial.event.save_date_override. Dial does not know those people are coming. capturedAt says when each was seen: check that it still stands.",
+            "Publish the Dial event types and replace every old link where it is printed or posted.",
+            `Keep the old account itself open${state.bookings.closableOn ? ` until ${state.bookings.closableOn}` : ""}: it alone sends reminders for moved-in bookings and serves their change links.`,
+          ],
+          ...(published ? { warning: "Dial is taking bookings. If the old event types are still on, the same time can be sold twice." } : {}) } };
+      },
+    }),
+    nativeTool({
+      name: "dial.move_in.settle", title: "Settle a difference with the old scheduler", scope, readOnly: false,
+      description: "Settle one open difference from dial.move_in.status. follow takes the new time of a booking the old scheduler moved. release frees a booking the old scheduler cancelled. keep leaves the Dial booking as it is. None writes to the invitee, because the old scheduler already told them.",
+      input: z.object({ bookingId: z.string().length(26), action: z.enum(["follow", "release", "keep"]) }).strict(),
+      outputSchema: objectOutput, classes: ["live", "sensitive"], clauses: [...clauses, "BOOK-010"], classify: () => [live("Dial bookings"), sensitive()],
+      target: args => ({ kind: "booking", id: String(args.bookingId) }),
+      summary: async args => {
+        const difference = await open(args.bookingId);
+        return { target: { id: args.bookingId, name: resourceText(difference.name) }, items: [`${args.action}: ${difference.kind} at the old scheduler`,
+          `Dial holds ${difference.startAt}`, ...(difference.sourceStartAt ? [`The old scheduler holds ${difference.sourceStartAt}`] : []), "No message to the invitee"] };
+      },
+      async run(args, ctx) {
+        const difference = await open(args.bookingId), { kind, sourceStartAt, sourceEndAt } = difference;
+        const mismatch = (next: string) => new ToolRefusal("action_mismatch", `This booking is ${kind.replace("_", " ")} at the old scheduler, so ${args.action} does not fit.`, { next });
+        if (args.action === "follow") {
+          if (kind !== "moved" || !sourceStartAt || !sourceEndAt) throw mismatch(kind === "cancelled" ? "Use release or keep." : "Use keep, or have the host change the booking in Dial.");
+          if (!await bookings.followImported(args.bookingId, { startAt: sourceStartAt, endAt: sourceEndAt }, "Moved at the old scheduler, which already told the invitee; followed in Dial without an email.", ctx))
+            throw new ToolRefusal("slot_taken", "Dial cannot take the old scheduler's new time without a clash, or Dial has already written to this invitee about the booking.", {
+              next: `Look for another booking at ${sourceStartAt} with dial.bookings.list. If that one is under openDifferences too, settle it first. Otherwise move it, or have the host agree a time with this invitee.`,
+            });
+        } else if (args.action === "release") {
+          if (kind !== "cancelled") throw mismatch(kind === "moved" ? "Use follow or keep." : "Use keep, or have the host change the booking in Dial.");
+          if (!await moveIn.releasable(args.bookingId)) throw mismatch("Read dial.move_in.status again.");
+          required(await bookings.releaseImported(args.bookingId, ctx.person.id, "Cancelled at the source scheduler, which already told the invitee; released in Dial without an email.", ctx));
+          await moveIn.released(args.bookingId);
+        } else await moveIn.keep(args.bookingId);
+        const booking = required(await bookings.getForOperator(args.bookingId));
+        return { result: { bookingId: booking.id, action: args.action, state: booking.state, startAt: booking.occurrence.startAt, endAt: booking.occurrence.endAt, sent: false } };
+      },
+    }),
+    nativeTool({
+      name: "dial.move_in.undo", title: "Take a move back out", scope, readOnly: false,
+      description: "Remove what one saved move added, or discard a plan not yet applied. Records edited, published or booked since stay and are listed. Undo a catch-up before the first move. Nobody is told. Works in steps: while state is undoing, call again with a fresh idempotency_key.",
+      input: saved, outputSchema: objectOutput, classes: ["standard", "destructive"], clauses,
+      classify: async (args, ctx) => (await job(args, ctx)).job.checkpoint ? [{ class: "destructive", facts: { measure: 1 } }] : standard(),
+      summary: async (args, ctx) => {
+        const current = await job(args, ctx);
+        return { target: { id: args.jobId, name: resourceText(current.host.sourceName) }, items: [`Remove up to ${progress(current).done} moved-in records`, "Keep records changed since"] };
+      },
+      async run(args, ctx) {
+        await job(args, ctx);
+        const result = await answered(moveIn.undo(args.jobId, agent(ctx)), "Check dial.move_in.status. Undo a newer catch-up first.");
+        return { result: { jobId: args.jobId, state: result.job.state === "rolled_back" ? "undone" : result.job.state === "rolling_back" ? "undoing" : result.job.state, kept: (result.undo?.dispositions ?? []).filter(item => item.disposition === "retained").map(({ entity, reason }) => ({ entity, reason })) } };
+      },
+    }),
+  ];
+}

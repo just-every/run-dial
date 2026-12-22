@@ -41,13 +41,13 @@ export class ApprovalService {
             this.payment = new PaymentApprovals({repository:deps.repository.approvals,payments:deps.payments,
                 notices:(claim,state,expiresAt,reason)=>this.emails({title:claim.event.title,startAt:claim.selection.startAt,endAt:claim.selection.endAt,inviteeName:claim.invitee.name,inviteeEmail:claim.invitee.email,publicUrl:claim.money!.approval!.url,expiresAt,reason},state),
                 available:(request,claim)=>this.available(request,claim),
-                confirmationEmails:async(claim,payment)=>{const profile=await deps.profiles.getProfile();if(!profile)throw new Error("Approval host profile missing");const manageToken=new URL(claim.money!.manageUrl!).pathname.split("/").at(-1)!;return deps.confirmationEmails({profile:{...profile,timezone:claim.hostTimezone},event:claim.event,invitee:claim.invitee,startAt:claim.selection.startAt,endAt:claim.selection.endAt,inviteeTimezone:claim.selection.inviteeTimezone,manageToken,bookingId:claim.bookingId,calendarRequired:Boolean(claim.calendarPayload),payment});},
+                confirmationEmails:async(claim,payment)=>{const profile=await deps.profiles.getProfile(claim.event);if(!profile)throw new Error("Approval host profile missing");const manageToken=new URL(claim.money!.manageUrl!).pathname.split("/").at(-1)!;return deps.confirmationEmails({profile:{...profile,timezone:claim.hostTimezone},event:claim.event,invitee:claim.invitee,startAt:claim.selection.startAt,endAt:claim.selection.endAt,inviteeTimezone:claim.selection.inviteeTimezone,manageToken,bookingId:claim.bookingId,calendarRequired:Boolean(claim.calendarPayload),payment});},
             });
             deps.payments.setApprovalLifecycle({receive:(hold,event)=>this.payment!.receive(hold,event),expire:hold=>this.payment!.expireHold(hold),resume:hold=>this.payment!.resume(hold)});
         }
     }
     private async available(request:ApprovalRequest,claim:BookingClaim) {
-        const profile=await this.deps.profiles.getProfile(),event=await this.deps.eventTypes.getEventType(request.eventTypeId);
+        const profile=await this.deps.profiles.getProfile(claim.event),event=await this.deps.eventTypes.getEventType(request.eventTypeId);
         if(!profile || !event || event.status!=="published")return false;
         return (await this.deps.availability.verifyResolvedPublicSelection({...profile,timezone:claim.hostTimezone},event,claim.selection.startAt,new Date(),claim.bookingId,(Date.parse(claim.selection.endAt)-Date.parse(claim.selection.startAt))/60000)).kind==="valid";
     }
@@ -62,7 +62,7 @@ export class ApprovalService {
             return { kind: "host_approval_required" as const };
         return { kind: "saved" as const, settings: input };
     }
-    async pending(page?: { limit: number; offset: number }) { return (await this.deps.repository.approvals.pending(page)).map(request => ({ id: request.id, bookingId: request.bookingId, state: request.state, inviteeName: request.inviteeName, inviteeEmail: request.inviteeEmail, eventTitle: request.eventTitle, startAt: request.startAt, endAt: request.endAt, expiresAt: request.expiresAt,...(request.paymentJson?{payment:publicApprovalPayment(approvalPayment(request.paymentJson))}:{}) })); }
+    async pending(page?: Parameters<Dependencies["repository"]["approvals"]["pending"]>[0]) { return (await this.deps.repository.approvals.pending(page)).map(request => ({ id: request.id, bookingId: request.bookingId, state: request.state, inviteeName: request.inviteeName, inviteeEmail: request.inviteeEmail, eventTitle: request.eventTitle, startAt: request.startAt, endAt: request.endAt, expiresAt: request.expiresAt,...(request.paymentJson?{payment:publicApprovalPayment(approvalPayment(request.paymentJson))}:{}) })); }
     async due() { return this.deps.repository.approvals.due(); }
     async emails(input: Parameters<typeof approvalMail>[0], state: ApprovalRequest["state"]) {
         return [approvalMail(input, input.inviteeEmail, state), ...(await this.deps.repository.listOperatorRecipients()).map(({ email, id, generation }) => approvalMail({ ...input, hostUrl: new URL("/app/bookings", this.deps.runtime.APP_URL).toString() }, email, state, { id, generation }))];
@@ -86,7 +86,7 @@ export class ApprovalService {
         }
         if (!request.claimJson)
             return { kind: "closed" as const, state: request.state };
-        const claim = JSON.parse(request.claimJson) as BookingClaim, profile = await this.deps.profiles.getProfile(), event = await this.deps.eventTypes.getEventType(request.eventTypeId);
+        const claim = JSON.parse(request.claimJson) as BookingClaim, profile = await this.deps.profiles.getProfile(claim.event), event = await this.deps.eventTypes.getEventType(request.eventTypeId);
         if (!profile || !event || event.status !== "published")
             return { kind: "not_available" as const };
         const verified = await this.deps.availability.verifyResolvedPublicSelection(profile, event, claim.selection.startAt, new Date(), claim.bookingId, (Date.parse(claim.selection.endAt) - Date.parse(claim.selection.startAt)) / 60000);
@@ -106,7 +106,7 @@ export class ApprovalService {
     } | {
         kind: "not_found" | "expired";
     }> {
-        const profile = await this.deps.profiles.getProfile();
+        const profile = await this.deps.profiles.getProfile(await this.deps.eventTypes.getEventType(request.eventTypeId));
         if (!profile)
             return { kind: "not_found" };
         if (request.state === "approved" && request.claimJson) {

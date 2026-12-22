@@ -1,4 +1,5 @@
 import type { SessionRecord } from "../operators";
+import { isPerson, peopleSql, personOfBooking, personOfEvent, transferredEvent } from "../../shared/people-sql";
 import type { EventTypeRecord } from "../event-types";
 import { eventGuard, slotGuard } from "./offer-guards";
 import { offerableEvent, type OfferAuthority, type OfferGuard } from "./prospect";
@@ -30,7 +31,7 @@ export class BookingLinksRepository {
       WHERE o.id=? AND s.id=? AND s.revoked_at IS NULL AND s.expires_at>unixepoch('subsec')*1000
         AND s.kind<>'dev' AND NOT EXISTS (SELECT 1 FROM oa_dev_credentials d WHERE d.credential='oa_sessions' AND d.id=s.id)
         AND l.event_type_id=? AND l.kind='single_use' AND t.token_hash GLOB 'offer1.*'
-        AND NOT EXISTS (SELECT 1 FROM api_event_hosts h WHERE h.event_type_id=l.event_type_id)`)
+        AND NOT ${transferredEvent("l.event_type_id")}`)
       .bind(JSON.stringify(operations), session.id, session.sessionId, event).all<BookingLinkRecord>()).results;
   }
   async restrictions() {
@@ -39,8 +40,9 @@ export class BookingLinksRepository {
       .all<{ id: string; kind: "email" | "domain"; value: string }>();
   }
   async offerHost(eventId: string) {
-    return this.db.prepare(`SELECT p.id,p.updated_at AS updatedAt,p.timezone FROM host_profiles p
-      JOIN event_types e ON e.id=? WHERE p.singleton_key='default' AND ${offerableEvent}`)
+    return this.db.prepare(`SELECT p.id,p.updated_at AS updatedAt,p.timezone FROM event_types e
+      JOIN ${peopleSql} p ON ${isPerson(personOfEvent("e.id"))}
+      WHERE e.id=? AND p.removed_at IS NULL AND ${offerableEvent}`)
       .bind(eventId).first<{ id: string; updatedAt: string; timezone: string }>();
   }
   async create(input: BookingLinkInput, tokenHash: string, slots?: OfferedSlot[],
@@ -51,8 +53,8 @@ export class BookingLinksRepository {
       sql: "?>strftime('%Y-%m-%dT%H:%M:%fZ','now') AND NOT EXISTS(SELECT 1 FROM booking_link_tokens WHERE id=?)",
       params: [input.expiresAt, offer.operation],
     }] : (slots ?? []).map(slot=> {
-      const hold=offeredHoldPredicate(slot.occupiedStartAt,slot.occupiedEndAt);
-      return {sql:`NOT EXISTS(SELECT 1 FROM booking_occurrences o JOIN bookings b ON b.id=o.booking_id WHERE o.is_current=1 AND o.blocks_time=1 AND b.state IN ('confirmed','rescheduled') AND o.occupied_start_at<? AND o.occupied_end_at>?) AND ${hold.sql}`,params:[slot.occupiedEndAt,slot.occupiedStartAt,...hold.params]};
+      const hold=offeredHoldPredicate({eventId:input.eventTypeId},slot.occupiedStartAt,slot.occupiedEndAt);
+      return {sql:`NOT EXISTS(SELECT 1 FROM booking_occurrences o JOIN bookings b ON b.id=o.booking_id WHERE o.is_current=1 AND o.blocks_time=1 AND b.state IN ('confirmed','rescheduled') AND o.occupied_start_at<? AND o.occupied_end_at>? AND ${personOfBooking("b.id")} IS ${personOfEvent("?")}) AND ${hold.sql}`,params:[slot.occupiedEndAt,slot.occupiedStartAt,input.eventTypeId,...hold.params]};
     });
     // Keep each slot check below D1's parameter limit. No provisional row
     // leaves this transaction unless every slot passes and its token commits.
@@ -72,7 +74,7 @@ export class BookingLinksRepository {
     return this.db.prepare(`UPDATE booking_links SET revoked_at=?,updated_at=? WHERE id=? AND revoked_at IS NULL
       AND (consumed_at IS NULL OR NOT EXISTS (SELECT 1 FROM booking_link_tokens t
         WHERE t.link_id=booking_links.id AND t.token_hash GLOB 'offer1.*'))
-      ${guard ? `AND ${guard.sql} AND NOT EXISTS (SELECT 1 FROM api_event_hosts h WHERE h.event_type_id=booking_links.event_type_id)
+      ${guard ? `AND ${guard.sql} AND NOT ${transferredEvent("booking_links.event_type_id")}
         AND consumed_at IS NULL AND expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now')` : ""} RETURNING id`)
       .bind(now, now, id, ...guard?.params ?? []).first();
   }

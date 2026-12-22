@@ -47,7 +47,7 @@ export function handoffTool(services: AppServices, capture?: CaptureOffer) {
     async run(args, ctx) {
       const { link, bound, state } = await currentOffer(services, ctx, args);
       if (state !== "active") throw refusal(state === "used" ? "link_used" : state === "expired" ? "link_expired" : "not_found");
-      const profile = required(await services.hostProfile.getProfile());
+      const profile = required(await services.hostProfile.getProfile(await services.eventTypes.getEventType(link.eventTypeId)));
       const { event, host } = await offerEvent(services, ctx, link.eventTypeId, profile.id, bound.revision);
       const token = required(await services.bookingLinks.handoff(principal(ctx), link.id));
       const resolved = await services.bookingLinks.resolve(event.slug, token);

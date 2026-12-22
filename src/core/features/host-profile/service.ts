@@ -1,18 +1,22 @@
+import type { Owned } from "../../shared/people-sql";
+import type { PeopleRepository } from "./people";
 import type { HostProfileRepository, ProfileInput } from "./repository";
 
 export class HostProfileService {
-  constructor(private readonly repository: HostProfileRepository) {}
+  constructor(private readonly repository: HostProfileRepository, readonly people: PeopleRepository) {}
 
-  getProfile() {
-    return this.repository.get();
+  /** The first person's profile, or the profile of the person an event or booking belongs to. */
+  getProfile(of?: Owned) {
+    return of?.person ? this.people.get(of.person.id) : this.repository.get();
   }
 
-  getPublicProfile(handle: string) {
-    return this.repository.getByHandle(handle);
+  /** With a slug, only when that event is this person's own. */
+  async getPublicProfile(handle: string, slug?: string) {
+    return await this.repository.getByHandle(handle, slug) ?? this.people.byHandle(handle, slug);
   }
 
-  async getHostTimezone() {
-    return (await this.repository.get())?.timezone;
+  async getHostTimezone(of?: Owned) {
+    return (await this.getProfile(of))?.timezone;
   }
 
   saveProfile(input: ProfileInput) {

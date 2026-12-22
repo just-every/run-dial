@@ -42,7 +42,7 @@ export function operatorGraph(retainNative: boolean) {
   ];
   return defineErasure({ entity: retainNative ? "operator-author" : "operator", root: { table: root }, edges,
     retain: [
-      {table:"api_hosts",reason:"Anonymous host partitions retain event ownership; operator identity is detached on erasure."},
+      {table:"api_hosts",reason:"Host partitions retain event ownership and a team member's public profile; operator identity is detached on erasure."},
       {table:"api_event_hosts",reason:"Event ownership must not fall back to another host after person erasure."},
       { table: "oa_domain_rules", reason: "Shared domain policies retain the original anonymous author ID and all policy values." },
       ...(retainNative ? [{ table: "oa_operators", reason: "Inactive anonymous author reference only; native capabilities and identifying fields are erased in the same batch." }] : []),

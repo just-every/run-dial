@@ -21,6 +21,7 @@ const answers = {
   revision_conflict: ["The booking has changed since it was read.", "Read dial.bookings.read again and check the current occurrence and attendance mark before making changes."],
   payment_required: ["This booking needs payment handling that this tool cannot perform.", "Leave the payment and booking change to an authorised person in Dial."],
   not_available: ["This booking cannot be changed through this tool in its current state.", "Check the occurrence and open requests with dial.bookings.read, then refer the change to the host."],
+  moved_in_booking: ["This booking moved in from another scheduler, which still owns the invitee's confirmation, change link and reminders.", "Have the invitee or host change it there with the original link. Then take a new capture, bring it in with dial.move_in.preview and settle the difference with dial.move_in.settle. If the old scheduler is closed, the host changes it in Dial, which emails the invitee."],
   policy_blocked: ["The event's booking policy prevents this change.", "Check the change limits with dial.event.get_policy and leave any exception to the host."],
   invalid_timezone: ["The booking time or invitee time zone is invalid.", "Use a UTC startAt and a canonical IANA inviteeTimezone."],
   invalid_answers: ["The invitee details do not match the current booking form.", "Check the questions and required answers with dial.event.get."],

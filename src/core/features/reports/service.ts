@@ -1,14 +1,16 @@
 import { datePlus, hostDateForInstant } from "../availability";
 import { hostDateFilterBounds } from "../bookings";
 import type { HostProfileService } from "../host-profile";
+import type { PersonRef } from "../../shared/people-sql";
 import { reportTileKeys, type ReportTileKey, type SchedulingReport } from "./catalog";
 import { ReportFactsRepository } from "./facts";
 import { buildSchedulingReport } from "./scheduling-report";
 import type { ReportPeriod } from "./schema";
 
-type ScopedPeriod = ReportPeriod & { nativeHostOnly?: boolean };
+/** `person` reads one person's report in their own zone: null is the first person. Without it, everybody's in the first person's zone. */
+type ScopedPeriod = ReportPeriod & { nativeHostOnly?: boolean; person?: PersonRef | null };
 
-/** REPORT-001: scheduling analytics for the single host this install has. Teams and roles arrive with TEAM-001, TEAM-002 and OPER-001. */
+/** REPORT-001: scheduling analytics for this install, or for one person who takes bookings here (TEAM-001). Roles arrive with TEAM-002 and OPER-001. */
 export class ReportsService {
   constructor(private readonly facts: ReportFactsRepository, private readonly profiles: Pick<HostProfileService, "getProfile">) {}
 
@@ -32,13 +34,13 @@ export class ReportsService {
   }
 
   private async resolve(period: ScopedPeriod, now: Date) {
-    const profile = await this.profiles.getProfile();
+    const profile = await this.profiles.getProfile(period.person ? { person: period.person } : undefined);
     if (!profile) return { kind: "host_profile_required" as const };
     const throughDate = period.throughDate ?? hostDateForInstant(now.toISOString(), profile.timezone);
     const fromDate = period.fromDate ?? datePlus(throughDate, -29);
     if (fromDate > throughDate) return { kind: "invalid_period" as const };
     const { from, to } = hostDateFilterBounds(fromDate, throughDate, profile.timezone) as { from: string; to: string };
-    const facts = await this.facts.facts({ from, to }, period);
+    const facts = await this.facts.facts({ from, to }, { ...period, person: period.person === undefined ? undefined : period.person?.id ?? null });
     const built = buildSchedulingReport(facts, { timezone: profile.timezone, from, to, now: now.toISOString() });
     return { kind: "resolved" as const, fromDate, throughDate, timezone: profile.timezone, ...built };
   }

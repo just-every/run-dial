@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { personOfEvent } from "../../shared/people-sql";
 import { bookingLimitViolationsSql } from "./booking-limit-sql";
 import { bookingLimitCandidate } from "./booking-limit-periods";
 import { bookingLimitsForRange, type LimitCheck } from "./booking-limit-range";
@@ -30,7 +31,7 @@ export const emptyBookingLimits: BookingLimitsConfig = {
 
 export type BookingLimitPredicate = { sql: string; params: (string | number | null)[] };
 
-/** Limits are scoped to the native single host or one of that host's event types. */
+/** Limits are scoped to the first person ("host"), another person's id, or one event type. */
 export class BookingLimits {
   constructor(private readonly binding: D1Database) {}
 
@@ -39,6 +40,13 @@ export class BookingLimits {
     const row = await this.binding.prepare(
       "SELECT limits_json AS limitsJson FROM booking_limit_policies WHERE scope = ?",
     ).bind(scope).first<{ limitsJson: string }>();
+    return row ? bookingLimitsSchema.parse(JSON.parse(row.limitsJson)) : { ...emptyBookingLimits };
+  }
+
+  /** The whole-calendar limits of the person whose event this is. */
+  private async hostLimits(eventId: string) {
+    const row = await this.binding.prepare(`SELECT limits_json AS limitsJson FROM booking_limit_policies WHERE scope = COALESCE(${personOfEvent("?")}, 'host')`)
+      .bind(eventId).first<{ limitsJson: string }>();
     return row ? bookingLimitsSchema.parse(JSON.parse(row.limitsJson)) : { ...emptyBookingLimits };
   }
 
@@ -91,7 +99,7 @@ export class BookingLimits {
     excludedBookingId?: string,
     inviteeEmail?: string,
   ): Promise<LimitCheck> {
-    const [host, event] = await Promise.all([this.get("host"), this.get(eventId)]);
+    const [host, event] = await Promise.all([this.hostLimits(eventId), this.get(eventId)]);
     return bookingLimitsForRange(this.binding, {
       host,
       event,

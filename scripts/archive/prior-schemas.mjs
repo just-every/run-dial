@@ -12,6 +12,10 @@ const json = new DatabaseSync(':memory:');
 const confirmation = json.prepare("SELECT CASE WHEN json_type(?1, '$.inviteeConfirmationEnabled') IS NULL THEN json_set(?1, '$.inviteeConfirmationEnabled', json('true')) ELSE ?1 END AS templates_json");
 const invitation = json.prepare("SELECT CASE WHEN json_type(?1, '$.invitationManageLinkEnabled') IS NULL THEN json_set(?1, '$.invitationManageLinkEnabled', json('true')) ELSE ?1 END AS templates_json");
 export const rowUpgrades = {
+  // Everything in an earlier archive is the first person's; its API host partitions and teams have no page.
+  'core/0110_people.sql': (table, row) => table === 'api_hosts' ? { ...row, handle: null, name: null, title: null, biography: null, timezone: null, focus_areas_json: '[]', social_proof_json: '[]', removed_at: null }
+    : table === 'availability_schedules' ? { ...row, host_id: null, host_default: 0 }
+    : table === 'teams' ? { ...row, handle: null, slug: null, page_title: null, page_description: null } : row,
   // Approvals and reviews are installation-local and never archived.
   'core/0108_agent_saved_authority.sql': (_table, row) => row,
   // Existing applications have no authority to supply opportunity associations.

@@ -3,6 +3,7 @@ import { ToolRefusal } from "../../modules/agent-door/errors.ts";
 import type { ToolDefinition } from "../../modules/agent-door/types.ts";
 import type { AppServices } from "../core/app/services";
 import { stateDigest } from "./booking-native-state";
+import { personInput } from "./whose";
 
 import { arrayOutput, live, nativeTool, objectOutput, required, standard } from "./native-tool";
 
@@ -21,8 +22,8 @@ export function pollTools(services: AppServices): ToolDefinition[] {
     }),
     nativeTool({
       name: "dial.polls.list", title: "List meeting polls", description: "Page native-host meeting polls by offset and limit (up to 100) and their open/closed state, without participant capabilities.",
-      scope: "dial:read", readOnly: true, input: z.object({ limit: z.number().int().min(1).max(100).default(100), offset: z.number().int().min(0).default(0) }).strict(), outputSchema: arrayOutput, classes: ["standard"], clauses: ["POLL-001"],
-      classify: () => standard(0), run: async page => ({ result: await services.polls.repository.list(page) }),
+      scope: "dial:read", readOnly: true, input: z.object({ limit: z.number().int().min(1).max(100).default(100), offset: z.number().int().min(0).default(0), person: personInput }).strict(), outputSchema: arrayOutput, classes: ["standard"], clauses: ["POLL-001"],
+      classify: () => standard(0), run: async ({ limit, offset }, { whose }) => ({ result: await services.polls.repository.list({ limit, offset, person: whose?.id ?? null }) }),
     }),
     nativeTool({
       name: "dial.polls.read", title: "Read meeting poll", description: "Read the host view of candidates, participants, votes and participant revisions. Does not reveal vote tokens or grant voting authority.",
