@@ -1015,7 +1015,7 @@
       "executable": false
     },
     "docs/importing.md": {
-      "sha256": "072ce72f2eadc53015a68ec87615bba15fcdb34b91be0a4dd65c5ea4e2dbdd90",
+      "sha256": "c06b74cdb744308da4d78265311f4091ac304133579e3234086f331fccaa2b64",
       "executable": false
     },
     "docs/install.md": {
@@ -5571,7 +5571,7 @@
       "executable": false
     },
     "src/agent-door/move-in-tools.ts": {
-      "sha256": "c15ee4a04c268d89105fdc0ba6afd5dbd4537a6fd30012f916a3448b926fd523",
+      "sha256": "40b03f78b443650213d134f1c17fae6ca7c5b9a5954ce0133c795f5c88631471",
       "executable": false
     },
     "src/agent-door/native-tool.ts": {
@@ -7499,7 +7499,7 @@
       "executable": false
     },
     "src/core/features/move-in/service.ts": {
-      "sha256": "2f26d8b75625ad54aa856a45de7dd407375de4e1df12ea77b8983eb397a6b283",
+      "sha256": "a0b5a5142c629bf7de274fc4d3944914e617e4a3ce3148769e72d8d6e6a5bf94",
       "executable": false
     },
     "src/core/features/move-in/source-claims.ts": {
@@ -7515,7 +7515,7 @@
       "executable": false
     },
     "src/core/features/move-in/targets.ts": {
-      "sha256": "07632ad7b47073663e92ffb65c233dff76dfb19c3809ae7b7ccaca9b0a894601",
+      "sha256": "237c40d641d2514c74cf25db4724cd9ad02d9d47ae2dbff9bf3e37df7eedba59",
       "executable": false
     },
     "src/core/features/move-in/ui/differences-list.tsx": {
@@ -9536,6 +9536,14 @@
     },
     "tests/agent-door/erased-approval.test.mjs": {
       "sha256": "bb85a447e94c22fe8cf329e3867accf7188f4c9f71926a2ef11065c4b0669350",
+      "executable": false
+    },
+    "tests/agent-door/held-move-in.test.mjs": {
+      "sha256": "aeabb030ff652b9c8731f411098302d19bce2a0114b4d607309d4ee80a303ce2",
+      "executable": false
+    },
+    "tests/agent-door/held-team.test.mjs": {
+      "sha256": "fea4a62626c748b10073d3fb019550f2864763c6c9af70dfc263dd7c3632e441",
       "executable": false
     },
     "tests/agent-door/mail-kind.test.mjs": {

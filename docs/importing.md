@@ -182,6 +182,11 @@ Dial, under your company policy. `dial.move_in.preview` reads the files without
 writing. `dial.move_in.prepare` saves the reviewed plan. `dial.move_in.apply`
 brings it in, and is the step to hold for approval if you want to decide. It
 names only the saved plan, so an approval shows counts and no customer details.
+The yes can come days later: a request waits as long as your policy says, up to
+30 days. The plan still holds what Calendly held when it was captured, so capture
+again and apply that catch-up before you publish. If somebody has booked one of
+its times in Dial meanwhile, the step is refused and says which; undo the job,
+then preview and prepare again, and that booking is listed as not held.
 `dial.move_in.status` gives old links, open differences and the switch-over
 order. `dial.move_in.settle` follows, releases or keeps one difference, and
 `dial.move_in.undo` takes a move back out. An agent call carries up to 1 MiB of

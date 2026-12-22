@@ -2,7 +2,7 @@ import { createD1ImportJob, readD1ImportJob, resumeD1Import, undoD1Import, rollb
 import { guardErasedSources } from '../../../../modules/import-kit/src/d1/erasure-claims.ts';
 import { stored } from '../../../../modules/import-kit/src/d1/jobs.ts';
 import type { SessionRecord } from '../operators';
-import { importTargets } from './targets';
+import { importTargets, timeFree } from './targets';
 import { planMoveIn, reportFromPlan, captureIdentity } from './planning';
 import { readSavedFiles, type SavedFile } from './source';
 import { reviewedApplication } from './application';
@@ -10,7 +10,7 @@ import { issueUploadIdentity, verifyUploadIdentity } from './upload-identity.mjs
 import { uploadGeneration, fenceUploadGeneration } from './upload-generation';
 import { guardErasedInvitees, fenceErasedInvitees } from './erased-invitees';
 import { reserveSourceContext } from './source-claims';
-import type { Choices, Row, Snapshot } from './model';
+import type { Choices, NativeValue, Row, Snapshot } from './model';
 import { captureMode } from './catch-up';
 import { importedBookings, type SourceDifference } from './differences';
 import { captureFacts, recordFacts, forgetFacts } from './facts';
@@ -89,6 +89,17 @@ export class MoveInService{
  async prepare(files:SavedFile[],choices:Choices,asOf:string,session:MoveInActor){
   const {plan,report,uploadIdentity}=await this.preview(files,choices,asOf,session);
   return this.apply(files,choices,report.asOf,plan.fingerprint,true,session,uploadIdentity);
+ }
+ /** Start times this plan still has to bring in that somebody has taken in Dial since it was reviewed. */
+ async takenSince(id:string,session:MoveInActor){
+  const {plan}=await stored(id,importContext(this.db,session)),taken:string[]=[];
+  for(const effect of plan.entries.filter(entry=>!entry.erased).flatMap(entry=>entry.effects)){
+   if(effect.targetKind!=='booking')continue;
+   const {tables}=effect.value as unknown as NativeValue,[occurrence]=tables.booking_occurrences,free=timeFree(tables.bookings[0],occurrence);
+   const clash=await this.db.prepare(`SELECT 1 WHERE NOT EXISTS(SELECT 1 FROM move_in_targets WHERE kind='booking' AND id=?) AND NOT (${free.sql})`).bind(effect.targetId,...free.params??[]).first();
+   if(clash)taken.push(String(occurrence.start_at));
+  }
+  return taken.sort();
  }
  /** The job with the source times and old links its report leaves out. */
  async agentRead(id:string,session:MoveInActor){

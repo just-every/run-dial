@@ -79,22 +79,29 @@ export function moveInTools(services: AppServices): ToolDefinition[] {
     }),
     nativeTool({
       name: "dial.move_in.apply", title: "Move the saved schedule in", scope, readOnly: false,
-      description: "Bring a prepared plan into Dial. Event types arrive as drafts. Bookings hold their times silently: no email, reminder, calendar entry or manage link goes out, because the old scheduler still sends those. Works in steps: while state is applying, call again with a fresh idempotency_key. Only the first step is a decision about live bookings. When completed, Dial has compared every stored record with the plan. Reversible with dial.move_in.undo.",
+      description: "Bring a prepared plan into Dial. Event types arrive as drafts. Bookings hold their times silently: no email, reminder, calendar entry or manage link goes out, because the old scheduler still sends those. Works in steps: while state is applying, call again with a fresh idempotency_key. Only the first step is a decision about live bookings. A yes can come days after you asked, and the plan still holds what the old scheduler held when it was captured, so capture again and apply that catch-up before publishing. If somebody has booked one of its times in Dial meanwhile, the step is refused and says which. When completed, Dial has compared every stored record with the plan. Reversible with dial.move_in.undo.",
       input: saved, outputSchema: objectOutput, classes: ["live", "sensitive", "standard"], clauses,
       // The first step is the decision, and its approval names the whole plan. Later steps finish that same plan.
       classify: async (args, ctx) => (await job(args, ctx)).job.checkpoint ? standard() : [live("Dial bookings"), sensitive()],
       summary: async (args, ctx) => {
-        const { bookings: count, eventTypes, notHeld, host, job: current } = await job(args, ctx);
+        const { bookings: count, eventTypes, notHeld, host, capturedAt, job: current } = await job(args, ctx);
         return { target: { id: args.jobId, name: resourceText(host.sourceName) }, items: [
-          `Hold ${count.arriving} future bookings silently`, `Add ${eventTypes.filter(type => type.arrives === "draft").length} event types as drafts`,
+          `Hold ${count.arriving} future bookings silently`, ...(capturedAt ? [`As the old scheduler held them on ${capturedAt}; later changes there need a new capture`] : []),`Add ${eventTypes.filter(type => type.arrives === "draft").length} event types as drafts`,
           `${notHeld.length} future bookings are not held by Dial`, `${current.checkpoint} of ${current.total} records already in; this covers the rest`] };
       },
       async run(args, ctx) {
-        await job(args, ctx);
-        const result = await answered(moveIn.resume(args.jobId, agent(ctx), batches), "Check dial.move_in.status. If a time was taken since the review, undo this job, then preview and prepare again.");
+        const { capturedAt } = await job(args, ctx);
+        const step = moveIn.resume(args.jobId, agent(ctx), batches).catch(async error => {
+          const taken = await moveIn.takenSince(args.jobId, agent(ctx));
+          if (!taken.length) throw error;
+          throw new ToolRefusal("move_in_refused", `Somebody has booked in Dial, since this plan was reviewed, ${taken.length} of the times it holds: ${taken.slice(0, 5).join(", ")}. Part of the move may be in; the rest is not held.`, {
+            next: "Now call dial.move_in.undo until it says undone, then preview and prepare again: those bookings are then listed under notHeld. Agree another time with one of the two people.",
+          });
+        });
+        const result = await answered(step, "Check dial.move_in.status. If a time was taken since the review, undo this job, then preview and prepare again.");
         const { state, checkpoint: done, total } = result.job;
         return { result: { jobId: args.jobId, state, done, total, next: state === "completed"
-          ? "Read dial.move_in.status, and compare dial.bookings.list with your own count. Then record everyone who asked not to be contacted with dial.clients.stop."
+          ? `${capturedAt ? `This is the old scheduler as captured on ${capturedAt}. Before publishing, capture it again and apply the catch-up. ` : ""}Read dial.move_in.status, and compare dial.bookings.list with your own count. Then record everyone who asked not to be contacted with dial.clients.stop.`
           : "Call dial.move_in.apply again with the same jobId and fingerprint and a fresh idempotency_key." } };
       },
     }),
