@@ -943,7 +943,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "a58975f111c730e4a6615ca09198ee2338ce85ee61a67801a40a55e59b12555f",
+      "sha256": "c8c57d6ab4cddae3cc6bacfad635cedbc7beee2afd93396d8bb59046ac8b594f",
       "executable": false
     },
     "CLAUDE.md": {
@@ -4647,7 +4647,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "20a360dac735e8e9fd666e640f690cb48ec9562c3b761613c44900b30c54a1a7",
+      "sha256": "bfab5694f00e437ee16cfff5472c770ab96c9d7bc401652538a99cee8a6d9455",
       "executable": false
     },
     "RELEASE.md": {

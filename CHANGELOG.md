@@ -6,6 +6,11 @@ Agent bookings used to be silent and no longer are. When an agent books, moves o
 
 Before updating, ask the owner whether agents’ bookings, moves and cancellations may email the customer, any guests and the hosts. The owner answers the external class in company policy: autonomous, review, approval or blocked. A policy that already answers external, or has a rule for *, applies to this mail from the first booking after the update, so check it first. Without an answer the three actions still work and send nothing, and notices.ownerDecision names the page where the owner decides. Settle approvals before updating. One that is still waiting is refused afterwards and must be asked for again. A new approval lasts at most 15 minutes, whatever wait the policy names. Apply 0108, the only migration. No number after it is used here. Then list the tools again: descriptions, classes and answers changed. After dial.bookings.create, reschedule or cancel, read notices and do not send your own message unless next says so. Queued is not delivered: check deliveryId in dial.delivery.list. A stopped person cannot make a new booking, and a stop does not cover invitations sent by the calendar provider. A Business must repeat earlier withdrawals of agents and consents in every later policy. A new write with an unknown argument is refused, but an unknown name inside a nested object or list can still be dropped without a word, so compare the answer with what you sent. Mail was tested with stand-ins only. Send yourself one booking before relying on it.
 
+Known faults that can cost money: none. Known faults that can lose a booking:
+
+- While external is unanswered, the customer hears of an agent’s booking, move or cancellation only if the agent tells them. The owner should answer external before agents book.
+- When the mail service gives no clear answer to a send, Dial does not send again, so the customer may hear nothing. The owner should look at failed deliveries on the booking and contact the customer.
+
 To undo, stop agent work, settle approvals, pause mail and review the queue, because 0.5.21 sends what is still queued. Restore signed 0.5.21 on the same store and keep 0108. Then run once, or publish the next policy sequence:
 
 ```sql
