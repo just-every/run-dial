@@ -108,7 +108,7 @@ async function host(t, port, eventSettings = {}) {
       ({ job: { state } } = await data(`/api/app/move-in/jobs/${jobId}/undo`, {}));
     }
   };
-  return { call, data, snapshot, checkout, finishPaying, paidAndBooked, visit, offer, accept, review, save, finish, movedIn, discard };
+  return { free, call, data, snapshot, checkout, finishPaying, paidAndBooked, visit, offer, accept, review, save, finish, movedIn, discard };
 }
 
 // The capture also carries the clinic's own history; only the visits listed here matter.
@@ -170,9 +170,27 @@ contract(["DATA-003", "BOOK-002"], "a review lists times under a live payment or
   assert.deepEqual(await dial.movedIn(), [list[2].email, list[3].email].sort());
 });
 
-// The fixture's host keeps Brisbane time:these hours of a UTC date are all on that date there.
+contract(["DATA-003", "BOOK-002"], "a review lists a time awaiting the host's approval as not held, so a refused move is put right by reviewing again", async t => {
+  const dial = await host(t, 15777), { files, list } = twoVisits();
+  const review = await dial.review(files(list)), [first] = startsOf(review.report, list);
+  const job = await dial.save(review);
+  // A visitor asks for the first time while the saved move waits.
+  await dial.data(`/api/app/event-types/${dial.free.id}/approval`, { required: true, windowHours: 24 }, 200, "PUT");
+  assert.equal(await dial.visit(first), 202, "the request waits for the host");
+  assert.equal(await dial.finish(job), "refused");
+  await dial.discard(job);
+
+  const again = await dial.review(files(list));
+  const notHeld = listed(again.report, list).filter(item => item.bookingOutcome === "overlapping");
+  assert.deepEqual(notHeld.map(item => [new Date(item.startAt).toISOString(), item.outcome, item.reason.split(",")[0]]),
+    [[first, "rejected", "Someone's request for this time is waiting for an answer in Dial"]]);
+  assert.equal(await dial.finish(await dial.save(again)), "completed");
+  assert.deepEqual(await dial.movedIn(), [list[1].email]);
+});
+
+// The fixture's host keeps Brisbane time, where these hours of a UTC date fall on that same date.
 const on = (day, hour) => `${day}T${hour}:00:00.000Z`;
-const onePerDay ={ dayCount: 1, weekCount: null, monthCount: null, dayMinutes: null, weekMinutes: null, monthMinutes: null, inviteeGapMinutes: 0 };
+const onePerDay = { dayCount: 1, weekCount: null, monthCount: null, dayMinutes: null, weekMinutes: null, monthMinutes: null, inviteeGapMinutes: 0 };
 const caps = [
   ["an event's daily cap", { hostDayBookingLimit: 1 }, async () => {}],
   ["the host's booking limit", {}, dial => dial.data("/api/app/booking-limits/host", onePerDay, 200, "PUT")],

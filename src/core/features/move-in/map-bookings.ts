@@ -29,7 +29,8 @@ export function mapBooking(raw:SourceData['scheduled_events'][number],data:Sourc
  if(others.some(b=>!b.hold&&b.start<end&&b.end>start))return skip('Overlapping confirmed Dial or earlier imported booking.',true,'overlapping');
  // A hold keeps the whole interval, as it does against every other booking. It can lapse, so the caller keeps this record open.
  const hold=others.find(b=>b.hold&&b.occupiedStart<after&&b.occupiedEnd>before)?.hold;
- if(hold)return {...skip(`${hold==='paying'?'A customer is paying for this time in Dial':'This time is offered to someone on a private link in Dial'}, so Dial does not hold it. If they book it, agree another time with one of the two people. If the hold ends unused, capture the old scheduler again and apply that catch-up.`,true,'overlapping'),held:true};
+ const holding={paying:'A customer is paying for this time in Dial',offered:'This time is offered to someone on a private link in Dial',requested:"Someone's request for this time is waiting for an answer in Dial"};
+ if(hold)return {...skip(`${holding[hold]}, so Dial does not hold it. If they book it, agree another time with one of the two people. If the hold ends unused, capture the old scheduler again and apply that catch-up.`,true,'overlapping'),held:true};
  if(others.some(b=>b.occupiedStart<after&&b.occupiedEnd>before))notes.push('Its time before or after runs into a neighbouring booking, as it does in the source.');
  const loc=raw.location;const location=typeof loc.join_url==='string'?loc.join_url:typeof loc.location==='string'?loc.location:typeof loc.phone_number==='string'?loc.phone_number:'';
  safeText(location,2000,'Booking location');if(location.startsWith('http')&&!/^https:\/\/[^\s]+$/u.test(location))throw new Error('Source join link must use HTTPS.');
