@@ -3,7 +3,9 @@ export type SessionKind = 'native' | 'review' | 'oidc' | 'password' | 'dev';
 export interface Operator<R extends string = Role> { id: string; email: string; displayName: string; role: R; status: 'invited' | 'active' | 'inactive'; version: number; createdAt: number }
 export interface Session<R extends string = Role> { issuer?: string; subject?: string; sid?: string; id: string; kind: SessionKind; operatorId: string; operator: Operator<R>; createdAt: number; expiresAt: number }
 export interface CompletedSession<R extends string = Role> { session: Pick<Session<R>, 'id' | 'kind' | 'createdAt' | 'expiresAt'>; operator: Operator<R>; cookie: string; returnTo: string }
-export interface MailMessage { deliveryId: string; from: string; to: string[]; subject: string; text: string; html: string; headers: Record<string, string> }
+export interface MailMessage { deliveryId: string; from: string; to: string[]; subject: string; text: string; html: string; headers: Record<string, string>
+  kind?: 'auth' | 'transactional' | 'bulk';
+}
 export interface MailSender { send(message: MailMessage): Promise<{ status: 'accepted' | 'rejected' | 'rate_limited' | 'uncertain' | 'development'; provider: string; providerMessageId: string | null; code?: string }> }
 export interface AuthBranding { productName?: string; accentColor?: string; signInPath?: string; /** Same-origin path of the seed's served rer-theme.css. */ theme?: string }
 export interface AuthPresentation { readonly productName: string; readonly accentColor: string; readonly signInPath: string; readonly theme?: string }
@@ -41,6 +43,8 @@ export interface IdentityProviderConfig {
 }
 export interface AuthConfig {
   dependencies?: boolean;
+  /** Trusted edition SQL selecting one nonnegative INTEGER named generation on this D1. */
+  ownerMailRestoreGenerationSql?: string;
   /** Name: 1-80 characters; accent: #rrggbb; signInPath: same-origin absolute path. */
   branding?: AuthBranding;
   origin: string; OWNER_EMAIL: string; SESSION_SECRET: string; SETUP_TOKEN?: string; MAIL_FROM?: string;
@@ -192,6 +196,11 @@ export interface OperatorAuth<R extends string = Role> {
   requestStepUp(request: Request, input: { action: StepUpAction; returnTo?: string }): Promise<{ status: 'accepted' }>;
   /** Refuse unless this session holds a fresh (10-minute) app-local email-link proof. Provider sessions never do by themselves. */
   requireStepUp(request: Request, action: StepUpAction): Promise<Session<R>>;
+  /** Installation-local Business Open. Absent with native accounts. */
+  businessOpen?: {
+    begin(request: Request): Promise<Response>;
+    complete(request: Request, input: { businessOpen: string }): Promise<CompletedSession<R>>;
+  };
   /** The `rer signin` owner link (GET /auth/owner-signin): its preview, or null when invalid, used, expired or not the active owner's. Absent with native accounts. */
   previewOwnerSignIn?(request: Request, token: string | null): Promise<LinkPreview | null>;
   /** Consume the owner link once; records 'owner:signin-link' in oa_auth_audit and counts as a fresh step-up. */

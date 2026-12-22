@@ -15,8 +15,11 @@ import { revoked } from './execution.ts'
 import { json } from './errors.ts'
 import { relayDecisions } from './relay.ts'
 import { INSTALLER_GRANT_PATH, issueInstallerGrant, validateInstaller } from './installer-grants.ts'
+import { expireReplayCalls as expireCalls } from './erasure.ts'
+import { dropFinishedPayloads } from './held-payload.ts'
 
-export { REPLAY_WINDOW_MS, expireReplayCalls, agentErasureStatements, checkAgentArtifacts } from './erasure.ts'
+export { REPLAY_WINDOW_MS, agentErasureStatements, checkAgentArtifacts } from './erasure.ts'
+export { heldCallErasure } from './held-payload.ts'
 export type { AgentArtifactMap, AgentArtifact, Tombstone } from './erasure.ts'
 export { CORE_CAPABILITIES, OPTIONAL_CAPABILITIES } from './capabilities.mjs'
 export type { Capability } from './capabilities.mjs'
@@ -33,6 +36,12 @@ export type * from './types.ts'
 export type { DiscoveryPrincipal } from './tool-list.ts'
 export type { ClassId, ClassFacts } from './policy/catalogue.ts'
 
+/** For the app's scheduled cleanup: forget answers past the replay window and the contents of held calls that can no longer run. */
+export async function expireReplayCalls(rt: Parameters<typeof dropFinishedPayloads>[0]) {
+  await expireCalls(rt)
+  await dropFinishedPayloads(rt)
+}
+
 export function createAgentDoor(options: AgentDoorOptions): AgentDoor {
   if (options.filterTools !== undefined && typeof options.filterTools !== 'function') throw new TypeError('Invalid tool discovery filter')
   if (options.companyPolicy !== undefined && (!options.companyPolicy || typeof options.companyPolicy.decide !== 'function')) throw new TypeError('Invalid company policy hook')
@@ -44,7 +53,7 @@ export function createAgentDoor(options: AgentDoorOptions): AgentDoor {
     if (offers(options.capabilities, 'resources') && !options.resources?.length) throw new TypeError('Declared resources must offer a resource')
     if (offers(options.capabilities, 'prompts') && !options.prompts?.length) throw new TypeError('Declared prompts must offer a prompt')
   }
-  const limits = { requestsPerMinute: 600, maxBodyBytes: 1048576, ...options.limits }
+  const limits = { requestsPerMinute: 600, maxBodyBytes: 8 * 1048576, ...options.limits }
   if (Object.values(limits).some(value => !Number.isSafeInteger(value) || value < 1)) throw new TypeError('Invalid capacity limits')
   const rt: Runtime = { options: { ...options, limits }, tools: registry(options), now: options.now ?? Date.now }
   rt.tools = [...rt.tools, ...(offers(options.capabilities, 'events') ? [eventsTool(rt)] : [])].sort((a, b) => a.name.localeCompare(b.name))

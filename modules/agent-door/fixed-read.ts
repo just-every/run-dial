@@ -24,7 +24,8 @@ export function readResult(saved: SavedApproval, marks: ApprovalMark[], result: 
   return digest(JSON.parse(JSON.stringify([saved, marks, result, row, decision])))
 }
 
-/** A matching requestState is only a locator. Require both decisions, this
+/** A matching requestState is only a locator, and the pipeline has matched the
+ * saved digest to these arguments. Require both decisions, this
  * execution's charge and current native evidence even when there is room
  * for another call. Nothing here reserves or removes usage. */
 export async function paidRead(rt: Runtime, tool: ToolDefinition, args: Record<string, unknown>, ctx: ToolContext,
@@ -38,7 +39,7 @@ export async function paidRead(rt: Runtime, tool: ToolDefinition, args: Record<s
       result.receipt?.approval_id !== approval || result.receipt.decision_id !== hold || !result.receipt.id ||
       result.decision?.id !== hold || result.decision.disposition !== 'approval' || !same(result.decision, saved.result.decision) ||
       saved.revision !== poll.revision || !same(saved.evidence.document, document) || !same(saved.classes, classes) ||
-      !same(saved.summary.nativeTarget, target) || !same(saved.args, args)) throw changed()
+      !same(saved.summary.nativeTarget, target)) throw changed()
 
   const day = new Date(rt.now()).toISOString().slice(0, 10)
   const query = rt.options.db.prepare(`SELECT h.row AS held,h.evidence AS original,e.row AS executed,e.evidence,

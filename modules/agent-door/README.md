@@ -282,6 +282,16 @@ SHA-256 identify exactly what the person decides. Missing or stale hashes get
 `approval_summary_mismatch`. A pending approval can expire or be rejected.
 An approved call passes through `executing` to `executed`, `refused` (with its
 code) or `uncertain`. Completion has its own audit row linked by `decision_id`. Approved runs expose `ctx.approvers`.
+
+A waiting call keeps its arguments, because it runs from them. Once it has run,
+been refused, been rejected or expired, the record drops them. It keeps the
+tool, agent, sponsor, approvers and their marks, times, the argument digest, the
+summary hash, the outcome and a summary without personal details;
+`summary.withheld` names what was removed. The digest still tells a repeated
+call from a changed one, and a repeat returns its saved answer. A call that
+expires undecided drops its arguments when the next call is held, decided or
+polled, or in the scheduled `expireReplayCalls`. `heldCallErasure` removes one
+person from held calls and saved answers; see ADOPTING.md.
 Undo is a reviewer act with `UndoContext.agent: null` and a person actor.
 
 Mutating tools require `idempotency_key`; `expected_revision` is optional for
@@ -321,7 +331,7 @@ Admission reservations prevent concurrent calls from exceeding daily policy sums
 | 401 with Bearer `resource_metadata` challenge | Missing, invalid, expired or revoked agent authority. |
 | 403 `insufficient_scope` | Challenge identifies the needed scope. |
 | 403 for foreign Origin | Request cannot cross the application's Origin boundary. |
-| 413 | MCP body exceeds the configured byte capacity. |
+| 413 | MCP body exceeds the configured byte capacity. `body_too_large` carries `max_bytes` and, when the request declared its length, `sent_bytes`. The credential is checked before the body is read. |
 | 429 `rate_limited`, with `Retry-After` | Per-agent request capacity exceeded. |
 | Tool result `isError:true` | Text content `{code, message, next, ...fields}`; the stable code also sits in the result error metadata; for example `policy_unset`, `policy_unavailable`, `agents_paused`, `policy_blocked`, `self_escalation`, `approval_rejected`, `approval_expired`, `idempotency_conflict` or `revision_conflict`. |
 
@@ -378,8 +388,18 @@ The state is `"none"` for an explicit no-cap answer and null without a spend ans
 Estimates, reservations and `budget_exhausted` remain follow-up work.
 
 Default MCP capacity is **600 requests per minute per agent** and
-**1,048,576 body bytes**, configurable through `limits`. These protect request
-rate and size; they are not daily business-volume policy. Subscriptions poll
+**8,388,608 body bytes** (8 MiB), configurable through `limits`. These protect request
+rate and size; they are not daily business-volume policy.
+
+The body limit is set by Worker memory. One isolate has 128 MB and can serve
+several calls at once; a full 8 MiB call holds about 60 MB at its peak before
+the tool runs. A tool that parses its file into many objects needs its own lower
+`maxLength`. A call that waits for a person is stored in one D1 row, which holds
+2,000,000 bytes, so its arguments can be at most **1,800,000 bytes**. A larger one is
+refused with `held_call_too_large` and nobody is asked. A file larger than either limit
+goes in parts, each its own call with its own key.
+
+Subscriptions poll
 retained events every **one second** and close after at most **120 seconds**;
 reopen the subscription and use the cursor-based events tool for replay. The
 first SSE message acknowledges the honored notification filter; subsequent

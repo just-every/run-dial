@@ -208,7 +208,7 @@
     {
       "path": "modules/agent-access-revocation/index.ts",
       "originPath": "modules/agent-access-revocation/index.ts",
-      "revision": "508550b6edc836ce44d21d4ce1394526fff5fb35",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/agent-access-revocation/index.ts": "d778b5e45b283c1685908033fc15beb07e9196b0a56aab16be800a5ffd599e44"
       },
@@ -222,7 +222,7 @@
     {
       "path": "modules/agent-access-revocation/schema.sql",
       "originPath": "modules/agent-access-revocation/schema.sql",
-      "revision": "508550b6edc836ce44d21d4ce1394526fff5fb35",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/agent-access-revocation/schema.sql": "7f2df3cef0a5fe965b88a53c9a89787152f42ae1895d057062c9ef5b939674fe"
       },
@@ -236,7 +236,7 @@
     {
       "path": "modules/agent-door/admission.ts",
       "originPath": "modules/agent-door/admission.ts",
-      "revision": "508550b6edc836ce44d21d4ce1394526fff5fb35",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/agent-door/admission.ts": "8b368c747dbc8e3b9a5aff2463b2958fc5aca72b3fab1f25362a6fd9357cdce4"
       },
@@ -250,9 +250,9 @@
     {
       "path": "modules/agent-door/ADOPTING.md",
       "originPath": "modules/agent-door/ADOPTING.md",
-      "revision": "508550b6edc836ce44d21d4ce1394526fff5fb35",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
-        "modules/agent-door/ADOPTING.md": "d096621ef9e0d9242154be2f7799c87bd5b052c5bb3b9087f3f9028cd91093c0"
+        "modules/agent-door/ADOPTING.md": "545a3c3ff46d0effa0d1c5641902a6b63e96bf6a412d2051d39e5b8206725382"
       },
       "modes": {
         "modules/agent-door/ADOPTING.md": "100644"
@@ -264,9 +264,9 @@
     {
       "path": "modules/agent-door/approval-execution.ts",
       "originPath": "modules/agent-door/approval-execution.ts",
-      "revision": "508550b6edc836ce44d21d4ce1394526fff5fb35",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
-        "modules/agent-door/approval-execution.ts": "322f9eeeb6b9b013028ace2380622f541fe0085c0ae59b1b37ae35353004c9f6"
+        "modules/agent-door/approval-execution.ts": "e7c913ba5843fdf8acd0aeb2926dab17fcc9c90b147aa9920d225570a36a64af"
       },
       "modes": {
         "modules/agent-door/approval-execution.ts": "100644"
@@ -278,9 +278,9 @@
     {
       "path": "modules/agent-door/approvals.ts",
       "originPath": "modules/agent-door/approvals.ts",
-      "revision": "508550b6edc836ce44d21d4ce1394526fff5fb35",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
-        "modules/agent-door/approvals.ts": "062a2dcad881f25cbd5407831b5144e916829cc0783ac9e3d7afa50c91f5b14a"
+        "modules/agent-door/approvals.ts": "daac202c8bbf55b0ff65cbe31b23d5cc9166b39113cbc5973192abf5fc09ab6f"
       },
       "modes": {
         "modules/agent-door/approvals.ts": "100644"
@@ -292,7 +292,7 @@
     {
       "path": "modules/agent-door/audit.ts",
       "originPath": "modules/agent-door/audit.ts",
-      "revision": "508550b6edc836ce44d21d4ce1394526fff5fb35",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/agent-door/audit.ts": "3ca797573bb528a5910649e039fa7a1bf3736791ad589c31c4c36b70de54bf0c"
       },
@@ -306,7 +306,7 @@
     {
       "path": "modules/agent-door/business-state.ts",
       "originPath": "modules/agent-door/business-state.ts",
-      "revision": "508550b6edc836ce44d21d4ce1394526fff5fb35",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/agent-door/business-state.ts": "fdce33b3b16e60856bde4089a9924d6df6c8ce864d48227c04b695764041a18a"
       },
@@ -320,7 +320,7 @@
     {
       "path": "modules/agent-door/capabilities.d.mts",
       "originPath": "modules/agent-door/capabilities.d.mts",
-      "revision": "508550b6edc836ce44d21d4ce1394526fff5fb35",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/agent-door/capabilities.d.mts": "af9a1d9f81a15df8caef2ab257c24b031dab60690984df557b9b82022888f339"
       },
@@ -334,7 +334,7 @@
     {
       "path": "modules/agent-door/capabilities.mjs",
       "originPath": "modules/agent-door/capabilities.mjs",
-      "revision": "508550b6edc836ce44d21d4ce1394526fff5fb35",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/agent-door/capabilities.mjs": "91b2e22470c325bf5ecf0aa8ef9c4e36f05069407101207ca0e5f0c2fa083695"
       },
@@ -348,7 +348,7 @@
     {
       "path": "modules/agent-door/CLAUSES.md",
       "originPath": "modules/agent-door/CLAUSES.md",
-      "revision": "508550b6edc836ce44d21d4ce1394526fff5fb35",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/agent-door/CLAUSES.md": "403180752aaf21591740d2e484e3ccc998914de0207d7e29a5ca3e8685a5b323"
       },
@@ -362,7 +362,7 @@
     {
       "path": "modules/agent-door/company-policy.ts",
       "originPath": "modules/agent-door/company-policy.ts",
-      "revision": "508550b6edc836ce44d21d4ce1394526fff5fb35",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/agent-door/company-policy.ts": "afe0aeebaa954ada9d7c068d2b92d1c649078dfc3955e57ac3d7702e091b49dc"
       },
@@ -376,7 +376,7 @@
     {
       "path": "modules/agent-door/conformance",
       "originPath": "modules/agent-door/conformance",
-      "revision": "508550b6edc836ce44d21d4ce1394526fff5fb35",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/agent-door/conformance/audit-pages.mjs": "87ea913c66198c17ad1154b513c1d3cf8a95026b833f8c0de6cc87178c71369c",
         "modules/agent-door/conformance/audit-rows.mjs": "37b13e58447f9651a1399824be1a20ec05b6492761594e197e912df47798f5f1",
@@ -504,7 +504,7 @@
     {
       "path": "modules/agent-door/continuation-audit.ts",
       "originPath": "modules/agent-door/continuation-audit.ts",
-      "revision": "508550b6edc836ce44d21d4ce1394526fff5fb35",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/agent-door/continuation-audit.ts": "ca2a853aaa666ab175dd2bf17a4d6c0ade27483969498054bf4a3640b07b4f64"
       },
@@ -518,7 +518,7 @@
     {
       "path": "modules/agent-door/counting.ts",
       "originPath": "modules/agent-door/counting.ts",
-      "revision": "508550b6edc836ce44d21d4ce1394526fff5fb35",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/agent-door/counting.ts": "7f7cbd96c5d9a532970c8bdc992da09a908b4c74aa483ea9c3ec8e0269574a70"
       },
@@ -532,7 +532,7 @@
     {
       "path": "modules/agent-door/credentials.ts",
       "originPath": "modules/agent-door/credentials.ts",
-      "revision": "508550b6edc836ce44d21d4ce1394526fff5fb35",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/agent-door/credentials.ts": "03702b12970b0af53012ae4daa21bb7720539be78fc5e7895055b1cc26039cbe"
       },
@@ -546,7 +546,7 @@
     {
       "path": "modules/agent-door/erasure.ts",
       "originPath": "modules/agent-door/erasure.ts",
-      "revision": "508550b6edc836ce44d21d4ce1394526fff5fb35",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/agent-door/erasure.ts": "24bff6f4154fb1e12882f8da8d433abb2446933f7664f2c7dace0644e7301edb"
       },
@@ -560,7 +560,7 @@
     {
       "path": "modules/agent-door/errors.ts",
       "originPath": "modules/agent-door/errors.ts",
-      "revision": "508550b6edc836ce44d21d4ce1394526fff5fb35",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/agent-door/errors.ts": "39167a2622ede2bdaa5acf4128da30ccdcbff0e5f28edb312293364b9ff9dd27"
       },
@@ -574,7 +574,7 @@
     {
       "path": "modules/agent-door/events.ts",
       "originPath": "modules/agent-door/events.ts",
-      "revision": "508550b6edc836ce44d21d4ce1394526fff5fb35",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/agent-door/events.ts": "9446b72f3f452647bfc3dd1600dce940c971e5400dc220d76ef89cc4007df24a"
       },
@@ -597,7 +597,7 @@
     {
       "path": "modules/agent-door/execution.ts",
       "originPath": "modules/agent-door/execution.ts",
-      "revision": "508550b6edc836ce44d21d4ce1394526fff5fb35",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/agent-door/execution.ts": "81581b7f8e57448b57495d146671c7a4c5b93628540a622571e61433b8864c5f"
       },
@@ -611,9 +611,9 @@
     {
       "path": "modules/agent-door/index.ts",
       "originPath": "modules/agent-door/index.ts",
-      "revision": "508550b6edc836ce44d21d4ce1394526fff5fb35",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
-        "modules/agent-door/index.ts": "f4ff6efc12dea4c5aaa6fcb9af572e098fc74511f81565e266be0c7ba859df23"
+        "modules/agent-door/index.ts": "c4fb5dc41af18c9de394298180a7275a095231c40caa8390a661c697d7f72eca"
       },
       "modes": {
         "modules/agent-door/index.ts": "100644"
@@ -625,7 +625,7 @@
     {
       "path": "modules/agent-door/installer-grants.ts",
       "originPath": "modules/agent-door/installer-grants.ts",
-      "revision": "508550b6edc836ce44d21d4ce1394526fff5fb35",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/agent-door/installer-grants.ts": "a61b3438c551ca7611c159eb3e271d5b77de04356af810c94b3dc72bb02abe27"
       },
@@ -639,7 +639,7 @@
     {
       "path": "modules/agent-door/json-schema.ts",
       "originPath": "modules/agent-door/json-schema.ts",
-      "revision": "508550b6edc836ce44d21d4ce1394526fff5fb35",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/agent-door/json-schema.ts": "4a83b87a554ffeddaeeb2042d8259a58c6bc2bb0c766272b6ff5321d3d0dcc79"
       },
@@ -654,7 +654,7 @@
       },
       "acknowledged": {
         "modules/agent-door/json-schema.ts": {
-          "sha256": "e0b3a1d4b8889f1af8b4df4bcb5c108aa21eef3b715d795dfedc6d0623dcca1f",
+          "sha256": "2b51f626f1eecdc49e2ae41fb33a127aaa2f16abf8be367136e89111e7bea001",
           "mode": "100644"
         }
       }
@@ -662,7 +662,7 @@
     {
       "path": "modules/agent-door/native-proof.ts",
       "originPath": "modules/agent-door/native-proof.ts",
-      "revision": "508550b6edc836ce44d21d4ce1394526fff5fb35",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/agent-door/native-proof.ts": "dad7004e416ba8b1941d3969829e1c673fca21511b284db40f6a9f49e52c278a"
       },
@@ -676,7 +676,7 @@
     {
       "path": "modules/agent-door/operation.ts",
       "originPath": "modules/agent-door/operation.ts",
-      "revision": "508550b6edc836ce44d21d4ce1394526fff5fb35",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/agent-door/operation.ts": "c19184a76360149cce1c307cf0cd538f203371630055e5dfa52c060a78aa4cab"
       },
@@ -690,7 +690,7 @@
     {
       "path": "modules/agent-door/operator-people.ts",
       "originPath": "modules/agent-door/operator-people.ts",
-      "revision": "508550b6edc836ce44d21d4ce1394526fff5fb35",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/agent-door/operator-people.ts": "e1a8cded0b53771e92782514ef911dce02478b6cc48e308c633608bd384d3b58"
       },
@@ -704,7 +704,7 @@
     {
       "path": "modules/agent-door/page-style.ts",
       "originPath": "modules/agent-door/page-style.ts",
-      "revision": "508550b6edc836ce44d21d4ce1394526fff5fb35",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/agent-door/page-style.ts": "c2243008bf1a3d64f8dd453f2b671cad1a3e8a6e337d9f2765a0963c6231d893"
       },
@@ -718,7 +718,7 @@
     {
       "path": "modules/agent-door/page-words.ts",
       "originPath": "modules/agent-door/page-words.ts",
-      "revision": "508550b6edc836ce44d21d4ce1394526fff5fb35",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/agent-door/page-words.ts": "2dcfb7c62dde4e77b15d36ab7b1776890a02411c6341cbbb825dc967631c7452"
       },
@@ -732,9 +732,9 @@
     {
       "path": "modules/agent-door/pages.ts",
       "originPath": "modules/agent-door/pages.ts",
-      "revision": "508550b6edc836ce44d21d4ce1394526fff5fb35",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
-        "modules/agent-door/pages.ts": "2ab92875e85ac6bdb7bd37709aba775d4dddd360da8a92e19784ced06e21a44e"
+        "modules/agent-door/pages.ts": "abdc686752e0bf17cfa382e738d898625bf47a91f60201e3adb1d3609b3bc9bc"
       },
       "modes": {
         "modules/agent-door/pages.ts": "100644"
@@ -746,7 +746,7 @@
     {
       "path": "modules/agent-door/people.ts",
       "originPath": "modules/agent-door/people.ts",
-      "revision": "508550b6edc836ce44d21d4ce1394526fff5fb35",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/agent-door/people.ts": "c4da1bec970f06ddf754c98522bb7bddfa38e58976e76c684c2bcc1e0f196bd2"
       },
@@ -760,7 +760,7 @@
     {
       "path": "modules/agent-door/person-doors.ts",
       "originPath": "modules/agent-door/person-doors.ts",
-      "revision": "508550b6edc836ce44d21d4ce1394526fff5fb35",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/agent-door/person-doors.ts": "f6332ed03ec46e47d7794bbf739d2e415dfb01de6e5e5f48b15b4d1f89973c91"
       },
@@ -774,7 +774,7 @@
     {
       "path": "modules/agent-door/pipeline.ts",
       "originPath": "modules/agent-door/pipeline.ts",
-      "revision": "508550b6edc836ce44d21d4ce1394526fff5fb35",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/agent-door/pipeline.ts": "beeb7ebcc7a9d0a70a8cc40e8c6a4cfea983c4e8d20d9b655ab7acf9283808d4"
       },
@@ -789,7 +789,7 @@
       },
       "acknowledged": {
         "modules/agent-door/pipeline.ts": {
-          "sha256": "bef5810f596cc83f39dab85cacaa842ce66f7f4446976b33ac50d3261e912fb5",
+          "sha256": "d4692253b49b9c721609b6f4c9c419afffd6633afbfd51c623791b65fea484ee",
           "mode": "100644"
         }
       }
@@ -797,7 +797,7 @@
     {
       "path": "modules/agent-door/policy",
       "originPath": "modules/agent-door/policy",
-      "revision": "508550b6edc836ce44d21d4ce1394526fff5fb35",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/agent-door/policy/catalogue.ts": "7c15685b0f2a308da0cc6645f066dd8e64948c1da582550b387f69c230f8d179",
         "modules/agent-door/policy/decide.ts": "b88c4b049a3000b5a823178ea400b9d097fcdb45a54c3f3a2c0b2ff7bbbc864d",
@@ -826,7 +826,7 @@
     {
       "path": "modules/agent-door/policy-event.ts",
       "originPath": "modules/agent-door/policy-event.ts",
-      "revision": "508550b6edc836ce44d21d4ce1394526fff5fb35",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/agent-door/policy-event.ts": "dd3e95ab96380ca682057614cad003b5f3548bbb5089bd49cc7e994acd19d375"
       },
@@ -840,7 +840,7 @@
     {
       "path": "modules/agent-door/policy-store.ts",
       "originPath": "modules/agent-door/policy-store.ts",
-      "revision": "508550b6edc836ce44d21d4ce1394526fff5fb35",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/agent-door/policy-store.ts": "206c1e5a21685933a8ecfc0227f7b76f00e31872c0ed58384d0533be416d4734"
       },
@@ -854,7 +854,7 @@
     {
       "path": "modules/agent-door/prepared-read.ts",
       "originPath": "modules/agent-door/prepared-read.ts",
-      "revision": "508550b6edc836ce44d21d4ce1394526fff5fb35",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/agent-door/prepared-read.ts": "9363e232a459297cea95c414cef95000c0a3a69b5b847ca7b802ea050173f97d"
       },
@@ -868,7 +868,7 @@
     {
       "path": "modules/agent-door/principal.ts",
       "originPath": "modules/agent-door/principal.ts",
-      "revision": "508550b6edc836ce44d21d4ce1394526fff5fb35",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/agent-door/principal.ts": "96d87bb532cfc79705ccf93a67249188a4b8ce01261cbe8c62f380a724cb6768"
       },
@@ -882,9 +882,9 @@
     {
       "path": "modules/agent-door/README.md",
       "originPath": "modules/agent-door/README.md",
-      "revision": "508550b6edc836ce44d21d4ce1394526fff5fb35",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
-        "modules/agent-door/README.md": "ec60ffe20d7e30a8619b01a66618bdcedb110601a6ef75b9df77fc0301984ef4"
+        "modules/agent-door/README.md": "8826c8b4a9274a7fe43f44c653337c508cd41169ad862a445e2faec6bea57364"
       },
       "modes": {
         "modules/agent-door/README.md": "100644"
@@ -896,7 +896,7 @@
     {
       "path": "modules/agent-door/registry.ts",
       "originPath": "modules/agent-door/registry.ts",
-      "revision": "508550b6edc836ce44d21d4ce1394526fff5fb35",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/agent-door/registry.ts": "98af6a1085bc7e1273de2727d0c79d5ce1637fba490ac2a5560e14c2bc85743d"
       },
@@ -910,7 +910,7 @@
     {
       "path": "modules/agent-door/relay.ts",
       "originPath": "modules/agent-door/relay.ts",
-      "revision": "508550b6edc836ce44d21d4ce1394526fff5fb35",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/agent-door/relay.ts": "0d4657f01465aaf31c975496eaa07ec242af0cf907461296a806888f04057c87"
       },
@@ -924,7 +924,7 @@
     {
       "path": "modules/agent-door/resource-tool.ts",
       "originPath": "modules/agent-door/resource-tool.ts",
-      "revision": "508550b6edc836ce44d21d4ce1394526fff5fb35",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/agent-door/resource-tool.ts": "100e0ff9356dc8c2dc9cd086f294421e2932b807019a2563e43cb6cd554d1305"
       },
@@ -938,7 +938,7 @@
     {
       "path": "modules/agent-door/retired-refs.ts",
       "originPath": "modules/agent-door/retired-refs.ts",
-      "revision": "508550b6edc836ce44d21d4ce1394526fff5fb35",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/agent-door/retired-refs.ts": "a4d189941dc10e66f8dd61e7271ec2f8b357efe45a5481c0661bfac469ca056e"
       },
@@ -952,7 +952,7 @@
     {
       "path": "modules/agent-door/reviews.ts",
       "originPath": "modules/agent-door/reviews.ts",
-      "revision": "508550b6edc836ce44d21d4ce1394526fff5fb35",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/agent-door/reviews.ts": "3d28186e445b10c1daefad1bcb2e8d9576c994aaefbbe7c3ebe83d5fef42d71f"
       },
@@ -966,7 +966,7 @@
     {
       "path": "modules/agent-door/schema/agent-door.sql",
       "originPath": "modules/agent-door/schema/agent-door.sql",
-      "revision": "508550b6edc836ce44d21d4ce1394526fff5fb35",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/agent-door/schema/agent-door.sql": "0d3d686681c7e879b687f21ab433a52edf84c79727e1a59f23e070db369ecef2"
       },
@@ -980,7 +980,7 @@
     {
       "path": "modules/agent-door/subscriptions.ts",
       "originPath": "modules/agent-door/subscriptions.ts",
-      "revision": "508550b6edc836ce44d21d4ce1394526fff5fb35",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/agent-door/subscriptions.ts": "201699fe1c776cf3f952dedebdab9f28b566ee2ee2c2c1682a03cf5a171d9db7"
       },
@@ -994,7 +994,7 @@
     {
       "path": "modules/agent-door/target.ts",
       "originPath": "modules/agent-door/target.ts",
-      "revision": "508550b6edc836ce44d21d4ce1394526fff5fb35",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/agent-door/target.ts": "95457282848ec7389cfe8dcf4ede852658b20326568c3d5585db096bead3ca37"
       },
@@ -1008,7 +1008,7 @@
     {
       "path": "modules/agent-door/tests/runtime.mjs",
       "originPath": "modules/agent-door/tests/runtime.mjs",
-      "revision": "508550b6edc836ce44d21d4ce1394526fff5fb35",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/agent-door/tests/runtime.mjs": "0bff15be890eb8fa0d67e6d03771af1a2f57c9e537eeb9490b255c508844c927"
       },
@@ -1031,7 +1031,7 @@
     {
       "path": "modules/agent-door/tests/seed.ts",
       "originPath": "modules/agent-door/tests/seed.ts",
-      "revision": "508550b6edc836ce44d21d4ce1394526fff5fb35",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/agent-door/tests/seed.ts": "2dae9020e1d61942dd3b2f5a4cc3e3887d03daccb0be1376c9afcee442d6fea3"
       },
@@ -1045,7 +1045,7 @@
     {
       "path": "modules/agent-door/tests/sponsor-tools.ts",
       "originPath": "modules/agent-door/tests/sponsor-tools.ts",
-      "revision": "508550b6edc836ce44d21d4ce1394526fff5fb35",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/agent-door/tests/sponsor-tools.ts": "5c47cc64db3385c3dff464053ba7dcac651761a3632047eb52524efba1572dc7"
       },
@@ -1059,7 +1059,7 @@
     {
       "path": "modules/agent-door/transport.ts",
       "originPath": "modules/agent-door/transport.ts",
-      "revision": "508550b6edc836ce44d21d4ce1394526fff5fb35",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/agent-door/transport.ts": "9bc63effb9209fef88bc2c1b8f603a49f46841a6689e4965a72035c4cbbbea1c"
       },
@@ -1073,7 +1073,7 @@
     {
       "path": "modules/agent-door/types.ts",
       "originPath": "modules/agent-door/types.ts",
-      "revision": "508550b6edc836ce44d21d4ce1394526fff5fb35",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/agent-door/types.ts": "4dbf54403ec9dc3947b9dfaf3558322fc94939d54068a8a624bb93dd5080675f"
       },
@@ -1088,7 +1088,7 @@
       },
       "acknowledged": {
         "modules/agent-door/types.ts": {
-          "sha256": "40f56da50537a1744c75cd69e5a3e6bdc7716119dacbb7976787e3f99e2e7269",
+          "sha256": "ae891d5bba777717a967a1186f2a0811b55c33b519b668447ad650f2c68c7bec",
           "mode": "100644"
         }
       }
@@ -1096,9 +1096,9 @@
     {
       "path": "modules/agent-door/wire.ts",
       "originPath": "modules/agent-door/wire.ts",
-      "revision": "508550b6edc836ce44d21d4ce1394526fff5fb35",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
-        "modules/agent-door/wire.ts": "70826a005466c054d20dd822e24b1763128d936c31d5577265a93d4ee6291cfc"
+        "modules/agent-door/wire.ts": "01ef6e7a009039a3a8c6fae98ab87589768a5081b023767188f43a89711ce234"
       },
       "modes": {
         "modules/agent-door/wire.ts": "100644"
@@ -1859,18 +1859,18 @@
     {
       "path": "modules/mail",
       "originPath": "modules/mail",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/mail/.gitignore": "bac5cb305c3cbf6aa42e50e7f2c0f5331a71d70dac15f239b8ec6746afed0db5",
         "modules/mail/doctor.mjs": "861a2be20c051247d590cc14d173037f648666fc28ac39f826d69e38e5e2f5d9",
-        "modules/mail/index.d.mts": "6d960a678df82b5c814cb96c0433ab7cae2f9483749bb178a6f4a8226d1ed053",
+        "modules/mail/index.d.mts": "bf56e02badf4b43e1987ec162b0932f1773461602308927fde3551d8d9248031",
         "modules/mail/index.mjs": "d6566789f19df114a8d42b3d82ac5f145bc1e8eb3ad8dbaea442e5f024bc2dd6",
         "modules/mail/LICENSE": "2f5076ef027045b9e0e72df8aa61ca8551e54b1877d531656d6e7985b2c32324",
         "modules/mail/live-proof/README.md": "da6fc00221b57846e0fc6dc0e6c3bcb178481313188f299f0ed21e9f80bbeef6",
         "modules/mail/live-proof/run.mjs": "e0c9a4838d6e3ab467f98a7c5be3a74f874267ced6ec025e4de26e906fb45a04",
-        "modules/mail/package.json": "b6e2d1e285c44deffbec6ae94ab67599d8dda0aaa548066c415ec94418ffbd30",
-        "modules/mail/pnpm-lock.yaml": "4b8846fd11bb799afabcb07e44e9a3297086144ef18521fcfc458718233941e6",
-        "modules/mail/README.md": "5e88e1a0976266bd7e1c4e2b09fdafa5db88b0c0b499980e407f5cda78d47412",
+        "modules/mail/package.json": "02accbd24c710047cab06463766f2f42574ce881011ee78bcfc3b5fd7b61f153",
+        "modules/mail/pnpm-lock.yaml": "69a94c76edcf685dcb6b62bf092c22ad5f8786d4d402383e9ae9197d7fafa2f3",
+        "modules/mail/README.md": "90d604f30c1616c7b6dabd7068280b460850a9c26c1fa224ff2773be453b1b14",
         "modules/mail/src/adapters/cloudflare/binding.mjs": "11c8551c843c1a6c149261a8ecf74a593f24fa902d112a0b9a31eb614ed04333",
         "modules/mail/src/adapters/cloudflare/headers.mjs": "6bee46c1edb6228b9d3df8b26ca1acbb163c36d94ecbd8e28ace1a6811095f23",
         "modules/mail/src/adapters/cloudflare/index.mjs": "6401ca955954c6ceae3e00297e6b807372a4c96d7c0af296d425dde6abe5972e",
@@ -1884,7 +1884,7 @@
         "modules/mail/src/adapters/messaging/request.mjs": "40a8a800c8791bceb8a9d7c86976693c9fb6eeb37d0b902c0fdab93b6b5c7f71",
         "modules/mail/src/adapters/messaging/serialize.mjs": "4ee46c1ccb75edfd53b94bfff67ccdb08196a3ee68576c1eb0aa2494f9d4e1f5",
         "modules/mail/src/adapters/rer/contract.mjs": "3dbf1d7f47ee767ed1740fddf927d6732ce361c07deb3cde499c3632430f036a",
-        "modules/mail/src/adapters/rer/index.mjs": "bbf0d393bc9a5488595cc6f50854e3e7a90fe7272c4ba80721239913ca8be5c7",
+        "modules/mail/src/adapters/rer/index.mjs": "a5b7e2638e4afcd118c6e9f4e2ffd26f8105fcf3f0a619bda27fd782da239f94",
         "modules/mail/src/adapters/rer/list-headers.mjs": "2ee80e4fa4e9185efebc5ce02fca2f777dfce7b423f31d6a1ede5a19f411195b",
         "modules/mail/src/adapters/rer/owner.mjs": "18e1d6d055f9f30eceb112586605ba5abd2cebc4aef2f652bb55822138563979",
         "modules/mail/src/adapters/resend/index.mjs": "03d292468577cb51b012b2c71c13654cd7b0af82c240ec124921ee88e05639dc",
@@ -1897,7 +1897,7 @@
         "modules/mail/src/adapters/sendgrid/serialize.mjs": "60d7836f94068a92283b1b66ccd27efeb78173c013fd1c9a6caaef1b928e09c0",
         "modules/mail/src/core/errors.mjs": "6e41f62527a624817fb1c9e90dc6b36122fcff31154ee8a96911dd6c62e0ce84",
         "modules/mail/src/core/transport.mjs": "67b721f37bdde8a5f419ca88eda0e88650ffaca06bcbf91eab0e33c879d0e230",
-        "modules/mail/src/core/validation.mjs": "58e5fd70a2978cbc5adedfab09092a934f434b80f2435c67e9cb38da6db00b1e",
+        "modules/mail/src/core/validation.mjs": "31c38a659d1552637eaeee4d76c35edd71be47472ea4859040a33fe57070bc13",
         "modules/mail/src/development/index.d.mts": "c5a98aa45d773ca730dda8a197aa3c9ee3fcf44c7999cfe5fd8365c28f8f2faf",
         "modules/mail/src/development/index.mjs": "e4feac5772dd57b02b380584f38395063758905e8c850034f822a3c23ffb2c3f",
         "modules/mail/src/development/outbox.mjs": "ca97ec8816a03cd606c90a37a98d3764fab809dba73411922cbd6f7a3f314376",
@@ -2077,7 +2077,7 @@
     {
       "path": "modules/operator-auth/accounts/adapter.mjs",
       "originPath": "modules/operator-auth/accounts/adapter.mjs",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/accounts/adapter.mjs": "989fca51e86ecc80cb150661b6d6cb8b6a57f82a85eb408d1fa6286a8372a3aa"
       },
@@ -2091,7 +2091,7 @@
     {
       "path": "modules/operator-auth/accounts/audit.mjs",
       "originPath": "modules/operator-auth/accounts/audit.mjs",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/accounts/audit.mjs": "0861a959a6f3838f573029ce70a74aaed4530e4af6f71affb1bb50a68400cf44"
       },
@@ -2105,7 +2105,7 @@
     {
       "path": "modules/operator-auth/accounts/credentials.mjs",
       "originPath": "modules/operator-auth/accounts/credentials.mjs",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/accounts/credentials.mjs": "2f3d762e2e16145d56d45ab1ce53797a2a05fa818f2a796f086effe4c49f3e02"
       },
@@ -2119,7 +2119,7 @@
     {
       "path": "modules/operator-auth/accounts/editor-owner.mjs",
       "originPath": "modules/operator-auth/accounts/editor-owner.mjs",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/accounts/editor-owner.mjs": "ed47e235de1fc52aa4b92e9ab60be5f7fbb07d8f29a5fc3d3c0b3e86702c4da7"
       },
@@ -2133,7 +2133,7 @@
     {
       "path": "modules/operator-auth/accounts/email-change.mjs",
       "originPath": "modules/operator-auth/accounts/email-change.mjs",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/accounts/email-change.mjs": "882d20980978bdb739d5d335d250feedb98cc393b91f121bad7bf806f649ce4b"
       },
@@ -2147,7 +2147,7 @@
     {
       "path": "modules/operator-auth/accounts/index.d.mts",
       "originPath": "modules/operator-auth/accounts/index.d.mts",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/accounts/index.d.mts": "bea6399182774eaa7a2269aa1575679af98ec5d3340325098edac4aac2445cc0"
       },
@@ -2161,7 +2161,7 @@
     {
       "path": "modules/operator-auth/accounts/index.mjs",
       "originPath": "modules/operator-auth/accounts/index.mjs",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/accounts/index.mjs": "f6510c4c973812299256c9ecaf5a8e6736f874400eeddf1cba98ae548e754ebd"
       },
@@ -2175,7 +2175,7 @@
     {
       "path": "modules/operator-auth/accounts/native.d.mts",
       "originPath": "modules/operator-auth/accounts/native.d.mts",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/accounts/native.d.mts": "0a386347db8b46813718621fb362a335a680fe70ffcec6ddcf6fd07ea13e6106"
       },
@@ -2189,7 +2189,7 @@
     {
       "path": "modules/operator-auth/accounts/native.mjs",
       "originPath": "modules/operator-auth/accounts/native.mjs",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/accounts/native.mjs": "edafad0ec72cd358c206386c90d763fa53915c9847cc54160cc6a094d5b35cb1"
       },
@@ -2203,7 +2203,7 @@
     {
       "path": "modules/operator-auth/accounts/oa.mjs",
       "originPath": "modules/operator-auth/accounts/oa.mjs",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/accounts/oa.mjs": "69520070ad2a0576eafb3f69d2b013fe6fba27b7f4d535e5df4dd5e605a2a839"
       },
@@ -2217,7 +2217,7 @@
     {
       "path": "modules/operator-auth/accounts/one-click.mjs",
       "originPath": "modules/operator-auth/accounts/one-click.mjs",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/accounts/one-click.mjs": "110642000c26401426790371d1a0aed4016f75c2446c1d67ab54e6753e8d38aa"
       },
@@ -2231,9 +2231,9 @@
     {
       "path": "modules/operator-auth/accounts/owner-mailbox.mjs",
       "originPath": "modules/operator-auth/accounts/owner-mailbox.mjs",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
-        "modules/operator-auth/accounts/owner-mailbox.mjs": "3d4933fac461301be3c53428cf12cc7dea82b41619946e6552ce6a8a80d8cd14"
+        "modules/operator-auth/accounts/owner-mailbox.mjs": "63da08d080fc825e51c06c600f9a87a33951c34479bcbcf47e892da711014d84"
       },
       "modes": {
         "modules/operator-auth/accounts/owner-mailbox.mjs": "100644"
@@ -2245,7 +2245,7 @@
     {
       "path": "modules/operator-auth/accounts/owner-signin.mjs",
       "originPath": "modules/operator-auth/accounts/owner-signin.mjs",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/accounts/owner-signin.mjs": "20a538bf6b343edc3209718174f63f7b2015d98f64c19fe5b5f878e02e83b3a0"
       },
@@ -2259,7 +2259,7 @@
     {
       "path": "modules/operator-auth/accounts/provider-control.mjs",
       "originPath": "modules/operator-auth/accounts/provider-control.mjs",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/accounts/provider-control.mjs": "4bb01cf08c3d7ebeb7eeb4068f11ba10d0c55e3f3bb7aeb336dfbf2b90e50efe"
       },
@@ -2273,7 +2273,7 @@
     {
       "path": "modules/operator-auth/accounts/provider-pin.mjs",
       "originPath": "modules/operator-auth/accounts/provider-pin.mjs",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/accounts/provider-pin.mjs": "ebc398d4c8dc573fdc724c3d1a7d790b9b9fbb7e18043eafdc4400ffce84aac6"
       },
@@ -2287,7 +2287,7 @@
     {
       "path": "modules/operator-auth/accounts/provider-setup.mjs",
       "originPath": "modules/operator-auth/accounts/provider-setup.mjs",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/accounts/provider-setup.mjs": "ea40b86f6698e75f32e85d3ef14ff722b7c6b5e09c48c43b0bd2bf6f4193fdc7"
       },
@@ -2301,7 +2301,7 @@
     {
       "path": "modules/operator-auth/accounts/roles.mjs",
       "originPath": "modules/operator-auth/accounts/roles.mjs",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/accounts/roles.mjs": "9c4ab78154db3c38bac35e101b3411afe610c3892f58384a84d9e8516384810e"
       },
@@ -2315,7 +2315,7 @@
     {
       "path": "modules/operator-auth/accounts/schema/dependency-setup.sql",
       "originPath": "modules/operator-auth/accounts/schema/dependency-setup.sql",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/accounts/schema/dependency-setup.sql": "7b36f7e1fb0991fe3e808613d911393bbad3386ead06427082c69a48c5738108"
       },
@@ -2329,7 +2329,7 @@
     {
       "path": "modules/operator-auth/accounts/schema/dev-sessions.sql",
       "originPath": "modules/operator-auth/accounts/schema/dev-sessions.sql",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/accounts/schema/dev-sessions.sql": "18754583983c09f3624038131c1b03fadecb8375dddb0a5d09c449a4238ce298"
       },
@@ -2343,7 +2343,7 @@
     {
       "path": "modules/operator-auth/accounts/schema/domain-rules-step-up.sql",
       "originPath": "modules/operator-auth/accounts/schema/domain-rules-step-up.sql",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/accounts/schema/domain-rules-step-up.sql": "e41c7f1381f547582148cdf247b521d7f166461ab24058ace95acdf21839e815"
       },
@@ -2357,7 +2357,7 @@
     {
       "path": "modules/operator-auth/accounts/schema/invitation-cancellation.sql",
       "originPath": "modules/operator-auth/accounts/schema/invitation-cancellation.sql",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/accounts/schema/invitation-cancellation.sql": "2130793483660155aaa1851b6111e51a7aeaf1f8ceb86d467d42ba684c35b562"
       },
@@ -2371,7 +2371,7 @@
     {
       "path": "modules/operator-auth/accounts/schema/operator-auth.sql",
       "originPath": "modules/operator-auth/accounts/schema/operator-auth.sql",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/accounts/schema/operator-auth.sql": "e4cf66f7258c5b85876c16f18fb78fe3c9bd998244634ee267bb921403d01912"
       },
@@ -2385,7 +2385,7 @@
     {
       "path": "modules/operator-auth/accounts/schema/owner-signin.sql",
       "originPath": "modules/operator-auth/accounts/schema/owner-signin.sql",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/accounts/schema/owner-signin.sql": "98da904e768e35b43fb1be83d9dcc9c9b5d86ab3a795234ed5223c4fddc567d9"
       },
@@ -2399,7 +2399,7 @@
     {
       "path": "modules/operator-auth/accounts/schema/provider-control.sql",
       "originPath": "modules/operator-auth/accounts/schema/provider-control.sql",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/accounts/schema/provider-control.sql": "f19cc7a792538a8ff36d87760a3cad58fccab0316984488d1834af14fbf37cfe"
       },
@@ -2413,7 +2413,7 @@
     {
       "path": "modules/operator-auth/accounts/schema/provider-pins.sql",
       "originPath": "modules/operator-auth/accounts/schema/provider-pins.sql",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/accounts/schema/provider-pins.sql": "f0cfb6b3740869fd098ee449efb25807f8b1ef51c353fd07bafeb00ce38aeb63"
       },
@@ -2427,7 +2427,7 @@
     {
       "path": "modules/operator-auth/accounts/settings-page.mjs",
       "originPath": "modules/operator-auth/accounts/settings-page.mjs",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/accounts/settings-page.mjs": "8eecbcf219a666cdae4425e9f516710358994cde2248a768363c237c2abd628e"
       },
@@ -2441,7 +2441,7 @@
     {
       "path": "modules/operator-auth/branding.mjs",
       "originPath": "modules/operator-auth/branding.mjs",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/branding.mjs": "b783f4b8268de4cc29fec3be940f937d4be4861943dc9557ca34fa7d0208243f"
       },
@@ -2455,7 +2455,7 @@
     {
       "path": "modules/operator-auth/business-settings.mjs",
       "originPath": "modules/operator-auth/business-settings.mjs",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/business-settings.mjs": "dc753078a93a6560cebde2e31a6a53a1927581163cbcd6698ec485f14b245f98"
       },
@@ -2469,9 +2469,9 @@
     {
       "path": "modules/operator-auth/config.mjs",
       "originPath": "modules/operator-auth/config.mjs",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
-        "modules/operator-auth/config.mjs": "5741effe188be9e49a6c4c98ff41d5de05db0f2edad17eb06229d2bfdf44b555"
+        "modules/operator-auth/config.mjs": "b1ad2e61d9169fd3deaee2af3e64c1655f70be40e1db06d775a228311de29472"
       },
       "modes": {
         "modules/operator-auth/config.mjs": "100644"
@@ -2483,7 +2483,7 @@
     {
       "path": "modules/operator-auth/conformance/index.d.mts",
       "originPath": "modules/operator-auth/conformance/index.d.mts",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/conformance/index.d.mts": "46bf3dace091c27d2308629d53116cf45021979b1aa6e18cd4c9da3d46735a71"
       },
@@ -2497,7 +2497,7 @@
     {
       "path": "modules/operator-auth/conformance/index.mjs",
       "originPath": "modules/operator-auth/conformance/index.mjs",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/conformance/index.mjs": "6cbb458a7c153bf02ac2b65a4683b86b9754bddd611f102a1a292b510047cd33"
       },
@@ -2511,7 +2511,7 @@
     {
       "path": "modules/operator-auth/conformance/presentation.mjs",
       "originPath": "modules/operator-auth/conformance/presentation.mjs",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/conformance/presentation.mjs": "d4751f564d40b748919d8a7d87ecfaa98e97bc652f53e32a2bc8eed7d81d21dc"
       },
@@ -2525,7 +2525,7 @@
     {
       "path": "modules/operator-auth/conformance/README.md",
       "originPath": "modules/operator-auth/conformance/README.md",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/conformance/README.md": "e8701354df0890f30629c6f4d965ba2503f6a4ef9cc696f37f93038608d7cd26"
       },
@@ -2539,7 +2539,7 @@
     {
       "path": "modules/operator-auth/crypto.mjs",
       "originPath": "modules/operator-auth/crypto.mjs",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/crypto.mjs": "c9a843518d9223ec91698060bacd5a44cd0c4361adaa6b09c05be69f11a828b8"
       },
@@ -2553,7 +2553,7 @@
     {
       "path": "modules/operator-auth/csp.mjs",
       "originPath": "modules/operator-auth/csp.mjs",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/csp.mjs": "7cf7cca59410434708213945cb762f6a9fa302b5eaf7575b903ca3f171264d8d"
       },
@@ -2567,7 +2567,7 @@
     {
       "path": "modules/operator-auth/dev-admission.d.mts",
       "originPath": "modules/operator-auth/dev-admission.d.mts",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/dev-admission.d.mts": "a2ca09d933278f74ea89be9df8e901eb9e4f4d98039c4fe23a4ba294ae8f9377"
       },
@@ -2581,7 +2581,7 @@
     {
       "path": "modules/operator-auth/dev-admission.mjs",
       "originPath": "modules/operator-auth/dev-admission.mjs",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/dev-admission.mjs": "f150b6ba28bdd7fc6fa233b9807577fead5850fd40ea103554079ec93c4d2399"
       },
@@ -2595,9 +2595,9 @@
     {
       "path": "modules/operator-auth/dev-gate-script.mjs",
       "originPath": "modules/operator-auth/dev-gate-script.mjs",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
-        "modules/operator-auth/dev-gate-script.mjs": "2cefa49df99a8cce920ce1b585c6c6ff50c3ebd83019d4def131aea888a79e7a"
+        "modules/operator-auth/dev-gate-script.mjs": "9bc63203567a420e3d3754cfc043aa0f9d7976e6acbb52ef27084980a7ddf247"
       },
       "modes": {
         "modules/operator-auth/dev-gate-script.mjs": "100644"
@@ -2609,7 +2609,7 @@
     {
       "path": "modules/operator-auth/dev-gate.mjs",
       "originPath": "modules/operator-auth/dev-gate.mjs",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/dev-gate.mjs": "18a0da501c3030cf2865a6e595a914c717114eae4a0d1e02d4d6153d871e63be"
       },
@@ -2623,7 +2623,7 @@
     {
       "path": "modules/operator-auth/dev/cli-session.mjs",
       "originPath": "modules/operator-auth/dev/cli-session.mjs",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/dev/cli-session.mjs": "dcce619ef8984d0cb10a629123a560602f870dcbefac6e4542effc5d377b9162"
       },
@@ -2637,7 +2637,7 @@
     {
       "path": "modules/operator-auth/dev/index.d.mts",
       "originPath": "modules/operator-auth/dev/index.d.mts",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/dev/index.d.mts": "7bd9b7a4082d367a8fb9f330906d97e647f05977491ebf3abbdd6940ff02821c"
       },
@@ -2651,7 +2651,7 @@
     {
       "path": "modules/operator-auth/dev/index.mjs",
       "originPath": "modules/operator-auth/dev/index.mjs",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/dev/index.mjs": "24de7f32187b34ea0ad884a9b70d2d4390bd12e37eeb3520681293cf40a1b929"
       },
@@ -2665,7 +2665,7 @@
     {
       "path": "modules/operator-auth/dev/invited.mjs",
       "originPath": "modules/operator-auth/dev/invited.mjs",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/dev/invited.mjs": "54f5f042c592924937eb1e47ca6d751b6ddb59b76dc0b1e74962dfb2c2727d42"
       },
@@ -2679,7 +2679,7 @@
     {
       "path": "modules/operator-auth/dev/persona-entry.mjs",
       "originPath": "modules/operator-auth/dev/persona-entry.mjs",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/dev/persona-entry.mjs": "af6a25a73e3447dc5efe5f892171f7f1c630780a553d494420434312f2f617e6"
       },
@@ -2693,7 +2693,7 @@
     {
       "path": "modules/operator-auth/dev/persona-grant.mjs",
       "originPath": "modules/operator-auth/dev/persona-grant.mjs",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/dev/persona-grant.mjs": "a53d87bf414dd56dbe574b6f5b84223561d73f635020ff1a3f0a5fc4c32f1266"
       },
@@ -2707,7 +2707,7 @@
     {
       "path": "modules/operator-auth/dev/personas.mjs",
       "originPath": "modules/operator-auth/dev/personas.mjs",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/dev/personas.mjs": "888afa951b9520376cd1b0cdbe13e75b002213c368be26652e514eca0ca2e485"
       },
@@ -2721,7 +2721,7 @@
     {
       "path": "modules/operator-auth/dev/refusal.mjs",
       "originPath": "modules/operator-auth/dev/refusal.mjs",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/dev/refusal.mjs": "8769e0122454322bc3ab1854d053b26f5ef82a3eb5576108955d30f571e34eed"
       },
@@ -2735,7 +2735,7 @@
     {
       "path": "modules/operator-auth/dev/sign-in-as.d.mts",
       "originPath": "modules/operator-auth/dev/sign-in-as.d.mts",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/dev/sign-in-as.d.mts": "e566a2c11c117ee408c3a4203326eecea4805478894f705a19f1c6edb08df992"
       },
@@ -2749,7 +2749,7 @@
     {
       "path": "modules/operator-auth/dev/sign-in-as.mjs",
       "originPath": "modules/operator-auth/dev/sign-in-as.mjs",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/dev/sign-in-as.mjs": "64bf012f6220e9a3e08fc4c599d9477143a999a9d138c3923a87cba7dcd61c67"
       },
@@ -2763,7 +2763,7 @@
     {
       "path": "modules/operator-auth/docs/native-accounts.md",
       "originPath": "modules/operator-auth/docs/native-accounts.md",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/docs/native-accounts.md": "9aca0b540aff3f134cef296d48267e4dd1536e5631119c5c49b4dc59e6ba6df0"
       },
@@ -2777,7 +2777,7 @@
     {
       "path": "modules/operator-auth/docs/README.md",
       "originPath": "modules/operator-auth/docs/README.md",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/docs/README.md": "fb67546feb7e63ef53608e88bf8a937abb3db31d497291734c5e7c99ac70e649"
       },
@@ -2791,7 +2791,7 @@
     {
       "path": "modules/operator-auth/docs/tanstack-start.md",
       "originPath": "modules/operator-auth/docs/tanstack-start.md",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/docs/tanstack-start.md": "d4ab9098ba759feb75a81ee76829af2e66a0b08cf0ef96a6f13aa6fd5e964f35"
       },
@@ -2805,7 +2805,7 @@
     {
       "path": "modules/operator-auth/docs/vite-spa.md",
       "originPath": "modules/operator-auth/docs/vite-spa.md",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/docs/vite-spa.md": "37e2d7aab9fd1987c7c381c7c0a91724109e2e1a6c0af7f4fbbb528e2b603f3b"
       },
@@ -2819,7 +2819,7 @@
     {
       "path": "modules/operator-auth/errors.mjs",
       "originPath": "modules/operator-auth/errors.mjs",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/errors.mjs": "393de2f6a068fc32d0904e238e88d6fae90576b197cca463da8d7dfabef36f47"
       },
@@ -2833,7 +2833,7 @@
     {
       "path": "modules/operator-auth/http.mjs",
       "originPath": "modules/operator-auth/http.mjs",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/http.mjs": "caf5ddf8b50070b1339afd6f19e3ef3c73677cc7726a355fbac5cda371f09b53"
       },
@@ -2847,7 +2847,7 @@
     {
       "path": "modules/operator-auth/icon-head.d.mts",
       "originPath": "modules/operator-auth/icon-head.d.mts",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/icon-head.d.mts": "34287e49079ce872172a8c6d72e9d2b79fe50e5381919aa265f60d6ed574e7ff"
       },
@@ -2861,7 +2861,7 @@
     {
       "path": "modules/operator-auth/icon-head.mjs",
       "originPath": "modules/operator-auth/icon-head.mjs",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/icon-head.mjs": "f9be2dab471d011cec8ba5da66bdb8b1974a65edfd6050679cf18f7893e6a941"
       },
@@ -2875,7 +2875,7 @@
     {
       "path": "modules/operator-auth/identity/admission.mjs",
       "originPath": "modules/operator-auth/identity/admission.mjs",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/identity/admission.mjs": "a9247a655bf71c606cb1a9a3eae97202f7e4cde8695252f06ab4dff151e1dd39"
       },
@@ -2889,7 +2889,7 @@
     {
       "path": "modules/operator-auth/identity/after-confirm.mjs",
       "originPath": "modules/operator-auth/identity/after-confirm.mjs",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/identity/after-confirm.mjs": "cb43ccb5fdb90ad1739ac581d5deb6b15fd4e490f91a658c06693d7e8f83b2d4"
       },
@@ -2903,7 +2903,7 @@
     {
       "path": "modules/operator-auth/identity/email-link/confirmation.mjs",
       "originPath": "modules/operator-auth/identity/email-link/confirmation.mjs",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/identity/email-link/confirmation.mjs": "b6b2006fc646a2fc6fd28a01e8be050269e59c8360b9dd07a695417c5bd75826"
       },
@@ -2917,7 +2917,7 @@
     {
       "path": "modules/operator-auth/identity/email-link/expiry.mjs",
       "originPath": "modules/operator-auth/identity/email-link/expiry.mjs",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/identity/email-link/expiry.mjs": "dca4a31a3796a04e4192325f1427f1d5c5d70338e59e78786c0f3d814a25889b"
       },
@@ -2931,7 +2931,7 @@
     {
       "path": "modules/operator-auth/identity/email-link/index.d.mts",
       "originPath": "modules/operator-auth/identity/email-link/index.d.mts",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/identity/email-link/index.d.mts": "8ec1d883f6e3db06b351524f73a41937832aef1143492c3d669b371337ae67f0"
       },
@@ -2945,7 +2945,7 @@
     {
       "path": "modules/operator-auth/identity/email-link/message.mjs",
       "originPath": "modules/operator-auth/identity/email-link/message.mjs",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/identity/email-link/message.mjs": "5c0c76ae0954ba1e316b9ccbe48a423a5e69d7101b98ee27046ed11c3b679a3f"
       },
@@ -2959,7 +2959,7 @@
     {
       "path": "modules/operator-auth/identity/index.d.mts",
       "originPath": "modules/operator-auth/identity/index.d.mts",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/identity/index.d.mts": "5c7b8c2bf70f7a1e57dd53110ab88e4be8a46297d8838405763a3e95870a0b88"
       },
@@ -2973,7 +2973,7 @@
     {
       "path": "modules/operator-auth/identity/index.mjs",
       "originPath": "modules/operator-auth/identity/index.mjs",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/identity/index.mjs": "0b68a78d59ecf553a1cacc182e280071f9554b37271249cfc037afcbf2d54cfb"
       },
@@ -2987,7 +2987,7 @@
     {
       "path": "modules/operator-auth/identity/oidc/admin-audit.mjs",
       "originPath": "modules/operator-auth/identity/oidc/admin-audit.mjs",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/identity/oidc/admin-audit.mjs": "666db8c483d4c3a1f24d87a67ececf36863c60da855f809ae738f88cd9afd8cd"
       },
@@ -3001,7 +3001,7 @@
     {
       "path": "modules/operator-auth/identity/oidc/aes-gcm.mjs",
       "originPath": "modules/operator-auth/identity/oidc/aes-gcm.mjs",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/identity/oidc/aes-gcm.mjs": "afe49eda22b936c7582c2db203c529861f16492fd96267fe6daca91683aee103"
       },
@@ -3015,7 +3015,7 @@
     {
       "path": "modules/operator-auth/identity/oidc/client-auth.mjs",
       "originPath": "modules/operator-auth/identity/oidc/client-auth.mjs",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/identity/oidc/client-auth.mjs": "061ac35699976c075b120891f7eacb4b1c893b9081faff1e5b3bd0a5834d97ef"
       },
@@ -3029,7 +3029,7 @@
     {
       "path": "modules/operator-auth/identity/oidc/config.mjs",
       "originPath": "modules/operator-auth/identity/oidc/config.mjs",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/identity/oidc/config.mjs": "58b5dbca71433340494ebb5d4b52ac91cb48cd39c70e15f95daaa7d04089e348"
       },
@@ -3043,7 +3043,7 @@
     {
       "path": "modules/operator-auth/identity/oidc/crypto.mjs",
       "originPath": "modules/operator-auth/identity/oidc/crypto.mjs",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/identity/oidc/crypto.mjs": "51fa925f5467544784514f727ab4d27797e2486533c9edca896623566da93db2"
       },
@@ -3057,7 +3057,7 @@
     {
       "path": "modules/operator-auth/identity/oidc/errors.mjs",
       "originPath": "modules/operator-auth/identity/oidc/errors.mjs",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/identity/oidc/errors.mjs": "09b4452714fdbd7382d1ce71162c17cf41fd7a3e6c2ea74be768a156ec1e138d"
       },
@@ -3071,7 +3071,7 @@
     {
       "path": "modules/operator-auth/identity/oidc/index.d.mts",
       "originPath": "modules/operator-auth/identity/oidc/index.d.mts",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/identity/oidc/index.d.mts": "db7179a81563b8b34e85b580cfcbbe8522b1a19994132f701f7c333c36245dfd"
       },
@@ -3085,7 +3085,7 @@
     {
       "path": "modules/operator-auth/identity/oidc/index.mjs",
       "originPath": "modules/operator-auth/identity/oidc/index.mjs",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/identity/oidc/index.mjs": "e176aa4b31fd681039507bec49dabab491e4b21e084c3225f09a1c879282572b"
       },
@@ -3099,7 +3099,7 @@
     {
       "path": "modules/operator-auth/identity/oidc/jwt.mjs",
       "originPath": "modules/operator-auth/identity/oidc/jwt.mjs",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/identity/oidc/jwt.mjs": "3a0e5c5ce7df5a9784fdd732c2f57e5760bddc5aa8566c608bf05e580d0c808c"
       },
@@ -3113,7 +3113,7 @@
     {
       "path": "modules/operator-auth/identity/oidc/network.mjs",
       "originPath": "modules/operator-auth/identity/oidc/network.mjs",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/identity/oidc/network.mjs": "34a1951457d6aff44e1ea5eb2b7a9ac1d63062a33eb3540ff2f3a4a18380c098"
       },
@@ -3127,7 +3127,7 @@
     {
       "path": "modules/operator-auth/identity/oidc/presets.mjs",
       "originPath": "modules/operator-auth/identity/oidc/presets.mjs",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/identity/oidc/presets.mjs": "8fdfa82f855de54cd984ff700a396a2a89c870f724faeaa4f74a6dcd131c240c"
       },
@@ -3141,7 +3141,7 @@
     {
       "path": "modules/operator-auth/identity/oidc/README.md",
       "originPath": "modules/operator-auth/identity/oidc/README.md",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/identity/oidc/README.md": "df87b1fdc24eb020436f93c5d3e17d7823d7fc1ebcf9471368dac53d585b6a09"
       },
@@ -3155,7 +3155,7 @@
     {
       "path": "modules/operator-auth/identity/oidc/schema/oidc.sql",
       "originPath": "modules/operator-auth/identity/oidc/schema/oidc.sql",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/identity/oidc/schema/oidc.sql": "f879fb86b079e591dfe4a8513752a8e0394e252b940aa35d3f7430f27b7382c6"
       },
@@ -3169,7 +3169,7 @@
     {
       "path": "modules/operator-auth/identity/oidc/store.mjs",
       "originPath": "modules/operator-auth/identity/oidc/store.mjs",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/identity/oidc/store.mjs": "8b3b863a5324467d758e780e9c9b0053fc47851632413a93655b536913b2d36c"
       },
@@ -3183,7 +3183,7 @@
     {
       "path": "modules/operator-auth/identity/principal.mjs",
       "originPath": "modules/operator-auth/identity/principal.mjs",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/identity/principal.mjs": "6b949a826dab8f63d70da4603e4da9d50d9071faf0e18684a66f86beec63ab03"
       },
@@ -3197,7 +3197,7 @@
     {
       "path": "modules/operator-auth/index.mjs",
       "originPath": "modules/operator-auth/index.mjs",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/index.mjs": "5104bb1934315e0789a0fa4dfd745c702af1027a86603de741bef8a7361c9fd9"
       },
@@ -3211,7 +3211,7 @@
     {
       "path": "modules/operator-auth/input.mjs",
       "originPath": "modules/operator-auth/input.mjs",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/input.mjs": "0b668bdbdce75d31acc6a2918ed8131d6baeff948d91048bde9fd58fb52a91e8"
       },
@@ -3225,7 +3225,7 @@
     {
       "path": "modules/operator-auth/local-cli.mjs",
       "originPath": "modules/operator-auth/local-cli.mjs",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/local-cli.mjs": "b10dafbf33fc4f342e2c3c6db343afd353c3e6264208216a6155d50e71d1f19a"
       },
@@ -3239,7 +3239,7 @@
     {
       "path": "modules/operator-auth/loopback.mjs",
       "originPath": "modules/operator-auth/loopback.mjs",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/loopback.mjs": "13b32a076bce23a3124be1745202c18eda553f298fad3d9f5cb93ac61aee3115"
       },
@@ -3253,9 +3253,9 @@
     {
       "path": "modules/operator-auth/mail-proof-reservation.mjs",
       "originPath": "modules/operator-auth/mail-proof-reservation.mjs",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
-        "modules/operator-auth/mail-proof-reservation.mjs": "caa1ad3a235100f8edd1f8754b1944fb1e0b46445fcc255809af9a924b92418a"
+        "modules/operator-auth/mail-proof-reservation.mjs": "42ce1f4fa017a4b2311cd4c184db4669efafc4b6bd79c76b4967c60c69225799"
       },
       "modes": {
         "modules/operator-auth/mail-proof-reservation.mjs": "100644"
@@ -3267,7 +3267,7 @@
     {
       "path": "modules/operator-auth/mail-proof-route.mjs",
       "originPath": "modules/operator-auth/mail-proof-route.mjs",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/mail-proof-route.mjs": "a5db19841d0442c37ab120148bcf6a202ab58fbc55d4b4929d9add5ae5f7031c"
       },
@@ -3281,9 +3281,9 @@
     {
       "path": "modules/operator-auth/mail-proof.mjs",
       "originPath": "modules/operator-auth/mail-proof.mjs",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
-        "modules/operator-auth/mail-proof.mjs": "5f964290a4fd468b91c06bc4f868f5536f7b1f0b37249bbd2698f48ea9f067cc"
+        "modules/operator-auth/mail-proof.mjs": "abff3c795f15d4ccc8bc8c8ee22bc9feaff97236f00c5aa39feacedc15611dd5"
       },
       "modes": {
         "modules/operator-auth/mail-proof.mjs": "100644"
@@ -3295,7 +3295,7 @@
     {
       "path": "modules/operator-auth/owner-key.mjs",
       "originPath": "modules/operator-auth/owner-key.mjs",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/owner-key.mjs": "d05f9408c441cdbd2733d20a452ffb7f8d38a94dd25af06947ba325076cab09b"
       },
@@ -3309,7 +3309,7 @@
     {
       "path": "modules/operator-auth/owner-signin-grant.mjs",
       "originPath": "modules/operator-auth/owner-signin-grant.mjs",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/owner-signin-grant.mjs": "739808e5ad58b982d7d40a0ce2dc3836b90d57f515d8ce904cf6cf90965ed745"
       },
@@ -3323,7 +3323,7 @@
     {
       "path": "modules/operator-auth/page.mjs",
       "originPath": "modules/operator-auth/page.mjs",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/page.mjs": "c17c0a1e508780a96b392c8b2985a76cf7e7b6bf07e73466a52ab74f313b8497"
       },
@@ -3337,7 +3337,7 @@
     {
       "path": "modules/operator-auth/policy.d.mts",
       "originPath": "modules/operator-auth/policy.d.mts",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/policy.d.mts": "c0e46fcab9ce8626b8da53f88561eb00a1e83e9460fd91407a32a2daf605c4cf"
       },
@@ -3351,7 +3351,7 @@
     {
       "path": "modules/operator-auth/policy.mjs",
       "originPath": "modules/operator-auth/policy.mjs",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/policy.mjs": "d535aba35621d333cd6faae49fc3c6cb72e1d5718741f02d363cbe3e8eaf153c"
       },
@@ -3365,9 +3365,9 @@
     {
       "path": "modules/operator-auth/README.md",
       "originPath": "modules/operator-auth/README.md",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
-        "modules/operator-auth/README.md": "a4feee40d1585bd8245242c05086388fb1302e115de4735d90ccd7067a439633"
+        "modules/operator-auth/README.md": "ccf809eac858b9ff1a8f1dca8a731372dbdb8e9cd421734ea130c4ef04a3433f"
       },
       "modes": {
         "modules/operator-auth/README.md": "100644"
@@ -3379,7 +3379,7 @@
     {
       "path": "modules/operator-auth/rejected-response.mjs",
       "originPath": "modules/operator-auth/rejected-response.mjs",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/rejected-response.mjs": "38c4e7621901173d0bca9bc62587486951ce24d2e0e31e97f26e1dfe406c9726"
       },
@@ -3393,7 +3393,7 @@
     {
       "path": "modules/operator-auth/representation.mjs",
       "originPath": "modules/operator-auth/representation.mjs",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/representation.mjs": "206c3ae542e00687c2ee6c09a2e3466827c7eb58a97d10779cbeca1af945dcb3"
       },
@@ -3407,9 +3407,9 @@
     {
       "path": "modules/operator-auth/routes.mjs",
       "originPath": "modules/operator-auth/routes.mjs",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
-        "modules/operator-auth/routes.mjs": "e412107e20c4c985c1d137b9c4cf506b840e43a55dff0ab519b3fc2404b69bf5"
+        "modules/operator-auth/routes.mjs": "ddca6d3b5924ab9d512601a83899f0f9d7c7ec9f21cf2b71fc98bf11b9a663a5"
       },
       "modes": {
         "modules/operator-auth/routes.mjs": "100644"
@@ -3421,9 +3421,9 @@
     {
       "path": "modules/operator-auth/signin/index.d.mts",
       "originPath": "modules/operator-auth/signin/index.d.mts",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
-        "modules/operator-auth/signin/index.d.mts": "01890deff550fa14e98626a5b48bf908ab1081d5d67f89540f8f3bc768d610ff"
+        "modules/operator-auth/signin/index.d.mts": "b675e97e19ae51102ed6d803b91d9ae5b182df6051ccca9d294de73b830aa00a"
       },
       "modes": {
         "modules/operator-auth/signin/index.d.mts": "100644"
@@ -3435,9 +3435,9 @@
     {
       "path": "modules/operator-auth/signin/index.mjs",
       "originPath": "modules/operator-auth/signin/index.mjs",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
-        "modules/operator-auth/signin/index.mjs": "4b08fb512f8cc07cf823ca079a48acc3eafaf54e5ebace6deef26bf0d1336b87"
+        "modules/operator-auth/signin/index.mjs": "c9af6ed7f0b3e1f7b801e14804950956706e1fa2329c254e0e8c03523158fa6f"
       },
       "modes": {
         "modules/operator-auth/signin/index.mjs": "100644"
@@ -3449,7 +3449,7 @@
     {
       "path": "modules/operator-auth/signin/one-click.mjs",
       "originPath": "modules/operator-auth/signin/one-click.mjs",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/signin/one-click.mjs": "6082bf5da18b31f591b67a655d9d5105344a3133a2c513b97dd5dfef30edbe3e"
       },
@@ -3463,7 +3463,7 @@
     {
       "path": "modules/operator-auth/terminal-guidance.mjs",
       "originPath": "modules/operator-auth/terminal-guidance.mjs",
-      "revision": "e26d9cc6697772b6444498cb0c417ba61ce10cd8",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/operator-auth/terminal-guidance.mjs": "43f302632eb951fe6dad47d32e5f35b5ba159067f0b1b3445a28960a1fb29487"
       },
@@ -4301,9 +4301,9 @@
     {
       "path": "modules/agent-door/answers.ts",
       "originPath": "modules/agent-door/answers.ts",
-      "revision": "508550b6edc836ce44d21d4ce1394526fff5fb35",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
-        "modules/agent-door/answers.ts": "4dd62d84d5a48614f165157253be73dcd15add767728d5c19b116983f6d022b3"
+        "modules/agent-door/answers.ts": "2ae92574ff46a79bae0ac7e5bce59150a01990b1e559a84cba83240cc356ea14"
       },
       "modes": {
         "modules/agent-door/answers.ts": "100644"
@@ -4315,7 +4315,7 @@
     {
       "path": "modules/agent-door/explain.ts",
       "originPath": "modules/agent-door/explain.ts",
-      "revision": "508550b6edc836ce44d21d4ce1394526fff5fb35",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/agent-door/explain.ts": "e80affdb0e3fb2a22afe24496657e0e5c3a4dd0a3c9a57955c3ce130d95350ae"
       },
@@ -4329,7 +4329,7 @@
     {
       "path": "modules/agent-door/queue.ts",
       "originPath": "modules/agent-door/queue.ts",
-      "revision": "508550b6edc836ce44d21d4ce1394526fff5fb35",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/agent-door/queue.ts": "0b5ef03a310e3cd1dfe9300311654b610eb4e094f2951ffa41413296cb501c54"
       },
@@ -4343,7 +4343,7 @@
     {
       "path": "modules/agent-door/schema/saved-authority.sql",
       "originPath": "modules/agent-door/schema/saved-authority.sql",
-      "revision": "508550b6edc836ce44d21d4ce1394526fff5fb35",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/agent-door/schema/saved-authority.sql": "fbfb7e862901ea4d5d5c044bb5c18474561b939c787febbc5bb248f40f02bc1b"
       },
@@ -4357,7 +4357,7 @@
     {
       "path": "modules/agent-door/schema/business-stop.sql",
       "originPath": "modules/agent-door/schema/business-stop.sql",
-      "revision": "508550b6edc836ce44d21d4ce1394526fff5fb35",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/agent-door/schema/business-stop.sql": "f540d78d2421dd15b8fa5a69770ca690640386ee8cd369d7e723a04dcbb87393"
       },
@@ -4371,9 +4371,9 @@
     {
       "path": "modules/agent-door/fixed-read.ts",
       "originPath": "modules/agent-door/fixed-read.ts",
-      "revision": "508550b6edc836ce44d21d4ce1394526fff5fb35",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
-        "modules/agent-door/fixed-read.ts": "944525d7417dfccdeb535db9468bb4cec08a733a9deef7cbceb7f6c9129119db"
+        "modules/agent-door/fixed-read.ts": "c725b3dc9269916cf6f36f4425eae43eb4c347c89fdd0c4553a8723dd7c843ad"
       },
       "modes": {
         "modules/agent-door/fixed-read.ts": "100644"
@@ -4385,7 +4385,7 @@
     {
       "path": "modules/agent-door/saved-authority.ts",
       "originPath": "modules/agent-door/saved-authority.ts",
-      "revision": "508550b6edc836ce44d21d4ce1394526fff5fb35",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/agent-door/saved-authority.ts": "711b42a6c6d6848d70805b10ae5b5e891a17343be61f5bd4d0d962d6850b0acb"
       },
@@ -4408,7 +4408,7 @@
     {
       "path": "modules/agent-door/native-write.ts",
       "originPath": "modules/agent-door/native-write.ts",
-      "revision": "508550b6edc836ce44d21d4ce1394526fff5fb35",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/agent-door/native-write.ts": "27eac36731681fc03dd0c7ee5b447615d3e90d4d5573d06ec7281c085edcd79e"
       },
@@ -4422,7 +4422,7 @@
     {
       "path": "modules/agent-door/approval-stages.ts",
       "originPath": "modules/agent-door/approval-stages.ts",
-      "revision": "508550b6edc836ce44d21d4ce1394526fff5fb35",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/agent-door/approval-stages.ts": "70dfe1653eb920558787b9401407c917e457e3b9706d01b9a46db9a509d340d8"
       },
@@ -4436,7 +4436,7 @@
     {
       "path": "modules/agent-door/tool-list.ts",
       "originPath": "modules/agent-door/tool-list.ts",
-      "revision": "508550b6edc836ce44d21d4ce1394526fff5fb35",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/agent-door/tool-list.ts": "5b97d60ba2fec6d06fc708d1cc3cf2f324cfbffd20f8f38e63aaad80aa020494"
       },
@@ -4450,7 +4450,7 @@
     {
       "path": "modules/agent-door/schema-words.ts",
       "originPath": "modules/agent-door/schema-words.ts",
-      "revision": "508550b6edc836ce44d21d4ce1394526fff5fb35",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/agent-door/schema-words.ts": "1a71c9061c14cc1112615579626165b7ade19fe00626d4030a546b63e3d17133"
       },
@@ -4473,7 +4473,7 @@
     {
       "path": "modules/agent-door/pairing.ts",
       "originPath": "modules/agent-door/pairing.ts",
-      "revision": "508550b6edc836ce44d21d4ce1394526fff5fb35",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/agent-door/pairing.ts": "c5ae68f3e19c1d3bd668dfdc0d81b602533f030802b9855f9198acff26710b1d"
       },
@@ -4487,7 +4487,7 @@
     {
       "path": "modules/agent-door/policy-head.ts",
       "originPath": "modules/agent-door/policy-head.ts",
-      "revision": "508550b6edc836ce44d21d4ce1394526fff5fb35",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/agent-door/policy-head.ts": "800c5996735d5281e2c55b9cd4d297b8a7e8c2b465eb55db3f94fab2cd7b2120"
       },
@@ -4501,7 +4501,7 @@
     {
       "path": "modules/agent-door/arguments.ts",
       "originPath": "modules/agent-door/arguments.ts",
-      "revision": "508550b6edc836ce44d21d4ce1394526fff5fb35",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/agent-door/arguments.ts": "993b674f976b8cb42f8dc8aa5a65fcfe2a4e492a45581dd59058db97f2f99707"
       },
@@ -4524,7 +4524,7 @@
     {
       "path": "modules/agent-door/policy-input.ts",
       "originPath": "modules/agent-door/policy-input.ts",
-      "revision": "508550b6edc836ce44d21d4ce1394526fff5fb35",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
       "files": {
         "modules/agent-door/policy-input.ts": "32c8897d6faded235e0b7cd058946971f31c69c48804d72678e75936a8df7226"
       },
@@ -4533,6 +4533,20 @@
       },
       "originFiles": [
         "modules/agent-door/policy-input.ts"
+      ]
+    },
+    {
+      "path": "modules/agent-door/held-payload.ts",
+      "originPath": "modules/agent-door/held-payload.ts",
+      "revision": "80735bef18e82394b7cd0afaf22f7df7158a03b8",
+      "files": {
+        "modules/agent-door/held-payload.ts": "beea7c5746099f36a2ec939bda6a9c925df93dd40a0466583ec1dba432f43ee5"
+      },
+      "modes": {
+        "modules/agent-door/held-payload.ts": "100644"
+      },
+      "originFiles": [
+        "modules/agent-door/held-payload.ts"
       ]
     }
   ],

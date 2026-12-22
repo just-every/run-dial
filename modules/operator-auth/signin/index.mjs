@@ -44,7 +44,7 @@ const hidden = returnTo => `<input type="hidden" name="returnTo" value="${escape
  * links(request) may return [{ href, label }] shown under the form (same-origin paths only).
  * `?login_hint=<email>` prefills the email field of the email-link form.
  */
-export function createSignInHandler(auth, { setup, links, note, defaultReturnTo = '/app' } = {}) {
+export function createSignInHandler(auth, { setup, links, note, showOwnerKeyLink, defaultReturnTo = '/app' } = {}) {
   const path = new URL(auth.presentation.signInPath, 'https://signin.invalid').pathname;
   return async function signIn(request) {
     const url = new URL(request.url);
@@ -77,7 +77,7 @@ export function createSignInHandler(auth, { setup, links, note, defaultReturnTo 
     for (const link of (await links?.(request)) ?? []) {
       if (typeof link?.href === 'string' && /^\/(?!\/)[^\s\\]*$/.test(link.href) && typeof link.label === 'string') parts.push(`<p class="secondary-link"><a href="${escapeHtml(link.href)}">${escapeHtml(link.label)}</a></p>`);
     }
-    if (auth.ownerKey) parts.push(`<p class="secondary-link"><a href="${OWNER_KEY_SIGNIN_PATH}">Sign in with your owner key</a></p>`);
+    if (auth.ownerKey && showOwnerKeyLink !== false) parts.push(`<p class="secondary-link"><a href="${OWNER_KEY_SIGNIN_PATH}">Sign in with your owner key</a></p>`);
     const firstOwner = await setup?.(request);
     if (firstOwner) {
       parts.push(`<h2>Set up the first owner</h2><p>${escapeHtml(firstOwner.instructions ?? 'Use the setup token from your deployment.')}</p><form method="post" action="/auth/bootstrap">${hidden(returnTo)}<label for="setup-name">Your name</label><input id="setup-name" name="displayName" autocomplete="name" required maxlength="120"><label for="setup-token">Setup token</label><input id="setup-token" name="token" type="password" autocomplete="off" required><button type="submit">Create owner and sign in</button></form>`);

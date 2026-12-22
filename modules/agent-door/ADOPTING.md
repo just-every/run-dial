@@ -696,10 +696,23 @@ archive carrying door tables as private and preserve later denials on restore. T
 removes the binding except for successful reads, which still need it for a
 fresh authorized read. During scheduled maintenance expire overdue pending
 rows and remove completed read bindings after their deadline. Retain executing
-rows until reconciled. Preserve replay claims and the existing 30-day window
-for completed calls. Keep denials through token expiry, including across
+rows until reconciled. The door drops a held call's arguments and personal
+summary fields itself once the call can no longer run. Call `expireReplayCalls`
+from scheduled maintenance so an undecided call on an idle installation lets go
+of them too; it also clears rows an older door left. No migration is needed.
+Preserve replay claims and the existing 30-day window for completed calls. Keep denials through token expiry, including across
 restore. Include the subject ID and saved JSON in the native erasure map.
 The existing approval tombstone replaces that JSON, marks and result together.
+
+A seed whose own erase does not use `agentErasureStatements` adds
+`heldCallErasure(db, values)` to the same D1 batch. `values` are the person's
+ids, email addresses and phone numbers as stored, each at least five characters.
+A waiting call that names one is closed and never runs; a finished one keeps its
+tool, people, times and outcome only. Repeats answer `subject_erased`. Matching
+is by text: it cannot see inside an encoded file, and a waiting call that also
+carries other people is closed for all of them. A call running at that moment is
+skipped, so run the erase again if one was.
+
 Apply the native erasure fence inside the primary write as well.
 
 For rollback, close admission and drain again. Keep the migration, denial

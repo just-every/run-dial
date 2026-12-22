@@ -47,7 +47,7 @@ export function ownerMailProof({ config, store, clock, mailSender, deployment })
 
     const key = `mail-proof:${nonce}`;
     const window = Math.floor(expiresAt / (config.limitWindowSeconds * 1000));
-    if (!await reserveProof(store, mode, key, window, config.OWNER_EMAIL)) {
+    if (!await reserveProof(store, mode, key, window, config.OWNER_EMAIL, config.ownerMailRestoreGenerationSql)) {
       if (await store.first('SELECT key FROM oa_limits WHERE key=?', [key])) deny('invalid_mail_proof', 403);
       return { ...proof, status: 'unverified' };
     }

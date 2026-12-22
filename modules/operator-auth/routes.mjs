@@ -1,7 +1,7 @@
 import { terminalHelp } from './terminal-guidance.mjs';
 import { rejectedResponse } from './rejected-response.mjs';
 import { identitySettingsPage } from './accounts/settings-page.mjs';
-import { settingsRefusalPage } from './page.mjs';
+import { pageResponse, settingsRefusalPage } from './page.mjs';
 import { representation } from './representation.mjs';
 import { confirmationResponse } from './identity/email-link/confirmation.mjs';
 import { createOidcHandler } from './identity/oidc/index.mjs';
@@ -32,11 +32,15 @@ export function createAuthHandler(auth) {
   const handleAuth = async function(request) {
     const url = new URL(request.url);
     const path = url.pathname;
-    let form = false;
+    let form = false, opening = false;
     try {
       const providerResponse = await oidc?.(request);
       if (providerResponse) return providerResponse;
       if (!path.startsWith('/auth/')) return null;
+      if (path === '/auth/business-open' && auth.businessOpen) {
+        opening = request.method === 'POST';
+        return await auth.businessOpen.begin(request);
+      }
       if (path === MAIL_PROOF_PATH) return await mailProofRoute(request, url, auth.ownerMailProof);
       if (path === '/auth/one-click' && auth.oneClick) {
         const value = await auth.oneClick.enter(request, readParameters(url.searchParams));
@@ -120,7 +124,12 @@ export function createAuthHandler(auth) {
           return form ? seeOther(notice(auth, 'sent', { returnTo: safeReturnTo(input.returnTo) === '/app' ? undefined : safeReturnTo(input.returnTo), provider: result.requiredProvider })) : json(result, 202);
         }
         case '/auth/confirm': { const value = await auth.confirmLink(request, input); return seeOther(value.returnTo, value.cookie); }
-        case OWNER_SIGNIN_PATH: { const value = await auth.confirmOwnerSignIn(request, input); return seeOther(value.returnTo, value.cookie); }
+        case OWNER_SIGNIN_PATH: {
+          opening = !!auth.businessOpen && Object.hasOwn(input, 'businessOpen');
+          const value = opening
+            ? await auth.businessOpen.complete(request, input) : await auth.confirmOwnerSignIn(request, input);
+          return seeOther(value.returnTo, value.cookie);
+        }
         case '/auth/email': return json(await auth.changeEmail(request, input));
         case '/auth/display-name': return json(await auth.changeDisplayName(request, input));
         case '/auth/review-session': { const value = await auth.issueReviewSession(request, input); return seeOther(value.returnTo, value.cookie); }
@@ -142,6 +151,14 @@ export function createAuthHandler(auth) {
         case '/auth/providers/relink': return json(await auth.relinkProvider(request, input));
       }
     } catch (error) {
+      if (opening && error instanceof AuthError && representation(request) === 'html') {
+        const mismatch = error.code === 'account_mismatch';
+        return pageResponse({ branding: auth.presentation, status: error.status,
+          heading: mismatch ? 'You’re signed in with a different account' : 'Couldn’t open this tool',
+          content: mismatch
+            ? '<p>Your account hasn’t changed. To open this tool as the owner, sign out here first, then open it again from the Business.</p><a class="action" href="/app">Go to your account</a>'
+            : '<p>Return to the Business and press Open again.</p>' });
+      }
       if (['/auth/settings/identity', '/auth/settings/business'].includes(path) && representation(request) === 'html') {
         const code = error instanceof AuthError ? error.code : 'auth_unavailable';
         const status = error instanceof AuthError ? error.status : 503;

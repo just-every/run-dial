@@ -78,6 +78,15 @@ export function schemaValid(schema: unknown): schema is JsonSchema {
   try { return jsonValue(schema) && check(schema) } catch { return false }
 }
 
+// Unicode characters, counted without a copy: an array of them is many times the size of a file.
+function characters(text: string): number {
+  let count = text.length
+  for (let at = 1; at < text.length; at++) {
+    if ((text.charCodeAt(at) & 0xfc00) === 0xdc00 && (text.charCodeAt(at - 1) & 0xfc00) === 0xd800) { count--; at++ }
+  }
+  return count
+}
+
 function equal(left: unknown, right: unknown): boolean {
   if (left === right) return true
   if (Array.isArray(left) && Array.isArray(right)) return left.length === right.length && left.every((item, index) => equal(item, right[index]))
@@ -210,7 +219,7 @@ function checkSchema(schema: JsonSchema, value: unknown, collect?: Report): bool
         }
       }
       if (typeof item === 'string') {
-        const length = Array.from(item).length
+        const length = node.minLength === undefined && node.maxLength === undefined ? 0 : characters(item)
         if (typeof node.minLength === 'number' && length < node.minLength && fails(() => `at least ${count(node.minLength, 'character')} long`)) return false
         if (typeof node.maxLength === 'number' && length > node.maxLength && fails(() => `at most ${count(node.maxLength, 'character')} long`)) return false
         if (typeof node.pattern === 'string' && !new RegExp(node.pattern, 'u').test(item) && fails(() => patternName(node.pattern as string))) return false

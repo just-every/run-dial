@@ -51,8 +51,6 @@ try {
     if (group === "build") {
       // rer verify also performs these native checks after verify:app. Use the
       // pinned CLI implementations and its actual adapter declarations here.
-      const { useRecordedDoorConformance } = await import("./door-conformance.mjs");
-      useRecordedDoorConformance(process.cwd());
       const { resolveProject } = await import("@runeditrun/rer/internal/cli/project.mjs");
       const { checkHostedOutput } = await import("@runeditrun/rer/internal/cli/hosted-output.mjs");
       const { checkAgentDoor } = await import("@runeditrun/rer/internal/cli/agent-door.mjs");

@@ -65,21 +65,25 @@ export function headerName(value: string | null): string | null {
 export async function parseRequest(rt: Runtime, request: Request): Promise<Rpc | Response> {
   if (request.headers.has('origin') && request.headers.get('origin') !== rt.options.origin) return rpcError(null, -32600, said(rt, 'origin_refused', { from: request.headers.get('origin') }), 403)
   if (new URL(request.url).searchParams.has('access_token')) return rpcError(null, -32001, said(rt, 'token_in_query'), 401, challenge(rt))
-  const max = rt.options.limits!.maxBodyBytes!
-  if (Number(request.headers.get('content-length')) > max) return rpcError(null, -32600, said(rt, 'body_too_large', { max_bytes: max }), 413)
-  const reader = request.body?.getReader(), chunks: Uint8Array[] = []; let length = 0
+  const max = rt.options.limits!.maxBodyBytes!, sent = Number(request.headers.get('content-length'))
+  const tooLarge = (fields: { sent_bytes?: number } = {}) => rpcError(null, -32600, said(rt, 'body_too_large', { max_bytes: max, ...fields }), 413)
+  if (sent > max) return tooLarge({ sent_bytes: sent })
+  // Decode as it arrives: a large file is then held once, as text, and not also as bytes.
+  const reader = request.body?.getReader(), decoder = new TextDecoder('utf-8', { fatal: true }); let length = 0, text = '', readable = true
+  const decode = (bytes?: Uint8Array) => { try { text += bytes ? decoder.decode(bytes, { stream: true }) : decoder.decode() } catch { readable = false } }
   if (reader) while (true) {
     const chunk = await reader.read()
     if (chunk.done) break
     length += chunk.value.byteLength
-    if (length > max) { await reader.cancel(); return rpcError(null, -32600, said(rt, 'body_too_large', { max_bytes: max }), 413) }
-    chunks.push(chunk.value)
+    if (length > max) { await reader.cancel(); return tooLarge() }
+    if (readable) decode(chunk.value)
   }
+  if (readable) decode()
   let rpc: Rpc
   try {
-    const bytes = new Uint8Array(length); let offset = 0
-    for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.length }
-    rpc = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)) as Rpc
+    if (!readable) throw new Error()
+    rpc = JSON.parse(text) as Rpc
+    text = ''
     if (!rpc || typeof rpc !== 'object' || Array.isArray(rpc) || rpc.jsonrpc !== '2.0' || typeof rpc.method !== 'string' ||
       (rpc.params !== undefined && (!rpc.params || typeof rpc.params !== 'object' || Array.isArray(rpc.params))) ||
       (rpc.id !== undefined && rpc.id !== null && typeof rpc.id !== 'string' && typeof rpc.id !== 'number')) throw new Error()

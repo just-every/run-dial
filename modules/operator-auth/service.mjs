@@ -29,7 +29,7 @@ export function createOperatorAuth(options) {
   if (typeof clientIp !== 'function') throw new AuthError('client_ip_required', 503);
   if (!hooks || typeof hooks !== 'object' || ['beforeMagicLink', 'afterConfirm', 'rateCorrelation'].some(name => hooks[name] !== undefined && typeof hooks[name] !== 'function')) throw new AuthError('invalid_configuration', 503);
   if (Object.hasOwn(options, 'accounts') || Object.hasOwn(options, 'proofs')) return createNativeAuth({ db, config, accounts: nativeAccounts, proofs, mailSender, clientIp, clock, hooks, fetch, waitUntil });
-  const store = new AuthStore(db);
+  const store = new AuthStore(db, config.ownerMailRestoreGenerationSql);
   const sessions = oaSessions({ config, store, clock });
   const { hash, newSession, completed, authenticate } = sessions;
   const accounts = createOaAccounts({ config, store, clock, sessions, rolePolicy });

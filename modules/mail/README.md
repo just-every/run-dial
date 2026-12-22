@@ -289,8 +289,9 @@ fetches, configure `global_fetch_strictly_public`; the optional binding avoids
 that public fetch requirement. Neither path changes the signature contract.
 
 Messaging requires exactly one `to` recipient and a granted `kind` (`auth`,
-`transactional`, `bulk`). It carries optional RFC3339 `expiresAt`; direct providers
-reject these service-only fields because they cannot promise expiry. Base
+`transactional`, `bulk`). The `rer` relay takes the same `kind`, optionally, and
+other providers ignore it. Messaging also carries optional RFC3339 `expiresAt`;
+other providers reject it because they cannot promise expiry. Base
 preserves attachment bytes and prepares unsubscribe headers before signing.
 Applications own consent, unsubscribes, business ledgers and retry scheduling.
 A rate-limited `retryAfter` is an absolute epoch timestamp in seconds. A synchronous

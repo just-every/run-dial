@@ -5,8 +5,8 @@ verb with its scope, possible classes and contract clauses.
 
 Dial mounts one copied `createAgentDoor` in the production Worker, inside native
 archive admission and ahead of application authentication and setup redirects.
-The CLI stays on `rer-v0.2.245`. The door uses Base commit
-`508550b6edc836ce44d21d4ce1394526fff5fb35`. The copy record acknowledges
+The CLI is `rer-v0.2.273`. The door is the copy it ships, Base commit
+`80735bef18e82394b7cd0afaf22f7df7158a03b8`. The copy record acknowledges
 Dial's native receipt admission, event visibility and unit fixture adaptations,
 its handling of approvals saved before migration 0108, and its words for a
 field declared only to refuse it. A refused call names each wrong argument and

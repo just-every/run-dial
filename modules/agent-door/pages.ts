@@ -63,6 +63,7 @@ function actionSummary(summary: ApprovalDisplaySummary | undefined, display?: Mo
   if (summary.role) lines.push(`<p>Role: ${escape(summary.role)}</p>`)
   if (summary.items?.length) lines.push(`<ul class="items">${summary.items.map(item => `<li>${escape(item)}</li>`).join('')}</ul>`)
   if (target?.id) lines.push(`<p class="id">ID ${escape(target.id)}</p>`)
+  if (summary.withheld) lines.push('<p class="muted">Contents and personal details are not kept once a request is closed.</p>')
   return `<div data-approval-summary>${lines.join('')}${record(target?.id)}</div>`
 }
 

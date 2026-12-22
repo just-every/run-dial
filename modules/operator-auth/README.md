@@ -132,7 +132,9 @@ version), domain rules in `oa_domain_rules`. `auth.accounts` exposes it and
 | `/auth/providers/unlink`, `/auth/providers/relink` | POST | provider; owner only, step-up |
 | `/auth/oidc/<id>/start`, `/auth/oidc/<id>/callback` | POST / GET | each provider's own routes (see [identity/oidc](identity/oidc/README.md)) |
 | `/auth/owner-signin?token=…` | GET/HEAD | 200 owner sign-in confirmation for a live `rer signin` link, or 400 invalid/used/expired; **no writes** |
-| `/auth/owner-signin` | POST | token; consume once for the active owner it names, 303 with cookie; see "Owner sign-in without mail" |
+| `/auth/business-open` | HEAD | No-store capability probe for a mounted, migrated OA installation |
+| `/auth/business-open` | POST | Business form navigation, returns a browser proof and the tool’s own auto-submitting form |
+| `/auth/owner-signin` | POST | Business grant ID with its browser proof, or a manual owner link token; consume once for the active owner it names, 303 with cookie; see "Owner sign-in without mail" |
 | `/auth/owner-key` | GET / POST | the signed-in active owner's key page; POST makes a new owner key (shown once, 201) and ends the earlier one; signed out, 303 to sign-in; see "The owner key" |
 | `/auth/owner-key/signin` | GET / POST | key; GET shows the form; POST mints a one-time owner grant and completes it (303 with cookie), or 400 `invalid_owner_key` |
 | `/auth/email` | POST | email; the signed-in operator's own sign-in email; fresh step-up proof; 409 `email_in_use` |
@@ -343,12 +345,31 @@ credential. The product name is escaped in HTML and is plain text in the subject
 and text part. Delivery results still control revocation as described below.
 
 Mail consumes actual IF-056-MAIL-v1 `createMailSender(config).send(message)`;
-`deliveryId` is the token record UUID. No parallel transport or implicit outbox
+`deliveryId` is the token record UUID. Sign-in and confirmation links carry
+`kind: 'auth'`, so a relay can tell mail the person asked for; an invitation carries
+no `kind`. Refresh `modules/mail` together with this module: an older copy refuses
+`kind`, and the link then goes without it. No parallel transport or implicit outbox
 exists. Missing or failing transport revokes the link and reports
 `mail_unavailable`; retries require a new link. An uncertain result keeps the link live, single use, and answers as
 sent. An owner's invitation is the one exception to revocation: its link stays live and is handed to that owner
 (see `/auth/invite`). Explicit development results are
 accepted only in local mode. Auth never claims mailbox receipt.
+
+Editions that keep a nonportable `oa_owner_mailboxes` row and a durable local
+restore sequence can set `AuthConfig.ownerMailRestoreGenerationSql`. Supply a
+static, parameter-free SELECT from edition source that returns one nonnegative
+SQLite INTEGER named `generation` on the auth database. Every committed
+restore, including one by a supported predecessor, must advance the sequence
+in the restore transaction. It must survive retention. Return no rows or NULL
+when the edition cannot determine the generation. Use zero for a known fresh
+installation only.
+
+Use the same config for `createOperatorAuth`, `createIdpOwnerClaimHandler`
+and a separately mounted `createOwnerMailProofHandler`. Native account
+adapters using `verifiedOwnerMailboxStatements` pass the query as its fourth
+argument. Base evaluates the query in the verified session or grant batch and
+again in the nonce reservation. Missing or ambiguous generations authorize
+zero deliveries. Without this option Base uses its local mail authority table.
 
 Identity providers verify the whole protocol and hand the admission a verified
 principal; [identity/oidc/README.md](identity/oidc/README.md) describes them. The
@@ -516,6 +537,41 @@ requiring the real proof described above.
 Creating a server-declared owner dev persona also requires the signed-in owner's
 fresh local proof in addition to the checkout key. Its creation repeats the actor
 session/version fence in the database write.
+
+## Opening a tool from the Business
+
+For hosted OA accounts with a real `oa_operators` table, apply
+`accounts/schema/business-open.sql` under a new migration number, after
+`owner-signin.sql`. Mount both paths above and preserve the response CSP,
+cookies, form body and Origin. Native account adapters and operator views need
+their own integration. Keep any product-specific MFA checks on the final POST.
+Include the grant in product-specific erasure plans by operator ID. The
+delete trigger also removes transient grants under older plans. Portability
+excludes the table and clears outstanding grants at restore.
+
+The Business authorizes the owner’s Open against its current installation and
+writes a separate row in the tool’s own D1. A bare HEAD returns 204 with
+`RER-Business-Open: 1` when the running handler and both tables are present.
+The issuer must verify the destination independently. A failed probe with the
+new table present stops issuance. For rollback restore the prior issuer first.
+Pre-Business-Open issuers and positively identified unmigrated tools keep
+the manual confirmation flow.
+
+The issuer must mint only for the active owner whose ID matches the current
+`oa_bootstrap` singleton claim. Both tool POSTs and the session insert require
+that same match. Co-owners may exist. A missing or invalid claim stops automatic
+entry even with just one remaining owner. Never substitute another operator or
+issue a manual link on this failure. Agent pairing grants no sign-in authority.
+
+Only a top-level form POST from the recorded HTTPS issuer to the exact tool
+origin can start this exchange. The token stays out of URLs. The tool returns
+a script restricted by hash and a short-lived HttpOnly proof bound to this
+grant. The same-origin owner POST sees the current account even when its Lax
+cookie was absent on the first POST. It refuses an account switch, rechecks
+the claimed owner, version, allow list, origins and at most
+60-second lifetime, and consumes the grant once with the native session and
+`owner:business-open` audit entry. This grants no step-up or mailbox proof.
+Email, invitation and manual sign-in links still require confirmation.
 
 ## Owner sign-in without mail (`rer signin`)
 
@@ -726,6 +782,9 @@ and browser checks.
 The sign-in page fills in its email field from `?login_hint=<email>` (a complete
 address; anything else is ignored; never submitted for the visitor), so a link
 from the platform's Open app or a seed's own page can pass the claimed owner.
+For a sign-in alias that cannot serve the owner key destination, pass
+`showOwnerKeyLink: false` to `createSignInHandler`. This hides only the
+secondary link on that page. It leaves the owner key routes unchanged.
 
 Wire `config.branding` with the seed's `productName`, `accentColor` and
 `signInPath`; the defaults are `your workspace`, `#334155` and `/signin`. Pass

@@ -15,6 +15,7 @@ export async function sendRer(config, message, dependencies = {}) {
     text: message.text,
     ...(message.html ? { html: message.html } : {}),
     ...(message.messageKey !== undefined ? { messageKey: message.messageKey } : {}),
+    ...(message.kind !== undefined ? { kind: message.kind } : {}),
     ...rerHeaderFields(message.headers),
   });
   if (new TextEncoder().encode(body).byteLength > 128 * 1024) fail('rer_message_too_large');

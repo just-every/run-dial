@@ -10,6 +10,8 @@ function seconds(value, fallback, max) {
 export function configure(input) {
   let url;
   try { url = new URL(input.origin); } catch { throw new AuthError('invalid_configuration', 503); }
+  const generationSql = input.ownerMailRestoreGenerationSql;
+  if (generationSql !== undefined && (typeof generationSql !== 'string' || !generationSql.trim())) throw new AuthError('invalid_configuration', 503);
   const local = input.local === true;
   if (url.origin !== input.origin || url.username || url.password || (local ? (!isLoopbackHost(url.hostname) || !['http:', 'https:'].includes(url.protocol)) : url.protocol !== 'https:')) throw new AuthError('invalid_configuration', 503);
   if (typeof input.SESSION_SECRET !== 'string' || input.SESSION_SECRET.length < 32 || input.SESSION_SECRET.length > 1024) throw new AuthError('invalid_configuration', 503);

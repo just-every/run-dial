@@ -138,7 +138,7 @@ export function validateMessage(message, provider) {
     if (!['auth', 'transactional', 'bulk'].includes(message.kind)) fail('invalid_message_kind');
     if (!Array.isArray(message.to) || message.to.length !== 1 || message.cc !== undefined || message.bcc !== undefined) fail('messaging_one_recipient_required');
     if (message.expiresAt !== undefined) rfc3339(message.expiresAt, 'invalid_message_expiry');
-  } else if (provider !== undefined && (message.kind !== undefined || message.expiresAt !== undefined)) fail('unsupported_provider_setting');
+  } else if (provider !== undefined && message.expiresAt !== undefined) fail('unsupported_provider_setting');
   if (message.kind !== undefined && !['auth', 'transactional', 'bulk'].includes(message.kind)) fail('invalid_message_kind');
   if (message.expiresAt !== undefined) rfc3339(message.expiresAt, 'invalid_message_expiry');
   parseAddress(message.from);

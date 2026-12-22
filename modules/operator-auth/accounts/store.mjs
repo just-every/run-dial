@@ -4,7 +4,10 @@ import { providerPinFence, recordProviderPin } from './provider-pin.mjs';
 // RETURNING keys witness each write; D1 meta.changes also counts trigger writes.
 export const operatorColumns = 'id, email, display_name AS displayName, role, status, version, created_at AS createdAt';
 export class AuthStore {
-  constructor(db) { this.db = db; }
+  constructor(db, ownerMailRestoreGenerationSql) {
+    this.db = db;
+    this.ownerMailRestoreGenerationSql = ownerMailRestoreGenerationSql;
+  }
   statement(sql, args = []) { return this.db.prepare(sql).bind(...args); }
   async first(sql, args = []) { return this.statement(sql, args).first(); }
   async run(sql, args = []) { return this.statement(sql, args).run(); }

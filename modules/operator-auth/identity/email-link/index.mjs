@@ -53,7 +53,9 @@ export function createEmailLinkLifecycle({ config: input, clock = Date.now, mail
     try {
       result = await mailSender.send({ deliveryId: token.id, from: config.MAIL_FROM, to: [email],
         ...linkMessage(config, token, url.href),
-        headers: { 'Auto-Submitted': 'auto-generated' } });
+        headers: { 'Auto-Submitted': 'auto-generated' },
+        // The person just asked for this link. An invitation comes unasked, so it says nothing.
+        ...(token.kind === 'invite' ? {} : { kind: 'auth' }) });
     } catch { await revoke(); deny('mail_unavailable', 503); }
     if (result?.status !== 'accepted' && !(result?.status === 'development' && (config.local || demoEffectsEnabled()))) {
       // Even ambiguous delivery cannot leave a valid, unreported auth link.
