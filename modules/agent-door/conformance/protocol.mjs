@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { accessToken, policyEnvelope, renewalEnvelope, seconds } from './crypto.mjs';
 import { AGENT_CLASSES } from './surface.mjs';
+import { auditRows } from './audit-rows.mjs';
 import { phaseFixtures } from './fixtures.mjs';
 import { validToolName } from './tool-name.mjs';
 import { beforeDestruction, erasedAnswer, erasedCall } from './erasure.mjs';
@@ -35,7 +36,11 @@ export function resolveArgs(value, outputs, { unresolved = false, sponsor, fixtu
     throw new Error(`Reference ${value.$from} has no structuredContent in this phase`);
    }
    let result = values.get(key);
-   for (const part of value.pointer.split('/').slice(1)) result = result?.[part.replace(/~1/g, '/').replace(/~0/g, '~')];
+   for (const part of value.pointer.split('/').slice(1)) {
+    const field = part.replace(/~1/g, '/').replace(/~0/g, '~');
+    if (result === null || typeof result !== 'object' || !Object.hasOwn(result, field) || Array.isArray(result) && !/^(0|[1-9]\d*)$/.test(field)) throw new Error('A journey reference is missing');
+    result = result[field];
+   }
    if (result === undefined) throw new Error('A journey reference is missing');
    return structuredClone(result);
   }
@@ -79,9 +84,14 @@ export function createProtocol(context) {
   if (!['approve', 'reject'].includes(action)) throw new Error('Approval decision must be approve or reject');
   const handle = pending.result?._meta?.[APPROVAL], path = `/agents/api/approvals/${encodeURIComponent(handle.id)}`;
   const { approval } = await context.personJson(path);
-  const valid = approval?.id === handle.id && approval.decision_id === pending.decision?.id && approval.revision === pending.decision?.revision && /^[a-f0-9]{64}$/.test(approval.summary_sha256);
+  const valid = approval?.id === handle.id && approval.decision_id === pending.decision?.id && approval.revision === pending.decision?.revision && /^[a-f0-9]{64}$/.test(approval.summary_sha256)
+   && Array.isArray(approval.classes) && isDeepStrictEqual(classIds(approval.classes), classIds(pending.decision.classes));
   context.add(`BASE-AGENT-008.5.summary.${handle.id}`, valid, 'The person approval must expose its exact decision, revision and summary SHA-256.');
   if (!valid) throw new Error('Cannot decide an approval without its exact summary evidence');
+  // Only the person sees the held facts. Join them by class for the exact receipt and execution checks.
+  const heldDecision = { ...pending.decision, classes: pending.decision.classes.map(item => ({
+   ...item, facts: approval.classes.find(entry => entry.class === item.class)?.facts,
+  })) };
   const before = action === 'approve' ? await beforeDestruction(context, approval.tool) : undefined;
   const response = await context.personRequest(`${path}/${action}`, { method: 'POST', body: JSON.stringify({ revision: approval.revision, summary_sha256: approval.summary_sha256 }) });
   const body = await responseBody(response);
@@ -91,16 +101,18 @@ export function createProtocol(context) {
    context.calls.push({ kind: 'approval/execute', name: approval.tool, decision: structuredClone(pending.decision), approvalId: handle.id, erasure, auditId: erasure.id });
   }
   if (response.ok && action === 'approve' && approval.state === 'pending' && ['executed', 'refused'].includes(body.approval?.state)) context.calls.push({
-   kind: 'approval/execute', name: approval.tool, decision: structuredClone(pending.decision), approvalId: handle.id, principal: pending.principal,
+   kind: 'approval/execute', name: approval.tool, decision: heldDecision, approvalId: handle.id, principal: pending.principal,
    state: body.approval.state, code: body.approval.code ?? null,
   });
-  return { ok: response.ok, status: response.status, body, erasure };
+  return { ok: response.ok, status: response.status, body, erasure, heldDecision };
  };
  context.mcp = async (method, params = {}, options = {}) => {
   const client = options.client === undefined ? undefined : context.clients.get(options.client);
   if (options.client !== undefined && !client) throw new Error('A required native client fixture is unavailable');
   const { token = client?.token ?? await accessToken(context), version = VERSION, headers = {}, track = true } = options;
-  const principal = client && options.token === undefined ? { agent: client.agent, clientId: client.clientId, consent: null, sponsor: context.sponsor.id } : undefined;
+  const principal = client && options.token === undefined ? { agent: client.agent, clientId: client.clientId, consent: null, sponsor: context.sponsor.id }
+   : options.consent ? { agent: { id: context.agentId, name: 'Agent door conformance', specialist: context.surface.specialist },
+    clientId: 'rer-agent-conformance', consent: options.consent, sponsor: context.sponsor.id } : context.principal;
   const id = ++requestId, name = method === 'resources/read' ? params.uri : params.name;
   const before = method === 'tools/call' ? await beforeDestruction(context, name) : undefined;
   const response = await context.request('/mcp', { method: 'POST', headers: {
@@ -115,6 +127,7 @@ export function createProtocol(context) {
   if (['tools/call', 'resources/read'].includes(method) && track && erased !== false && (response.status !== 401 || typeof body.error?.data?.code === 'string')) context.calls.push({
    kind: method, name: method === 'resources/read' ? 'resources/read' : params.name,
    args: structuredClone(method === 'resources/read' ? { uri: params.uri } : params.arguments ?? {}),
+   expectedMeasures: options.expectedMeasures,
    decision: structuredClone(decision ?? null), code: errorCode(answer), result: structuredClone(result), principal,
    approval: structuredClone(result?._meta?.[APPROVAL] ?? body.error?.data?.approval ?? null),
    pending: result?.resultType === 'input_required' || method === 'resources/read' && errorCode(answer) === 'approval_required',
@@ -162,10 +175,16 @@ export function createProtocol(context) {
   renewing = (async () => { await postPolicy(await renewalEnvelope(context, adopted)); })();
   try { await renewing; } finally { renewing = undefined; }
  };
- context.adopt = async (document, options = {}) => {
-  const signed = await policyEnvelope(context, document, options);
+ context.adopt = async (document, { captureUnattributed, ...options } = {}) => {
+  const signed = await policyEnvelope(context, document, { revoked: context.adoptedPolicy?.revoked, ...options });
   const body = await postPolicy(signed);
   context.seq = signed.payload.seq; context.revision = signed.payload.revision; context.document = document;
+  // Paired owners may need the acknowledged head to read audit. Snapshot
+  // before even the native-only probes below can append a bound call.
+  if (captureUnattributed) {
+   const { rows } = await auditRows(context, { agents: [null], includeFixtures: true });
+   context.unattributedAuditIds = new Set(rows.map(row => row.id));
+  }
   const actualClasses = body.door?.classes;
   const declared = new Set(context.surface.tools.map(tool => tool.name));
   const shaped = Array.isArray(actualClasses) && new Set(actualClasses.map(row => row?.class)).size === actualClasses.length && actualClasses.every(row =>

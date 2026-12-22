@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ToolRefusal } from "../../modules/agent-door/errors.ts";
+import { nameable } from "../../modules/agent-door/schema-words.ts";
 import { refusal } from "./refusals";
 import type { ClassAndFacts, JsonSchema, JsonSchemaObject, ToolContext, ToolDefinition } from "../../modules/agent-door/types.ts";
 import { checkSchedulingTarget } from "./scheduling-access";
@@ -24,11 +25,18 @@ export function nativeTool<T extends z.ZodType>(definition: Definition<T>): Tool
   const { input, run, classify, summary, revision, authority, authorize, ...rest } = definition;
   const parsed = (args: Record<string, unknown>) => {
     const result = input.safeParse(args);
-    // The schema cannot show a rule that spans fields. Name the field, never its value.
-    const field = result.error?.issues.find(issue => issue.code === "custom" && issue.path.length)?.path.join(".");
-    if (!result.success) throw new ToolRefusal("invalid_arguments", "The arguments do not match this Dial tool's input requirements.", {
-      ...(field ? { field } : {}), next: "Check the tool's inputSchema in tools/list and correct the missing or invalid fields.",
-    });
+    if (!result.success) {
+      // The door has already named whatever the published schema shows. This is a rule it cannot
+      // show: name the field and the rule, never the value or a name the caller invented.
+      const issues = result.error.issues;
+      const issue = issues.find(item => item.path.length) ?? issues[0]!;
+      const named = issue.path.length > 0 && issue.path.every(part => typeof part === "number" || nameable(String(part)));
+      const field = named ? issue.path.join(".") : undefined;
+      const rule = issue.message === "Invalid input" || issue.code === "unrecognized_keys" ? "" : ` ${field ? `${field}: ` : ""}${issue.message}`;
+      throw new ToolRefusal("invalid_arguments", `The arguments do not match this Dial tool's input requirements.${rule}`, {
+        ...(field ? { field } : {}), next: "Check the tool's inputSchema in tools/list and correct the missing or invalid fields.",
+      });
+    }
     return result.data;
   };
   const check = async (ctx: ToolContext, args: Record<string, unknown>) => {

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {readFileSync,readdirSync} from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
 import test from 'node:test';
 
@@ -56,6 +56,37 @@ test('late approval delivery cannot restore an erased result or append an event'
   const append = db.prepare("INSERT INTO agent_door_events(id,uri,event) VALUES(?,?,'{}')");
   assert.equal(append.run('late','https://dial.test/agents/approvals/erased').changes,0);
   assert.equal(append.run('ordinary','https://dial.test/agents/approvals/live').changes,1);
+ } finally {
+  db.close();
+ }
+});
+
+test('approvals opened before the credential was recorded stay open until their deadline, and withdrawals close newer ones', () => {
+ const db = new DatabaseSync(':memory:');
+ try {
+  for (const file of readdirSync(migrations).filter(name => name.endsWith('.sql') && name < '0108').sort()) db.exec(sql(file));
+  const insert = db.prepare('INSERT INTO agent_door_approvals(id,state,saved) VALUES(?,?,?)');
+  const saved = (expires, extra) => JSON.stringify({tool:'dial.profile.save',door:'mcp',key:'k',decision_id:'d',result:{},
+   principal:{agent:{id:'agent'},consent:'consent'},expires_at:new Date(Date.now()+expires).toISOString(),...extra});
+  insert.run('open','pending',saved(600000));
+  insert.run('late','pending',saved(-600000));
+  insert.run('native','pending',saved(600000,{principal:{source:'native',agent:{id:'agent'}}}));
+  insert.run('running','executing',saved(600000));
+
+  db.exec(sql('0108_agent_saved_authority.sql'));
+
+  const read = id => { const row = db.prepare('SELECT state,saved FROM agent_door_approvals WHERE id=?').get(id); return {state:row.state,earlier:JSON.parse(row.saved).earlierDoor}; };
+  assert.deepEqual(read('open'),{state:'pending',earlier:1});
+  assert.deepEqual(read('late'),{state:'pending',earlier:undefined});
+  assert.deepEqual(read('native'),{state:'pending',earlier:undefined});
+  assert.equal(read('running').state,'uncertain');
+
+  const credential = {issuer:'issuer',origin:'https://dial.test',installation:'install',business:'business',tokenId:'token',exp:9};
+  insert.run('new','pending',saved(600000,{businessAuthority:credential}));
+  insert.run('other','pending',saved(600000,{businessAuthority:{...credential,tokenId:'another'}}));
+  db.exec("INSERT INTO agent_door_access_revocations(issuer,origin,business,installation_id,token_id,token_exp) VALUES('issuer','https://dial.test','business','install','token',9)");
+  assert.equal(read('new').state,'refused');
+  assert.equal(read('other').state,'pending');
  } finally {
   db.close();
  }

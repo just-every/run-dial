@@ -20,6 +20,8 @@ export interface PeopleAdapter {
   /** Reads the durable Business stop state; see README.md, Wire and authority, for the stop contract.
    * The subject mapping in sponsor() must survive a stop so signed policy remains adoptable. */
   businessStopped(): Promise<boolean>
+  /** Trusted SQL predicate against this door's D1, required for approvalBatch. */
+  businessRunningSql?: string
 }
 export interface Trust { issuer: string; installationId: string; appOrigin: string; publicKeys: Record<string, JsonWebKey> }
 export interface ClassAndFacts { class: ClassId; facts: ClassFacts }
@@ -31,15 +33,21 @@ export interface ToolContext {
   readonly person: Readonly<Person>; readonly agent: Readonly<Agent>
   readonly consent?: string; readonly scopes: readonly string[]; readonly clientId?: string
   readonly operationId: string; readonly idempotencyKey: string | null
+  /** During run of a fixed approved read, including collection, the execution that owns usage. */
+  readonly approvedReadId?: string
   readonly continuationItemId?: string
   readonly nativeProof?: Readonly<{ kind: string; reference: string }>
   readonly actor: { readonly agent: Readonly<PreparedBy['agent']>; readonly for: Readonly<PreparedBy['for']>; readonly label: string }
   readonly seed: string; readonly origin: string; readonly door: 'mcp' | 'embedded'
+  /** During a saved Business mutation only. First write must affect exactly one row. */
+  readonly approvalBatch?: (effect: D1PreparedStatement, dependents?: D1PreparedStatement[]) => Promise<D1Result[]>
   readonly approvers: readonly Readonly<{ id: string; name: string }>[]
   readonly now: () => number
   readonly emit: (type: string, uri: string, data?: Record<string, unknown>) => void
 }
 export interface NativeTarget { kind: string; id: string }
+/** SHA-256 of the entire visible report snapshot, including detail outside this page. */
+export interface FixedRead { revision: string | number; snapshot: string }
 export interface InvocationIdentity {
   person: Pick<Person, 'id'>; agent: Agent; scopes: readonly string[]; clientId?: string; consent?: string
   /** Resume a native queue item using its door-issued admission identity. */
@@ -66,7 +74,10 @@ export interface ToolDefinition {
   /** Always enforce current native authority. On completed replay, use the
    * recorded effect facts instead of requiring consumed preparation state. */
   classify(args: Record<string, unknown>, ctx: ToolContext, completed?: readonly ClassAndFacts[]): ClassAndFacts[] | Promise<ClassAndFacts[]>
-  run(args: Record<string, unknown>, ctx: ToolContext): Promise<{ result: unknown; resources?: Array<{ uri: string; name: string }>; undo?: unknown }>
+  /** Resolve current native evidence. Only unrelated arguments return null. Repeat
+   * the evidence from the actual projection in run, alongside the result. */
+  fixedRead?(args: Record<string, unknown>, ctx: ToolContext): Promise<FixedRead | null>
+  run(args: Record<string, unknown>, ctx: ToolContext): Promise<{ result: unknown; resources?: Array<{ uri: string; name: string }>; undo?: unknown; fixedRead?: FixedRead }>
   revisionType?: 'integer' | 'number' | 'string'
   revision?(args: Record<string, unknown>, ctx: ToolContext): Promise<string | number | null>
   summary?(args: Record<string, unknown>, ctx: ToolContext): ApprovalSummary | Promise<ApprovalSummary>
@@ -134,7 +145,12 @@ export interface AgentDoorOptions {
   answers?: Record<string, import('./answers.ts').AnswerEntry>
 }
 export interface DecisionMeta { company_policy?: CompanyPolicyDecision; id: string; disposition: string; revision: number | null; classes: Array<{ class: string; facts: object; rule: string | null; do: string }> }
+/** One place where a value differs from its schema. `expected` completes "<field> must be ...". */
+export interface SchemaProblem { field: string; reason: 'missing' | 'invalid'; expected: string }
+/** Undeclared argument names a call was answered without. `more` counts names too long or unusual to repeat. */
+export interface CallNotice { message: string; arguments: string[]; more?: number }
 export interface CallResult {
+  notice?: CallNotice
   outcome: 'done' | 'pending' | 'refused'; code?: string; result?: unknown; decision: DecisionMeta | null
   /** A refusal's words: what happened and what the agent can do next (`ToolRefusal` message, else the answers table). */
   message?: string; next?: string

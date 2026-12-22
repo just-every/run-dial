@@ -9,7 +9,7 @@ import type { PolicyState } from './types.ts'
  * identifies the adopted revision by number and document digest. No rule,
  * reviewer, approver, threshold or spend value is carried.
  */
-export async function policyAdoptedData(state: PolicyState) {
+export async function policyAdoptedData(state: Pick<PolicyState, 'document' | 'seq' | 'revision'>) {
   const covered = new Set(state.document?.rules.map(rule => rule.class))
   return {
     seq: state.seq, revision: state.revision,

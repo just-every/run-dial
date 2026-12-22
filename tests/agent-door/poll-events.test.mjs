@@ -111,12 +111,15 @@ contract(["BASE-AGENT-010", "AGENT-001", "POLL-001"], "retained polls follow cur
     await r.adopt(policy({ id: "held", class: "sensitive", do: "approval", approver: ["sponsor"], wait: "PT1H" }));
     const pending = await r.tool("dial.polls.read", { id: first });
     assert.equal(pending.decision.disposition, "approval");
-    assert.equal((await r.decide(pending)).body.approval.state, "executed");
+    const decided = await r.decide(pending);
+    assert.equal(decided.body.approval.state, "executed");
+    // The person deciding sees what is held. The agent's events name only the class.
+    assert.deepEqual(decided.heldDecision.classes[0].facts, { measure: 2, kind: "meeting poll participants and votes" });
     assert.deepEqual(await native(), []);
     const approvals = (await list({}, "events:read")).events.filter(row => row.decision_id === pending.decision.id);
     assert.deepEqual(approvals.map(row => row.type), ["approval.pending", "approval.decided"]);
     for (const row of approvals) {
-      assert.deepEqual(row.classes, [{ class: "sensitive", facts: { measure: 2, kind: "meeting poll participants and votes" } }]);
+      assert.deepEqual(row.classes, [{ class: "sensitive" }]);
     }
     assert.equal(approvals[1].state, "executed");
     await transfer(other.id);

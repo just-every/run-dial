@@ -1,17 +1,17 @@
 import { pendingRetirement } from './retired-refs.ts'
 import { retirementNotice } from './page-words.ts'
 import type { AuditRow } from './audit.ts'
-import { approvalDoor, approvalQueue, type approvalView } from './approvals.ts'
+import { approvalDoor, approvalQueue, approvalState, type approvalView } from './approvals.ts'
 import { businessRole, matchingRefs } from './people.ts'
 import { policyState, publicState, unanswered, declaredClasses, setupUrl } from './policy-store.ts'
-import { CATALOGUE, classDefinition, type ClassId } from './policy/catalogue.ts'
+import { CATALOGUE, type ClassId } from './policy/catalogue.ts'
 import { SCHEMA } from './policy/document.ts'
 import { queueCursor, type Queue } from './queue.ts'
 import { reviewQueue, type reviewView } from './reviews.ts'
-import type { ApprovalDisplaySummary, Person, PolicyState, Runtime } from './types.ts'
+import type { ApprovalDisplaySummary, ClassAndFacts, Person, PolicyState, Runtime } from './types.ts'
 import { pageScript, pageStyle } from './page-style.ts'
 import { installerGrants } from './installer-grants.ts'
-import { actionName, activityOutcome, answers, approvalStatus, approverNames, className, decisionName, factsSentence, isIdentifier, measureText, policyAnswer, words } from './page-words.ts'
+import { actionName, activityOutcome, amountText, answers, approvalStatus, approverNames, classHelp, className, decisionName, factsSentence, isIdentifier, measureText, moneyDisplay, policyAnswer, words, type MoneyDisplay } from './page-words.ts'
 
 type Approval = ReturnType<typeof approvalView>
 type Review = ReturnType<typeof reviewView>
@@ -34,9 +34,6 @@ const action = (url: string, label: string, attributes = '', fields = '') => `<f
 const empty = (text: string) => `<p class="muted">${escape(text)}</p>`
 const uriOf = (summary: ApprovalDisplaySummary | undefined) => summary && 'uri' in summary ? summary.uri : undefined
 const list = (items: string[]) => new Intl.ListFormat('en', { type: 'conjunction' }).format(items)
-const money = ({ value, currency }: { value: number; currency: string }) => {
-  try { return new Intl.NumberFormat('en', { style: 'currency', currency }).format(value) } catch { return `${value} ${currency}` }
-}
 
 /** Arguments as a field table: words for keys, ids small, never JSON. */
 function fieldValue(value: unknown): string {
@@ -51,7 +48,7 @@ function fields(record: Record<string, unknown>): string {
   return entries.length ? `<dl class="fields">${entries.map(([key, value]) => `<div${isIdentifier(key) ? ' class="id"' : ''}><dt>${escape(words(key))}</dt><dd>${fieldValue(value)}</dd></div>`).join('')}</dl>` : '<p>None</p>'
 }
 
-function actionSummary(summary: ApprovalDisplaySummary | undefined): string {
+function actionSummary(summary: ApprovalDisplaySummary | undefined, display?: MoneyDisplay): string {
   if (!summary) return '<p data-approval-summary class="muted">No details were recorded.</p>'
   const native = summary.nativeTarget
   const record = (id?: string) => native && native.id !== id ? `<p class="id">${escape(words(native.kind))} ${escape(native.id)}</p>` : ''
@@ -61,8 +58,8 @@ function actionSummary(summary: ApprovalDisplaySummary | undefined): string {
   if (target?.name || target?.email) lines.push(`<p class="target">${escape(target.name ?? target.email)}${target.name && target.email ? ` <span class="meta">${escape(target.email)}</span>` : ''}</p>`)
   const recipients = summary.recipients?.filter(recipient => recipient !== target?.email) ?? []
   if (recipients.length) lines.push(`<p>To ${escape(list(recipients))}</p>`)
-  if (summary.amount) lines.push(`<p>Amount ${escape(money(summary.amount))}</p>`)
-  if (summary.payee) lines.push(`<p>Pays ${escape(summary.payee)}</p>`)
+  if (summary.amount) lines.push(`<p>Amount: ${escape(amountText(summary.amount.value, summary.amount.currency, display?.summary))}</p>`)
+  if (summary.payee) lines.push(`<p>Payee: ${escape(summary.payee)}</p>`)
   if (summary.role) lines.push(`<p>Role: ${escape(summary.role)}</p>`)
   if (summary.items?.length) lines.push(`<ul class="items">${summary.items.map(item => `<li>${escape(item)}</li>`).join('')}</ul>`)
   if (target?.id) lines.push(`<p class="id">ID ${escape(target.id)}</p>`)
@@ -77,7 +74,7 @@ function shell(rt: Runtime, title: string, content: string, status = 200, curren
   })
 }
 
-const choice = (cls: ClassId, current: string) => `<div class="field" data-policy-question="${cls}"><label for="choice-${cls}">${escape(className(cls))}</label><p id="help-${cls}" class="meta">${escape(classDefinition(cls).when)}</p><select id="choice-${cls}" data-policy-class="${cls}" aria-describedby="help-${cls}" aria-errormessage="error-${cls}"><option value="">Choose…</option>${(['autonomous', 'review', 'approval', 'blocked'] as const).map(value => `<option value="${value}"${value === current ? ' selected' : ''}>${answers[value]}</option>`).join('')}</select><p id="error-${cls}" class="field-error" hidden>Choose an answer.</p></div>`
+const choice = (cls: ClassId, current: string) => `<div class="field" data-policy-question="${cls}"><label for="choice-${cls}">${escape(className(cls))}</label><p id="help-${cls}" class="meta">${escape(classHelp(cls))}</p><select id="choice-${cls}" data-policy-class="${cls}" aria-describedby="help-${cls}" aria-errormessage="error-${cls}"><option value="">Choose…</option>${(['autonomous', 'review', 'approval', 'blocked'] as const).map(value => `<option value="${value}"${value === current ? ' selected' : ''}>${answers[value]}</option>`).join('')}</select><p id="error-${cls}" class="field-error" hidden>Choose an answer.</p></div>`
 const paidAI = '<fieldset class="field" data-paid-ai aria-describedby="error-paid-ai"><legend>Can agents use paid AI?</legend><label class="choice"><input type="radio" name="paidAI" value="no" checked> No</label><label class="choice"><input type="radio" name="paidAI" value="yes"> Yes</label><p id="error-paid-ai" class="field-error" hidden></p></fieldset>'
 
 function setup(rt: Runtime, state: PolicyState, owner: boolean): string {
@@ -120,18 +117,39 @@ function queueSection(queue: Queue, rows: string, cursors: Record<Queue, number 
 
 function reviewFeed(rt: Runtime, items: Review[]): string {
   const visible = items.filter(item => item.state === 'open' || item.state === 'flagged')
-  return visible.map(item => `<li data-review-id="${escape(item.id)}" data-review-state="${escape(item.state)}"><p class="row-title">${escape(actionName(rt, item.tool, uriOf(item.summary)))}${item.state === 'flagged' ? ' <span class="tag">Flagged</span>' : ''}</p><p class="meta">${escape(attribution(item))} · ${escape(item.classes.map(factsSentence).join('; '))}</p>${actionSummary(item.summary)}<div class="actions">${action(`/agents/api/reviews/${encodeURIComponent(item.id)}/reviewed`, 'Mark reviewed', 'data-review-action="reviewed"')}${action(`/agents/api/reviews/${encodeURIComponent(item.id)}/flag`, 'Flag', 'class="secondary" data-review-action="flag"')}${item.undo.available ? action(`/agents/api/reviews/${encodeURIComponent(item.id)}/undo`, 'Undo', 'class="secondary" data-review-action="undo"') : ''}</div></li>`).join('')
+  return visible.map(item => {
+    const display = moneyDisplay(rt, item.tool)
+    const facts = (item.classes ?? []).map((entry: ClassAndFacts) => factsSentence(entry, display)).join('; ')
+    return `<li data-review-id="${escape(item.id)}" data-review-state="${escape(item.state)}"><p class="row-title">${escape(actionName(rt, item.tool, uriOf(item.summary)))}${item.state === 'flagged' ? ' <span class="tag">Flagged</span>' : ''}</p><p class="meta">${escape(attribution(item))} · ${escape(facts)}</p>${actionSummary(item.summary, display)}<div class="actions">${action(`/agents/api/reviews/${encodeURIComponent(item.id)}/reviewed`, 'Mark reviewed', 'data-review-action="reviewed"')}${action(`/agents/api/reviews/${encodeURIComponent(item.id)}/flag`, 'Flag', 'class="secondary" data-review-action="flag"')}${item.undo.available ? action(`/agents/api/reviews/${encodeURIComponent(item.id)}/undo`, 'Undo', 'class="secondary" data-review-action="undo"') : ''}</div></li>`
+  }).join('')
+}
+
+const hasAmount = (entry: ClassAndFacts) => entry.class === 'money' || entry.class === 'commitment'
+
+// Keep the monetary facts visible before the buttons, even without a saved rule or summary.
+function approvalSummary(rt: Runtime, item: Approval): string {
+  const display = moneyDisplay(rt, item.tool)
+  const amounts = (item.classes ?? []).filter(hasAmount)
+    .map(entry => factsSentence(entry, display))
+  const facts = amounts.length ? `<p class="meta">${escape(amounts.join('; '))}</p>` : ''
+  return facts + actionSummary(item.summary, display)
 }
 
 function approvalFeed(rt: Runtime, items: Approval[]): string {
   const pending = items.filter(item => item.state === 'pending')
-  return pending.map(item => `<li><a class="row-title" href="/agents/approvals/${segment(item.id)}" data-approval-id="${escape(item.id)}">${escape(actionName(rt, item.tool, uriOf(item.summary)))}</a><p class="meta">${escape(attribution(item))} · expires ${time(item.expires_at)}</p>${actionSummary(item.summary)}</li>`).join('')
+  return pending.map(item => `<li><a class="row-title" href="/agents/approvals/${segment(item.id)}" data-approval-id="${escape(item.id)}">${escape(actionName(rt, item.tool, uriOf(item.summary)))}</a><p class="meta">${escape(attribution(item))} · expires ${time(item.expires_at)}</p>${approvalSummary(rt, item)}</li>`).join('')
 }
 
-function activity(rt: Runtime, rows: AuditRow[]): string {
-  return `<section aria-labelledby="activity-title"><h2 id="activity-title">Recent activity</h2>${rows.length ? `<ul class="stack">${rows.map(row => {
+interface Activity { row: string; state: string | null; expires: string; code: string | null }
+function activity(rt: Runtime, rows: Activity[]): string {
+  return `<section aria-labelledby="activity-title"><h2 id="activity-title">Recent activity</h2>${rows.length ? `<ul class="stack">${rows.map(record => {
+    const row: AuditRow = JSON.parse(record.row)
     const name = escape(actionName(rt, row.tool, row.resource))
-    return `<li><p class="row-title">${row.approval ? `<a href="/agents/approvals/${segment(row.approval.id)}">${name}</a>` : name}</p><p class="meta">${escape(row.tombstone ? 'Erased record' : row.agent.name)}${row.tombstone ? '' : ' for ' + escape(row.sponsor.name)} · ${escape(activityOutcome(row.decision, row.outcome, row.code))} · ${time(row.at)}</p></li>`
+    // Preserve the admission audit as history while showing current status on its link.
+    const status = record.state && (row.outcome === 'pending' || row.outcome === 'running')
+      ? approvalStatus(approvalState(record.state, record.expires, rt.now()), record.code, false, false)
+      : activityOutcome(row.decision, row.outcome, row.code)
+    return `<li><p class="row-title">${row.approval ? `<a href="/agents/approvals/${segment(row.approval.id)}">${name}</a>` : name}</p><p class="meta">${escape(row.tombstone ? 'Erased record' : row.agent.name)}${row.tombstone ? '' : ' for ' + escape(row.sponsor.name)} · ${escape(status)} · ${time(row.at)}</p></li>`
   }).join('')}</ul>` : empty('No agent activity yet.')}</section>`
 }
 
@@ -160,7 +178,9 @@ async function dashboard(rt: Runtime, request: Request, person: Person): Promise
     policyState(rt), approvalQueue(rt, person, approvals), reviewQueue(rt, person, reviews),
     canAudit ? rt.options.db.prepare("SELECT c.value AS class,json_extract(a.row,'$.decision') AS decision,count(*) AS count FROM agent_door_audit a,json_each(a.classes) c WHERE a.at>=? AND a.at<=? GROUP BY c.value,json_extract(a.row,'$.decision') ORDER BY c.value,decision")
       .bind(new Date(weekStart).toISOString(), new Date(rt.now()).toISOString()).all<Count>() : null,
-    canAudit ? rt.options.db.prepare('SELECT row FROM agent_door_audit ORDER BY sequence DESC LIMIT 20').all<{ row: string }>() : null,
+    canAudit ? rt.options.db.prepare(`SELECT a.row,p.state,json_extract(p.saved,'$.expires_at') AS expires,json_extract(p.result,'$.code') AS code
+      FROM agent_door_audit a LEFT JOIN agent_door_approvals p ON p.id=json_extract(a.row,'$.approval.id')
+      ORDER BY a.sequence DESC LIMIT 20`).all<Activity>() : null,
   ])
   const paused = state.paused || state.localPaused, complete = publicState(rt, state).policy.complete
   const policy = canAudit ? setup(rt, state, role === 'owner') : ''
@@ -169,7 +189,7 @@ async function dashboard(rt: Runtime, request: Request, person: Person): Promise
   if (!complete) content += policy
   content += queueSection('approvals', approvalFeed(rt, approvalPage.items), cursors, approvalPage.next)
     + queueSection('reviews', reviewFeed(rt, reviewPage.items), cursors, reviewPage.next) || '<section aria-label="Waiting for you"><p>Nothing is waiting for you.</p></section>'
-  if (recent) content += activity(rt, recent.results.map(record => JSON.parse(record.row) as AuditRow))
+  if (recent) content += activity(rt, recent.results)
   if (counts) content += countTable(counts.results, weekStart)
   if (role === 'owner' && rt.options.installer) content += grantList(await installerGrants(rt))
   if (complete) content += policy
@@ -189,14 +209,14 @@ async function approvalPage(rt: Runtime, request: Request, person: Person, id: s
   const evidence = `<input type="hidden" name="revision" value="${pretty(approval.revision)}"><input type="hidden" name="summary_sha256" value="${escape(approval.summary_sha256)}">`
   const name = actionName(rt, approval.tool, uriOf(approval.summary))
   const rules = (approval.rules ?? []).map(rule => {
-    const facts = approval.classes.find(entry => entry.class === rule.class)
+    const facts = approval.classes?.find(entry => entry.class === rule.class)
     const answer = rule.do in answers ? answers[rule.do as keyof typeof answers] : words(rule.do)
-    const measure = facts ? measureText(facts) : ''
+    const measure = facts && !hasAmount(facts) ? measureText(facts) : ''
     return `${answer} for ${className(rule.class).toLowerCase()}${measure ? ` (${measure})` : ''}${rule.rule && rule.rule !== rule.class ? `, rule ${rule.rule}` : ''}`
   })
   let content = `<h1>${escape(name)}</h1><p class="lead">${escape(attribution(approval))}</p><section aria-label="Request"><p class="state" data-approval-state="${escape(approval.state)}"${approval.code ? ` data-approval-code="${escape(approval.code)}"` : ''}><strong>${escape(approvalStatus(approval.state, approval.code, waiting, eligible.length > 0))}</strong>${approval.state === 'pending' ? ` · expires ${time(approval.expires_at)}` : ''}</p>`
   if (marks.length) content += `<p class="meta">Approved by ${marks.map(mark => `${escape(mark.name ?? 'a person')}, ${time(mark.at)}`).join('; ')}</p>`
-  content += actionSummary(approval.summary)
+  content += approvalSummary(rt, approval)
   if (approval.state === 'pending' && waiting) content += `<div class="actions">${action(`/agents/api/approvals/${encodeURIComponent(id)}/approve`, 'Approve', 'data-approval-action="approve"', evidence)}${action(`/agents/api/approvals/${encodeURIComponent(id)}/reject`, 'Decline', 'class="secondary" data-approval-action="reject"', evidence)}</div>`
   content += `<details><summary>Details</summary><dl class="fields"><div><dt>Policy</dt><dd>${rules.length ? escape(rules.join('; ')) : 'No rule was recorded.'}</dd></div><div><dt>Who decides</dt><dd>${escape(await approverNames(rt, approval.approvers))}</dd></div><div><dt>Policy version</dt><dd>${escape(approval.revision ?? 'Not set')}</dd></div><div class="id"><dt>Action</dt><dd>${escape(approval.tool)}</dd></div></dl></details></section>`
   return shell(rt, name, content + zone)

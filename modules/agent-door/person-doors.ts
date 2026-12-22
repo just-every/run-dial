@@ -2,6 +2,7 @@ import { pendingRetirement } from './retired-refs.ts'
 import type { Runtime } from './types.ts'
 import { error, json } from './errors.ts'
 import { businessRole } from './people.ts'
+import { ownerHead } from './policy-head.ts'
 import { localPolicy, policyState, publicState } from './policy-store.ts'
 import { approvalDoor } from './approvals.ts'
 import { reviewDoor } from './reviews.ts'
@@ -14,6 +15,7 @@ export async function personDoor(rt: Runtime, request: Request): Promise<Respons
   if (!person?.active) return error('unauthenticated', 401)
   if (!['GET', 'HEAD'].includes(request.method) && request.headers.get('origin') !== rt.options.origin) return error('origin_refused', 403)
   const path = new URL(request.url).pathname, role = businessRole(rt.options.people, person)
+  if (path === '/agents/api/policy/head') return role === 'owner' ? ownerHead(rt, request) : error('forbidden', 403)
   if (path === '/agents/api/policy') return role === 'owner' ? localPolicy(rt, request) : error('forbidden', 403)
   if (path === '/agents/api/state') {
     if (!role || request.method !== 'GET') return error('forbidden', 403)

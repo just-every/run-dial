@@ -52,6 +52,22 @@ async function verifyContinuation(c, path, after, result, page) {
  c.add(`BASE-AGENT-009.4.review-page-replay${suffix}`, isDeepStrictEqual(result, replay), 'Replaying a review cursor must return the same visible rows in order and the same continuation.');
 }
 
+// Approval and review visibility follows the acting sponsor even when the
+// installation owner can audit the corresponding decision.
+export function reviewerFor(c, agentId) {
+ return c.byAgent?.get(agentId) ?? c;
+}
+
+export async function sponsorReviews(c, rows, options) {
+ const pages = new Map();
+ for (const row of rows) {
+  if (!row.review && row.decision !== 'review') continue;
+  const actor = reviewerFor(c, row.agent?.id);
+  if (!pages.has(actor)) pages.set(actor, await reviewPages(actor, options));
+ }
+ return pages;
+}
+
 /** Read all visible reviews. The audit also probes each continuation on stable data. */
 export async function reviewPages(c, { verify = false } = {}) {
  const reviews = [], seen = new Set();

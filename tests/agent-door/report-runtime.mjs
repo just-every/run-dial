@@ -69,6 +69,7 @@ export async function reportRuntime({ interceptMail, bindings = {}, outbound } =
     return { privateTool, release: preparation.queues.release, api: context.personRequest, db, calls, request, origin, cookie, email, tool, stop,
       adopt: context.adopt, decide: context.decideApproval, mcp: context.mcp,
       revoke: () => context.adopt(autonomousPolicy(), { revoked: { agents: [], consents: [context.consent] } }),
+      consentAgain: () => { context.consent = randomUUID(); },
       scheduled: preparation.scheduled, restart: () => hosted.rebind([]), readDatabase: () => hosted.database("DB"), close: hosted.close };
   } catch (error) {
     await hosted.close();

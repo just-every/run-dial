@@ -1,3 +1,4 @@
+import { validMeasure, validPolicyMeasures } from './measures.mjs';
 import { offers, capabilitySet } from '../capabilities.mjs';
 import { scopedSurface } from './subset.mjs';
 import { recordOnlyAuthority } from './authority.mjs';
@@ -17,6 +18,11 @@ export function visitReferences(value, visit) {
  }
 }
 
+export function validDiscoveryRoles(roles, catalogue) {
+ return Array.isArray(roles) && roles.length > 0 && new Set(roles).size === roles.length &&
+  roles.every(role => text(role) && object(catalogue) && Object.hasOwn(catalogue, role));
+}
+
 /** Validate the edition's static declaration without loading application code. */
 export function validateAgentSurface(surface, { contract } = {}) {
  let set;
@@ -28,16 +34,32 @@ export function validateAgentSurface(surface, { contract } = {}) {
  add('seed', text(surface.seed) && /^[a-z][a-z0-9-]*$/.test(surface.seed), `Invalid seed ${JSON.stringify(surface.seed)}.`);
  add('specialist', text(surface.specialist), 'Agent surface must name its specialist.');
  add('tools', Array.isArray(surface.tools) && surface.tools.length > 0, 'Agent surface must declare its tools.');
+ if (surface.policyMeasures !== undefined) add('policyMeasures', Array.isArray(surface.tools) && validPolicyMeasures(surface.policyMeasures, surface.tools),
+  'policyMeasures must map one or both declared money and commitment classes to major-millionths.');
  add('notTools', Array.isArray(surface.notTools), 'Agent surface must declare notTools.');
  add('resources', Array.isArray(surface.resources), 'Agent surface must declare resources.');
  for (const uri of Array.isArray(surface.resources) ? surface.resources : []) add(`resource.${String(uri)}`, text(uri), 'Resource template must be a URI string.');
  add('journey', Array.isArray(surface.journey) && surface.journey.length > 0, 'Agent surface must declare its journey.');
  const escalation = (id, ok, detail) => points.push({ id: `BASE-AGENT-005.surface.${id}`, ok: Boolean(ok), ...(!ok ? { detail } : {}) });
  escalation('escalations', surface.escalations === undefined || Array.isArray(surface.escalations), 'Agent surface must declare its escalations.');
+ // An existing external MCP endpoint can have bare wire names. Never
+ // reinterpret a dotted name or relax registration in the native door.
+ const legacy = surface.legacyToolNames;
+ const exceptions = new Set();
+ if (legacy !== undefined) {
+  add('legacyToolNames', Array.isArray(legacy), 'legacyToolNames must be an array of exact wire names.');
+  for (const [i, name] of (Array.isArray(legacy) ? legacy : []).entries()) {
+   const valid = typeof name === 'string' && /^[a-z][a-z0-9_]{0,127}$/.test(name) && !exceptions.has(name);
+   add(`legacyToolNames.${i}`, valid, `Invalid or duplicate unprefixed tool name ${JSON.stringify(name)}.`);
+   if (valid) exceptions.add(name);
+  }
+ }
+ const roles = surface.discovery?.roles;
  const tools = new Map(), steps = new Set(), coverage = new Map();
  for (const [i, tool] of (Array.isArray(surface.tools) ? surface.tools : []).entries()) {
   const name = tool?.name, label = text(name) ? name : `tools[${i}]`;
-  add(`${label}.name`, validToolName(name, surface.seed) && !tools.has(name), `Malformed, duplicate or foreign-seed tool ${JSON.stringify(name)}.`);
+  add(`${label}.name`, (validToolName(name, surface.seed) || exceptions.has(name)) && !tools.has(name), `Malformed, duplicate or foreign-seed tool ${JSON.stringify(name)}.`);
+  if (roles !== undefined || tool?.visibleTo !== undefined) add(`${label}.visibleTo`, validDiscoveryRoles(tool?.visibleTo, roles), `${label} must name unique visibility roles from discovery.roles.`);
   add(`${label}.scope`, text(tool?.scope), `${label} must declare its scope.`);
   add(`${label}.readOnly`, typeof tool?.readOnly === 'boolean', `${label} must declare readOnly.`);
   add(`${label}.classes`, Array.isArray(tool?.classes) && tool.classes.length > 0 && new Set(tool.classes).size === tool.classes.length && tool.classes.every(cls => AGENT_CLASSES.includes(cls)), `${label} has an empty, duplicate or uncatalogued class: ${JSON.stringify(tool?.classes)}.`);
@@ -50,20 +72,44 @@ export function validateAgentSurface(surface, { contract } = {}) {
   if (tool?.widens !== undefined || tool?.narrowing !== undefined) escalation(`${label}.narrowing-contract`, tool.widens === false && tool.readOnly === false && tool.classes?.some(cls => ['access', 'security'].includes(cls)) && narrowingContract(tool), `${label} narrowing requires revoke/narrow and a closed target-only string schema.`);
   tools.set(name, tool); coverage.set(name, new Set());
  }
+ for (const name of exceptions) if (!tools.has(name)) add(`legacyToolNames.${name}`, false, `No tool declared for legacy name ${name}.`);
  for (const [i, item] of (Array.isArray(surface.notTools) ? surface.notTools : []).entries()) {
   add(`notTools.${i}`, object(item) && ['device', 'screen', 'connector', 'import-door', 'installation'].includes(item.reason) && Array.isArray(item.clauses) && item.clauses.length > 0 && item.clauses.every(text), `notTools[${i}] must name clauses and a concrete reason other than risk.`);
   if (contract !== undefined && Array.isArray(item?.clauses)) for (const clause of item.clauses) add(`notTools.${i}.${clause}`, hasClause(contract, clause), `notTools[${i}] names clause ${clause}, absent from CONTRACT.md.`);
  }
+ const journeyRoles = surface.verification?.journeyRoles;
+ if (journeyRoles !== undefined) {
+  const people = surface.verification?.sponsors;
+  const labels = object(journeyRoles) ? Object.keys(journeyRoles) : [];
+  add('journeyRoles', labels.length > 1 && Array.isArray(people) && labels.includes(people[0]?.label) &&
+   labels.every(label => people.some(person => person?.label === label && !person.negativeOnly) &&
+    validDiscoveryRoles(journeyRoles[label], roles) && Array.isArray(surface.journey) && surface.journey.some(step => step?.sponsor === label)),
+   'journeyRoles must map the owner and participating signed sponsors to their discovery roles.');
+ }
+ const checkActor = (step, tool, id) => {
+  if (journeyRoles === undefined) return;
+  const granted = object(journeyRoles) && Object.hasOwn(journeyRoles, step?.sponsor) && journeyRoles[step.sponsor];
+  const active = step?.discoveryRoles === undefined ? granted : step.discoveryRoles;
+  add(`journey.${id}.sponsor`, text(step?.sponsor) && !Object.hasOwn(step, 'client') && Array.isArray(granted) &&
+   validDiscoveryRoles(active, roles) && active.every(role => granted.includes(role)) &&
+   Array.isArray(tool?.visibleTo) && tool.visibleTo.some(role => active.includes(role)),
+   `${id} needs one declared journey sponsor with matching visibility and no alternate client.`);
+ };
+ const pointer = value => typeof value === 'string' && (value === '' || value.startsWith('/') && !/~(?![01])/.test(value));
  const checkReferences = (value, label, available, addPoint = add) => visitReferences(value, ref => {
   if ('$sponsor' in ref) addPoint(`${label}.sponsor`, Object.keys(ref).length === 1 && ['id', 'email'].includes(ref.$sponsor), `${label} must reference the sponsor as {$sponsor:'id'} or {$sponsor:'email'}.`);
-  else if ('$fixture' in ref) addPoint(`${label}.fixture`, text(surface.verification?.fixtures?.module) && text(ref.$fixture) && Object.keys(ref).sort().join(',') === '$fixture,pointer' && typeof ref.pointer === 'string' && (ref.pointer === '' || ref.pointer.startsWith('/')), `${label} requires verification.fixtures and a named fixture with a JSON pointer.`);
-  else addPoint(`${label}.ref.${ref.$from}`, available.has(ref.$from) && typeof ref.pointer === 'string' && (ref.pointer === '' || ref.pointer.startsWith('/')), `${label} references ${ref.$from} before its structuredContent is available, or has an invalid JSON pointer.`);
+  else if ('$fixture' in ref) addPoint(`${label}.fixture`, text(surface.verification?.fixtures?.module) && text(ref.$fixture) && Object.keys(ref).sort().join(',') === '$fixture,pointer' && pointer(ref.pointer), `${label} requires verification.fixtures and a named fixture with a JSON pointer.`);
+  else addPoint(`${label}.ref.${ref.$from}`, Object.keys(ref).sort().join(',') === '$from,pointer' && available.has(ref.$from) && pointer(ref.pointer), `${label} references ${ref.$from} before its structuredContent is available, or has an invalid JSON pointer.`);
  });
  for (const [i, step] of (Array.isArray(surface.journey) ? surface.journey : []).entries()) {
   const id = text(step?.id) ? step.id : `journey[${i}]`, tool = tools.get(step?.tool);
   add(`journey.${id}`, object(step) && text(step.id) && !steps.has(step.id) && Boolean(tool) && object(step.args) && Array.isArray(step.expect) && step.expect.length > 0, `Invalid or duplicate journey step ${id}, tool ${JSON.stringify(step?.tool)}.`);
+  checkActor(step, tool, id);
   const expect = Array.isArray(step?.expect) ? step.expect : [];
   add(`journey.${id}.classes`, new Set(expect.map(item => item?.class)).size === expect.length && expect.every(item => object(item) && Array.isArray(tool?.classes) && tool.classes.includes(item.class) && (item.facts === undefined || object(item.facts))), `${id} expects duplicate, undeclared or malformed classes.`);
+  for (const item of expect) if (object(item) && (surface.policyMeasures?.[item.class] || object(item.facts) && Object.hasOwn(item.facts, 'measure'))) {
+   add(`journey.${id}.measure.${item.class}`, validMeasure(surface, item), `${id} needs an exact ${item.class} measure in its declared policy units and currency for major-millionths.`);
+  }
   if (step?.client !== undefined) add(`journey.${id}.client`, text(step.client) && text(surface.verification?.fixtures?.module), `${id} requires a named native client and verification.fixtures.`);
   if (step?.eventWitness !== undefined) {
    const witness = step.eventWitness, scope = witness?.resourceScope;
@@ -93,6 +139,7 @@ export function validateAgentSurface(surface, { contract } = {}) {
  const escalationIds = new Set(), escalationTools = new Set();
  for (const [i, step] of (Array.isArray(surface.escalations) ? surface.escalations : []).entries()) {
   const id = text(step?.id) ? step.id : `escalations[${i}]`, tool = tools.get(step?.tool);
+  if (step?.sponsor !== undefined) checkActor(step, tool, id);
   escalation(id, object(step) && text(step.id) && !escalationIds.has(step.id) && Boolean(tool) && object(step.args), `Invalid or duplicate escalation ${id}, tool ${JSON.stringify(step?.tool)}.`);
   escalation(`${id}.authority`, Array.isArray(tool?.classes) && tool.classes.some(cls => ['access', 'security'].includes(cls)) && tool.widens !== false && tool.sponsorEscalation !== false, `${id} must exercise a tool declared capable of widening its sponsor's authority.`);
   checkReferences(step?.args, `escalations.${id}`, steps, escalation);

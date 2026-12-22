@@ -6,9 +6,12 @@ verb with its scope, possible classes and contract clauses.
 Dial mounts one copied `createAgentDoor` in the production Worker, inside native
 archive admission and ahead of application authentication and setup redirects.
 The CLI stays on `rer-v0.2.245`. The door uses Base commit
-`270c0a32603162ce6a0ac1c945230a0d3fe2e419`. The copy record acknowledges
-Dial's native receipt admission, event visibility and unit fixture adaptations
-against this release. MCP negotiates `2026-07-28` and `2025-11-25`.
+`508550b6edc836ce44d21d4ce1394526fff5fb35`. The copy record acknowledges
+Dial's native receipt admission, event visibility and unit fixture adaptations,
+its handling of approvals saved before migration 0108, and its words for a
+field declared only to refuse it. A refused call names each wrong argument and
+what fits. A new write with an undeclared argument does not run. A read answers
+with `_notice` naming what it ignored. MCP negotiates `2026-07-28` and `2025-11-25`.
 `2025-03-26` refuses with HTTP 400 and JSON-RPC -32022.
 
 The declared capabilities are `tools`, `policy`, `pause`, `audit`, `idempotency`
@@ -512,9 +515,18 @@ Drain requests, freeze writers and back up privately. Restore signed 0.5.18
 in isolation with the same stores, bindings and keys. It retains
 `bookableStarts` but lacks native recovery and its consumed-offer guard.
 Keep recovery clients and affected writes paused. Preserve the ledger,
-migrations through 0107, grants, consent, revocations, audit, usage,
+migrations through 0108, grants, consent, revocations, audit, usage,
 decisions, receipts, evidence, erasures, holds, bookings and queued work.
 Reconcile by ID without replay or resend.
+
+A release older than migration 0108 runs on the migrated store. Keep 0108
+applied. That release refuses to renew the policy the newer door last stored,
+because of the local receipt beside its claims. Clear the receipt once, after
+the older release is live, or publish the next policy sequence:
+
+```sql
+UPDATE agent_door_state SET envelope=json_remove(envelope,'$.receipt_sha256') WHERE id=1;
+```
 
 ### Shared limits for upstream
 
@@ -734,7 +746,11 @@ Additive migrations 0099 and 0100 establish Business state. Migration 0101
 copies the first door schema. Migration 0105 adds Base's replay custody, signed
 decision relay, retirement records, installer grants, access revocations and
 local mailbox proof. Migration 0106 repairs legacy erased approvals and guards
-against delayed writes. Native erasure scrubs linked retained client payloads
+against delayed writes. Migration 0108 records the credential behind each saved
+approval, so revoking that credential, Pause or Stop closes it in the same
+write. An approval waits no longer than that credential lasts. Unexpired
+approvals from before 0108 keep their deadline and are decided under current
+policy, consent, Pause and Stop. Native erasure scrubs linked retained client payloads
 and expires pending work. Archives keep durable audit and denial records.
 Installer grants, replay authority, approvals and Business pairing stay local.
 

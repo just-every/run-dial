@@ -1,4 +1,5 @@
 import type { PeopleAdapter, Person } from './types.ts'
+import { runningPair } from './pairing.ts'
 import { isActiveOperator, type Operator as NativeOperator } from '../operator-auth/index.mjs'
 
 interface Operator { id: string; email: string; displayName: string; role: string; status: string }
@@ -12,10 +13,12 @@ export function operatorAuthPeople(options: { db: D1Database; allowList?: string
   const owner = () => options.db.prepare(`SELECT o.id FROM oa_operators o LEFT JOIN oa_bootstrap b ON b.claim_id=o.id
     WHERE o.role='owner' ORDER BY b.claim_id IS NULL,o.created_at,o.id LIMIT 1`).first<{ id: string }>()
   const ownerId = async () => (await options.db.prepare('SELECT owner_id FROM bs_settings WHERE singleton=1').first<{ owner_id: string | null }>())?.owner_id ?? null
-  const stopped = async () => (await options.db.prepare('SELECT stopped FROM bs_settings WHERE singleton=1').first<{ stopped: number }>())?.stopped !== 0
+  const stopped = async () => await options.db.prepare(`SELECT ${runningPair} AS running`).first('running') !== 1
   return {
     person: read,
     businessStopped: stopped,
+    businessRunningSql: `${runningPair}
+      AND EXISTS(SELECT 1 FROM sqlite_schema WHERE type='trigger' AND name='agent_door_approval_stop')`,
     // The subject mapping outlives a stop, so signed policy naming Business people is still adopted and Pause applies.
     // The door, not this mapping, ends Business admission and Business refs (businessStopped).
     async sponsor({ sub }) {

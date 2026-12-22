@@ -6,6 +6,7 @@ import { validateAgentSurface } from './surface.mjs';
 import { createProtocol } from './protocol.mjs';
 import { autonomousPolicy, heldPolicy } from './crypto.mjs';
 import { discoverDoor, listedDoor } from './discovery.mjs';
+import { journeySponsors } from './journey-sponsors.mjs';
 import { runJourney } from './journey.mjs';
 import { unboundPhase, unsetPolicy, removalPhase, blockedPhases, pausePhase, consentRevocationPhase, agentRevocationPhase } from './policy-phases.mjs';
 import { unpairPhase } from './unpair.mjs';
@@ -18,6 +19,7 @@ import { auditPhase } from './audit.mjs';
 import { relayPhase, relayStoppedPhase } from './relay.mjs';
 import { invocationPhase } from './invocation.mjs';
 
+export { checkToolDiscovery } from './discovery.mjs';
 export { validateAgentSurface } from './surface.mjs';
 
 /** Run against a fresh, real installation using its HTTP and person doors. */
@@ -36,10 +38,22 @@ export async function runAgentDoorConformance({ fetch, invoke, origin, surface, 
   }
  }
  await c.phase('BASE-AGENT-004.8', () => unboundPhase(c));
+ if (!c.unattributedAuditIds) return { ok: false, points, capabilities };
  await c.phase('BASE-AGENT-001.transport', () => discoverDoor(c));
+ try { await journeySponsors(c, sponsors, initializeAgent); }
+ catch (error) {
+  c.add('BASE-AGENT-004.journey-sponsors', false, error.message);
+  return { ok: false, points, capabilities };
+ }
  await c.phase('BASE-AGENT-007.phase0', () => unsetPolicy(c, true));
  await c.phase('BASE-AGENT-007.phase1', () => removalPhase(c));
- await c.phase('BASE-AGENT-013.phase2', async () => { await c.adopt(autonomousPolicy()); await c.prepare('autonomous'); await listedDoor(c); await runJourney(c, 'autonomous', { injections: true, replay: true }); });
+ await c.phase('BASE-AGENT-013.phase2', async () => {
+  await c.adopt(autonomousPolicy());
+  await c.prepare('autonomous');
+  if (!c.actors) await listedDoor(c);
+  try { await runJourney(c, 'autonomous', { injections: true, replay: true }); }
+  finally { c.checkUnion?.(); }
+ });
  await c.phase('BASE-AGENT-013.phase3', async () => { await c.prepare('held'); await c.adopt(heldPolicy()); await runJourney(c, 'held', { held: true }); });
  await c.phase('BASE-AGENT-007.phase4', () => blockedPhases(c));
  await c.phase('BASE-AGENT-011.phase5', () => pausePhase(c));
@@ -55,7 +69,8 @@ export async function runAgentDoorConformance({ fetch, invoke, origin, surface, 
  if (capabilities.mode === 'declared' && offers(surface.capabilities, 'subscriptions')) await c.phase('BASE-AGENT-subset.subscriptions', () => subscriptionPhase(c));
  await c.phase('BASE-AGENT-009.phase7', () => auditPhase(c));
  await c.phase('BASE-AGENT-009.relay', () => relayPhase(c));
- if (sponsors.length > 1) await c.phase('BASE-AGENT-004.cross-sponsor', () => crossSponsorPhase(c, sponsors, initializeAgent));
+ const probes = sponsors.filter(person => person === c.person || !c.actors?.has(person.label) || surface.verification?.crossSponsor);
+ if (probes.length > 1) await c.phase('BASE-AGENT-004.cross-sponsor', () => crossSponsorPhase(c, probes, initializeAgent));
  if (unpair) await c.phase('BASE-AGENT-004.7', () => unpairPhase(c, unpair, sponsors, () => relayStoppedPhase(c)));
  return { ok: points.every(point => point.ok), points, capabilities };
 }

@@ -779,13 +779,16 @@
       },
       "adaptedFrom": {
         "repository": "https://github.com/runeditrun/base.git",
-        "revision": "62f07fe6ecfdeae1a90bf6e65a02abae288996b3",
+        "revision": "508550b6edc836ce44d21d4ce1394526fff5fb35",
         "path": "modules/agent-door",
         "files": {
-          "modules/agent-door/events.ts": "c5e911d9b692551224ae02e564232cfef2c6462dbe91a5d7e07ea0571a85cab9",
-          "modules/agent-door/pipeline.ts": "2cf9442ea7fecd782db5d6e5e1e00babb95b9fde35b059bfe75a91839ed948cf",
-          "modules/agent-door/tests/runtime.mjs": "b2651541158bc28bf6c5f33a75ed7839c90e600d4082f55d0bc8cf5f275021cd",
-          "modules/agent-door/types.ts": "b211807f74bedb2c0b6019b4abea14f85a7abec4c9e4dbd25db991de9f88def0"
+          "modules/agent-door/arguments.ts": "993b674f976b8cb42f8dc8aa5a65fcfe2a4e492a45581dd59058db97f2f99707",
+          "modules/agent-door/events.ts": "98463f80ffb914595459017fe02f473829ce7c6bf92ce67adc330dd77ea4d5b2",
+          "modules/agent-door/json-schema.ts": "4a83b87a554ffeddaeeb2042d8259a58c6bc2bb0c766272b6ff5321d3d0dcc79",
+          "modules/agent-door/pipeline.ts": "7ef16f26eda58df92225e6b1d9327eb5b19f56324928018add009dbbc8e6a91c",
+          "modules/agent-door/schema-words.ts": "1a71c9061c14cc1112615579626165b7ade19fe00626d4030a546b63e3d17133",
+          "modules/agent-door/tests/runtime.mjs": "a097006371944c05e2a42300f443daae0e20d24b76e75617dcc9a7b9de8b4c95",
+          "modules/agent-door/types.ts": "bf62da0f26f1a3e54ff6b2841602eb90cb0a3ba23dbd596f4ec3c6c20ec090d2"
         }
       }
     }

@@ -91,10 +91,6 @@ function replacements(table: string, row: Row, tombstone: Tombstone): Row {
     return { state: outcome(String(row.state)), saved: JSON.stringify({ ...retained(old, tombstone), expires_at: old.expires_at }), approvals: JSON.stringify(marks), result: refusal, version: 0 }
   }
   if (table === 'agent_door_reviews') return { state: outcome(String(row.state)), saved: JSON.stringify(retained(parse(row.saved), tombstone)), marked_by: null }
-  if (table === 'agent_door_events') {
-    const old = parse(row.event)
-    return { uri: '', event: JSON.stringify({ id: row.id, at: old.at, ...retained(old, tombstone) }) }
-  }
   if (table === 'agent_door_usage') return { classes: JSON.stringify((parse(row.classes) ?? []).map((item: any) => ({
     class: item.class,
     // Keep the non-personal accounting dimensions used by usage()/scopeMatches.
@@ -108,6 +104,43 @@ function replacements(table: string, row: Row, tombstone: Tombstone): Row {
   if (table === 'agent_door_agents') return { name: '', specialist: null, sponsor: '', sponsor_name: '', revoked: 1, window: 0, requests: 0, tombstone: marker }
   throw new Error('agent_erasure_unsupported_table:' + table)
 }
+// Bind cells directly: no JSON round trip for the snapshot or retained text.
+// Group only whole rows, within D1's parameter and aggregate value budgets.
+function* bindingGroups(rows: Cell[][]) {
+  const encoder = new TextEncoder()
+  let group: Cell[][] = [], count = 0, bytes = 0
+  for (const row of rows) {
+    const size = row.reduce<number>((sum, cell) => sum + (typeof cell === 'string' ? encoder.encode(cell).length : 8), 0)
+    if (row.length > 100 || size > 2_000_000) throw new Error('agent_erasure_row_too_large')
+    if (count + row.length > 100 || bytes + size > 2_000_000) {
+      yield group
+      group = []
+      count = bytes = 0
+    }
+    group.push(row)
+    count += row.length
+    bytes += size
+  }
+  if (group.length) yield group
+}
+
+function eventUpdates(db: D1Database, rows: Row[], tombstone: Tombstone) {
+  const changes: Cell[][] = []
+  for (const row of rows) {
+    const old = parse(row.event)
+    if (old.tombstone) continue
+    changes.push([row._rowid!, JSON.stringify({ id: row.id, at: old.at, ...retained(old, tombstone) })])
+  }
+  const updates: D1PreparedStatement[] = []
+  for (const group of bindingGroups(changes)) {
+    const values = group.map(() => '(?,?)').join(',')
+    updates.push(db.prepare(`WITH changes(rid,receipt) AS (VALUES ${values})
+      UPDATE agent_door_events SET uri='',event=changes.receipt FROM changes WHERE agent_door_events.rowid=changes.rid`)
+      .bind(...group.flat()))
+  }
+  return updates
+}
+
 /** Compile redaction into the seed's EXISTING native-erasure transaction.
  * The snapshot guard refuses a changed selection, rather than erasing a stale read.
  * Checkpoints come from BASE-DATA-003's existing portability custody.
@@ -141,23 +174,31 @@ export async function agentErasureStatements(input: {
   for (const { item, params, rows } of selections) {
     out.push(db.prepare('SELECT CASE WHEN (SELECT json_group_array(rowid) FROM (SELECT rowid FROM ' + quote(item.table) + ' WHERE ' + item.match!.sql + ' ORDER BY rowid))=? THEN 1 ELSE json_extract(\'[]\', \'$[agent_erasure_scope_changed\') END')
       .bind(...params, JSON.stringify(rows.map(row => row._rowid).sort((a, b) => Number(a) - Number(b)))))
-    for (const row of rows) {
-      const equal = item.columns.map(column => quote(column) + ' IS ?').join(' AND ')
-      out.push(db.prepare('SELECT CASE WHEN EXISTS(SELECT 1 FROM ' + quote(item.table) + ' WHERE rowid=? AND ' + equal + ') THEN 1 ELSE json_extract(\'[]\', \'$[agent_erasure_scope_changed\') END')
-        .bind(row._rowid!, ...item.columns.map(column => row[column]!)))
+    const equal = item.columns.map(column => quote(column) + ' IS ?').join(' AND ')
+    const unchanged = 'EXISTS(SELECT 1 FROM ' + quote(item.table) + ' WHERE rowid=? AND ' + equal + ')'
+    for (const group of bindingGroups(rows.map(row => [row._rowid!, ...item.columns.map(column => row[column]!)]))) {
+      const checks = group.map(() => unchanged).join(' AND ')
+      out.push(db.prepare(`SELECT CASE WHEN ${checks} THEN 1 ELSE json_extract('[]', '$[agent_erasure_scope_changed') END`)
+        .bind(...group.flat()))
     }
   }
   if (refs.length || selections.some(selection => selection.rows.length)) out.push(...await input.checkpoint())
-  for (const { item, rows } of selections) for (const row of rows) {
-    const oldMarker = item.table === 'agent_door_calls' ? parse(row.outcome)?.fields?.tombstone
-      : parse(row.row ?? row.saved ?? row.event ?? row.tombstone)?.tombstone ?? (item.table === 'agent_door_agents' ? parse(row.tombstone) : null)
-    if (oldMarker) continue
-    if (item.table === 'agent_door_calls') out.push(db.prepare('INSERT INTO agent_door_replay_aliases(agent,alias,call_id,tombstone) VALUES(?,?,?,?) ON CONFLICT(agent,alias) DO NOTHING')
-      .bind(row.agent!, await replayAlias(secret, String(row.key)), row.decision_id!, JSON.stringify(tombstone)))
-    const set = replacements(item.table, row, tombstone)
-    out.push(db.prepare('UPDATE ' + quote(item.table) + ' SET ' + Object.keys(set).map(column => quote(column) + '=?').join(',') + ' WHERE rowid=?')
-      .bind(...Object.values(set), row._rowid!))
-    if (item.table === 'agent_door_calls') out.push(db.prepare('DELETE FROM agent_door_calls WHERE rowid=? AND expires_at<=?').bind(row._rowid!, Date.parse(tombstone.at)))
+  for (const { item, rows } of selections) {
+    if (item.table === 'agent_door_events') {
+      out.push(...eventUpdates(db, rows, tombstone))
+      continue
+    }
+    for (const row of rows) {
+      const oldMarker = item.table === 'agent_door_calls' ? parse(row.outcome)?.fields?.tombstone
+        : parse(row.row ?? row.saved ?? row.tombstone)?.tombstone ?? (item.table === 'agent_door_agents' ? parse(row.tombstone) : null)
+      if (oldMarker) continue
+      if (item.table === 'agent_door_calls') out.push(db.prepare('INSERT INTO agent_door_replay_aliases(agent,alias,call_id,tombstone) VALUES(?,?,?,?) ON CONFLICT(agent,alias) DO NOTHING')
+        .bind(row.agent!, await replayAlias(secret, String(row.key)), row.decision_id!, JSON.stringify(tombstone)))
+      const set = replacements(item.table, row, tombstone)
+      out.push(db.prepare('UPDATE ' + quote(item.table) + ' SET ' + Object.keys(set).map(column => quote(column) + '=?').join(',') + ' WHERE rowid=?')
+        .bind(...Object.values(set), row._rowid!))
+      if (item.table === 'agent_door_calls') out.push(db.prepare('DELETE FROM agent_door_calls WHERE rowid=? AND expires_at<=?').bind(row._rowid!, Date.parse(tombstone.at)))
+    }
   }
   for (const ref of new Set(refs)) {
     const digest = await retiredDigest(ref)

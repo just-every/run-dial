@@ -2,6 +2,8 @@ import { offers } from '../capabilities.mjs';
 import { isDeepStrictEqual } from 'node:util';
 import { accessToken } from './crypto.mjs';
 import { narrowingContract } from './narrowing.mjs';
+import { validateAgentSurface, validDiscoveryRoles } from './surface.mjs';
+import { scopedSurface } from './subset.mjs';
 import { VERSION } from './protocol.mjs';
 
 async function protocolCompatibility(c) {
@@ -55,25 +57,97 @@ export async function discoverDoor(c) {
  await oversize.body?.cancel();
 }
 
-export async function listedDoor(c) {
- const first = await c.mcp('tools/list'), second = await c.mcp('tools/list');
- const tools = first.result?.tools ?? [], names = tools.map(tool => tool.name), expected = c.surface.tools.map(tool => tool.name).sort();
- c.listed = new Map(tools.map(tool => [tool.name, tool]));
- c.add('BASE-AGENT-002.1.registry', isDeepStrictEqual(names, expected), `tools/list differs from surface: actual ${names.join(', ')}, expected ${expected.join(', ')}.`);
- c.add('BASE-AGENT-001.4', isDeepStrictEqual(first.result, second.result) && typeof first.result?.ttlMs === 'number' && first.result.ttlMs >= 0 && first.result.cacheScope === 'private', 'Repeated tools/list results must have deterministic order, ttlMs and private cache scope.');
- for (const declared of c.surface.tools) {
-  const tool = c.listed.get(declared.name);
-  if (declared.proof) c.add(`BASE-AGENT-004.proof.${declared.name}.declaration`, tool?._meta?.['com.runeditrun/proof'] === declared.proof && tool?._meta?.['com.runeditrun/proof-kind'] === declared.proofKind, `${declared.name} must expose its native proof requirement.`);
+const sameValues = (actual, expected) => Array.isArray(actual) && actual.every(item => typeof item === 'string') &&
+ isDeepStrictEqual([...actual].sort(), [...expected].sort());
+
+function checkListing(declarations, first, second, add) {
+ const tools = Array.isArray(first?.tools) ? first.tools : [];
+ const expected = new Set(declarations.map(tool => tool.name));
+ const listed = new Map(), duplicates = [];
+ for (const tool of tools) {
+  const name = typeof tool?.name === 'string' ? tool.name : '<invalid name>';
+  if (listed.has(name)) duplicates.push(name);
+  else listed.set(name, tool);
+ }
+ const missing = [...expected].filter(name => !listed.has(name));
+ const extra = [...listed.keys()].filter(name => !expected.has(name));
+ const matches = Array.isArray(first?.tools) && !duplicates.length && isDeepStrictEqual([...listed.keys()], [...expected].sort());
+ add('BASE-AGENT-002.1.registry', matches, !Array.isArray(first?.tools) ? 'tools/list did not return a tools array.' :
+  `Expected sorted tools/list. Missing ${JSON.stringify(missing)}, unexpected ${JSON.stringify(extra)}, duplicate ${JSON.stringify(duplicates)}.`);
+ add('BASE-AGENT-001.4', isDeepStrictEqual(first, second) && Number.isFinite(first?.ttlMs) && first.ttlMs >= 0 && first.cacheScope === 'private', 'Repeated tools/list results must have deterministic order, ttlMs and private cache scope.');
+ for (const declared of declarations) {
+  const tool = listed.get(declared.name);
+  if (declared.description !== undefined) add(`BASE-AGENT-002.1.description.${declared.name}`, tool?.description === declared.description, `${declared.name} description differs from the Agent surface.`);
+  if (declared.proof) add(`BASE-AGENT-004.proof.${declared.name}.declaration`, tool?._meta?.['com.runeditrun/proof'] === declared.proof && tool?._meta?.['com.runeditrun/proof-kind'] === declared.proofKind, `${declared.name} must expose its native proof requirement.`);
   if (declared.widens === false) {
    const { idempotency_key: _key, expected_revision: _revision, ...properties } = tool?.inputSchema?.properties ?? {};
-   const schema = { ...tool?.inputSchema, properties, required: tool?.inputSchema?.required?.filter(key => !['idempotency_key', 'expected_revision'].includes(key)) };
-   c.add(`BASE-AGENT-005.narrowing.${declared.name}.schema`, narrowingContract({ ...declared, inputSchema: schema }) && tool?._meta?.['com.runeditrun/widens'] === false && isDeepStrictEqual(tool?._meta?.['com.runeditrun/narrowing'], declared.narrowing) && isDeepStrictEqual(schema, declared.inputSchema), `${declared.name} narrowing check requires the runtime's exact closed target-only schema and effect.`);
+   const schema = { ...tool?.inputSchema, properties, required: Array.isArray(tool?.inputSchema?.required) && tool.inputSchema.required.filter(key => !['idempotency_key', 'expected_revision'].includes(key)) };
+   add(`BASE-AGENT-005.narrowing.${declared.name}.schema`, narrowingContract({ ...declared, inputSchema: schema }) && tool?._meta?.['com.runeditrun/widens'] === false && isDeepStrictEqual(tool?._meta?.['com.runeditrun/narrowing'], declared.narrowing) && isDeepStrictEqual(schema, declared.inputSchema), `${declared.name} narrowing check requires the runtime's exact closed target-only schema and effect.`);
   }
-  if (declared.authority === 'none') c.add(`BASE-AGENT-005.no-subject.schema.${declared.name}`, tool?._meta?.['com.runeditrun/authority'] === 'none' && isDeepStrictEqual(tool?._meta?.['com.runeditrun/effect'], declared.effect) && isDeepStrictEqual(Object.fromEntries(Object.entries(tool?.inputSchema?.properties ?? {}).filter(([key]) => !['idempotency_key', 'expected_revision'].includes(key))), declared.inputSchema.properties), 'No-subject declarations must match the actual runtime schema and record effect.');
-  c.add(`BASE-AGENT-002.2.schema.${declared.name}`, tool?.inputSchema?.type === 'object' && tool.outputSchema !== undefined, `${declared.name} must carry input and output schemas.`);
-  c.add(`BASE-AGENT-002.3.${declared.name}`, tool?.annotations?.readOnlyHint === declared.readOnly && tool?.annotations?.destructiveHint === declared.classes.includes('destructive') && tool?.annotations?.openWorldHint === declared.classes.includes('external'), `${declared.name} annotations differ from its declared behavior.`);
-  c.add(`BASE-AGENT-006.1.${declared.name}`, isDeepStrictEqual([...(tool?._meta?.['com.runeditrun/classes'] ?? [])].sort(), [...declared.classes].sort()) && tool?._meta?.['com.runeditrun/scope'] === declared.scope && isDeepStrictEqual([...(tool?._meta?.['com.runeditrun/clauses'] ?? [])].sort(), [...declared.clauses].sort()), `${declared.name} classes, scope or clauses differ from the Agent surface.`);
+  if (declared.authority === 'none') add(`BASE-AGENT-005.no-subject.schema.${declared.name}`, tool?._meta?.['com.runeditrun/authority'] === 'none' && isDeepStrictEqual(tool?._meta?.['com.runeditrun/effect'], declared.effect) && isDeepStrictEqual(Object.fromEntries(Object.entries(tool?.inputSchema?.properties ?? {}).filter(([key]) => !['idempotency_key', 'expected_revision'].includes(key))), declared.inputSchema.properties), 'No-subject declarations must match the actual runtime schema and record effect.');
+  add(`BASE-AGENT-002.2.schema.${declared.name}`, tool?.inputSchema?.type === 'object' && tool.outputSchema != null, `${declared.name} must carry input and output schemas.`);
+  add(`BASE-AGENT-002.3.${declared.name}`, tool?.annotations?.readOnlyHint === declared.readOnly && tool?.annotations?.destructiveHint === declared.classes.includes('destructive') && tool?.annotations?.openWorldHint === declared.classes.includes('external'), `${declared.name} annotations differ from its declared behavior.`);
+  add(`BASE-AGENT-006.1.${declared.name}`, sameValues(tool?._meta?.['com.runeditrun/classes'], declared.classes) && tool?._meta?.['com.runeditrun/scope'] === declared.scope && sameValues(tool?._meta?.['com.runeditrun/clauses'], declared.clauses), `${declared.name} classes, scope or clauses differ from the Agent surface.`);
  }
+ return listed;
+}
+
+/** Discovery-only proof. Each RPC is already bound to one session by the seed's
+ * test harness. Roles describe expected visibility and never enter a request. */
+export async function checkToolDiscovery(surface, sessions) {
+ const validation = validateAgentSurface(surface);
+ if (!validation.ok) return validation;
+ const points = [];
+ const add = (id, ok, detail) => points.push({ id, ok, ...(!ok ? { detail } : {}) });
+ const { tools } = scopedSurface(surface);
+ const declared = new Set(tools.map(tool => tool.name));
+ const union = new Map(), labels = new Set(), clients = new Set();
+ if (!Array.isArray(sessions) || sessions.length < 2) {
+  add('BASE-AGENT-002.1.sessions', false, 'Supply at least two separately authorized discovery sessions.');
+  return { ok: false, points };
+ }
+ for (const [i, session] of sessions.entries()) {
+  const { label, roles, rpc } = session ?? {};
+  if (typeof label !== 'string' || !/^[a-zA-Z][a-zA-Z0-9_-]*$/.test(label) || labels.has(label) ||
+      typeof rpc !== 'function' || clients.has(rpc) || !validDiscoveryRoles(roles, surface.discovery?.roles)) {
+   add(`BASE-AGENT-002.1.sessions.${i}`, false, 'Each session requires a unique label, distinct RPC and unique roles from discovery.roles.');
+   continue;
+  }
+  labels.add(label);
+  clients.add(rpc);
+  const record = (id, ok, detail) => add(`${id}.session.${label}`, ok, `${label}: ${detail}`);
+  const expected = tools.filter(tool => tool.visibleTo.some(role => roles.includes(role)));
+  let first, second;
+  try {
+   first = await rpc('tools/list', {});
+   second = await rpc('tools/list', {});
+  } catch {
+   record('BASE-AGENT-002.1.registry', false, 'Could not list tools through this session.');
+   continue;
+  }
+  const listed = checkListing(expected, first, second, record);
+  mergeListing(listed, union, record);
+ }
+ const missing = [...declared].filter(name => !union.has(name));
+ const extra = [...union.keys()].filter(name => !declared.has(name));
+ add('BASE-AGENT-002.1.union', !missing.length && !extra.length, `Discovery union missing ${JSON.stringify(missing)}, unexpected ${JSON.stringify(extra)}.`);
+ return { ok: points.every(point => point.ok), points };
+}
+
+function mergeListing(listed, union, add) {
+ for (const [name, tool] of listed) {
+  if (union.has(name)) add(`BASE-AGENT-002.1.shared.${name}`, isDeepStrictEqual(tool, union.get(name)), `${name} metadata differs across sessions.`);
+  else union.set(name, tool);
+ }
+}
+
+export async function listedDoor(c, roles, union, step) {
+ const add = roles ? (id, ok, detail) => c.add(`${id}.session.${c.person.label}.${step}`, ok, detail) : c.add;
+ const declarations = roles ? c.surface.tools.filter(tool => tool.visibleTo.some(role => roles.includes(role))) : c.surface.tools;
+ const first = await c.mcp('tools/list'), second = await c.mcp('tools/list');
+ c.listed = checkListing(declarations, first.result, second.result, add);
+ if (union) mergeListing(c.listed, union, add);
+ const names = [...c.listed.keys()];
  for (const version of [VERSION, '2025-11-25', '2025-06-18']) {
   const initialized = await c.mcp('initialize', { protocolVersion: version, capabilities: {}, clientInfo: { name: 'rer-agent-conformance', version: '1' } }, { version });
   const listed = await c.mcp('tools/list', {}, { version });

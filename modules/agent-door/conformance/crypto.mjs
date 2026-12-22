@@ -17,10 +17,14 @@ export function seconds(now) {
 }
 export async function accessToken(context, overrides = {}) {
  const iat = seconds(context.now);
+ const roles = context.surface.verification?.journeyRoles?.[context.person.label];
+ const scopes = roles
+  ? context.surface.tools.filter(tool => tool.visibleTo.some(role => roles.includes(role))).map(tool => tool.scope)
+  : [...context.surface.tools.map(tool => tool.scope), ...(context.resourceScopes ?? []), 'events:read'];
  return signJws(context.signer.privateKey, context.signer.kid, 'at+jwt', {
   iss: context.signer.issuer, aud: `${context.origin}/mcp`, sub: context.person.sub, email: context.person.email.toLowerCase(),
   act: { sub: context.agentId, name: 'Agent door conformance', specialist: context.surface.specialist }, client_id: 'rer-agent-conformance',
-  scope: [...new Set([...context.surface.tools.map(tool => tool.scope), ...(context.resourceScopes ?? []), 'events:read'])].join(' '), business: context.business,
+  scope: [...new Set(scopes)].join(' '), business: context.business,
   consent: context.consent, jti: randomUUID(), iat, exp: iat + 300, ...overrides,
  });
 }

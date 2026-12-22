@@ -89,11 +89,14 @@ document.addEventListener('submit', async event => {
       const rules = Array.from(form.querySelectorAll('[data-policy-class]')).map(select => ({id: select.dataset.policyClass, class: select.dataset.policyClass, do: select.value, ...(select.value === 'approval' ? {approver:['role:owner'], wait:'P1D'} : {})}));
       body.document = {schema:'rer-agent-policy/1', catalogue:'rer-agent-classes/1', rules, reviewers:['role:owner'], spend:{none:true}};
     }
-    if (form.elements.namedItem('document')) {
-      try { body.document = JSON.parse(form.elements.namedItem('document').value); }
+    const editor = form.elements.namedItem('document');
+    if (editor) {
+      // Check syntax here, but send the original numbers and member names.
+      try { JSON.parse(editor.value); }
       catch { throw new Error('Policy must be valid JSON. Check quotes, commas and brackets.'); }
     }
-    const response = await fetch(form.action, {method: form.dataset.method || 'POST', credentials:'same-origin', headers:{'Content-Type':'application/json','Accept':'application/json'}, body:JSON.stringify(body)});
+    const payload = editor ? '{"document":' + editor.value + '}' : JSON.stringify(body);
+    const response = await fetch(form.action, {method: form.dataset.method || 'POST', credentials:'same-origin', headers:{'Content-Type':'application/json','Accept':'application/json'}, body:payload});
     let result;
     try { result = await response.json(); } catch { throw new Error('The server returned an unreadable response. Reload before trying again.'); }
     if (!response.ok) {

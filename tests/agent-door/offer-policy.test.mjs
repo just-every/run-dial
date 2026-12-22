@@ -104,11 +104,14 @@ contract(["AGENT-001", "BASE-AGENT-005", "BASE-AGENT-011"], "review, blocked rul
     await r.adopt(heldPolicy());
     const wait = await r.call("offer", r.input([13, 15, 17]));
     await r.revoke();
-    const expired = await r.decide(wait);
-    assert.equal(expired.status, 409);
-    assert.equal(expired.body.code, "approval_expired");
+    const withdrawn = (await r.decide(wait)).body.approval;
+    assert.equal(withdrawn.state, "refused");
+    assert.equal(withdrawn.code, "approval_authority_lost");
     for (const answer of await actions()) assert.equal(answer.status, 401);
+    // Withdrawn consent never returns. New consent works until Stop.
+    r.consentAgain();
     await r.adopt(autonomousPolicy());
+    await r.ok("events", {});
     await r.stop();
     for (const answer of await actions()) assert.equal(answer.status, 401);
     assert.equal((await r.owner("booking-links"))[0].state, "active");

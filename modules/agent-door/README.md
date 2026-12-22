@@ -29,6 +29,7 @@ An approved local agent can use its granted tool scopes immediately. The default
 | `GET /agents/api/state`, `/agents/api/audit`, `/agents/api/agents` | Private person-session state, audit and agent inventory reads. |
 | `POST /agents/api/agents/:id/revoke` | Owner revocation of a recorded agent. |
 | `GET` / `PUT /agents/api/policy` | Standalone owner policy read and complete-document confirmation; PUT body `{"document":{...}}`. Paired policy is managed by Business. |
+| `GET /agents/api/policy/head` | Paired installation owner only. Compare the committed signed policy and exclusions using [head fingerprints](ADOPTING.md#confirming-a-business-withdrawal). |
 | `POST /agents/api/pause` | Owner local Pause; body `{"paused":true}` or `false`. |
 | `GET /agents/api/approvals[?after=:cursor]`, `GET /agents/api/approvals/:id`, `POST /agents/api/approvals/:id/approve` or `/reject` | Approval history and named-person decisions. The POST body includes the exact saved `revision` and `summary_sha256`. |
 | `GET /agents/api/reviews[?after=:cursor]`, `POST /agents/api/reviews/:id/reviewed`, `/flag` or `/undo` | Review list, person marks and native reversal where supported. |
@@ -56,6 +57,12 @@ Person API mutations require the application Origin and native person session;
 an Authorization header cannot stand in for that session. The edition supplies
 its native sign-in and specialist prompts. The module does not create a second
 application sign-in system.
+
+Live review list items and mark responses include `version`. Each successful
+mark advances it once, including a repeat by the same person at the same time.
+To bind a native D1 write to a review checked before an external read, use
+[`reviewedSnapshot` and `reviewGuard`](ADOPTING.md#guard-a-native-write-with-a-review).
+Existing stores need the review version migration before switching Workers.
 
 ## Wire and authority
 
@@ -95,15 +102,33 @@ pipeline and audit attribution. Resource authorization, events and subscriptions
 retain the originating agent/client and scopes; `currentScopes` can intersect
 these with current native grants, including at approval execution.
 
-A Business bearer's expiry ends its use for MCP, including retries (401).
-The hold saves the admitted principal, scopes and consent without the bearer
-or its expiry. A named person can still approve the exact revision and summary
-in their own session after the bearer expires. The action can execute once
-while the rule's wait and current authority still allow it. Execution rechecks
-the sponsor, grants, revocation, Stop, policy and action evidence. An expired
-signed policy returns `refused` with `policy_unavailable` at execution. A pending
-hold past its own deadline returns 409 `approval_expired` on decision. Neither
-paging nor approval renews a credential. An MCP retry needs valid credentials.
+A saved Business approval ends at the earlier of the rule deadline and the
+original verified bearer expiry. Its private binding retains the identifiers
+needed to recheck the original grant without storing the bearer. The signed
+retirement route, signed withdrawal lists, Pause and Stop invalidate affected
+holds durably. Resume and a new token cannot revive them. The door also
+rechecks sponsor mapping, current grants, policy, approvers and action evidence.
+A pending decision past its deadline returns 409 `approval_expired`. The
+original expired bearer receives 401. A valid retry can read a completed
+mutation receipt. A completed read needs live original authority to read again.
+The door checks Business reads before and after native execution and again
+after bookkeeping, before returning the answer. On a reread the polling
+credential and the saved approval must both remain valid. Losing either
+withholds the payload, resource links and receipt. A polling credential can
+expire without cancelling the original approval.
+
+Only `pending` accepts a decision. During `executing`, a retry reports
+`approval_executing` without another prompt. An unconfirmed execution reports
+`approval_uncertain` and needs native reconciliation. A withdrawal can close
+a hold with `approval_authority_lost`. Older unbound Business holds close with
+`approval_unbound`. No retry substitutes a new grant. See the
+[required migration and native batch guard](ADOPTING.md#saved-business-approvals)
+for transaction boundaries and the limits of missed delivery.
+
+Use `ctx.approvalBatch` for a single guarded effect. A seed that dispatches
+during the live approval can [queue, claim and settle](ADOPTING.md#queue-claim-and-settle-in-one-saved-execution)
+with `approvalStages(ctx)`. The seed owns the command journal and receipt
+verification. A lost reply requires reconciliation before any further action.
 
 Access/security tools may declare a checked target-only `widens: false` contract
 with a native grant-subset journey instead of sponsor escalation. Tools declaring
@@ -130,24 +155,24 @@ with a Business token (`Principal.source: 'business'`) that was held for approva
 as `sponsor_unavailable` without a native effect, and `person:` and `role:` approver and reviewer refs match nobody.
 A principal saved by rer 0.2.95 or earlier has no `source`; approval execution treats one that has a `consent` id and was not
 held through the embedded door as Business-admitted (those versions admitted a Business token only with a consent id and
-never gave a local credential one), so such an approval ends with its Business too, with no migration.
+never gave a local credential one), so these holds also receive the safe upgrade treatment.
 `sponsor` refs, seed credentials, native sessions and embedded invocations are unchanged, and the subject mapping
 stays, so a validly signed envelope that names Business people is still adopted and its Pause and revoked lists apply.
-`PeopleAdapter.businessStopped()` is required; `operatorAuthPeople` reads `bs_settings.stopped`,
-including in Base's maintained seed, and answers `false` only for a present singleton row with `stopped=0`
-(an install with no settings row has never been paired and counts as stopped). A Business token is also
-refused with 401 until a signed policy envelope binds this installation's Business: before the first
-envelope there is no Business to compare the token's `business` claim with. Business should adopt an
-envelope (a `document: null` one leaves the policy unset) before its agents connect. Business token admission, `person:`/`role:` reference resolution,
+`PeopleAdapter.businessStopped()` is required. The shared `operatorAuthPeople`
+adapter answers `false` only when the applied settings row has `stopped=0` and
+its Business, issuer, installation subject and application audience match
+the adopted policy. Send signed settings before the first policy. A Business
+token receives 401 until both documents bind that installation. A policy
+envelope with `document: null` leaves the policy unset.
+Business token admission, `person:`/`role:` reference resolution,
 held Business calls and signed decision-relay pulls require this reader to positively return `false`.
 A missing or non-function method, thrown or rejected read, `true`, `undefined` or any nonboolean answer
 uses the same refusal as a stopped Business: token admission returns 401, references match nobody,
 held calls refuse `sponsor_unavailable`, and the relay returns empty 404. Adoption conformance checks
-all four paths after signed detachment with the old policy and trust retained. This runtime correction
-needs no migration and leaves the default seed adapter's behavior unchanged. A signed envelope may include
+all four paths after signed detachment with the old policy and trust retained. A signed envelope may include
 `revoked: { agents: string[], consents: string[] }`; these refuse the next call
-and expire affected pending approvals. Business delivery of those lists remains
-platform work.
+and close affected pending approvals. All subsequent signed heads must retain
+every previous exclusion, even after expiry or Resume.
 
 The policy catalogue, validator and decision function derive from platform
 commit `72aa71c03d943b53ed43dc73cac17d412c00d8fb`, paths
@@ -158,12 +183,18 @@ Every carried class needs a catch-all answer. Across classes, unset refuses;
 otherwise blocked, approval, review, autonomous is the order of strictness.
 
 Signed policy adoption verifies the existing owner-claim issuer, app audience,
-installation subject, ring and revision signature. A greater sequence replaces
-the envelope; equal sequence with later issue time may change only `iat`/`exp`,
+installation subject, ring and revision signature. With Business settings
+installed, a missing or mismatched applied document returns 409 without
+installing a head. Stop retains the document for matching policy deliveries.
+A greater sequence may replace the head within this binding if
+it preserves all exclusions and the signature of any reused current revision.
+An equal sequence with later issue time may change only `iat`/`exp`,
 retaining all authority and the exact revision signature. Before requests the
 verifier renews an envelope with less than 60 seconds left, keeping its 300-second lifetime. The closed
 answer is `{"adopted":{"seq":n,"revision":r},"door":{"classes":[{"class":"standard","tools":["seed.area.verb"]}]}}`,
-where `revision` can be null. Resources also contribute declared classes. A
+where `revision` can be null. On success `Rer-Adopted-Policy-Sha256` identifies
+the precise compact JWS committed by this request. An HTTP 409 requires
+reconciliation. Resources also contribute declared classes. A
 Business rule with `max_per_day` must name a `seed`; unscoped daily limits are
 refused as `policy_document_invalid` with the rule's `.seed` path, because this
 installation cannot reserve company-wide usage. A named `person:` ref must
@@ -248,9 +279,9 @@ Retry the original call with a new JSON-RPC ID and unchanged state; URL or form
 `approval_required` with the pending URL instead. Actual named-person approval
 is checked through the person door. The saved summary and its canonical JSON
 SHA-256 identify exactly what the person decides. Missing or stale hashes get
-`approval_summary_mismatch`. The final approval state is `executed` or `refused`
-(with its code), alongside `pending`, `rejected` and `expired`; completion has its
-own audit row linked by `decision_id`. Approved runs expose `ctx.approvers`.
+`approval_summary_mismatch`. A pending approval can expire or be rejected.
+An approved call passes through `executing` to `executed`, `refused` (with its
+code) or `uncertain`. Completion has its own audit row linked by `decision_id`. Approved runs expose `ctx.approvers`.
 Undo is a reviewer act with `UndoContext.agent: null` and a person actor.
 
 Mutating tools require `idempotency_key`; `expected_revision` is optional for
@@ -283,6 +314,8 @@ Admission reservations prevent concurrent calls from exceeding daily policy sums
 
 | Response | Meaning |
 | --- | --- |
+| 200 JSON-RPC error `-32000`, `data.code = policy_behind` | The signed grant requires a later Business policy. [Wait for adoption](ADOPTING.md#grants-that-arrive-before-policy) before retrying the same request. Applies to discovery, calls and retries. |
+| 200 JSON-RPC error `-32000` on `tools/list`, `data.code = policy_unavailable` | Expired Business policy hides otherwise visible tools. Retry after signed renewal if the grant remains valid. A filtered empty list still succeeds. |
 | 400 `HeaderMismatch` (`-32020`) | Required transport header is missing or disagrees with the body. |
 | 400 `UnsupportedProtocolVersion` (`-32022`) | Error data lists `supported` and `requested` versions. |
 | 401 with Bearer `resource_metadata` challenge | Missing, invalid, expired or revoked agent authority. |
@@ -306,13 +339,35 @@ function of the refusal's fields. `new ToolRefusal(code, message, details)` requ
 record and replaces the table's; `details.next` replaces the table's `next` for that one refusal. Generic seed codes
 `not_found`, `forbidden`, `conflict` and the `invalid_*` family have door entries already.
 
+### Arguments
+
+`invalid_arguments` names up to six places to correct in one answer. Each entry in `problems` has the `field`, as a
+path such as `copy.offer.href` or `items[2].id`, a `reason` (`missing` or `invalid`) and `expected`, which completes
+"must be ...". `field` and `reason` repeat the first one, and `more_problems: true` says there are others. Values are
+never repeated. For `anyOf` and `oneOf` the answer lists the forms the schema allows. It goes into one of them only
+when the value's type or a fixed field such as `kind` rules out the rest.
+
+An argument the tool does not declare never reaches the tool. The caller is told in the same answer:
+
+- A new write is refused with `undeclared_arguments`, after policy and before any effect or approval request.
+  `arguments` names what to correct and `accepts` lists what the tool takes. The same idempotency key still works.
+- A read, a saved answer and an embedded call that continues an admitted operation go ahead with a notice. It is in
+  `_notice` in the structured result, which some clients show their model instead of the text, and in
+  `_meta["com.runeditrun/notice"]`. `tools/list` publishes `_notice` as an optional string for tools whose output
+  schema is closed. When a schema has no room for it, the notice is a second text item. A held read carries it with the
+  approval request, and embedded `invoke` returns it as `notice`.
+
+The caller chose those names, so an answer repeats at most eight, and only plain identifiers of up to 64 characters. It
+counts the rest. The audit row keeps every name in `ignored_arguments`. Arguments get this detail only after access,
+Pause, Stop and an unavailable policy have been answered.
+
 The tool error metadata keeps the bare code and fields:
 
 ```json
 {"_meta":{"com.runeditrun/error":{"code":"policy_unset"}}}
 ```
 
-Stable tool refusal codes are `policy_unset` (with `unanswered` and `setup_url`), `policy_unavailable`, `policy_blocked` (class, rule and revision), `approval_required` (legacy clients), `approval_rejected`, `approval_expired`, `approval_evidence_changed`, `self_escalation`, `agents_paused`, `idempotency_key_required`, `idempotency_conflict`, `revision_conflict` (with `current_revision`), `invalid_arguments` and `output_invalid`. Native `ToolRefusal` codes pass through unchanged, with their message. `agents_paused` carries `paused_by` (`business` or `local`) and `resume_url`; `policy_unavailable` carries `expired_at`; `policy_blocked` also carries `setup_url`; `rate_limited` carries `retry_after` and `limit`. Person, local policy and adoption JSON refusals use `{ "code": "..." }`.
+Stable tool refusal codes are `policy_unset` (with `unanswered` and `setup_url`), `policy_unavailable`, `policy_blocked` (class, rule and revision), `approval_required` (legacy clients), `approval_rejected`, `approval_expired`, `approval_executing`, `approval_uncertain`, `approval_unbound`, `approval_authority_lost`, `approval_evidence_changed`, `self_escalation`, `agents_paused`, `idempotency_key_required`, `idempotency_conflict`, `revision_conflict` (with `current_revision`), `invalid_arguments`, `undeclared_arguments` and `output_invalid`. Native `ToolRefusal` codes pass through unchanged, with their message. `agents_paused` carries `paused_by` (`business` or `local`) and `resume_url`; tool refusals for `policy_unavailable` carry `expired_at`; `policy_blocked` also carries `setup_url`; `rate_limited` carries `retry_after` and `limit`. Person, local policy and adoption JSON refusals use `{ "code": "..." }`.
 Local policy returns `policy_document_invalid` with `path`, `policy_incomplete` with `problems`, or `policy_managed_by_business`.
 
 Provider spend caps are **not enforced**. Standalone saves containing

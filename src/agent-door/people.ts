@@ -1,4 +1,5 @@
 import type { PeopleAdapter, Person } from "../../modules/agent-door/types.ts";
+import { runningPair } from "../../modules/agent-door/pairing.ts";
 
 interface NativeOperator {
   id: string;
@@ -35,7 +36,10 @@ export function dialPeople({ db, session, allowList }: Options): PeopleAdapter {
   ).first<{ owner_id: string | null; stopped: number }>();
   return {
     person: nativePerson,
-    async businessStopped() { return (await ownerBinding())?.stopped !== 0; },
+    // Admission and saved approvals read one predicate: running, and paired by the same Business.
+    async businessStopped() { return await db.prepare(`SELECT ${runningPair} AS running`).first("running") !== 1; },
+    businessRunningSql: `${runningPair}
+      AND EXISTS(SELECT 1 FROM sqlite_schema WHERE type='trigger' AND name='agent_door_approval_stop')`,
     async sponsor({ sub }) {
       const binding = await ownerBinding();
       if (!binding) return null;

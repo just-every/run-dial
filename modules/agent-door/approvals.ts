@@ -1,3 +1,5 @@
+import { authorityGuard, unbound } from './saved-authority.ts'
+import type { BusinessAuthority } from './credentials.ts'
 import { retire } from './retired-refs.ts'
 import { erasedResult } from './erasure.ts'
 import type { Evidence } from './audit.ts'
@@ -10,21 +12,34 @@ import { queueResponse, queueWindow } from './queue.ts'
 import { executeApproval } from './approval-execution.ts'
 
 export interface SavedApproval {
+  businessAuthority?: BusinessAuthority
+  withdrawn?: string
+  nativeCommitted?: number
   decision_id: string; revision: number | null; tool: string; args: Record<string, unknown>; digest: string; key: string | null; claimKey?: string | null
   classes: ClassAndFacts[]; principal: Principal; approvers: string[]; expires_at: string; door: ToolContext['door']; evidence: Evidence
   result: CallResult; expected_revision?: string | number; summary: ApprovalDisplaySummary; summary_sha256: string
 }
 interface ApprovalRecord { id: string; state: string; saved: string; approvals: string; result: string | null; version: number }
 export interface ApprovalMark { ref: string; person: string; name: string; at: string }
-export async function openApproval(rt: Runtime, saved: SavedApproval) {
+export async function openApproval(rt: Runtime, saved: SavedApproval, seq: number | null): Promise<CallResult> {
+  const binding = saved.businessAuthority
+  if (binding) saved.expires_at = new Date(Math.min(Date.parse(saved.expires_at), binding.exp * 1000)).toISOString()
   const erased = await rt.options.db.prepare("SELECT json_extract(row,'$.tombstone') AS tombstone FROM agent_door_audit WHERE id=?").bind(saved.decision_id).first<{ tombstone: string | null }>()
   if (erased?.tombstone) return erasedResult(JSON.parse(erased.tombstone))
   const id = crypto.randomUUID(), requestState = crypto.randomUUID()
   const approval = { id, url: `${rt.options.origin}/agents/approvals/${id}`, expires_at: saved.expires_at }
   saved.result = { ...saved.result, outcome: 'pending', approval, requestState }
   const stored = await retire(rt.options.db, saved)
-  await rt.options.db.prepare(`INSERT INTO agent_door_approvals(id,state,saved) SELECT ?,?,${stored.sql} WHERE NOT EXISTS(SELECT 1 FROM agent_door_audit WHERE id=? AND json_extract(row,'$.tombstone') IS NOT NULL)`).bind(id, 'pending', stored.value, saved.decision_id).run()
+  const guard = binding ? authorityGuard(rt, saved, seq) : { sql: '1', bindings: [] }
+  const inserted = await rt.options.db.prepare(`INSERT INTO agent_door_approvals(id,state,saved) SELECT ?,?,${stored.sql}
+    WHERE NOT EXISTS(SELECT 1 FROM agent_door_audit WHERE id=? AND json_extract(row,'$.tombstone') IS NOT NULL)
+      AND ${guard.sql}`).bind(id, 'pending', stored.value, saved.decision_id, ...guard.bindings).run()
+  if (!inserted.meta.changes) return { outcome: 'refused', decision: saved.result.decision, code: 'approval_authority_lost' }
   return saved.result
+}
+export function approvalState(state: string, expires: string, now: number) {
+  if (now < Date.parse(expires)) return state
+  return state === 'pending' ? 'expired' : state === 'executing' ? 'uncertain' : state
 }
 export async function approvalReplay(rt: Runtime, result: CallResult): Promise<CallResult> {
   if (!result.approval) return result
@@ -36,6 +51,11 @@ export async function approvalReplay(rt: Runtime, result: CallResult): Promise<C
     if (completed.execution_id) await recoverAudit(rt, completed.execution_id, completed)
     return completed
   }
+  if (row.state === 'executing' || row.state === 'uncertain' || row.state === 'executed') {
+    const state = approvalState(row.state, saved.expires_at, rt.now())
+    return { ...result, outcome: 'refused', code: state === 'executing' ? 'approval_executing' : 'approval_uncertain' }
+  }
+  if (row.state === 'pending' && unbound(saved)) return { ...result, outcome: 'refused', code: 'approval_unbound' }
   if (row.state === 'rejected') return { ...result, outcome: 'refused', code: 'approval_rejected' }
   if (row.state === 'expired' || rt.now() >= Date.parse(saved.expires_at)) return { ...result, outcome: 'refused', code: 'approval_expired' }
   return result
@@ -45,8 +65,9 @@ export function approvalView(rt: Runtime, row: ApprovalRecord) {
   if ((saved as SavedApproval & { tombstone?: object }).tombstone) return { id: row.id, decision_id: '', revision: null, state: row.state, code: 'subject_erased',
     summary: {}, summary_sha256: '', tool: saved.tool, classes: [] as ClassAndFacts[], approvers: [] as string[], approvals: [],
     expires_at: saved.expires_at, prepared_by: { agent: { id: '', name: '' }, for: { id: '', name: '' }, label: '' }, rules: [] as Array<{ class: string; rule: string | null; do: string }> }
-  return { id: row.id, decision_id: saved.decision_id, revision: saved.revision, state: row.state === 'pending' && rt.now() >= Date.parse(saved.expires_at) ? 'expired' : row.state === 'executing' ? 'pending' : row.state,
-    code: row.result ? JSON.parse(row.result).code ?? null : null, summary: saved.summary, summary_sha256: saved.summary_sha256,
+  const legacy = row.state === 'pending' && unbound(saved)
+  return { id: row.id, decision_id: saved.decision_id, revision: saved.revision, state: legacy ? 'refused' : approvalState(row.state, saved.expires_at, rt.now()),
+    code: legacy ? 'approval_unbound' : row.result ? JSON.parse(row.result).code ?? null : null, summary: saved.summary, summary_sha256: saved.summary_sha256,
     tool: saved.tool, classes: saved.classes, approvers: saved.approvers, approvals: JSON.parse(row.approvals), expires_at: saved.expires_at,
     prepared_by: preparedBy(saved.principal), rules: saved.result.decision?.classes.map(({ class: cls, rule, do: action }) => ({ class: cls, rule, do: action })) }
 }
@@ -76,6 +97,12 @@ export async function approvalDoor(rt: Runtime, request: Request, person: Person
   const refs = await matchingRefs(rt, person, saved.principal.person.id, saved.approvers)
   if (!refs.length) return error('forbidden', 403)
   if (row.state !== 'pending') return json({ approval: approvalView(rt, row) })
+  if (unbound(saved)) {
+    // Also close a hold left by an old Worker after the migration ran.
+    await rt.options.db.prepare(`UPDATE agent_door_approvals SET saved=json_set(saved,'$.withdrawn','approval_unbound')
+      WHERE id=? AND state='pending' AND version=?`).bind(id, row.version).run()
+    return json({ approval: approvalView(rt, row) })
+  }
   const unsatisfied = refs.filter(ref => !approvals.some(mark => mark.ref === ref))
   if (!unsatisfied.length) return json({ approval: approvalView(rt, row) })
   if (action === 'approve') approvals.push(...unsatisfied.map(ref => ({ ref, person: person.id, name: person.name, at: new Date(rt.now()).toISOString() })))

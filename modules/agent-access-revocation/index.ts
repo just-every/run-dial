@@ -57,20 +57,24 @@ export async function revokeAccess(rt: Runtime, request: Request): Promise<Respo
       SELECT ?,?,?,?,?,? FROM agent_door_state WHERE id=1 AND json_extract(envelope,'$.iss')=?
         AND json_extract(envelope,'$.aud')=? AND json_extract(envelope,'$.business')=? AND json_extract(envelope,'$.sub')=?
       ON CONFLICT (issuer,origin,business,installation_id,token_id) DO UPDATE SET token_exp=excluded.token_exp
-        WHERE agent_door_access_revocations.token_exp=excluded.token_exp`)
+        WHERE agent_door_access_revocations.token_exp=excluded.token_exp RETURNING 1`)
       .bind(trust.issuer, origin, business, installation_id, token_id, token_exp, trust.issuer, origin, business, installation_id),
     db.prepare('DELETE FROM agent_door_access_revocations WHERE token_exp<=?').bind(now),
   ])
-  if (write?.meta.changes !== 1) return error('revocation_mismatch', 409)
+  // D1 counts trigger writes too. Only the matching retirement returns a row.
+  if (write?.results.length !== 1) return error('revocation_mismatch', 409)
   return json({ business, installation_id, token_id, revoked: true })
 }
+
+/** Exact verified tuple for admission and saved approval writes. */
+export const tokenRevocationSql = `SELECT 1 FROM agent_door_access_revocations
+  WHERE issuer=? AND origin=? AND business=? AND installation_id=? AND token_id=? AND token_exp=?`
 
 /** Called only after the Business bearer and its claims have been verified. */
 export async function tokenRevoked(options: AgentDoorOptions, business: string, tokenId: string, expires: number) {
   const { db, trust, origin } = options
   if (!trust) return true
-  const row = await db.prepare(`SELECT 1 FROM agent_door_access_revocations
-    WHERE issuer=? AND origin=? AND business=? AND installation_id=? AND token_id=? AND token_exp=?`)
+  const row = await db.prepare(tokenRevocationSql)
     .bind(trust.issuer, origin, business, trust.installationId, tokenId, expires).first()
   return row !== null
 }

@@ -1,6 +1,10 @@
-import { createAgentDoor, defineTool, operatorAuthPeople, ToolRefusal } from '../index.ts'
+import { stagedTool } from './staged-tool.ts'
+import { report } from './report.ts'
+import { pageTools } from './page-tools.ts'
+import { createAgentDoor, defineTool, operatorAuthPeople, prepareBearerWrite, reviewedSnapshot, reviewGuard, ToolRefusal } from '../index.ts'
 import type { ToolDefinition, ToolContext } from '../index.ts'
 import { sponsorTools } from './sponsor-tools.ts'
+import { moneyTools } from './money-tools.ts'
 import { mutationTools } from './mutation-tools.ts'
 import { peopleTools, personResource } from '../../../default-seed/src/agent-door/people-tools.ts'
 import { createBusinessSettings } from '../../business-settings/index.ts'
@@ -35,7 +39,21 @@ export default {
         inputSchema: object({ id: text, additional: { type: 'array', items: text } }, ['id']), outputSchema: object({ id: text, operationId: text }), classes: ['standard'], clauses: ['BASE-AGENT-002'], summary: args => ({ target: { id: String(args.id) } }),
         classify: () => [{ class: 'standard', facts: { measure: 1 } }],
         async run(args, ctx) {
-          for (const id of [args.id, ...(args.additional as string[] ?? [])]) await env.DB.prepare('INSERT INTO test_jobs(id,saved) VALUES(?,?)').bind(id, JSON.stringify(snapshot(ctx))).run()
+          if (config.queueContext?.bearerWrite) {
+            const required = await ctx.db.prepare('SELECT id,decision FROM test_required_review').first<{ id: string; decision: string }>()
+            const mark = required && await reviewedSnapshot(ctx.db, required.id, required.decision)
+            if (!mark) throw new ToolRefusal('not_reviewed', 'Review required.')
+            const guard = reviewGuard(mark)
+            const write = prepareBearerWrite(ctx,
+              `INSERT INTO test_records(id,value,version) SELECT ?,'ready',1 WHERE ${guard.sql} AND`, args.id, ...guard.bindings)
+            await fetch('https://before-write.invalid/' + args.id)
+            const [changed] = await ctx.db.batch([write,
+              ctx.db.prepare('INSERT INTO test_jobs(id,saved) SELECT ?,? WHERE changes()=1').bind(args.id, JSON.stringify(snapshot(ctx)))])
+            if (!changed.meta.changes) throw new ToolRefusal('write_refused', 'Review or authority changed.')
+            ctx.emit('record.saved', `synthetic://record/${args.id}`)
+          } else {
+            for (const id of [args.id, ...(args.additional as string[] ?? [])]) await env.DB.prepare('INSERT INTO test_jobs(id,saved) VALUES(?,?)').bind(id, JSON.stringify(snapshot(ctx))).run()
+          }
           return { result: { id: args.id, operationId: ctx.operationId } }
         } }),
       defineTool({ name: 'synthetic.queue.execute', title: 'Execute queued work', description: 'Execute the native saved queue item.', scope: 'records:write', exposure: config.queueContext?.exposure, readOnly: false,
@@ -46,7 +64,8 @@ export default {
         },
         classify: () => [{ class: 'standard', facts: { measure: 1 } }],
         async run(args, ctx) {
-          await env.DB.prepare('INSERT INTO test_effects(id,saved) VALUES(?,?)').bind(args.id, JSON.stringify(snapshot(ctx))).run()
+          const changed = await prepareBearerWrite(ctx, 'INSERT INTO test_effects(id,saved) SELECT ?,? WHERE', args.id, JSON.stringify(snapshot(ctx))).run()
+          if (!changed.meta.changes) throw new ToolRefusal('unauthenticated', 'Access ended before dispatch.')
           return { result: { id: args.id, operationId: ctx.operationId } }
         } }),
       defineTool({ name: 'synthetic.context.attack', title: 'Attempt context edits', description: 'Probe immutable tool identity.', scope: 'records:read', readOnly: true,
@@ -62,9 +81,16 @@ export default {
         } }),
     ]
     const tools: ToolDefinition[] = [
+      ...(config.queueContext?.stages ? [stagedTool(env.DB)] : []),
+      ...(config.money ? moneyTools() : []),
+      ...(config.pages ? pageTools(env.DB) : []),
       ...(config.queueContext ? queueTools : []),
       defineTool({ name: 'synthetic.records.list', title: 'Read records', description: 'Read native records.', scope: 'records:read', readOnly: true, inputSchema: object({}), outputSchema: object({ records: { type: 'array', items: { type: 'object' } }, sent: { type: 'array', items: { type: 'object' } } }), classes: ['standard'], clauses: ['BASE-AGENT-002'], classify: () => [{ class: 'standard', facts: { measure: 1 } }],
-        async run() { return { result: { records: (await env.DB.prepare('SELECT * FROM test_records ORDER BY id').all()).results, sent: (await env.DB.prepare('SELECT * FROM test_sent ORDER BY rowid').all()).results } } } }),
+        async run() {
+          const records = (await env.DB.prepare('SELECT * FROM test_records ORDER BY id').all()).results
+          if (config.readEdge) await fetch('https://records.invalid/status')
+          return { result: { records, sent: (await env.DB.prepare('SELECT * FROM test_sent ORDER BY rowid').all()).results } }
+        } }),
       defineTool({ name: 'synthetic.records.write', title: 'Write record', description: 'Save native internal work.', scope: 'records:write', readOnly: false, summary: args => ({ target: { id: String(args.id) } }), inputSchema: object({ id: text, value: text }), outputSchema: output, classes: ['standard'], clauses: ['BASE-AGENT-002'], classify: () => [{ class: 'standard', facts: { measure: 1 } }],
         revisionType: config.revisionType,
         revision: async args => config.revisionType === 'string' ? (await env.DB.prepare('SELECT token FROM test_revisions WHERE id=?').bind(args.id).first<{ token: string }>())?.token ?? null : (await read(args.id as string))?.version ?? null,
@@ -86,11 +112,37 @@ export default {
         async run(args, ctx) { await env.DB.prepare('INSERT INTO test_sent(id) VALUES(?)').bind(args.id).run(); ctx.emit('record.sent', `synthetic://record/${args.id}`); return { result: { id: args.id } } } }),
       defineTool({ name: 'synthetic.access.change', title: 'Change authority', description: 'Change authority of a named person.', scope: 'records:write', readOnly: false, summary: args => ({ target: { id: String(args.id) }, role: String(args.role ?? 'admin') }), inputSchema: object({ id: text, role: {type:'string',enum:['admin','member']} }, ['id']), outputSchema: idInput, classes: ['access'], clauses: ['BASE-AGENT-006'], authority: async args => ({ subject: args.id as string, widens: args.role !== 'member' }), classify: (args,ctx) => { if (args.role !== 'member' && String(args.id).toLowerCase() === ctx.person.email.toLowerCase()) throw new ToolRefusal('classifier_refused', 'Synthetic refusal: classifier_refused.'); return [{ class: 'access', facts: { measure: 1, direction: args.role === 'member' ? 'narrows' : 'widens' } }] }, async run(args, ctx) { await env.DB.prepare("UPDATE oa_operators SET role=? WHERE id=? AND role<>'owner'").bind(args.role ?? 'admin',args.id).run(); ctx.emit('operator.role.changed', `synthetic://operator/${args.id}`); return { result: { id: args.id } } } }),
     ]
-    if (config.mutationReplay) tools.push(...mutationTools(env.DB))
+    if (config.mutationReplay) tools.push(...mutationTools(env.DB), defineTool({
+      name: 'synthetic.records.guarded', title: 'Apply record', description: 'Exercise an approved native batch.',
+      scope: 'records:write', readOnly: false, inputSchema: object({ id: text, value: text }), outputSchema: idInput,
+      classes: ['standard'], clauses: ['BASE-AGENT-002'], summary: args => ({ target: { id: String(args.id) } }),
+      classify: () => [{ class: 'standard', facts: { measure: 1 } }],
+      async run(args, ctx) {
+        if (!ctx.approvalBatch) throw new Error('missing approval batch')
+        const wait = async () => {
+          // Test-only barrier, independent of the native record and dependent write.
+          await env.DB.prepare("INSERT INTO test_contexts(kind,actor) VALUES('guard-entered',?)").bind(args.id).run()
+          for (let i = 0; i < 500; i++) {
+            if (await env.DB.prepare("SELECT 1 FROM test_contexts WHERE actor=? AND kind='release'").bind(args.id).first()) return
+            await new Promise(resolve => setTimeout(resolve, 10))
+          }
+          throw new Error('native wait timed out')
+        }
+        await env.DB.prepare("INSERT INTO test_contexts(kind,actor) VALUES('guard-run',?)").bind(args.id).run()
+        if (args.value === 'wait') await wait()
+        const effect = env.DB.prepare("INSERT OR IGNORE INTO test_records(id,value,version,exposure) VALUES(?,?,1,'internal')").bind(args.id, args.value)
+        await ctx.approvalBatch(effect, [env.DB.prepare('INSERT INTO test_effects VALUES(?,?)').bind(args.id, ctx.operationId)])
+        if (args.value === 'committed') await wait()
+        if (args.value === 'uncertain') throw new Error('lost native response')
+        ctx.emit('record.saved', 'synthetic://record/' + args.id)
+        return { result: { id: args.id } }
+      },
+    }))
     if (config.nativePeople) tools.push(...peopleTools({ ...config, DB: env.DB }).filter(tool => tool.name === 'base.people.create'))
     if (config.nativeTargets) for (const tool of tools.filter(tool => tool.name.startsWith('synthetic.records.') && tool.name !== 'synthetic.records.list')) {
       tool.target = async args => ({ kind: 'record', id: config.nativeTargets === 'invalid' ? '' : config.nativeTargets === 'mutable' ? (await read(String(args.id)))?.value ?? String(args.id) : `redacted:${String(args.id)}` })
     }
+    if (config.aggregateRead === 'report') tools.push(report(config.readEdge))
     if (config.aggregateRead) tools.push(defineTool({
       name: 'synthetic.context.read', title: 'Read client context', description: 'Read the aggregate visible through the native client grant.',
       scope: 'records:read', readOnly: true, inputSchema: object({ required: { type: 'boolean' } }, []), outputSchema: object({ records: { type: 'array', items: { type: 'object' } } }),

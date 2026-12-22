@@ -107,3 +107,15 @@ Public-surface copies, including `src/base/run-site.ts` and demo navigation,
 retain their existing `6d38b54a6401879989e8d1f7ab4a02ffbdb4c46c` pin and bytes.
 They are outside this door refresh. Native runtime source is distinct from the
 published CLI pin, and neither is evidence that optional families are complete.
+
+The agent door and its access-revocation helper are refreshed to Base commit
+`508550b6edc836ce44d21d4ce1394526fff5fb35`. Kept adaptations: native receipt
+admission (`pipeline.ts`, `types.ts`), event visibility (`events.ts`,
+`types.ts`) and the unit fixture (`tests/runtime.mjs`). Added: approvals saved
+before migration 0108 stay decidable (`saved-authority.ts`), and a field
+declared only to refuse it is described that way and left out of the names a
+tool takes (`schema-words.ts`, `json-schema.ts`, `arguments.ts`). Migration
+0108 carries Base's `saved-authority.sql` and `business-stop.sql`, marking
+unexpired earlier approvals instead of closing them.
+The pinned CLI ships an older conformance journey, so `scripts/ci-verify.mjs`
+runs the one recorded here. `rer verify` keeps the packaged one until the pin moves.
