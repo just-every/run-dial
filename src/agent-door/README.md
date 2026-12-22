@@ -640,6 +640,33 @@ the avatar belong to the first person, so check another person's outside
 appointments with them. Host copies of mail go to the operators, not to the
 person. API credentials and webhooks cannot be limited to an added person.
 
+#### Go back to 0.5.22
+
+Restore the signed 0.5.22 build on the same store and keep migration 0110. Do not
+redeploy from a 0.5.22 source checkout: its migration step refuses the newer store
+(`changed-or-uncertain-migration-history`). Do steps 1 to 4 first, on 0.5.23.
+
+1. Settle or reject waiting approvals. For each added person, clear their future
+   bookings: cancel each one (to keep the customer, first book them with someone
+   else) or wait until it has passed. Moving it is not enough. Settle their
+   payments.
+2. Remove each added person with `dial.people.remove`. It disables their events
+   and revokes their links. If nobody was added beyond the first person, skip
+   steps 1 and 2 apart from the approvals.
+3. If you have moved-in bookings, turn reminder rules off. 0.5.22 mails them.
+4. Wait until no mail is waiting (`dial.delivery.list`). Answer customer erasure
+   requests and take an export now: 0.5.22 refuses both on this store.
+5. Restore signed 0.5.22. Shared pages answer 404 there, and there are no people,
+   shared page or move-in tools. List the tools again.
+
+If added people are left in place, 0.5.22 lists their events on the first
+person's page and opens them at `/book/<first person>/<their event>`. A customer
+can book one, mail about their bookings names the first person, and their
+bookings block the first person's times. Disabling their events is not enough.
+
+To come back, restore 0.5.23 and add each person with the same handle. Their past
+bookings are still theirs. Publish their events again and remake shared pages.
+
 ## Move a host in from another scheduler
 
 Moving in has its own scope, `dial:move-in`. A scope for reading or booking does

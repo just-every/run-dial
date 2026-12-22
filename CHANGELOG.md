@@ -1,5 +1,42 @@
 # Changelog
 
+## 0.5.23 — 2026-12-22
+
+One Dial can now hold several people, each with their own page address, time zone, hours, time off, event types and bookings, and a shared page can give each booking to one of those who is free. An agent can set this up, and can move a Calendly account in, keeping the booked times and naming the ones Dial cannot hold. The mail for an agent’s booking, move or cancellation names the person booked, in that person’s time zone, with their place and link, once per change. Dial sends a moved-in booking nothing on its own: not when it is moved in, not when it follows a new time set in Calendly, and not by a reminder rule. No time is sold twice across people, moved-in bookings and the shared page. Erasing a customer also removes who their bookings were with.
+
+Moving in was tested with one invented clinic, not a real account, and imports of real calendars stay on hold. Keep the old scheduler open until its last moved-in booking has passed, because its change and cancel links and reminders stay with it. The mail was tested with stand-ins, not with a real mail provider.
+
+Before updating, check which agents hold `dial:write`. It now also lets them add and remove people and shared pages, counted under the `live` and `external` classes of company policy. Moving in needs a new grant, `dial:move-in`. Apply 0110, the only new migration beside those of 0.5.22. Then list the tools again: there are twelve new tools, and many now take `person`. With one person nothing changes. With several, a call that needs a person and names none is refused with `person_required`. To move in, preview, prepare and apply, then follow the order in `dial.move_in.status`. Move in before publishing paid event types. A yes to apply can come days later, so capture Calendly again before publishing.
+
+Limits:
+
+- A connected calendar, Google Meet and the picture belong to the first person only, so appointments the others keep elsewhere do not block their times.
+- Two people must not share one meeting link.
+- The operator screens cannot add a person or a shared page, and show everyone’s bookings in the first person’s time zone.
+- Added people get no sign-in and no mail of their own. Copies meant for the host go to the operators.
+- A move fills the first person’s calendar only. One agent call carries up to 1 MiB of files.
+- No tool hands a booking to another person, and API credentials and webhooks cannot be limited to an added person.
+- A shared page takes no payment, approval, guests or group seats, has no embed or weighting, and agents cannot book through it.
+- Mail that asks for or answers a booking approval names no person and shows UTC. With saved custom wording, a confirmation may give the time only in the customer’s zone.
+- A removed person’s name, title and biography stay stored.
+
+Known faults that can cost money:
+
+- Moving in does not look at times a customer is paying for or holding an offer on. A moved-in booking can land on one. The later confirmation is then refused, so the time is not sold twice, but a payment may need to be refunded by hand. This is from reading the code and was not tested.
+
+Known faults that can lose a booking:
+
+- Appointments an added person keeps in an outside calendar do not block their times, so a time can be booked twice. Enter them as time off.
+- Two people who share one meeting link can have two visitors in one meeting.
+- An added person hears nothing from Dial about their own bookings. If the operators do not pass it on, the person may not turn up.
+- A time the move-in report lists as not held stays free in Dial until you close it.
+- A booking moved or cancelled in Calendly after the last capture is unknown to Dial until you capture again.
+- While `external` is unanswered, the customer hears of an agent’s booking, move or cancellation only if the agent tells them.
+- When the mail service gives no clear answer to a send, Dial does not send again.
+- A waiting request holds no time.
+
+To undo, restore signed 0.5.22 on the same store and keep 0110. First clear the future bookings of every added person and remove them with `dial.people.remove`, or their events show on the first person’s page and mail names the first person. The full order is in [the agent door guide](src/agent-door/README.md#go-back-to-0522).
+
 ## 0.5.22 — 2026-12-22
 
 Agent bookings used to be silent and no longer are. When an agent books, moves or cancels, Dial now emails the customer, any guests and the hosts, as when a host does it. The confirmation carries the private link to move or cancel. The agent never sees that link and is told not to write as well. The owner decides first whether agents may send this mail. Until then, agents’ bookings work as before, without mail. A person who asked Dial to stop cannot make a new booking. They still get the answer to what they do with their own link, and invitations that a calendar provider sends are not covered. A refused message template or tool call now says what is wrong and what fits. The mail was tested with stand-ins, not with a real mail provider.
