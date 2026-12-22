@@ -19,7 +19,7 @@ import { requestTools } from "./request-tools";
 import { resourceText } from "./resource-definition";
 
 /** Native booking operations and the request, reporting and delivery doors they use. */
-export function bookingTools(services: AppServices): ToolDefinition[] {
+export function bookingTools(services: AppServices, mailQueued?: () => void): ToolDefinition[] {
   return [
     nativeTool({
       name: "dial.bookings.list", title: "List bookings", scope: "dial:read", readOnly: true,
@@ -99,7 +99,7 @@ export function bookingTools(services: AppServices): ToolDefinition[] {
         return { result: { bookingId: args.id, installationId: args.installationId, opportunityId: args.opportunityId, ...receipt } };
       },
     }),
-    ...bookingActions(services),
+    ...bookingActions(services, mailQueued),
     ...bookingApprovalTools(services), ...bookingCalendarTools(services),
     ...requestTools(services), ...reportingTools(services), ...deliveryTools(services),
   ];

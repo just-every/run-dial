@@ -8,7 +8,7 @@ import { workspaceTools } from "./workspace-tools";
 import { paymentTools } from "./payment-tools";
 
 /** Native synchronous registry. Queued effects and provider administration are undeclared. */
-export function dialTools(services: AppServices, capture?: CaptureOffer) {
-  return [...schedulingTools(services), ...bookingTools(services), ...workspaceTools(services), ...paymentTools(services),
+export function dialTools(services: AppServices, capture?: CaptureOffer, mailQueued?: () => void) {
+  return [...schedulingTools(services), ...bookingTools(services, mailQueued), ...workspaceTools(services), ...paymentTools(services),
     ...offerReads(services), offerTool(services, "three"), offerTool(services, "variable"), handoffTool(services, capture)];
 }

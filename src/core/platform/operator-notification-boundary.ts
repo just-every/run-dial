@@ -14,8 +14,8 @@ export function operatorNotificationCommand(namespace: DurableObjectNamespace | 
     `http://coordinator.internal/__operator-notifications/${operation}`,
     { method: "POST", body: JSON.stringify(input) },
   ));
-  const result = await response.json<{ value?: T; error?: { code: ProviderFailureCode; retryable: boolean; retryAfterSeconds?: number } }>();
-  if (!response.ok || result.error) throw new ProviderFailure(result.error?.code ?? "operator_notification_coordination_failed", result.error?.retryable ?? false, result.error?.retryAfterSeconds);
+  const result = await response.json<{ value?: T; error?: { code: ProviderFailureCode; retryable: boolean; retryAfterSeconds?: number; refusal?: string } }>();
+  if (!response.ok || result.error) throw new ProviderFailure(result.error?.code ?? "operator_notification_coordination_failed", result.error?.retryable ?? false, result.error?.retryAfterSeconds, false, result.error?.refusal);
   return result.value as T;
  };
 }

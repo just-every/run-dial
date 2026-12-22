@@ -1,6 +1,7 @@
 import { attributionKeys } from "../core/features/bookings/link-context";
 import type { AppServices } from "../core/app/services";
 import type { BookingDelivery, BookingOccurrence, BookingRecord } from "../core/features/bookings/types";
+import { explainMailFailure } from "../core/shared/mail-refusals";
 import { nativeResource, recordCount, resourceText } from "./resource-definition";
 
 /** Delivery payloads and email bodies carry capabilities, including nested frozen mail. */
@@ -8,7 +9,7 @@ export function safeDelivery(delivery: BookingDelivery) {
   return {
     id: delivery.id, kind: delivery.kind, occurrenceId: delivery.occurrenceId, state: delivery.confirmationSuppressed ? "suppressed" : delivery.state,
     recipientRole: delivery.recipientRole ?? null, noticeKind: delivery.noticeKind ?? null,
-    attempts: delivery.attempts, lastErrorCode: delivery.lastErrorCode,
+    attempts: delivery.attempts, ...explainMailFailure(delivery.lastErrorCode),
     createdAt: delivery.createdAt, succeededAt: delivery.succeededAt,
   };
 }

@@ -2,7 +2,8 @@ import type { BookingRecord } from "./types";
 
 // Only the signed door supplies this argument. Never take it from an HTTP body.
 // The operation links native system history to the door's agent, sponsor and approvals.
-export type BookingDelegation = { operationId: string; eventId: string; operatorId: string };
+// The invitee and hosts are told as for an operator's own change, unless the call chose `silent`.
+export type BookingDelegation = { operationId: string; eventId: string; operatorId: string; silent?: boolean };
 export function historyActor(operatorId: string, delegation?: BookingDelegation) {
   return delegation ? ["system", "agent:" + delegation.operationId] : ["operator", operatorId];
 }

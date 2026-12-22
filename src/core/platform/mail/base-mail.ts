@@ -107,7 +107,7 @@ function checkedResult(result: BaseResult, idempotent: boolean): MailSendResult 
   if (result.status === "accepted") return { providerMessageId: result.providerMessageId };
   if (result.status === "rate_limited") throw new ProviderFailure("quota_exhausted", true, result.retryAfterSeconds);
   if (result.code === "unauthorized") throw new ProviderFailure("unauthorized", false);
-  if (result.code === "forbidden") throw new ProviderFailure("forbidden", false);
+  if (result.code === "forbidden") throw new ProviderFailure("forbidden", false, undefined, false, result.refusal);
   if (result.status === "uncertain") throw new ProviderFailure(idempotent ? "provider_unavailable" : "mail_outcome_unknown", idempotent, undefined, result.code === "provider_unavailable");
   throw new ProviderFailure("permanent_delivery_failure", false);
 }

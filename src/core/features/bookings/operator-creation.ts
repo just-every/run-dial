@@ -76,7 +76,7 @@ export async function createOperatorBooking(dependencies: CreationDependencies, 
     occupiedEndAt: new Date(Date.parse(selection.slot.endAt) + selection.event.afterBufferMinutes * 60_000).toISOString(),
     now,
     calendarPayload: selection.calendarRequired !== false ? { bookingId, occurrenceId, icalUid: `dial-${bookingId}@dial`, eventTitle: selection.event.title, startAt: selection.slot.startAt, endAt: selection.slot.endAt, hostTimezone: selection.profile.timezone, lockedTimezone: selection.event.bookingPolicy?.lockedTimezone, invitee: { name: invitee.name, email: invitee.email }, location: event.locationValue, locationType: event.locationType } : undefined,
-    emails: delegation ? [] : await dependencies.confirmationEmails({ profile: selection.profile, event, invitee, startAt: selection.slot.startAt, endAt: selection.slot.endAt, inviteeTimezone: input.inviteeTimezone, browserTimezone, manageToken, bookingId, calendarRequired: selection.calendarRequired }),
+    emails: delegation?.silent ? [] : await dependencies.confirmationEmails({ profile: selection.profile, event, invitee, startAt: selection.slot.startAt, endAt: selection.slot.endAt, inviteeTimezone: input.inviteeTimezone, browserTimezone, manageToken, bookingId, calendarRequired: selection.calendarRequired }),
   }, input.operatorId);
   if (claim !== "claimed") return await recoverOperatorBooking(dependencies, input) ?? { kind: claim };
   const booking = await dependencies.repository.getById(bookingId);

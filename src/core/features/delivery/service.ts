@@ -17,6 +17,7 @@ import { bookingCancellationMail, type BookingCancellationTemplate } from "./boo
 import { formatUsd } from "../../shared/event-price";
 import { escapeHtml, inviteeCalendarUrl, renderBrandedMail, validateMailUrl, type BrandedMailInput } from "./branded-layout";
 import { hashToken } from "../../platform/auth/tokens";
+import { isMessageRefusal } from "../../shared/mail-refusals";
 
 const retryDelaysMs = [60_000, 3 * 60_000, 8 * 60_000, 18 * 60_000, 30 * 60_000];
 
@@ -86,7 +87,7 @@ export class ProviderDeliveryService {
       await this.recordRelayOutcome(record, failure);
       await this.repository.failed(record, {
         retryable,
-        errorCode: failure.code,
+        errorCode: failure.refusal ?? failure.code,
         nextAttemptAt: retryable ? new Date(now.getTime() + delay).toISOString() : undefined,
       }, now.toISOString());
       return retryable ? "retrying" : "failed";
@@ -263,7 +264,9 @@ export class ProviderDeliveryService {
     }
     if (await this.repository.operatorMailRevoked(record)) throw new ProviderFailure("operator_removed", false);
     // PUBLIC-006: checked at the send, so mail queued before the person asked to stop is refused too.
-    if (await this.repository.contactStopped(message.to)) throw new ProviderFailure("recipient_stopped", false);
+    // What they do themselves after that is still answered.
+    const actedAt = payload.recipientRole === "invitee" && payload.guest !== true ? string(payload.inviteeActedAt) : undefined;
+    if (await this.repository.contactStopped(message.to, actedAt)) throw new ProviderFailure("recipient_stopped", false);
     if (isOperatorBookingMail(record, payload) && await this.repository.bookingMailMuted(message.to)) return undefined;
     if (!frozen) await this.repository.freezeMail(record, message, payload.recipientRole === "invitee" && typeof payload.manageUrl === "string" ? payload.manageUrl : undefined);
     if (isOperatorNotification(record, payload)) {
@@ -296,6 +299,7 @@ export class ProviderDeliveryService {
     if (this.repository.mailProvider !== "rer" || !["mail_send", "reminder"].includes(record.kind)) return;
     let reason: string | null;
     if (!failure) reason = null;
+    else if (isMessageRefusal(failure.refusal)) return;
     else if (failure.code === "unauthorized" || failure.code === "forbidden") reason = failure.code;
     else if (failure.relayOutage) reason = "provider_unavailable";
     else return;

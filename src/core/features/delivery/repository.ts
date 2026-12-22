@@ -265,7 +265,7 @@ export class DeliveryRepository {
     return record?.muted === true;
   }
 
-  contactStopped(email: string) { return new PublicAbuseRepository(this.binding).contactStopped(email); }
+  contactStopped(email: string, actedAt?: string) { return new PublicAbuseRepository(this.binding).contactStopped(email, actedAt); }
 
   async operatorMailRevoked(record: DeliveryOutboxRecord) {
     return operatorMailRevoked(this.binding, record.id);

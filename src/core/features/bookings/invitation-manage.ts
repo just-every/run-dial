@@ -29,7 +29,7 @@ export class InvitationManageService {
     const manageToken = createOpaqueToken(), tokenHash = await hashToken(manageToken, this.runtime.SESSION_SECRET);
     const manageUrl = new URL(`/manage/${manageToken}`, this.runtime.APP_URL).toString();
     const subject = "Your replacement booking manage link";
-    const email = { to: booking.inviteeEmail, recipientRole: "invitee", messageKind: "invitation_manage", manageUrl, subject,
+    const email = { to: booking.inviteeEmail, recipientRole: "invitee", messageKind: "invitation_manage", inviteeActedAt: now, manageUrl, subject,
       text: `A replacement manage link was requested from your calendar invitation.\n\n${replacementLinkNotice}\n\nManage this booking: ${manageUrl}`,
       html: renderBrandedMail({ businessName: "Dial", heading: subject, paragraphs: ["A replacement manage link was requested from your calendar invitation.", replacementLinkNotice], actions: [{ label: "Manage booking", href: manageUrl }] }) };
     const admitted = "EXISTS (SELECT 1 FROM booking_request_history WHERE id=?)";

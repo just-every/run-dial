@@ -189,7 +189,7 @@ export class BookingsRepository {
       ).bind(createId(), input.bookingId, input.occurrenceId, ...historyActor(operatorId, input.delegation), input.selection.startAt, input.now, input.bookingId),
       ...(input.requestId ? [this.binding.prepare("UPDATE availability_requests SET state = 'handled', booking_id = ?, handled_at = ?, state_changed_by_operator_id = ?, updated_at = ? WHERE id = ? AND state = 'submitted' AND EXISTS (SELECT 1 FROM bookings WHERE id = ?)").bind(input.bookingId, input.now, operatorId, input.now, input.requestId, input.bookingId)] : []),
       ...(input.requestId && requestForAcknowledgement ? [linkedBookingAcknowledgement(this.binding, input.requestId, input.bookingId, input.hostName, requestForAcknowledgement.eventTitle, input.now)] : []),
-      ...(input.delegation ? [] : outboxStatements(this.binding, input.bookingId, input.occurrenceId, input.calendarPayload, input.emails, input.now)),
+      ...(input.delegation?.silent ? [] : outboxStatements(this.binding, input.bookingId, input.occurrenceId, input.calendarPayload, input.emails, input.now)),
       ...(input.creationIdentity ? [operatorCreationStatement(this.binding, input.creationIdentity, operatorId, input.bookingId, input.now)] : []),
     ];
     statements.push(this.binding.prepare(`SELECT ${blockedAddressSql} AS blocked`).bind(...blockedAddressValues(input.invitee.email)));
@@ -362,7 +362,7 @@ export class BookingsRepository {
         WHERE booking.calendar_required = 1 AND (booking.imported = 0 OR booking.calendar_provider_event_id IS NOT NULL) AND booking.id = ? AND booking.state = 'cancelled' AND booking.cancelled_at = ?
         ON CONFLICT(idempotency_key) DO NOTHING`)
         .bind(createId(), `booking:${booking.id}:occurrence:`, now, now, now, booking.id, now),
-      ...(delegation ? [] : cancellationOutboxStatements(this.binding, booking.id, emails, now)),
+      ...(delegation?.silent ? [] : cancellationOutboxStatements(this.binding, booking.id, emails, now)),
       ...restoreEntitlementStatements(this.binding,booking.id,now,actor.type!=="invitee"),
       closeCalendarConflicts(this.binding, booking.id, now),
       ...money,
@@ -465,7 +465,7 @@ export class BookingsRepository {
         this.binding.prepare("UPDATE booking_manage_tokens SET rotated_at = ?, updated_at = ? WHERE booking_id = ? AND rotated_at IS NULL AND invalidated_at IS NULL AND EXISTS (SELECT 1 FROM bookings WHERE id = ? AND current_occurrence_id = ?)").bind(input.now, input.now, input.booking.id, input.booking.id, occurrenceId),
         this.binding.prepare("INSERT INTO booking_manage_tokens (id, booking_id, token_hash, expires_at, created_at, updated_at) SELECT ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM bookings WHERE id = ? AND current_occurrence_id = ?)").bind(input.manageCapability.id, input.booking.id, input.manageCapability.hash, new Date(Date.parse(input.selection.startAt) + 90 * 86400000).toISOString(), input.now, input.now, input.booking.id, occurrenceId),
       ] : []),
-      ...(input.delegation ? [] : outboxStatements(this.binding, input.booking.id, occurrenceId, input.calendarPayload ? { ...input.calendarPayload, occurrenceId } : undefined, input.emails, input.now)),
+      ...(input.delegation?.silent ? [] : outboxStatements(this.binding, input.booking.id, occurrenceId, input.calendarPayload ? { ...input.calendarPayload, occurrenceId } : undefined, input.emails, input.now)),
     ];
     const results = await this.binding.batch(statements);
     return results[0].meta.changes === 1 ? "rescheduled" : "slot_taken";

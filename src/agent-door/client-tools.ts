@@ -80,10 +80,10 @@ export function clientTools(services: AppServices): ToolDefinition[] {
     }),
     nativeTool({
       name: "dial.clients.stop", title: "Stop writing to a person", scope: "dial:stop", readOnly: false,
-      description: "Record that a person asked not to be contacted, here or in another system. Works for an address Dial has never seen and covers merged aliases. Dial then refuses new offers, bookings and requests for them and every email to them, including mail already queued. Returns their upcoming bookings; nothing is cancelled and no notice of a later change will reach them. Only an owner or admin can lift it, in Settings under Blocked addresses.",
+      description: "Record that a person asked not to be contacted, here or in another system. Works for an address Dial has never seen and covers merged aliases. Dial then refuses new offers, bookings and requests for them and every email to them, including mail already queued and reminders. The one exception is the answer to something they do themselves afterwards, such as moving or cancelling with their own link or paying a balance. Returns covers and notCovered in words, and their upcoming bookings; nothing is cancelled and no notice of a change that you or the host make will reach them. Repeating it is safe and keeps the first date. Only an owner or admin can lift it, in Settings under Blocked addresses.",
       input: z.object({ email }).strict(), outputSchema: objectOutput, classes: ["standard", "sensitive"], clauses: ["PUBLIC-006", "AGENT-001"], untrusted: true,
       classify: () => [...standard(), ...sensitive(1)],
-      summary: async args => ({ target: { email: args.email }, items: ["Stop all Dial email to this person", "Refuse new offers and bookings for them", "Existing bookings stay as they are"] }),
+      summary: async args => ({ target: { email: args.email }, items: ["Stop all Dial email to this person, except answers to what they do themselves afterwards","Refuse new offers and bookings for them", "Existing bookings stay as they are"] }),
       async run(args, ctx) {
         const { aliases } = await records.details(args.email);
         const teammate = await ctx.db.prepare("SELECT 1 FROM operators WHERE removed_at IS NULL AND normalized_email IN (SELECT value FROM json_each(?))")
@@ -95,7 +95,10 @@ export function clientTools(services: AppServices): ToolDefinition[] {
           stopped.push({ email: rule.value, since: rule.createdAt });
         }
         const upcoming = await upcomingFor(ctx.db, aliases, new Date(ctx.now()).toISOString());
-        return { result: { stopped, upcoming: upcoming.map(row => ({ ...row, eventTitle: resourceText(row.eventTitle) })) } };
+        return { result: { stopped,
+          covers: "Every email from Dial to these addresses from now on: mail already queued, reminders, and notices of changes that the host or an agent makes. New offers, bookings and requests are refused.",
+          notCovered: "Dial still answers what this person does themselves from now on, such as moving or cancelling with their own link, asking for a new link, or paying a balance or invoice. Invitations from the calendar provider and mail from other systems are not Dial's: stop those where they are sent.",
+          upcoming: upcoming.map(row => ({ ...row, eventTitle: resourceText(row.eventTitle) })) } };
       },
     }),
     nativeTool({

@@ -27,7 +27,7 @@ import { BookingsRepository } from "./repository";
 import { reconcileCalendarChange, type CalendarReconciliationChange } from "./calendar-reconciliation";
 import { ManageCapabilityService } from "./manage-capability";
 import type { BookingClaim, BookingConfirmation, BookingEmail, BookingNonce, BookingRecord } from "./types";
-import { validateInvitee } from "./types";
+import { askedByInvitee, validateInvitee } from "./types";
 import { bookingIcs, initialBookingIcs } from "./calendar-file";
 import { reconcileDeletionProbe, type DeletionReconciliationDependencies } from "./deletion-reconciliation";
 import { bookingCancellationMail, bookingChangeHtml, bookingConfirmationMail, formatTimeRange } from "../delivery/mail";
@@ -419,9 +419,13 @@ export class BookingsService {
     }
   }
 
-  /** A silent delegated cancellation cannot enter refund, invoice or mail processing. */
-  cancelDelegated(booking: BookingRecord, grant: BookingDelegation, reason?: string) {
-    return this.repository.cancel(booking, { type: "system", id: "agent:" + grant.operationId }, reason, nowIso(), [], [], grant);
+  /** A delegated cancellation cannot enter refund or invoice processing: its guard refuses a booking with money.
+   * It tells the invitee and hosts as an operator's own cancellation does, unless the grant is silent. */
+  async cancelDelegated(booking: BookingRecord, grant: BookingDelegation, reason?: string) {
+    const profile = await this.profiles.getProfile();
+    if (!profile) return undefined;
+    const emails = grant.silent ? [] : await this.changeEmails(profile, booking, "booking_cancelled", reason, { actor: "an operator" });
+    return this.repository.cancel(booking, { type: "system", id: "agent:" + grant.operationId }, reason, nowIso(), emails, [], grant);
   }
 
   /** An operator cancels from the booking record; everything paid is refunded unless they chose less, with a reason. */
@@ -462,9 +466,9 @@ export class BookingsService {
       booking.calendarState !== "not_required")) return { kind: "calendar_unavailable" as const };
     // An unsent capability has only a hash (for example after move-in). Issue its
     // first deliverable replacement together with the occurrence, never before it.
-    const previousTokenId = delegation ? undefined : await this.repository.getActiveManageTokenId(booking.id);
-    const storedManageUrl = delegation ? undefined : await this.repository.storedManageUrl(booking.id);
-    const token = delegation || storedManageUrl ? undefined : createOpaqueToken();
+    const previousTokenId = delegation?.silent ? undefined : await this.repository.getActiveManageTokenId(booking.id);
+    const storedManageUrl = delegation?.silent ? undefined : await this.repository.storedManageUrl(booking.id);
+    const token = delegation?.silent || storedManageUrl ? undefined : createOpaqueToken();
     const manageCapability = token ? { previousTokenId, id: createId(), hash: await hashToken(token, this.runtime.SESSION_SECRET) } : undefined;
     const manageUrl = token ? new URL(`/manage/${token}`, this.runtime.APP_URL).toString() : storedManageUrl ?? undefined;
     const outcome = await this.repository.rescheduleForOperator({
@@ -479,7 +483,7 @@ export class BookingsService {
       occupiedEndAt: new Date(Date.parse(selection.slot.endAt) + selection.event.afterBufferMinutes * 60_000).toISOString(),
       now: nowIso(),
       calendarPayload: selection.calendarRequired !== false ? { bookingId: booking.id, icalUid: booking.icalUid, eventTitle: selection.event.title, startAt: selection.slot.startAt, endAt: selection.slot.endAt, hostTimezone: selection.profile.timezone, lockedTimezone: booking.lockedTimezone, invitee: { name: booking.inviteeName, email: booking.inviteeEmail }, location: booking.locationValue, locationType: booking.locationType } : undefined,
-      emails: delegation ? [] : await this.changeEmails(selection.profile, booking, "booking_changed", input.reason, { actor: "an operator", newStartAt: selection.slot.startAt, newEndAt: selection.slot.endAt, newInviteeTimezone: input.inviteeTimezone, manageUrl, calendarRequired: selection.calendarRequired }),
+      emails: delegation?.silent ? [] : await this.changeEmails(selection.profile, booking, "booking_changed", input.reason, { actor: "an operator", newStartAt: selection.slot.startAt, newEndAt: selection.slot.endAt, newInviteeTimezone: input.inviteeTimezone, manageUrl, calendarRequired: selection.calendarRequired }),
     });
     if (outcome === "slot_taken") return { kind: "slot_taken" as const };
     const updated = await this.repository.getById(booking.id);
@@ -598,7 +602,7 @@ export class BookingsService {
     const now = nowIso();
     const plan = result.booking.state === "cancelled" ? undefined : await this.payments?.money.inviteeCancellationPlan(result.booking.id, result.booking.occurrence.startAt, now, cancelledAt(result.booking.id, now));
     const emails = await this.changeEmails(profile, result.booking, "booking_cancelled", reason, { actor: "the invitee", money: await this.cancellationMoney(result.booking, plan) });
-    const booking = await this.repository.cancel(result.booking, { type: "invitee" }, reason?.trim() || undefined, now, emails, plan?.statements);
+    const booking = await this.repository.cancel(result.booking, { type: "invitee" }, reason?.trim() || undefined, now, askedByInvitee(emails, now), plan?.statements);
     if (booking && booking.state !== "cancelled") return { kind: "policy_blocked" as const, reason: booking.changePolicy?.cancellationReason ?? "cancellation_cutoff" };
     if (booking && plan?.statements.length) await this.payments?.money.afterCancellation(booking.id);
     return booking ? { kind: "cancelled" as const, booking: await this.toConfirmation(booking, profile, token) } : { kind: "not_found" as const };
@@ -667,7 +671,7 @@ export class BookingsService {
       occupiedEndAt: new Date(Date.parse(verified.slot.endAt) + event.afterBufferMinutes * 60_000).toISOString(),
       now,
       calendarPayload: verified.calendarRequired !== false ? { bookingId: access.booking.id, icalUid: access.booking.icalUid, eventTitle: event.title, startAt: verified.slot.startAt, endAt: verified.slot.endAt, hostTimezone: profile.timezone, lockedTimezone: access.booking.lockedTimezone, invitee: { name: access.booking.inviteeName, email: access.booking.inviteeEmail }, location: access.booking.locationValue, locationType: access.booking.locationType } : undefined,
-      emails,
+      emails: askedByInvitee(emails, now),
     });
     if (outcome === "slot_taken") {
       const current = await this.repository.getById(access.booking.id);

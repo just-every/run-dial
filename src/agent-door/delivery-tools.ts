@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { ToolDefinition } from "../../modules/agent-door/types.ts";
 
 import type { AppServices } from "../core/app/services";
+import { explainMailFailure } from "../core/shared/mail-refusals";
 import { bookingId } from "./booking-schemas";
 import { bookingReadClass, stateDigest } from "./booking-native-state";
 import { live, nativeTool, objectOutput, standard } from "./native-tool";
@@ -10,10 +11,13 @@ import { live, nativeTool, objectOutput, standard } from "./native-tool";
 type Delivery = Awaited<ReturnType<AppServices["deliveryRecovery"]["list"]>>[number];
 /** Keep recipient and retry metadata, never message subjects, bodies or payloads. */
 function safeDelivery(delivery: Delivery) {
+  // The step is for the failed command. Its retry has a row and an outcome of its own.
+  const { next, ...failure } = explainMailFailure(delivery.lastErrorCode);
   return { id: delivery.id, kind: delivery.kind, state: delivery.state, attempts: delivery.attempts,
     occurrenceId: delivery.occurrenceId, createdAt: delivery.createdAt,
     recipientRole: delivery.recipientRole, noticeKind: delivery.noticeKind,
-    recipient: delivery.recipient, lastErrorCode: delivery.lastErrorCode, nextAttemptAt: delivery.nextAttemptAt,
+    recipient: delivery.recipient, ...failure, nextAttemptAt: delivery.nextAttemptAt,
+    ...(next && !delivery.retryId ? { next } : {}),
     retryId: delivery.retryId, retryState: delivery.retryState };
 }
 
@@ -21,7 +25,7 @@ export function deliveryTools(services: AppServices): ToolDefinition[] {
   return [
     nativeTool({
       name: "dial.delivery.list", title: "List safe delivery status", scope: "dial:read", readOnly: true,
-      description: "Read delivery and retry status by booking or erasure ID. Match occurrenceId, recipientRole and noticeKind to distinguish guest confirmations, changes and cancellations. Superseded reminders are excluded.",
+      description: "Read delivery and retry status by booking or erasure ID. Match occurrenceId, recipientRole and noticeKind to distinguish guest confirmations, changes and cancellations. succeeded means that the mail provider accepted the mail, not that it arrived. For a failure, read lastErrorCode, lastErrorReason, explanation and next. An unexplained code stands as the provider gave it. Superseded reminders are excluded.",
       input: bookingId, outputSchema: objectOutput, classes: ["sensitive"], clauses: ["NOTIFY-005", "CAL-005"],
       classify: () => bookingReadClass(),
       async run({ id }) { return { result: { deliveries: (await services.deliveryRecovery.list(id)).map(safeDelivery) } }; },

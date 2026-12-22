@@ -702,7 +702,8 @@
       "readOnly": false,
       "classes": [
         "live",
-        "sensitive"
+        "sensitive",
+        "external"
       ],
       "clauses": [
         "BOOK-001",
@@ -717,7 +718,8 @@
       "readOnly": false,
       "classes": [
         "live",
-        "sensitive"
+        "sensitive",
+        "external"
       ],
       "clauses": [
         "BOOK-001",
@@ -732,7 +734,8 @@
       "readOnly": false,
       "classes": [
         "live",
-        "sensitive"
+        "sensitive",
+        "external"
       ],
       "clauses": [
         "BOOK-008",
@@ -4012,6 +4015,9 @@
         },
         {
           "class": "sensitive"
+        },
+        {
+          "class": "external"
         }
       ]
     },
@@ -4039,6 +4045,9 @@
         },
         {
           "class": "sensitive"
+        },
+        {
+          "class": "external"
         }
       ]
     },
@@ -4137,6 +4146,9 @@
         },
         {
           "class": "sensitive"
+        },
+        {
+          "class": "external"
         }
       ]
     },

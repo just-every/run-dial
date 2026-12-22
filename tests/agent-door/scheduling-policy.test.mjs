@@ -33,7 +33,7 @@ async function fixture() {
   }
 }
 
-contract(["AGENT-001", "BOOK-002", "BOOK-009", "BOOK-011"], "signed scheduling checks live grants, slots, corrections and retained receipts without sends", async () => {
+contract(["AGENT-001", "BOOK-002", "BOOK-009", "BOOK-011"], "signed scheduling checks live grants, slots, corrections and retained receipts, and queues each notice once", async () => {
   const r = await fixture();
   const { call, ok, event, input } = r;
   const create = "bookings.create", move = "bookings.reschedule", mark = "bookings.attendance";
@@ -105,7 +105,9 @@ contract(["AGENT-001", "BOOK-002", "BOOK-009", "BOOK-011"], "signed scheduling c
     for (const input of [args, { ...args, idempotency_key: randomUUID() }]) assert.equal((await call(create, input, "book")).status, 401);
     const db = await r.readDatabase();
     assert.equal(await db.prepare("SELECT count(*) AS n FROM bookings").first("n"), 2);
-    assert.equal(await db.prepare("SELECT count(*) AS n FROM delivery_outbox").first("n"), 0);
+    // Two bookings, one move and one cancellation, each told once. Refusals, retries and attendance add nothing.
+    const { results: told } = await db.prepare("SELECT json_extract(payload_json,'$.subject') AS subject FROM delivery_outbox WHERE kind='mail_send' AND json_extract(payload_json,'$.to')='guest@example.invalid' ORDER BY subject").all();
+    assert.deepEqual(told.map(row => row.subject.split(":")[0]), ["Booking cancelled", "Confirmed", "Confirmed", "Rescheduled"]);
     assert.deepEqual(r.calls, []);
   } finally { await r.close(); }
 });

@@ -30,10 +30,12 @@ export class PublicAbuseRepository {
     return Boolean(await this.binding.prepare(`SELECT 1 WHERE ${blockedAddressSql}`).bind(...blockedAddressValues(email)).first());
   }
 
-  /** An exact address the workspace no longer writes to. Teammates keep their own notices; a domain rule only refuses new bookings. */
-  async contactStopped(email: string) {
+  /** An exact address the workspace no longer writes to. Teammates keep their own notices; a domain rule only refuses new bookings.
+   * Mail that answers what the person did themselves after asking to stop, at `actedAt`, still goes. */
+  async contactStopped(email: string, actedAt?: string) {
     const [address] = blockedAddressValues(email);
     return Boolean(await this.binding.prepare(`SELECT 1 FROM blocked_address_rules WHERE kind='email' AND value=?
-      AND NOT EXISTS (SELECT 1 FROM operators WHERE normalized_email=? AND removed_at IS NULL)`).bind(address, address).first());
+      AND (? IS NULL OR created_at>=?)
+      AND NOT EXISTS (SELECT 1 FROM operators WHERE normalized_email=? AND removed_at IS NULL)`).bind(address, actedAt ?? null, actedAt ?? null, address).first());
   }
 }

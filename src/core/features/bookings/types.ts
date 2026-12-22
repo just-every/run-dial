@@ -173,7 +173,12 @@ export type BookingEmail = {
   replyTo?: string;
   attachments?: MailAttachment[];
   recipientRole: "invitee" | "operator";
+  /** PUBLIC-006: when the invitee did the thing this mail answers. A stop recorded before then does not cover it. */
+  inviteeActedAt?: string;
 };
+/** Marks the invitee's own copy only. Guests and hosts did not act, and a reminder is never an answer. */
+export const askedByInvitee = (emails: BookingEmail[], at: string) =>
+  emails.map(email => email.recipientRole === "invitee" && !email.guest ? { ...email, inviteeActedAt: at } : email);
 
 export type BookingClaim = {
   offerHostRevision?: string;

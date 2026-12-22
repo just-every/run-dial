@@ -208,8 +208,13 @@ cannot repair expired consent, a blocked rule or a transferred target.
    a booking, copy the original's `attribution` from `dial.bookings.read`.
    Without it, reports count the call as untagged. For every change supply a fresh
    `idempotency_key`. Reuse it only to retry the identical request.
-   This records the booking only. Dial sends no confirmation or reminder, so
-   tell the visitor yourself. With a connected calendar, an enabled webhook or
+   Dial then emails the visitor their confirmation with a private link to move or
+   cancel, emails the hosts and schedules reminders, as when a host books. The
+   link never appears in an answer. Read `notices`: `queued` means that the mail
+   is waiting, not that it arrived. Do not send a message of your own as well.
+   Check `deliveryId` in `dial.delivery.list` before saying they were told. When
+   `mailProblem` is set, tell the host that the visitor may not hear.
+   With a connected calendar, an enabled webhook or
    an enabled workflow it answers `calendar_write_required`, `webhook_required`
    or `workflow_required`. Offer the agreed start with
    `dial.booking_links.offer_times` and `dial.booking_links.handoff` instead.
@@ -219,15 +224,19 @@ cannot repair expired consent, a blocked rule or a transferred target.
    `dial.bookings.reschedule` (`dial:reschedule`, new time and unchanged zone)
    or cancel with `dial.bookings.cancel` (`dial:cancel`). Preserve guest choices
    and existing management links. Re-read after a stale occurrence or conflict.
-   Both changes are silent. Read `notices` in the answer: when
-   `inviteeHasEarlierConfirmation` is true, the visitor holds an email that no
-   longer matches. A booking with a calendar entry refuses with
+   Dial sends one email about the change to the visitor, any guests and the
+   hosts, with any `reason` you give. A move replaces the reminders and a
+   cancellation drops them. Read `notices` as above. A booking with a calendar entry refuses with
    `calendar_write_required`. The visitor can make either change with the
    manage link in their confirmation email, and `next` says so once that email
    was accepted for sending. Dial then updates the calendar, sends the notices
    and resets the reminders. Check the result with `dial.bookings.read`.
    When `contactStopped` is true, the person asked Dial to stop. Do not write to
    them or send them to the link. Tell the host that Dial sent no notice.
+   For either change, or a new booking, pass `notify: false` to send nothing at
+   all, only when somebody else tells the visitor. `next` then says what the
+   visitor does not know. When `inviteeHasEarlierConfirmation` is also true, they
+   hold an email that no longer matches.
 5. Read `dial.bookings.outcomes` (`dial:outcomes`) with `id` or an exact
    `installationId` and `opportunityId` pair. Read the current occurrence and
    mark independently of the association. The result omits contact details,
@@ -238,16 +247,25 @@ cannot repair expired consent, a blocked rule or a transferred target.
    `previousMarkedAt` set to null for the first mark or the last mark time for a
    correction. Leave unknown attendance unmarked. No provider evidence is inferred.
 
-These are synchronous, silent actions for the native host. Creation and moves
+Telling people is part of each decision. A booking, move or cancellation that
+sends counts its recipients under the `external` class, so the company policy
+must answer that class too, or all three actions refuse with `policy_unset`. An
+approver sees who will be emailed. With `notify: false` the answer for `external`
+is not applied, so a company that blocks agents from contacting people can still
+let them record a booking. An approval that was waiting when Dial
+was updated cannot start sending: it is refused, and the agent asks again.
+
+These are synchronous actions for the native host. Creation and moves
 require a published free event with no pending host decision or calendar write.
 The command refuses obligations such as enabled creation workflows, matching
 webhooks or payment settlement. Use the existing visitor or authorized operator
-flow when those obligations apply. No agent action here issues a management
-link, notifies a recipient or charges anyone. Native booking history records
+flow when those obligations apply. No agent action here reveals a management
+link or charges anyone. Native booking history records
 `system` with `agent:<operation ID>` for correlation with the signed decision.
 
 The built journeys in `tests/agent-door/scheduling-policy.test.mjs` and
-`tests/agent-door/booking-opportunity.test.mjs` cover this path. To roll back,
+`tests/agent-door/booking-opportunity.test.mjs` cover this path, and
+`tests/agent-door/customer-told.test.mjs` follows the mail. To roll back,
 stop new agent work, settle or reject pending approvals and revoke new scopes
 and machine readers. Restore the previous Worker against the retained store.
 Keep affected reads paused on older code. There is no migration. Keep bookings, marks, associations, audit, consent and
@@ -582,8 +600,13 @@ never seen. Merging a stopped client later stops every address of the merged
 client. Dial refuses new offers, bookings and requests for them, and every
 email to them including ones already queued. Those show in `dial.delivery.list`
 as failed with `recipient_stopped`. Payment receipts and invoices are email too.
+The one exception is an answer to what the person does themselves after the
+stop: moving or cancelling with their own link, asking for a new link, or paying
+a balance or invoice. Reminders are never an answer. `covers` and `notCovered` in
+the result say this in words. Recording the same stop again changes nothing.
 Existing bookings stay. The answer lists the upcoming ones, and since no notice
-will reach the person, ask the host before moving or cancelling any. Calendar
+of your change or the host's will reach the person, ask the host before moving or
+cancelling any. Calendar
 invitations come from the calendar provider and are not covered. Only an owner
 or admin can lift a stop, under **Settings → Blocked addresses**.
 
@@ -653,6 +676,19 @@ A cancellation can share the rescheduled occurrence. Older commands without
 a recorded purpose can have a null kind. Inspect state, attempts and retry
 status before acting. Mail success records provider acceptance, not inbox
 receipt. Booking history retains superseded reminders with their error codes.
+
+A failed row can carry `explanation` and `next`. Dial's managed mail refuses a
+message with one of these codes. Nothing was sent in any of these cases.
+
+| `lastErrorCode` | `lastErrorReason` | What to do |
+| --- | --- | --- |
+| `business_mail_recipient_forbidden` | `outside_mail_off` | The owner has not turned on mail to customers. Keep the message as a draft. The host can retry it in Dial once they do. |
+| `business_mail_recipient_opted_out` | | This person said stop. Do not write to them again. Dial offers no retry. |
+| `business_mail_recipient_did_not_ask` | | This person reported mail that they did not ask for. Do not write to them again. Dial offers no retry. |
+| `business_mail_reply_address_forbidden` | | The owner corrects the reply address. The host can then retry it in Dial. |
+
+Any other code from the mail service appears as it was given, without an
+explanation. Ask the host about it and do not guess.
 
 ### Report on a week of calls
 

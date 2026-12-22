@@ -33,7 +33,9 @@ export function receiptStatements(db: D1Database, booking: ReceiptBooking, payme
     const html = renderBrandedMail({ businessName, heading: "Receipt", intro: `${amount} to ${businessName}.`, facts, actions: manageUrl ? [{ label: "View your booking", href: manageUrl }] : [] });
     // The booking link rides in the body only: a receipt belongs to the booking, not to one of its times, so it is
     // not re-pointed at a later occurrence's capability the way change mails are.
-    const email = { messageKind: "receipt", to: recipient.to, recipientRole: recipient.recipientRole, ...(recipient.operatorAccess ? { operatorAccess: recipient.operatorAccess } : {}), subject: `Receipt: ${formatUsd(payment.amountCents)} paid to ${businessName}`, text, html };
+    // PUBLIC-006: the invitee pays a balance or an invoice themselves, so its receipt answers them. A fee is charged to them.
+    const paidByInvitee = recipient.recipientRole === "invitee" && (payment.kind === "balance" || payment.kind === "invoice");
+    const email = { messageKind: "receipt", to: recipient.to, recipientRole: recipient.recipientRole, ...(paidByInvitee ? { inviteeActedAt: payment.paidAt } : {}), ...(recipient.operatorAccess ? { operatorAccess: recipient.operatorAccess } : {}), subject: `Receipt: ${formatUsd(payment.amountCents)} paid to ${businessName}`, text, html };
     const admission = operatorRecipientAdmission(email);
     return db.prepare(`INSERT INTO delivery_outbox (id, kind, idempotency_key, booking_id, occurrence_id, request_id, payload_json, state, attempts, next_attempt_at, created_at, updated_at)
       SELECT ?, 'mail_send', ?, ?, NULL, NULL, ?, 'pending', 0, ?, ?, ? WHERE EXISTS (SELECT 1 FROM bookings WHERE id = ?) AND ${admission.sql} ON CONFLICT(idempotency_key) DO NOTHING`)

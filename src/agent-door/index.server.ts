@@ -27,11 +27,12 @@ export function dialAgentDoor(env: AppBindings, runtime: RuntimeEnvironment, ser
   const business = dialBusinessSettings({ db: env.DB, trust });
   const people = dialPeople({ db: env.DB, session: request => services.operators.auth.getSession(request) });
   const handoff = offerResponse();
-  const instructions = "Use /docs/agents and the sponsoring native owner's current company policy. Establish hours and publish, then check dial.availability.slots. Before promising a date, or answering about an accepted order, read dial.availability.capacity for those dates and quote its computedAt and time zone. Never promise a date it reports as unknown. For a named prospect use dial.booking_links.events, dial.availability.slots, dial.booking_links.offer_times (1–12 actual starts, dial:offer-times) or dial.booking_links.offer (exactly three, dial:offer), then dial.booking_links.handoff privately. Check dial.booking_links.outcome or withdraw with dial.booking_links.revoke. Never log the URL or identity. Only book agreed visitor choices. Use a fresh idempotency_key per change, the current occurrenceId for moves, cancellations and attendance, and dial.bookings.outcomes to recheck exact links and results. To keep a CRM or other system in step, read dial.bookings.changes from your saved cursor, record the deal with dial.bookings.link_opportunity and record a request to stop with dial.clients.stop in both systems. Never infer consent or attendance. Each action needs its own scope. Follow named review when requested. No sends, charges, approval bypass, account creation or provider sign-ins.";
+  let mailQueued = false;
+  const instructions = "Use /docs/agents and the sponsoring native owner's current company policy. Establish hours and publish, then check dial.availability.slots. Before promising a date, or answering about an accepted order, read dial.availability.capacity for those dates and quote its computedAt and time zone. Never promise a date it reports as unknown. For a named prospect use dial.booking_links.events, dial.availability.slots, dial.booking_links.offer_times (1–12 actual starts, dial:offer-times) or dial.booking_links.offer (exactly three, dial:offer), then dial.booking_links.handoff privately. Check dial.booking_links.outcome or withdraw with dial.booking_links.revoke. Never log the URL or identity. Only book agreed visitor choices. Dial emails the invitee when you book, move or cancel: read notices in the answer and do not send a second message. Use a fresh idempotency_key per change, the current occurrenceId for moves, cancellations and attendance, and dial.bookings.outcomes to recheck exact links and results. To keep a CRM or other system in step, read dial.bookings.changes from your saved cursor, record the deal with dial.bookings.link_opportunity and record a request to stop with dial.clients.stop in both systems. Never infer consent or attendance. Each action needs its own scope. Follow named review when requested. No other sends, charges, approval bypass, account creation or provider sign-ins.";
   const options: AgentDoorOptions = {
     instructions,
     seed: "dial", name: "Dial", specialist, db: env.DB, origin: new URL(runtime.APP_URL).origin,
-    trust, capabilities, tools: dialTools(services, handoff.capture), resources: [], notTools,
+    trust, capabilities, tools: dialTools(services, handoff.capture, () => { mailQueued = true; }), resources: [], notTools,
     async currentScopes(principal) {
       const owner = await people.person(principal.person.id);
       if (!owner?.active || principal.source === "business" && await people.businessStopped?.()) return [];
@@ -57,10 +58,13 @@ export function dialAgentDoor(env: AppBindings, runtime: RuntimeEnvironment, ser
   };
   const eventReaders = dialResources(services, { options, tools: options.tools, now: Date.now });
   const door = createAgentDoor(options);
-  return { door, async handle(request: Request) {
+  return { door, async handle(request: Request, context?: Pick<ExecutionContext, "waitUntil">) {
     if (new URL(request.url).pathname === "/docs/agents") {
       return agentDocumentation(request, registryMetadata(options, eventReaders), deploymentHealth(env).deployment);
     }
-    return await business.handle(request) ?? await handoff.finish(request, await door.handle(request));
+    const response = await business.handle(request) ?? await handoff.finish(request, await door.handle(request));
+    // The mail is committed. Hand it over now, as a host's own change does, instead of at the next scheduled pass.
+    if (mailQueued) context?.waitUntil(services.delivery.enqueueDue(env.JOBS));
+    return response;
   } };
 }

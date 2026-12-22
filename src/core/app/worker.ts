@@ -83,7 +83,7 @@ return {
    // Archive admission still fences its synchronous effects and retained evidence.
    if (url.pathname === "/mcp" || url.pathname === "/agents" || url.pathname.startsWith("/agents/") || ["/api/rer/agent-policy", "/api/rer/agent-decisions", "/api/rer/agent-access/revoke", "/api/rer/agent-grants"].includes(url.pathname) || url.pathname === "/api/rer/business-settings" || url.pathname.startsWith("/.well-known/oauth-protected-resource")) {
     await admit();
-    const response = await dialAgentDoor(env, runtime, servicesFor(env)).handle(request);
+    const response = await dialAgentDoor(env, runtime, servicesFor(env)).handle(request, tracked);
     if (response) return response;
    }
    const lobbyBindings = { DB: env.DB, AUTH_ORIGIN: runtime.APP_URL };
