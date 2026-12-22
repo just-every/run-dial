@@ -4,6 +4,7 @@ import { ToolRefusal } from "../../modules/agent-door/errors.ts";
 import type { ToolDefinition } from "../../modules/agent-door/types.ts";
 import type { AppServices } from "../core/app/services";
 import { eventDetailsInputSchema,eventTypeCreationSchema,eventTypeInputSchema } from "../core/features/event-types/event-input";
+import { eligibleBookingUrl } from "../core/features/host-setup/eligibility";
 import { missingEvent } from "./refusals";
 import { eventConfigurationTools } from "./event-configuration-tools";
 import { eventHoursTools } from "./event-hours-tools";
@@ -28,7 +29,7 @@ export function eventTools(services: AppServices): ToolDefinition[] {
       run: async args => ({ result: await eventRecord(services, args.id) }),
     }),
     nativeTool({
-      name: "dial.event.create", title: "Create draft event type", description: "Create a native draft. Omitted hours use Your hours; publication is a separate command.",
+      name: "dial.event.create", title: "Create draft event type", description: "Create a native draft. Omitted hours use Your hours, which start as Monday to Friday 09:00–17:00 host time if never set. Check the returned availability before publishing, which is a separate command.",
       scope: "dial:write", readOnly: false, input: eventTypeCreationSchema.strict(), outputSchema: objectOutput,
       classes: ["standard"], clauses: editClauses, classify: () => standard(),
       summary: args => ({ target: { name: args.title }, items: ["Create a draft event type", `Settings: ${JSON.stringify(args)}`] }),
@@ -73,39 +74,39 @@ export function eventTools(services: AppServices): ToolDefinition[] {
       run: async args => ({ result: required(await services.eventTypes.getReadiness(args.id)) }),
     }),
     nativeTool({
-      ...read, name: "dial.event.preview", title: "Read event preview", description: "Read the native public-shaped event preview with the configured host profile.",
+      ...read, name: "dial.event.preview", title: "Read event preview", description: "Read the native public-shaped event preview with the configured host profile. bookingUrl is the public page, or null while the event is not live.",
       input: eventIdInput, outputSchema: objectOutput, clauses: ["EVENT-001", "PROFILE-001"],
-      run: async args => {
-        const [eventType, profile] = await Promise.all([services.eventTypes.getEventTypePreview(args.id), services.hostProfile.getProfile()]);
-        return { result: { profile: required(profile), eventType: required(eventType) } };
+      run: async (args, ctx) => {
+        const [eventType, profile, event] = await Promise.all([services.eventTypes.getEventTypePreview(args.id), services.hostProfile.getProfile(), eventRecord(services, args.id)]);
+        return { result: { profile: required(profile), eventType: required(eventType), bookingUrl: eligibleBookingUrl(ctx.origin, profile, event) } };
       },
     }),
     eventWrite(services, {
-      name: "dial.event.publish", title: "Publish event type", description: "Run native live mail/calendar readiness checks and publish the event for real bookings only when its requirements pass.",
+      name: "dial.event.publish", title: "Publish event type", description: "Run native live mail/calendar readiness checks and publish the event for real bookings only when its requirements pass. Returns bookingUrl, the public page to share.",
       input: eventIdInput, clauses: ["EVENT-001", "EVENT-006", "AVAIL-004"], publicWrite: true,
       items: (_args, event) => ["Publish this event for real bookings", `Public path: ${event.slug}`, "Check the native mail and calendar requirements before publication"],
-      run: async args => {
+      run: async (args, ctx) => {
         const result = await services.eventTypes.publishEventType(args.id);
         if (result.kind === "event_not_found") throw missingEvent();
         if (result.kind === "not_ready") throw new ToolRefusal("event_not_ready", "The event could not be published.", {
           requirements: result.readiness.missing,
           next: "Check dial.event.readiness and resolve the missing requirements before trying again.",
         });
-        return { result: result.eventType };
+        return { result: { ...result.eventType, bookingUrl: eligibleBookingUrl(ctx.origin, await services.hostProfile.getProfile(), result.eventType) } };
       },
     }),
     eventWrite(services, {
-      name: "dial.event.open_requests", title: "Open event for requests", description: "Run native request-opening readiness checks and publish a draft or disabled event in request-only mode.",
+      name: "dial.event.open_requests", title: "Open event for requests", description: "Run native request-opening readiness checks and publish a draft or disabled event in request-only mode. Returns bookingUrl, the public page to share.",
       input: eventIdInput, clauses: ["EVENT-006", "REQUEST-001", "REQUEST-004"], publicWrite: true,
       items: () => ["Publish this event in request-only mode", "Require a valid host profile, alternative requests and a verified mail sender"],
-      run: async args => {
+      run: async (args, ctx) => {
         const result = await services.eventTypes.openRequests(args.id);
         if (result.kind === "event_not_found") throw missingEvent();
         if (result.kind === "not_ready") throw new ToolRefusal("event_not_ready", "The event could not be opened for requests.", {
           requirements: result.readiness.missing,
           next: "Check dial.event.readiness and resolve the missing requirements before trying again.",
         });
-        return { result: result.eventType };
+        return { result: { ...result.eventType, bookingUrl: eligibleBookingUrl(ctx.origin, await services.hostProfile.getProfile(), result.eventType) } };
       },
     }),
     eventWrite(services, {

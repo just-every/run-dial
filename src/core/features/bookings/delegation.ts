@@ -23,10 +23,27 @@ export function nativeBooking(db: D1Database, id: string) {
   return db.prepare(`SELECT id FROM bookings b WHERE b.id=? AND ${nativeHostBooking}`).bind(id).first();
 }
 
+const connectedCalendar = "EXISTS (SELECT 1 FROM calendar_connections WHERE status<>'disconnected')";
+const eventWorkflow = "EXISTS (SELECT 1 FROM workflow_rules WHERE event_type_id=e.id AND enabled=1 AND removed_at IS NULL)";
+const eventWebhook = `EXISTS (SELECT 1 FROM webhook_subscriptions s, json_each(s.events_json) j
+      WHERE s.enabled=1 AND s.secret_ciphertext IS NOT NULL AND j.value=?
+      AND (s.scope='workspace' OR (s.scope='host' AND s.scope_id=(SELECT id FROM host_profiles WHERE singleton_key='default'))
+        OR (s.scope='team' AND EXISTS (SELECT 1 FROM team_event_types WHERE team_id=s.scope_id AND event_type_id=e.id))))`;
+
+type DelegatedAction = "created" | "rescheduled" | "canceled" | "attendance" | "no-show";
+
+/** Names the follow-on work that made the guard below refuse, so a caller is not sent looking for another time. */
+export async function delegatedObligation(db: D1Database, eventId: string, action: DelegatedAction) {
+  const slot = action === "created" || action === "rescheduled";
+  return db.prepare(`SELECT CASE ${slot ? `WHEN ${connectedCalendar} THEN 'calendar'` : ""}
+    WHEN ${eventWebhook} THEN 'webhook' ${action === "created" ? `WHEN ${eventWorkflow} THEN 'workflow'` : ""} END AS kind
+    FROM event_types e WHERE e.id=?`).bind(`booking.${action}.v1`, eventId).first<"calendar" | "webhook" | "workflow" | null>("kind");
+}
+
 // Recheck at the winning statement, including transfers during a busy read.
 // A record-only action cannot start a workflow, webhook, calendar or payment.
 export function delegatedGuard(grant: BookingDelegation | undefined,
-  action: "created" | "rescheduled" | "canceled" | "attendance" | "no-show", booking?: BookingRecord) {
+  action: DelegatedAction, booking?: BookingRecord) {
   if (!grant) return { sql: "1", params: [] };
   const mark = action === "attendance" || action === "no-show";
   const slot = action === "created" || action === "rescheduled";
@@ -35,17 +52,14 @@ export function delegatedGuard(grant: BookingDelegation | undefined,
     "EXISTS (SELECT 1 FROM bs_settings WHERE singleton=1 AND stopped=0)",
     "NOT EXISTS (SELECT 1 FROM api_event_hosts WHERE event_type_id=e.id)",
     "EXISTS (SELECT 1 FROM oa_operators WHERE id=? AND status='active' AND role='owner')",
-    `NOT EXISTS (SELECT 1 FROM webhook_subscriptions s, json_each(s.events_json) j
-      WHERE s.enabled=1 AND s.secret_ciphertext IS NOT NULL AND j.value=?
-      AND (s.scope='workspace' OR (s.scope='host' AND s.scope_id=(SELECT id FROM host_profiles WHERE singleton_key='default'))
-        OR (s.scope='team' AND EXISTS (SELECT 1 FROM team_event_types WHERE team_id=s.scope_id AND event_type_id=e.id))))`,
+    `NOT ${eventWebhook}`,
   ];
   const params: (string | null)[] = [grant.eventId, grant.operatorId, `booking.${action}.v1`];
   if (slot) clauses.push("e.status='published' AND e.request_only=0 AND e.approval_required=0",
-    "NOT EXISTS (SELECT 1 FROM calendar_connections WHERE status<>'disconnected')",
+    `NOT ${connectedCalendar}`,
     "NOT EXISTS (SELECT 1 FROM event_type_prices WHERE event_type_id=e.id)",
     "NOT EXISTS (SELECT 1 FROM event_type_payment_terms WHERE event_type_id=e.id AND (late_cancel_fee_cents>0 OR no_show_fee_cents>0))");
-  if (action === "created") clauses.push("NOT EXISTS (SELECT 1 FROM workflow_rules WHERE event_type_id=e.id AND enabled=1 AND removed_at IS NULL)");
+  if (action === "created") clauses.push(`NOT ${eventWorkflow}`);
   if (booking) {
     clauses.push(`EXISTS (SELECT 1 FROM bookings b JOIN booking_occurrences o ON o.id=b.current_occurrence_id
       WHERE b.id=? AND b.event_type_id=e.id AND o.id=? AND b.state<>'cancelled'

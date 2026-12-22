@@ -190,10 +190,23 @@ cannot repair expired consent, a blocked rule or a transferred target.
    (`dial:book`) with the event ID, `startAt`, `inviteeTimezone`, name, email,
    answers and chosen duration and location. For every change supply a fresh
    `idempotency_key`. Reuse it only to retry the identical request.
+   This records the booking only. Dial sends no confirmation or reminder, so
+   tell the visitor yourself. With a connected calendar, an enabled webhook or
+   an enabled workflow it answers `calendar_write_required`, `webhook_required`
+   or `workflow_required`. Offer the agreed start with
+   `dial.booking_links.offer_times` and `dial.booking_links.handoff` instead.
+   The visitor's confirmation books it with everything attached.
 4. Use the current booking `id` and `occurrenceId` to move with
    `dial.bookings.reschedule` (`dial:reschedule`, new time and unchanged zone)
    or cancel with `dial.bookings.cancel` (`dial:cancel`). Preserve guest choices
    and existing management links. Re-read after a stale occurrence or conflict.
+   Both changes are silent. Read `notices` in the answer: when
+   `inviteeHasEarlierConfirmation` is true, the visitor holds an email that no
+   longer matches. A booking with a calendar entry refuses with
+   `calendar_write_required`. The visitor can make either change with the
+   manage link in their confirmation email, and `next` says so once that email
+   was accepted for sending. Dial then updates the calendar, sends the notices
+   and resets the reminders. Check the result with `dial.bookings.read`.
 5. Read `dial.bookings.outcomes` (`dial:outcomes`) with `id` or an exact
    `installationId` and `opportunityId` pair. Read the current occurrence and
    mark independently of the association. The result omits contact details,

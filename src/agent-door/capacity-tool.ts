@@ -64,7 +64,7 @@ export function capacityTool(services: AppServices): ToolDefinition {
       hold: direct ? { tool: "dial.booking_links.offer_times", scope: "dial:offer-times" } : null,
       book: direct && !calendarConnected ? { tool: "dial.bookings.create", scope: "dial:book" } : null,
       ...(moving ? { move: direct && !calendarConnected ? { tool: "dial.bookings.reschedule", scope: "dial:reschedule" } : null } : {}),
-      otherwise: "Where an action is null, the customer books on the event's page or the host makes the change in Dial.",
+      otherwise: "Where an action is null, the customer books on the event's page, or changes a booking with the manage link in their confirmation email. Otherwise the host makes the change in Dial.",
     };
   };
   return nativeTool({

@@ -34,7 +34,7 @@ export function availabilityScheduleTools(services: AppServices): ToolDefinition
       input: eventIdInput, outputSchema: objectOutput, run: async args => ({ result: required(await services.namedSchedules.get(args.id)) }),
     }),
     nativeTool({
-      name: "dial.availability.create_schedule", title: "Create named schedule", description: "Create native reusable weekly hours. Holidays and time off must stay on Your hours.",
+      name: "dial.availability.create_schedule", title: "Create named schedule", description: "Create native reusable weekly hours. No event uses them until dial.availability.choose_event_hours assigns them. Holidays and time off must stay on Your hours.",
       scope: "dial:write", readOnly: false, input: scheduleInputSchema, outputSchema: objectOutput,
       classes: ["standard"], clauses: ["AVAIL-011"], classify: () => standard(),
       summary: args => ({ target: { name: args.name }, items: ["Create an unassigned named schedule", `Schedule: ${JSON.stringify(args)}`] }),

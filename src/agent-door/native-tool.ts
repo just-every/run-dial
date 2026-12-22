@@ -24,8 +24,10 @@ export function nativeTool<T extends z.ZodType>(definition: Definition<T>): Tool
   const { input, run, classify, summary, revision, authority, authorize, ...rest } = definition;
   const parsed = (args: Record<string, unknown>) => {
     const result = input.safeParse(args);
+    // The schema cannot show a rule that spans fields. Name the field, never its value.
+    const field = result.error?.issues.find(issue => issue.code === "custom" && issue.path.length)?.path.join(".");
     if (!result.success) throw new ToolRefusal("invalid_arguments", "The arguments do not match this Dial tool's input requirements.", {
-      next: "Check the tool's inputSchema in tools/list and correct the missing or invalid fields.",
+      ...(field ? { field } : {}), next: "Check the tool's inputSchema in tools/list and correct the missing or invalid fields.",
     });
     return result.data;
   };

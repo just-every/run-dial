@@ -17,8 +17,8 @@ export const hostDateSchema = z
 
 export const timeWindowSchema = z
   .object({
-    startMinute: z.number().int().min(0).max(1439),
-    endMinute: z.number().int().min(1).max(1440),
+    startMinute: z.number().int().min(0).max(1439).describe("Minutes after midnight in the host's time zone"),
+    endMinute: z.number().int().min(1).max(1440).describe("Minutes after midnight in the host's time zone"),
   })
   .refine((window) => window.startMinute < window.endMinute, "A window must end after it starts.");
 
