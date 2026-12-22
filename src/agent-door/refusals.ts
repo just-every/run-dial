@@ -32,6 +32,8 @@ const answers = {
   not_ended: ["The booking has not ended yet.", "Wait until the occurrence ends and verify attendance before marking it."],
 
   invalid_period: ["The report starts after its end date.", "Use a fromDate on or before throughDate in the host's time zone."],
+  teammate_address: ["This address belongs to a teammate in this workspace.", "Check the address. A teammate manages their own notifications in Dial."],
+  association_conflict: ["The booking already has a different current link, or cannot be linked.", "Read opportunityAssociation with dial.bookings.outcomes. To change or withdraw it, repeat with its id as supersedes and its installationId."],
   client_not_found: ["The client is unavailable to this host.", "Check the current client and any merged aliases with dial.clients.list."],
   client_identical: ["Both addresses identify the same client.", "Use dial.clients.list to verify that the source and target are distinct clients."],
   field_not_found: ["The custom field is unavailable for this record.", "Check the entity and field ID with dial.custom_fields.list."],

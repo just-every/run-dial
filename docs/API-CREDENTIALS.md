@@ -33,6 +33,8 @@ Save the returned receipt `id`, `revision` and `recordedAt`. Retry the identical
 
 Only native bookings with an event type in scope are eligible. One current association follows the booking through reschedules. A receipt records a machine assertion at Dial's server time. Independently verify the expected application and installation, current upstream facts, host attendance, payment and consent before acting. Visitor attribution and operator annotations provide separate evidence. This write sends no notices and changes no campaign count.
 
+A signed Business agent can record the same link with `dial.bookings.link_opportunity` and separate `dial:link` consent, without a machine application. It follows the same rules, and `method` reads `signed_agent`. See [carrying bookings to another system](../src/agent-door/README.md#carry-bookings-to-a-crm-or-other-system).
+
 ### Read the current outcomes for one opportunity
 
 Choose **Machine application** and **Read linked outcomes for one host**.

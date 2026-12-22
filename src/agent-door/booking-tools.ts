@@ -4,16 +4,19 @@ import { ToolRefusal } from "../../modules/agent-door/errors.ts";
 import { refusal } from "./refusals";
 import type { ToolDefinition } from "../../modules/agent-door/types.ts";
 import type { AppServices } from "../core/app/services";
-import { opportunityBookings } from "../core/features/bookings/opportunities";
+import { bookingChanges } from "../core/features/bookings/changes";
+import { nativeBooking } from "../core/features/bookings/delegation";
+import { linkOpportunity, opportunityBookings } from "../core/features/bookings/opportunities";
 import { hostDateFilterBounds } from "../core/features/bookings/operator-date-filters";
 import { bookingApprovalTools } from "./booking-approvals";
 import { bookingCalendarTools } from "./booking-calendar";
 import { bookingReadClass,bookingResult } from "./booking-native-state";
-import { bookingId,bookingList } from "./booking-schemas";
+import { bookingChangeList,bookingId,bookingList,bookingOpportunity } from "./booking-schemas";
 import { deliveryTools } from "./delivery-tools";
-import { nativeTool,objectOutput,required } from "./native-tool";
+import { nativeTool,objectOutput,required,standard } from "./native-tool";
 import { reportingTools } from "./reporting-tools";
 import { requestTools } from "./request-tools";
+import { resourceText } from "./resource-definition";
 
 /** Native booking operations and the request, reporting and delivery doors they use. */
 export function bookingTools(services: AppServices): ToolDefinition[] {
@@ -61,6 +64,38 @@ export function bookingTools(services: AppServices): ToolDefinition[] {
           next: "Check the booking ID with dial.bookings.list.",
         });
         return { result };
+      },
+    }),
+    nativeTool({
+      name: "dial.bookings.changes", title: "Read booking changes", scope: "dial:read", readOnly: true,
+      description: "Read what happened since a saved position: each booking, move, cancellation and attendance mark on the native host, oldest first and once each. Start with after as an instant, then pass the returned cursor, and repeat while more is true. eventId and type match Dial's booking webhook, so they identify the same event to another system. booking holds the current state, which can be newer than the change. Changes appear after 30 seconds. Default 50, maximum 100.",
+      input: bookingChangeList, outputSchema: objectOutput, classes: ["sensitive"], clauses: ["BOOK-010", "AGENT-001"], untrusted: true,
+      classify: args => bookingReadClass(args.limit),
+      async run({ after, limit }, ctx) {
+        const result = await bookingChanges(ctx.db, after, limit, ctx.now());
+        return { result: { ...result, changes: result.changes.map(change => ({ ...change,
+          reason: change.reason ? resourceText(change.reason) : null,
+          booking: { ...change.booking, eventTitle: resourceText(change.booking.eventTitle),
+            invitee: { ...change.booking.invitee, name: resourceText(change.booking.invitee.name) } } })) } };
+      },
+    }),
+    nativeTool({
+      name: "dial.bookings.link_opportunity", title: "Link a booking to a deal", scope: "dial:link", readOnly: false,
+      description: "Record which deal in another system a booking belongs to, after checking that deal there. installationId names that system or workspace and stays the same for all its deals. Use supersedes null for the first link, or the latest association id to correct it; opportunityId null withdraws it. The link follows the booking through moves. No message is sent and the other system is not contacted.",
+      input: bookingOpportunity, outputSchema: objectOutput, classes: ["standard", "sensitive"], clauses: ["REPORT-001", "AGENT-001"],
+      authorize: async (args, ctx) => { required(await nativeBooking(ctx.db, args.id)); },
+      target: args => ({ kind: "booking", id: String(args.id) }),
+      classify: () => [...standard(), ...bookingReadClass()],
+      summary: async args => {
+        const booking = required(await services.bookings.getForOperator(args.id));
+        return { target: { id: booking.id, name: resourceText(booking.eventTitle), email: booking.inviteeEmail },
+          items: [args.opportunityId ? `Link to ${args.installationId}/${args.opportunityId}` : "Withdraw the current link", args.supersedes ? `Replaces ${args.supersedes}` : "First link"] };
+      },
+      async run(args, ctx) {
+        const receipt = await linkOpportunity(ctx.db, { bookingId: args.id, installationId: args.installationId, opportunityId: args.opportunityId,
+          supersedes: args.supersedes, agentId: ctx.agent.id, operationId: ctx.operationId });
+        if (!receipt) throw refusal("association_conflict");
+        return { result: { bookingId: args.id, installationId: args.installationId, opportunityId: args.opportunityId, ...receipt } };
       },
     }),
     ...bookingActions(services),

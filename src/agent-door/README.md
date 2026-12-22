@@ -493,13 +493,63 @@ rate guard in `admission.ts` stays active. Deferred provider work needs native
 operation identity and fresh continuation authorization at dispatch through
 `operation.ts`. Dial's ordinary outbox does not supply that proof.
 
+## Carry bookings to a CRM or other system
+
+Dial does not need to know which system you keep deals in, or that you keep
+one. You read here, write there with the access you hold there, and save one
+position. Each write scope below is separate from `dial:read` and `dial:write`.
+
+1. Call `dial.bookings.changes` (`dial:read`) with `after` set to an instant the
+   first time and to your saved `cursor` after that. Repeat while `more` is true.
+   Save the cursor only once every change on the page has been carried.
+2. For a change without `booking.opportunityAssociation`, find the deal in the
+   other system from the exact invitee email. Create it there if there is none.
+   If several fit, ask a person. A name or a campaign is not a match.
+3. Record the answer with `dial.bookings.link_opportunity` (`dial:link`). Moves,
+   marks and cancellations then arrive with the deal already named. Correct a
+   wrong deal by citing the current association `id` as `supersedes`.
+4. Send each change under its own `eventId`, `occurredAt` and the change's own
+   fields, so a repeat is identical and the other system can drop it. Fields
+   under `booking` are current and can differ on a repeat. Skip an attendance
+   change that disagrees with `booking.attendance`. It has been corrected.
+5. Before writing to anyone, check the other system for a request to stop. Record
+   one in Dial with `dial.clients.stop` (`dial:stop`), and one that you learn of
+   in Dial over there. `invitee.contactStopped` shows it on later changes.
+
+| `type` | What happened |
+| --- | --- |
+| `booking.created.v1` | A booking was made |
+| `booking.rescheduled.v1` | It moved from `previousStartAt` to `startAt` |
+| `booking.canceled.v1` | It was cancelled, with any `reason` given |
+| `booking.attendance.v1` | The host's side marked it attended |
+| `booking.no-show.v1` | The host's side marked it missed |
+
+A change appears 30 seconds after it happens, up to `completeThrough`, so none
+can slip in behind a saved cursor. IDs match the [webhooks](../../docs/WEBHOOKS.md).
+Use one or both. Only the native host's bookings are included, and erased
+people are not.
+
+A stop covers the address and its merged aliases, including addresses Dial has
+never seen. Dial refuses new offers, bookings and requests for them, and every
+email to them including ones already queued. Those show in `dial.delivery.list`
+as failed with `recipient_stopped`. Payment receipts and invoices are email too.
+Existing bookings stay. The answer lists the upcoming ones, and since no notice
+will reach the person, ask the host before moving or cancelling any. Calendar
+invitations come from the calendar provider and are not covered. Only an owner
+or admin can lift a stop, under **Settings → Blocked addresses**.
+
+To roll back, restore the previous Worker on the same store. There is no
+migration. Stops remain as blocked addresses that refuse new bookings, but the
+older Worker sends queued mail to them. Links remain and read as machine links.
+
 ## Read opportunity and campaign outcomes
 
 For sales reporting, treat `attribution` (including `source` and `utm_campaign`) as
 visitor input. Host notes and custom fields are manual testimony. Keep upstream
 IDs, contact details and capabilities out of public links. A machine application
 can [associate an exact booking](../../docs/API-CREDENTIALS.md#link-a-booking-to-a-sales-opportunity)
-through the private integration flow. No agent tool writes these links.
+through the private integration flow, and a signed agent can with
+`dial.bookings.link_opportunity`. `method` tells the two writers apart.
 
 With `dial:read` and native owner authority, find bookings for one known pair
 without knowing the campaign, booking ID or dates. Supply both case-sensitive
@@ -510,7 +560,7 @@ dial.bookings.list({"installationId":"west_01","opportunityId":"opp_42","limit":
 dial.bookings.list({"installationId":"west_01","opportunityId":"opp_42","limit":1,"offset":1})
 ```
 
-Only the latest machine receipt per booking on the native host qualifies.
+Only the latest receipt per booking on the native host qualifies.
 The compact rows include `id`, `state`, `opportunityAssociation`, current
 `occurrence` ID and start/end instants, and the host's current attendance
 mark or null. Use `dial.bookings.read` with the returned `id` for detail.

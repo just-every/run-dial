@@ -4,7 +4,9 @@ import { refusal } from "./refusals";
 import type { ToolDefinition } from "../../modules/agent-door/types.ts";
 import type { AppServices } from "../core/app/services";
 import { stateDigest } from "./booking-native-state";
-import { nativeTool,objectOutput,standard } from "./native-tool";
+import { upcomingFor } from "../core/features/bookings/changes";
+import { nativeTool,objectOutput,required,standard } from "./native-tool";
+import { resourceText } from "./resource-definition";
 
 const email = z.string().trim().email().max(320);
 const page = z.object({ limit: z.number().int().min(1).max(100).default(100), offset: z.number().int().min(0).default(0) }).strict();
@@ -74,6 +76,26 @@ export function clientTools(services: AppServices): ToolDefinition[] {
         });
         ctx.emit("dial.client.field_added", await uri(args.email), { id, actorLabel: ctx.actor.label });
         return { result: { id } };
+      },
+    }),
+    nativeTool({
+      name: "dial.clients.stop", title: "Stop writing to a person", scope: "dial:stop", readOnly: false,
+      description: "Record that a person asked not to be contacted, here or in another system. Works for an address Dial has never seen and covers merged aliases. Dial then refuses new offers, bookings and requests for them and every email to them, including mail already queued. Returns their upcoming bookings; nothing is cancelled and no notice of a later change will reach them. Only an owner or admin can lift it, in Settings under Blocked addresses.",
+      input: z.object({ email }).strict(), outputSchema: objectOutput, classes: ["standard", "sensitive"], clauses: ["PUBLIC-006", "AGENT-001"], untrusted: true,
+      classify: () => [...standard(), ...sensitive(1)],
+      summary: async args => ({ target: { email: args.email }, items: ["Stop all Dial email to this person", "Refuse new offers and bookings for them", "Existing bookings stay as they are"] }),
+      async run(args, ctx) {
+        const { aliases } = await records.details(args.email);
+        const teammate = await ctx.db.prepare("SELECT 1 FROM operators WHERE removed_at IS NULL AND normalized_email IN (SELECT value FROM json_each(?))")
+          .bind(JSON.stringify(aliases)).first();
+        if (teammate) throw refusal("teammate_address");
+        const stopped = [];
+        for (const address of aliases) {
+          const rule = required(await services.publicAbuse.add("email", address, ctx.person.id));
+          stopped.push({ email: rule.value, since: rule.createdAt });
+        }
+        const upcoming = await upcomingFor(ctx.db, aliases, new Date(ctx.now()).toISOString());
+        return { result: { stopped, upcoming: upcoming.map(row => ({ ...row, eventTitle: resourceText(row.eventTitle) })) } };
       },
     }),
     nativeTool({

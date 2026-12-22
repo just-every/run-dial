@@ -55,6 +55,8 @@ Tools that prepare queued work, administer providers or require a native human a
 | `dial.availability.slots` | `dial:availability` | read | standard | `AVAIL-001`, `AVAIL-004`, `EVENT-011` |
 | `dial.availability.capacity` | `dial:availability` | read | standard, sensitive | `AVAIL-001`, `AVAIL-004`, `AVAIL-009`, `AVAIL-010`, `EVENT-011`, `AGENT-001` |
 | `dial.bookings.outcomes` | `dial:outcomes` | read | sensitive | `BOOK-004`, `BOOK-011`, `REPORT-001` |
+| `dial.bookings.changes` | `dial:read` | read | sensitive | `BOOK-010`, `AGENT-001` |
+| `dial.bookings.link_opportunity` | `dial:link` | write | standard, sensitive | `REPORT-001`, `AGENT-001` |
 | `dial.bookings.create` | `dial:book` | write | live, sensitive | `BOOK-001`, `BOOK-002`, `BOOK-012`, `AGENT-001` |
 | `dial.bookings.reschedule` | `dial:reschedule` | write | live, sensitive | `BOOK-001`, `BOOK-009`, `BOOK-010`, `AGENT-001` |
 | `dial.bookings.cancel` | `dial:cancel` | write | live, sensitive | `BOOK-008`, `BOOK-010`, `AGENT-001` |
@@ -74,6 +76,7 @@ Tools that prepare queued work, administer providers or require a native human a
 | `dial.clients.history` | `dial:read` | read | sensitive | `CLIENT-001`, `CUSTOM-002` |
 | `dial.clients.add_note` | `dial:write` | write | standard | `CLIENT-001` |
 | `dial.clients.add_field` | `dial:write` | write | standard | `CLIENT-001` |
+| `dial.clients.stop` | `dial:stop` | write | standard, sensitive | `PUBLIC-006`, `AGENT-001` |
 | `dial.clients.merge` | `dial:write` | write | standard, destructive | `CLIENT-001` |
 | `dial.polls.grants` | `dial:read` | read | standard | `POLL-001` |
 | `dial.polls.list` | `dial:read` | read | standard | `POLL-001` |

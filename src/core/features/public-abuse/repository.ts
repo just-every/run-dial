@@ -29,4 +29,11 @@ export class PublicAbuseRepository {
   async isBlocked(email: string) {
     return Boolean(await this.binding.prepare(`SELECT 1 WHERE ${blockedAddressSql}`).bind(...blockedAddressValues(email)).first());
   }
+
+  /** An exact address the workspace no longer writes to. Teammates keep their own notices; a domain rule only refuses new bookings. */
+  async contactStopped(email: string) {
+    const [address] = blockedAddressValues(email);
+    return Boolean(await this.binding.prepare(`SELECT 1 FROM blocked_address_rules WHERE kind='email' AND value=?
+      AND NOT EXISTS (SELECT 1 FROM operators WHERE normalized_email=? AND removed_at IS NULL)`).bind(address, address).first());
+  }
 }

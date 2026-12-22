@@ -58,7 +58,7 @@ export function BlockedAddressesCard() {
 
   return <Card className="p-5 sm:p-6 xl:col-span-2">
     <SectionHeading icon="shield" title="Blocked addresses" />
-    <p className="mt-2 max-w-2xl text-sm leading-6 text-soft">Block new bookings and requests from an email address or exact domain; subdomains and existing records are unaffected.</p>
+    <p className="mt-2 max-w-2xl text-sm leading-6 text-soft">Block new bookings and requests from an email address or exact domain; subdomains and existing records are unaffected. Dial also stops its own email to a blocked address, but not to a blocked domain.</p>
     <p className="mt-2 text-sm leading-6 text-soft">Erasing a person’s last booking or request removes their email rule. Remove domain rules here.</p>
     {error ? <p role="alert" className="mt-4 rounded-[14px] bg-danger-wash p-3 text-sm leading-6 text-danger">{error}</p> : null}
     {notice ? <p role="status" className="mt-4 rounded-[14px] bg-gold-wash p-3 text-sm text-ink">{notice}</p> : null}
