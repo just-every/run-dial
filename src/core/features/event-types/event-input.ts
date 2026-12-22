@@ -25,7 +25,7 @@ const questionSchema = z
   });
 
 export const recurringAvailabilitySchema = z
-  .array(z.object({ weekday: z.number().int().min(0).max(6), ...timeWindowSchema.shape }))
+  .array(z.object({ weekday: z.number().int().min(0).max(6).describe("0 is Sunday, 6 is Saturday"), ...timeWindowSchema.shape }))
   .max(1000)
   .superRefine((availability, context) => {
     for (const weekday of new Set(availability.map((window) => window.weekday))) {

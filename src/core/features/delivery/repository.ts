@@ -11,6 +11,7 @@ import { bookingLinkReadyMail, type BookingMailDetails } from "./booking-mails";
 import { connectionAlertMail } from "./connection-mails";
 import { pendingMeetFollowUp } from "./pending-meet";
 import { operatorMailRevoked, operatorRecipientAdmission } from "./operator-mail";
+import { PublicAbuseRepository } from "../public-abuse";
 import { calendarErasureRepair, calendarCleanupOutcome } from "../erasure";
 
 export type DeliveryKind = "calendar_upsert" | "calendar_cancel" | "mail_send" | "reminder";
@@ -263,6 +264,8 @@ export class DeliveryRepository {
       .where(eq(operators.normalizedEmail, email.trim().toLowerCase()));
     return record?.muted === true;
   }
+
+  contactStopped(email: string) { return new PublicAbuseRepository(this.binding).contactStopped(email); }
 
   async operatorMailRevoked(record: DeliveryOutboxRecord) {
     return operatorMailRevoked(this.binding, record.id);

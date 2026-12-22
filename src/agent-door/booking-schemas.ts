@@ -36,6 +36,15 @@ export const bookingList = z.object({
     context.addIssue({ code: "custom", path: ["to"], message: "The end must follow the start." });
 });
 
+export const bookingChangeList = z.object({
+  after: z.union([z.string().regex(/^[0-7][0-9A-HJKMNP-TV-Z]{25}$/), bookingInstant]).optional(),
+  limit: z.number().int().min(1).max(100).default(50),
+}).strict();
+export const bookingOpportunity = bookingId.extend({
+  installationId: z.string().regex(opportunityReference), opportunityId: z.string().regex(opportunityReference).nullable(),
+  supersedes: z.string().length(26).nullable(),
+});
+
 export const bookingCreate = z.object({
   idempotencyKey: z.string().uuid().optional(), requestId: z.string().length(26).optional(),
   eventTypeId: z.string().length(26), locationId: z.string().max(80).optional(),

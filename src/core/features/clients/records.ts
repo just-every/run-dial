@@ -72,6 +72,10 @@ export class ClientRecords {
       this.db.prepare("UPDATE client_notes SET client_id=?,updated_at=? WHERE client_id=?").bind(targetId,now,sourceId),
       this.db.prepare("UPDATE client_fields SET client_id=?,updated_at=? WHERE client_id=?").bind(targetId,now,sourceId),
       this.db.prepare("UPDATE client_aliases SET client_id=?,updated_at=? WHERE client_id=?").bind(targetId,now,sourceId),
+      // PUBLIC-006: a person who asked to stop stays stopped at every address now known to be theirs.
+      ...addresses.map(address => this.db.prepare(`INSERT INTO blocked_address_rules(id,kind,value,created_by_operator_id,created_at)
+        SELECT ?,'email',?,?,? WHERE EXISTS(SELECT 1 FROM blocked_address_rules WHERE kind='email' AND value IN(SELECT value FROM json_each(?)))
+        ON CONFLICT(kind,value) DO NOTHING`).bind(createId(),address,operatorId,now,JSON.stringify(addresses))),
       this.db.prepare("DELETE FROM client_profiles WHERE id=?").bind(sourceId),
       this.db.prepare("UPDATE client_profiles SET revision=revision+1,updated_at=? WHERE id=?").bind(now,targetId),
       this.db.prepare("INSERT INTO anonymized_audit(id,entity_kind,action,actor_type,actor_id,happened_at,erased_at,reason) VALUES(?,'client','merged',?,?,?,?,?)")

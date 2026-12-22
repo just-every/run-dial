@@ -22,9 +22,10 @@ Client and poll metadata also need `dial:read`, current native owner access
 and autonomous sensitive permission. A poll transfer hides both tally changes
 and closures from the old host. Returning it restores history only when the
 current policy and grant permit it. Use `dial.polls.read` or `dial.clients.history`
-for metered, reviewed or approval-required work. Booking and opportunity
-changes have no retained feed here. Query current records again. Subscriptions
-and webhook delivery remain unavailable.
+for metered, reviewed or approval-required work. This family
+carries no booking changes. Read those with `dial.bookings.changes`, described
+in [Carry bookings to a CRM or other system](#carry-bookings-to-a-crm-or-other-system).
+Subscriptions and webhook delivery remain unavailable.
 
 On `/agents`, follow older approvals and reviews independently. For each of
 `/agents/api/approvals` and `/agents/api/reviews`, follow its own `Link` header
@@ -148,6 +149,7 @@ Each date has one status:
 | `free` | Every offered start is open. |
 | `partly_booked` | Some starts are open. `moreBookings` is how many more separate bookings fit that date, with buffers and limits. Shared group times show `seatsLeft` instead. |
 | `full` | The host works that date and nothing is left. |
+| `past` | Its offered starts have gone by, or are too late to book today. Read `unusedStarts`. |
 | `not_offered` | Closed, or outside the notice or booking window. |
 | `unknown` | A source could not be read. Never treat it as free. Tell the customer you will confirm, and check `dial.calendar.health`. |
 
@@ -155,7 +157,9 @@ Each date has one status:
 with the offset. `clockChange` marks a daylight-saving date. `committed` counts
 bookings, their minutes and temporary holds across the host's events.
 `excluded` names each rule and how many starts it removes. One start can have
-several. No other customer's details appear. `calendar.state` of
+several. No other customer's details appear. `unusedStarts` lists the open
+starts that went by with nobody in them, and `unusedBookings` is how many more
+bookings would have fitted there. `calendar.state` of
 `not_connected` means Dial knows only its own bookings.
 
 Quote `computedAt` and the time zone with the answer. **The read holds
@@ -168,9 +172,12 @@ cannot work for this event or booking as it is now.
 The calendar is read in blocks of seven dates from `fromDate`. One failed
 read makes every date in its block unknown. The other blocks still answer.
 
-To roll back, restore signed 0.5.19 on the same store. There is no
-migration and nothing to clean up. Agents then get `tool_not_found` and
-should return to `dial.availability.slots`, one week at a time.
+Past dates are judged by the hours, closures, limits and calendar as they read
+now. If hours changed since, the answer follows the new ones.
+
+To roll back, restore signed 0.5.20 on the same store. There is no
+migration. The tool stays, without `past`, `unusedStarts` and `unusedBookings`.
+A worked day that has gone by then reads `not_offered` again.
 
 ## Delegate scheduling
 
@@ -192,12 +199,32 @@ cannot repair expired consent, a blocked rule or a transferred target.
    at booking. Keep calendar access and provider approvals with their owner.
 3. With an agreed time and visitor choices, call `dial.bookings.create`
    (`dial:book`) with the event ID, `startAt`, `inviteeTimezone`, name, email,
-   answers and chosen duration and location. For every change supply a fresh
+   answers and chosen duration and location. Say where the call came from in
+   `attribution`, using the same keys as a tracked link: `source`, `utm_source`,
+   `utm_medium`, `utm_campaign`, `utm_term` and `utm_content`. When you replace
+   a booking, copy the original's `attribution` from `dial.bookings.read`.
+   Without it, reports count the call as untagged. For every change supply a fresh
    `idempotency_key`. Reuse it only to retry the identical request.
+   This records the booking only. Dial sends no confirmation or reminder, so
+   tell the visitor yourself. With a connected calendar, an enabled webhook or
+   an enabled workflow it answers `calendar_write_required`, `webhook_required`
+   or `workflow_required`. Offer the agreed start with
+   `dial.booking_links.offer_times` and `dial.booking_links.handoff` instead.
+   Add the source to that private link as query parameters under the same keys.
+   The visitor's confirmation books it with everything attached.
 4. Use the current booking `id` and `occurrenceId` to move with
    `dial.bookings.reschedule` (`dial:reschedule`, new time and unchanged zone)
    or cancel with `dial.bookings.cancel` (`dial:cancel`). Preserve guest choices
    and existing management links. Re-read after a stale occurrence or conflict.
+   Both changes are silent. Read `notices` in the answer: when
+   `inviteeHasEarlierConfirmation` is true, the visitor holds an email that no
+   longer matches. A booking with a calendar entry refuses with
+   `calendar_write_required`. The visitor can make either change with the
+   manage link in their confirmation email, and `next` says so once that email
+   was accepted for sending. Dial then updates the calendar, sends the notices
+   and resets the reminders. Check the result with `dial.bookings.read`.
+   When `contactStopped` is true, the person asked Dial to stop. Do not write to
+   them or send them to the link. Tell the host that Dial sent no notice.
 5. Read `dial.bookings.outcomes` (`dial:outcomes`) with `id` or an exact
    `installationId` and `opportunityId` pair. Read the current occurrence and
    mark independently of the association. The result omits contact details,
@@ -500,13 +527,66 @@ rate guard in `admission.ts` stays active. Deferred provider work needs native
 operation identity and fresh continuation authorization at dispatch through
 `operation.ts`. Dial's ordinary outbox does not supply that proof.
 
+## Carry bookings to a CRM or other system
+
+Dial does not need to know which system you keep deals in, or that you keep
+one. You read here, write there with the access you hold there, and save one
+position. Each write scope below is separate from `dial:read` and `dial:write`.
+
+1. Call `dial.bookings.changes` (`dial:read`) with `after` set to an instant the
+   first time and to your saved `cursor` after that. Repeat while `more` is true.
+   Save the cursor only once every change on the page has been carried.
+2. For a change without `booking.opportunityAssociation`, find the deal in the
+   other system from the exact invitee email. Create it there if there is none.
+   If several fit, ask a person. A name or a campaign is not a match.
+3. Record the answer with `dial.bookings.link_opportunity` (`dial:link`). Moves,
+   marks and cancellations then arrive with the deal already named. Correct a
+   wrong deal by citing the current association `id` as `supersedes`.
+4. Send each change under its own `eventId`, `occurredAt` and the change's own
+   fields, so a repeat is identical and the other system can drop it. Fields
+   under `booking` are current and can differ on a repeat. Skip an attendance
+   change that disagrees with `booking.attendance`. It has been corrected.
+5. Before writing to anyone, check the other system for a request to stop. Record
+   one in Dial with `dial.clients.stop` (`dial:stop`), and one that you learn of
+   in Dial over there. `invitee.contactStopped` shows it on later changes.
+
+| `type` | What happened |
+| --- | --- |
+| `booking.created.v1` | A booking was made |
+| `booking.rescheduled.v1` | It moved from `previousStartAt` to `startAt` |
+| `booking.canceled.v1` | It was cancelled, with any `reason` given |
+| `booking.attendance.v1` | The host's side marked it attended |
+| `booking.no-show.v1` | The host's side marked it missed |
+
+A change appears 30 seconds after it happens, up to `completeThrough`, so none
+can slip in behind a saved cursor. IDs match the [webhooks](../../docs/WEBHOOKS.md).
+Use one or both. Only the native host's bookings are included, and erased
+people are not. A booking moved in from another scheduler has no creation
+change here. Find it with `dial.bookings.list`. Its later changes do appear.
+`booking.attribution` carries the source, as unverified visitor or agent input.
+
+A stop covers the address and its merged aliases, including addresses Dial has
+never seen. Merging a stopped client later stops every address of the merged
+client. Dial refuses new offers, bookings and requests for them, and every
+email to them including ones already queued. Those show in `dial.delivery.list`
+as failed with `recipient_stopped`. Payment receipts and invoices are email too.
+Existing bookings stay. The answer lists the upcoming ones, and since no notice
+will reach the person, ask the host before moving or cancelling any. Calendar
+invitations come from the calendar provider and are not covered. Only an owner
+or admin can lift a stop, under **Settings → Blocked addresses**.
+
+To roll back, first pause mail and review the queue, because 0.5.20 sends mail
+still queued to a stopped person. Then restore signed 0.5.20 on the same store.
+There is no migration. Stops remain as blocked addresses that refuse new bookings. Links remain and read as machine links.
+
 ## Read opportunity and campaign outcomes
 
 For sales reporting, treat `attribution` (including `source` and `utm_campaign`) as
-visitor input. Host notes and custom fields are manual testimony. Keep upstream
+visitor input. On a booking an agent created, it is what that agent supplied. Host notes and custom fields are manual testimony. Keep upstream
 IDs, contact details and capabilities out of public links. A machine application
 can [associate an exact booking](../../docs/API-CREDENTIALS.md#link-a-booking-to-a-sales-opportunity)
-through the private integration flow. No agent tool writes these links.
+through the private integration flow, and a signed agent can with
+`dial.bookings.link_opportunity`. `method` tells the two writers apart.
 
 With `dial:read` and native owner authority, find bookings for one known pair
 without knowing the campaign, booking ID or dates. Supply both case-sensitive
@@ -517,7 +597,7 @@ dial.bookings.list({"installationId":"west_01","opportunityId":"opp_42","limit":
 dial.bookings.list({"installationId":"west_01","opportunityId":"opp_42","limit":1,"offset":1})
 ```
 
-Only the latest machine receipt per booking on the native host qualifies.
+Only the latest receipt per booking on the native host qualifies.
 The compact rows include `id`, `state`, `opportunityAssociation`, current
 `occurrence` ID and start/end instants, and the host's current attendance
 mark or null. Use `dial.bookings.read` with the returned `id` for detail.
@@ -561,6 +641,23 @@ A cancellation can share the rescheduled occurrence. Older commands without
 a recorded purpose can have a null kind. Inspect state, attempts and retry
 status before acting. Mail success records provider acceptance, not inbox
 receipt. Booking history retains superseded reminders with their error codes.
+
+### Report on a week of calls
+
+An installation has one host, so ask each salesperson's installation in turn and
+add the answers. Use host dates.
+
+1. Mark attendance as calls end, from what the salesperson or meeting record says.
+2. `dial.reports.drill_through` with `tile: "attendance"` and `bucket: "attended"`
+   lists the calls that were kept. Group them by `attribution`. The `source` tile
+   counts bookings created in the period, so it answers a different question.
+3. `dial.availability.capacity` over the same dates gives the unused hours in
+   `unusedStarts`. A `not_offered` working day was closed.
+4. `dial.requests.list` shows who asked for a time that was not offered.
+
+`tests/agent-door/week-of-calls/run.mjs` runs a made-up week for three salespeople
+through the built Worker with a clock that moves, and checks this answer. It needs
+Linux and a C compiler. It is a script to run by hand and no part of the test suite.
 
 Every call re-reads the native owner's authority. Signed Business `owner_id` maps
 through `operator_setup_identity.operator_id` to `oa_operators.id`; token email

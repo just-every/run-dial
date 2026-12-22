@@ -262,6 +262,8 @@ export class ProviderDeliveryService {
       throw new ProviderFailure("workflow_authority_revoked", false);
     }
     if (await this.repository.operatorMailRevoked(record)) throw new ProviderFailure("operator_removed", false);
+    // PUBLIC-006: checked at the send, so mail queued before the person asked to stop is refused too.
+    if (await this.repository.contactStopped(message.to)) throw new ProviderFailure("recipient_stopped", false);
     if (isOperatorBookingMail(record, payload) && await this.repository.bookingMailMuted(message.to)) return undefined;
     if (!frozen) await this.repository.freezeMail(record, message, payload.recipientRole === "invitee" && typeof payload.manageUrl === "string" ? payload.manageUrl : undefined);
     if (isOperatorNotification(record, payload)) {

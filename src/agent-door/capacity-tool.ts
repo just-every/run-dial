@@ -2,7 +2,7 @@ import { z } from "zod";
 import { ToolRefusal } from "../../modules/agent-door/errors.ts";
 import type { ToolDefinition } from "../../modules/agent-door/types.ts";
 import type { AppServices } from "../core/app/services";
-import { exclusionLabel, zonedOffsetLabel, zonedParts, type CapacityDate } from "../core/features/availability";
+import { exclusionLabel, zonedOffsetLabel, zonedParts, type CapacityDate, type FreeStarts } from "../core/features/availability";
 import { offerableEvent } from "../core/features/booking-links/prospect";
 import { delegatedGuard, nativeEvent } from "../core/features/bookings/delegation";
 import { opportunityBookings } from "../core/features/bookings/opportunities";
@@ -73,12 +73,12 @@ export function capacityTool(services: AppServices): ToolDefinition {
       book: !calendarConnected && await offerable(eventTypeId, delegatedGuard(grant(eventTypeId), "created"))
         ? { tool: "dial.bookings.create", scope: "dial:book" } : null,
       ...(own ? { move: move ? { tool: "dial.bookings.reschedule", scope: "dial:reschedule" } : null } : {}),
-      otherwise: "Where an action is null, the customer books on the event's page or the host makes the change in Dial.",
+      otherwise: "Where an action is null, the customer books on the event's page, or changes a booking with the manage link in their confirmation email. Otherwise, or if the customer asked not to be written to, the host makes the change in Dial.",
     };
   };
   return nativeTool({
     name: "dial.availability.capacity", title: "Check real capacity on dates", scope: "dial:availability", readOnly: true,
-    description: `Use before promising a date or answering about an accepted order. For up to ${maxDays} host dates, returns what is free, what is already committed (counts only), why starts are excluded, the time zone and when it was computed. Reads the calendar fresh. A date whose source cannot be read is unknown, never free. Add customerBooking to include that customer's own booking (also needs dial:outcomes or dial:read). Reserves nothing. Read again just before promising, then book or hold.`,
+    description: `Use before promising a date or answering about an accepted order. For up to ${maxDays} host dates, returns what is free, what is already committed (counts only), why starts are excluded, the time zone and when it was computed. Reads the calendar fresh. A date whose source cannot be read is unknown, never free. On a date gone by, unusedStarts are the open starts nobody took. Add customerBooking to include that customer's own booking (also needs dial:outcomes or dial:read). Reserves nothing. Read again just before promising, then book or hold.`,
     input, outputSchema: objectOutput, classes: ["standard", "sensitive"],
     clauses: ["AVAIL-001", "AVAIL-004", "AVAIL-009", "AVAIL-010", "EVENT-011", "AGENT-001"],
     async authorize(args, ctx) {
@@ -107,11 +107,12 @@ export function capacityTool(services: AppServices): ToolDefinition {
         ...(args.inviteeTimezone ? { invitee: localTime(instant, args.inviteeTimezone) } : {}) });
       const customerBookings = own?.bookings.map(({ id, state, occurrence }) => ({ id, state, committed: state !== "cancelled",
         occurrenceId: occurrence.id, startAt: occurrence.startAt, endAt: occurrence.endAt, startLocal: local(occurrence.startAt) }));
+      const localRuns = (starts: FreeStarts[]) => starts.map(({ seatsLeft, ...run }) => ({ ...run, firstLocal: local(run.firstStartAt),
+        lastLocal: local(run.lastStartAt), ...(seatsLeft === null ? {} : { seatsLeft }) }));
       const describe = (date: CapacityDate) => date.status === "unknown"
         ? { ...date, meaning: "Dial could not read this date. Do not treat it as free." }
         : { ...date,
-          freeStarts: date.freeStarts.map(({ seatsLeft, ...run }) => ({ ...run, firstLocal: local(run.firstStartAt), lastLocal: local(run.lastStartAt),
-            ...(seatsLeft === null ? {} : { seatsLeft }) })),
+          freeStarts: localRuns(date.freeStarts), unusedStarts: localRuns(date.unusedStarts),
           excluded: date.excluded.map(item => ({ ...item,
             meaning: item.rule === "dial_booking" ? "overlaps an existing Dial booking or temporary hold" : exclusionLabel(item.rule) })) };
       return { result: {

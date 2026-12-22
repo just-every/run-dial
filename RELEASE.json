@@ -1,9 +1,9 @@
 {
-  "version": "0.5.20",
-  "previousVersion": "0.5.19",
+  "version": "0.5.21",
+  "previousVersion": "0.5.20",
   "rer": "0.2.245",
-  "date": "2026-12-21",
-  "publicReleaseNotes": "Before promising a date, an agent can check up to 31 host dates with dial.availability.capacity: free starts, how many more bookings fit, why starts are excluded, the time zone and when it was computed. Existing dial:availability grants gain this read, including counts of committed bookings and holds, but no other customer’s details. The answer reserves nothing. The calendar is read a week at a time from the first date, and one failed calendar read makes that whole week unknown. With no calendar connected, Dial knows only its own bookings.",
+  "date": "2026-12-22",
+  "publicReleaseNotes": "An agent can now tell an owner where each call came from and which open hours nobody took, follow every booking change from a saved position, link a booking to its deal in another system, and record that a person asked not to be written to. An exact email address already on the block list now also stops Dial’s own email to it, including mail already queued. Calendar providers still send their own invitations. An agent’s direct booking, move or cancellation sends the customer nothing, and the answer says so. When a booking has a calendar entry, the agent learns that the customer can change it with the link in their confirmation email.",
   "screenshots": [
     {
       "path": ".github/assets/screenshots/bookings-1600.webp",
@@ -14,12 +14,15 @@
     }
   ],
   "contractChanges": {
-    "AGENT-001": "Existing dial:availability grants can call dial.availability.capacity, including counts of committed bookings and holds. Including the customer's own booking also needs dial:outcomes or dial:read and the sensitive class. The result names only the hold, book and move actions that can work now.",
-    "AVAIL-009": "The signed read dial.availability.capacity names the rules that exclude starts on each host date in a range of up to 31 days, with counts only.",
-    "AVAIL-004": "A capacity answer reads the calendar fresh in blocks of seven dates and reports every date in a block that cannot be read as unknown."
+    "PUBLIC-006": "An exact-address block also stops Dial's own email to that address, including queued mail, unless it belongs to a teammate. The delivery is recorded as failed with recipient_stopped. A signed agent can add one under dial:stop and cannot remove one. Merging clients extends it to every address of the merged client.",
+    "AGENT-001": "dial.bookings.changes reads booking changes under dial:read. dial.bookings.link_opportunity needs dial:link and dial.clients.stop needs dial:stop. Silent bookings, moves and cancellations return notices. Refusals name the calendar, webhook or workflow that a direct action cannot serve and the route that can.",
+    "BOOK-010": "The signed changes feed lists each booking, move, cancellation and attendance mark once in order under its webhook event ID, with the booking's current source and deal link. It leaves out the creation of moved-in bookings.",
+    "BOOK-012": "A booking an agent creates keeps the source it states in attribution.",
+    "REPORT-001": "A signed agent can append, correct or withdraw a booking's opportunity link under the machine route's rules. Its method reads signed_agent.",
+    "AVAIL-009": "dial.availability.capacity marks a worked date that has gone by as past and lists the open starts nobody took."
   },
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Existing dial:availability grants can call dial.availability.capacity without a new grant. Tell the owner that this includes counts of committed bookings and holds. Revoke the grant if that is not wanted. Including the customer’s own booking also needs dial:outcomes or dial:read and a policy that allows the sensitive class. Quote computedAt and the time zone, never promise an unknown date, and read again just before booking or holding. A null action in next cannot work now. No setup or migration change. To undo, restore signed 0.5.19 on the same store. There is nothing to migrate or clean up. Agents then get tool_not_found and return to dial.availability.slots."
+  "agentUpdateInstructions": "Before updating, review Settings, Blocked addresses: Dial stops its own email, receipts and invoices included, to every exact address there except teammates. A blocked domain still only refuses new bookings. Remove an entry to resume mail. Merging clients now blocks all their addresses if one is blocked. Existing dial:read grants can call dial.bookings.changes. dial.bookings.link_opportunity needs a new dial:link grant and dial.clients.stop a new dial:stop grant. No existing grant gains either. After dial.bookings.create, reschedule or cancel, read notices: Dial has told the customer nothing. Tell them yourself, unless contactStopped is true. Then do not write to them and tell the host. Calendar providers still send their own invitations. State attribution when booking, copy it when replacing a booking, and add it to a private offer link as query parameters. No setup or migration change. To undo, first pause mail and review the queue: 0.5.20 will send mail still queued to a stopped person. Then restore signed 0.5.20 on the same store. Stops remain as blocked addresses that refuse new bookings. Links and sources remain. Agents get tool_not_found for the three new tools."
 }

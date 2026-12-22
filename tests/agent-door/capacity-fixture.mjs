@@ -28,9 +28,10 @@ const weekdays = (startMinute, endMinute) => [1, 2, 3, 4, 5, 6].map(weekday => (
 export const visit = { durationMinutes: 60, slotIncrementMinutes: 30, beforeBufferMinutes: 15, afterBufferMinutes: 15,
   bookingHorizonDays: 365, availability: weekdays(540, 720) };
 
-export async function capacityFixture({ calendar } = {}) {
+export async function capacityFixture({ calendar, interceptMail } = {}) {
   const secret = randomUUID(), edges = new Map();
   const r = await reportRuntime(calendar ? {
+    interceptMail,
     bindings: { GOOGLE_OAUTH_CLIENT_ID: randomUUID(), GOOGLE_OAUTH_CLIENT_SECRET: secret, CALENDAR_WEBHOOK_SECRET: secret },
     // Google's documented wire at the network edge. Only free/busy varies, by the range Dial asks for.
     outbound(request) {
@@ -39,7 +40,7 @@ export async function capacityFixture({ calendar } = {}) {
       if (!pathname.endsWith("/freeBusy")) return providerEdge.fetch(request, { fixture: edges.get(origin) });
       return request.clone().json().then(body => calendar(body)).then(answer => answer ?? providerEdge.fetch(request, { fixture: edges.get(origin) }));
     },
-  } : {});
+  } : { interceptMail });
   const call = (name, args, scope, options) => r.privateTool("dial." + name, args, scope, options);
   const ok = async (...args) => {
     const answer = await call(...args);

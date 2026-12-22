@@ -672,6 +672,31 @@
       ]
     },
     {
+      "name": "dial.bookings.changes",
+      "scope": "dial:read",
+      "readOnly": true,
+      "classes": [
+        "sensitive"
+      ],
+      "clauses": [
+        "BOOK-010",
+        "AGENT-001"
+      ]
+    },
+    {
+      "name": "dial.bookings.link_opportunity",
+      "scope": "dial:link",
+      "readOnly": false,
+      "classes": [
+        "standard",
+        "sensitive"
+      ],
+      "clauses": [
+        "REPORT-001",
+        "AGENT-001"
+      ]
+    },
+    {
       "name": "dial.bookings.create",
       "scope": "dial:book",
       "readOnly": false,
@@ -901,6 +926,19 @@
       ],
       "clauses": [
         "CLIENT-001"
+      ]
+    },
+    {
+      "name": "dial.clients.stop",
+      "scope": "dial:stop",
+      "readOnly": false,
+      "classes": [
+        "standard",
+        "sensitive"
+      ],
+      "clauses": [
+        "PUBLIC-006",
+        "AGENT-001"
       ]
     },
     {
@@ -4020,6 +4058,39 @@
       ]
     },
     {
+      "id": "booking_changes",
+      "tool": "dial.bookings.changes",
+      "args": {
+        "limit": 1
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "link_opportunity",
+      "tool": "dial.bookings.link_opportunity",
+      "args": {
+        "id": {
+          "$from": "move",
+          "pointer": "/id"
+        },
+        "installationId": "synthetic_crm",
+        "opportunityId": "deal_1",
+        "supersedes": null
+      },
+      "expect": [
+        {
+          "class": "standard"
+        },
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
       "id": "capacity_customer",
       "tool": "dial.availability.capacity",
       "args": {
@@ -4083,6 +4154,21 @@
         },
         "status": "attended",
         "previousMarkedAt": null
+      },
+      "expect": [
+        {
+          "class": "standard"
+        },
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "client_stop",
+      "tool": "dial.clients.stop",
+      "args": {
+        "email": "stop@example.invalid"
       },
       "expect": [
         {

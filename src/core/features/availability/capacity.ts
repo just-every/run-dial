@@ -7,10 +7,14 @@ import { firstInstantOfHostDate, zonedOffsetLabel } from "./timezone";
 export type FreeStarts = { firstStartAt: string; lastStartAt: string; everyMinutes: number; starts: number; seatsLeft: number | null };
 export type KnownCapacity = {
   date: string;
-  status: "free" | "partly_booked" | "full" | "not_offered";
+  status: "free" | "partly_booked" | "full" | "past" | "not_offered";
   freeStarts: FreeStarts[];
   /** How many more non-overlapping bookings of this event fit, buffers and limits included. Null for shared group times. */
   moreBookings: number | null;
+  /** Starts that have gone by without a booking, hold, busy time or limit on them, by the hours and calendar as they read now. */
+  unusedStarts: FreeStarts[];
+  /** How many more bookings would have fitted in those starts. Null for shared group times. */
+  unusedBookings: number | null;
   /** Everything on the host's time that date, across events. Counts only. */
   committed: { bookings: number; minutes: number; heldTimes: number };
   excluded: Array<{ rule: SlotExclusion; starts: number }>;
@@ -21,18 +25,23 @@ export type CapacityDate = KnownCapacity | { date: string; status: "unknown"; un
 
 // These rules say the host never offered the start, whoever else has booked.
 const neverOffered = new Set<SlotExclusion>(["schedule", "date_override", "start_increment", "minimum_notice", "horizon"]);
+// These say only that it is too late or too early to book now. They say nothing about a start that has gone by.
+const bookingTimeRules = new Set<SlotExclusion>(["minimum_notice", "horizon"]);
 
 export function capacityOn(input: SlotEngineInput, date: string, now: Date): KnownCapacity {
   const every = dateCandidates(input, date, now);
   // The last starts of a window are too late to finish inside it. They explain a date only when nothing fits at all.
   const fitting = every.filter(candidate => candidate.fits);
   const candidates = [...new Map(fitting.map(candidate => [candidate.slot.startAt, candidate])).values()]
-    .sort((left, right) => left.slot.startAt.localeCompare(right.slot.startAt));
-  const open = candidates.filter(candidate => !candidate.exclusions.length);
-  const offered = candidates.filter(candidate => !candidate.exclusions.some(rule => neverOffered.has(rule)));
+    .sort((left, right) => left.slot.startAt.localeCompare(right.slot.startAt))
+    .map(candidate => Date.parse(candidate.slot.startAt) >= now.getTime() ? { ...candidate, begun: false }
+      : { ...candidate, begun: true, exclusions: candidate.exclusions.filter(rule => !bookingTimeRules.has(rule)) });
+  const open = candidates.filter(candidate => !candidate.begun && !candidate.exclusions.length);
+  const unused = candidates.filter(candidate => candidate.begun && !candidate.exclusions.length);
+  const offered = candidates.filter(candidate => !candidate.begun && !candidate.exclusions.some(rule => neverOffered.has(rule)));
   const start = firstInstantOfHostDate(date, input.hostTimeZone), end = endOfHostDate(date, input.hostTimeZone);
   const committed = commitments(input.internalClaims, start?.getTime() ?? 0, end?.getTime() ?? 0);
-  const status = !offered.length ? "not_offered"
+  const status = !offered.length ? candidates.some(candidate => candidate.begun) ? "past" : "not_offered"
     : !open.length ? "full"
     : open.length < offered.length || committed.bookings || committed.heldTimes ? "partly_booked" : "free";
   const counts = new Map<SlotExclusion, number>();
@@ -40,10 +49,13 @@ export function capacityOn(input: SlotEngineInput, date: string, now: Date): Kno
   if (!candidates.length) counts.set(input.overrides.some(override => override.hostDate === date) ? "date_override" : "schedule", every.length);
   const before = start && zonedOffsetLabel(start, input.hostTimeZone);
   const after = end && zonedOffsetLabel(new Date(end.getTime() - 60_000), input.hostTimeZone);
+  const fitted = (free: typeof candidates) => input.constraints.groupCapacity == null ? moreBookings(input, date, free.map(candidate => candidate.slot)) : null;
   return {
     date, status, committed,
     freeStarts: runs(open, input.constraints.slotIncrementMinutes),
-    moreBookings: input.constraints.groupCapacity == null ? moreBookings(input, date, open.map(candidate => candidate.slot)) : null,
+    moreBookings: fitted(open),
+    unusedStarts: runs(unused, input.constraints.slotIncrementMinutes),
+    unusedBookings: fitted(unused),
     excluded: [...counts].map(([rule, starts]) => ({ rule, starts })).sort((left, right) => right.starts - left.starts || left.rule.localeCompare(right.rule)),
     clockChange: before && after && before !== after ? { from: before, to: after } : null,
   };
