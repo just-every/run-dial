@@ -539,6 +539,30 @@ rate guard in `admission.ts` stays active. Deferred provider work needs native
 operation identity and fresh continuation authorization at dispatch through
 `operation.ts`. Dial's ordinary outbox does not supply that proof.
 
+## Move a host in from another scheduler
+
+Moving in has its own scope, `dial:move-in`. A scope for reading or booking does
+not cover it. The files, the losses and the cutover order are in
+[Moving in](../../docs/importing.md).
+
+1. Call `dial.move_in.preview` with every saved file. It writes nothing. Compare
+   `bookings`, `notHeld` and `eventTypes` with what the old scheduler shows.
+2. Call `dial.move_in.prepare` with the same files. It returns `jobId` and
+   `fingerprint`. The schedule is unchanged.
+3. Call `dial.move_in.apply` until `state` is `completed`. A policy that holds
+   `live` work asks a person once, before the first step. The request names the saved plan and counts,
+   never the files.
+4. Read `dial.move_in.status` and follow its `order`. Publish only after the old
+   event types are off and the last capture is in.
+5. For each open difference call `dial.move_in.settle`: `follow` a move,
+   `release` a cancellation, or `keep`. Nobody is written to, because the old
+   scheduler told them.
+
+The old scheduler still owns the confirmation, change link and reminders of every
+moved-in booking. `dial.bookings.reschedule` and `dial.bookings.cancel` refuse
+those with `moved_in_booking`. Attendance marks work, with or without an event type.
+A booking Dial has already written to the invitee about cannot be followed.
+
 ## Carry bookings to a CRM or other system
 
 Dial does not need to know which system you keep deals in, or that you keep
@@ -729,7 +753,7 @@ The following families remain undeclared.
   native connector/owner operations. Their complete typed per-run provider configurations and native grant witnesses
   have not been declared or proven. No fake authority or receipt is substituted.
 
-OAuth, installation, import, avatar/file upload and other person-only operations
+OAuth, installation, connected imports, avatar/file upload and other person-only operations
 are explicit clause-backed `notTools`. Target-only agent solvers and follow-up
 jobs from AGENT-002 onward are not claimed as existing native tools.
 

@@ -115,7 +115,7 @@ export const importTargets:D1TargetAdapter={
    const booking=value(row).tables.bookings[0],occurrence=value(row).tables.booking_occurrences[0];
    const approvalGuard=approvalHoldPredicate(String(occurrence.occupied_start_at),String(occurrence.occupied_end_at));
    // Fail the complete atomic kit batch if another native confirmation won after preview.
-   statements.unshift({sql:`INSERT INTO move_in_guard(ok) SELECT CASE WHEN NOT EXISTS(SELECT 1 FROM booking_occurrences o JOIN bookings b ON b.id=o.booking_id WHERE o.is_current=1 AND o.blocks_time=1 AND b.state IN ('confirmed','rescheduled') AND o.occupied_start_at<? AND o.occupied_end_at>?) AND EXISTS(SELECT 1 FROM event_types WHERE id=?) AND ${approvalGuard.sql} THEN 1 ELSE 0 END`,params:[occurrence.occupied_end_at,occurrence.occupied_start_at,booking.event_type_id,...approvalGuard.params]});
+   statements.unshift({sql:`INSERT INTO move_in_guard(ok) SELECT CASE WHEN NOT EXISTS(SELECT 1 FROM booking_occurrences o JOIN bookings b ON b.id=o.booking_id WHERE o.is_current=1 AND o.blocks_time=1 AND b.state IN ('confirmed','rescheduled') AND o.start_at<? AND o.end_at>?) AND (? IS NULL OR EXISTS(SELECT 1 FROM event_types WHERE id=?)) AND ${approvalGuard.sql} THEN 1 ELSE 0 END`,params:[occurrence.end_at,occurrence.start_at,booking.event_type_id,booking.event_type_id,...approvalGuard.params]});
    statements.push({sql:'DELETE FROM move_in_guard'});
   }
   statements.push({sql:'INSERT INTO move_in_targets(kind,id,revision) VALUES(?,?,?)',params:[row.targetKind,row.targetId,row.revision]});return statements;

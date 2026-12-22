@@ -2,7 +2,8 @@ import type { BookingRecord } from "./types";
 
 // Only the signed door supplies this argument. Never take it from an HTTP body.
 // The operation links native system history to the door's agent, sponsor and approvals.
-export type BookingDelegation = { operationId: string; eventId: string; operatorId: string };
+// A booking moved in without its event type has none to name.
+export type BookingDelegation = { operationId: string; eventId: string | null; operatorId: string };
 export function historyActor(operatorId: string, delegation?: BookingDelegation) {
   return delegation ? ["system", "agent:" + delegation.operationId] : ["operator", operatorId];
 }
@@ -48,7 +49,7 @@ export function delegatedGuard(grant: BookingDelegation | undefined,
   const mark = action === "attendance" || action === "no-show";
   const slot = action === "created" || action === "rescheduled";
   const clauses = [
-    "e.id=?",
+    "e.id IS ?",
     "EXISTS (SELECT 1 FROM bs_settings WHERE singleton=1 AND stopped=0)",
     "NOT EXISTS (SELECT 1 FROM api_event_hosts WHERE event_type_id=e.id)",
     "EXISTS (SELECT 1 FROM oa_operators WHERE id=? AND status='active' AND role='owner')",
@@ -62,7 +63,7 @@ export function delegatedGuard(grant: BookingDelegation | undefined,
   if (action === "created") clauses.push(`NOT ${eventWorkflow}`);
   if (booking) {
     clauses.push(`EXISTS (SELECT 1 FROM bookings b JOIN booking_occurrences o ON o.id=b.current_occurrence_id
-      WHERE b.id=? AND b.event_type_id=e.id AND o.id=? AND b.state<>'cancelled'
+      WHERE b.id=? AND b.event_type_id IS e.id AND (e.id IS NOT NULL OR b.imported=1) AND o.id=? AND b.state<>'cancelled'
       AND NOT EXISTS (SELECT 1 FROM person_erasure_locks WHERE email=b.invitee_email_folded)
       AND ${mark ? `o.end_at<=strftime('%Y-%m-%dT%H:%M:%fZ','now')
         AND (SELECT marked_at FROM booking_attendance WHERE booking_id=b.id) IS ?`
@@ -75,5 +76,5 @@ export function delegatedGuard(grant: BookingDelegation | undefined,
     params.push(booking.id, booking.occurrence.id);
     if (mark) params.push(booking.attendance?.markedAt ?? null);
   }
-  return { sql: `EXISTS (SELECT 1 FROM event_types e WHERE ${clauses.join(" AND ")})`, params };
+  return { sql: `EXISTS (SELECT 1 FROM ${grant.eventId === null ? "(SELECT NULL AS id) e" : "event_types e"} WHERE ${clauses.join(" AND ")})`, params };
 }

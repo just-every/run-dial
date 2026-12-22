@@ -78,6 +78,12 @@ Tools that prepare queued work, administer providers or require a native human a
 | `dial.clients.add_field` | `dial:write` | write | standard | `CLIENT-001` |
 | `dial.clients.stop` | `dial:stop` | write | standard, sensitive | `PUBLIC-006`, `AGENT-001` |
 | `dial.clients.merge` | `dial:write` | write | standard, destructive | `CLIENT-001` |
+| `dial.move_in.preview` | `dial:move-in` | read | sensitive | `DATA-003`, `AGENT-001` |
+| `dial.move_in.prepare` | `dial:move-in` | write | standard, sensitive | `DATA-003`, `AGENT-001` |
+| `dial.move_in.apply` | `dial:move-in` | write | live, sensitive, standard | `DATA-003`, `AGENT-001` |
+| `dial.move_in.status` | `dial:move-in` | read | sensitive | `DATA-003`, `AGENT-001` |
+| `dial.move_in.settle` | `dial:move-in` | write | live, sensitive | `DATA-003`, `AGENT-001`, `BOOK-010` |
+| `dial.move_in.undo` | `dial:move-in` | write | standard, destructive | `DATA-003`, `AGENT-001` |
 | `dial.polls.grants` | `dial:read` | read | standard | `POLL-001` |
 | `dial.polls.list` | `dial:read` | read | standard | `POLL-001` |
 | `dial.polls.read` | `dial:read` | read | sensitive | `POLL-001` |

@@ -1,4 +1,4 @@
-import { createD1ImportJob, readD1ImportJob, resumeD1Import, undoD1Import, readD1ImportUndoReport, type D1ImportContext, type ImportPlan, canonicalJson, sha256, readD1PersistedImport } from '../../../../modules/import-kit/src/d1/index.ts';
+import { createD1ImportJob, readD1ImportJob, resumeD1Import, undoD1Import, rollbackD1Import, readD1ImportUndoReport, type D1ImportContext, type ImportPlan, canonicalJson, sha256, readD1PersistedImport } from '../../../../modules/import-kit/src/d1/index.ts';
 import { guardErasedSources } from '../../../../modules/import-kit/src/d1/erasure-claims.ts';
 import { stored } from '../../../../modules/import-kit/src/d1/jobs.ts';
 import type { SessionRecord } from '../operators';
@@ -12,25 +12,30 @@ import { guardErasedInvitees, fenceErasedInvitees } from './erased-invitees';
 import { reserveSourceContext } from './source-claims';
 import type { Choices, Row, Snapshot } from './model';
 import { captureMode } from './catch-up';
-import { importedBookings } from './differences';
+import { importedBookings, type SourceDifference } from './differences';
 import { captureFacts, recordFacts, forgetFacts } from './facts';
 import { describeDifferences, storedDifferences } from './difference-report';
-export function importContext(db:D1Database,session:SessionRecord):D1ImportContext{
+import { agentReport } from './agent-report';
+/** An owner or admin in the app, or a company agent working for a workspace owner. */
+export type MoveInActor=Pick<SessionRecord,'id'|'sessionId'>|{id:string;agent:true};
+const uploadSession=(actor:MoveInActor)=>'agent' in actor?'agent':actor.sessionId;
+const running="EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active' AND role='owner') AND EXISTS(SELECT 1 FROM bs_settings WHERE singleton=1 AND stopped=0)";
+export function importContext(db:D1Database,session:MoveInActor):D1ImportContext{
  return {destination:'dial',namespace:'saved-schedule',mappingVersion:'1',storage:{database:db,targets:importTargets},batchSize:2,maxBatches:1,reversalPolicy:'preserve-conflicts',
  // D1 permits 1000 queries per paid invocation; kit accounts all SQL; two source entities bound native statement expansion.
  // https://developers.cloudflare.com/d1/platform/limits/
- authorization:{principalId:session.id,predicate:()=>({sql:"EXISTS(SELECT 1 FROM oa_sessions s JOIN oa_operators o ON o.id=s.operator_id WHERE s.id=? AND o.id=? AND o.status='active' AND o.role IN ('owner','admin') AND s.operator_version=o.version AND s.revoked_at IS NULL AND s.expires_at>CAST(unixepoch('subsec')*1000 AS INTEGER))",params:[session.sessionId,session.id]})}};
+ authorization:{principalId:session.id,predicate:()=>'agent' in session?{sql:running,params:[session.id]}:({sql:"EXISTS(SELECT 1 FROM oa_sessions s JOIN oa_operators o ON o.id=s.operator_id WHERE s.id=? AND o.id=? AND o.status='active' AND o.role IN ('owner','admin') AND s.operator_version=o.version AND s.revoked_at IS NULL AND s.expires_at>CAST(unixepoch('subsec')*1000 AS INTEGER))",params:[session.sessionId,session.id]})}};
 }
 export class MoveInService{
  constructor(private readonly db:D1Database,private readonly secret:string){}
  async snapshot():Promise<Snapshot>{
   const profile=await this.db.prepare("SELECT * FROM host_profiles WHERE singleton_key='default'").first<Row>();
   const slugs=(await this.db.prepare('SELECT slug FROM event_types').all<{slug:string}>()).results.map(r=>r.slug);
-  const busy=(await this.db.prepare("SELECT b.id,o.occupied_start_at AS start,o.occupied_end_at AS end FROM bookings b JOIN booking_occurrences o ON o.id=b.current_occurrence_id WHERE b.state IN ('confirmed','rescheduled') AND o.is_current=1 AND o.blocks_time=1").all<{id:string;start:string;end:string}>()).results;
+  const busy=(await this.db.prepare("SELECT b.id,o.start_at AS start,o.end_at AS end,o.occupied_start_at AS occupiedStart,o.occupied_end_at AS occupiedEnd FROM bookings b JOIN booking_occurrences o ON o.id=b.current_occurrence_id WHERE b.state IN ('confirmed','rescheduled') AND o.is_current=1 AND o.blocks_time=1").all<Snapshot['busy'][number]>()).results;
   const existing=new Set((await this.db.prepare('SELECT id FROM move_in_targets').all<{id:string}>()).results.map(r=>r.id));
   const events=new Map((await this.db.prepare('SELECT * FROM event_types').all<Row>()).results.map(row=>[String(row.id),row]));return {profile,slugs,busy,existing,events};
  }
- async preview(files:SavedFile[],choices:Choices,asOf:string,session:SessionRecord,uploadIdentity?:string,applying=false){
+ async preview(files:SavedFile[],choices:Choices,asOf:string,session:MoveInActor,uploadIdentity?:string,applying=false){
   const source=await readSavedFiles(files),context=importContext(this.db,session);
   await guardErasedInvitees(context.destination,source.data.invitees.map(invitee=>invitee.uri),this.db);
   const previous=(await this.db.prepare("SELECT id,operation_key FROM ik_jobs WHERE principal_id=? AND destination='dial' ORDER BY rowid DESC").bind(session.id).all<{id:string;operation_key:string}>()).results;
@@ -47,7 +52,7 @@ export class MoveInService{
   }
   if(applying&&!uploadIdentity)throw new Error('Review an uploaded source before applying.');
   const generation=await uploadGeneration(context);
-  const binding={owner:session.id,session:session.sessionId,source:sha256(identity(source.bundle.artifacts)),asOf,generation,bookingCount:source.data.scheduled_events.length};
+  const binding={owner:session.id,session:uploadSession(session),source:sha256(identity(source.bundle.artifacts)),asOf,generation,bookingCount:source.data.scheduled_events.length};
   const upload=uploadIdentity?await verifyUploadIdentity(uploadIdentity,this.secret,binding):await issueUploadIdentity(this.secret,{...binding,asOf:existing?reportFromPlan(existing).asOf:asOf});
   if(existing){const report=reportFromPlan(existing,'already here');report.items=report.items.map(item=>({...item,reason:`Already here. ${item.reason}`}));return {plan:existing,report,uploadIdentity:upload.identity,generation,operationKey};}
   const mode=await captureMode(this.db,source.data);
@@ -56,7 +61,7 @@ export class MoveInService{
   await guardErasedSources(plan,this.db);await reserveSourceContext(plan,context);
   return {plan,report:reportFromPlan(plan,'preview',await describeDifferences(this.db,captureFacts(plan).differences)),uploadIdentity:upload.identity,generation};
  }
- async apply(files:SavedFile[],choices:Choices,asOf:string,fingerprint:string,acknowledged:boolean,session:SessionRecord,uploadIdentity?:string){
+ async apply(files:SavedFile[],choices:Choices,asOf:string,fingerprint:string,acknowledged:boolean,session:MoveInActor,uploadIdentity?:string){
   if(!acknowledged)throw new Error('Acknowledge losses, rejected overlaps and changed values before applying.');
   const {plan,generation,operationKey}=await this.preview(files,choices,asOf,session,uploadIdentity,true);if(plan.fingerprint!==fingerprint)throw new Error('The source or destination changed. Review a fresh preview.');
   // A replay keys on the stored job's operation key: a redaction rewrites that job's fingerprint but not its key.
@@ -64,20 +69,35 @@ export class MoveInService{
   const context=fenceErasedInvitees(fenceUploadGeneration(await reserveSourceContext(plan,operationKey?{...reviewed,operationKey}:reviewed),generation),plan);
   const job=await createD1ImportJob(plan,context);await recordFacts(this.db,job.id,captureFacts(plan));return this.read(job.id,session);
  }
- async read(id:string,session:SessionRecord){const context=importContext(this.db,session);const job=await readD1ImportJob(id,context);const {plan}=await stored(id,context);return {job,report:reportFromPlan(plan,job.state,await storedDifferences(this.db,id)),...(job.state==='undone'?{undo:await readD1ImportUndoReport(job.id,context,{limit:1000})}:{})};}
- async resume(id:string,session:SessionRecord){await resumeD1Import(id,importContext(this.db,session));const result=await this.read(id,session);
+ async read(id:string,session:MoveInActor){const context=importContext(this.db,session);const job=await readD1ImportJob(id,context);const {plan}=await stored(id,context);return {job,report:reportFromPlan(plan,job.state,await storedDifferences(this.db,id)),...(job.state==='undone'?{undo:await readD1ImportUndoReport(job.id,context,{limit:1000})}:{})};}
+ async resume(id:string,session:MoveInActor,maxBatches=1){await resumeD1Import(id,{...importContext(this.db,session),maxBatches});const result=await this.read(id,session);
   // An undo can finish over several resumes; its capture facts leave with it.
-  if(result.job.state==='undone')await forgetFacts(this.db,id);
+  if(result.job.state==='undone'||result.job.state==='rolled_back')await forgetFacts(this.db,id);
   if(result.job.state==='completed'){
   const context=importContext(this.db,session),{plan}=await stored(id,context),persisted=await readD1PersistedImport(context);
   for(const entry of plan.entries)for(const effect of entry.effects){const actual=persisted.rows.filter(row=>row.targetKind===effect.targetKind&&row.targetId===effect.targetId);if(actual.length!==1||canonicalJson(actual[0].value)!==canonicalJson(effect.value))throw new Error('Import reconciliation failed: native data differs from reviewed data.');}
   // New event types exist only now, so their old scheduling links are recorded at completion.
   await recordFacts(this.db,id,captureFacts(plan));
  }return this.read(id,session);}
- async undo(id:string,session:SessionRecord){const job=await undoD1Import(id,importContext(this.db,session));if(job.state==='undone')await forgetFacts(this.db,id);return {...await this.read(id,session),undo:await readD1ImportUndoReport(job.id,importContext(this.db,session),{limit:1000})};}
- async list(session:SessionRecord){return (await this.db.prepare("SELECT j.id,j.state,j.checkpoint,j.total,COALESCE(c.mode,'first') AS mode FROM ik_jobs j LEFT JOIN move_in_captures c ON c.job_id=j.id WHERE j.principal_id=? AND j.destination='dial' ORDER BY j.rowid DESC LIMIT 30").bind(session.id).all()).results;}
+ /** Take back a finished import, or discard one that has not finished; the kit keeps the two apart. */
+ async undo(id:string,session:MoveInActor){const context=importContext(this.db,session),{state}=await readD1ImportJob(id,context),job=await (['completed','undoing','undone'].includes(state)?undoD1Import:rollbackD1Import)(id,context);if(job.state==='undone'||job.state==='rolled_back')await forgetFacts(this.db,id);return {...await this.read(id,session),undo:await readD1ImportUndoReport(job.id,importContext(this.db,session),{limit:1000})};}
+ /** Read a capture for an agent: the person's review, with the times to keep free and the old links. */
+ async agentPreview(files:SavedFile[],choices:Choices,asOf:string,session:MoveInActor){
+  const {plan,report}=await this.preview(files,choices,asOf,session);return agentReport(plan,report);
+ }
+ /** Save a review without a person's upload step: the plan is stored, and nothing in the schedule changes. */
+ async prepare(files:SavedFile[],choices:Choices,asOf:string,session:MoveInActor){
+  const {plan,report,uploadIdentity}=await this.preview(files,choices,asOf,session);
+  return this.apply(files,choices,report.asOf,plan.fingerprint,true,session,uploadIdentity);
+ }
+ /** The job with the source times and old links its report leaves out. */
+ async agentRead(id:string,session:MoveInActor){
+  const {job,report}=await this.read(id,session),{plan}=await stored(id,importContext(this.db,session));
+  return {job,...agentReport(plan,report)};
+ }
+ async list(session:MoveInActor){return (await this.db.prepare("SELECT j.id,j.state,j.checkpoint,j.total,COALESCE(c.mode,'first') AS mode FROM ik_jobs j LEFT JOIN move_in_captures c ON c.job_id=j.id WHERE j.principal_id=? AND j.destination='dial' ORDER BY j.rowid DESC LIMIT 30").bind(session.id).all()).results;}
  /** Imports applied before this version recorded no native capture facts; derive them once from the operator's own retained plans. */
- async backfill(session:SessionRecord){
+ async backfill(session:MoveInActor){
   const context=importContext(this.db,session);
   const pending=(await this.db.prepare("SELECT id FROM ik_jobs j WHERE principal_id=? AND destination='dial' AND state='completed' AND NOT EXISTS(SELECT 1 FROM move_in_captures c WHERE c.job_id=j.id) ORDER BY rowid").bind(session.id).all<{id:string}>()).results;
   for(const {id} of pending){await readD1ImportJob(id,context);const {plan}=await stored(id,context);await recordFacts(this.db,id,captureFacts(plan),false);}
@@ -86,6 +106,34 @@ export class MoveInService{
  async keep(bookingId:string){
   const result=await this.db.prepare("UPDATE move_in_differences SET decision='kept',decided_at=? WHERE booking_id=? AND kind<>'unchanged' AND decision IS NULL").bind(new Date().toISOString(),bookingId).run();
   return result.meta.changes>0;
+ }
+ /** The undecided difference of the newest catch-up that compared this booking. */
+ async openDifference(bookingId:string){
+  const row=await this.db.prepare("SELECT d.job_id AS jobId,d.booking_id AS bookingId,d.kind,d.source_start_at AS sourceStartAt,d.source_end_at AS sourceEndAt,d.decision FROM move_in_differences d JOIN move_in_captures c ON c.job_id=d.job_id WHERE d.booking_id=? ORDER BY c.recorded_at DESC,c.rowid DESC LIMIT 1").bind(bookingId).first<SourceDifference&{jobId:string;decision:'kept'|'released'|null}>();
+  if(!row)return undefined;const [described]=await describeDifferences(this.db,[row]);
+  return described&&!described.resolved?{...described,sourceEndAt:row.sourceEndAt}:undefined;
+ }
+ async openDifferences(){
+  const latest=await this.db.prepare("SELECT job_id AS id FROM move_in_captures WHERE mode='catch_up' ORDER BY recorded_at DESC,rowid DESC LIMIT 1").first<{id:string}>();
+  return latest?(await storedDifferences(this.db,latest.id)).filter(item=>!item.resolved):[];
+ }
+ /** Every saved move with the fingerprint that names its reviewed plan. */
+ async agentJobs(session:MoveInActor){return (await this.db.prepare("SELECT j.id AS jobId,j.fingerprint,j.state,j.checkpoint AS done,j.total,COALESCE(c.mode,'first') AS mode FROM ik_jobs j LEFT JOIN move_in_captures c ON c.job_id=j.id WHERE j.principal_id=? AND j.destination='dial' ORDER BY j.rowid DESC LIMIT 30").bind(session.id).all()).results;}
+ /** What the applied captures hold that Dial does not: old links without a page here, and future times nobody may book. */
+ async leftAtSource(session:MoveInActor,now:string){
+  const jobs=(await this.db.prepare("SELECT id FROM ik_jobs WHERE principal_id=? AND destination='dial' AND state='completed' ORDER BY rowid DESC LIMIT 10").bind(session.id).all<{id:string}>()).results;
+  const existing=new Set((await this.db.prepare('SELECT id FROM event_types').all<{id:string}>()).results.map(row=>row.id)),links=new Set<string>();
+  // Newest capture first, and nothing a later one brought in after all.
+  const seen=new Set((await this.db.prepare("SELECT id FROM move_in_targets WHERE kind='booking'").all<{id:string}>()).results.map(row=>row.id)),notHeld:Array<ReturnType<typeof agentReport>['notHeld'][number]&{capturedAt:string|null}>=[];
+  for(const [index,{id}] of jobs.entries()){
+   const {plan}=await stored(id,importContext(this.db,session)),report=agentReport(plan,reportFromPlan(plan));
+   if(!index)for(const link of captureFacts(plan).links)if(!existing.has(link.eventTypeId))links.add(link.url);
+   for(const item of report.notHeld){
+    if(item.bookingId){if(seen.has(item.bookingId))continue;seen.add(item.bookingId);}
+    if(!item.keepFreeUntil||item.keepFreeUntil>now)notHeld.push({...item,capturedAt:report.capturedAt});
+   }
+  }
+  return {oldLinksWithoutDialPage:[...links],notHeld};
  }
  /** Release applies only to an undecided "cancelled at source" difference of a booking still holding time. */
  async releasable(bookingId:string){

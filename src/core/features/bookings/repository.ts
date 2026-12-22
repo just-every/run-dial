@@ -21,6 +21,7 @@ import { cancellationOutboxStatements, outboxStatements } from "./write-commands
 import { readOperatorCreation, isErasedOperatorCreation, operatorCreationStatement, type OperatorCreationIdentity } from "./operator-creation-receipts";
 import { hydrateOperatorBooking, hydrateOperatorBookings, type OperatorBookingRow } from "./operator-booking-hydration";
 import { createId } from "../../shared/ids";
+import { moveToSourceTime } from "./source-move";
 import { blockedProbe, holdAdmission, nonceAdmission, slotClaimGuard } from "./claim-guard";
 import { activeHoldIntervals, paymentHoldPredicate, PaymentsRepository } from "../payments";
 import type { BookingClaim, BookingEmail, BookingRecord, BookingSelection } from "./types";
@@ -326,6 +327,10 @@ export class BookingsRepository {
   isBlocked(email: string) { return new PublicAbuseRepository(this.binding).isBlocked(email); }
   limitExclusions(eventId: string, zone: string, startAt: string, endAt: string, email: string, excludedBookingId?: string) {
     return new BookingLimits(this.binding).evaluate(eventId, zone, startAt, endAt, email, excludedBookingId);
+  }
+
+  moveToSourceTime(booking: BookingRecord, to: { startAt: string; endAt: string }, actor: readonly string[], reason: string, now: string) {
+    return moveToSourceTime(this.binding, booking, to, actor, reason, now);
   }
 
   /** `money` holds PAY-003's pending refund or fee movements, each conditioned on this cancellation winning. */

@@ -920,7 +920,7 @@ Gap: Owner case; role scope missing.
 
 DATA-003 is done: Move-in import.
 
-Evidence: `tests/move-in-runtime.test.mjs`, `tests/move-in-catch-up.test.mjs`, `tests/move-in-browser.test.mjs`, `tests/move-in-portability.test.mjs`, `tests/move-in-download.test.mjs`
+Evidence: `tests/move-in-runtime.test.mjs`, `tests/move-in-catch-up.test.mjs`, `tests/move-in-browser.test.mjs`, `tests/move-in-portability.test.mjs`, `tests/move-in-download.test.mjs`, `tests/move-in-agent.test.mjs`
 
 Gap: None.
 

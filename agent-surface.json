@@ -1476,6 +1476,84 @@
         ],
         "additionalProperties": false
       }
+    },
+    {
+      "name": "dial.move_in.preview",
+      "scope": "dial:move-in",
+      "readOnly": true,
+      "classes": [
+        "sensitive"
+      ],
+      "clauses": [
+        "DATA-003",
+        "AGENT-001"
+      ]
+    },
+    {
+      "name": "dial.move_in.prepare",
+      "scope": "dial:move-in",
+      "readOnly": false,
+      "classes": [
+        "standard",
+        "sensitive"
+      ],
+      "clauses": [
+        "DATA-003",
+        "AGENT-001"
+      ]
+    },
+    {
+      "name": "dial.move_in.apply",
+      "scope": "dial:move-in",
+      "readOnly": false,
+      "classes": [
+        "live",
+        "sensitive",
+        "standard"
+      ],
+      "clauses": [
+        "DATA-003",
+        "AGENT-001"
+      ]
+    },
+    {
+      "name": "dial.move_in.status",
+      "scope": "dial:move-in",
+      "readOnly": true,
+      "classes": [
+        "sensitive"
+      ],
+      "clauses": [
+        "DATA-003",
+        "AGENT-001"
+      ]
+    },
+    {
+      "name": "dial.move_in.settle",
+      "scope": "dial:move-in",
+      "readOnly": false,
+      "classes": [
+        "live",
+        "sensitive"
+      ],
+      "clauses": [
+        "DATA-003",
+        "AGENT-001",
+        "BOOK-010"
+      ]
+    },
+    {
+      "name": "dial.move_in.undo",
+      "scope": "dial:move-in",
+      "readOnly": false,
+      "classes": [
+        "standard",
+        "destructive"
+      ],
+      "clauses": [
+        "DATA-003",
+        "AGENT-001"
+      ]
     }
   ],
   "notTools": [
@@ -1491,7 +1569,6 @@
     },
     {
       "clauses": [
-        "DATA-003",
         "MIGRATE-001"
       ],
       "reason": "import-door"
@@ -4176,6 +4253,165 @@
         },
         {
           "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "move_in_preview",
+      "tool": "dial.move_in.preview",
+      "args": {
+        "files": {
+          "$fixture": "moveIn",
+          "pointer": "/files"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "move_in_draft",
+      "tool": "dial.move_in.prepare",
+      "args": {
+        "files": {
+          "$fixture": "moveIn",
+          "pointer": "/files"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard"
+        },
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "move_in_discard",
+      "tool": "dial.move_in.undo",
+      "args": {
+        "jobId": {
+          "$from": "move_in_draft",
+          "pointer": "/jobId"
+        },
+        "fingerprint": {
+          "$from": "move_in_draft",
+          "pointer": "/fingerprint"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard"
+        }
+      ]
+    },
+    {
+      "id": "move_in_prepare",
+      "tool": "dial.move_in.prepare",
+      "args": {
+        "files": {
+          "$fixture": "moveIn",
+          "pointer": "/files"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard"
+        },
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "move_in_apply",
+      "tool": "dial.move_in.apply",
+      "args": {
+        "jobId": {
+          "$from": "move_in_prepare",
+          "pointer": "/jobId"
+        },
+        "fingerprint": {
+          "$from": "move_in_prepare",
+          "pointer": "/fingerprint"
+        }
+      },
+      "expect": [
+        {
+          "class": "live"
+        },
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "move_in_apply_again",
+      "tool": "dial.move_in.apply",
+      "args": {
+        "jobId": {
+          "$from": "move_in_prepare",
+          "pointer": "/jobId"
+        },
+        "fingerprint": {
+          "$from": "move_in_prepare",
+          "pointer": "/fingerprint"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard"
+        }
+      ]
+    },
+    {
+      "id": "move_in_status",
+      "tool": "dial.move_in.status",
+      "args": {},
+      "expect": [
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "move_in_settle",
+      "tool": "dial.move_in.settle",
+      "args": {
+        "bookingId": {
+          "$fixture": "moveIn",
+          "pointer": "/cancelled"
+        },
+        "action": "release"
+      },
+      "expect": [
+        {
+          "class": "live"
+        },
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "move_in_undo",
+      "tool": "dial.move_in.undo",
+      "args": {
+        "jobId": {
+          "$from": "move_in_prepare",
+          "pointer": "/jobId"
+        },
+        "fingerprint": {
+          "$from": "move_in_prepare",
+          "pointer": "/fingerprint"
+        }
+      },
+      "expect": [
+        {
+          "class": "destructive"
         }
       ]
     }

@@ -445,10 +445,16 @@ export class BookingsService {
 
   /** Release an imported booking the source already cancelled: frees its time and buffers and records
    * the operator and reason in history, but sends no email, because the source already told the invitee. */
-  async releaseImported(id: string, operatorId: string, reason: string) {
+  async releaseImported(id: string, operatorId: string, reason: string, delegation?: Pick<BookingDelegation, "operationId">) {
     const booking = await this.repository.getById(id);
     if (!booking || !booking.imported) return undefined;
-    return this.repository.cancel(booking, { type: "operator", id: operatorId }, reason, nowIso(), []);
+    return this.repository.cancel(booking, delegation ? { type: "system", id: `agent:${delegation.operationId}` } : { type: "operator", id: operatorId }, reason, nowIso(), []);
+  }
+
+  /** Take over the time the source already moved an imported booking to, without a second notice. */
+  async followImported(id: string, to: { startAt: string; endAt: string }, reason: string, delegation: Pick<BookingDelegation, "operationId">) {
+    const booking = await this.repository.getById(id);
+    return Boolean(booking) && this.repository.moveToSourceTime(booking!, to, ["system", `agent:${delegation.operationId}`], reason, nowIso());
   }
 
   async rescheduleForOperator(input: { id: string; operatorId: string; startAt: string; inviteeTimezone: string; reason?: string; overridePublishedAvailability: boolean; durationMinutes?: number }, delegation?: BookingDelegation & { booking: BookingRecord }) {
