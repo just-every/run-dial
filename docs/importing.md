@@ -59,6 +59,7 @@ or skipped item. Download its JSON report, validated against
 | Several invitees (a class) | Not held; the report gives the time to close in Dial before you publish |
 | Past or canceled | Skipped and counted |
 | Overlapping confirmed booking | Rejected, named and timed in host zone |
+| Time a customer is paying for, has been offered or has asked for in Dial | Not held, with the reason; a later capture brings it in if the hold ends unused |
 
 Choose a location, zone or skipped event, then preview again. The first preview upload
 captures its as-of instant; selecting files alone does not capture it. Repeated
@@ -185,8 +186,9 @@ names only the saved plan, so an approval shows counts and no customer details.
 The yes can come days later: a request waits as long as your policy says, up to
 30 days. The plan still holds what Calendly held when it was captured, so capture
 again and apply that catch-up before you publish. If somebody has booked one of
-its times in Dial meanwhile, the step is refused and says which; undo the job,
-then preview and prepare again, and that booking is listed as not held.
+its times in Dial meanwhile, or is paying for it, has been offered it or has asked
+for it, the step is refused and says which; undo the job, then preview and prepare
+again, and that booking is listed as not held.
 `dial.move_in.status` gives old links, open differences and the switch-over
 order. `dial.move_in.settle` follows, releases or keeps one difference, and
 `dial.move_in.undo` takes a move back out. An agent call carries up to 1 MiB of

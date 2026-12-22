@@ -94,7 +94,7 @@ export function moveInTools(services: AppServices): ToolDefinition[] {
         const step = moveIn.resume(args.jobId, agent(ctx), batches).catch(async error => {
           const taken = await moveIn.takenSince(args.jobId, agent(ctx));
           if (!taken.length) throw error;
-          throw new ToolRefusal("move_in_refused", `Somebody has booked or is holding in Dial, since this plan was reviewed, ${taken.length} of the times it holds:${taken.slice(0, 5).join(", ")}. Part of the move may be in; the rest is not held.`, {
+          throw new ToolRefusal("move_in_refused", `Somebody has booked or is holding in Dial, since this plan was reviewed, ${taken.length} of the times it holds: ${taken.slice(0, 5).join(", ")}. Part of the move may be in; the rest is not held.`, {
             next: "Now call dial.move_in.undo until it says undone, then preview and prepare again: those bookings are then listed under notHeld. Agree another time with one of the two people.",
           });
         });
