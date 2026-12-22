@@ -152,13 +152,14 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
     // A successful read replay performs a new native read. The polling
     // credential cannot supply authority missing from the original hold.
     const reread = approvedRead && cached?.outcome === 'done'
-      ? { id: approvedRead.result.approval!.id, saved: approvedRead, seq: state.seq, reread: true } : undefined
+      ? { id: approvedRead.result.approval!.id, saved: approvedRead, seq: state.seq, revision: state.revision, reread: true } : undefined
     if (reread && businessHold(reread.saved)) {
       await checkApproval(rt, reread)
       const original = reread.saved.principal
-      if (principal.source !== 'business' || principal.consent !== original.consent) return refuse('approval_authority_lost')
+      if (principal.source !== 'business') return refuse('approval_authority_lost')
       if (original.scopes.some(scope => !principal.scopes.includes(scope))) return refuse('insufficient_scope')
-      principal = { ...principal, scopes: [...original.scopes] }
+      // The bearer that asked is usually gone by now and the next one has its own consent. The read stays bound to the original's.
+      principal = { ...principal, scopes: [...original.scopes], consent: original.consent }
       row.scopes = [...principal.scopes]
       ctx = context(rt, principal, door, [], approvers)
     }
@@ -174,7 +175,8 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
       }
       original = JSON.parse(saved.row) as AuditRow
       if (original?.id !== previous!.decision_id) throw new Error('audit_mismatch')
-      if (tool.authorize && (original.sponsor?.id !== principal.person.id || original.consent !== (principal.consent ?? null)
+      // A person-approved write is collected by a later bearer, which has a consent of its own.
+      if (tool.authorize && (original.sponsor?.id !== principal.person.id || !original.approval && original.consent !== (principal.consent ?? null)
         || original.tool !== name || original.client_id !== (principal.clientId ?? null))) return refuse('receipt_unavailable')
     }
     const target = completed ? null : await nativeTarget(tool, args, ctx)
@@ -263,9 +265,11 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
     if (previous?.outcome && cached) {
       if (paid && (decision.result !== 'approval' || canonical({ ...meta, id: previous.decision_id }) !== canonical(cached.decision) ||
           canonical(decision.approvers) !== canonical(reread!.saved.approvers))) return refuse('approval_evidence_changed')
-      // A newly required review or approval cannot be satisfied by an older receipt.
-      if (decision.result === 'approval' && (cached.decision?.disposition !== 'approval' || cached.decision.revision !== state.revision || canonical(cached.decision.company_policy ?? null) !== canonical(company ?? null))) return refuse('approval_required')
-      if (decision.result === 'review' && cached.decision?.disposition !== 'review') return refuse('review_required')
+      // A newly required review or approval cannot be satisfied by an older receipt, unless a person decides this very
+      // request: its state and the receipt of its one write stay with the key under every later policy.
+      const decided = cached.approval && !(tool.readOnly && cached.outcome === 'done')
+      if (!decided && decision.result === 'approval' && (cached.decision?.disposition !== 'approval' || cached.decision.revision !== state.revision || canonical(cached.decision.company_policy ?? null) !== canonical(company ?? null))) return refuse('approval_required')
+      if (!decided && decision.result === 'review' && cached.decision?.disposition !== 'review') return refuse('review_required')
       if (cached.outcome === 'done' && cached.receipt) cached.receipt = { ...cached.receipt, decision: cached.decision,
         ...(cached.review ? { review: cached.review } : {}) }
       await recoverAudit(rt, previous.decision_id, JSON.parse(previous.outcome))

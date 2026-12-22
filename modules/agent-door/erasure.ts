@@ -22,7 +22,9 @@ export interface AgentArtifact {
   unrelated?: string
   retire?: { refs: string }
 }
-export interface AgentArtifactMap { artifacts: readonly AgentArtifact[] }
+/** `decisions` selects one column of decision ids about the subject. It runs once, and a match may then name the
+ * JSON list as the parameter `decisions` instead of repeating the search of the whole audit in every selection. */
+export interface AgentArtifactMap { artifacts: readonly AgentArtifact[]; decisions?: { sql: string; params: readonly string[] } }
 export interface AgentErasureOptions {
   secret: string
   /** The existing native subject/installation fence. Native effects must enforce it in their transaction too. */
@@ -141,6 +143,14 @@ function eventUpdates(db: D1Database, rows: Row[], tombstone: Tombstone) {
   return updates
 }
 
+const ordered = (sql: string) => 'WITH related(id) AS (' + sql + ') SELECT DISTINCT id FROM related WHERE id IS NOT NULL ORDER BY id'
+/** The decision ids about one subject, as the JSON list a match binds. */
+export async function relatedDecisions(db: D1Database, map: AgentArtifactMap, subject: Record<string, Cell>) {
+  const { sql, params } = map.decisions!
+  for (const key of params) if (!(key in subject)) throw new Error('agent_erasure_subject_value:' + key)
+  return JSON.stringify((await db.prepare(ordered(sql)).bind(...params.map(key => subject[key]!)).all<{ id: string }>()).results.map(row => row.id))
+}
+
 /** Compile redaction into the seed's EXISTING native-erasure transaction.
  * The snapshot guard refuses a changed selection, rather than erasing a stale read.
  * Checkpoints come from BASE-DATA-003's existing portability custody.
@@ -149,7 +159,8 @@ export async function agentErasureStatements(input: {
   db: D1Database; map: AgentArtifactMap; subject: Record<string, Cell>; secret: string; tombstone: Tombstone
   checkpoint(): Promise<D1PreparedStatement[]>
 }): Promise<D1PreparedStatement[]> {
-  const { db, map, subject, secret, tombstone } = input
+  const { db, map, secret, tombstone } = input
+  let { subject } = input
   await checkAgentArtifacts(db, map)
   const refs: string[] = []
   for (const item of map.artifacts.filter(item => item.retire)) {
@@ -161,6 +172,12 @@ export async function agentErasureStatements(input: {
     refs.push(...values)
   }
   const out: D1PreparedStatement[] = []
+  if (map.decisions) {
+    const { sql, params } = map.decisions, ids = await relatedDecisions(db, map, subject)
+    subject = { ...subject, decisions: ids }
+    out.push(db.prepare('SELECT CASE WHEN (SELECT json_group_array(id) FROM (' + ordered(sql) + '))=? THEN 1 ELSE json_extract(\'[]\', \'$[agent_erasure_scope_changed\') END')
+      .bind(...params.map(key => subject[key]!), ids))
+  }
   // Materialize every selection before changing a table another selection joins.
   const selections = await Promise.all(map.artifacts.filter(item => item.match).map(async item => {
     const params = item.match!.params.map(key => {

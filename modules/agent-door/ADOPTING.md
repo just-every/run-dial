@@ -572,6 +572,33 @@ the [discovery error](README.md#errors-and-capacity) before reading the list.
    response after commit. Inspect primary and dependent rows, owner pages,
    relay and a retry with another valid token.
 
+### Let a request wait for 30 days
+
+From rer 0.2.275 a request outlives the bearer that asked for it, and the door
+accepts and advertises day-long Business bearers. There is no migration. Refresh
+all of `modules/agent-door` with `modules/agent-access-revocation`, rebuild and
+deploy. In a copy with its own edits, merge these together: `bearer-lifetime.ts`
+(new), `credentials.ts`, `index.ts`, `transport.ts`, `native-write.ts`,
+`execution.ts`, `saved-authority.ts`, `approvals.ts`, `approval-execution.ts`,
+`pipeline.ts`, `audit.ts`, `policy-store.ts`, `pages.ts`, `page-style.ts` and
+`modules/agent-access-revocation/index.ts`.
+
+- Never take the advertised lifetime without `credentials.ts` and
+  `bearer-lifetime.ts`. They end a long bearer when a newer policy is adopted.
+- A company policy that sets its own `wait` keeps it. A `companyPolicy` hook that
+  returns a shorter one still shortens the request.
+- `agent_door_events` dates the adoption of a policy. If the app deletes old
+  events, keep the first `policy.adopted` event of the current sequence.
+  Without it a renewal can end a long bearer early; the issuer mints another.
+- Requests already waiting keep the deadline they were given. One that has
+  expired stays expired and the agent must ask again.
+- To undo, put the earlier copies back. Under the earlier door a yes given after
+  the asking bearer expired closes the request as `approval_authority_lost`.
+  Nothing runs and the agent must ask again.
+
+Check with `rer verify`. The conformance run fails a door that does not
+advertise the lifetime (`BASE-AGENT-004.3.day.advertised`).
+
 ### Make the native effect conditional
 
 The door checks saved authority before dispatch. To close the gap between
@@ -2702,6 +2729,27 @@ linked decision, approval, review and event rows. Do not select by a common
 name alone. Resolve native target IDs before admitting pending execution,
 including tools that return only a child row ID.
 
+**A long agent history.** No index can find a person inside `agent_door_audit`, and an
+installation keeps every row of it. A map whose matches each repeat that search reads
+the whole audit a dozen times in one erasure: with 51,000 rows the reference took 50
+seconds on a local database, 24 of them in one batch, close to the 30 seconds hosted D1
+allows. So put the search in the map's `decisions: {sql, params}`. It runs once before
+the batch and once inside it, and every match takes the ids as the parameter `decisions`:
+
+```ts
+const map: AgentArtifactMap = {
+  decisions: { sql: "SELECT id FROM agent_door_audit WHERE ... ?1 ...", params: ['values'] },
+  artifacts: [
+    { table: 'agent_door_usage', columns: [...],
+      match: { sql: 'decision_id IN (SELECT value FROM json_each(?2))', params: ['values', 'decisions'] } },
+  ] }
+```
+
+Code that uses a match outside `agentErasureStatements` gets the same list from
+`relatedDecisions(db, map, subject)`. Inside the search, look for the person's values as
+plain text first and parse only the rows that have one; the reference's `mentions` does
+this. The same database then takes 3 seconds, 1.4 in the longest batch.
+
 **Operator subjects.** Select the operator's own rows by native id and exact
 contacts. Also match the operator’s mapped subject specifically at
 `saved.businessAuthority.subject`. Avoid matching a policy reference or
@@ -2785,7 +2833,8 @@ checkpoint refuses older archives that could resurrect original keys or payload.
 
 `erasure.fenced(name,args,ctx)` reads the existing native subject/installation
 fence and refuses concurrent capture with HTTP 409
-`subject_erasure_in_progress`. Enforce that fence in every native effect
+`subject_erasure_in_progress`. A fence that throws its own `ToolRefusal` with that
+code sends its details (value-free, such as the erasure's reason) with the refusal. Enforce that fence in every native effect
 transaction too. Cancel/hold pending work and approvals there. The reference uses
 its pending request/operation and numbered native note/file write triggers.
 Late audit, approval/review and event completion cannot overwrite a tombstone.

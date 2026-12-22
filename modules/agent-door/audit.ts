@@ -84,16 +84,17 @@ interface MutationReplay { request: AuditRow; original: AuditRow; result: CallRe
  * execution, not the hold, and a continuation charges just its own item. */
 async function receiptCharge(rt: Runtime, principal: Principal, { request, original, result }: MutationReplay) {
   const decision = result.decision
-  if (result.outcome !== 'done' || !request.idempotency_key || original.tombstone ||
-      decision?.id !== original.id || decision.revision !== original.revision || original.revision !== request.revision ||
+  const approval = original.approval?.id
+  // A person can approve under a later policy and the answer can be collected by a later bearer, with a consent of its own.
+  if (result.outcome !== 'done' || !request.idempotency_key || original.tombstone || decision?.id !== original.id ||
+      !approval && (decision.revision !== original.revision || original.revision !== request.revision || original.consent !== request.consent) ||
       original.tool !== request.tool || original.door !== request.door || original.idempotency_key !== request.idempotency_key ||
       original.agent.id !== principal.agent.id || original.agent.specialist !== request.agent.specialist ||
-      original.sponsor.id !== principal.person.id || original.client_id !== request.client_id || original.consent !== request.consent ||
+      original.sponsor.id !== principal.person.id || original.client_id !== request.client_id ||
       !original.scopes?.every(scope => principal.scopes.includes(scope))) return null
 
-  const approval = original.approval?.id
   if (approval) {
-    if (decision.disposition !== 'approval' || !result.execution_id || result.approval?.id !== approval || result.receipt?.approval_id !== approval ||
+    if (!result.execution_id || result.approval?.id !== approval || result.receipt?.approval_id !== approval ||
         result.receipt.decision_id !== original.id) return null
   } else if (result.execution_id || result.approval || decision.disposition === 'approval') return null
 
@@ -107,7 +108,7 @@ async function receiptCharge(rt: Runtime, principal: Principal, { request, origi
   const facts = canonical(original.classes)
   if (execution.tombstone || execution.id !== id || execution.operation_id !== original.operation_id ||
       execution.decision_id !== (approval ? original.id : null) || execution.approval?.id !== approval ||
-      execution.revision !== original.revision || execution.tool !== original.tool ||
+      execution.revision !== decision.revision || execution.tool !== original.tool ||
       execution.idempotency_key !== original.idempotency_key || execution.agent.id !== original.agent.id ||
       execution.sponsor.id !== original.sponsor.id || execution.client_id !== original.client_id || execution.consent !== original.consent ||
       canonical(execution.classes) !== facts || canonical(JSON.parse(charge.classes)) !== facts ||

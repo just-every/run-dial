@@ -109,8 +109,11 @@ They are outside this door refresh. Native runtime source is distinct from the
 published CLI pin, and neither is evidence that optional families are complete.
 
 The agent door and its access-revocation helper are refreshed to Base commit
-`80735bef18e82394b7cd0afaf22f7df7158a03b8`, the one rer 0.2.273 ships. Kept adaptations: native receipt
-admission (`pipeline.ts`, `types.ts`), event visibility (`events.ts`,
+`f3aeeb683874861ddaa0166e51dd2e4f1f1e34ed`, `rer-v0.2.275`, so that a request
+for a person outlives the bearer that asked. The CLI pin, mail and sign-in stay
+at rer 0.2.273. Kept adaptations: native receipt
+admission (`pipeline.ts`, `types.ts`; a person-approved write is collected by a
+later bearer, whose consent differs), event visibility (`events.ts`,
 `types.ts`) and the unit fixture (`tests/runtime.mjs`). Added: approvals saved
 before migration 0108 stay decidable (`saved-authority.ts`), and a field
 declared only to refuse it is described that way and left out of the names a

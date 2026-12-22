@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { contract } from "../contract.mjs";
 import { autonomousPolicy, heldPolicy } from "../../modules/agent-door/conformance/crypto.mjs";
 import { errorCode } from "../../modules/agent-door/conformance/protocol.mjs";
@@ -122,6 +123,115 @@ contract(["PUBLIC-006", "AGENT-001"], "a customer who said stop gets no mail exc
     assert.deepEqual(toQuinn(), ["Confirmed", "Confirmed", "Booking cancelled"]);
     const rows = (await r.ok("delivery.list", { id: second.bookingReference }, "dial:read")).deliveries;
     assert.ok(rows.some(row => row.noticeKind === "cancellation" && row.recipientRole === "invitee" && row.lastErrorCode === "recipient_stopped"));
+  } finally { await r.close(); }
+});
+
+contract("AGENT-001", "a person has 30 days to answer a held booking, a late or double yes books and mails once, and a No, Stop or withdrawn access ends it", async () => {
+  const mail = [], minute = 60000, day = 86400000;
+  const r = await capacityFixture({ movableClock: true, interceptMail: async request => {
+    mail.push((await request.json()).personalizations[0].to[0].email);
+  } });
+  const approving = (...extra) => ({ ...autonomousPolicy(), rules: [...autonomousPolicy().rules, ...extra,
+    { id: "external", class: "external", do: "approval", approver: ["sponsor"], wait: "P30D" }] });
+  const revoked = { consents: [randomUUID()], agents: ["synthetic-dial-gone"] };
+  let slot = 0;
+  // Every call carries a short key with a consent of its own, as Business issues them.
+  const hold = async (name, claims = {}) => {
+    const email = `${name}@example.invalid`, date = plus(monday, 35 + Math.floor(slot / 2)), time = slot++ % 2 ? "10:30" : "09:00";
+    const args = write({ eventTypeId: r.event.id, startAt: at(date, time), inviteeTimezone: zone, name, email, answers: {} });
+    const send = more => r.privateTool("dial.bookings.create", args, "dial:book", { claims: { consent: randomUUID(), ...more } });
+    const held = await send(claims), approval = held.result._meta["com.runeditrun/approval"];
+    assert.equal(held.decision.disposition, "approval", name);
+    assert.ok(Date.parse(approval.expires_at) - r.now() > 30 * day - minute, "the request outlives the key that asked");
+    const decide = async (action = "approve") => {
+      const path = "/agents/api/approvals/" + approval.id, view = (await (await r.api(path)).json()).approval;
+      const body = await (await r.api(`${path}/${action}`, { method: "POST", body: JSON.stringify({ revision: view.revision, summary_sha256: view.summary_sha256 }) })).json();
+      return body.approval?.code ?? body.approval?.state ?? body.code;
+    };
+    const again = async () => {
+      const answer = await send();
+      return { id: answer.result?._meta?.["com.runeditrun/approval"]?.id, code: errorCode(answer),
+        receipt: answer.result?._meta?.["com.runeditrun/receipt"], booking: answer.result?.structuredContent?.id };
+    };
+    const effects = async () => {
+      await pause(750);
+      const row = await (await r.readDatabase()).prepare("SELECT count(*) AS n FROM bookings WHERE invitee_email=?").bind(email).first();
+      return { booked: row.n, mailed: mail.filter(to => to === email).length };
+    };
+    return { id: approval.id, decide, again, effects };
+  };
+  const once = async request => {
+    await until("the confirmation", async () => (await request.effects()).mailed === 1);
+    assert.deepEqual(await request.effects(), { booked: 1, mailed: 1 });
+    const first = await request.again(), second = await request.again();
+    assert.equal(first.receipt.approval_id, request.id);
+    assert.deepEqual(second.receipt, first.receipt);
+    assert.equal(second.booking, first.booking);
+    assert.deepEqual(await request.effects(), { booked: 1, mailed: 1 });
+  };
+  const none = async (request, name) => assert.deepEqual(await request.effects(), { booked: 0, mailed: 0 }, name);
+  try {
+    await r.release();
+    await r.adopt(approving());
+    const soon = await hold("six-minutes"), nextDay = await hold("next-day"), month = await hold("month"), late = await hold("too-late");
+    const no = await hold("no"), consent = await hold("consent", { consent: revoked.consents[0] });
+    const agent = await hold("agent", { act: { sub: revoked.agents[0], name: "Gone", specialist: r.context.surface.specialist } });
+    const jti = randomUUID(), exp = Math.floor(r.now() / 1000) + 300, key = await hold("key", { jti, exp });
+    const forbidden = await hold("forbidden");
+
+    await r.moveClock(6 * minute);
+    // A policy envelope that is late costs the person a second try, not the request.
+    const view = (await (await r.request(`${r.origin}/agents/api/approvals/${soon.id}`, { headers: { Cookie: r.cookie } })).json()).approval;
+    const unrenewed = await r.request(`${r.origin}/agents/api/approvals/${soon.id}/approve`, { method: "POST",
+      headers: { Cookie: r.cookie, Origin: r.origin, "Content-Type": "application/json" },
+      body: JSON.stringify({ revision: view.revision, summary_sha256: view.summary_sha256 }) });
+    assert.equal((await unrenewed.json()).code, "policy_unavailable");
+    assert.equal((await soon.again()).id, soon.id, "the same key under a later key returns the same request");
+    assert.equal(await soon.decide(), "executed");
+    assert.equal(await soon.decide(), "executed");
+    await once(soon);
+
+    await r.moveClock(25 * 60 * minute);
+    assert.equal(await no.decide("reject"), "rejected");
+    assert.equal(await no.decide(), "rejected");
+    // The asking key ended a day ago. Revoking it still closes what it asked for.
+    assert.equal(await r.revokeToken(jti, exp), 200);
+    await r.adopt(approving(), { revoked });
+    for (const [request, name] of [[key, "revoked key"], [consent, "revoked consent"], [agent, "revoked agent"]]) {
+      assert.equal(await request.decide(), "approval_authority_lost", name);
+      await none(request, name);
+    }
+    await r.adopt(approving({ id: "external-off", class: "external", do: "blocked" }));
+    assert.equal(await forbidden.decide(), "policy_blocked");
+    await r.adopt(approving());
+    assert.equal(await nextDay.decide(), "executed");
+    assert.equal(await nextDay.decide(), "executed");
+    await once(nextDay);
+    await none(no, "No");
+    await none(forbidden, "a policy that now forbids it");
+
+    await r.moveClock(29 * day);
+    assert.equal((await month.again()).id, month.id);
+    await none(month, "nothing leaves before the yes");
+    const answers = await Promise.all([month.decide(), month.decide()]);
+    assert.ok(answers.includes("executed"), answers.join());
+    assert.equal(await month.decide(), "executed");
+    await once(month);
+
+    await r.moveClock(31 * day);
+    assert.equal(await late.decide(), "approval_expired");
+    assert.equal((await late.again()).code, "approval_expired");
+    await none(late, "expired");
+
+    const paused = await hold("paused");
+    await r.adopt(approving(), { paused: true });
+    await r.adopt(approving());
+    assert.equal(await paused.decide(), "approval_authority_lost", "Stop ends it at once, and resuming does not revive it");
+    await none(paused, "Stop");
+    const unpaired = await hold("unpaired");
+    await r.stop();
+    assert.equal(await unpaired.decide(), "sponsor_unavailable");
+    await none(unpaired, "unpairing");
   } finally { await r.close(); }
 });
 

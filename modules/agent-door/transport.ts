@@ -50,7 +50,7 @@ export async function mcp(rt: Runtime, request: Request): Promise<Response> {
     }, 200)
   }
   const principal = await narrowPrincipal(rt, authenticated)
-  const call: Runtime = { ...rt, admission: { seq: state.seq, businessAuthority: admission.businessAuthority } }
+  const call: Runtime = { ...rt, admission: { seq: state.seq, businessAuthority: admission.businessAuthority, consent: authenticated.consent } }
   if (revoked(state, principal) && rpc.method !== 'tools/call') return rpcError(rpc.id, -32001, said(rt, 'unauthenticated'), 401, challenge(rt))
   if (!methods.includes(rpc.method) && !rpc.method.startsWith('notifications/')) return rpcError(rpc.id, -32601, said(rt, 'method_not_found', { method: rpc.method, supported: methods }), 404)
   if (rpc.method === 'server/discover') return rpcResult(rpc, discovery(rt))
@@ -64,7 +64,7 @@ export async function mcp(rt: Runtime, request: Request): Promise<Response> {
     const answer = await callTool(call, String(params.name ?? ''), params.arguments, principal, 'mcp', meta.traceparent, undefined, params.requestState, meta['com.runeditrun/native-proof'])
     const words = await explain(rt, answer.result)
     if (answer.status === 401) return rpcError(rpc.id, -32001, words!, 401, challenge(rt))
-    if (answer.status === 409) return rpcError(rpc.id, -32000, words!, 409)
+    if (answer.status === 409) return rpcError(rpc.id, -32000, { ...words!, ...answer.result.fields }, 409)
     if (answer.status === 500) return rpcError(rpc.id, -32603, words!, 500)
     if (answer.result.code === 'tool_not_found') return rpcError(rpc.id, -32602, { ...words!, ...answer.result.fields }, 400)
     if (answer.status === 403) return rpcError(rpc.id, -32000, { ...words!, ...answer.result.fields }, 403, challenge(rt, answer.scope))

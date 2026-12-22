@@ -5,8 +5,8 @@ verb with its scope, possible classes and contract clauses.
 
 Dial mounts one copied `createAgentDoor` in the production Worker, inside native
 archive admission and ahead of application authentication and setup redirects.
-The CLI is `rer-v0.2.273`. The door is the copy it ships, Base commit
-`80735bef18e82394b7cd0afaf22f7df7158a03b8`. The copy record acknowledges
+The CLI is `rer-v0.2.273`. The door is the newer copy of `rer-v0.2.275`, Base
+commit `f3aeeb683874861ddaa0166e51dd2e4f1f1e34ed`. The copy record acknowledges
 Dial's native receipt admission, event visibility and unit fixture adaptations,
 its handling of approvals saved before migration 0108, the personal text that a
 decided approval withholds, and its words for a
@@ -262,9 +262,7 @@ nothing. Once the owner answers, later changes send mail. Nothing goes out about
 earlier ones. With `notify: false` the answer for `external`
 is not applied, so a company that blocks agents from contacting people can still
 let them record a booking. An approval that was waiting when Dial
-was updated cannot start sending: it is refused, and the agent asks again. A new
-approval waits no longer than the agent's credential lasts, at most 15 minutes.
-Once decided, an approval keeps its outcome and drops the arguments, names and
+was updated is refused when answered, and the agent asks again. Once decided, an approval keeps its outcome and drops the arguments, names and
 addresses. Erasing the person empties it.
 
 The managed mail service is told that a message is `transactional` when it
@@ -289,10 +287,27 @@ The built journeys in `tests/agent-door/scheduling-policy.test.mjs` and
 `tests/agent-door/booking-opportunity.test.mjs` cover this path, and
 `tests/agent-door/customer-told.test.mjs` follows the mail.
 
+## Waiting for a yes
+
+A request that needs a person's approval waits as long as its policy rule says,
+up to 30 days (`"wait": "P30D"`, the standard policy's own value). A policy that
+names a shorter wait keeps it. The request does not end with the token that
+asked for it. A No, Stop, Pause, unpairing and a withdrawn token, consent or
+agent end it at once. It holds no time in the calendar.
+
+To collect the answer, repeat the same call with the same `idempotency_key` and
+any live token of that agent. It returns the waiting request, then its one
+receipt. A yes is decided under the policy in force then: what is now blocked
+answers `policy_blocked`, and changed approvers or facts answer
+`approval_evidence_changed`. While the current signed policy is late, the yes
+answers `policy_unavailable` and the request keeps waiting.
+
 #### Go back to 0.5.21
 
-1. Stop new agent work. Settle or reject waiting approvals. 0.5.21 refuses any
-   that remain, and the agent asks again.
+1. Stop new agent work. Settle or reject waiting approvals. Do not answer any
+   that remain on 0.5.21: a yes there closes the request without running it
+   (`approval_evidence_changed`), and the agent asks again. One that nobody
+   answered works again after going forward.
 2. Pause mail and review the queue. 0.5.21 sends what is still queued,
    including confirmations of bookings that agents made.
 3. Restore signed 0.5.21 on the same store. Keep migration 0108 and all bookings,
@@ -583,7 +598,7 @@ UPDATE agent_door_state SET envelope=json_remove(envelope,'$.receipt_sha256') WH
 
 ### Shared limits for upstream
 
-In `modules/agent-door/`, `credentials.ts` caps signed access at 900 seconds,
+In `modules/agent-door/`, `bearer-lifetime.ts` caps signed access at 24 hours,
 `installer-grants.ts` bounds installer grants to one hour through 90 days and
 `erasure.ts` sets a 30-day replay window. These are separate from company policy
 and an issuer must support the new scopes. `policy/document.ts` allows class
@@ -877,9 +892,9 @@ decision relay, retirement records, installer grants, access revocations and
 local mailbox proof. Migration 0106 repairs legacy erased approvals and guards
 against delayed writes. Migration 0108 records the credential behind each saved
 approval, so revoking that credential, Pause or Stop closes it in the same
-write. An approval waits no longer than that credential lasts. Unexpired
-approvals from before 0108 keep their deadline and are decided under current
-policy, consent, Pause and Stop. Native erasure scrubs linked retained client payloads
+write; the credential merely expiring does not. Unexpired approvals from before
+0108 keep their deadline and are checked under current policy, consent, Pause
+and Stop. Native erasure scrubs linked retained client payloads
 and expires pending work. Archives keep durable audit and denial records.
 Installer grants, replay authority, approvals and Business pairing stay local.
 

@@ -5,6 +5,8 @@ import type { AgentDoorOptions, Runtime } from '../agent-door/types.ts'
 export const ACCESS_REVOCATION_PATH = '/api/rer/agent-access/revoke'
 const commandType = 'rer-agent-access-revocation+jwt'
 const maxCommandBytes = 16384
+// A request can wait 30 days for a person, long after the bearer that asked has expired. Retiring that bearer still ends it.
+const heldSeconds = 31 * 86400
 const second = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value)
 const id = (value: unknown): value is string => typeof value === 'string' && /^[\x21-\x7e]{1,256}$/.test(value)
 
@@ -46,11 +48,12 @@ export async function revokeAccess(rt: Runtime, request: Request): Promise<Respo
     claims.installation_id !== trust.installationId || !id(claims.business) || !id(claims.token_id) ||
     !second(now) || !second(claims.iat) || !second(claims.exp) || !second(claims.token_exp) ||
     claims.iat > now + 30 || claims.exp <= now || claims.exp <= claims.iat || claims.exp - claims.iat > 300 ||
-    claims.token_exp <= now || claims.token_exp <= claims.iat || claims.token_exp > claims.iat + 86400 + 30) {
+    claims.token_exp <= now - heldSeconds || claims.token_exp > claims.iat + 86400 + 30) {
     return error('revocation_invalid', 403)
   }
 
   // Bind the write to the policy at commit. Replays acknowledge only the original expiry.
+  // The insert closes the requests this bearer opened, and the row stays as long as one of them could still run.
   const { business, installation_id, token_id, token_exp } = claims
   const [write] = await db.batch([
     db.prepare(`INSERT INTO agent_door_access_revocations (issuer,origin,business,installation_id,token_id,token_exp)
@@ -59,7 +62,7 @@ export async function revokeAccess(rt: Runtime, request: Request): Promise<Respo
       ON CONFLICT (issuer,origin,business,installation_id,token_id) DO UPDATE SET token_exp=excluded.token_exp
         WHERE agent_door_access_revocations.token_exp=excluded.token_exp RETURNING 1`)
       .bind(trust.issuer, origin, business, installation_id, token_id, token_exp, trust.issuer, origin, business, installation_id),
-    db.prepare('DELETE FROM agent_door_access_revocations WHERE token_exp<=?').bind(now),
+    db.prepare('DELETE FROM agent_door_access_revocations WHERE token_exp<=?').bind(now - heldSeconds),
   ])
   // D1 counts trigger writes too. Only the matching retirement returns a row.
   if (write?.results.length !== 1) return error('revocation_mismatch', 409)
