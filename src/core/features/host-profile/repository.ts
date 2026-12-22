@@ -1,5 +1,6 @@
 import { ulid } from "ulid";
 import { phoneReading, type PhoneReading } from "../../shared/phone";
+import { personOfEvent } from "../../shared/people-sql";
 import { upsertProfile } from "./profile-writes";
 
 export type FocusAreaInput = { label: string };
@@ -76,9 +77,11 @@ export class HostProfileRepository {
     await this.binding.prepare("DELETE FROM avatar_object_deletions WHERE object_key = ? AND id = ?").bind(key, id).run();
   }
 
-  async getByHandle(handle: string) {
-    const profile = await this.get();
-    return profile?.handle === handle ? profile : undefined;
+  /** The first person's page, or with a slug the page of one event that is not another person's. */
+  async getByHandle(handle: string, slug?: string) {
+    const [profile, other] = await Promise.all([this.get(), slug === undefined ? null
+      : this.binding.prepare(`SELECT ${personOfEvent("e.id")} AS person FROM event_types e WHERE e.slug=?`).bind(slug).first<{ person: string | null }>()]);
+    return profile?.handle === handle && !other?.person ? profile : undefined;
   }
 
   async upsert(input: ProfileInput): Promise<ProfileRecord> {

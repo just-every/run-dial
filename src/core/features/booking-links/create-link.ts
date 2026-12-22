@@ -6,7 +6,7 @@ import type { BookingLinkInput } from "./types";
 
 /** Both operator and delegated offers go through the same availability checks and atomic hold. */
 export async function createBookingLink(context: Context<AppEnvironment>, input: BookingLinkInput) {
-  const services = context.get("services"), profile = await services.hostProfile.getProfile();
+  const services = context.get("services"), profile = await services.hostProfile.getProfile(await services.eventTypes.getEventType(input.eventTypeId));
   if (!profile) return apiError(context,409,"profile_required","Configure your host profile first.");
   const result = await issueBookingLink(services, input);
   if (result.kind === "slot_taken") return apiError(context,409,"slot_unavailable","An offered time was just taken. Refresh and choose again.");

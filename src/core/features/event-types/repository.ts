@@ -18,6 +18,7 @@ import {
   recurringAvailabilityWindows,
 } from "../../platform/db/schema";
 import { createId, nowIso } from "../../shared/ids";
+import { isPerson, peopleSql, personOfEvent, type PersonRef } from "../../shared/people-sql";
 import { toPublicEventType, type PublicEventTypeRecord } from "./public";
 
 import type { PostBookingRedirect } from "./redirect-policy.mjs";
@@ -79,7 +80,7 @@ export type EventTypeInput = {
 };
 export type EventDetailsInput = Omit<EventTypeInput, "availability" | "alternativeRequestsEnabled">;
 
-export type EventTypeRecord = EventTypeInput & { bookingPolicy?: EventBookingPolicy; id: string; requestOnly?: boolean; status: EventStatus; createdAt: string; updatedAt: string };
+export type EventTypeRecord = EventTypeInput & { /** Whose event it is, when that is not the first person. */ person?: PersonRef; bookingPolicy?: EventBookingPolicy; id: string; requestOnly?: boolean; status: EventStatus; createdAt: string; updatedAt: string };
 export type { PublicEventTypeRecord } from "./public";
 
 const nextEventTimestamp = (timestamp: string) => sql`max(${timestamp}, ${sql.raw(afterPersistedTimestampSql)})`;
@@ -102,13 +103,15 @@ export class EventTypesRepository {
     return hydrateEventTypes(this.db, records);
   }
 
-  async listPublishedListed(): Promise<PublicEventTypeRecord[]> {
+  /** One person's public list, by their own id. */
+  async listPublishedListed(personId: string): Promise<PublicEventTypeRecord[]> {
     const records = await this.db
       .select()
       .from(eventTypes)
       .where(and(eq(eventTypes.status, "published"), eq(eventTypes.listed, true)))
       .orderBy(asc(eventTypes.createdAt));
-    return (await hydrateEventTypes(this.db, records)).map(toPublicEventType);
+    const first = await this.binding.prepare("SELECT 1 FROM host_profiles WHERE id=?").bind(personId).first();
+    return (await hydrateEventTypes(this.db, records)).filter(event => first ? !event.person : event.person?.id === personId).map(toPublicEventType);
   }
 
   get(id: string): Promise<EventTypeRecord | undefined> {
@@ -138,7 +141,7 @@ export class EventTypesRepository {
   }
 
   async effectiveDateOverrides(eventTypeId: string, firstDate: string, days: number) {
-    return new NamedSchedules(this.binding).applyClosures(await this.listDateAvailabilityOverrides(eventTypeId), firstDate, days);
+    return new NamedSchedules(this.binding).applyClosures(eventTypeId, await this.listDateAvailabilityOverrides(eventTypeId), firstDate, days);
   }
 
   async replaceDateAvailabilityOverride(eventTypeId: string, input: DateAvailabilityOverrideInput): Promise<DateAvailabilityOverrideRecord> {
@@ -161,15 +164,16 @@ export class EventTypesRepository {
   }
 
   /** On your hours, the event is bound to them and takes their windows in the same batch (made first when the install has none). */
-  async create(input: EventTypeInput, hours: "own" | "yours" = "own"): Promise<EventTypeRecord> {
+  async create(input: EventTypeInput, hours: "own" | "yours" = "own", person?: string | null): Promise<EventTypeRecord> {
     const id = createId();
     const timestamp = nowIso();
-    const scheduleId = hours === "yours" ? await yoursId(this.binding) : undefined;
+    const scheduleId = hours === "yours" ? await yoursId(this.binding, person) : undefined;
     const writes = [
       this.db.insert(eventTypes).values({ id, status: "draft", ...eventColumns(input), createdAt: timestamp, updatedAt: timestamp }),
       ...childWrites(this.db, id, scheduleId ? { ...input, availability: [] } : input, timestamp),
     ].map(write => write.toSQL()).map(({ sql: text, params }) => this.binding.prepare(text).bind(...params));
-    await this.binding.batch([...writes, ...scheduleId ? bindEvent(this.binding, id, scheduleId, timestamp) : []]);
+    const owner = person ? [this.binding.prepare("INSERT INTO api_event_hosts (event_type_id,host_id) VALUES (?,?)").bind(id, person)] : [];
+    await this.binding.batch([...writes, ...owner, ...scheduleId ? bindEvent(this.binding, id, scheduleId, timestamp) : []]);
     const result = await this.get(id);
     if (!result) throw new Error("Event type was not persisted");
     return result;
@@ -210,13 +214,13 @@ export class EventTypesRepository {
 
   /** Provider checks may await network reads; recheck their local prerequisites at commit. */
   async publishChecked(event: EventTypeRecord, profile: ProfileRecord): Promise<EventTypeRecord | undefined> {
-    const result = await this.binding.prepare(`UPDATE event_types SET status = 'published', request_only = 0, updated_at = ${nextEventTimestampSql} WHERE id = ? AND status = ? AND location_type = ? AND updated_at = ? AND EXISTS (SELECT 1 FROM host_profiles WHERE id = ? AND updated_at = ? AND handle = ? AND name = ? AND timezone = ?) AND EXISTS (SELECT 1 FROM recurring_availability_windows WHERE event_type_id = event_types.id) RETURNING id`)
+    const result = await this.binding.prepare(`UPDATE event_types SET status = 'published', request_only = 0, updated_at = ${nextEventTimestampSql} WHERE id = ? AND status = ? AND location_type = ? AND updated_at = ? AND EXISTS (SELECT 1 FROM ${peopleSql} p WHERE p.removed_at IS NULL AND ${isPerson(personOfEvent("event_types.id"))} AND p.id = ? AND p.updated_at = ? AND p.handle = ? AND p.name = ? AND p.timezone = ?) AND EXISTS (SELECT 1 FROM recurring_availability_windows WHERE event_type_id = event_types.id) RETURNING id`)
       .bind(nowIso(), event.id, event.status, event.locationType, event.updatedAt, profile.id, profile.updatedAt, profile.handle, profile.name, profile.timezone).all();
     return result.results.length === 1 ? this.get(event.id) : undefined;
   }
 
   async openRequestsChecked(event: EventTypeRecord, profile: ProfileRecord): Promise<EventTypeRecord | undefined> {
-    const result = await this.binding.prepare(`UPDATE event_types SET status='published', request_only=1, updated_at=${nextEventTimestampSql} WHERE id=? AND status=? AND updated_at=? AND alternative_requests_enabled=1 AND EXISTS(SELECT 1 FROM host_profiles WHERE id=? AND updated_at=? AND handle=? AND name=? AND timezone=?) RETURNING id`)
+    const result = await this.binding.prepare(`UPDATE event_types SET status='published', request_only=1, updated_at=${nextEventTimestampSql} WHERE id=? AND status=? AND updated_at=? AND alternative_requests_enabled=1 AND EXISTS(SELECT 1 FROM ${peopleSql} p WHERE p.removed_at IS NULL AND ${isPerson(personOfEvent("event_types.id"))} AND p.id=? AND p.updated_at=? AND p.handle=? AND p.name=? AND p.timezone=?) RETURNING id`)
       .bind(nowIso(), event.id, event.status, event.updatedAt, profile.id, profile.updatedAt, profile.handle, profile.name, profile.timezone).all();
     return result.results.length === 1 ? this.get(event.id) : undefined;
   }

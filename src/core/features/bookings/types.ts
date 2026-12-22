@@ -61,6 +61,8 @@ export type BookingCalendarConflict = {
   createdAt: string;
 };
 export type BookingRecord = {
+  /** Whose booking it is, when that is not the first person. */
+  person?: import("../../shared/people-sql").PersonRef;
   rescheduleRequest?: import("./reschedule-requests").RescheduleRequest;
   changePolicy?: import("../../shared/change-policy").ChangePolicyDecision;
   lockedTimezone?: string;
@@ -182,6 +184,8 @@ export const askedByInvitee = (emails: BookingEmail[], at: string) =>
   emails.map(email => email.recipientRole === "invitee" && !email.guest ? { ...email, inviteeActedAt: at } : email);
 
 export type BookingClaim = {
+  /** TEAM-003: why a shared page gave this booking to this person. */
+  assignedBecause?: string;
   offerHostRevision?: string;
   clickIds?: ClickIds;
   embedded?: boolean;

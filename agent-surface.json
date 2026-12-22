@@ -38,6 +38,77 @@
       ]
     },
     {
+      "name": "dial.people.list",
+      "scope": "dial:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "TEAM-001"
+      ]
+    },
+    {
+      "name": "dial.people.add",
+      "scope": "dial:write",
+      "readOnly": false,
+      "classes": [
+        "live",
+        "external"
+      ],
+      "clauses": [
+        "TEAM-001",
+        "PROFILE-001"
+      ]
+    },
+    {
+      "name": "dial.people.remove",
+      "scope": "dial:write",
+      "readOnly": false,
+      "classes": [
+        "live",
+        "external"
+      ],
+      "clauses": [
+        "TEAM-001"
+      ]
+    },
+    {
+      "name": "dial.shared_pages.list",
+      "scope": "dial:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "TEAM-003"
+      ]
+    },
+    {
+      "name": "dial.shared_pages.save",
+      "scope": "dial:write",
+      "readOnly": false,
+      "classes": [
+        "live",
+        "external"
+      ],
+      "clauses": [
+        "TEAM-003"
+      ]
+    },
+    {
+      "name": "dial.shared_pages.remove",
+      "scope": "dial:write",
+      "readOnly": false,
+      "classes": [
+        "live",
+        "external"
+      ],
+      "clauses": [
+        "TEAM-003"
+      ]
+    },
+    {
       "name": "dial.event.list",
       "scope": "dial:read",
       "readOnly": true,
@@ -1479,6 +1550,84 @@
         ],
         "additionalProperties": false
       }
+    },
+    {
+      "name": "dial.move_in.preview",
+      "scope": "dial:move-in",
+      "readOnly": true,
+      "classes": [
+        "sensitive"
+      ],
+      "clauses": [
+        "DATA-003",
+        "AGENT-001"
+      ]
+    },
+    {
+      "name": "dial.move_in.prepare",
+      "scope": "dial:move-in",
+      "readOnly": false,
+      "classes": [
+        "standard",
+        "sensitive"
+      ],
+      "clauses": [
+        "DATA-003",
+        "AGENT-001"
+      ]
+    },
+    {
+      "name": "dial.move_in.apply",
+      "scope": "dial:move-in",
+      "readOnly": false,
+      "classes": [
+        "live",
+        "sensitive",
+        "standard"
+      ],
+      "clauses": [
+        "DATA-003",
+        "AGENT-001"
+      ]
+    },
+    {
+      "name": "dial.move_in.status",
+      "scope": "dial:move-in",
+      "readOnly": true,
+      "classes": [
+        "sensitive"
+      ],
+      "clauses": [
+        "DATA-003",
+        "AGENT-001"
+      ]
+    },
+    {
+      "name": "dial.move_in.settle",
+      "scope": "dial:move-in",
+      "readOnly": false,
+      "classes": [
+        "live",
+        "sensitive"
+      ],
+      "clauses": [
+        "DATA-003",
+        "AGENT-001",
+        "BOOK-010"
+      ]
+    },
+    {
+      "name": "dial.move_in.undo",
+      "scope": "dial:move-in",
+      "readOnly": false,
+      "classes": [
+        "standard",
+        "destructive"
+      ],
+      "clauses": [
+        "DATA-003",
+        "AGENT-001"
+      ]
     }
   ],
   "notTools": [
@@ -1494,7 +1643,6 @@
     },
     {
       "clauses": [
-        "DATA-003",
         "MIGRATE-001"
       ],
       "reason": "import-door"
@@ -4190,6 +4338,334 @@
           "class": "sensitive"
         }
       ]
+    },
+    {
+      "id": "move_in_preview",
+      "tool": "dial.move_in.preview",
+      "args": {
+        "files": {
+          "$fixture": "moveIn",
+          "pointer": "/files"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "move_in_draft",
+      "tool": "dial.move_in.prepare",
+      "args": {
+        "files": {
+          "$fixture": "moveIn",
+          "pointer": "/files"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard"
+        },
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "move_in_discard",
+      "tool": "dial.move_in.undo",
+      "args": {
+        "jobId": {
+          "$from": "move_in_draft",
+          "pointer": "/jobId"
+        },
+        "fingerprint": {
+          "$from": "move_in_draft",
+          "pointer": "/fingerprint"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard"
+        }
+      ]
+    },
+    {
+      "id": "move_in_prepare",
+      "tool": "dial.move_in.prepare",
+      "args": {
+        "files": {
+          "$fixture": "moveIn",
+          "pointer": "/files"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard"
+        },
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "move_in_apply",
+      "tool": "dial.move_in.apply",
+      "args": {
+        "jobId": {
+          "$from": "move_in_prepare",
+          "pointer": "/jobId"
+        },
+        "fingerprint": {
+          "$from": "move_in_prepare",
+          "pointer": "/fingerprint"
+        }
+      },
+      "expect": [
+        {
+          "class": "live"
+        },
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "move_in_apply_again",
+      "tool": "dial.move_in.apply",
+      "args": {
+        "jobId": {
+          "$from": "move_in_prepare",
+          "pointer": "/jobId"
+        },
+        "fingerprint": {
+          "$from": "move_in_prepare",
+          "pointer": "/fingerprint"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard"
+        }
+      ]
+    },
+    {
+      "id": "move_in_status",
+      "tool": "dial.move_in.status",
+      "args": {},
+      "expect": [
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "move_in_settle",
+      "tool": "dial.move_in.settle",
+      "args": {
+        "bookingId": {
+          "$fixture": "moveIn",
+          "pointer": "/cancelled"
+        },
+        "action": "release"
+      },
+      "expect": [
+        {
+          "class": "live"
+        },
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "move_in_undo",
+      "tool": "dial.move_in.undo",
+      "args": {
+        "jobId": {
+          "$from": "move_in_prepare",
+          "pointer": "/jobId"
+        },
+        "fingerprint": {
+          "$from": "move_in_prepare",
+          "pointer": "/fingerprint"
+        }
+      },
+      "expect": [
+        {
+          "class": "destructive"
+        }
+      ]
+    },
+    {
+      "id": "people_add",
+      "tool": "dial.people.add",
+      "args": {
+        "handle": "synthetic-dial-second",
+        "name": "Rowan Ellis",
+        "title": "Project planner",
+        "biography": "Meet with Rowan to plan the next project.",
+        "timezone": "Europe/London",
+        "focusAreas": [],
+        "socialProof": []
+      },
+      "expect": [
+        {
+          "class": "live"
+        },
+        {
+          "class": "external"
+        }
+      ]
+    },
+    {
+      "id": "people_list",
+      "tool": "dial.people.list",
+      "args": {},
+      "expect": [
+        {
+          "class": "standard"
+        }
+      ]
+    },
+    {
+      "id": "shared_event_first",
+      "tool": "dial.event.create",
+      "args": {
+        "person": "synthetic-dial-owner",
+        "slug": {
+          "$fixture": "sharedSlugs",
+          "pointer": "/0"
+        },
+        "title": "Shared planning meeting",
+        "description": "Plan the project with whoever is free.",
+        "durationMinutes": 30,
+        "color": "#dcab3c",
+        "locationType": "fixed_link",
+        "locationLabel": "Meeting link",
+        "locationValue": "https://meet.example.invalid/planning",
+        "listed": true,
+        "alternativeRequestsEnabled": false,
+        "slotIncrementMinutes": 30,
+        "minimumNoticeMinutes": 0,
+        "bookingHorizonDays": 60,
+        "beforeBufferMinutes": 0,
+        "afterBufferMinutes": 0,
+        "hostDayBookingLimit": null,
+        "postBookingRedirect": null,
+        "questions": []
+      },
+      "expect": [
+        {
+          "class": "standard"
+        }
+      ]
+    },
+    {
+      "id": "shared_event_second",
+      "tool": "dial.event.create",
+      "args": {
+        "person": "synthetic-dial-second",
+        "slug": {
+          "$fixture": "sharedSlugs",
+          "pointer": "/1"
+        },
+        "title": "Shared planning meeting",
+        "description": "Plan the project with whoever is free.",
+        "durationMinutes": 30,
+        "color": "#dcab3c",
+        "locationType": "fixed_link",
+        "locationLabel": "Meeting link",
+        "locationValue": "https://meet.example.invalid/planning",
+        "listed": true,
+        "alternativeRequestsEnabled": false,
+        "slotIncrementMinutes": 30,
+        "minimumNoticeMinutes": 0,
+        "bookingHorizonDays": 60,
+        "beforeBufferMinutes": 0,
+        "afterBufferMinutes": 0,
+        "hostDayBookingLimit": null,
+        "postBookingRedirect": null,
+        "questions": []
+      },
+      "expect": [
+        {
+          "class": "standard"
+        }
+      ]
+    },
+    {
+      "id": "shared_page_save",
+      "tool": "dial.shared_pages.save",
+      "args": {
+        "handle": "synthetic-dial-team",
+        "slug": "planning",
+        "name": "Synthetic Planning",
+        "title": "Planning meeting",
+        "description": "Meet whoever is free first.",
+        "eventTypeIds": [
+          {
+            "$from": "shared_event_first",
+            "pointer": "/id"
+          },
+          {
+            "$from": "shared_event_second",
+            "pointer": "/id"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "class": "live"
+        },
+        {
+          "class": "external"
+        }
+      ]
+    },
+    {
+      "id": "shared_page_list",
+      "tool": "dial.shared_pages.list",
+      "args": {},
+      "expect": [
+        {
+          "class": "standard"
+        }
+      ]
+    },
+    {
+      "id": "shared_page_remove",
+      "tool": "dial.shared_pages.remove",
+      "args": {
+        "id": {
+          "$from": "shared_page_save",
+          "pointer": "/id"
+        }
+      },
+      "expect": [
+        {
+          "class": "live"
+        },
+        {
+          "class": "external"
+        }
+      ]
+    },
+    {
+      "id": "people_remove",
+      "tool": "dial.people.remove",
+      "args": {
+        "person": "synthetic-dial-second"
+      },
+      "expect": [
+        {
+          "class": "live"
+        },
+        {
+          "class": "external"
+        }
+      ]
     }
   ],
   "escalations": [
@@ -4293,7 +4769,9 @@
   ],
   "witness": {
     "tool": "dial.profile.get",
-    "args": {}
+    "args": {
+      "person": "synthetic-dial-owner"
+    }
   },
   "verification": {
     "owner": {

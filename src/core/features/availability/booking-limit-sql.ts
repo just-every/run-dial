@@ -1,9 +1,15 @@
-/** Both diagnostics and atomic admission execute this same query against current policies. */
+import { personOfBooking, personOfEvent } from "../../shared/people-sql";
+
+/** Both diagnostics and atomic admission execute this same query against current policies.
+ * The host's limits and the gap between one invitee's bookings are those of the event's own person. */
 export const bookingLimitViolationsSql = `
 WITH candidate AS (SELECT ? AS data),
+owner AS MATERIALIZED (SELECT ${personOfEvent("json_extract(candidate.data, '$.eventId')")} AS id FROM candidate),
 policies AS (
-  SELECT scope, limits_json FROM booking_limit_policies
-  WHERE scope = 'host' OR scope = (SELECT json_extract(data, '$.eventId') FROM candidate)
+  SELECT 'host' AS scope, limits_json FROM booking_limit_policies
+  WHERE scope = (SELECT COALESCE(id, 'host') FROM owner)
+  UNION ALL SELECT scope, limits_json FROM booking_limit_policies
+  WHERE scope = (SELECT json_extract(data, '$.eventId') FROM candidate)
 ),
 periods AS (
   SELECT json_extract(value, '$.name') AS name,
@@ -25,7 +31,7 @@ totals AS MATERIALIZED (
        AND booking.state IN ('confirmed', 'rescheduled')
        AND occurrence.start_at >= periods.start_at
        AND occurrence.start_at < periods.end_at
-       AND (policies.scope = 'host' OR booking.event_type_id = policies.scope)
+       AND CASE WHEN policies.scope = 'host' THEN ${personOfBooking("booking.id")} IS (SELECT id FROM owner) ELSE booking.event_type_id = policies.scope END
        AND booking.id IS NOT json_extract(candidate.data, '$.excludedBookingId')
     ) AS usage
   FROM policies CROSS JOIN periods CROSS JOIN candidate
@@ -55,6 +61,7 @@ WHERE invitee_gap.minutes > 0
     WHERE lower(trim(booking.invitee_email)) = json_extract(candidate.data, '$.inviteeEmail')
       AND booking.state IN ('confirmed', 'rescheduled')
       AND occurrence.is_current = 1 AND occurrence.blocks_time = 1
+      AND ${personOfBooking("booking.id")} IS (SELECT id FROM owner)
       AND booking.id IS NOT json_extract(candidate.data, '$.excludedBookingId')
       AND unixepoch(occurrence.start_at, 'subsec') * 1000
           < json_extract(candidate.data, '$.endMs') + invitee_gap.minutes * 60000

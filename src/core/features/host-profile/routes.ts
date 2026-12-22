@@ -23,16 +23,22 @@ export const hostProfileRoutes = new Hono<AppEnvironment>()
     .get("/api/public/profiles/:handle", validate("param", handleSchema), async (context) => {
       const profile = await context.get("services").hostProfile.getPublicProfile(context.req.valid("param").handle);
       if (!profile) return apiError(context, 404, "profile_not_found", "The requested public profile does not exist.");
-      return context.json({ profile: toPublicProfile(profile), eventTypes: await context.get("services").eventTypes.listPublicListedEventTypes() });
+      return context.json({ profile: toPublicProfile(profile), eventTypes: await context.get("services").eventTypes.listPublicListedEventTypes(profile.id) });
     })
     .get("/api/public/home/profile", async (context) => {
       const profile = await context.get("services").hostProfile.getProfile();
       return profile
-        ? context.json({ profile: toPublicProfile(profile), eventTypes: await context.get("services").eventTypes.listPublicListedEventTypes() })
+        ? context.json({ profile: toPublicProfile(profile), eventTypes: await context.get("services").eventTypes.listPublicListedEventTypes(profile.id) })
         : apiError(context, 404, "profile_not_found", "The public profile has not been configured.");
     })
     .get("/api/app/profile", async (context) => {
       const profile = await context.get("services").hostProfile.getProfile();
       return context.json(profile ?? null);
     })
-    .patch("/api/app/profile", validate("json", profileSchema), async (context) => context.json(await context.get("services").hostProfile.saveProfile(context.req.valid("json"))));
+    .patch("/api/app/profile", validate("json", profileSchema), async (context) => {
+      try { return context.json(await context.get("services").hostProfile.saveProfile(context.req.valid("json"))); }
+      catch (error) {
+        if (String(error).includes("person_handle_taken")) return apiError(context, 409, "handle_taken", "Another person here already has this page address.");
+        throw error;
+      }
+    });

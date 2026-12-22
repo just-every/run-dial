@@ -1,4 +1,5 @@
-import { transferredEvents } from "../core/features/bookings/delegation";
+import { theirEvents } from "./scheduling-access";
+import { personInput } from "./whose";
 import { z } from "zod";
 import { ToolRefusal } from "../../modules/agent-door/errors.ts";
 import type { ToolDefinition } from "../../modules/agent-door/types.ts";
@@ -9,6 +10,7 @@ import { missingEvent } from "./refusals";
 import { eventConfigurationTools } from "./event-configuration-tools";
 import { eventHoursTools } from "./event-hours-tools";
 import { eventIdInput,eventRecord,eventWrite,validateEventQuestions } from "./event-tool-support";
+import { without } from "../core/shared/without";
 import { arrayOutput,nativeTool,objectOutput,required,standard } from "./native-tool";
 
 export function eventTools(services: AppServices): ToolDefinition[] {
@@ -16,11 +18,11 @@ export function eventTools(services: AppServices): ToolDefinition[] {
   const editClauses = ["EVENT-001", "EVENT-002", "EVENT-003", "EVENT-004", "EVENT-011", "NOTIFY-009"];
   return [
     nativeTool({
-      ...read, name: "dial.event.list", title: "List event types", description: "List all native event types, including drafts and disabled offers.",
-      input: z.object({}).strict(), outputSchema: arrayOutput, clauses: ["EVENT-001"],
+      ...read, name: "dial.event.list", title: "List event types", description: "List a person's native event types, including drafts and disabled offers.",
+      input: z.object({ person: personInput }).strict(), outputSchema: arrayOutput, clauses: ["EVENT-001"],
       async run(_args, ctx) {
-        const transferred = await transferredEvents(ctx.db);
-        return { result: (await services.eventTypes.listEventTypes()).filter(event => !transferred.has(event.id)) };
+        const theirs = await theirEvents(ctx.db, ctx.whose);
+        return { result: (await services.eventTypes.listEventTypes()).filter(event => theirs(event.id)) };
       },
     }),
     nativeTool({
@@ -30,10 +32,10 @@ export function eventTools(services: AppServices): ToolDefinition[] {
     }),
     nativeTool({
       name: "dial.event.create", title: "Create draft event type", description: "Create a native draft. Omitted hours use Your hours, which start as Monday to Friday 09:00–17:00 host time if never set. Check the returned availability before publishing, which is a separate command.",
-      scope: "dial:write", readOnly: false, input: eventTypeCreationSchema.strict(), outputSchema: objectOutput,
+      scope: "dial:write", readOnly: false, input: eventTypeCreationSchema.strict().safeExtend({ person: personInput }), outputSchema: objectOutput,
       classes: ["standard"], clauses: editClauses, classify: () => standard(),
-      summary: args => ({ target: { name: args.title }, items: ["Create a draft event type", `Settings: ${JSON.stringify(args)}`] }),
-      run: async args => ({ result: await services.eventTypes.createEventType(args) }),
+      summary: (args, { named }) => ({ target: { name: args.title }, items: [`Create a draft event type${named ? ` for ${named.name}` : ""}`, `Settings: ${JSON.stringify(without(args, "person"))}`] }),
+      run: async (args, { whose }) => ({ result: await services.eventTypes.createEventType(without(args, "person"), whose?.id) }),
     }),
     nativeTool({
       name: "dial.event.duplicate", title: "Duplicate event type", description: "Copy a native event type into a new draft with its native settings and schedule binding.",
@@ -77,7 +79,8 @@ export function eventTools(services: AppServices): ToolDefinition[] {
       ...read, name: "dial.event.preview", title: "Read event preview", description: "Read the native public-shaped event preview with the configured host profile. bookingUrl is the public page, or null while the event is not live.",
       input: eventIdInput, outputSchema: objectOutput, clauses: ["EVENT-001", "PROFILE-001"],
       run: async (args, ctx) => {
-        const [eventType, profile, event] = await Promise.all([services.eventTypes.getEventTypePreview(args.id), services.hostProfile.getProfile(), eventRecord(services, args.id)]);
+        const event = await eventRecord(services, args.id);
+        const [eventType, profile] = await Promise.all([services.eventTypes.getEventTypePreview(args.id), services.hostProfile.getProfile(event)]);
         return { result: { profile: required(profile), eventType: required(eventType), bookingUrl: eligibleBookingUrl(ctx.origin, profile, event) } };
       },
     }),

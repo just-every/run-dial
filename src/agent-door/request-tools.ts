@@ -1,4 +1,5 @@
-import { transferredEvents } from "../core/features/bookings/delegation";
+import { theirEvents } from "./scheduling-access";
+import { personInput } from "./whose";
 import { z } from "zod";
 import type { ToolDefinition } from "../../modules/agent-door/types.ts";
 
@@ -20,13 +21,13 @@ export function requestTools(services: AppServices): ToolDefinition[] {
       name: "dial.requests.list", title: "List alternative-time requests", scope: "dial:read", readOnly: true,
       description: "List native alternative-time requests in submitted, handled or closed state. Output is paged up to 500 records, default 100; totalCount covers the full native result.",
       input: z.object({ state: z.enum(["submitted", "handled", "closed"]).optional(),
-        limit: z.number().int().min(1).max(500).default(100), offset: z.number().int().min(0).default(0) }).strict(),
+        limit: z.number().int().min(1).max(500).default(100), offset: z.number().int().min(0).default(0), person: personInput }).strict(),
       outputSchema: objectOutput, classes: ["sensitive"], clauses: ["REQUEST-003"], untrusted: true,
       classify: args => bookingReadClass(args.limit),
       async run({ state, limit, offset }, ctx) {
-        const transferred = await transferredEvents(ctx.db);
-        const requests = (await services.availabilityRequests.listForOperator(state)).filter(row => !transferred.has(row.eventTypeId));
-        return { result: { requests: requests.slice(offset, offset + limit).map(safeRequest), totalCount: requests.length, limit, offset } };
+        const theirs = await theirEvents(ctx.db, ctx.whose);
+        const requests = (await services.availabilityRequests.listForOperator(state)).filter(row => theirs(row.eventTypeId));
+        return { result: { ...(ctx.named ? { person: ctx.named } : {}), requests: requests.slice(offset, offset + limit).map(safeRequest), totalCount: requests.length, limit, offset } };
       },
     }),
     nativeTool({

@@ -55,6 +55,8 @@ export const applicationTables = [
   "booking_links",
   "booking_link_tokens",
   "booking_occurrences",
+  // TEAM-001: whose booking it is, as a link only; erased with its booking.
+  "booking_people",
   "booking_presentation",
   // PAY-001: amount, currency and Stripe references only; erased with its booking.
   "booking_payments",

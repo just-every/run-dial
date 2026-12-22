@@ -34,9 +34,9 @@ contract('DATA-003','saved API previews are inert; authenticated D1 apply resume
   const files=await saved(account),expected=JSON.parse(await readFile(new URL(`./move-in/fixtures/${account}.expected.json`,import.meta.url),'utf8'));
   if(account==='edges'){
    // Empty-install ground truth from the saved pages: Jan 5 and Jan 6 fit;
-   // Jan 6 15:15 overlaps, and the fourth booking belongs to a skipped event.
-   expected.eventTypes.slugs=['example-1','example-2'];expected.bookings.confirmed=2;
-   expected.bookingCounts.toImport=2;expected.bookingCounts.overlapping=1;
+   // Jan 6 15:15 overlaps, and the fourth booking keeps its time without its skipped event.
+   expected.eventTypes.slugs=['example-1','example-2'];expected.bookings.confirmed=3;
+   expected.bookingCounts.toImport=3;expected.bookingCounts.overlapping=1;
    expected.counts.bookings.imported=2;expected.counts.bookings.rejected=1;
   }
   const before=await native(rt),beforeRows=await ownedRows(rt),beforeEffects=await effectCounts(rt),allBefore=await databaseSnapshot(rt);const preview=await result(await rt.upload('preview',files));assertReport(preview.report);assert.deepEqual(preview.report.counts,expected.counts);assert.deepEqual(preview.report.bookingCounts,expected.bookingCounts);assert.deepEqual(await databaseSnapshot(rt),allBefore);assert.deepEqual(rt.calls,[]);

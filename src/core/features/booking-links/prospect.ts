@@ -1,4 +1,5 @@
 import { createOpaqueToken, deriveOpaqueToken, hashToken } from "../../platform/auth/tokens";
+import { transferredEvent } from "../../shared/people-sql";
 import { stableJson } from "../../shared/stable-json";
 import type { EventTypeRecord } from "../event-types";
 import type { ProfileRecord } from "../host-profile";
@@ -65,7 +66,7 @@ export async function matchesRecipient(secret: string, verifier: string, prospec
 // Only immediate, free confirmations can consume the link in the nonce
 // transaction. A pending host decision or payment must use its own native flow.
 export const offerableEvent = `e.status='published' AND e.request_only=0 AND e.approval_required=0
-  AND NOT EXISTS (SELECT 1 FROM api_event_hosts h WHERE h.event_type_id=e.id)
+  AND NOT ${transferredEvent("e.id")}
   AND NOT EXISTS (SELECT 1 FROM event_type_prices p WHERE p.event_type_id=e.id)
   AND NOT EXISTS (SELECT 1 FROM event_type_payment_terms p WHERE p.event_type_id=e.id
     AND (p.deposit_kind<>'none' OR p.late_cancel_fee_cents>0 OR p.no_show_fee_cents>0))`;

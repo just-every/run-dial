@@ -77,7 +77,8 @@ contract('DATA-001', 'a backup made by the listed release restores through rer i
             : table.name === 'event_types' && column === 'approval_required' ? 0
               : table.name === 'event_types' && column === 'approval_window_hours' ? 24
                 : table.name === 'event_types' && column === 'confirmation_language' ? 'en'
-                  : table.name === 'availability_schedules' && column === 'is_default' ? 1 : null;
+                  : table.name === 'availability_schedules' && column === 'is_default' ? 1
+                    : table.name === 'availability_schedules' && column === 'host_default' ? 0 : null;
           assert.equal((await DB.prepare(`SELECT count(*) AS n FROM ${quote(table.name)} WHERE ${quote(column)} IS NOT ?`).bind(defaultValue).first()).n, 0, `${label}: ${table.name}.${column} has its additive default`);
         }
         rows += expected.length;

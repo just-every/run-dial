@@ -2,7 +2,7 @@ import type { PublicProfileRecord } from "../host-profile";
 import { EmbedsRepository } from "./repository";
 
 export type EmbedPublicEventReader = { getPublicEvent(slug: string): Promise<{ slug: string } | undefined> };
-export type EmbedPublicProfileReader = { getPublicProfile(handle: string): Promise<PublicProfileRecord | undefined> };
+export type EmbedPublicProfileReader = { getPublicProfile(handle: string, slug?: string): Promise<PublicProfileRecord | undefined> };
 
 export class EmbedsService {
   constructor(
@@ -25,7 +25,7 @@ export class EmbedsService {
 
   async canEmbed(handle: string, slug: string, parentOrigin: string) {
     const [profile, event, origins] = await Promise.all([
-      this.hostProfiles.getPublicProfile(handle),
+      this.hostProfiles.getPublicProfile(handle, slug),
       this.eventTypes.getPublicEvent(slug),
       this.repository.listAllowedOrigins(),
     ]);

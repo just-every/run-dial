@@ -43,16 +43,23 @@ or skipped item. Download its JSON report, validated against
 | User name, zone, slug | Creates host only if none exists; saved profile stays |
 | Solo standard event | Draft title, plain description, default duration, color and visibility |
 | Several duration options | Default retained; alternatives reported as dropped |
-| Group, pooled, collective, ad hoc, poll | Skipped with reason |
+| Group, pooled, collective, ad hoc, poll | Skipped with reason; its bookings below still hold their time |
 | Text, multiline, single/multiple choice questions | Required/order retained; phone and disabled questions skipped; free other choice dropped |
 | Google conferencing, address, inbound host phone, custom HTTPS | First supported location retained; additional locations reported |
 | Other conferencing or custom prose | Draft requires a supported owner-chosen location |
 | Associated weekly windows and overrides | Copied to event; past overrides skipped |
+| Zone names such as Asia/Kolkata | Read under the one spelling Dial uses |
 | Schedule zone differs | Adopt source zone for new host or skip availability; change an existing host's zone in Profile first |
-| Undocumented schedule settings | Dial defaults: 15-minute increment, 240-minute notice, 60-day horizon, zero buffers, unlimited daily limit; all reported |
+| Undocumented schedule settings | Dial defaults: 15-minute increment, 240-minute notice, 60-day horizon, zero buffers, unlimited daily limit; all reported, with any time before or after that the bookings themselves show |
 | Active future event, one active invitee | Confirmed Imported booking; actual occupied times, answers and source location |
-| Past, canceled, multiple invitees, skipped event | Skipped and counted |
+| Active future booking on a skipped or deleted event type | Confirmed Imported booking without an event type; the same time, person and answers |
+| Added guests | Named in the report and left with the source; the booking arrives |
+| Missing place or invitee time zone | The booking arrives; the report says what to find |
+| Time before or after that runs into a neighbor | Both bookings arrive, as the source holds them |
+| Several invitees (a class) | Not held; the report gives the time to close in Dial before you publish |
+| Past or canceled | Skipped and counted |
 | Overlapping confirmed booking | Rejected, named and timed in host zone |
+| Time a customer is paying for, has been offered or has asked for in Dial | Not held, with the reason; a later capture brings it in if the hold ends unused |
 
 Choose a location, zone or skipped event, then preview again. The first preview upload
 captures its as-of instant; selecting files alone does not capture it. Repeated
@@ -113,12 +120,12 @@ capture of the same Calendly account previews as a **catch-up**:
   message and nothing saved.
 
 The catch-up preview also compares every imported booking that is still in the
-future with the new capture and lists one difference for each:
+future, at either scheduler, with the new capture and lists one difference for each:
 
 | Difference | What Dial does |
 | --- | --- |
 | Unchanged | Nothing |
-| Moved at source | Shows both times in your zone. Calendly reschedules by canceling the old event and booking a new one; that new event is listed here, not imported as a second booking. Keep the Dial time, or reschedule in Bookings (the ordinary reschedule emails the invitee). |
+| Moved at source | Shows both times in your zone. Calendly reschedules by canceling the old event and booking a new one; that new event is listed here, not imported as a second booking. Someone who moved twice is listed once, at the time that stands. Keep the Dial time, reschedule in Bookings (the ordinary reschedule emails the invitee), or have an agent follow the move without an email. |
 | Canceled at source | **Release this time** cancels the Dial booking, frees its time and buffers and records you and the reason in history without emailing the invitee, because Calendly already told them. Or cancel in Bookings, which sends one ordinary cancellation email, or keep it. |
 | Invitee changed | Keep the Dial booking, or change it in Bookings |
 | No longer in the capture | Keep it, or cancel it in Bookings |
@@ -148,23 +155,50 @@ contacts or changes your Calendly account; closing it is your step.
 
 ## Cutover day
 
-In the order an owner actually does it:
+Two open booking pages can sell one time twice, because neither scheduler sees
+the other's bookings. So Calendly stops taking new bookings before Dial starts:
 
-1. Keep Calendly live. Nothing below touches it.
-2. Capture and preview: run the download command, select the files and read the
-   report, losses and rejected overlaps.
-3. Apply as drafts. Imported event types stay drafts; imported bookings hold time
-   silently.
-4. Publish the event types you checked, once Google Calendar and the sending
-   address are connected.
-5. Update your links: download the list under Switch over and replace the old
-   Calendly links on your site, signatures and email templates.
-6. Catch up: capture again and apply the catch-up to bring across bookings made
-   since.
-7. Resolve the differences: release, keep, cancel or reschedule each one.
-8. Wait for the safe-to-close date shown under Switch over, catching up again if
-   people still book through old links.
-9. Close Calendly last.
+1. Capture and preview: run the download command, select the files and read the
+   report, losses and rejected overlaps. Calendly stays open.
+2. Apply as drafts. Imported event types stay drafts; imported bookings hold time
+   silently. Set the buffers, notice and limits that no capture contains, and
+   connect Google Calendar and the sending address.
+3. Turn your event types off in Calendly. Keep the account. Check one existing
+   booking's change link there first, since Dial cannot see how it answers.
+4. Capture again and apply the catch-up, for bookings made since. Resolve each
+   difference, and close every time the report says Dial does not hold.
+5. Publish the event types you checked.
+6. Update your links: download the list under Switch over and replace the old
+   Calendly links on your site, signatures and email templates. An old link
+   never forwards to Dial. A pooled or team link has no Dial page until you
+   make an event type for it.
+7. Catch up again while people still move or cancel through Calendly. It alone
+   reminds them; Dial sends moved-in bookings no confirmation and no reminder.
+8. Wait for the safe-to-close date shown under Switch over, then close Calendly.
+
+## Let an agent do it
+
+A company agent with the `dial:move-in` scope can do every step that happens in
+Dial, under your company policy. `dial.move_in.preview` reads the files without
+writing. `dial.move_in.prepare` saves the reviewed plan. `dial.move_in.apply`
+brings it in, and is the step to hold for approval if you want to decide. It
+names only the saved plan, so an approval shows counts and no customer details.
+The yes can come days later: a request waits as long as your policy says, up to
+30 days. The plan still holds what Calendly held when it was captured, so capture
+again and apply that catch-up before you publish. If somebody has booked one of
+its times in Dial meanwhile, or is paying for it, has been offered it or has asked
+for it, the step is refused and says which; undo the job, then preview and prepare
+again, and that booking is listed as not held.
+`dial.move_in.status` gives old links, open differences and the switch-over
+order. `dial.move_in.settle` follows, releases or keeps one difference, and
+`dial.move_in.undo` takes a move back out. An agent call carries up to 1 MiB of
+files; use Settings for more.
+
+Your part is the Calendly account: the access token for the capture, turning its
+event types off, and closing it. A move fills the calendar of the first person in
+this Dial; it cannot yet fill another person's. With several people, `preview`
+and `prepare` need `person` naming the first person. Calendly's responses have no
+list of people who asked not to be contacted. Give that list to your agent.
 
 ## Erasure, archives and limits
 

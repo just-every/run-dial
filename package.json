@@ -1,6 +1,6 @@
 {
   "name": "dial",
-  "version": "0.5.22",
+  "version": "0.5.23",
   "private": true,
   "repository": {
     "type": "git",
@@ -38,7 +38,7 @@
     "deps": "rer install",
     "rer": "rer",
     "build:app": "node scripts/render-wrangler.mjs && vite build",
-    "verify:build-output": "node scripts/assert-build-output.mjs && node --test tests/agent-door/campaign-attendance.test.mjs",
+    "verify:build-output": "node scripts/assert-build-output.mjs && node --test tests/agent-door/campaign-attendance.test.mjs tests/agent-door/move-in-agent.test.mjs tests/agent-door/several-people.test.mjs",
     "deployment-spec:generate": "node scripts/projects/deployment-spec.mjs generate",
     "deployment-spec:check": "node scripts/projects/deployment-spec.mjs check",
     "verify:app": "node scripts/verify.mjs",

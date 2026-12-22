@@ -92,7 +92,7 @@ export async function groupSeatArchiveJourney() {
     const activeSeats = db => db.prepare("SELECT booking.id,booking.invitee_email,occurrence.start_at,occurrence.end_at FROM bookings booking JOIN booking_occurrences occurrence ON occurrence.booking_id=booking.id WHERE booking.event_type_id=? AND booking.state IN ('confirmed','rescheduled') AND occurrence.is_current=1 AND occurrence.blocks_time=1 ORDER BY booking.id").all(eventId);
     assert.equal(activeSeats(target.db).length, 2);
     assert.deepEqual(activeSeats(target.db), activeSeats(source.db), 'restoration retains the same occupied seats and invitees');
-    for (const [name, rows] of Object.entries(control)) assert.deepEqual(target.db.prepare(`SELECT * FROM ${quote(name)} WHERE ${name === 'bookings' ? 'id' : 'booking_id'}=?`).all(originalBooking.id).map(row => ({ ...row })), rows.map(row => canonicalRow(name, row)), 'the original control booking survives group restoration');
+    for (const [name, rows] of Object.entries(control)) assert.deepEqual(target.db.prepare(`SELECT * FROM ${quote(name)} WHERE ${name === 'bookings' ? 'id' : 'booking_id'} IN (SELECT value FROM json_each(?))`).all(JSON.stringify(control.bookings.map(row => row.id))).map(row => ({ ...row })), rows.map(row => canonicalRow(name, row)), 'the original control bookings survive group restoration');
     for (const id of ids) {
       assert.deepEqual(target.db.prepare('SELECT * FROM booking_answers WHERE booking_id=?').all(id), source.db.prepare('SELECT * FROM booking_answers WHERE booking_id=?').all(id));
       const reminder = target.db.prepare('SELECT state,payload_json FROM delivery_outbox WHERE booking_id=?').get(id);

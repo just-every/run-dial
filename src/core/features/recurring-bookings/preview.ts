@@ -11,7 +11,7 @@ const fixedLocations = new Set(["fixed_link", "phone", "in_person", "custom"]);
 /** Advisory only: no booking command, provider capability or persistent state is used. */
 export async function previewWeeklySeries(db: D1Database, services: PreviewDependencies, handle: string, slug: string, proposal: RecurringPreviewInput, now = new Date()) {
   const [profile, event] = await Promise.all([
-    services.hostProfile.getPublicProfile(handle),
+    services.hostProfile.getPublicProfile(handle, slug),
     services.eventTypes.resolvePublishedEventForPublicRequest(slug),
   ]);
   if (!profile || !event) return { kind: "not_found" as const };

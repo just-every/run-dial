@@ -12,7 +12,7 @@ export function eligibleBookingUrl(publicOrigin: string, profile: ProfileRecord 
   return bookingUrl(publicOrigin, profile!, event);
 }
 
-/** The event's public booking link; live once the event is published. */
+/** The event's public booking link, on the page of the person whose event it is; live once the event is published. */
 export function bookingUrl(publicOrigin: string, profile: ProfileRecord, event: EventTypeRecord) {
-  return new URL(`/book/${profile.handle}/${event.slug}`, publicOrigin).href;
+  return new URL(`/book/${event.person?.handle ?? profile.handle}/${event.slug}`, publicOrigin).href;
 }

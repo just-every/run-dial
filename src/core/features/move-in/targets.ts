@@ -4,6 +4,9 @@ import { canonicalJson, sha256 } from '../../../../modules/import-kit/src/proven
 import { json, type NativeValue, type Row } from './model';
 import { conjunction } from './native-predicates';
 import { approvalHoldPredicate } from '../availability';
+import { offeredHoldPredicate } from '../booking-links';
+import { paymentHoldPredicate } from '../payments';
+import { personOfBooking, personOfEvent } from '../../shared/people-sql';
 import { assertCustodyColumns, includeCustodyTable } from './custody-tables';
 const groups:Record<string,Record<string,string>>={
  profile:{host_profiles:'id',profile_focus_areas:'profile_id',social_proof_entries:'profile_id'},
@@ -25,6 +28,12 @@ function sourceRows(table:string,rows:Row[]){
  return rows;
 }
 function value(row:TargetRow){return row.value as unknown as NativeValue;}
+/** True while no booking or live hold (approval, payment, offered time) in Dial overlaps a moved-in booking's time on the calendar it goes to. */
+export function timeFree(booking:Row,occurrence:Row):D1Sql{
+ const calendar={eventId:booking.event_type_id as string|null},from=String(occurrence.occupied_start_at),to=String(occurrence.occupied_end_at);
+ const holds=[approvalHoldPredicate(calendar,from,to),paymentHoldPredicate(calendar,from,to),offeredHoldPredicate(calendar,from,to)];
+ return {sql:`NOT EXISTS(SELECT 1 FROM booking_occurrences o JOIN bookings b ON b.id=o.booking_id WHERE o.is_current=1 AND o.blocks_time=1 AND b.state IN ('confirmed','rescheduled') AND o.start_at<? AND o.end_at>? AND ${personOfBooking('b.id')} IS ${personOfEvent('?')}) AND ${conjunction(holds.map(hold=>hold.sql))}`,params:[occurrence.end_at,occurrence.start_at,booking.event_type_id,...holds.flatMap(hold=>hold.params)]};
+}
 // Migration 0042 gives historical bookings a calendar obligation of 1. Recover
 // the old representation only when its COMPLETE value matches retained custody;
 // explicitly authored 0/1 and every later native edit keep their actual values.
@@ -113,9 +122,9 @@ export const importTargets:D1TargetAdapter={
   }
   if(row.targetKind==='booking'){
    const booking=value(row).tables.bookings[0],occurrence=value(row).tables.booking_occurrences[0];
-   const approvalGuard=approvalHoldPredicate(String(occurrence.occupied_start_at),String(occurrence.occupied_end_at));
+   const free=timeFree(booking,occurrence);
    // Fail the complete atomic kit batch if another native confirmation won after preview.
-   statements.unshift({sql:`INSERT INTO move_in_guard(ok) SELECT CASE WHEN NOT EXISTS(SELECT 1 FROM booking_occurrences o JOIN bookings b ON b.id=o.booking_id WHERE o.is_current=1 AND o.blocks_time=1 AND b.state IN ('confirmed','rescheduled') AND o.occupied_start_at<? AND o.occupied_end_at>?) AND EXISTS(SELECT 1 FROM event_types WHERE id=?) AND ${approvalGuard.sql} THEN 1 ELSE 0 END`,params:[occurrence.occupied_end_at,occurrence.occupied_start_at,booking.event_type_id,...approvalGuard.params]});
+   statements.unshift({sql:`INSERT INTO move_in_guard(ok) SELECT CASE WHEN ${free.sql} AND (? IS NULL OR EXISTS(SELECT 1 FROM event_types WHERE id=?)) THEN 1 ELSE 0 END`,params:[...free.params??[],booking.event_type_id,booking.event_type_id]});
    statements.push({sql:'DELETE FROM move_in_guard'});
   }
   statements.push({sql:'INSERT INTO move_in_targets(kind,id,revision) VALUES(?,?,?)',params:[row.targetKind,row.targetId,row.revision]});return statements;
@@ -149,6 +158,10 @@ export const importTargets:D1TargetAdapter={
    if(kind==='profile'){
     const rows=(await db.prepare('SELECT id FROM event_types ORDER BY id').all<{id:string}>()).results;guards.push({sql:'(SELECT json_group_array(id) FROM (SELECT id FROM event_types ORDER BY id))=?',params:[JSON.stringify(rows.map(r=>r.id))]});
     for(const event of rows){const related=effects.find(e=>e.expected.targetKind==='event'&&e.expected.targetId===event.id);dependencies.push({requiredEffectId:effect.provenance.id,...(related?{dependentEffectId:related.provenance.id}:{}),cause:{table:'event_types',recordId:event.id},evidence:json({reason:'Host has an event type.'})});}
+    // An added person works beside this profile, with or without events of their own.
+    const added='SELECT id FROM api_hosts WHERE handle IS NOT NULL AND removed_at IS NULL ORDER BY id';
+    const people=(await db.prepare(added).all<{id:string}>()).results;guards.push({sql:`(SELECT json_group_array(id) FROM (${added}))=?`,params:[JSON.stringify(people.map(r=>r.id))]});
+    for(const person of people)dependencies.push({requiredEffectId:effect.provenance.id,cause:{table:'api_hosts',recordId:person.id},evidence:json({reason:'Another person works in this Dial.'})});
    }
   }
   return {observations,dependencies,guards:guards.length?guards:[{sql:'(SELECT count(*) FROM move_in_targets)>=0'}]};

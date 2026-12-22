@@ -65,7 +65,7 @@ export async function recurringTargets(services: AppServices, id: string) {
   const event = await eventRecord(services, id);
   const schedule = await services.namedSchedules.forEvent(id);
   if (!schedule) return [event];
-  const hours = await services.yourHours.read();
+  const hours = await services.yourHours.read(event.person?.id ?? null);
   const uses = schedule.isDefault ? "yours" : schedule.id;
   const ids = new Set(hours.events.filter(item => item.uses === uses).map(item => item.id));
   return (await services.eventTypes.listEventTypes()).filter(item => ids.has(item.id));

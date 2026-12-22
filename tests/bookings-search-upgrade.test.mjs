@@ -57,7 +57,7 @@ test('native D1 migration upgrades populated pre-0030 data without changing any 
     const row = await runtime.env.DB.prepare("SELECT invitee_name,invitee_email,invitee_name_folded,invitee_email_folded FROM bookings WHERE id='bookings-1'").first();
     assert.equal(row.invitee_name_folded, foldBookingSearch(row.invitee_name));
     assert.equal(row.invitee_email_folded, foldBookingSearch(row.invitee_email));
-    assert.equal((await runtime.env.DB.prepare('SELECT count(*) AS n FROM bookings b JOIN booking_occurrences o ON b.current_occurrence_id=o.id').first()).n, 1, 'the prior booking retains its current occurrence');
+    assert.equal((await runtime.env.DB.prepare('SELECT count(*) AS n FROM bookings b JOIN booking_occurrences o ON b.current_occurrence_id=o.id').first()).n, 2, 'each prior booking retains its current occurrence');
     const authority = await runtime.signIn();
     for (const query of ['STRASSE', 'ςςς', '\0élodie']) {
       const response = await runtime.request('/api/app/bookings?' + new URLSearchParams({ query }), { cookie: authority.cookie });

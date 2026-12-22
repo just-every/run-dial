@@ -91,9 +91,9 @@ export function capacityTool(services: AppServices): ToolDefinition {
       ? [...standard(), ...bookingReadClass(args.customerBooking.id ? 1 : maxCustomerBookings)] : standard(),
     async run(args, ctx) {
       required(await nativeEvent(ctx.db, args.eventTypeId));
-      const profile = await services.hostProfile.getProfile();
-      if (!profile) throw refusal("host_profile_required");
       const event = await eventRecord(services, args.eventTypeId);
+      const profile = await services.hostProfile.getProfile(event);
+      if (!profile) throw refusal("host_profile_required");
       if (event.status !== "published" || event.requestOnly) throw refusal("event_unavailable");
       const durationMinutes = resolveEventDuration(event, args.durationMinutes);
       if (durationMinutes === undefined) throw refusal("invalid_duration");

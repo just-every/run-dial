@@ -11,7 +11,7 @@ export function withPrivateRequest<T>(request: Request, bindings: AppBindings, s
   // These immutable inputs are shared only inside this HTTP read, never across navigations.
   const profile = services.hostProfile.getProfile.bind(services.hostProfile);
   let profileRead: ReturnType<typeof profile> | undefined;
-  services.hostProfile.getProfile = () => profileRead ??= profile();
+  services.hostProfile.getProfile = of => of?.person ? profile(of) : profileRead ??= profile();
   const events = services.eventTypes.listEventTypes.bind(services.eventTypes);
   let eventRead: ReturnType<typeof events> | undefined;
   services.eventTypes.listEventTypes = () => eventRead ??= events();

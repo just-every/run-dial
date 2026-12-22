@@ -2,6 +2,7 @@
 // persistence and storage services directly in the server's app composition.
 export type { HostProfileService } from "./service";
 export type { HostProfileRepository } from "./repository";
+export type { Obligation, PeopleRepository, Person } from "./people";
 export { toPublicProfile } from "./public";
 export { readProfile } from "./read-profile";
 export type { ProfileInput, ProfileRecord } from "./repository";

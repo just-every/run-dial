@@ -14,7 +14,7 @@ export class HostSetupService {
     const [profile, events, reports] = await Promise.all([this.profiles.getProfile(), this.events.listEventTypes(), this.repository.reports()]);
     if (!validHostProfile(profile) || !profile) return { kind: "not_ready" as const, missing: ["host_profile"] };
     const missing = new Set<string>();
-    for (const event of events) {
+    for (const event of events.filter(event => !event.person)) {
       const url = eligibleBookingUrl(this.publicOrigin, profile, event);
       if (!url || !reports.some(report => report.eventTypeId === event.id && report.canonicalUrl === url)) continue;
       const readiness = await this.events.completionReadiness(event);
@@ -36,7 +36,7 @@ export class HostSetupService {
   }
 
   async reportCopy(eventId: string, submittedUrl: string) {
-    const [profile, event] = await Promise.all([this.profiles.getProfile(), this.events.getEventType(eventId)]);
+    const event = await this.events.getEventType(eventId), profile = await this.profiles.getProfile(event);
     if (!event) return { kind: "event_not_found" as const };
     const url = eligibleBookingUrl(this.publicOrigin, profile, event);
     if (!url || !profile) return { kind: "link_not_eligible" as const };

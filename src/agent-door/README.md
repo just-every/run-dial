@@ -607,6 +607,91 @@ rate guard in `admission.ts` stays active. Deferred provider work needs native
 operation identity and fresh continuation authorization at dispatch through
 `operation.ts`. Dial's ordinary outbox does not supply that proof.
 
+## Several people in one Dial
+
+The scopes stay `dial:read` and `dial:write`. With one person nothing changes and
+`person` can be left out.
+
+1. Save the first person with `dial.profile.save`, then add each other person with
+   `dial.people.add`. `dial.people.list` gives every id and handle.
+2. Name the person in `person`, by id or handle, on every tool that has it: profile,
+   hours, time off, limits, events, booking lists, reports, polls and links. Tools
+   that take an event or booking id already know whose it is.
+3. A call that names nobody is refused with `person_required` and the `people` to
+   choose from. If you were not told whose it is, ask. Dial never picks.
+4. Read `person` in the answer to check whose it is. A record without `person`
+   belongs to the first person.
+5. `dial.people.remove` is refused with `person_has_bookings` and lists what is
+   ahead. Cancel each, or book it with someone else and then cancel it: a new time
+   alone keeps the person. The same handle in `dial.people.add`
+   brings the person back with their events unpublished.
+
+`dial.shared_pages.save` makes one public page over an event type of each person.
+A time is offered when at least one is free. The booking goes to the free person
+with the fewest bookings ahead, and `dial.bookings.read` gives the reason in the
+`created` history entry. Each person's event types must match in durations,
+questions and policy. `dial.shared_pages.list` says in `issues` why someone is not
+offered now, for example after their event type changed. Customers book on the page.
+To book for one, use one person's event type with `dial.bookings.create`. Two people
+can be booked at the same time, so give each their own meeting link.
+
+Event slugs are unique across everyone. The connected calendar, Google Meet and
+the avatar belong to the first person, so check another person's outside
+appointments with them. Host copies of mail go to the operators, not to the
+person. API credentials and webhooks cannot be limited to an added person.
+
+#### Go back to 0.5.22
+
+Restore the signed 0.5.22 build on the same store and keep migration 0110. Do not
+redeploy from a 0.5.22 source checkout: its migration step refuses the newer store
+(`changed-or-uncertain-migration-history`). Do steps 1 to 4 first, on 0.5.23.
+
+1. Settle or reject waiting approvals. For each added person, clear their future
+   bookings: cancel each one (to keep the customer, first book them with someone
+   else) or wait until it has passed. Moving it is not enough. Settle their
+   payments.
+2. Remove each added person with `dial.people.remove`. It disables their events
+   and revokes their links. If nobody was added beyond the first person, skip
+   steps 1 and 2 apart from the approvals.
+3. If you have moved-in bookings, turn reminder rules off. 0.5.22 mails them.
+4. Wait until no mail is waiting (`dial.delivery.list`). Answer customer erasure
+   requests and take an export now: 0.5.22 refuses both on this store.
+5. Restore signed 0.5.22. Shared pages answer 404 there, and there are no people,
+   shared page or move-in tools. List the tools again.
+
+If added people are left in place, 0.5.22 lists their events on the first
+person's page and opens them at `/book/<first person>/<their event>`. A customer
+can book one, mail about their bookings names the first person, and their
+bookings block the first person's times. Disabling their events is not enough.
+
+To come back, restore 0.5.23 and add each person with the same handle. Their past
+bookings are still theirs. Publish their events again and remake shared pages.
+
+## Move a host in from another scheduler
+
+Moving in has its own scope, `dial:move-in`. A scope for reading or booking does
+not cover it. With several people, `person` says whose calendar the files are.
+Only the first person's can be moved in. The files, the losses and the cutover order are in
+[Moving in](../../docs/importing.md).
+
+1. Call `dial.move_in.preview` with every saved file. It writes nothing. Compare
+   `bookings`, `notHeld` and `eventTypes` with what the old scheduler shows.
+2. Call `dial.move_in.prepare` with the same files. It returns `jobId` and
+   `fingerprint`. The schedule is unchanged.
+3. Call `dial.move_in.apply` until `state` is `completed`. A policy that holds
+   `live` work asks a person once, before the first step. The request names the saved plan and counts,
+   never the files.
+4. Read `dial.move_in.status` and follow its `order`. Publish only after the old
+   event types are off and the last capture is in.
+5. For each open difference call `dial.move_in.settle`: `follow` a move,
+   `release` a cancellation, or `keep`. Nobody is written to, because the old
+   scheduler told them.
+
+The old scheduler still owns the confirmation, change link and reminders of every
+moved-in booking. `dial.bookings.reschedule` and `dial.bookings.cancel` refuse
+those with `moved_in_booking`. Attendance marks work, with or without an event type.
+A booking Dial has already written to the invitee about cannot be followed.
+
 ## Carry bookings to a CRM or other system
 
 Dial does not need to know which system you keep deals in, or that you keep
@@ -742,7 +827,7 @@ explanation. Ask the host about it and do not guess.
 
 ### Report on a week of calls
 
-An installation has one host, so ask each salesperson's installation in turn and
+Ask for each salesperson in turn, by `person` when they share an installation, and
 add the answers. Use host dates.
 
 1. Mark attendance as calls end, from what the salesperson or meeting record says.
@@ -815,7 +900,7 @@ The following families remain undeclared.
   native connector/owner operations. Their complete typed per-run provider configurations and native grant witnesses
   have not been declared or proven. No fake authority or receipt is substituted.
 
-OAuth, installation, import, avatar/file upload and other person-only operations
+OAuth, installation, connected imports, avatar/file upload and other person-only operations
 are explicit clause-backed `notTools`. Target-only agent solvers and follow-up
 jobs from AGENT-002 onward are not claimed as existing native tools.
 

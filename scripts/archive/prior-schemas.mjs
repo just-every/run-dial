@@ -14,6 +14,10 @@ const invitation = json.prepare("SELECT CASE WHEN json_type(?1, '$.invitationMan
 export const rowUpgrades = {
   // An older profile never stated a country; NULL leaves phone numbers to its time zone.
   'core/0111_business_country.sql': (table, row) => table === 'host_profiles' ? { ...row, country: null } : row,
+  // Everything in an earlier archive is the first person's; its API host partitions and teams have no page.
+  'core/0110_people.sql': (table, row) => table === 'api_hosts' ? { ...row, handle: null, name: null, title: null, biography: null, timezone: null, focus_areas_json: '[]', social_proof_json: '[]', removed_at: null }
+    : table === 'availability_schedules' ? { ...row, host_id: null, host_default: 0 }
+    : table === 'teams' ? { ...row, handle: null, slug: null, page_title: null, page_description: null } : row,
   // Approvals and reviews are installation-local and never archived.
   'core/0108_agent_saved_authority.sql': (_table, row) => row,
   // Existing applications have no authority to supply opportunity associations.

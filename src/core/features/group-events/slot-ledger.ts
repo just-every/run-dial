@@ -1,3 +1,5 @@
+import { personOfBooking, personOfEvent } from "../../shared/people-sql";
+
 /** Confirmed current occurrences are the durable seat ledger. Cancelling or erasing one
  * booking releases only that booking's seat, in the existing booking transaction. */
 type Placement = {
@@ -19,6 +21,7 @@ export function slotLedgerPredicate(input: Placement) {
         AND existing.state IN ('confirmed', 'rescheduled')
         AND (? IS NULL OR existing.id <> ?)
         AND occurrence.occupied_start_at < ? AND occurrence.occupied_end_at > ?
+        AND ${personOfBooking("existing.id")} IS ${personOfEvent("?")}
         AND NOT (
           existing.event_type_id IS ? AND occurrence.start_at = ? AND occurrence.end_at = ?
           AND occurrence.occupied_start_at = ? AND occurrence.occupied_end_at = ?
@@ -29,10 +32,11 @@ export function slotLedgerPredicate(input: Placement) {
       WHERE o.is_current = 1 AND o.blocks_time = 1 AND b.state IN ('confirmed', 'rescheduled')
         AND b.event_type_id = ? AND o.start_at = ? AND o.end_at = ?
         AND (? IS NULL OR b.id <> ?)
-    ) < COALESCE((SELECT group_capacity FROM event_types WHERE id = ?), 1)`,
-    params: [excluded, excluded, input.occupiedEndAt, input.occupiedStartAt,
+    ) < COALESCE((SELECT group_capacity FROM event_types WHERE id = ?), 1)
+    AND NOT EXISTS (SELECT 1 FROM api_hosts WHERE id = ${personOfEvent("?")} AND removed_at IS NOT NULL)`,
+    params: [excluded, excluded, input.occupiedEndAt, input.occupiedStartAt, input.eventId,
       input.eventId, input.startAt, input.endAt, input.occupiedStartAt, input.occupiedEndAt, input.eventId,
-      input.eventId, input.startAt, input.endAt, excluded, excluded, input.eventId],
+      input.eventId, input.startAt, input.endAt, excluded, excluded, input.eventId, input.eventId],
   };
 }
 

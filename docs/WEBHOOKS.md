@@ -60,7 +60,7 @@ Erasure cannot recall a payload the receiver already accepted. Manage that recei
 
 ## Team setup and routing event sources
 
-The current team foundation associates event types with the installation's one actual host. It does not implement a full multi-host team scheduling product or a team management interface. Configure the host profile first. GET `/api/app/teams` lists teams with `hostId` and `eventTypeIds`. POST `/api/app/teams` creates a team with a name and existing event-type IDs:
+A team groups event types, which can belong to different people. With an address it is also a [shared booking page](booking-page.md#more-than-one-person), which an agent makes. There is no team management interface. Host scope covers the first person only; to follow another person's bookings, use a team of their event types. Configure the host profile first. GET `/api/app/teams` lists teams with `hostId` and `eventTypeIds`. POST `/api/app/teams` creates a team with a name and existing event-type IDs:
 
 ```json
 {
