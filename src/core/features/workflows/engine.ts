@@ -2,7 +2,7 @@ import { createId } from "../../shared/ids";
 import type { RuntimeEnvironment } from "../../shared/runtime-env";
 
 type Candidate={workflowId:string;version:number;operatorId:string;subject:string;text:string;bookingId:string;occurrenceId:string;inviteeEmail:string};
-/** Only explicit owner-enabled rules can queue mail, and only for bookings made after that enablement. */
+/** Only explicit owner-enabled rules can queue mail, and only for bookings made after that enablement. A moved-in booking keeps its old scheduler's creation time and gets none. */
 export async function runWorkflows(db:D1Database,_runtime?:RuntimeEnvironment,now=new Date()) {
  const timestamp=now.toISOString();
  const candidates=(await db.prepare(`SELECT r.id AS workflowId,r.version,r.operator_id AS operatorId,r.subject,r.text,
@@ -10,7 +10,7 @@ export async function runWorkflows(db:D1Database,_runtime?:RuntimeEnvironment,no
   FROM workflow_rules r JOIN oa_operators owner ON owner.id=r.operator_id
   JOIN bookings b ON b.event_type_id=r.event_type_id
   WHERE r.enabled=1 AND r.removed_at IS NULL AND r.enabled_at IS NOT NULL
-   AND owner.status='active' AND owner.role='owner'
+   AND owner.status='active' AND owner.role='owner' AND b.imported=0
    AND b.created_at>=r.enabled_at AND b.created_at>=r.created_at AND b.created_at<=?
    AND b.state IN ('confirmed','rescheduled')
    AND NOT EXISTS(SELECT 1 FROM workflow_dispatches d WHERE d.workflow_id=r.id AND d.booking_id=b.id)
@@ -27,7 +27,7 @@ export async function runWorkflows(db:D1Database,_runtime?:RuntimeEnvironment,no
     JOIN oa_operators owner ON owner.id=r.operator_id JOIN bookings b ON b.event_type_id=r.event_type_id
     WHERE r.id=? AND r.version=? AND r.enabled=1 AND r.removed_at IS NULL
      AND owner.status='active' AND owner.role='owner'
-     AND b.id=? AND b.current_occurrence_id=? AND b.state IN ('confirmed','rescheduled')
+     AND b.id=? AND b.imported=0 AND b.current_occurrence_id=? AND b.state IN ('confirmed','rescheduled')
      AND b.created_at>=r.enabled_at AND b.created_at>=r.created_at`)
     .bind(id,outboxId,timestamp,candidate.workflowId,candidate.version,candidate.bookingId,candidate.occurrenceId),
    db.prepare(`INSERT OR IGNORE INTO delivery_outbox
