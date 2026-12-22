@@ -9,7 +9,7 @@ import { startPaymentRuntime } from "./booking-wire/payment-runtime.mjs";
 import { paymentFetch } from "./booking-wire/payment-request.mjs";
 
 // The production app in the booking-wire Worker, with Stripe synthetic at the HTTP edge.
-async function host(t, port) {
+async function host(t, port, eventSettings = {}) {
   const state = await mkdtemp(resolve(tmpdir(), "dial-move-holds-")), origin = `http://127.0.0.1:${port}`;
   let runtime, cookie;
   t.after(async () => { await runtime?.dispose(); await rm(state, { recursive: true, force: true }); });
@@ -32,7 +32,7 @@ async function host(t, port) {
   await data("/__fixtures/setup", {});
   await call("/__fixtures/payments/connect", { accountId: "acct_wirehost" }, 204);
   const published = async (slug, price) => {
-    const event = await data("/api/app/event-types", { slug, title: `Synthetic ${slug}`, description: "A working session.", durationMinutes: 60, color: "#176b5a", locationType: "fixed_link", locationLabel: "Video room", locationValue: "https://meet.example.test/room", listed: true, alternativeRequestsEnabled: false, slotIncrementMinutes: 60, minimumNoticeMinutes: 0, bookingHorizonDays: 365, beforeBufferMinutes: 0, afterBufferMinutes: 0, hostDayBookingLimit: null, questions: [], availability: Array.from({ length: 7 }, (_, weekday) => ({ weekday, startMinute: 0, endMinute: 1440 })) }, 201);
+    const event = await data("/api/app/event-types", { slug, title: `Synthetic ${slug}`, description: "A working session.", durationMinutes: 60, color: "#176b5a", locationType: "fixed_link", locationLabel: "Video room", locationValue: "https://meet.example.test/room", listed: true, alternativeRequestsEnabled: false, slotIncrementMinutes: 60, minimumNoticeMinutes: 0, bookingHorizonDays: 365, beforeBufferMinutes: 0, afterBufferMinutes: 0, hostDayBookingLimit: null, questions: [], availability: Array.from({ length: 7 }, (_, weekday) => ({ weekday, startMinute: 0, endMinute: 1440 })), ...eventSettings }, 201);
     if (price) await data(`/api/app/event-types/${event.id}/price`, { amountCents: price, durationPrices: [] }, 200, "PUT");
     await data(`/api/app/event-types/${event.id}/publish`, {});
     return { ...event, book: `/api/public/book/dial-host/${slug}` };
@@ -58,6 +58,14 @@ async function host(t, port) {
     return { charged: session.payment_status, hold: hold.state, reason: hold.ended_reason, booked: rows.bookings.filter(row => row.id === hold.booking_id).length };
   }
   const paidAndBooked = { charged: "paid", hold: "confirmed", reason: null, booked: 1 };
+
+  /** An ordinary visitor booking a free time: the status that stops them, or 201. */
+  async function visit(startAt, email = "visitor@example.invalid") {
+    const selection = await call(`${free.book}/selection`, { startAt, inviteeTimezone: "UTC" }, null);
+    if (selection.status !== 201) return selection.status;
+    const { nonce } = await selection.json();
+    return (await call(`${free.book}/confirm`, { nonce, startAt, inviteeTimezone: "UTC", name: "Ordinary visitor", email, answers: {} }, null)).status;
+  }
 
   async function offer(startAt) {
     const made = await data("/api/app/booking-links", { eventTypeId: free.id, kind: "single_use", offeredStarts: [startAt], holdHours: 48, expiresAt: new Date(Date.now() + 4 * 86400000).toISOString() }, 201);
@@ -100,7 +108,7 @@ async function host(t, port) {
       ({ job: { state } } = await data(`/api/app/move-in/jobs/${jobId}/undo`, {}));
     }
   };
-  return { call, data, snapshot, checkout, finishPaying, paidAndBooked, offer, accept, review, save, finish, movedIn, discard };
+  return { call, data, snapshot, checkout, finishPaying, paidAndBooked, visit, offer, accept, review, save, finish, movedIn, discard };
 }
 
 // The capture also carries the clinic's own history; only the visits listed here matter.
@@ -160,4 +168,39 @@ contract(["DATA-003", "BOOK-002"], "a review lists times under a live payment or
   assert.equal(later.report.bookingCounts.toImport, 1);
   assert.equal(await dial.finish(await dial.save(later)), "completed");
   assert.deepEqual(await dial.movedIn(), [list[2].email, list[3].email].sort());
+});
+
+// The fixture's host keeps Brisbane time:these hours of a UTC date are all on that date there.
+const on = (day, hour) => `${day}T${hour}:00:00.000Z`;
+const onePerDay ={ dayCount: 1, weekCount: null, monthCount: null, dayMinutes: null, weekMinutes: null, monthMinutes: null, inviteeGapMinutes: 0 };
+const caps = [
+  ["an event's daily cap", { hostDayBookingLimit: 1 }, async () => {}],
+  ["the host's booking limit", {}, dial => dial.data("/api/app/booking-limits/host", onePerDay, 200, "PUT")],
+];
+
+for (const [index, [name, eventSettings, limit]] of caps.entries()) {
+  contract(["DATA-003", "PAY-001"], `a move that fills a day under ${name} does not cost a customer already paying for that day their booking`, async t => {
+    const dial = await host(t, 15774 + index, eventSettings), { files, list } = twoVisits();
+    await limit(dial);
+    const day = list[0].day, review = await dial.review(files([list[0]]));
+    const payer = await dial.checkout(on(day, "11"), "payer@example.invalid");
+    // The moved-in visit is already sold at the old scheduler, so the day takes it.
+    assert.equal(await dial.finish(await dial.save(review)), "completed");
+    const { payment_holds: [hold], booking_occurrences: [visit] } = await dial.snapshot();
+    assert.equal(visit.host_date, hold.host_date, "the moved-in visit and the checkout share the host's day");
+    assert.deepEqual({ movedIn: await dial.movedIn(), paid: await dial.finishPaying(payer) }, { movedIn: [list[0].email], paid: dial.paidAndBooked });
+  });
+}
+
+contract(["BOOK-002", "PAY-001"], "a customer let into checkout under a booking limit gets the booking they pay for, whatever was booked that day meanwhile", async t => {
+  const dial = await host(t, 15776), { list } = twoVisits(), day = list[0].day;
+  await dial.data("/api/app/booking-limits/host", onePerDay, 200, "PUT");
+  const first = await dial.checkout(on(day, "11"), "first@example.invalid");
+  // A live checkout holds its time, not a place under the limit: others still start and book that day.
+  const second = await dial.checkout(on(day, "12"), "second@example.invalid");
+  const ordinary = await dial.visit(on(day, "07"));
+  assert.deepEqual({ ordinary, first: await dial.finishPaying(first), second: await dial.finishPaying(second) },
+    { ordinary: 201, first: dial.paidAndBooked, second: dial.paidAndBooked });
+  // The full day still refuses anyone new, before any money.
+  assert.equal(await dial.visit(on(day, "05"), "late@example.invalid"), 409);
 });
