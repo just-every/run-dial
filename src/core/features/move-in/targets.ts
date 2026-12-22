@@ -4,6 +4,8 @@ import { canonicalJson, sha256 } from '../../../../modules/import-kit/src/proven
 import { json, type NativeValue, type Row } from './model';
 import { conjunction } from './native-predicates';
 import { approvalHoldPredicate } from '../availability';
+import { offeredHoldPredicate } from '../booking-links';
+import { paymentHoldPredicate } from '../payments';
 import { personOfBooking, personOfEvent } from '../../shared/people-sql';
 import { assertCustodyColumns, includeCustodyTable } from './custody-tables';
 const groups:Record<string,Record<string,string>>={
@@ -26,10 +28,11 @@ function sourceRows(table:string,rows:Row[]){
  return rows;
 }
 function value(row:TargetRow){return row.value as unknown as NativeValue;}
-/** True while no booking or approval hold in Dial overlaps a moved-in booking's time on the calendar it goes to. */
+/** True while no booking or live hold (approval, payment, offered time) in Dial overlaps a moved-in booking's time on the calendar it goes to. */
 export function timeFree(booking:Row,occurrence:Row):D1Sql{
- const approvalGuard=approvalHoldPredicate({eventId:booking.event_type_id as string|null},String(occurrence.occupied_start_at),String(occurrence.occupied_end_at));
- return {sql:`NOT EXISTS(SELECT 1 FROM booking_occurrences o JOIN bookings b ON b.id=o.booking_id WHERE o.is_current=1 AND o.blocks_time=1 AND b.state IN ('confirmed','rescheduled') AND o.start_at<? AND o.end_at>? AND ${personOfBooking('b.id')} IS ${personOfEvent('?')}) AND ${approvalGuard.sql}`,params:[occurrence.end_at,occurrence.start_at,booking.event_type_id,...approvalGuard.params]};
+ const calendar={eventId:booking.event_type_id as string|null},from=String(occurrence.occupied_start_at),to=String(occurrence.occupied_end_at);
+ const holds=[approvalHoldPredicate(calendar,from,to),paymentHoldPredicate(calendar,from,to),offeredHoldPredicate(calendar,from,to)];
+ return {sql:`NOT EXISTS(SELECT 1 FROM booking_occurrences o JOIN bookings b ON b.id=o.booking_id WHERE o.is_current=1 AND o.blocks_time=1 AND b.state IN ('confirmed','rescheduled') AND o.start_at<? AND o.end_at>? AND ${personOfBooking('b.id')} IS ${personOfEvent('?')}) AND ${conjunction(holds.map(hold=>hold.sql))}`,params:[occurrence.end_at,occurrence.start_at,booking.event_type_id,...holds.flatMap(hold=>hold.params)]};
 }
 // Migration 0042 gives historical bookings a calendar obligation of 1. Recover
 // the old representation only when its COMPLETE value matches retained custody;

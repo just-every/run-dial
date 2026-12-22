@@ -68,11 +68,11 @@ export async function planMoveIn(files:SavedFile[],choices:Choices,asOf:string,s
   }
   const token=await deriveOpaqueToken(nonces[index],secret,'dial.move-in.manage.v1');const tokenHash=await hashToken(token,secret);
   const mapped=mapBooking(raw,data,events,snapshot,zone,asOf,tokenHash,context.authorization.principalId);
-  if(mapped.accounting.bookingOutcome==='overlapping'&&snapshot.busy.every(b=>leaving.has(b.id)||b.start>=new Date(raw.end_time).toISOString()||b.end<=new Date(raw.start_time).toISOString())){
-   // Somebody new took a time that is only waiting to be settled. Saving this record would keep every later
-   // catch-up from bringing it, so note the time under its own name, without the person.
+  if(mapped.accounting.bookingOutcome==='overlapping'&&snapshot.busy.every(b=>b.hold||leaving.has(b.id)||b.start>=new Date(raw.end_time).toISOString()||b.end<=new Date(raw.start_time).toISOString())){
+   // The time is only held, or somebody new took one that is waiting to be settled. Saving this record would keep
+   // every later catch-up from bringing it, so note the time under its own name, without the person.
    const waiting=`${raw.uri}#waiting-${sha256(`${capture}:${asOf}`).slice(0,16)}`,{uri,event_type,name,status,start_time,end_time,event_memberships,invitees_counter}=raw;
-   record('booking',waiting,{event:{uri,event_type,name,status,start_time,end_time,event_memberships,invitees_counter}},[{...mapped.accounting,sourceId:waiting,name:raw.name??'Booking',reason:'Someone new has this time in the source, because the booking Dial holds there moved or was cancelled. Settle that difference, then preview and apply these files again to bring this booking in.'}]);
+   record('booking',waiting,{event:{uri,event_type,name,status,start_time,end_time,event_memberships,invitees_counter}},[{...mapped.accounting,sourceId:waiting,name:raw.name??'Booking',reason:'held' in mapped?mapped.accounting.reason:'Someone new has this time in the source, because the booking Dial holds there moved or was cancelled. Settle that difference, then preview and apply these files again to bring this booking in.'}]);
    continue;
   }
   record('booking',raw.uri,{event:raw,invitees},[mapped.accounting],mapped.value);

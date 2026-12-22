@@ -2,6 +2,9 @@ import { createD1ImportJob, readD1ImportJob, resumeD1Import, undoD1Import, rollb
 import { guardErasedSources } from '../../../../modules/import-kit/src/d1/erasure-claims.ts';
 import { stored } from '../../../../modules/import-kit/src/d1/jobs.ts';
 import type { SessionRecord } from '../operators';
+import { liveOffer } from '../booking-links';
+import { activeHoldStates } from '../payments';
+import { personOfEvent } from '../../shared/people-sql';
 import { importTargets, timeFree } from './targets';
 import { planMoveIn, reportFromPlan, captureIdentity } from './planning';
 import { readSavedFiles, type SavedFile } from './source';
@@ -32,6 +35,9 @@ export class MoveInService{
   const profile=await this.db.prepare("SELECT * FROM host_profiles WHERE singleton_key='default'").first<Row>();
   const slugs=(await this.db.prepare('SELECT slug FROM event_types').all<{slug:string}>()).results.map(r=>r.slug);
   const busy=(await this.db.prepare("SELECT b.id,o.start_at AS start,o.end_at AS end,o.occupied_start_at AS occupiedStart,o.occupied_end_at AS occupiedEnd FROM bookings b JOIN booking_occurrences o ON o.id=b.current_occurrence_id WHERE b.state IN ('confirmed','rescheduled') AND o.is_current=1 AND o.blocks_time=1 AND NOT EXISTS (SELECT 1 FROM booking_people WHERE booking_id=b.id)").all<Snapshot['busy'][number]>()).results;
+  // Times somebody is paying for or has been offered on the first person's calendar are taken while that lasts.
+  busy.push(...(await this.db.prepare(`SELECT h.id,h.start_at AS start,h.end_at AS end,h.occupied_start_at AS occupiedStart,h.occupied_end_at AS occupiedEnd,'paying' AS hold FROM payment_holds h WHERE h.state IN ${activeHoldStates} AND ${personOfEvent('h.event_type_id')} IS NULL
+   UNION ALL SELECT l.id,json_extract(s.value,'$.startAt'),json_extract(s.value,'$.endAt'),json_extract(s.value,'$.occupiedStartAt'),json_extract(s.value,'$.occupiedEndAt'),'offered' FROM booking_links l JOIN booking_link_tokens t ON t.link_id=l.id, json_each(l.offered_slots_json) s WHERE ${liveOffer} AND ${personOfEvent('l.event_type_id')} IS NULL`).all<Snapshot['busy'][number]>()).results);
   const existing=new Set((await this.db.prepare('SELECT id FROM move_in_targets').all<{id:string}>()).results.map(r=>r.id));
   const events=new Map((await this.db.prepare('SELECT * FROM event_types').all<Row>()).results.map(row=>[String(row.id),row]));return {profile,slugs,busy,existing,events};
  }
@@ -90,7 +96,7 @@ export class MoveInService{
   const {plan,report,uploadIdentity}=await this.preview(files,choices,asOf,session);
   return this.apply(files,choices,report.asOf,plan.fingerprint,true,session,uploadIdentity);
  }
- /** Start times this plan still has to bring in that somebody has taken in Dial since it was reviewed. */
+ /** Start times this plan still has to bring in that Dial has booked or put on hold since it was reviewed. */
  async takenSince(id:string,session:MoveInActor){
   const {plan}=await stored(id,importContext(this.db,session)),taken:string[]=[];
   for(const effect of plan.entries.filter(entry=>!entry.erased).flatMap(entry=>entry.effects)){
