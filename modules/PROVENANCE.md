@@ -114,7 +114,9 @@ admission (`pipeline.ts`, `types.ts`), event visibility (`events.ts`,
 `types.ts`) and the unit fixture (`tests/runtime.mjs`). Added: approvals saved
 before migration 0108 stay decidable (`saved-authority.ts`), and a field
 declared only to refuse it is described that way and left out of the names a
-tool takes (`schema-words.ts`, `json-schema.ts`, `arguments.ts`). Migration
+tool takes (`schema-words.ts`, `json-schema.ts`, `arguments.ts`). A decided
+approval withholds text about a person whom only their address named, because
+person erasure could not find it again (`held-payload.ts`). Migration
 0108 carries Base's `saved-authority.sql` and `business-stop.sql`, marking
 unexpired earlier approvals instead of closing them.
 The packaged conformance journey is the recorded one, so `rer verify` and

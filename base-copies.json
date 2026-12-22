@@ -4547,7 +4547,16 @@
       },
       "originFiles": [
         "modules/agent-door/held-payload.ts"
-      ]
+      ],
+      "adapted": {
+        "modules/agent-door/held-payload.ts": "80735bef18e82394b7cd0afaf22f7df7158a03b8"
+      },
+      "acknowledged": {
+        "modules/agent-door/held-payload.ts": {
+          "sha256": "e0a2042d48104e29f004288acce44433df115dcf4735e9af9aad9feca61d74b1",
+          "mode": "100644"
+        }
+      }
     }
   ],
   "ignore": [

@@ -51,11 +51,15 @@ export default async function coreJourney({request,origin,cookie,tool,database})
  const approvalPath='/agents/api/approvals';
  const get=path=>request(origin+path,{headers});
  const approvals=await get(approvalPath);assert.equal(approvals.status,200);
- const original=(await approvals.json()).approvals.find(approval=>approval.tool==='dial.clients.merge'&&approval.summary?.target?.email===subject);
+ const db=await database('DB');
+ const mergeId=await db.prepare("SELECT id FROM agent_door_approvals WHERE json_extract(saved,'$.key')=?").bind(heldMerge.idempotency_key).first('id');
+ const original=(await approvals.json()).approvals.find(approval=>approval.id===mergeId);
  assert.equal(original?.state,'executed');
+ assert.equal(original.tool,'dial.clients.merge');
+ // Once decided, the record no longer shows whom it was about. Erasure must still find it.
+ assert.ok(!JSON.stringify(original).includes(subject));
  const choice={revision:original.revision,summary_sha256:original.summary_sha256};
  const path=`${approvalPath}/${original.id}`;
- const db=await database('DB');
  const call=()=>db.prepare('SELECT outcome FROM agent_door_calls WHERE decision_id=?').bind(original.decision_id).first('outcome');
  const linkedEvents=()=>db.prepare('SELECT event FROM agent_door_events WHERE uri=? ORDER BY id').bind(`${origin}/agents/approvals/${original.id}`).all();
  const marks=()=>db.prepare('SELECT approvals FROM agent_door_approvals WHERE id=?').bind(original.id).first('approvals');

@@ -20,6 +20,8 @@ const plain = (text: string) => text.length <= 200 && !EMAIL.test(text) && !PHON
 /** The summary a decided record keeps. `withheld` names the parts that were removed. */
 export function keptSummary(summary: ApprovalDisplaySummary): ApprovalDisplaySummary {
   const kept: Record<string, unknown> = {}, withheld: string[] = []
+  // Dial: text about a person whom only their address named could not be found again to erase it.
+  const unlinked = 'target' in summary && summary.target?.email !== undefined && summary.target.id === undefined
   for (const [key, value] of Object.entries(summary)) {
     if (key === 'target') {
       const { id, ...named } = value as { id?: string; name?: string; email?: string }
@@ -27,7 +29,7 @@ export function keptSummary(summary: ApprovalDisplaySummary): ApprovalDisplaySum
       else if (id !== undefined) withheld.push('target.id')
       withheld.push(...Object.keys(named).map(name => 'target.' + name))
     } else if (key === 'items') {
-      const items = (value as string[]).filter(plain)
+      const items = unlinked ? [] : (value as string[]).filter(plain)
       if (items.length) kept.items = items
       if (items.length < (value as string[]).length) withheld.push(key)
     } else if (['arguments', 'recipients'].includes(key) || typeof value === 'string' && !plain(value)) withheld.push(key)

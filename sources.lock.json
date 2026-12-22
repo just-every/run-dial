@@ -907,7 +907,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "4e63e4b502ddab45bb72410c58406a832aeec06b100da9cf49cad1c44a77687d",
+      "sha256": "52928f8c382fbc1475ba859d64f6b125a46fb427356b6f2b7289b12e8ad7325a",
       "executable": false
     },
     "BASELINE.md": {
@@ -2415,7 +2415,7 @@
       "executable": false
     },
     "modules/agent-door/held-payload.ts": {
-      "sha256": "beea7c5746099f36a2ec939bda6a9c925df93dd40a0466583ec1dba432f43ee5",
+      "sha256": "e0a2042d48104e29f004288acce44433df115dcf4735e9af9aad9feca61d74b1",
       "executable": false
     },
     "modules/agent-door/index.ts": {
@@ -4591,7 +4591,7 @@
       "executable": false
     },
     "modules/PROVENANCE.md": {
-      "sha256": "370223a2379150ca54bd775703ce6c453d7de2a7f14fb74efdfe7a2453d17b8a",
+      "sha256": "e7f074fbd8f20ed53286a3a23df312a9e93cc1e322258d71d65e1c7127149e46",
       "executable": false
     },
     "OPERATIONS.json": {
@@ -4647,7 +4647,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "0a9c943705a52a6929d93ba07d1ec010b57342dc2712377fe5069b5544fb5042",
+      "sha256": "20a360dac735e8e9fd666e640f690cb48ec9562c3b761613c44900b30c54a1a7",
       "executable": false
     },
     "RELEASE.md": {
@@ -5511,7 +5511,7 @@
       "executable": false
     },
     "src/agent-door/client-tools.ts": {
-      "sha256": "8306c82d39cc1a078f515d243e87334c50c49fc50d7c162267954b74f62a65d1",
+      "sha256": "fa55071d2c16210faf37e49f7b0e570bd80b3af01582c4b158b4c33df2e3c334",
       "executable": false
     },
     "src/agent-door/custom-tools.ts": {
@@ -5603,7 +5603,7 @@
       "executable": false
     },
     "src/agent-door/README.md": {
-      "sha256": "5847297949e805f8906082cb2e9fee7649a468ce2b1587e7bc10aa8149ed6821",
+      "sha256": "8d7fda0d4398ab9f5f624d27b5b3f35f7e44e3ec151fee7d786b67fc800b1129",
       "executable": false
     },
     "src/agent-door/refusals.ts": {
@@ -9439,7 +9439,7 @@
       "executable": false
     },
     "tests/agent-door/core-journey.mjs": {
-      "sha256": "2120e2bfeccdee726cce43a092ba8bd4a72008397ad4aef73fb54f5fb44419d2",
+      "sha256": "fa88d8617ba3d74f961bbf4284db84bbb9a97d46ca8ca8ca0e2afb05b93ae080",
       "executable": false
     },
     "tests/agent-door/correspondence-words.test.mjs": {
@@ -9456,6 +9456,10 @@
     },
     "tests/agent-door/documentation-journey.mjs": {
       "sha256": "49d8d7f68bf770d62d3aec660776c478a2cbcb40d9fff51afbf602f145a480e0",
+      "executable": false
+    },
+    "tests/agent-door/erased-approval.test.mjs": {
+      "sha256": "bb85a447e94c22fe8cf329e3867accf7188f4c9f71926a2ef11065c4b0669350",
       "executable": false
     },
     "tests/agent-door/mail-kind.test.mjs": {

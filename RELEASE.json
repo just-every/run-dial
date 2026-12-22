@@ -16,6 +16,7 @@
   "contractChanges": {
     "AGENT-001": "A booking, move or cancellation by an agent emails the invitee, guests and hosts and counts them under the external class. While company policy has no answer for that class the action sends nothing and names what the owner must decide. notify: false sends nothing, and notify: true refuses until the owner has answered. notices reports queued mail without the manage link. A new write with an undeclared argument is refused.",
     "PUBLIC-006": "A stopped address still gets the answer to what the person does themselves after the stop: a change with their manage link, a replacement link or a payment. Reminders are not an answer.",
+    "OPER-002": "Once decided, an agent's approval drops the arguments, names and addresses of the call. Erasing a person empties the decided approvals about them.",
     "NOTIFY-005": "A refusal by the managed mail service keeps its code and reason, with an explanation and next step for known codes. A recipient who opted out or did not ask cannot be sent a retry. The service is told which mail confirms what its recipient did and which carries a link they asked for.",
     "NOTIFY-009": "dial.event.save_correspondence lists the words each template takes, and a refusal says what is wrong with each field."
   },

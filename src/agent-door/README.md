@@ -8,7 +8,8 @@ archive admission and ahead of application authentication and setup redirects.
 The CLI is `rer-v0.2.273`. The door is the copy it ships, Base commit
 `80735bef18e82394b7cd0afaf22f7df7158a03b8`. The copy record acknowledges
 Dial's native receipt admission, event visibility and unit fixture adaptations,
-its handling of approvals saved before migration 0108, and its words for a
+its handling of approvals saved before migration 0108, the personal text that a
+decided approval withholds, and its words for a
 field declared only to refuse it. A refused call names each wrong argument and
 what fits. A new write with an undeclared argument does not run. A read answers
 with `_notice` naming what it ignored. MCP negotiates `2026-07-28` and `2025-11-25`.
@@ -263,6 +264,8 @@ is not applied, so a company that blocks agents from contacting people can still
 let them record a booking. An approval that was waiting when Dial
 was updated cannot start sending: it is refused, and the agent asks again. A new
 approval waits no longer than the agent's credential lasts, at most 15 minutes.
+Once decided, an approval keeps its outcome and drops the arguments, names and
+addresses. Erasing the person empties it.
 
 The managed mail service is told that a message is `transactional` when it
 confirms what the visitor did themselves: a booking, change or payment on the

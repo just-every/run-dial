@@ -23,6 +23,11 @@ export function clientTools(services: AppServices): ToolDefinition[] {
     if (!(await services.clients.history(address, 1, 0, true)).totalCount) throw refusal("client_not_found");
     return records.details(address);
   };
+  /** A decided approval keeps `id` and loses the address. Person erasure finds what the summary still says by it. */
+  const person = async (address: string) => {
+    const { email } = await known(address);
+    return { id: (await services.bookingLinks.bindRecipient({ name: "", email })).address, email };
+  };
   const revision = async (address: string) => (await records.profile(address))?.revision ?? 0;
   return [
     nativeTool({
@@ -56,7 +61,7 @@ export function clientTools(services: AppServices): ToolDefinition[] {
       name: "dial.clients.add_note", title: "Add client note", description: "Add a private scheduling note to an existing client as the current native owner.",
       scope: "dial:write", readOnly: false, input: z.object({ email, body: z.string().trim().min(1).max(5000) }).strict(), outputSchema: objectOutput, classes: ["standard"], clauses: ["CLIENT-001"],
       classify: () => standard(), revisionType: "integer", revision: args => revision(args.email),
-      summary: async args => ({ target: { email: (await known(args.email)).email }, items: ["Add a private client note", args.body] }),
+      summary: async args => ({ target: await person(args.email), items: ["Add a private client note", args.body] }),
       async run(args, ctx) {
         const id = await records.add(args.email, { body: `${ctx.actor.label}\n\n${args.body}`, operatorId: ctx.person.id });
         if (!id) throw refusal("client_not_found");
@@ -68,7 +73,7 @@ export function clientTools(services: AppServices): ToolDefinition[] {
       name: "dial.clients.add_field", title: "Add client text field", description: "Add a native private client text annotation, up to 20 per client. These are not shared typed field definitions.",
       scope: "dial:write", readOnly: false, input: z.object({ email, label: z.string().trim().min(1).max(120), value: z.string().trim().min(1).max(5000) }).strict(), outputSchema: objectOutput, classes: ["standard"], clauses: ["CLIENT-001"],
       classify: () => standard(), revisionType: "integer", revision: args => revision(args.email),
-      summary: async args => ({ target: { email: (await known(args.email)).email }, items: [args.label, args.value] }),
+      summary: async args => ({ target: await person(args.email), items: [args.label, args.value] }),
       async run(args, ctx) {
         const id = await records.add(args.email, { label: args.label, value: args.value });
         if (!id) throw new ToolRefusal("client_field_refused", "Dial could not add the client text field.", {
@@ -106,7 +111,7 @@ export function clientTools(services: AppServices): ToolDefinition[] {
       scope: "dial:write", readOnly: false, input: z.object({ source: email, target: email }).strict(), outputSchema: objectOutput, classes: ["standard", "destructive"], clauses: ["CLIENT-001"],
       classify: () => [...standard(), { class: "destructive", facts: { measure: 1 } }], revisionType: "string",
       revision: async args => stateDigest(await Promise.all([records.profile(args.source), records.profile(args.target)])),
-      summary: async args => ({ target: { email: (await known(args.target)).email }, items: [`Merge ${(await known(args.source)).email} into this client; keep its aliases and scheduling history`] }),
+      summary: async args => ({ target: await person(args.target), items: [`Merge ${(await known(args.source)).email} into this client; keep its aliases and scheduling history`] }),
       async run(args, ctx) {
         const outcome = await records.merge(args.source, args.target, ctx.person.id, {
           id: ctx.agent.id, label: ctx.actor.label, approvers: ctx.approvers,
