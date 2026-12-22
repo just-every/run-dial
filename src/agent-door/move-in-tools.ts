@@ -16,7 +16,7 @@ const review = z.object({
 /** A moved-in calendar becomes the first person's: that is whose hours, zone and clashes the plan is checked against. */
 const intoCalendar = async ({ whose, named }: Whose) => {
   if (whose) throw new ToolRefusal("move_in_first_person_only", `Dial can move a saved schedule in only for the first person, not yet for ${whose.name}.`, {
-    next: "Add their event types with dial.event.create and close the times already taken with dial.event.save_date_override. Their old scheduler keeps serving those bookings until they pass.",
+    next: "Add their event types with dial.event.create and close the times already taken on every one of their event types with dial.event.save_date_override. Their old scheduler keeps serving those bookings until they pass.",
   });
   return named ? { person: named } : {};
 };
@@ -58,7 +58,7 @@ export function moveInTools(services: AppServices): ToolDefinition[] {
   return [
     nativeTool({
       name: "dial.move_in.preview", title: "Look at a saved schedule before moving it in", scope, readOnly: true,
-      description: "Read one person's saved scheduling files and say what would arrive, without writing anything. Pass every file as {name, text}: for Calendly manifest.json with all response files, else the CSV and calendar templates (docs: Moving in). The schedule moves into the first person's calendar; once there are several people, pass their id or handle as person here and to prepare. It cannot yet move into another person's. Read notHeld (future bookings Dial would not hold: keep those times free), arrivingChanged, eventTypes (what each old link becomes, and settings to redo) and notInTheFiles. A newer capture of the same account previews as a catch-up with differences. Up to 1 MiB in one call; larger captures go through Settings, Move in.",
+      description: "Read one person's saved scheduling files and say what would arrive, without writing anything. Pass every file as {name, text}: for Calendly manifest.json with all response files, else the CSV and calendar templates (docs: Moving in). The schedule moves into the first person's calendar; it cannot yet move into another person's. With several people, person must name the first person, and the answer names them. Read notHeld (future bookings Dial would not hold: keep those times free), arrivingChanged, eventTypes (what each old link becomes, and settings to redo) and notInTheFiles. A newer capture of the same account previews as a catch-up with differences. Up to 1 MiB in one call; larger captures go through Settings, Move in.",
       input: review, outputSchema: objectOutput, classes: ["sensitive"], clauses, classify: () => [sensitive()],
       run: async (args, ctx) => ({ result: { ...await intoCalendar(ctx), ...await answered(moveIn.agentPreview(upload(args), chosen(args), new Date(ctx.now()).toISOString(), agent(ctx)), recheck) } }),
     }),
