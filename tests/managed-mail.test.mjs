@@ -48,7 +48,12 @@ test('NOTIFY-005: the emitted Worker sends Managed sign-in mail, refuses redirec
     calls.push(body);
     if (status === 307) return new Response(null, { status, headers: { Location: 'https://credential-thief.example.test/' } });
     assert.ok(body.to, 'only a real message ever reaches the relay');
-    assert.deepEqual(Object.keys(body).sort(), ['html', 'subject', 'text', 'to']);
+    // The relay's labels: a link the person asked for is auth, the confirmation of their own booking is
+    // transactional, and reminders, notices to hosts and what a host set off carry none.
+    const kind = body.text.includes('/auth/confirm') ? 'auth'
+      : body.to === 'invitee@example.test' && body.subject.startsWith('Confirmed: ') ? 'transactional' : undefined;
+    assert.deepEqual(Object.keys(body).sort(), ['html', ...(kind ? ['kind'] : []), 'subject', 'text', 'to'], body.subject);
+    assert.equal(body.kind, kind, body.subject);
     assert.ok(['invitee@example.test', 'owner@example.test'].includes(body.to));
     return Response.json(status === 202 ? { accepted: true } : { error: 'sensitive provider body must not reach Dial' }, { status, headers: status === 429 ? { 'Retry-After': retryAfter } : {} });
   };
@@ -143,8 +148,8 @@ test('NOTIFY-005: the emitted Worker sends Managed sign-in mail, refuses redirec
   const confirmation = new URL(signIn.text.split('\n\n').at(-1));
   assert.equal(confirmation.origin, origin);
   assert.equal(confirmation.pathname, '/auth/confirm');
-  assert.deepEqual(signIn, { to: 'owner@example.test', ...linkMessage({ branding: { productName: 'Dial', accentColor: '#1d1c1a' }, linkSeconds: 900 }, { kind: 'signin' }, confirmation.href) });
-  t.diagnostic('sign-in: exact POST URL, bearer authorization, JSON recipient/subject/text/html; Auto-Submitted is relay-owned');
+  assert.deepEqual(signIn, { to: 'owner@example.test', kind: 'auth', ...linkMessage({ branding: { productName: 'Dial', accentColor: '#1d1c1a' }, linkSeconds: 900 }, { kind: 'signin' }, confirmation.href) });
+  t.diagnostic('sign-in: exact POST URL, bearer authorization, JSON recipient/subject/text/html/kind; Auto-Submitted is relay-owned');
   t.diagnostic('429: Retry-After=180 persisted for invitee and owner; early delivery skipped; due retry accepted once');
   const missing = await fixture(t, { MAIL_PROVIDER: 'rer', MAIL_API_KEY: undefined, MAIL_RELAY_URL: relay });
   assert.equal((await missing.request('/api/app/mail/check', {})).status, 503);

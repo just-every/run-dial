@@ -102,15 +102,25 @@ pipeline and audit attribution. Resource authorization, events and subscriptions
 retain the originating agent/client and scopes; `currentScopes` can intersect
 these with current native grants, including at approval execution.
 
-A saved Business approval ends at the earlier of the rule deadline and the
-original verified bearer expiry. Its private binding retains the identifiers
-needed to recheck the original grant without storing the bearer. The signed
-retirement route, signed withdrawal lists, Pause and Stop invalidate affected
-holds durably. Resume and a new token cannot revive them. The door also
-rechecks sponsor mapping, current grants, policy, approvers and action evidence.
-A pending decision past its deadline returns 409 `approval_expired`. The
-original expired bearer receives 401. A valid retry can read a completed
-mutation receipt. A completed read needs live original authority to read again.
+A saved Business approval lasts as long as the policy rule says, up to 30 days
+(`wait: 'P30D'`, also the door's own default). It does not end with the bearer
+that asked. A No, Stop, Pause and withdrawn access end it: a revoked token,
+consent or agent, a sponsor who is gone, an unpaired installation. Its private
+binding retains the identifiers needed to recheck the original grant without
+storing the bearer. The signed retirement route accepts a token for 31 days
+after its expiry, so revoking it later still closes what it asked for. Resume
+and a new token cannot revive a closed request.
+
+Renewing the policy envelope changes nothing. If the policy itself changed, the
+door decides the request again at the time of the yes. What is now blocked does
+not run and answers `policy_blocked`. If other people must now approve, or the
+target or facts changed, it answers `approval_evidence_changed` and the agent
+asks again. If the current envelope is missing or late, the yes answers 409
+`policy_unavailable` and the request keeps waiting. A pending decision past its
+deadline returns 409 `approval_expired`. The original expired bearer receives
+401. The same call with the same key and any live bearer of that agent returns
+the pending request, and later its receipt. It never runs twice. A completed
+read needs live original authority to read again.
 The door checks Business reads before and after native execution and again
 after bookkeeping, before returning the answer. On a reread the polling
 credential and the saved approval must both remain valid. Losing either
@@ -138,7 +148,9 @@ runtime hooks, wire reference and test module declarations.
 
 Business access tokens are ES256 `at+jwt` credentials verified against existing
 owner-claim trust, with the canonical MCP audience, sponsor, agent, scopes and
-at most 15 minutes' lifetime and a required `consent` id. Resolve `sub` only
+at most 24 hours' lifetime and a required `consent` id. The resource metadata
+advertises that limit as `bearer_max_lifetime_seconds`, and a bearer longer than
+15 minutes ends when a newer policy is adopted. Resolve `sub` only
 through the durable Business-person mapping, never the token's email. Business
 must send settings `owner_id` and team `id` values equal to token `sub` before
 minting access tokens. `operatorAuthPeople` uses the module-owned settings

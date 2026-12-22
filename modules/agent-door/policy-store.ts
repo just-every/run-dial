@@ -11,8 +11,8 @@ import type { PolicyState, Runtime } from './types.ts'
 // supplies its signed policy, including an explicit removal or pause.
 const localDefault: PolicyDocument = {
   schema: SCHEMA, catalogue: CATALOGUE, rules: [
-    { id: 'provider-step', class: 'gated', do: 'approval', approver: ['role:owner'], wait: 'P1D' },
-    { id: 'payment', class: 'money', do: 'approval', approver: ['role:owner'], wait: 'P1D' },
+    { id: 'provider-step', class: 'gated', do: 'approval', approver: ['role:owner'], wait: 'P30D' },
+    { id: 'payment', class: 'money', do: 'approval', approver: ['role:owner'], wait: 'P30D' },
     { id: 'approved-tools', class: '*', do: 'autonomous' },
   ], spend: { none: true },
 }

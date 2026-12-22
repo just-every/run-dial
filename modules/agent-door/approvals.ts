@@ -11,6 +11,8 @@ import { matchingRefs, preparedBy, businessRole } from './people.ts'
 import { queueResponse, queueWindow } from './queue.ts'
 import { executeApproval } from './approval-execution.ts'
 import { dropFinishedPayloads, payloadDropped } from './held-payload.ts'
+import { policyRefusal, policyState } from './policy-store.ts'
+import { savedTool } from './resource-tool.ts'
 
 export interface SavedApproval {
   businessAuthority?: BusinessAuthority
@@ -24,7 +26,6 @@ interface ApprovalRecord { id: string; state: string; saved: string; approvals: 
 export interface ApprovalMark { ref: string; person: string; name: string; at: string }
 export async function openApproval(rt: Runtime, saved: SavedApproval, seq: number | null): Promise<CallResult> {
   const binding = saved.businessAuthority
-  if (binding) saved.expires_at = new Date(Math.min(Date.parse(saved.expires_at), binding.exp * 1000)).toISOString()
   const erased = await rt.options.db.prepare("SELECT json_extract(row,'$.tombstone') AS tombstone FROM agent_door_audit WHERE id=?").bind(saved.decision_id).first<{ tombstone: string | null }>()
   if (erased?.tombstone) return erasedResult(JSON.parse(erased.tombstone))
   await dropFinishedPayloads(rt)
@@ -32,7 +33,8 @@ export async function openApproval(rt: Runtime, saved: SavedApproval, seq: numbe
   const approval = { id, url: `${rt.options.origin}/agents/approvals/${id}`, expires_at: saved.expires_at }
   saved.result = { ...saved.result, outcome: 'pending', approval, requestState }
   const stored = await retire(rt.options.db, saved)
-  const guard = binding ? authorityGuard(rt, saved, seq) : { sql: '1', bindings: [] }
+  // Only asking needs a live bearer. From here on the request has its own deadline.
+  const guard = binding ? authorityGuard(rt, saved, seq, saved.revision, binding.exp * 1000) : { sql: '1', bindings: [] }
   const inserted = await rt.options.db.prepare(`INSERT INTO agent_door_approvals(id,state,saved) SELECT ?,?,${stored.sql}
     WHERE NOT EXISTS(SELECT 1 FROM agent_door_audit WHERE id=? AND json_extract(row,'$.tombstone') IS NOT NULL)
       AND ${guard.sql}`).bind(id, 'pending', stored.value, saved.decision_id, ...guard.bindings).run()
@@ -111,6 +113,11 @@ export async function approvalDoor(rt: Runtime, request: Request, person: Person
   }
   const unsatisfied = refs.filter(ref => !approvals.some(mark => mark.ref === ref))
   if (!unsatisfied.length) return json({ approval: approvalView(rt, row) })
+  if (action === 'approve') {
+    // A late or missing policy envelope is no decision about this request: keep it waiting for the next one.
+    const refusal = policyRefusal(rt, await policyState(rt), savedTool(rt, saved.tool, saved.args!)?.classes ?? [])
+    if (refusal && refusal.code !== 'agents_paused') return error(refusal.code, 409, refusal.fields)
+  }
   if (action === 'approve') approvals.push(...unsatisfied.map(ref => ({ ref, person: person.id, name: person.name, at: new Date(rt.now()).toISOString() })))
   const complete = action === 'approve' && saved.approvers.every(ref => approvals.some(mark => mark.ref === ref))
   const nextState = action === 'reject' ? 'rejected' : complete ? 'executing' : 'pending'

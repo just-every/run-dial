@@ -17,8 +17,9 @@ import { relayDecisions } from './relay.ts'
 import { INSTALLER_GRANT_PATH, issueInstallerGrant, validateInstaller } from './installer-grants.ts'
 import { expireReplayCalls as expireCalls } from './erasure.ts'
 import { dropFinishedPayloads } from './held-payload.ts'
+import { BEARER_MAX_LIFETIME_SECONDS } from './bearer-lifetime.ts'
 
-export { REPLAY_WINDOW_MS, agentErasureStatements, checkAgentArtifacts } from './erasure.ts'
+export { REPLAY_WINDOW_MS, agentErasureStatements, checkAgentArtifacts, relatedDecisions } from './erasure.ts'
 export { heldCallErasure } from './held-payload.ts'
 export type { AgentArtifactMap, AgentArtifact, Tombstone } from './erasure.ts'
 export { CORE_CAPABILITIES, OPTIONAL_CAPABILITIES } from './capabilities.mjs'
@@ -60,7 +61,7 @@ export function createAgentDoor(options: AgentDoorOptions): AgentDoor {
   return {
     async handle(request) {
       const path = new URL(request.url).pathname
-      if (['/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/mcp'].includes(path)) return json({ resource: `${options.origin}/mcp`, authorization_servers: options.trust ? [options.trust.issuer] : [], scopes_supported: [...new Set([...rt.tools.filter(tool => tool.exposure !== 'invoke').map(tool => tool.scope), ...(offers(options.capabilities, 'resources') ? options.resources?.flatMap(resource => resource.scope ? [resource.scope] : []) ?? [] : [])])].sort(), bearer_methods_supported: ['header'] })
+      if (['/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/mcp'].includes(path)) return json({ resource: `${options.origin}/mcp`, authorization_servers: options.trust ? [options.trust.issuer] : [], scopes_supported: [...new Set([...rt.tools.filter(tool => tool.exposure !== 'invoke').map(tool => tool.scope), ...(offers(options.capabilities, 'resources') ? options.resources?.flatMap(resource => resource.scope ? [resource.scope] : []) ?? [] : [])])].sort(), bearer_methods_supported: ['header'], ...(options.trust ? { bearer_max_lifetime_seconds: BEARER_MAX_LIFETIME_SECONDS } : {}) })
       if (path === '/api/rer/agent-decisions') return relayDecisions(rt, request)
       if (path === ACCESS_REVOCATION_PATH) return revokeAccess(rt, request)
       if (path === INSTALLER_GRANT_PATH) return issueInstallerGrant(rt, request)

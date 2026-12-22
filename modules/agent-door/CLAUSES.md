@@ -75,12 +75,12 @@ This clarification does not promote any clause judgment.
 
 *Tier:* Agent surface
 
-**Requirement.** The door is an OAuth 2.1 resource server. Its RFC 9728 metadata names the authorization servers this installation trusts. That is the paired Business when Business provisioned it, verified with the owner-claim trust the installation already holds for its import door; otherwise it is the seed's own sign-in. Access tokens are RFC 9068 JWTs with `aud` set to the seed's canonical MCP URI, `sub` the sponsoring person, `act` the agent (RFC 8693) with its specialist, scopes per tool family, and a lifetime of 15 minutes or less (5 by default). The policy scopes rules on the sponsor, agent and specialist the token names. The consent behind the tokens can last longer and is revocable. Tokens travel only in the Authorization header, and there is no passthrough.
+**Requirement.** The door is an OAuth 2.1 resource server. Its RFC 9728 metadata names the authorization servers this installation trusts. That is the paired Business when Business provisioned it, verified with the owner-claim trust the installation already holds for its import door; otherwise it is the seed's own sign-in. Access tokens are RFC 9068 JWTs with `aud` set to the seed's canonical MCP URI, `sub` the sponsoring person, `act` the agent (RFC 8693) with its specialist, scopes per tool family, and a lifetime of 24 hours or less, which the metadata advertises as `bearer_max_lifetime_seconds: 86400`. A door that advertises nothing gets five-minute tokens. Stop, unpairing and revocation refuse a live token on its next request. A token of more than 15 minutes outlasts a signed policy, so the door also ends it when a newer policy is adopted, a Pause included: it is refused unless it was issued more than 30 seconds after that adoption, and the issuer mints a new one. Renewing the same policy does not end it. A request that waits for a person does not depend on the token that asked. The policy scopes rules on the sponsor, agent and specialist the token names. The consent behind the tokens can last longer and is revocable. Tokens travel only in the Authorization header, and there is no passthrough.
 
 **Acceptance.**
 1. An unauthenticated call returns 401 with `resource_metadata`, and the metadata names the trusted servers and scopes.
 2. A Business token for this seed works, and the same token sent to a sibling seed returns 401.
-3. An expired token returns 401, and a token with a lifetime over 15 minutes is refused.
+3. An expired token returns 401, and a token with a lifetime over 24 hours is refused. The metadata advertises 24 hours, and a token that long is refused once a newer policy is adopted.
 4. A read-only token calling a write tool returns 403 `insufficient_scope` with every needed scope in one challenge.
 5. A token in a query string is refused and not logged.
 6. Revoking consent in the seed or in Business refuses the next call within 60 seconds.

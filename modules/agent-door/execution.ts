@@ -84,7 +84,7 @@ export async function runTool(rt: Runtime, tool: ToolDefinition, args: Record<st
     const fixed = execution?.saved.evidence.fixedRead ? execution : undefined
     const approvedReadId = fixed?.reread ? fixed.readExecutionId : usageId
     if (fixed && !approvedReadId) throw refused('approval_evidence_changed')
-    const run = (context: ToolContext) => runWithBearer(rt, principal, tool, args, context, execution?.saved.businessAuthority)
+    const run = (context: ToolContext) => runWithBearer(rt, principal, tool, args, context, execution?.saved)
     const value = execution && !tool.readOnly && businessHold(execution.saved)
       ? await runApprovedMutation(rt, execution, ctx, run)
       : await run(fixed ? Object.freeze({ ...ctx, approvedReadId }) : ctx).finally(confirmRead)

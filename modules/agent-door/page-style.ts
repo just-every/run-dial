@@ -39,6 +39,8 @@ const messages = {
   approval_evidence_changed: 'The facts or policy changed. Ask the agent to prepare a new request.',
   approval_summary_mismatch: 'The request changed. Reload and review it again.',
   approval_expired: 'This request has expired. Ask the agent to prepare a new request.',
+  policy_unavailable: 'The Business policy here is out of date. The request is still waiting. Try again in a minute.',
+  policy_unset: 'Company policy has no answer for this action yet. The request is still waiting.',
   policy_managed_by_business: 'This policy is managed in Business.',
   policy_incomplete: 'Answer every kind of action.',
   policy_document_invalid: 'The policy document is invalid.',
@@ -86,7 +88,7 @@ document.addEventListener('submit', async event => {
     if (form.elements.namedItem('summary_sha256')) body.summary_sha256 = form.elements.namedItem('summary_sha256').value;
     if (form.elements.namedItem('paused')) body.paused = form.elements.namedItem('paused').value === 'true';
     if (form.hasAttribute('data-create-policy')) {
-      const rules = Array.from(form.querySelectorAll('[data-policy-class]')).map(select => ({id: select.dataset.policyClass, class: select.dataset.policyClass, do: select.value, ...(select.value === 'approval' ? {approver:['role:owner'], wait:'P1D'} : {})}));
+      const rules = Array.from(form.querySelectorAll('[data-policy-class]')).map(select => ({id: select.dataset.policyClass, class: select.dataset.policyClass, do: select.value, ...(select.value === 'approval' ? {approver:['role:owner'], wait:'P30D'} : {})}));
       body.document = {schema:'rer-agent-policy/1', catalogue:'rer-agent-classes/1', rules, reviewers:['role:owner'], spend:{none:true}};
     }
     const editor = form.elements.namedItem('document');

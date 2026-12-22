@@ -11,6 +11,7 @@ import { runJourney } from './journey.mjs';
 import { unboundPhase, unsetPolicy, removalPhase, blockedPhases, pausePhase, consentRevocationPhase, agentRevocationPhase } from './policy-phases.mjs';
 import { unpairPhase } from './unpair.mjs';
 import { negativePhase } from './negative.mjs';
+import { dayBearerPhase } from './day-bearer.mjs';
 import { replayAdmissionPhase } from './replay.mjs';
 import { webhookPhase } from './webhooks.mjs';
 import { recordSecurityPhase } from './security.mjs';
@@ -58,6 +59,7 @@ export async function runAgentDoorConformance({ fetch, invoke, origin, surface, 
  await c.phase('BASE-AGENT-007.phase4', () => blockedPhases(c));
  await c.phase('BASE-AGENT-011.phase5', () => pausePhase(c));
  await c.phase('BASE-AGENT-004.phase6', () => negativePhase(c));
+ await c.phase('BASE-AGENT-004.3.day', () => dayBearerPhase(c));
  await c.phase('BASE-AGENT-004.consent', () => consentRevocationPhase(c));
  await c.phase('BASE-AGENT-004.6.seed', () => agentRevocationPhase(c, initializeAgent));
  if (invoke) await c.phase('BASE-AGENT-012.invocation', () => invocationPhase(c, invoke));

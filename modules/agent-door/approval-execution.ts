@@ -3,22 +3,34 @@ import { payloadDropped, withoutPayload } from './held-payload.ts'
 import { retire } from './retired-refs.ts'
 import { captureFence, REPLAY_WINDOW_MS } from './erasure.ts'
 import type { SavedApproval, ApprovalMark } from './approvals.ts'
-import type { Runtime } from './types.ts'
+import type { Person, Runtime } from './types.ts'
 import { audit, newAudit, recordDecision, outcomeRow, usage, usageToday } from './audit.ts'
 import { classify, context, livePrincipal, runTool, sameFacts, digest, selfEscalation, summary, revoked, type Effect } from './execution.ts'
 import { appendEvents } from './events.ts'
-import { matchingRefs, preparedBy } from './people.ts'
+import { matchesRef, matchingRefs, preparedBy } from './people.ts'
 import { acquireDecision, releaseDecision, startExecution } from './counting.ts'
 import { decide } from './policy/decide.ts'
 import { companyDecision, restrictDecision } from './company-policy.ts'
 import { ToolRefusal } from './errors.ts'
 import { refused } from './answers.ts'
 import { canonical } from './policy/document.ts'
-import { policyRefusal, policyState } from './policy-store.ts'
+import { policyRefusal, policyState, setupUrl } from './policy-store.ts'
 import { savedTool } from './resource-tool.ts'
 import { nativeTarget } from './target.ts'
 import { narrowPrincipal, savedPrincipal } from './principal.ts'
 import { fixedRead, readResult } from './fixed-read.ts'
+
+/** Everyone who approved, still active and still entitled to the approval they gave. */
+async function currentApprovers(rt: Runtime, approvals: ApprovalMark[], sponsor: string) {
+  const people = new Map<string, Person>()
+  for (const mark of approvals) {
+    const person = await rt.options.people.person(mark.person)
+    if (!person?.active || !(await matchingRefs(rt, person, sponsor, [mark.ref])).length) throw refused('approval_evidence_changed')
+    people.set(person.id, person)
+  }
+  return [...people.values()]
+}
+const named = (people: Person[]) => people.map(({ id, name }) => ({ id, name }))
 
 /** This person request executes once and has an audit separate from the held call. */
 export async function executeApproval(rt: Runtime, id: string, saved: SavedApproval, approvals: ApprovalMark[]) {
@@ -32,7 +44,7 @@ export async function executeApproval(rt: Runtime, id: string, saved: SavedAppro
   let result = { ...saved.result }, locked = false, effects: Effect[] = [], evidence = saved.evidence
   let execution: ApprovalExecution | undefined
   const by = [...new Set(approvals.map(mark => mark.person))]
-  const approvers: Array<{ id: string; name: string }> = []
+  let people: Person[] = []
   try {
     let principal = await livePrincipal(rt, savedPrincipal({ ...saved.principal, operationId: saved.principal.operationId ?? saved.decision_id, idempotencyKey: saved.key }, saved.door)), state = await policyState(rt)
     const tool = savedTool(rt, saved.tool, args), scopes = principal?.scopes ?? []
@@ -42,16 +54,13 @@ export async function executeApproval(rt: Runtime, id: string, saved: SavedAppro
     else if (!principal || !tool) result = { ...result, outcome: 'refused', code: 'sponsor_unavailable' }
     else if (saved.principal.scopes.some(scope => !scopes.includes(scope)) || tool.scope && !principal.scopes.includes(tool.scope)) result = { ...result, outcome: 'refused', code: 'insufficient_scope' }
     else if (refusal) result = { ...result, outcome: 'refused', ...refusal }
-    else if (state.revision !== saved.revision) result = { ...result, outcome: 'refused', code: 'approval_evidence_changed' }
+    // A fixed read is paid once and collected under the policy it was asked under.
+    else if (saved.evidence.fixedRead && state.revision !== saved.revision) result = { ...result, outcome: 'refused', code: 'approval_evidence_changed' }
     else {
-      execution = { id, saved, seq: state.seq }
+      execution = { id, saved, seq: state.seq, revision: state.revision }
       await checkApproval(rt, execution)
-      for (const mark of approvals) {
-        const person = await rt.options.people.person(mark.person)
-        if (!person?.active || !(await matchingRefs(rt, person, principal.person.id, [mark.ref])).length) throw new Error('approval_evidence_changed')
-        if (!approvers.some(item => item.id === person.id)) approvers.push({ id: person.id, name: person.name })
-      }
-      let ctx = context(rt, principal, saved.door, [], approvers)
+      people = await currentApprovers(rt, approvals, principal.person.id)
+      let ctx = context(rt, principal, saved.door, [], named(people))
       const target = await nativeTarget(tool, args, ctx)
       if (saved.tool !== 'resources/read') row.resource = target
       const authority = typeof tool.authority === 'function' ? await tool.authority(args, ctx) : null
@@ -75,16 +84,11 @@ export async function executeApproval(rt: Runtime, id: string, saved: SavedAppro
           if (saved.principal.scopes.some(scope => !current.scopes.includes(scope)) || tool.scope && !current.scopes.includes(tool.scope)) throw refused('insufficient_scope')
           const refusal = policyRefusal(rt, state, tool.classes)
           if (refusal) throw refused(refusal.code, refusal.fields)
-          if (state.revision !== saved.revision) throw refused('approval_evidence_changed')
+          if (saved.evidence.fixedRead && state.revision !== saved.revision) throw refused('approval_evidence_changed')
           if (rt.now() >= Date.parse(saved.expires_at)) throw refused('approval_expired')
           principal = current
-          approvers.length = 0
-          for (const mark of approvals) {
-            const person = await rt.options.people.person(mark.person)
-            if (!person?.active || !(await matchingRefs(rt, person, principal.person.id, [mark.ref])).length) throw refused('approval_evidence_changed')
-            if (!approvers.some(item => item.id === person.id)) approvers.push({ id: person.id, name: person.name })
-          }
-          ctx = context(rt, principal, saved.door, [], approvers)
+          people = await currentApprovers(rt, approvals, principal.person.id)
+          ctx = context(rt, principal, saved.door, [], named(people))
           const authority = typeof tool.authority === 'function' ? await tool.authority(args, ctx) : null
           if (tool.widens === false && authority?.widens) throw refused('narrowing_contract_violation')
           if (selfEscalation(authority, principal)) throw refused('self_escalation')
@@ -102,7 +106,15 @@ export async function executeApproval(rt: Runtime, id: string, saved: SavedAppro
         evidence = { document: state.document!, usage: sums, classes, result: fresh.result, rules: fresh.classes, ...(company ? { company_policy: company } : {}) }
         result.decision = { ...(company ? { company_policy: company } : {}), id: saved.decision_id, disposition: fresh.result, revision: state.revision, classes: fresh.classes.map(item => ({ ...item, facts: classes.find(value => value.class === item.class)!.facts })) }
         recordDecision(row, result.decision)
-        if (!sameFacts(saved.classes, classes) || await digest({ ...await summary(tool, args, ctx, target), ...(company ? { company_policy: company } : {}) }) !== saved.summary_sha256 || canonical(fresh.classes) !== canonical(saved.evidence.rules) || canonical(company ?? null) !== canonical(saved.evidence.company_policy ?? null) || fresh.result !== 'approval') throw new Error('approval_evidence_changed')
+        // What the person saw must still be what runs. The policy is decided again as it stands now: it can forbid the
+        // action or ask for someone else, and a yes already given is enough where it asks for less.
+        const shown = { ...await summary(tool, args, ctx, target), ...(saved.evidence.company_policy ? { company_policy: saved.evidence.company_policy } : {}) }
+        if (!sameFacts(saved.classes, classes) || await digest(shown) !== saved.summary_sha256) throw refused('approval_evidence_changed')
+        if (company?.decision === 'deny') throw refused('company_policy_denied', { rule: company.rule, revision: company.revision })
+        if (fresh.result === 'blocked') throw refused('policy_blocked', { class: fresh.deciding!.class, rule: fresh.deciding!.rule, revision: state.revision, setup_url: setupUrl(rt, state) })
+        if (fresh.result === 'unset') throw refused('policy_unset', { unanswered: fresh.unset, setup_url: setupUrl(rt, state) })
+        for (const ref of fresh.approvers ?? [])
+          if (!(await Promise.all(people.map(person => matchesRef(rt, person, principal!.person.id, ref)))).some(Boolean)) throw refused('approval_evidence_changed')
         if (tool.fixedRead || saved.evidence.fixedRead) {
           evidence.fixedRead = await fixedRead(tool, args, ctx, target)
           if (evidence.fixedRead !== saved.evidence.fixedRead) throw refused('approval_evidence_changed')
@@ -110,6 +122,7 @@ export async function executeApproval(rt: Runtime, id: string, saved: SavedAppro
         row.approval = { id, by }
         if (rt.now() >= Date.parse(saved.expires_at)) throw refused('approval_expired')
         execution.seq = state.seq
+        execution.revision = state.revision
         await checkApproval(rt, execution)
         await startExecution(rt, row, principal, classes, state, evidence, true)
         locked = false
@@ -117,10 +130,7 @@ export async function executeApproval(rt: Runtime, id: string, saved: SavedAppro
         execution.runner = { id: row.id, audit: JSON.stringify(row), marks: JSON.stringify(approvals), async recheck() {
           const current = await narrowPrincipal(rt, admitted)
           if (admitted.scopes.some(scope => !current.scopes.includes(scope))) throw refused('insufficient_scope')
-          for (const mark of approvals) {
-            const person = await rt.options.people.person(mark.person)
-            if (!person?.active || !(await matchingRefs(rt, person, admitted.person.id, [mark.ref])).length) throw refused('approval_evidence_changed')
-          }
+          await currentApprovers(rt, approvals, admitted.person.id)
           await captureFence(rt, saved.tool, args, ctx)
           if (!tool.revision || await tool.revision(args, ctx) !== saved.expected_revision ||
               canonical(await nativeTarget(tool, args, ctx)) !== canonical(target) ||
@@ -128,7 +138,7 @@ export async function executeApproval(rt: Runtime, id: string, saved: SavedAppro
           const native = await companyDecision(rt, saved.tool, args, classes, target, policy, ctx)
           if (canonical(native ?? null) !== canonical(company ?? null)) throw refused('approval_evidence_changed')
         } }
-        const run = await runTool(rt, tool, args, principal, result, saved.door, approvers, row.id, execution)
+        const run = await runTool(rt, tool, args, principal, result, saved.door, named(people), row.id, execution)
         result = run.result; effects = run.effects
       }
     }
