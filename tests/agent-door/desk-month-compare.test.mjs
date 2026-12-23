@@ -26,6 +26,8 @@ contract(["DATA-003", "AGENT-001"], "a business whose desk makes the bookings is
     assert.deepEqual(measure("Times two visits met"), { label: "Times two visits met", old: "1", new: "0", better: null });
     assert.match(answer.not_compared.join(" "), /Not looked at: prices, deposits, packages, receipts, text messages/);
     assert.match(measure("No-shows recorded").old, /^1 among the 2 of \d+ visits whose record says$/);
+    const refusedAndStood = all.filter(item => /^Refused/.test(item.new) && !/^Booked, then/.test(item.old)).length;
+    assert.match(answer.headline, new RegExp(`\\(${refusedAndStood} visits that stood in the old record\\)`));
     for (const visit of visits) {
       const shown = all.find(item => item.at === `${visit.start}:00.000Z`);
       assert.match(shown.new, visit.dial, visit.id);
