@@ -10063,7 +10063,7 @@
       "executable": false
     },
     "tests/archive/client-upgrade.mjs": {
-      "sha256": "ceddb607ff9d03d661af73db2d8857d5dcb3cb5ef10855d38eba01ac63771227",
+      "sha256": "9ae8b02a8077d5cc6a1963b44969ee1c39f0bc48529d1faeaa68127e640a2ba6",
       "executable": false
     },
     "tests/archive/command-diagnostics.mjs": {

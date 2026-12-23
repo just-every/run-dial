@@ -9,8 +9,9 @@ import { runtime } from './auth.mjs';
 export async function clientUpgrade(source) {
   const prior = new DatabaseSync(':memory:');
   try {
-    const migrations = await migrationFiles(), added = migrations.find(row=>row.file.endsWith('_client_records.sql'));
-    for (const migration of migrations.filter(row=>row!==added)) prior.exec(migration.sql);
+    const migrations = await migrationFiles(), added = migrations.filter(row=>/_(client_records|clients_without_address)\.sql$/u.test(row.file));
+    assert.equal(added.length,2,'the client tables and the later migration that builds on them');
+    for (const migration of migrations.filter(row=>!added.includes(row))) prior.exec(migration.sql);
     prior.exec('PRAGMA foreign_keys=OFF');
     const triggers = prior.prepare("SELECT name,sql FROM sqlite_master WHERE type='trigger'").all();
     for (const trigger of triggers) prior.exec(`DROP TRIGGER ${quote(trigger.name)}`);
@@ -24,7 +25,7 @@ export async function clientUpgrade(source) {
       before.set(name,{selected,rows});
     }
     for (const trigger of triggers) prior.exec(trigger.sql);
-    prior.exec(added.sql);
+    for (const migration of added) prior.exec(migration.sql);
     for (const [name,{selected,rows}] of before) assert.deepEqual(prior.prepare(`SELECT ${selected} FROM ${quote(name)}`).all(),rows,`${name}: client migration preserves populated prior rows`);
     for (const table of ['client_profiles','client_aliases','client_notes','client_fields','client_remember_links']) assert.equal(prior.prepare(`SELECT count(*) AS n FROM ${table}`).get().n,0);
     const token=randomBytes(32).toString('base64url'),hash=randomBytes(32).toString('base64url');
