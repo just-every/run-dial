@@ -185,6 +185,11 @@ checks.push("a lapsed 10-minute window expires the Stripe session and frees the 
 // S4: reschedule keeps the amount paid; cancel keeps the payment record and states that Dial issues no refund.
 const options = await data(`/api/public/manage/${manage}/reschedule/availability?week=${future}&durationMinutes=60`);
 const moveTo = options.slots.find(slot => slot.startAt !== first && slot.startAt !== second).startAt;
+assert.deepEqual(options.durationOptionsMinutes, [30, 60], "a shorter, cheaper visit is covered by what was paid");
+await call(`/api/app/event-types/${paid.id}/price`, { amountCents: 9500, durationPrices: [{ durationMinutes: 60, amountCents: 9000 }] }, 200, "PUT");
+assert.deepEqual((await data(`/api/public/manage/${manage}/reschedule/availability?week=${future}`)).durationOptionsMinutes, [60], "a length that costs more than was paid is not offered");
+await call(`/api/public/manage/${manage}/reschedule/selection`, { startAt: moveTo, inviteeTimezone: "UTC", durationMinutes: 30 }, 400);
+await call(`/api/app/event-types/${paid.id}/price`, { amountCents: 5000, durationPrices: [{ durationMinutes: 60, amountCents: 9000 }] }, 200, "PUT");
 const moveSelection = await data(`/api/public/manage/${manage}/reschedule/selection`, { startAt: moveTo, inviteeTimezone: "UTC", durationMinutes: 60 }, 201);
 const moved = await data(`/api/public/manage/${manage}/reschedule`, { nonce: moveSelection.nonce, startAt: moveTo, inviteeTimezone: "UTC", durationMinutes: 60 });
 assert.deepEqual(moved.payment, receipt.payment, "a reschedule keeps the amount paid");

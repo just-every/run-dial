@@ -130,6 +130,18 @@ export class PaymentsService {
     return { kind: "available", mode: snapshot.dueNowCents > 0 ? "payment" : "setup", amountCents: snapshot.dueNowCents, snapshot, saveCard, taxRequired, accountId: connection.accountId, achEnabled: connection.achEnabled };
   }
 
+  /** The lengths a client may move a booking to: the one it has, and any whose price is no higher than what was agreed
+   * for it. While nothing has been paid, invoiced or redeemed the host still bills the length it ends up with, and a
+   * package or membership covers a visit of any length, so then every offered length stays open. */
+  async coveredDurations(booking: { id: string; eventTypeId: string; durationMinutes: number }, offered: number[]) {
+    const [payment, credit] = await Promise.all([this.repository.bookingPayment(booking.id), this.entitlements.redemption(booking.id)]);
+    const money = await this.money.bookingMoney(booking.id, payment);
+    if (credit ? credit.coversAnyLength : !money) return offered;
+    const price = await this.eventPrice(booking.eventTypeId);
+    const agreedCents = Math.max((money?.ledger.priceCents ?? 0) + (credit?.discountCents ?? 0), priceForDuration(price, booking.durationMinutes) ?? 0);
+    return offered.filter(minutes => minutes === booking.durationMinutes || (priceForDuration(price, minutes) ?? 0) <= agreedCents);
+  }
+
   /** The payment-return capability (AUTH-007): derived from the selection nonce's 256 random bits, bound to one
    * hold, read-only and expiring a day after the hold. The paid booking's manage token derives from it, so the
    * return page can open the receipt once Stripe's signed event has confirmed the booking. */

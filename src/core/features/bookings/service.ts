@@ -10,7 +10,7 @@ import { suppressesMail } from "../../platform/mail/development";
 import type { RescheduleRequestInput } from "./reschedule-requests";
 import { requestEmail } from "./reschedule-request-mail";
 import { bookingRedirect, cleanAttribution, type BookingAttribution } from "./link-context";
-import { resolveEventDuration } from "../../shared/event-duration";
+import { eventDurationOptions, resolveEventDuration } from "../../shared/event-duration";
 import type { FieldIssue } from "../../shared/field-issues";
 import { normalizePhoneNumber, phoneReading } from "../../shared/phone";
 import type { BookingMessage } from "./messages";
@@ -377,10 +377,20 @@ export class BookingsService {
     if (access.booking.changePolicy?.rescheduleReason) return { kind: "policy_blocked" as const, reason: access.booking.changePolicy.rescheduleReason };
     if (access.booking.state === "cancelled" || (Date.parse(access.booking.occurrence.startAt) <= Date.now() && !openRequest(access.booking))) return { kind: "policy_blocked" as const };
     if (!access.booking.eventTypeId) return { kind: "not_found" as const };
+    const event = await this.movableEvent(access.booking);
+    if (!event) return { kind: "not_found" as const };
+    if (resolveEventDuration(event, durationMinutes ?? access.booking.durationMinutes, access.booking.durationMinutes) === undefined) return { kind: "invalid_duration" as const };
     const availability = await this.availability.listRescheduleWeek(access.booking.eventTypeId, access.booking.id, week, inviteeTimezone, new Date(), durationMinutes, access.booking.durationMinutes);
     if (availability && "kind" in availability) return availability;
-    const event = await this.bookingLinks?.resolveForBooking(access.booking.id) ?? await this.eventTypes.getEventType(access.booking.eventTypeId);
-    return availability && event ? { kind: "found" as const, availability: { ...availability, durationOptionsMinutes: event.durationOptionsMinutes } } : { kind: "not_found" as const };
+    return availability ? { kind: "found" as const, availability: { ...availability, durationOptionsMinutes: event.durationOptionsMinutes } } : { kind: "not_found" as const };
+  }
+
+  /** The event a client moves this booking within, offering the lengths its agreed price covers (EVENT-011, PAY-001). */
+  private async movableEvent(booking: BookingRecord) {
+    if (!booking.eventTypeId) return undefined;
+    const event = await this.bookingLinks?.resolveForBooking(booking.id) ?? await this.eventTypes.getEventType(booking.eventTypeId);
+    if (!event || !this.payments) return event;
+    return { ...event, durationOptionsMinutes: await this.payments.coveredDurations({ id: booking.id, eventTypeId: booking.eventTypeId, durationMinutes: booking.durationMinutes }, eventDurationOptions(event)) };
   }
 
   /** A receipt URL is bound to the public host and event route, not just its capability. */
@@ -713,9 +723,10 @@ export class BookingsService {
     if (access.status !== "active") return { kind: "expired" };
     if (access.booking.changePolicy?.rescheduleReason) return { kind: "policy_blocked", reason: access.booking.changePolicy.rescheduleReason };
     if ((Date.parse(access.booking.occurrence.startAt) <= Date.now() && !openRequest(access.booking))) return { kind: "policy_blocked" };
-    const [profile, event] = await Promise.all([this.profiles.getProfile(access.booking), access.booking.eventTypeId ? this.bookingLinks?.resolveForBooking(access.booking.id).then(event=>event ?? this.eventTypes.getEventType(access.booking.eventTypeId!)) ?? this.eventTypes.getEventType(access.booking.eventTypeId) : undefined]);
+    const [profile, event] = await Promise.all([this.profiles.getProfile(access.booking), this.movableEvent(access.booking)]);
     if (!profile || !event || event.status !== "published") return { kind: "slot_invalid" };
     if (openRequest(access.booking) && durationMinutes !== undefined && durationMinutes !== access.booking.durationMinutes) return {kind:"invalid_duration"};
+    if (resolveEventDuration(event, durationMinutes ?? access.booking.durationMinutes, access.booking.durationMinutes) === undefined) return { kind: "invalid_duration" };
     const verified = await this.availability.verifyManagedSelection(event.id, access.booking.id, startAt, new Date(), durationMinutes, access.booking.durationMinutes);
     if (verified.kind !== "valid") return verified;
     const rawNonce = createOpaqueToken();
@@ -748,7 +759,7 @@ export class BookingsService {
       const booking = await this.repository.getByConsumedNonce(nonce);
       return booking ? { kind: "replayed" as const, booking: await this.toConfirmation(booking, profile, input.token) } : { kind: "invalid_nonce" as const };
     }
-    const event = access.booking.eventTypeId ? await this.bookingLinks?.resolveForBooking(access.booking.id) ?? await this.eventTypes.getEventType(access.booking.eventTypeId) : undefined;
+    const event = await this.movableEvent(access.booking);
     if (!event || event.status !== "published") return { kind: "slot_invalid" as const };
     const selectedDuration = intervalDuration(nonce.selectionStartAt, nonce.selectionEndAt);
     if (selectedDuration === undefined || (openRequest(access.booking) && selectedDuration !== access.booking.durationMinutes)) return { kind: "invalid_nonce" as const };
