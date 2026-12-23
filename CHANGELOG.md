@@ -43,7 +43,7 @@ Limits:
 
 Known faults that can lose money or a record:
 
-- Going back to 0.5.26 while a client has a payment page open in another currency: Stripe takes the money, and 0.5.26 books nothing. Come forward again while Stripe still repeats its message, or refund the payment at Stripe.
+- Going back to 0.5.26 while a client has a payment page or an unpaid invoice open in another currency: Stripe takes the money, and 0.5.26 books no visit and notes no payment. Come forward again while Stripe still repeats its message, or refund the payment at Stripe.
 - A client without an email address who stands only in a saved copy of the old calendar cannot be found for erasure. Add the address there, capture again, and erase then.
 
 No other fault is known in the new parts that can lose money or a record. The known faults of 0.5.26 stand.

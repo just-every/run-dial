@@ -374,9 +374,10 @@ A business that has only ever been paid in US dollars does steps 1, 2, 6 and 7.
 One that has taken money in another currency should not go back. 0.5.26 shows those
 amounts with a dollar sign and adds them to the dollars in its report. It cannot
 refund them, collect their balance, cancel a booking that such a refund belongs to,
-sell anything or change a price: each of these fails, and nobody is charged. One case
-does take money. A client who still has a payment page open in the other currency
-pays at Stripe, and 0.5.26 books nothing. If it must go back, do all steps on 0.5.27.
+sell anything or change a price: each of these fails, and nobody is charged. Two cases
+do take money. A client who still has a payment page or an unpaid invoice open in the
+other currency pays at Stripe, and 0.5.26 books no visit and notes no payment. If it
+must go back, do all steps on 0.5.27.
 
 1. Stop agent work. Settle or reject waiting requests.
 2. Answer customer erasure requests. 0.5.26 still erases, but a person whose visit
@@ -399,8 +400,8 @@ calendar are as before. Bookings paid in the other currency stand, and their amo
 still read as dollars.
 
 To come back, settle waiting requests and restore 0.5.27. Each amount has its own
-currency again. A payment that 0.5.26 turned away is booked when Stripe repeats its
-message. Otherwise refund it at Stripe.
+currency again. A payment that 0.5.26 turned away is recorded, with its visit, when
+Stripe repeats its message. Otherwise refund it at Stripe.
 
 #### Go back to 0.5.25
 
