@@ -107,6 +107,11 @@ Save these from Acuity's API with the owner's user ID and API key. All are reads
 - `datetime` has an offset without a colon, such as `-0600`. Write an ISO instant.
 - `paddingBefore` and `paddingAfter` of an appointment type go in the bookings'
   `buffer_before` and `buffer_after`. Set the same buffers on the draft event types.
+- An appointment handed to another person keeps its Acuity ID. In the next catch-up
+  write it as `cancelled` in the first person's files and as a booking in the other's.
+- The templates have no place for a phone number, for what was paid in Acuity or for
+  who came. Write a phone number you need as one of the `answers`. Keep Acuity open
+  for the rest until its last appointment has passed.
 - Prices, deposits, intake questions, limits and notice are not in the templates.
   Set them on each draft before publishing.
 
