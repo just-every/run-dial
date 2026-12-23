@@ -5,6 +5,14 @@ Dial can write the durable data of a local or hosted install to one private arch
 > [!NOTE]
 > Hosted export runs from Settings while you are signed in as an owner. Hosted restore is not offered: restore a backup into an empty local Dial to check that it works.
 
+## Take your bookings to another service
+
+The archive below restores into Dial. For a file that a spreadsheet or another service can read, open **Bookings** as an owner and choose **Download these bookings as CSV** under the filters. It holds every booking the filters select, past and to come, not only the page you see. Without a filter that is all of them.
+
+Each row has the service, the person it is with, the client's name, email and phone, the start and end in UTC, the length, whether it stands or was cancelled and why, and whether the client came. It does not hold the clients' other answers, your notes, your private fields or online payments. An agent can read notes with `dial.clients.history` and private fields with `dial.custom_fields.read`.
+
+The clients' own links and reminders belong to Dial. They stop when you close it, so the next service has to send its own.
+
 ## Two commands
 
 ```bash
