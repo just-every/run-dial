@@ -4,6 +4,7 @@ import { messageSearchSql } from "./messages";
 import type { BookingRecord } from "./types";
 import { bookingPaymentStateSql, type BookingPaymentState } from "./payment-state-filter";
 import { foldBookingSearch } from "./search/case-fold.mjs";
+import { setAsideSql } from "../../shared/set-aside-mail";
 
 export type OperatorBookingFilters = {
   nativeHostOnly?: boolean;
@@ -43,8 +44,8 @@ export function operatorBookingWhere(filters: OperatorBookingFilters, now: strin
   if (filters.eventTypeId) { clauses.push("b.event_type_id = ?"); values.push(filters.eventTypeId); }
   if (filters.from) { clauses.push("o.start_at >= ?"); values.push(filters.from); }
   if (filters.to) { clauses.push("o.start_at <= ?"); values.push(filters.to); }
-  if (filters.deliveryFailed === true) clauses.push("EXISTS (SELECT 1 FROM delivery_outbox d WHERE d.booking_id = b.id AND d.state = 'failed' AND d.last_error_code IS NOT 'reschedule_requested')");
-  if (filters.deliveryFailed === false) clauses.push("NOT EXISTS (SELECT 1 FROM delivery_outbox d WHERE d.booking_id = b.id AND d.state = 'failed' AND d.last_error_code IS NOT 'reschedule_requested')");
+  if (filters.deliveryFailed !== undefined) clauses.push(`${filters.deliveryFailed ? "" : "NOT "}EXISTS (SELECT 1 FROM delivery_outbox d
+    WHERE d.booking_id = b.id AND d.state = 'failed' AND COALESCE(d.last_error_code, '') NOT IN ${setAsideSql})`);
   if (filters.ids) { clauses.push("b.id IN (SELECT value FROM json_each(?))"); values.push(JSON.stringify(filters.ids)); }
   if (filters.query) {
     const folded = foldBookingSearch(filters.query);
