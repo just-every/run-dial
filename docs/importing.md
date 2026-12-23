@@ -114,7 +114,7 @@ at a time, by that person's hours and event types: your agent asks for each and
 gives you a link to each page.
 
 It shows which bookings Dial would have offered at the same time, which it would
-have refused and why, where two visits met, times Dial would have sold while the
+have refused and why, where two visits met, times Dial would have left open while the
 old service kept them, what the client would have been mailed and when, and the
 no-shows and cancellations on record. It uses each event type as Dial holds it
 now, or as a move would bring it in, with Dial's starting notice, window, limit

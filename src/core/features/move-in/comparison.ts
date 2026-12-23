@@ -109,7 +109,7 @@ export function compareHistory(history:History,rules:Map<string,EventRules>,zone
  const cases=all.filter(inPeriod).sort((a,b)=>a.start.localeCompare(b.start));
  const visits=cases.filter(item=>item.stands&&!history.unjudged.has(item.raw.uri));
 
- // Time the old service kept for a visit Dial would not hold, or kept free around one. Would Dial still have sold it at the end?
+ // Time the old service kept for a visit Dial would not hold, or kept free around one. Would Dial still have offered it at the end?
  const slots=new Map<string,AvailableSlot[]>(),heldNow=held.filter(item=>item.stands).map(item=>item.claim);
  const openOn=(id:string,rule:EventRules,date:string)=>{
   const key=`${id} ${date}`;let list=slots.get(key);
@@ -117,19 +117,19 @@ export function compareHistory(history:History,rules:Map<string,EventRules>,zone
   return list;
  };
  const bookable=[...rules].filter(([,rule])=>!rule.missing&&rule.hoursKnown);
- const sold:ComparedCase[]=[];let oldSold=0;
+ const open:ComparedCase[]=[];let oldBooked=0;
  for(const item of visits){
   const elsewhere=item.reasons.includes('event_type'),margins=item.verdict==='offered'&&(item.occupiedStart<item.start||item.occupiedEnd>item.end);
   if(!elsewhere&&!margins)continue;
-  if(standing.some(other=>other.raw.uri!==item.raw.uri&&meets(item.occupiedStart,item.occupiedEnd,other.start,other.end)))oldSold++;
+  if(standing.some(other=>other.raw.uri!==item.raw.uri&&meets(item.occupiedStart,item.occupiedEnd,other.start,other.end)))oldBooked++;
   const date=hostDateForInstant(item.start,zone);
   for(const [id,rule] of [...bookable].sort(([a],[b])=>Number(b===item.raw.event_type)-Number(a===item.raw.event_type))){
-   const slot=openOn(id,rule,date).find(open=>meets(open.startAt,open.endAt,item.occupiedStart,item.occupiedEnd)&&!standing.some(other=>other.raw.uri!==item.raw.uri&&meets(open.startAt,open.endAt,other.start,other.end)));
+   const slot=openOn(id,rule,date).find(offer=>meets(offer.startAt,offer.endAt,item.occupiedStart,item.occupiedEnd)&&!standing.some(other=>other.raw.uri!==item.raw.uri&&meets(offer.startAt,offer.endAt,other.start,other.end)));
    if(!slot)continue;
    const before=minutesBetween(item.occupiedStart,item.start),after=minutesBetween(item.end,item.occupiedEnd);
-   sold.push({at:slot.startAt,title:rule.title,mail:[],better:'old',new:'Would have been sold',
+   open.push({at:slot.startAt,title:rule.title,mail:[],better:'old',new:'Left open for booking',
     old:elsewhere?`Kept for a visit of “${item.title}”`:`Kept free: ${[before?`${span(before)} before`:'',after?`${span(after)} after`:''].filter(Boolean).join(' and ')} a visit of “${item.title}”`,
-    note:elsewhere?'Dial does not hold visits of that event type. Close those times in Dial, or they can be sold twice.':'Set that time before or after on the event type in Dial before publishing.'});
+    note:elsewhere?'Dial does not hold visits of that event type. Close those times in Dial, or they can be booked twice.':'Set that time before or after on the event type in Dial before publishing.'});
    break;
   }
  }
@@ -147,7 +147,7 @@ export function compareHistory(history:History,rules:Map<string,EventRules>,zone
   {label:'Offered at the same time',old:String(cases.length),new:`${offered.length}${unknown.length?`, and ${unknown.length} not known`:''}`,better:lost.length?'old':unknown.length||refused.length?null:'same'},
   {label:'Refused, and why',old:null,new:`${refused.length}${why.length?`: ${why.join(', ')}`:''}.${byHand.length?` You could still have entered ${byHand.length} of them yourself.`:''} Busy in another calendar: not known`,better:lost.length?'old':null},
   {label:'Times two visits met',old:String(met),new:String(metHere),better:unknown.length?null:met===metHere?'same':met>metHere?'new':'old'},
-  {label:'Times sold while the business was taken',old:String(oldSold),new:bookable.length?String(sold.length):null,better:!bookable.length?null:sold.length>oldSold?'old':sold.length<oldSold?'new':'same'},
+  {label:'Times open to clients while the business was taken',old:`${oldBooked} booked over`,new:bookable.length?`${open.length} left open; whether anybody would have booked them is not known`:null,better:!bookable.length?null:open.length?'old':oldBooked?null:'same'},
   {label:'Mail to clients',old:null,new:`${count(mailed('Confirmation'),'confirmation')} when booked, ${count(mailed('Reminder'),'reminder')} (${reminders} before), ${count(mailed('Change of time','Cancellation'),'notice')} of a change or cancellation, for the ${count(offered.length,'booking')} offered${endless?`. ${count(endless,'cancelled booking')} without a cancellation time: later mail not known`:''}${saysMoved?'':'. Which visits were moved is not known from these files, so mail about that is not counted'}`,better:null},
   {label:'No-shows recorded',old:marked.length?`${noShows}${marked.length<visits.length?` among the ${marked.length} of ${visits.length} visits whose record says`:''}`:null,new:null,better:null},
   {label:'Cancellations recorded',old:`${ended.length}${shifted?`, ${shifted} of them moved to another time`:''}`,new:null,better:null},
@@ -155,7 +155,7 @@ export function compareHistory(history:History,rules:Map<string,EventRules>,zone
 
  // The worst first, with each kind of trouble represented before any is repeated.
  const spread=(list:Judged[])=>{const first=new Set<number>(),head:Judged[]=[],tail:Judged[]=[];for(const item of list){const group=groupOf(item);(first.has(group)?tail:head).push(item);first.add(group);}return [...head,...tail];};
- const tiers:ComparedCase[][]=[spread(lost),sold,spread(byHand),refused.filter(item=>item.better==='new'),spread(refused.filter(item=>item.better===null&&!item.byHand)),unknown];
+ const tiers:ComparedCase[][]=[spread(lost),open,spread(byHand),refused.filter(item=>item.better==='new'),spread(refused.filter(item=>item.better===null&&!item.byHand)),unknown];
  const kept=[4,4,1,1,1,1],examples=new Set<ComparedCase>(tiers.flatMap((tier,index)=>tier.slice(0,kept[index])));
  for(const item of tiers.flat())if(examples.size<12)examples.add(item);
  const more=tiers.flat().length-examples.size;
@@ -168,9 +168,9 @@ export function compareHistory(history:History,rules:Map<string,EventRules>,zone
  const hoursMissing=new Set(cases.filter(item=>{const rule=rules.get(item.raw.event_type);return rule&&!rule.missing&&!rule.hoursKnown;}).map(item=>item.raw.event_type)).size;
  const left=[unreadable?`${count(unreadable,'old record')} without a usable time`:'',history.erased?`${count(history.erased,'erased record')}`:'',hoursMissing?`the hours of ${count(hoursMissing,'event type')}, so what would have been refused for hours there`:'',extra.ownBookings?`${count(extra.ownBookings,'booking')} Dial took itself in this period`:'',extra.others?`${count(extra.others,'old booking')} of other people here, who are compared one at a time`:'',extra.otherLimits?'the weekly, monthly, minute and per-client limits set in Dial':''].filter(Boolean);
  const notCompared=[
-  `${more?`The examples are not all: ${count(more,'more case')} refused, sold over or not known ${more===1?'is':'are'} on the page. `:''}The records hold bookings ${run??'for no date'}${history.capturedAt?`, as the old service gave them on ${day(history.capturedAt)}`:''}.${gap?' An earlier day without bookings may only be missing from them.':''}${late?' Anything booked, cancelled or missed after that day is not in them.':''}${early?` ${count(early,'visit was','visits were')} saved before the day came, so how they ended is not known.`:''}${history.saved?'':' These files are not saved in Dial: choose them again on the page to see every case.'}`,
+  `${more?`The examples are not all: ${count(more,'more case')} refused, left open or not known ${more===1?'is':'are'} on the page. `:''}The records hold bookings ${run??'for no date'}${history.capturedAt?`, as the old service gave them on ${day(history.capturedAt)}`:''}.${gap?' An earlier day without bookings may only be missing from them.':''}${late?' Anything booked, cancelled or missed after that day is not in them.':''}${early?` ${count(early,'visit was','visits were')} saved before the day came, so how they ended is not known.`:''}${history.saved?'':' These files are not saved in Dial: choose them again on the page to see every case.'}`,
   ...(left.length?[`Left out: ${left.join('; ')}.`]:[]),
-  'Appointments in other calendars and time blocked by hand are not in the records, so what a busy calendar would have refused, and what Dial would have sold over it, is not known.',
+  'Appointments in other calendars and time blocked by hand are not in the records, so what a busy calendar would have refused, and what Dial would have offered over it, is not known.',
   `${starting?'The files do not hold the old notice, booking window, daily limit or start step. Where you have not set them in Dial, its starting settings were used, so those refusals change when you set them. ':'The files do not hold the old notice, booking window, daily limit or start step, so refusals follow what is set in Dial today. '}Hours are the old ones as last saved, or yours in Dial, read in ${zone}; earlier hours are not in the records.`,
   'What the old service mailed, and when, is not in the records. A visit without a no-show mark is not proof that the client came.',
   'Clients who found no time and left are in no record, and a client Dial refused might have taken another time.',
@@ -178,11 +178,11 @@ export function compareHistory(history:History,rules:Map<string,EventRules>,zone
  const forWhom=extra.who?` for ${extra.who}`:'';
  const headline=!cases.length
   ?`The old service’s records hold no bookings${forWhom} between ${range}, so there is nothing to compare: that can be a quiet period or missing records${run?`, which run ${run}`:''}.`
-  :`On ${starting?'its starting settings where you set none':'its settings today'}, Dial would have offered ${offered.length} of the ${count(cases.length,'booking')} the old service took${forWhom} between ${range} at the same time and refused ${refused.length}${lost.length?` (${count(lost.length,'visit')} that stood in the old record)`:''}${byHand.length?`, ${byHand.length} of them only on its booking page: you could have entered ${byHand.length===1?'that one':'those'} yourself`:''}${unknown.length?`, with ${unknown.length} not known`:''}${sold.length?`; it would also have sold ${count(sold.length,'time')} the old service kept`:''}${met?`; the old service let two visits meet ${count(met,'time')}, Dial ${metHere}`:''}.`;
+  :`On ${starting?'its starting settings where you set none':'its settings today'}, Dial would have offered ${offered.length} of the ${count(cases.length,'booking')} the old service took${forWhom} between ${range} at the same time and refused ${refused.length}${lost.length?` (${count(lost.length,'visit')} that stood in the old record)`:''}${byHand.length?`, ${byHand.length} of them only on its booking page: you could have entered ${byHand.length===1?'that one':'those'} yourself`:''}${unknown.length?`, with ${unknown.length} not known`:''}${open.length?`; it would also have left ${count(open.length,'time')} open that the old service kept`:''}${met?`; the old service let two visits meet ${count(met,'time')}, Dial ${metHere}`:''}.`;
  return {
   hostZone:zone,
   answer:{basis:'replay' as const,period:{from:period.from,to:period.to},ran_at:extra.ranAt,cases:cases.length,headline,measures,examples:[...examples].map(shown),not_compared:notCompared,url:extra.url},
-  all:[...cases.map(item=>({...shown(item),mail:item.mail})),...sold.map(item=>({...shown(item),mail:item.mail}))].sort((a,b)=>a.at.localeCompare(b.at)),
+  all:[...cases.map(item=>({...shown(item),mail:item.mail})),...open.map(item=>({...shown(item),mail:item.mail}))].sort((a,b)=>a.at.localeCompare(b.at)),
  };
 }
 export type Comparison=ReturnType<typeof compareHistory>;
