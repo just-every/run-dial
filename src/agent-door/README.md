@@ -847,6 +847,52 @@ Opening hours, start times, clashes and limits still hold, so give the nearest s
 the event type allows. Mark it with `dial.bookings.attendance` once it has ended. A
 start still to come is refused with `not_started`.
 
+**Two visits at one time.** Dial never lets two visits overlap by accident: a time
+another booking holds is refused with `slot_invalid` and `dial_booking` among its
+`reasons`. When the desk says both stand, repeat the call with `besideAnother: true`.
+With `alreadyTookPlace` it writes down a visit that did happen beside another one. On
+a coming booking or a move it places the two side by side on purpose. Appointments in
+an outside calendar, times held for somebody, opening hours and limits still hold for
+a coming visit. `beside` in the answer and on both bookings names the other, and the
+desk sees "Double". Never add it by yourself to get past a refusal.
+
+## A client without an email address
+
+Many clients of a practice only have a telephone number. Everything works for them
+but the mail.
+
+1. Book with `inviteeName` and, when you have it, `phone`, and leave `email` out.
+   Never make an address up and never use the company's own. The answer has `email`
+   null, `client`, a reference such as `no-email:01k…`, and `hearsNothing`.
+2. **Tell the desk in plain words that this client hears nothing from Dial**: no
+   confirmation, reminder or notice of a move or cancellation. `untold` in the answer to a
+   change says so again. Somebody has to call them.
+3. Pass `client` wherever a tool asks for `email`: to book the same person again,
+   read their history, add a note, merge or list their bookings. The person's
+   erasure takes the same reference in Settings.
+4. Another client of the same name is refused with `client_unclear` and the clients
+   it could be, with their number and last visit. Ask who it is. Then pass that
+   `client`, or `newClient: true` for somebody new. Dial never joins two people
+   because their names match.
+5. When the person gives an address, call `dial.clients.set_email`. History, notes
+   and bills stay with them. Nothing is sent about it, visits already booked get no
+   reminder, and from then on they hear of changes. `address_in_use` means that
+   another client has that address: ask, then merge the two if they are one person.
+6. `dial.bookings.to_bill` lists such a visit under `byHand` beside its bill in
+   `bills`, which then names no address. Print it or hand it over.
+
+The public booking page still asks for an address, and the tool that keeps the deals
+hears nothing of these visits, because it knows people by address.
+
+## A client who wants no reminders
+
+`dial.clients.reminders` with `wanted: false` ends the reminders to one client, also
+those already queued, and `wanted: true` brings back every one whose time is still to
+come. Confirmations, moves and cancellations still go, and so do letters. It
+is not a stop: for somebody who wants no more letters use
+[`dial.stops.take`](#carry-stops-between-the-companys-tools), and for no contact at
+all `dial.clients.stop`. The host's own reminders are not touched.
+
 **Give your reason.** Every tool that changes something takes `why`, except those that
 only revoke or only record. The owner sees it with the approval request.
 

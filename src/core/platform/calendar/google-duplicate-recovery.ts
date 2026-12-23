@@ -122,6 +122,8 @@ function assertIntended(value: Record<string, unknown>, event: ManagedCalendarEv
       || Date.parse(actual.dateTime) !== Date.parse(intended.dateTime)) refuse();
   }
   const attendees = value.attendees;
+  // A client without an address was never invited, so the intended entry has nobody on it.
+  if (event.inviteeEmail === undefined) { if (attendees !== undefined && !(Array.isArray(attendees) && attendees.length === 0)) refuse(); return; }
   if (!Array.isArray(attendees) || attendees.length !== 1 || !isRecord(attendees[0])
     || attendees[0].email !== event.inviteeEmail || attendees[0].resource
     || (attendees[0].additionalGuests !== undefined && attendees[0].additionalGuests !== 0)) refuse();

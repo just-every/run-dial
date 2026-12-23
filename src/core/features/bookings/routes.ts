@@ -2,6 +2,7 @@ import { Hono, type Context } from "hono";
 import { z } from "zod";
 import type { AppEnvironment } from "../../app/context";
 import { apiError, fieldIssuesError } from "../../shared/http";
+import { clientKey } from "../../shared/no-address";
 import { ianaTimeZoneSchema } from "../../shared/scheduling";
 import { validate } from "../../shared/validation";
 import { unavailableTimeMessage, type SlotExclusion } from "../availability";
@@ -21,7 +22,12 @@ const operatorCreateSchema = z.object({
   startAt: instantSchema,
   inviteeTimezone: ianaTimeZoneSchema,
   name: z.string().trim().min(1).max(160),
-  email: z.string().trim().email().max(320),
+  /** Empty for a client who has none; the reference of such a client books the same person again. */
+  email: z.union([z.literal(""), clientKey], { error: "Enter an email address such as name@example.com, or leave it empty for a client who has none." }).default(""),
+  phone: z.string().trim().max(40).optional(),
+  newClient: z.boolean().optional(),
+  alreadyTookPlace: z.boolean().optional(),
+  besideAnother: z.boolean().optional(),
   answers: z.record(z.string().max(100), z.union([z.string().max(4_000), z.array(z.string().max(500)).max(50)])),
   overrideNoticeAndHorizon: z.boolean().default(false),
 });
@@ -29,7 +35,7 @@ const cancellationSchema = z.object({ reason: z.string().trim().max(500).optiona
 /** PAY-003 (D4): an operator's cancellation refunds everything paid unless they choose less, or nothing, with a reason. */
 const operatorCancellationSchema = cancellationSchema.extend({ refund: z.object({ amountCents: z.number().int().min(0).max(99_999_999), reason: z.string().trim().min(1).max(500) }).strict().optional() });
 const deletionRetrySchema = z.object({ providerEventId: z.string().min(1).max(1024) }).strict();
-const rescheduleSchema = z.object({ durationMinutes: z.number().int().min(5).max(480).optional(), startAt: instantSchema, inviteeTimezone: ianaTimeZoneSchema, reason: z.string().trim().max(500).optional(), overridePublishedAvailability: z.boolean().default(false) });
+const rescheduleSchema = z.object({ durationMinutes: z.number().int().min(5).max(480).optional(), startAt: instantSchema, inviteeTimezone: ianaTimeZoneSchema, reason: z.string().trim().max(500).optional(), overridePublishedAvailability: z.boolean().default(false), besideAnother: z.boolean().optional() });
 const attendanceSchema = z.object({ status: z.enum(["attended", "no_show"]), note: z.string().trim().max(4_000) });
 
 /** Session-gated lifecycle endpoints. Booking IDs and delivery detail never cross this boundary. */
@@ -40,6 +46,7 @@ export const bookingOperatorRoutes = new Hono<AppEnvironment>()
   .post("/api/app/bookings/:id/reschedule-request", validate("param", bookingIdSchema), validate("json", z.object({ message:z.string().trim().max(1000).default(""),releaseTime:z.boolean(),expiresInDays:z.number().int().min(1).max(30).default(14),reminderHours:z.number().int().min(1).max(168).nullable().default(null) }).strict()), async context=> {
     const result=await context.get("services").bookings.requestReschedule(context.req.valid("param").id,context.get("session").id,context.req.valid("json"));
     if(result.kind==="created") return context.json(result.booking);
+    if(result.kind==="no_address") return apiError(context,409,"no_address","This client has no email address, so Dial cannot ask them for a new time. Ask them yourself, then move the booking.");
     return apiError(context,result.kind==="not_found"?404:409,result.kind,result.kind==="invalid_reminder"?"The reminder must be before expiry and, for a held time, before the original start.":"This booking cannot receive a new reschedule request. Check its state and existing request.");
   })
   .get("/api/app/bookings", validate("query", operatorListSchema), async (context) => {
@@ -70,6 +77,7 @@ export const bookingOperatorRoutes = new Hono<AppEnvironment>()
     const result = await context.get("services").bookings.createForOperator(input);
     if (result.kind === "created" || result.kind === "replayed") return context.json(result.booking, result.kind === "created" ? 201 : 200);
     if (result.kind === "invalid_answers") return fieldIssuesError(context, "invalid_booking", result.issues);
+    if (result.kind === "client_unclear") return context.json({ error: { code: "client_unclear", message: "Another client already has this name. Choose whether this is one of them or somebody new.", sameName: result.sameName } }, 409);
     return createResult(context, result.kind, result.kind === "slot_invalid" ? result.exclusions : undefined);
   })
   .get("/api/app/bookings/:id", validate("param", z.object({ id: z.string().min(1).max(200) })), async (context) => {
@@ -79,7 +87,7 @@ export const bookingOperatorRoutes = new Hono<AppEnvironment>()
   .post("/api/app/bookings/:id/release-imported", validate("param", bookingIdSchema), validate("json", cancellationSchema), async (context) => {
     const { id } = context.req.valid("param"), services = context.get("services");
     if (!await services.moveIn.releasable(id)) return apiError(context, 409, "release_not_available", "Only an imported booking cancelled at the source, with no decision yet, can be released.");
-    const booking = await services.bookings.releaseImported(id, context.get("session").id, context.req.valid("json").reason || "Cancelled at the source scheduler, which already told the invitee; released in Dial without an email.");
+    const booking = await services.bookings.releaseImported(id, context.get("session").id, context.req.valid("json").reason || "Cancelled at the source scheduler; released in Dial without an email.");
     if (!booking) return apiError(context, 404, "booking_not_found", "The booking does not exist.");
     await services.moveIn.released(id);
     return context.json(await services.bookings.getForOperator(id));
@@ -128,7 +136,7 @@ export const bookingOperatorRoutes = new Hono<AppEnvironment>()
     return context.json(result.booking);
   });
 
-function createResult(context: Context<AppEnvironment>, kind: Exclude<Awaited<ReturnType<AppEnvironment["Variables"]["services"]["bookings"]["createForOperator"]>>["kind"], "created" | "replayed" | "invalid_answers">, exclusions?: SlotExclusion[]) {
+function createResult(context: Context<AppEnvironment>, kind: Exclude<Awaited<ReturnType<AppEnvironment["Variables"]["services"]["bookings"]["createForOperator"]>>["kind"], "created" | "replayed" | "invalid_answers" | "client_unclear">, exclusions?: SlotExclusion[]) {
   if (kind === "invalid_duration") return apiError(context, 400, "invalid_duration", "Choose a duration offered by this event.", ["durationMinutes"]);
   if (kind === "attempt_erased") return apiError(context, 410, "booking_attempt_erased", "This booking was erased. Start a new booking to create another one.");
   if (kind === "payload_mismatch") return apiError(context, 409, "booking_attempt_changed", "The booking details changed. Start a new booking.");
@@ -136,6 +144,8 @@ function createResult(context: Context<AppEnvironment>, kind: Exclude<Awaited<Re
   if (kind === "invalid_timezone") return apiError(context, 400, "invalid_booking", "Choose a start time to the millisecond in UTC, and an IANA time zone for the invitee.", ["startAt", "inviteeTimezone"]);
   if (kind === "calendar_unavailable") return apiError(context, 503, "calendar_provider_unavailable", "Calendar availability is temporarily unavailable.");
   if (kind === "slot_invalid" && exclusions?.length) return apiError(context, 409, "slot_unavailable", unavailableTimeMessage(exclusions), exclusions);
+  if (kind === "unknown_client") return apiError(context, 404, "client_not_found", "This client is no longer in Dial. Leave the email address empty to book them as a new client.");
+  if (kind === "not_started") return apiError(context, 409, "not_started", "This time is still to come, so the visit has not taken place yet.");
   if (kind === "blocked") return apiError(context, 409, "booking_unavailable", "This booking cannot be created. Contact the host directly.");
   return apiError(context, 409, kind === "slot_taken" ? "slot_taken" : "slot_unavailable", "That time is no longer available.");
 }

@@ -82,7 +82,7 @@ export const paymentRoutes = new Hono<AppEnvironment>()
     if (result.kind === "refused") return apiError(context, 409, "payments_unavailable", moneyRefusalMessages[result.reason], [result.reason]);
     if (result.kind === "address_required") return apiError(context, 400, "billing_address_required", "Enter the invitee's billing address: Stripe Tax calculates the invoice's sales tax from it.", ["billingAddress"]);
     if (result.kind === "failed") return apiError(context, 503, "invoice_failed", "Stripe did not issue the invoice. Try again.", [result.reason]);
-    return apiError(context, 409, "invoice_not_available", result.reason === "paid_upfront" ? "This booking was paid when it was booked." : result.reason === "booking_cancelled" ? "A cancelled booking cannot be invoiced." : "This booking's event type and duration have no price.", [result.reason]);
+    return apiError(context, 409, "invoice_not_available", result.reason === "paid_upfront" ? "This booking was paid when it was booked." : result.reason === "booking_cancelled" ? "A cancelled booking cannot be invoiced." : result.reason === "no_address" ? "This client has no email address, and an invoice goes out by email." : "This booking's event type and duration have no price.", [result.reason]);
   })
   .get("/api/app/bookings/:id/money", validate("param", bookingSchema), async context => {
     const booking = await context.get("services").bookings.getForOperator(context.req.valid("param").id);

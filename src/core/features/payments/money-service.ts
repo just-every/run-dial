@@ -1,6 +1,7 @@
 import { Reconciliation, type ProcessorFact } from "./reconciliation";
 import { deriveOpaqueToken, hashToken } from "../../platform/auth/tokens";
 import { nowIso } from "../../shared/ids";
+import { noAddress } from "../../shared/no-address";
 import { cancellationOutcome, type CancellationOutcome } from "../../shared/payment-terms";
 import type { RuntimeEnvironment } from "../../shared/runtime-env";
 import { stripeConfiguration } from "./config";
@@ -249,7 +250,7 @@ export class MoneyService {
       ...(movement.taxCents > 0 ? { "line_items[1][quantity]": "1", "line_items[1][price_data][currency]": "usd", "line_items[1][price_data][unit_amount]": String(movement.taxCents), "line_items[1][price_data][product_data][name]": `Sales tax${movement.taxSummary ? ` (${movement.taxSummary})` : ""}`.slice(0, 250) } : {}),
       "excluded_payment_method_types[0]": "us_bank_account",
       success_url: `${returnUrl}?paid=1&session_id={CHECKOUT_SESSION_ID}`, cancel_url: `${returnUrl}?canceled=1`,
-      expires_at: String(Math.floor(Date.now() / 1000) + balanceCheckoutSeconds), client_reference_id: movement.id, customer_email: found.facts.inviteeEmail,
+      expires_at: String(Math.floor(Date.now() / 1000) + balanceCheckoutSeconds), client_reference_id: movement.id, ...(noAddress(found.facts.inviteeEmail) ? {} : { customer_email: found.facts.inviteeEmail }),
       "metadata[dial_movement_id]": movement.id, "payment_intent_data[metadata][dial_movement_id]": movement.id,
     }, `dial-balance-${movement.id}-${movement.checkoutAttempt}`);
     if (!session.url) throw new StripeApiError(502, "checkout_url_missing");

@@ -5,6 +5,10 @@ import type { BookingRecord } from "./types";
 import { bookingPaymentStateSql, type BookingPaymentState } from "./payment-state-filter";
 import { foldBookingSearch } from "./search/case-fold.mjs";
 import { setAsideSql } from "../../shared/set-aside-mail";
+import { noAddressSql } from "../../shared/no-address";
+
+/** Part of an address finds it. The reference of a client without one is found whole, or everyone would match "no". */
+const addressMatchesSql = (column: string) => `CASE WHEN ${noAddressSql(column)} THEN ${column}=? ELSE instr(CAST(${column} AS BLOB), CAST(? AS BLOB)) > 0 END`;
 
 export type OperatorBookingFilters = {
   nativeHostOnly?: boolean;
@@ -49,10 +53,10 @@ export function operatorBookingWhere(filters: OperatorBookingFilters, now: strin
   if (filters.ids) { clauses.push("b.id IN (SELECT value FROM json_each(?))"); values.push(JSON.stringify(filters.ids)); }
   if (filters.query) {
     const folded = foldBookingSearch(filters.query);
-    clauses.push(`(instr(CAST(b.invitee_name_folded AS BLOB), CAST(? AS BLOB)) > 0 OR instr(CAST(b.invitee_email_folded AS BLOB), CAST(? AS BLOB)) > 0
+    clauses.push(`(instr(CAST(b.invitee_name_folded AS BLOB), CAST(? AS BLOB)) > 0 OR ${addressMatchesSql("b.invitee_email_folded")}
       OR ${messageSearchSql}${filters.phone ? ` OR (b.location_type='invitee_phone' AND b.location_value=?)
       OR EXISTS (SELECT 1 FROM booking_answers a WHERE a.booking_id=b.id AND a.question_kind='phone' AND a.value_json=json_quote(?))` : ""})`);
-    values.push(folded, folded, filters.query, filters.query, filters.query, ...(filters.phone ? [filters.phone, filters.phone] : []));
+    values.push(folded, folded, folded, filters.query, filters.query, filters.query, ...(filters.phone ? [filters.phone, filters.phone] : []));
   }
   return { clause: clauses.join(" AND "), values };
 }

@@ -5,14 +5,19 @@ import type { SourceRecord, ImportPlan } from '../../../../modules/import-kit/sr
 import type { D1FieldRedaction } from '../../../../modules/import-kit/src/d1/index.ts';
 import { importContext } from './service';
 import { stableId, type NativeValue } from './model';
+import { noAddress } from '../../shared/no-address';
+import { sourceClient } from './source-client';
 import { foldEmail, emailFoldSql } from '../erasure';
 import type { SessionRecord } from '../operators';
 
 type Invitee = { email?: unknown; uri?: unknown };
+type Saved = { invitees?: Invitee[]; event?: object };
+/** A saved invitee without an address is the client whose reference their record gives. */
+const isTheirs = (row: Invitee, raw: Saved, email: string) => typeof row.email === 'string' && foldEmail(sourceClient(row, raw.event)) === foldEmail(email);
 export function personInvitees(source: SourceRecord, email: string): Invitee[] {
   if (source.kind !== 'booking') return [];
-  const raw = (source.payload as { raw?: { invitees?: Invitee[] } })?.raw;
-  return (raw?.invitees ?? []).filter(row => typeof row.email === 'string' && foldEmail(row.email) === foldEmail(email));
+  const raw = (source.payload as { raw?: Saved })?.raw;
+  return (raw?.invitees ?? []).filter(row => isTheirs(row, raw!, email));
 }
 function add(values: Set<string>, value: unknown) {
   if (typeof value === 'string' && value.trim()) values.add(value);
@@ -32,7 +37,7 @@ const at = (value: unknown, path: Path) => path.reduce<unknown>((node, segment) 
 function sharedInviteeFields(plans: Iterable<ImportPlan>, candidates: D1FieldRedaction[], email: string) {
   const own = (payload: unknown, index: unknown) => {
     const invitee = at(payload, ['raw', 'invitees', index as number]) as Invitee | undefined;
-    return typeof invitee?.email === 'string' && foldEmail(invitee.email) === foldEmail(email);
+    return Boolean(invitee) && isTheirs(invitee!, at(payload, ['raw']) as Saved, email);
   };
   const values: unknown[] = [];
   for (const plan of plans) {
@@ -57,6 +62,10 @@ export async function importPersonValues(db: D1Database, email: string, session:
     const requests = (await db.prepare(`SELECT invitee_email FROM availability_requests WHERE ${emailFoldSql('invitee_email')}=?`).bind(foldEmail(email)).all<{ invitee_email: string }>()).results;
     for (const row of requests) add(values, row.invitee_email);
   }
+  // Whoever gave an address since they moved in goes by both, and their saved record still holds none.
+  const both = (await db.prepare(`SELECT email FROM client_aliases WHERE client_id=(SELECT client_id FROM client_aliases WHERE email=?)`).bind(foldEmail(email)).all<{ email: string }>()).results.map(row => row.email);
+  const own = (address: string) => foldEmail(address) === foldEmail(email) || noAddress(foldEmail(email)) && both.includes(foldEmail(address));
+  const names = bookingId ? [email, ...both.filter(noAddress)] : [email];
   const context = importContext(db, session);
   const jobs = (await db.prepare("SELECT * FROM ik_jobs WHERE destination='dial'").all<{ id: string; fingerprint: string; plan_json: string }>()).results;
   const plans = await loadPlans(jobs, db, context.storage.targets.planCodec);
@@ -64,7 +73,7 @@ export async function importPersonValues(db: D1Database, email: string, session:
     const plan = plans.get(job.id)!;
     for (const entry of plan.entries) {
       if (entry.erased) continue;
-      const invitees = personInvitees(entry.source, email);
+      const invitees = [...new Set(names.flatMap(name => personInvitees(entry.source, name)))];
       for (const person of invitees) { add(values, person.email); add(values, person.uri); }
       if (invitees.length) {
         hasCustody = true;
@@ -74,8 +83,8 @@ export async function importPersonValues(db: D1Database, email: string, session:
         // the saved event. Also inspect retained effects: an undone or pending
         // import can own a peer's booking without a current native row.
         const peerEffect = entry.effects.some(effect => effect.targetKind === 'booking'
-          && (effect.value as unknown as NativeValue).tables.bookings.some(row => typeof row.invitee_email === 'string' && foldEmail(row.invitee_email) !== foldEmail(email)));
-        if (native ? foldEmail(native.invitee_email) !== foldEmail(email) : peerEffect) {
+          && (effect.value as unknown as NativeValue).tables.bookings.some(row => typeof row.invitee_email === 'string' && !own(row.invitee_email) && !names.includes(foldEmail(row.invitee_email))));
+        if (native ? !own(native.invitee_email) : peerEffect) {
           const raw = (entry.source.payload as { raw?: { invitees?: Invitee[] } }).raw?.invitees ?? [];
           raw.forEach((invitee, index) => { if (invitees.includes(invitee)) leaves(invitee, ['raw', 'invitees', index], candidates); });
           for (const person of invitees) if (typeof person.uri === 'string') sharedInvitees.add(person.uri);

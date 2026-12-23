@@ -54,12 +54,14 @@ offsets, the original creation instant, the invitee's real name and email addres
 an IANA timezone, a complete source location, and status `confirmed` or
 `cancelled`. Answers is blank or a JSON array of objects with `question`,
 `answer` and integer `position` fields. Quote that JSON as a CSV field.
-Leave `email` empty for a client who never gave one; never make one up. The preview then
-names that booking and its time as not held by Dial, and the others still arrive. To
-have Dial hold the time, ask the client for an address, or write one that you receive
-yourself, such as `you+client@` at your own domain: their mail then comes to you.
-Four more columns are optional:
+Leave `email` empty for a client who never gave one; never make one up. The booking
+arrives like any other and Dial tells that client nothing, so the preview names it:
+tell them of a change yourself. Bookings with the same name and `phone` belong to one
+client. Without a phone number each such booking is a client of its own, because two
+people can have one name; put them together under **Clients**.
+Five more columns are optional:
 
+- `phone`, the client's telephone number. Dial keeps it on the booking.
 - `buffer_before` and `buffer_after`, the whole minutes kept free around that
   booking. Without them a new booking can start the moment a moved-in one ends.
 - `paid`, what the client had already paid for it, such as `40.00 USD`. Dial keeps it
@@ -79,14 +81,14 @@ PRODID, then one VEVENT per booking. Required properties are:
 | X-DIAL-EVENT-TYPE-ID | ID in the event types file |
 | SUMMARY | Booking title |
 | DTSTART, DTEND, CREATED | UTC instant such as `20270105T150000Z` |
-| ATTENDEE | A `mailto:` URI, with the invitee's name in its CN parameter |
+| ATTENDEE | A `mailto:` URI, with the invitee's name in its CN parameter. End it at `mailto:` for a client without an address |
 | X-DIAL-INVITEE-TIMEZONE | IANA timezone |
 | X-DIAL-LOCATION-TYPE | Same location types as CSV |
 | LOCATION | Complete source meeting location |
 | STATUS | CONFIRMED or CANCELLED |
 | X-DIAL-ANSWERS | Optional JSON answers array, with calendar text escaping |
 | X-DIAL-BUFFER-BEFORE, X-DIAL-BUFFER-AFTER | Optional whole minutes kept free around the booking |
-| X-DIAL-PAID, X-DIAL-NO-SHOW | Optional, as `paid` and `no_show` in CSV |
+| X-DIAL-PAID, X-DIAL-NO-SHOW, X-DIAL-PHONE | Optional, as `paid`, `no_show` and `phone` in CSV |
 
 Calendar text supports folded lines and escaped newlines, commas, semicolons
 and backslashes. Recurrence must be expanded into individual bookings first.
@@ -114,8 +116,8 @@ Save these from Acuity's API with the owner's user ID and API key. All are reads
 - Cancelled appointments are left out unless asked for with `canceled=true`. For a
   catch-up, save those too and write them as `cancelled`. A booking that is only
   absent is listed as missing, not as cancelled.
-- Acuity takes clients without an email address and Dial does not. Look for an empty
-  `email` before you move, and settle each one as described above for `bookings.csv`.
+- Acuity takes clients without an email address, and so does Dial. Leave `email` empty
+  and write their number in `phone`, as described above for `bookings.csv`.
 - `datetime` has an offset without a colon, such as `-0600`. Write an ISO instant.
 - `paddingBefore` and `paddingAfter` of an appointment type go in the bookings'
   `buffer_before` and `buffer_after`. Set the same buffers on the draft event types.
@@ -125,8 +127,6 @@ Save these from Acuity's API with the owner's user ID and API key. All are reads
   `certificate` names a package, write the full `price` instead.
 - Acuity marks a client who did not come as `canceled` with `noShow` true. Write that
   appointment as `confirmed` with `no_show` `true`, not as `cancelled`.
-- The templates have no place for a phone number. Write one you need as one of the
-  `answers`.
 - Prices, deposits, intake questions, limits and notice are not in the templates.
   Set them on each draft before publishing.
 

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { opportunityReference } from "../core/features/api-credentials";
 import { hostDateSchema, ianaTimeZoneSchema } from "../core/shared/scheduling";
 import { hasSupportedInstantPrecision } from "../core/shared/instants";
+import { clientKey } from "../core/shared/no-address";
 
 export const bookingId = z.object({ id: z.string().length(26) }).strict();
 export const bookingInstant = z.string().datetime({ offset: true })
@@ -51,7 +52,10 @@ export const bookingCreate = z.object({
   eventTypeId: z.string().length(26), locationId: z.string().max(80).optional(),
   locationInput: z.string().max(1000).optional(), durationMinutes: z.number().int().min(5).max(480).optional(),
   startAt: bookingInstant, inviteeTimezone: ianaTimeZoneSchema,
-  name: z.string().trim().min(1).max(160), email: z.string().trim().email().max(320),
+  name: z.string().trim().min(1).max(160),
+  email: clientKey.optional().describe("The client's email address. Leave it out for a client who has none, and never make one up: Dial then writes nothing to them, and you or the desk must tell them. To book such a client again, give the client reference Dial returned (no-email:…)."),
+  phone: z.string().trim().min(1).max(40).optional().describe("The client's telephone number, which dial.bookings.list finds them by. Give it whenever they have no email address, because it is the only way to reach them and to tell two people with one name apart."),
+  newClient: z.boolean().optional().describe("Only without an email address, after client_unclear named others with this name: true says that this is a different person."),
   // Base's schema dialect supports additionalProperties, but not propertyNames.
   answers: z.object({}).catchall(z.union([z.string().max(4_000), z.array(z.string().max(500)).max(50)]))
     .refine(values => Object.keys(values).every(key => key.length <= 100)),

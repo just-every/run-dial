@@ -11,6 +11,8 @@ import type { ClientHistory, ClientList } from "../types";
 import { useClientRead } from "./use-client-read";
 import { ClientHistoryView } from "./client-history";
 import { ClientAnnotations } from "./client-annotations";
+import { shownAddress } from "../../../shared/no-address";
+import { ClientContact } from "./client-contact";
 import { clientAddress, clientPage, clientPageSize, clientListPath, clientHistoryPath } from "../queries";
 
 /**
@@ -68,6 +70,7 @@ export function ClientsPage() {
     {drawn && profile ? <div className="grid min-w-0 gap-8">
       <ClientHistoryView history={drawn} timezone={profile.timezone} />
       {drawn.totalCount > clientPageSize ? <nav aria-label="Client history pages" className="flex flex-wrap items-center gap-3"><button type="button" className={buttonClassName("secondary")} disabled={historyPage === 1} onClick={() => navigateHistory(historyPage - 1)}>Earlier history page</button><span>History page {historyPage}</span><button type="button" className={buttonClassName("secondary")} disabled={historyPage * clientPageSize >= drawn.totalCount} onClick={() => navigateHistory(historyPage + 1)}>Later history page</button></nav> : null}
+      <ClientContact key={`contact:${drawn.email}`} history={drawn} onChanged={refresh} />
       <ClientAnnotations key={drawn.email} history={drawn} timezone={profile.timezone} onChanged={refresh} onMerged={merged => { refresh(); void router.navigate({ to: "/app/clients/$email", params: { email: merged }, search: () => pageSearch, state: previous => previous, replace: true }); }} />
     </div> : drawn ? <p role="alert" className={noticeClassName("error")}>The viewer’s time zone could not be loaded.</p>
       : history.error ? null : <WorkspaceLoadState label="Loading client history…" onRetry={refresh} />}
@@ -85,8 +88,8 @@ export function ClientsPage() {
       {listRead.loading ? <WorkspaceLoadState label="Loading clients…" onRetry={refresh} /> : null}
       <RecordRows className="min-w-0">
         {listRead.data?.clients.map(client => <RecordRow key={client.email} to="/app/clients/$email" params={{ email: client.email }} search={() => pageSearch} state={recordTrail(list)} row={client.email} list={list} current={open && client.email === (primary ?? email)}>
-          <strong className="block break-words">{client.name || client.email}</strong>
-          <span className={`mt-1 block text-sm text-muted ${open ? "truncate" : "break-all"}`}>{client.name ? `${client.email} · ` : ""}{client.bookingCount} booking{client.bookingCount === 1 ? "" : "s"}</span>
+          <strong className="block break-words">{client.name || shownAddress(client.email)}</strong>
+          <span className={`mt-1 block text-sm text-muted ${open ? "truncate" : "break-all"}`}>{client.phone ? `${client.phone} · ` : ""}{client.name ? `${shownAddress(client.email)} · ` : ""}{client.bookingCount} booking{client.bookingCount === 1 ? "" : "s"}{client.remindersOffAt ? " · no reminders" : ""}</span>
         </RecordRow>)}
         {listRead.data?.totalCount === 0 ? <p className="p-5 text-sm text-muted">Clients appear when an invitee books.</p> : null}
       </RecordRows>

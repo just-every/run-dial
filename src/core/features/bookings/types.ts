@@ -6,10 +6,12 @@ import type { MailAttachment } from "../../platform/mail";
 import type { BookingCancellationTemplate, NoticeMetadata } from "../delivery";
 import type { FieldIssue } from "../../shared/field-issues";
 import { isInviteeEmail } from "../../shared/invitee-email";
+import { isNoAddressReference } from "../../shared/no-address";
 import { normalizePhoneNumber, phoneInstruction, type PhoneReading } from "../../shared/phone";
 
 export type InviteeAnswers = Record<string, string | string[]>;
-export type ValidatedInvitee = { name: string; email: string; answers: InviteeAnswers; guests?: string[] };
+/** `phone` is a telephone number the desk wrote down that no question or location of the event holds. */
+export type ValidatedInvitee = { name: string; email: string; answers: InviteeAnswers; guests?: string[]; phone?: string };
 export type BookingState = "confirmed" | "cancelled" | "rescheduled";
 export type DeliveryState = "pending" | "succeeded" | "failed";
 export type BookingOccurrence = {
@@ -98,6 +100,8 @@ export type BookingRecord = {
   cancelledAt: string | null;
   cancelledReason: string | null;
   occurrence: BookingOccurrence;
+  /** The other visits the same person has during this one. Only the desk can put two side by side, and only on purpose. */
+  beside?: Array<{ id: string; inviteeName: string; startAt: string; endAt: string }>;
   answers: Array<{ key: string; label: string; kind: string; value: string | string[] }>;
   history: BookingHistoryEntry[];
   deliveries: BookingDelivery[];
@@ -221,18 +225,21 @@ export type BookingClaim = {
   hostDate: string;
   occupiedStartAt: string;
   occupiedEndAt: string;
+  /** The desk puts this visit beside another one on purpose. */
+  besideAnother?: boolean;
   now: string;
   calendarPayload: Record<string, unknown> | undefined;
   emails: BookingEmail[];
 };
 
-/** Every detail that must change is named at once, with what to enter; a refused value itself is never repeated. */
-export function validateInvitee(event: EventTypeRecord, candidate: { name: string; email: string; answers: unknown }, phone: PhoneReading): { invitee: ValidatedInvitee; issues?: undefined } | { invitee?: undefined; issues: FieldIssue[] } {
+/** Every detail that must change is named at once, with what to enter; a refused value itself is never repeated.
+ * Only the desk may book a client without an email address: somebody who books themselves has to be answered. */
+export function validateInvitee(event: EventTypeRecord, candidate: { name: string; email: string; answers: unknown }, phone: PhoneReading, desk = false): { invitee: ValidatedInvitee; issues?: undefined } | { invitee?: undefined; issues: FieldIssue[] } {
   const issues: FieldIssue[] = [];
   const name = candidate.name.trim();
   const email = candidate.email.trim().toLowerCase();
   if (name.length === 0 || name.length > 160) issues.push({ field: "name", message: "Name: enter the name the booking is for, up to 160 characters." });
-  if (!isInviteeEmail(email)) issues.push({ field: "email", message: "Email: enter an email address such as name@example.com." });
+  if (!isInviteeEmail(email) && !(desk && isNoAddressReference(email))) issues.push({ field: "email", message: `Email: enter an email address such as name@example.com${desk ? ", or leave it out for a client who has none" : ""}.` });
   const given = isRecord(candidate.answers) ? candidate.answers : {};
   const answers: InviteeAnswers = {};
   const questionKeys = new Set<string>();

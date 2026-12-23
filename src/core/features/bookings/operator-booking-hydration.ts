@@ -2,7 +2,7 @@ import { noticeColumns, type NoticeMetadata } from "../delivery";
 import { deskMoneyOf } from "./desk-money";
 import { requestColumns, normalizeRequest, type RescheduleRequest } from "./reschedule-requests";
 import { evaluateChangePolicy, defaultInheritedChangePolicyWindows } from "../../shared/change-policy";
-import type { PersonRef } from "../../shared/people-sql";
+import { personOfBooking, type PersonRef } from "../../shared/people-sql";
 import { without } from "../../shared/without";
 import type { EventBookingPolicy } from "../../shared/booking-policy";
 import type { BookingCalendarConflict, BookingDelivery, BookingHistoryEntry, BookingOccurrence, BookingRecord } from "./types";
@@ -63,6 +63,21 @@ type BookingHydrationData = {
   calendarConflicts: CalendarConflictRow[];
 };
 
+/** Visits one person has at the same time. The seats of one group visit are one place, not a double one. The lower
+ * bound on the start keeps the read to a day around each visit. */
+async function besideOf(binding: D1Database, bookingIdsJson: string) {
+  return (await binding.prepare(`SELECT own.id AS bookingId,other.id,other.invitee_name AS inviteeName,x.start_at AS startAt,x.end_at AS endAt
+    FROM bookings own JOIN booking_occurrences o ON o.id=own.current_occurrence_id AND o.blocks_time=1
+    JOIN booking_occurrences x ON x.is_current=1 AND x.blocks_time=1 AND x.start_at<o.end_at AND x.end_at>o.start_at
+      AND x.start_at>strftime('%Y-%m-%dT%H:%M:%fZ',o.start_at,'-1 day') AND x.booking_id<>o.booking_id
+    JOIN bookings other ON other.id=x.booking_id AND other.state IN ('confirmed','rescheduled')
+    WHERE own.id IN (SELECT value FROM json_each(?)) AND own.state IN ('confirmed','rescheduled')
+      AND ${personOfBooking("other.id")} IS ${personOfBooking("own.id")}
+      AND NOT (other.event_type_id IS own.event_type_id AND x.start_at=o.start_at AND x.end_at=o.end_at
+        AND EXISTS(SELECT 1 FROM event_types e WHERE e.id=own.event_type_id AND e.group_capacity IS NOT NULL))
+    ORDER BY x.start_at,other.id`).bind(bookingIdsJson).all<{ bookingId: string; id: string; inviteeName: string; startAt: string; endAt: string }>()).results;
+}
+
 export async function hydrateOperatorBooking(binding: D1Database, row: OperatorBookingRow): Promise<BookingRecord> {
   const [booking] = await hydrateOperatorBookings(binding, [row]);
   return booking;
@@ -72,7 +87,7 @@ export async function hydrateOperatorBookings(binding: D1Database, rows: Operato
   if (rows.length === 0) return [];
   const bookingIdsJson = JSON.stringify(rows.map((row) => row.id));
   const idSet = "IN (SELECT value FROM json_each(?))";
-  const [answers, history, deliveries, attendance, calendarConflicts, presentations, policies, people, desk] = await Promise.all([
+  const [answers, history, deliveries, attendance, calendarConflicts, presentations, policies, people, desk, double] = await Promise.all([
     binding.prepare(`SELECT booking_id AS bookingId, question_key AS key, question_label AS label, question_kind AS kind, value_json AS valueJson FROM booking_answers WHERE booking_id ${idSet} ORDER BY created_at`).bind(bookingIdsJson).all<BookingAnswerRow>(),
     binding.prepare(`SELECT booking_id AS bookingId, id, occurrence_id AS occurrenceId, action, actor_type AS actorType, actor_id AS actorId, previous_start_at AS previousStartAt, new_start_at AS newStartAt, reason, created_at AS createdAt, message_json AS messageJson FROM booking_history WHERE booking_id ${idSet} UNION ALL SELECT booking_id AS bookingId,id,occurrence_id AS occurrenceId,action,actor_type AS actorType,actor_id AS actorId,NULL AS previousStartAt,NULL AS newStartAt,reason,created_at AS createdAt,NULL AS messageJson FROM booking_request_history WHERE booking_id ${idSet}
       UNION ALL ${paymentHistory(idSet)} ORDER BY createdAt`).bind(bookingIdsJson,bookingIdsJson,bookingIdsJson,bookingIdsJson).all<BookingHistoryRow>(),
@@ -82,8 +97,9 @@ export async function hydrateOperatorBookings(binding: D1Database, rows: Operato
     binding.prepare(`SELECT booking_id AS bookingId, locked_timezone AS lockedTimezone, browser_timezone AS browserTimezone FROM booking_presentation WHERE booking_id ${idSet}`).bind(bookingIdsJson).all<{ bookingId: string; lockedTimezone: string; browserTimezone: string | null }>(),
     binding.prepare(`SELECT b.id AS bookingId, p.locked_timezone AS lockedTimezone, p.reschedule_cutoff_minutes AS rescheduleCutoffMinutes, p.cancellation_cutoff_minutes AS cancellationCutoffMinutes, p.reschedule_cap AS maxInviteeReschedules FROM bookings b JOIN event_booking_policies p ON p.event_type_id=b.event_type_id WHERE b.id ${idSet}`).bind(bookingIdsJson).all<EventBookingPolicy & { bookingId: string }>(),
     binding.prepare(`SELECT x.booking_id AS bookingId, p.id, p.handle, p.name FROM booking_people x JOIN api_hosts p ON p.id=x.host_id WHERE x.booking_id ${idSet}`).bind(bookingIdsJson).all<PersonRef & { bookingId: string }>(),
-    deskMoneyOf(binding, bookingIdsJson),
+    deskMoneyOf(binding, bookingIdsJson), besideOf(binding, bookingIdsJson),
   ]);
+  const besideByBooking = groupByBookingId(double, row => without(row, "bookingId"));
   const deskByBooking = groupByBookingId(desk, row => without(row, "bookingId"));
   const personById = new Map(people.results.map(({ bookingId, ...person }) => [bookingId, { person }]));
   const requests = await binding.prepare(`SELECT booking_id AS bookingId,${requestColumns} FROM booking_reschedule_requests WHERE booking_id ${idSet} ORDER BY created_at`).bind(bookingIdsJson).all<RescheduleRequest & {bookingId:string}>();
@@ -101,7 +117,7 @@ export async function hydrateOperatorBookings(binding: D1Database, rows: Operato
     deliveries: deliveriesByBooking.get(row.id) ?? [],
     attendance: attendanceByBooking.get(row.id)?.[0],
     calendarConflicts: conflictsByBooking.get(row.id) ?? [],
-  }), ...personById.get(row.id), ...(deskByBooking.has(row.id) ? { deskMoney: deskByBooking.get(row.id) } : {}),...(policyById.has(row.id) ? { changePolicy: evaluateChangePolicy({ policy: policyById.get(row.id), startAt: row.occurrenceStartAt, now: new Date(), successfulInviteeReschedules: (historyByBooking.get(row.id) ?? []).filter(entry => entry.action === "rescheduled" && entry.actorType === "invitee").length, inherited: defaultInheritedChangePolicyWindows }) } : {}), ...(presentationById.has(row.id) ? { lockedTimezone: presentationById.get(row.id)!.lockedTimezone, browserTimezone: presentationById.get(row.id)!.browserTimezone } : {}) }));
+  }), ...personById.get(row.id), ...(besideByBooking.has(row.id) ? { beside: besideByBooking.get(row.id) } : {}),...(deskByBooking.has(row.id) ? { deskMoney: deskByBooking.get(row.id) } : {}),...(policyById.has(row.id) ? { changePolicy: evaluateChangePolicy({ policy: policyById.get(row.id), startAt: row.occurrenceStartAt, now: new Date(), successfulInviteeReschedules: (historyByBooking.get(row.id) ?? []).filter(entry => entry.action === "rescheduled" && entry.actorType === "invitee").length, inherited: defaultInheritedChangePolicyWindows }) } : {}), ...(presentationById.has(row.id) ? { lockedTimezone: presentationById.get(row.id)!.lockedTimezone, browserTimezone: presentationById.get(row.id)!.browserTimezone } : {}) }));
   return hydrated.map(booking => {
     const request=requestById.get(booking.id);
     if (!request) return booking;

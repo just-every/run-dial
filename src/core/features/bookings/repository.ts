@@ -1,5 +1,6 @@
 import { delegatedGuard, historyActor, type BookingDelegation } from "./delegation";
-import { bookingMadeFrom, messageGuard, messageValue, type BookingMessage } from "./messages";
+import { deskClient, deskPhone } from "./desk-client";
+import { bookingMadeFrom,messageGuard, messageValue, type BookingMessage } from "./messages";
 import { groupClaimPredicate, slotLedgerPredicate } from "../group-events";
 import { conversionStatements } from "../analytics";
 import { entitlementGuard, redeemStatements, restoreEntitlementStatements } from "../payments";
@@ -171,6 +172,8 @@ export class BookingsRepository {
     return id ? this.getById(id) : undefined;
   }
 
+  deskClient(input: Parameters<typeof deskClient>[1]) { return deskClient(this.binding, input); }
+
   /** An operator uses the same conflict-protected write without a public nonce. */
   async claimForOperator(input: OperatorBookingClaim, operatorId: string): Promise<"claimed" | "slot_taken" | "blocked"> {
     const event = input.event;
@@ -197,7 +200,7 @@ export class BookingsRepository {
       ...bookingCorrespondenceStatements(this.binding, input.bookingId, event.id, input.now),
       ...this.guests.claimStatements(input),
       ...bookingPresentationStatements(this.binding, input, false, input.requestId),
-      ...answerStatements(this.binding, input.bookingId, event.questions, input.invitee.answers, input.now),
+      ...answerStatements(this.binding, input.bookingId, [...event.questions, ...input.invitee.phone ? [deskPhone] : []], { ...input.invitee.answers, ...input.invitee.phone ? { [deskPhone.key]: input.invitee.phone } : {} }, input.now),
       this.binding.prepare(
         "INSERT INTO booking_manage_tokens (id, booking_id, token_hash, expires_at, created_at, updated_at) SELECT ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM bookings WHERE id = ?)",
       ).bind(input.manageTokenId, input.bookingId, input.manageTokenHash, input.manageTokenExpiresAt, input.now, input.now, input.bookingId),
@@ -447,6 +450,8 @@ export class BookingsRepository {
     reason?: string;
     /** The other person's event the booking goes to, with the place it now has. The slot is claimed in that person's calendar. */
     handover?: EventTypeRecord;
+    /** The desk puts the visit beside another one on purpose. */
+    besideAnother?: boolean;
     selection: BookingSelection;
     hostDate: string;
     hostTimezone: string;
@@ -467,7 +472,7 @@ export class BookingsRepository {
     const limits = await new BookingLimits(this.binding).predicate(eventId, input.hostTimezone, input.selection.startAt, input.selection.endAt, input.booking.inviteeEmail, input.booking.id);
     const current = await this.binding.prepare("SELECT group_capacity AS capacity FROM event_types WHERE id=?").bind(eventId).first<{ capacity: number | null }>();
     const group = groupClaimPredicate(eventId, current?.capacity);
-    const ledger = slotLedgerPredicate({ eventId, startAt: input.selection.startAt, endAt: input.selection.endAt, occupiedStartAt: input.occupiedStartAt, occupiedEndAt: input.occupiedEndAt, excludedBookingId: input.booking.id });
+    const ledger = slotLedgerPredicate({ eventId, startAt: input.selection.startAt, endAt: input.selection.endAt, occupiedStartAt: input.occupiedStartAt, occupiedEndAt: input.occupiedEndAt, excludedBookingId: input.booking.id, besideAnother: input.besideAnother });
     const won = "EXISTS (SELECT 1 FROM booking_occurrences WHERE id = ? AND is_current = 1)";
     const statements: D1PreparedStatement[] = [
       this.binding.prepare(
@@ -530,7 +535,7 @@ export class BookingsRepository {
   }
 }
 
-function answerStatements(binding: D1Database, bookingId: string, questions: BookingClaim["event"]["questions"], answers: BookingClaim["invitee"]["answers"], now: string) {
+function answerStatements(binding: D1Database, bookingId: string, questions: Array<Pick<BookingClaim["event"]["questions"][number], "key" | "label" | "kind">>, answers: BookingClaim["invitee"]["answers"], now: string) {
   return questions.flatMap((question) => {
     if (!question.key || answers[question.key] === undefined) return [];
     return [binding.prepare("INSERT INTO booking_answers (id, booking_id, question_key, question_label, question_kind, value_json, created_at) SELECT ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM bookings WHERE id = ?)").bind(createId(), bookingId, question.key, question.label, question.kind, JSON.stringify(answers[question.key]), now, bookingId)];

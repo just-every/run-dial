@@ -87,6 +87,8 @@ Tools that prepare queued work, administer providers or require a native human a
 | `dial.clients.history` | `dial:read` | read | sensitive | `CLIENT-001`, `CUSTOM-002` |
 | `dial.clients.add_note` | `dial:write` | write | standard | `CLIENT-001` |
 | `dial.clients.add_field` | `dial:write` | write | standard | `CLIENT-001` |
+| `dial.clients.reminders` | `dial:write` | write | standard | `CLIENT-001`, `AGENT-001` |
+| `dial.clients.set_email` | `dial:write` | write | standard | `CLIENT-001`, `AGENT-001` |
 | `dial.clients.stop` | `dial:stop` | write | standard, sensitive | `PUBLIC-006`, `AGENT-001` |
 | `dial.clients.merge` | `dial:write` | write | standard, destructive | `CLIENT-001` |
 | `dial.stops.read` | `stops:read` | read | standard | `PUBLIC-006` |

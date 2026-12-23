@@ -708,6 +708,12 @@
       "name": "0117_sales_connection.sql",
       "sha256": "1bdf70b287ce4dad1b759e19c5c8f4e7eff5acd853a97e3f11e1bec839dda3f3",
       "sql": "-- INTEG-004: one connection to the tool that keeps the company's deals. Dial tells it what happens to\n-- calls. The position says what was told already; no event, name or address is kept here. The key is\n-- sealed and never leaves in a backup.\nCREATE TABLE sales_connections (\n id TEXT PRIMARY KEY NOT NULL CHECK (id = 'default'),\n generation TEXT NOT NULL,\n endpoint TEXT NOT NULL,\n secret_ciphertext TEXT NOT NULL,\n told_after TEXT NOT NULL,\n connected_at TEXT NOT NULL,\n last_told_at TEXT,\n problem TEXT CHECK (problem IN ('unreachable', 'refused')),\n problem_since TEXT,\n refused_events INTEGER NOT NULL DEFAULT 0,\n lease_until TEXT,\n CHECK ((problem IS NULL) = (problem_since IS NULL))\n) STRICT;\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0119_clients_without_address.sql",
+      "sha256": "c945f3cb89c30306df6da9433abef08ad52b9fd656b3dc9a0ca7c825d5c580df",
+      "sql": "-- A client may have no email address. The booking then holds a reference of their own, no-email:<id>, where the address\n-- would stand. It is nobody's address: no mail or reminder to one is ever queued, whichever version writes it.\nCREATE TRIGGER no_address_no_mail BEFORE INSERT ON delivery_outbox\nWHEN NEW.kind IN ('mail_send', 'reminder')\n  AND substr(lower(trim(COALESCE(json_extract(NEW.payload_json, '$.wireMail.to'), json_extract(NEW.payload_json, '$.to'), ''))), 1, 9) = 'no-email:'\nBEGIN SELECT RAISE(IGNORE); END;\n\n-- When a client asked for no reminders. Confirmations, changes and cancellations still go: this is no stop of letters\n-- (letter_stops) and no blocked address (blocked_address_rules). A reminder queued while it is set is set aside.\nALTER TABLE client_profiles ADD COLUMN reminders_off_at TEXT;\nCREATE TRIGGER client_reminders_off AFTER INSERT ON delivery_outbox\nWHEN NEW.kind = 'reminder' AND NEW.state = 'pending' AND json_extract(NEW.payload_json, '$.recipientRole') = 'invitee'\n  AND EXISTS (SELECT 1 FROM bookings b JOIN client_aliases a ON a.email = b.invitee_email_folded\n    JOIN client_profiles c ON c.id = a.client_id WHERE b.id = NEW.booking_id AND c.reminders_off_at IS NOT NULL)\nBEGIN\n  UPDATE delivery_outbox SET state = 'failed', last_error_code = 'reminders_off' WHERE id = NEW.id;\nEND;\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

@@ -10,7 +10,8 @@ export { rankSlots, buildRecommendationContext } from "./recommendations";
 export type AvailabilityWindow = { weekday: number; startMinute: number; endMinute: number };
 export type DateOverride = { hostDate: string; mode: "open" | "closed"; windows: Array<{ startMinute: number; endMinute: number }> };
 export type BusyInterval = { startAt: string; endAt: string };
-export type InternalClaim = BusyInterval & { eventTypeId?: string | null; hostDate: string; bookingStartAt?: string; bookingEndAt?: string };
+/** `booked` tells a visit from time that is only held, which stands for somebody who may still confirm or pay. */
+export type InternalClaim = BusyInterval & { eventTypeId?: string | null; hostDate: string; bookingStartAt?: string; bookingEndAt?: string; booked?: number };
 export type AvailabilityConstraints = {
   durationMinutes: number;
   slotIncrementMinutes: number;
@@ -25,6 +26,8 @@ export type AvailabilityConstraints = {
   hostDayBookingLimit: number | null;
   eventTypeId?: string;
   groupCapacity?: number | null;
+  /** The desk puts the visit beside another booking on purpose. Seats, limits and hours still hold. */
+  besideAnother?: boolean;
   enforceMinimumNotice?: boolean;
   enforceHorizon?: boolean;
 };
@@ -134,13 +137,17 @@ function evaluateCandidate(
   const occupiedEnd = end.getTime() + input.constraints.afterBufferMinutes * 60_000;
   const placement = { eventId: input.constraints.eventTypeId ?? "", startAt: start.toISOString(), endAt: end.toISOString(), occupiedStartAt: new Date(occupiedStart).toISOString(), occupiedEndAt: new Date(occupiedEnd).toISOString() };
   const ownSeats = input.constraints.groupCapacity == null ? [] : input.internalClaims.filter(claim => isSameGroupSlot(claim, placement));
+  // A visit that took place needs no free time. One still to come passes other visits only, never time held for somebody or the calendar.
+  const { besideAnother } = input.constraints, over = besideAnother && start.getTime() <= now.getTime();
+  const standing = besideAnother ? input.internalClaims.filter(claim => !over && !claim.booked) : input.internalClaims;
+  const calendarBusy = over ? [] : input.calendarBusy;
   const overlapsClaim = ownSeats.length >= (input.constraints.groupCapacity ?? 1)
-    || input.internalClaims.some(claim => !ownSeats.includes(claim) && overlaps(occupiedStart, occupiedEnd, Date.parse(claim.startAt), Date.parse(claim.endAt)));
-  const overlapsBusy = input.calendarBusy.some((interval) => overlaps(occupiedStart, occupiedEnd, Date.parse(interval.startAt), Date.parse(interval.endAt)));
+    || standing.some(claim => !ownSeats.includes(claim) && overlaps(occupiedStart, occupiedEnd, Date.parse(claim.startAt), Date.parse(claim.endAt)));
+  const overlapsBusy = calendarBusy.some((interval) => overlaps(occupiedStart, occupiedEnd, Date.parse(interval.startAt), Date.parse(interval.endAt)));
   if (overlapsClaim) exclusions.push("dial_booking");
   if (overlapsBusy) exclusions.push("calendar_busy");
-  const bufferHitsClaim = overlapsClaim && input.internalClaims.some((claim) => overlaps(occupiedStart, occupiedEnd, Date.parse(claim.startAt), Date.parse(claim.endAt)) && !overlaps(start.getTime(), end.getTime(), Date.parse(claim.bookingStartAt ?? claim.startAt), Date.parse(claim.bookingEndAt ?? claim.endAt)));
-  const bufferHitsBusy = overlapsBusy && input.calendarBusy.some((interval) => overlaps(occupiedStart, occupiedEnd, Date.parse(interval.startAt), Date.parse(interval.endAt)) && !overlaps(start.getTime(), end.getTime(), Date.parse(interval.startAt), Date.parse(interval.endAt)));
+  const bufferHitsClaim = overlapsClaim && standing.some((claim) => overlaps(occupiedStart, occupiedEnd, Date.parse(claim.startAt), Date.parse(claim.endAt)) && !overlaps(start.getTime(), end.getTime(), Date.parse(claim.bookingStartAt ?? claim.startAt), Date.parse(claim.bookingEndAt ?? claim.endAt)));
+  const bufferHitsBusy = overlapsBusy && calendarBusy.some((interval) => overlaps(occupiedStart, occupiedEnd, Date.parse(interval.startAt), Date.parse(interval.endAt)) && !overlaps(start.getTime(), end.getTime(), Date.parse(interval.startAt), Date.parse(interval.endAt)));
   if (bufferHitsClaim || bufferHitsBusy) exclusions.push("buffer");
   if (input.constraints.hostDayBookingLimit !== null && input.internalClaims.filter((claim) => claim.hostDate === hostDate).length >= input.constraints.hostDayBookingLimit) exclusions.push("host_day_limit");
 

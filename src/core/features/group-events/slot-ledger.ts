@@ -9,12 +9,14 @@ type Placement = {
   occupiedStartAt: string;
   occupiedEndAt: string;
   excludedBookingId?: string;
+  /** The desk puts this visit beside another one on purpose. The seats of a group stay counted. */
+  besideAnother?: boolean;
 };
 
 export function slotLedgerPredicate(input: Placement) {
   const excluded = input.excludedBookingId ?? null;
   return {
-    sql: `NOT EXISTS (
+    sql: `(${input.besideAnother ? 1 : 0} OR NOT EXISTS (
       SELECT 1 FROM booking_occurrences occurrence
       JOIN bookings existing ON existing.id = occurrence.booking_id
       WHERE occurrence.is_current = 1 AND occurrence.blocks_time = 1
@@ -27,12 +29,12 @@ export function slotLedgerPredicate(input: Placement) {
           AND occurrence.occupied_start_at = ? AND occurrence.occupied_end_at = ?
           AND EXISTS (SELECT 1 FROM event_types e WHERE e.id = ? AND e.group_capacity IS NOT NULL)
         )
-    ) AND (
+    )) AND (
       SELECT count(*) FROM booking_occurrences o JOIN bookings b ON b.id = o.booking_id
       WHERE o.is_current = 1 AND o.blocks_time = 1 AND b.state IN ('confirmed', 'rescheduled')
         AND b.event_type_id = ? AND o.start_at = ? AND o.end_at = ?
         AND (? IS NULL OR b.id <> ?)
-    ) < COALESCE((SELECT group_capacity FROM event_types WHERE id = ?), 1)
+    ) < COALESCE((SELECT group_capacity FROM event_types WHERE id = ?), ${input.besideAnother ? "9e999" : 1})
     AND NOT EXISTS (SELECT 1 FROM api_hosts WHERE id = ${personOfEvent("?")} AND removed_at IS NOT NULL)`,
     params: [excluded, excluded, input.occupiedEndAt, input.occupiedStartAt, input.eventId,
       input.eventId, input.startAt, input.endAt, input.occupiedStartAt, input.occupiedEndAt, input.eventId,

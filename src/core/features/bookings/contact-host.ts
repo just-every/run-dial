@@ -1,5 +1,6 @@
 import { operatorRecipientAdmission } from "../delivery/mail";
 import { createId } from "../../shared/ids";
+import { noAddress, shownAddress } from "../../shared/no-address";
 import type { BookingRecord } from "./types";
 
 /** A direct message is separate from booking notices: it neither changes the occurrence nor creates reminders. */
@@ -14,8 +15,8 @@ export async function contactHost(binding: D1Database, booking: BookingRecord, k
   if (recipients.length === 0) throw new Error("No active host can receive the message.");
   await binding.batch(recipients.map(recipient => {
     const email = { messageKind: "host_contact", to: recipient.email, recipientRole: "operator" as const, operatorAccess: { id: recipient.id, generation: recipient.generation },
-      replyTo: booking.inviteeEmail, subject: `Message about ${booking.eventTitle}`,
-      text: `${booking.inviteeName} (${booking.inviteeEmail}) contacted the host about ${booking.eventTitle}.\nBooking: ${booking.id}\n${message || "Please contact me about changing this booking."}` };
+      ...(noAddress(booking.inviteeEmail) ? {} : { replyTo: booking.inviteeEmail }), subject: `Message about ${booking.eventTitle}`,
+      text: `${booking.inviteeName} (${shownAddress(booking.inviteeEmail)}) contacted the host about ${booking.eventTitle}.\nBooking: ${booking.id}\n${message || "Please contact me about changing this booking."}` };
     const admission = operatorRecipientAdmission(email);
     return binding.prepare(`INSERT INTO delivery_outbox (id,kind,idempotency_key,booking_id,occurrence_id,request_id,payload_json,state,attempts,next_attempt_at,created_at,updated_at)
       SELECT ?,'mail_send',?,?,NULL,NULL,?,'pending',0,?,?,? WHERE ${admission.sql}

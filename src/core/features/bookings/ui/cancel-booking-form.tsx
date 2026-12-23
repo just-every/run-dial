@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { api, errorMessage } from "../../../api/client";
 import { Button, Input } from "../../../app/ui/primitives";
 import { formatUsd } from "../../../shared/event-price";
+import { noAddress } from "../../../shared/no-address";
 import type { BookingMoney } from "../../payments";
 import type { BookingRecord } from "../types";
 
@@ -31,7 +32,8 @@ export function CancelBookingForm({ booking, onWorking, onCancelled, onClose }: 
     try {
       const response = await api.api.app.bookings[":id"].cancel.$post({ param: { id: booking.id }, json: { ...(reason.trim() ? { reason: reason.trim() } : {}), ...(choice === "less" ? { refund: { amountCents: cents, reason: refundReason.trim() } } : {}) } });
       if (!response.ok) { setNotice(await errorMessage(response)); return; }
-      await onCancelled(refundable ? `Booking cancelled. ${cents ? `Refund of ${formatUsd(cents)} sent to Stripe` : "Nothing refunded"}; invitee email queued.` : "Booking cancelled and delivery updates queued.");
+      const told = noAddress(booking.inviteeEmail) ? "this client hears nothing from Dial, so tell them yourself" : "invitee email queued";
+      await onCancelled(refundable ? `Booking cancelled. ${cents ? `Refund of ${formatUsd(cents)} sent to Stripe` : "Nothing refunded"}; ${told}.` : noAddress(booking.inviteeEmail) ? `Booking cancelled; ${told}.` : "Booking cancelled and delivery updates queued.");
     } catch { setNotice("Cancellation could not be checked. Refresh the booking before trying again."); }
     finally { setWorking(false); onWorking(false); }
   }

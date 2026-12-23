@@ -1,6 +1,7 @@
 import { buttonClassName, PlainLink } from "../../../app/ui/primitives";
 import { recordTrail, rememberRow, useReturnFocus } from "../../../app/ui/record-layout";
 import { BookingBadge, timeRange } from "../../bookings/client";
+import { shownAddress } from "../../../shared/no-address";
 import type { ClientHistory } from "../types";
 
 /** A client as its own page: the name is the page's one title over the client's bookings, each a hairline apart (DW8). */
@@ -9,8 +10,8 @@ export function ClientHistoryView({ history, timezone }: { history: ClientHistor
   const client = `/app/clients/${encodeURIComponent(history.email)}`;
   useReturnFocus(client, false);
   return <article className="min-w-0">
-    <h1 className="break-words text-[34px] font-extrabold leading-[1.05] tracking-[-.02em] text-ink sm:text-[40px]">{history.name || history.email}</h1>
-    <p className="mt-3 break-words text-sm text-muted">{history.name ? `${history.email} · ` : ""}{history.totalCount} booking{history.totalCount === 1 ? "" : "s"} · Times in {timezone}</p>
+    <h1 className="break-words text-[34px] font-extrabold leading-[1.05] tracking-[-.02em] text-ink sm:text-[40px]">{history.name || shownAddress(history.email)}</h1>
+    <p className="mt-3 break-words text-sm text-muted">{history.phone ? `${history.phone} · ` : ""}{history.name ? `${shownAddress(history.email)} · ` : ""}{history.totalCount} booking{history.totalCount === 1 ? "" : "s"} · Times in {timezone}</p>
     <h2 className="mt-7 border-t border-line-soft pt-6 text-xs font-bold uppercase tracking-[.12em] text-muted">Client bookings</h2>
     <ol className="mt-1 grid" aria-label="Client bookings">
       {history.bookings.map(booking => <li key={booking.id} data-client-booking={booking.id} className="min-w-0 border-t border-line-soft py-5 first:border-t-0">

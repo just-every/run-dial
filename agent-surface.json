@@ -1064,6 +1064,30 @@
       ]
     },
     {
+      "name": "dial.clients.reminders",
+      "scope": "dial:write",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "CLIENT-001",
+        "AGENT-001"
+      ]
+    },
+    {
+      "name": "dial.clients.set_email",
+      "scope": "dial:write",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "CLIENT-001",
+        "AGENT-001"
+      ]
+    },
+    {
       "name": "dial.clients.stop",
       "scope": "dial:stop",
       "readOnly": false,
@@ -4514,6 +4538,41 @@
         },
         {
           "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "client_reminders",
+      "tool": "dial.clients.reminders",
+      "args": {
+        "email": {
+          "$fixture": "clientTarget",
+          "pointer": ""
+        },
+        "wanted": false
+      },
+      "expect": [
+        {
+          "class": "standard"
+        }
+      ]
+    },
+    {
+      "id": "client_set_email",
+      "tool": "dial.clients.set_email",
+      "args": {
+        "client": {
+          "$fixture": "clientWithoutAddress",
+          "pointer": "/client"
+        },
+        "email": {
+          "$fixture": "clientWithoutAddress",
+          "pointer": "/given"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard"
         }
       ]
     },

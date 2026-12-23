@@ -16,6 +16,7 @@ import { BookingRecordPage, useBookingRead, type BookingRead } from "./booking-r
 import { bookingPageSize, hasBookingFilters, writeBookingFilters, type BookingFilters } from "./booking-filters";
 import { BookingExportLink } from "./booking-export-link";
 import { BookingsFilterBar } from "./bookings-filter-bar";
+import { shownAddress } from "../../../shared/no-address";
 import { clientAddress, clientNamePath, type ClientHistory } from "../../clients/client";
 
 import { useBookingWorkspace } from "./use-booking-workspace";
@@ -61,7 +62,7 @@ function BookingList({ booking }: { booking: BookingRead }): React.JSX.Element {
   const client = clientAddress(new URLSearchParams(searchStr).get("client") ?? undefined);
   const clientName = useRecordRead<ClientHistory>(open && client ? clientNamePath(client) : undefined).data?.name;
   const list = client ? `/app/clients/${encodeURIComponent(client)}` : `/app/bookings${searchStr}`;
-  const back = (className?: string) => <RecordBack href={list} label={client ? clientName || client : "Bookings"} className={className} />;
+  const back = (className?: string) => <RecordBack href={list} label={client ? clientName || shownAddress(client) : "Bookings"} className={className} />;
   // Back from a client's booking lands on the client's page, which returns focus itself.
   useReturnFocus(client ? undefined : list, open);
 
@@ -125,7 +126,7 @@ function BookingList({ booking }: { booking: BookingRead }): React.JSX.Element {
         {bookings.map(row => <RecordRow key={row.id} to="/app/bookings/$id" params={{ id: row.id }} search={previous => previous} state={recordTrail(list)} row={row.id} list={list} current={row.id === booking.id}>
           <div className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 ${open ? "" : bookingColumns}`}>
             <strong className="min-w-0 wrap-anywhere text-base leading-snug">{row.inviteeName}</strong>
-            <span className={`col-start-1 wrap-anywhere text-sm text-soft ${open ? "" : "xl:col-start-auto"}`}>{titleOf(row.eventTitle, whose(row))}{row.imported ? " · Imported" : ""}</span>
+            <span className={`col-start-1 wrap-anywhere text-sm text-soft ${open ? "" : "xl:col-start-auto"}`}>{titleOf(row.eventTitle, whose(row))}{row.imported ? " · Imported" : ""}{row.beside ? " · Double" : ""}</span>
             <span className={`col-span-2 text-sm text-muted ${open ? "" : "xl:col-span-1"}`}>{timeRange(row.occurrence.startAt, row.occurrence.endAt, row.hostTimezone)}</span>
             <span className={`col-start-2 row-start-1 justify-self-end ${open ? "" : "xl:col-start-4"}`}>
               {row.state === "confirmed"

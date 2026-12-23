@@ -3,6 +3,7 @@ import type { Context } from "hono";
 import seed from "../../../../seed.json";
 import type { AppEnvironment } from "../../app/context";
 import { createId } from "../../shared/ids";
+import { addressOf } from "../../shared/no-address";
 import { hashToken } from "../../platform/auth/tokens";
 import { stableJson } from "../../shared/stable-json";
 import type { Credential } from "../api-credentials";
@@ -49,7 +50,7 @@ export async function bookingAllowed(c: Context<AppEnvironment>, credential: Cre
 /** API readers never receive mail bodies, management capabilities or processor authority. */
 export function bookingView(booking: BookingRecord) {
   return {id:booking.id,eventTypeId:booking.eventTypeId,eventTitle:booking.eventTitle,state:booking.state,
-    inviteeName:booking.inviteeName,inviteeEmail:booking.inviteeEmail,inviteeTimezone:booking.inviteeTimezone,
+    inviteeName:booking.inviteeName,inviteeEmail:addressOf(booking.inviteeEmail),inviteeTimezone:booking.inviteeTimezone,
     durationMinutes:booking.durationMinutes,occurrence:{startAt:booking.occurrence.startAt,endAt:booking.occurrence.endAt},
     attendance:booking.attendance,createdAt:booking.createdAt,updatedAt:booking.updatedAt,cancelledAt:booking.cancelledAt};
 }

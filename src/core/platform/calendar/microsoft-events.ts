@@ -8,7 +8,7 @@ export function microsoftEvent(event: ManagedCalendarEvent, creating: boolean) {
   return { subject: event.title, body: { contentType: "text", content: event.description }, location: { displayName: event.location },
     start: { dateTime: wallTime(event.startAt, event.timeZone), timeZone: event.timeZone }, end: { dateTime: wallTime(event.endAt, event.timeZone), timeZone: event.timeZone },
     showAs: event.transparency === "transparent" ? "free" : "busy", ...(creating ? { transactionId: event.bookingId } : {}),
-    attendees: [event.inviteeEmail, ...(event.guestEmails ?? [])].map(address => ({ emailAddress: { address }, type: "required" })),
+    attendees: [...(event.inviteeEmail ? [event.inviteeEmail] : []), ...(event.guestEmails ?? [])].map(address => ({ emailAddress: { address }, type: "required" })),
     singleValueExtendedProperties: [{ id: bookingProperty, value: event.bookingId }, { id: property("DialOccurrenceId"), value: event.occurrenceId }, { id: property("DialIcalUid"), value: event.icalUid }],
   };
 }

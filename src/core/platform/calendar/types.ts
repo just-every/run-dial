@@ -78,7 +78,8 @@ export type ManagedCalendarEvent = {
   startAt: string;
   endAt: string;
   timeZone: string;
-  inviteeEmail: string;
+  /** None for a client without an email address: the entry then invites nobody in their name. */
+  inviteeEmail?: string;
   guestEmails?: string[];
   requestGoogleMeet: boolean;
 };

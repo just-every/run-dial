@@ -12,6 +12,8 @@ const json = new DatabaseSync(':memory:');
 const confirmation = json.prepare("SELECT CASE WHEN json_type(?1, '$.inviteeConfirmationEnabled') IS NULL THEN json_set(?1, '$.inviteeConfirmationEnabled', json('true')) ELSE ?1 END AS templates_json");
 const invitation = json.prepare("SELECT CASE WHEN json_type(?1, '$.invitationManageLinkEnabled') IS NULL THEN json_set(?1, '$.invitationManageLinkEnabled', json('true')) ELSE ?1 END AS templates_json");
 export const rowUpgrades = {
+  // Every older client had an address, and none had asked for no reminders.
+  'core/0119_clients_without_address.sql': (table, row) => table === 'client_profiles' ? { ...row, reminders_off_at: null } : row,
   // Only adds a table: before it, Dial was connected to no tool that keeps deals.
   'core/0117_sales_connection.sql': (_table, row) => row,
   // Only adds a table: Dial fills it again from the blocked addresses that travel beside it.

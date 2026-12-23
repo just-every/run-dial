@@ -1,7 +1,8 @@
 import type { BookingDelegation } from "./delegation";
-import { resolveBookingLocation } from "../event-types";
+import type { DeskClient } from "./desk-client";
+import { offeredLocations, resolveBookingLocation } from "../event-types";
 import type { FieldIssue } from "../../shared/field-issues";
-import { phoneReading } from "../../shared/phone";
+import { normalizePhoneNumber, phoneInstruction, phoneReading } from "../../shared/phone";
 import { hasSupportedInstantPrecision } from "../../shared/instants";
 import type { AvailabilityService, SlotExclusion } from "../availability";
 import { hostDateForInstant } from "../availability";
@@ -19,7 +20,8 @@ export type OperatorBookingCreateResult =
   | { kind: "created" | "replayed"; booking: BookingRecord }
   | { kind: "not_found" | "invalid_timezone" | "calendar_unavailable" | "slot_taken" | "blocked" | "payload_mismatch" | "attempt_erased" | "invalid_duration" | "not_started" }
   | { kind: "invalid_answers"; issues: FieldIssue[] }
-  | { kind: "slot_invalid"; exclusions: SlotExclusion[] };
+  | { kind: "slot_invalid"; exclusions: SlotExclusion[] }
+  | Exclude<DeskClient, { kind: "client" }>;
 type CreationDependencies = {
   repository: BookingsRepository; availability: AvailabilityService; runtime: RuntimeEnvironment;
   confirmationEmails(input: { profile: ProfileRecord; event: EventTypeRecord; invitee: ValidatedInvitee; startAt: string; endAt: string; inviteeTimezone: string; browserTimezone?: string | null; manageToken: string; bookingId: string; calendarRequired?: boolean }): Promise<BookingEmail[]>;
@@ -44,15 +46,21 @@ export async function planOperatorBooking(dependencies: Pick<CreationDependencie
   const now = nowIso();
   if (input.alreadyTookPlace && input.startAt > now) return { kind: "not_started" as const };
   // Notice and horizon are about time to come. A visit that took place met neither, and every other rule still holds.
-  const selection = await dependencies.availability.verifyOperatorSelection(input.eventTypeId, input.startAt, { overrideNoticeAndHorizon: input.overrideNoticeAndHorizon || Boolean(input.alreadyTookPlace), belowNotice: input.belowNotice }, new Date(now),undefined, input.durationMinutes);
+  const selection = await dependencies.availability.verifyOperatorSelection(input.eventTypeId, input.startAt, { overrideNoticeAndHorizon: input.overrideNoticeAndHorizon || Boolean(input.alreadyTookPlace), belowNotice: input.belowNotice, besideAnother: input.besideAnother }, new Date(now),undefined, input.durationMinutes);
   if (selection.kind !== "valid") return selection;
-  const phone = phoneReading(selection.profile), details = { name: input.name, email: input.email, answers: input.answers };
-  const { event, issue } = resolveBookingLocation(selection.event, input, phone);
-  if (!event) return { kind: "invalid_answers" as const, issues: [issue, ...validateInvitee(selection.event, details, phone).issues ?? []] };
+  const client = await dependencies.repository.deskClient(input);
+  if (client.kind !== "client") return client;
+  const phone = phoneReading(selection.profile), number = input.phone?.trim(), reached = number || client.phone;
+  const details = { name: input.name, email: client.email, answers: withPhone(selection.event, input.answers, reached) };
+  const wrongNumber = number && !normalizePhoneNumber(number, phone) ? [{ field: "phone", message: `Telephone number: ${phoneInstruction(phone)}` }] : [];
+  const { event, issue } = resolveBookingLocation(selection.event, { ...input, locationInput: input.locationInput ?? placeOf(selection.event, input.locationId, reached) }, phone);
+  if (!event || wrongNumber.length) return { kind: "invalid_answers" as const, issues: [...issue ? [issue] : [], ...wrongNumber, ...validateInvitee(selection.event, details, phone, true).issues ?? []] };
   if (delegation && (delegation.eventId !== event.id || input.requestId || input.overrideNoticeAndHorizon ||
     event.status !== "published" || event.locationType === "google_meet" || selection.calendarRequired !== false)) return { kind: "calendar_unavailable" as const };
-  const { invitee, issues } = validateInvitee(event, details, phone);
+  const { invitee, issues } = validateInvitee(event, details, phone, true);
   if (!invitee) return { kind: "invalid_answers" as const, issues };
+  const kept = reached && normalizePhoneNumber(reached, phone);
+  if (kept && (number || event.locationType !== "invitee_phone") && event.locationValue !== kept &&!Object.values(invitee.answers).includes(kept)) invitee.phone = kept;
   const limits = await dependencies.repository.limitExclusions(selection.event.id, selection.profile.timezone, selection.slot.startAt, selection.slot.endAt, invitee.email);
   if (limits.length) return { kind: "slot_invalid" as const, exclusions: limits };
   if (await dependencies.repository.isBlocked(invitee.email)) return { kind: "blocked" as const };
@@ -83,7 +91,9 @@ export async function createOperatorBooking(dependencies: CreationDependencies, 
     manageTokenExpiresAt: new Date(Date.parse(selection.slot.startAt) + manageTokenLifetimeMs).toISOString(),
     event,
     invitee,
-    assignedBecause: input.alreadyTookPlace ? "Written down after it had started: a visit that was not booked beforehand." : input.belowNotice ? belowNoticeNote(selection.event, selection.slot.startAt, now) : undefined,
+    besideAnother: input.besideAnother,
+    assignedBecause: [input.alreadyTookPlace ? "Written down after it had started: a visit that was not booked beforehand." : input.belowNotice && belowNoticeNote(selection.event, selection.slot.startAt, now),
+      selection.beside && besideNote(input.alreadyTookPlace)].filter(Boolean).join(" ") || undefined,
     attribution: input.attribution,
     selection: { startAt: selection.slot.startAt, endAt: selection.slot.endAt, inviteeTimezone: input.inviteeTimezone },
     hostTimezone: selection.profile.timezone,
@@ -91,8 +101,9 @@ export async function createOperatorBooking(dependencies: CreationDependencies, 
     occupiedStartAt: new Date(Date.parse(selection.slot.startAt) - selection.event.beforeBufferMinutes * 60_000).toISOString(),
     occupiedEndAt: new Date(Date.parse(selection.slot.endAt) + selection.event.afterBufferMinutes * 60_000).toISOString(),
     now,
-    calendarPayload: selection.calendarRequired !== false ? { bookingId, occurrenceId, icalUid: `dial-${bookingId}@dial`, eventTitle: selection.event.title, startAt: selection.slot.startAt, endAt: selection.slot.endAt, hostTimezone: selection.profile.timezone, lockedTimezone: selection.event.bookingPolicy?.lockedTimezone, invitee: { name: invitee.name, email: invitee.email }, location: event.locationValue, locationType: event.locationType } : undefined,
-    emails: delegation?.silent ? [] : await dependencies.confirmationEmails({ profile: selection.profile, event, invitee, startAt: selection.slot.startAt, endAt: selection.slot.endAt, inviteeTimezone: input.inviteeTimezone, browserTimezone, manageToken, bookingId, calendarRequired: selection.calendarRequired }),
+    // A visit that is over reaches nobody: no mail, and no calendar entry, which would invite its client.
+    calendarPayload: selection.calendarRequired !== false && !input.alreadyTookPlace ? { bookingId, occurrenceId, icalUid: `dial-${bookingId}@dial`, eventTitle: selection.event.title, startAt: selection.slot.startAt, endAt: selection.slot.endAt, hostTimezone: selection.profile.timezone, lockedTimezone: selection.event.bookingPolicy?.lockedTimezone, invitee: { name: invitee.name, email: invitee.email }, location: event.locationValue, locationType: event.locationType } : undefined,
+    emails: delegation?.silent || input.alreadyTookPlace ? [] : await dependencies.confirmationEmails({ profile: selection.profile, event, invitee, startAt: selection.slot.startAt, endAt: selection.slot.endAt, inviteeTimezone: input.inviteeTimezone, browserTimezone, manageToken, bookingId, calendarRequired: selection.calendarRequired }),
   }, input.operatorId);
   if (claim !== "claimed") return await recoverOperatorBooking(dependencies, input) ?? { kind: claim };
   const booking = await dependencies.repository.getById(bookingId);
@@ -102,6 +113,22 @@ export async function createOperatorBooking(dependencies: CreationDependencies, 
 /** The record says so only when the start really was inside the notice, not whenever a call allowed it. */
 export function belowNoticeNote(event: EventTypeRecord, startAt: string, now: string) {
   return Date.parse(startAt) - Date.parse(now) < event.minimumNoticeMinutes * 60_000 ? `Booked inside the event's ${event.minimumNoticeMinutes}-minute notice on purpose.` : undefined;
+}
+
+/** Said only when the time really was taken, not whenever a call allowed it. */
+export const besideNote = (tookPlace?: boolean) => tookPlace ? "It took place beside another visit." : "Put beside another visit on purpose.";
+
+/** A number the desk gives, or Dial already holds, answers the event's own question for one that was left open. */
+function withPhone(event: EventTypeRecord, answers: unknown, number: string | undefined) {
+  const open = number && typeof answers === "object" && answers !== null && !Array.isArray(answers)
+    ? event.questions.find(({ key, kind }) => kind === "phone" && key && (answers as Record<string, unknown>)[key] === undefined) : undefined;
+  return open ? { ...answers as object, [open.key!]: number } : answers;
+}
+
+/** The same number is the place of a telephone visit, unless the desk names another one. */
+function placeOf(event: EventTypeRecord, locationId: string | undefined, number: string | undefined) {
+  const offered = offeredLocations(event), chosen = locationId ? offered.find(({ id }) => id === locationId) : offered.length === 1 ? offered[0] : undefined;
+  return chosen?.type === "invitee_phone" ? number : undefined;
 }
 
 function isIsoInstant(value: string) { return Number.isFinite(Date.parse(value)) && value.endsWith("Z"); }

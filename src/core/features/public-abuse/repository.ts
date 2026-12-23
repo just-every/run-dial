@@ -5,7 +5,7 @@ export type BlockedAddressRule = { id: string; kind: "email" | "domain"; value: 
 type RuleRow = Omit<BlockedAddressRule, "createdBy"> & { createdByOperatorId: string; createdByEmail: string | null };
 const blockedAddress = (email: string, domain: string) => `EXISTS (SELECT 1 FROM blocked_address_rules rule WHERE (rule.kind = 'email' AND rule.value = ${email}) OR (rule.kind = 'domain' AND rule.value = ${domain}))`;
 export const blockedAddressSql = blockedAddress("?", "?");
-export function blockedAddressValues(email: string) { const normalized = email.trim().toLowerCase(); return [normalized, normalized.split("@")[1]]; }
+export function blockedAddressValues(email: string) { const normalized = email.trim().toLowerCase(); return [normalized, normalized.split("@")[1] ?? ""]; }
 
 const selectRules = "SELECT r.id, r.kind, r.value, r.created_at AS createdAt, r.created_by_operator_id AS createdByOperatorId, CASE WHEN o.erased_at IS NULL THEN o.email END AS createdByEmail FROM blocked_address_rules r LEFT JOIN operators o ON o.id = r.created_by_operator_id";
 const toRule = ({ createdByOperatorId, createdByEmail, ...rule }: RuleRow): BlockedAddressRule => ({ ...rule, createdBy: { operatorId: createdByOperatorId, email: createdByEmail } });

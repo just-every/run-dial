@@ -127,12 +127,21 @@ export class SalesConnection {
       .bind(JSON.stringify(changes.map(change => change.booking.id))).all<{ id: string; startAt: string; endAt: string }>()).results.map(item => [`${item.id} ${item.startAt}`, item.endAt]));
     const started = Date.now();
     for (const change of changes) {
+      // The other tool finds its person by address and refuses a call without one, so a client who has none is passed over.
+      if (!change.booking.invitee.email) {
+        if (!await this.passOver(row.generation, change.eventId)) return;
+        continue;
+      }
       const status = (await this.post(endpoint, secret, callEvent(change, ends.get(`${change.booking.id} ${change.startAt}`), this.origin)))?.status;
       // 409: this event is already there. 400 and 413: it will never be accepted, so it must not hold up the rest.
       const refused = status === 400 || status === 413;
       if (!refused && status !== 200 && status !== 201 && status !== 409) return this.problem(row.generation, status);
       if (!await this.answered(row.generation, change.eventId, refused) || Date.now() - started > runMs) return;
     }
+  }
+
+  private async passOver(generation: string, eventId: string) {
+    return (await this.db.prepare("UPDATE sales_connections SET told_after=? WHERE id='default' AND generation=?").bind(eventId, generation).run()).meta.changes > 0;
   }
 
   private async answered(generation: string, told?: string, refused = false) {

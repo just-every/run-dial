@@ -55,7 +55,7 @@ const overrides = {
   meeting_polls:{state:'open',title:'Project planning',closes_at:end,show_tally:0},
   poll_participants:{name:'Alex Rivera',email:'invitee@example.test'},
   poll_votes:{choice:'yes'},
-  client_profiles: { email:'invitee@example.test' },
+  client_profiles: { email:'invitee@example.test',reminders_off_at:instant },
   client_aliases: { email:'invitee@example.test' },
   client_notes: { body:'Private client preparation notes',operator_id:'owner' },
   client_fields: { label:'Client reference',value:'synthetic-dial-1002' },

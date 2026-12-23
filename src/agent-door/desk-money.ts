@@ -6,7 +6,7 @@ import { nativeBooking } from "../core/features/bookings/delegation";
 import { deskMoneyBetween, deskMoneyEntry, recordDeskMoney, takeBackDeskMoney } from "../core/features/bookings/desk-money";
 import { deskAmount, deskMethods, deskWords } from "../core/shared/desk-money";
 import { hostDateSchema } from "../core/shared/scheduling";
-import { bookingReadClass } from "./booking-native-state";
+import { bookingReadClass, bookingTarget } from "./booking-native-state";
 import { bookingId } from "./booking-schemas";
 import { nativeTool, objectOutput, required, standard, type ToolContext } from "./native-tool";
 import { refusal } from "./refusals";
@@ -40,7 +40,7 @@ export function deskMoneyTools(services: AppServices): ToolDefinition[] {
       classify: () => [...standard(), ...bookingReadClass()],
       summary: async (args, ctx) => {
         const booking = await visit(args.id, ctx);
-        return { target: { id: booking.id, name: booking.eventTitle, email: booking.inviteeEmail },
+        return { target: bookingTarget(booking, booking.eventTitle),
           items: [`Write down ${deskWords({ ...args, amountCents: inCents(args.amount) })}`, booking.occurrence.startAt, noMoney] };
       },
       async run({ id, amount, another, ...paid }, ctx) {
@@ -68,7 +68,7 @@ export function deskMoneyTools(services: AppServices): ToolDefinition[] {
       classify: () => [...standard(), ...bookingReadClass()],
       summary: async (args, ctx) => {
         const entry = await entryOf(args.id, ctx), booking = await visit(entry.bookingId, ctx);
-        return { target: { id: booking.id, name: booking.eventTitle, email: booking.inviteeEmail }, items: [`Take back ${deskWords(entry)}`, booking.occurrence.startAt, "No money is given back and nobody is written to."] };
+        return { target: bookingTarget(booking, booking.eventTitle), items: [`Take back ${deskWords(entry)}`, booking.occurrence.startAt, "No money is given back and nobody is written to."] };
       },
       async run({ id }, ctx) {
         await takeBackDeskMoney(ctx.db, id, writer(ctx), new Date(ctx.now()).toISOString());
