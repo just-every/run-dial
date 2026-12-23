@@ -9,6 +9,7 @@ import { apiError } from "../../shared/http";
 import { pollInput } from "../polls";
 import { validate } from "../../shared/validation";
 import { createId } from "../../shared/ids";
+import { without } from "../../shared/without";
 import { apiTeamSchema as teamInput, apiRoutingSubmissionSchema as routingSubmission, apiWebhookSchema as webhookInput } from "./request-schemas";
 import { eventAllowed, hostAllowed, hasRequestReceipt, idempotent, page, parsePage, pageResult, refusal, type ApiEnvironment } from "./support";
 
@@ -120,7 +121,9 @@ export const resourceRoutes=new Hono<ApiEnvironment>()
  .get("/api/v1/polls/:id",async c=>{
   const poll=await c.get("services").polls.repository.get(c.req.param("id"));
   if(!poll||!await eventAllowed(c,c.get("apiCredential"),poll.eventTypeId))return refusal(c,404,"not_found","This poll does not exist.");
-  return c.json(await c.get("services").polls.host(poll.id));
+  const host=(await c.get("services").polls.host(poll.id))!;
+  // Who takes part and how they voted is booking data, which managing event types does not open.
+  return c.json(c.get("apiCredential").scopes.includes("bookings:read")?host:without(host,"participants"));
  })
  .post("/api/v1/polls/:id/close",async c=>{
   const poll=await c.get("services").polls.repository.get(c.req.param("id"));

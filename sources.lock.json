@@ -8159,7 +8159,7 @@
       "executable": false
     },
     "src/core/features/public-api/resources.ts": {
-      "sha256": "b6591c0aeef94a44d26f527e7fe172123db946bc76e4a54c6ce751881b70d29e",
+      "sha256": "1a46330ca30f6491b4c4ac0b3d5634873bf9e147f2cb054d76c9751ace3b4916",
       "executable": false
     },
     "src/core/features/public-api/routes.ts": {
@@ -8167,7 +8167,7 @@
       "executable": false
     },
     "src/core/features/public-api/spec.ts": {
-      "sha256": "a61243cd0e15f28f123e74598880cdc8d7f92c5f95ee043c4231ee286342feb6",
+      "sha256": "a8b7b8eefe5ac92c69f87a71c6d104b6241f48edc9c8cf29b319f390a94405f5",
       "executable": false
     },
     "src/core/features/public-api/support.ts": {
@@ -11855,7 +11855,7 @@
       "executable": false
     },
     "tests/public-api/resources.mjs": {
-      "sha256": "30c6c076ca85a8f1782dab5fd37319c7dc4db57a89c3daac78c11e000d446db5",
+      "sha256": "9e1746ea85f282f219fb99260d0267d7294fd9ee0a507bdd43638d3f1708b0a5",
       "executable": false
     },
     "tests/public-api/workflows.mjs": {
