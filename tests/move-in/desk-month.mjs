@@ -9,7 +9,9 @@ export const visits = [
   { id: "by-phone", start: "2026-11-05T10:00", made: "2026-11-05T09:20", dial: /^Refused on the booking page: .*entered it yourself$/, better: null, note: /40 minutes ahead.*does not say whether the client or the business/ },
   { id: "late-start", start: "2026-11-06T16:30", made: "2026-11-06T16:00", dial: /^Refused: outside .*minimum notice$/, better: "old" },
   { id: "closed-since", start: "2026-11-09T10:00", made: "2026-10-20T12:00", dial: /^Not known$/, better: null, note: /nothing here says since when/ },
+  { id: "cancelled", start: "2026-11-10T10:00", made: "2026-10-20T12:00", status: "cancelled", dial: /^Offered at the same time$/, better: null, note: /does not say when it was cancelled/ },
 ];
+export const mail = "2 confirmations when booked, 2 reminders (1 day and 1 hour before), 0 notices of a change or cancellation, for the 2 bookings offered. 1 cancelled booking without a cancellation time: later mail not known. Which visits were moved is not known from these files, so mail about that is not counted";
 const closed = "2026-11-09";
 const weekdays = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
 const csv = rows => `${rows.map(row => row.join(",")).join("\n")}\n`;

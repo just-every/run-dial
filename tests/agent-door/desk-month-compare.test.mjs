@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { contract } from "../contract.mjs";
 import { errorCode } from "../../modules/agent-door/conformance/protocol.mjs";
-import { deskFiles, visits } from "../move-in/desk-month.mjs";
+import { deskFiles, mail, visits } from "../move-in/desk-month.mjs";
 import { reportRuntime } from "./report-runtime.mjs";
 
 contract(["DATA-003", "AGENT-001"], "a business whose desk makes the bookings is told what its desk could still have done, and what its files do not say", async () => {
@@ -17,7 +17,9 @@ contract(["DATA-003", "AGENT-001"], "a business whose desk makes the bookings is
     const response = await r.request(r.origin + "/api/app/move-in/compare", { method: "POST", body: form, headers: { Cookie: r.cookie, Origin: r.origin } });
     assert.equal(response.status, 200, await response.clone().text());
     const { all } = await response.json();
-    assert.equal(reply.result.structuredContent.cases, visits.length);
+    const answer = reply.result.structuredContent, measure = label => answer.measures.find(item => item.label === label);
+    assert.equal(answer.cases, visits.length);
+    assert.equal(measure("Mail to clients").new, mail);
     for (const visit of visits) {
       const shown = all.find(item => item.at === `${visit.start}:00.000Z`);
       assert.match(shown.new, visit.dial, visit.id);
