@@ -5,6 +5,7 @@ import { bookingRuntime } from './move-in/booking-runtime.mjs';
 import { savedUploader } from './move-in/upload.mjs';
 import { assertReport } from './move-in/report-validator.mjs';
 import { refreshManifest } from './move-in/capacity.mjs';
+import { everyRow } from './move-in/table-rows.mjs';
 
 const first = '2027-01-01T00:00:00.000Z', later = '2027-01-02T00:00:00.000Z';
 const effectTables = ['delivery_outbox', 'delivery_attempts', 'base_mail_dispatch', 'calendar_deletion_probes'];
@@ -14,7 +15,7 @@ async function catchUpRuntime() {
   const rows = async (sql, ...params) => (await rt.db.prepare(sql).bind(...params).all()).results;
   const count = async (sql, ...params) => (await rt.db.prepare(sql).bind(...params).first()).n;
   const effects = async () => ({ ...Object.fromEntries(await Promise.all(effectTables.map(async table => [table, await count(`SELECT count(*) AS n FROM ${table}`)]))), wire: await (async () => (await rt.providerDb.prepare('SELECT count(*) AS n FROM wire_calls').first()).n)(), queue: (await rt.data('/__queue-count')).queueCalls });
-  const snapshot = async () => { const tables = (await rows("SELECT name FROM sqlite_master WHERE type='table' AND name NOT GLOB 'sqlite_*' AND name NOT GLOB '_cf_*' ORDER BY name")).map(row => row.name); return Object.fromEntries(await Promise.all(tables.map(async name => [name, await rows(`SELECT * FROM "${name}" ORDER BY rowid`)]))); };
+  const snapshot = () => everyRow(rt.db);
   const complete = async current => { for (let n = 0; !['completed', 'undone'].includes(current.job.state) && n < 80; n++) current = await rt.data(`/api/app/move-in/jobs/${current.job.id}/resume`, {}); assert.ok(['completed', 'undone'].includes(current.job.state)); return current; };
   const submit = savedUploader(rt.api, first);
   const importFirst = async () => { const files = await saved('solo'), preview = await rt.upload('preview', files); assertReport(preview.report); assert.equal(preview.report.mode, 'first'); return complete(await rt.upload('apply', files, { fingerprint: preview.report.fingerprint, acknowledged: true })); };

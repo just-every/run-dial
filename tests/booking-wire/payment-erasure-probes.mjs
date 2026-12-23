@@ -117,6 +117,10 @@ export async function paymentErasureProbes({ data, call, state, hold, slot, day,
     const card = after.find(object => object.object === "payment_method" && object.id === intent.payment_method);
     assert.equal(card?.customer, null, "the pending payer's saved card was detached");
   });
+  // The calendar watch checks its connection every 35 seconds, whatever else goes on: one calendarList read and one freeBusy read.
+  // Every other request counts: all of Stripe's, mail, and each read or write of a calendar event.
+  const watchReads = /^https:\/\/www\.googleapis\.com\/calendar\/v3\/(?:users\/me\/calendarList(?:\/|\?|$)|freeBusy$)/;
+  const cleanupRequests = async () => (await state()).wire_calls.filter(row => !watchReads.test(row.url));
   await probe("DATA-007 processor requests match Stripe and calendar outcomes without retaining personal data", async()=>{
     const control=await complete(await hold("coaching",await slot("coaching",day(27)),"synthetic-dial-person+control-processor@example.test","synthetic-dial-person+Control consultation",true));
     await deliver();
@@ -154,13 +158,13 @@ export async function paymentErasureProbes({ data, call, state, hold, slot, day,
       const rows=await data("/__fixtures/payments/all-rows"),serialized=JSON.stringify(rows);
       assert.ok(!rows.bookings.some(row=>row.id===person.booking.id));
       assert.ok(!serialized.includes(email)&&!serialized.includes(name));
-      const sent=(await state()).wire_calls.length;
+      const sent=await cleanupRequests();
       await call("/api/app/privacy/erase",{email,confirmation:preview.confirmation,expiresAt:preview.expiresAt},409);
       await data(`/api/app/privacy/receipts/${receipt.id}/retry`,{});
       if(expected==="pending"){
         const recovered=await data(`/api/app/privacy/receipts/${receipt.id}`);
         assert.equal(recovered.externalRequests.find(item=>item.id===anonymize.id).state,"completed","pending request retries using retained references after local deletion");
-      }else assert.equal((await state()).wire_calls.length,sent,"completed or definite-refused requests are never repeated");
+      }else assert.deepEqual(await cleanupRequests(),sent,"completed or definite-refused requests are never repeated");
       assert.deepEqual(objects(await state()).find(item=>item.id===controlCustomer.id),controlCustomer,"a control person's Customer is never touched");
     }
     console.log("DATA-007: PASS exact detach/anonymize/calendar request list, named refusal, pending recovery, local erasure, control isolation and idempotency");

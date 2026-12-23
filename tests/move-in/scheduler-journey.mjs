@@ -4,13 +4,11 @@ import { runtime, instant } from './runtime.mjs';
 import { savedUploader } from './upload.mjs';
 import { schedulerCases, calCapture, savvyCapture, captureFiles, genericFiles, invitee } from './scheduler-fixtures.mjs';
 import { assertReport } from './report-validator.mjs';
+import { everyRow } from './table-rows.mjs';
 
 async function result(response,status=200){assert.equal(response.status,status,await response.clone().text());return response.json();}
 async function complete(rt,current,state='completed'){for(let i=0;current.job.state!==state&&i<60;i++)current=await result(await rt.api(`/api/app/move-in/jobs/${current.job.id}/resume`,{method:'POST'}));assert.equal(current.job.state,state);return current;}
-async function snapshot(rt){
- const tables=(await rt.db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT GLOB 'sqlite_*' AND name NOT GLOB '_cf_*' ORDER BY name").all()).results;
- const rows={};for(const {name}of tables)rows[name]=(await rt.db.prepare(`SELECT * FROM "${name}" ORDER BY rowid`).all()).results;return rows;
-}
+const snapshot=rt=>everyRow(rt.db);
 async function noEffects(rt){
  assert.deepEqual(rt.calls,[]);
  const tables=(await rt.db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all()).results.map(r=>r.name).filter(name=>/delivery|outbox|reminder|calendar|meeting|mail_dispatch/u.test(name));
