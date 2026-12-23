@@ -2,6 +2,7 @@ import { hasSupportedInstantPrecision } from "../../shared/instants";
 import { z } from "zod";
 import { hostDateSchema, timeWindowSchema, validateNonOverlappingWindows } from "../../shared/scheduling";
 import type { EventTypeRecord } from "../event-types";
+import { personName } from "../../shared/one-line";
 
 const dateOverride = z.object({ hostDate: hostDateSchema, windows: z.array(timeWindowSchema).min(1).max(20) }).superRefine((value, context) => validateNonOverlappingWindows(value.windows, context, ["windows"]));
 export const oneOffOverridesSchema = z.object({
@@ -44,7 +45,7 @@ export const recoverOfferSchema = z.object({
   creationKey: z.string().min(1).max(200),
   eventTypeId: createBookingLinkSchema.shape.eventTypeId,
   revision: z.string().regex(/^[\w-]{43}$/),
-  prospect: z.object({ name: z.string().trim().min(1).max(160), email: z.string().trim().email().max(320) }).strict(),
+  prospect: z.object({ name: personName(), email: z.string().trim().email().max(320) }).strict(),
   offeredStarts: z.array(z.string().datetime({ offset: true }).refine(hasSupportedInstantPrecision)
     .refine(value => Number.isFinite(Date.parse(value))).transform(value => new Date(value).toISOString())).min(1).max(maxOfferedStarts),
 }).strict();

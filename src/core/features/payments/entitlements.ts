@@ -11,10 +11,13 @@ import { amountRefusal, statedCurrency } from "./pricing";
 import { withoutDelayedMethods } from "./checkout-params";
 import { PaymentCurrency } from "./currency-change";
 import { issueCoupon, couponInput } from "./coupons";
+import { isMailedCode, mailCreditCode } from "./credit-code";
 import { catalogWithSales, changeProduct, removeProduct, type ProductChange } from "./product-catalog";
 export { couponInput };
+import { receiveReturn, returnedMoney } from "./entitlement-returns";
 import { entitlementSummary, reservedCredit, type Entitlement } from "./entitlement-repository";
-export const productInput = z.object({kind:z.enum(["package","membership","gift"]),name:z.string().trim().min(1).max(120),sessions:z.number().int().min(1).max(1000),amountCents:z.number().int().min(50).max(99_999_999),validityDays:z.number().int().min(1).max(3660),currency:statedCurrency}).strict();
+import { personName } from "../../shared/one-line";
+export const productInput = z.object({kind:z.enum(["package","membership","gift"]),name:personName(120),sessions:z.number().int().min(1).max(1000),amountCents:z.number().int().min(50).max(99_999_999),validityDays:z.number().int().min(1).max(3660),currency:statedCurrency}).strict();
 type Product = {id:string;currency:Currency;event_type_id:string;kind:Entitlement["kind"];name:string;sessions:number;amount_cents:number;validity_days:number};
 type Live=()=>Promise<{api:StripeApi;accountId:string}|{refusal:string}>;
 /** Purchases have no booking authority until the connected account's signed event confirms Stripe's outcome. */
@@ -37,7 +40,7 @@ export class Entitlements {
  remove(eventId:string,id:string) {return removeProduct(this.db,eventId,id);}
  /** Invitees are offered purchases only while Stripe can take them. */
  async offered(eventId:string) {return "refusal" in await this.live()?[]:this.products(eventId);}
- async products(eventId:string) {return (await this.db.prepare("SELECT id,kind,name,sessions,amount_cents AS amountCents,currency,validity_days AS validityDays FROM payment_products WHERE event_type_id=? AND is_coupon=0 ORDER BY id").bind(eventId).all()).results;}
+ async products(eventId:string) {return (await this.db.prepare("SELECT id,kind,name,sessions,amount_cents AS amountCents,currency,validity_days AS validityDays FROM payment_products WHERE event_type_id=? AND is_coupon=0 ORDER BY id").bind(eventId).all<{id:string;kind:Entitlement["kind"];name:string;sessions:number;amountCents:number;currency:Currency;validityDays:number}>()).results;}
  /** `shownCurrency` is the one the buyer saw beside the price. */
  async purchase(eventId:string,productId:string,email:string,key:string,returnPath:string,shownCurrency?:string) {
   const product=await this.db.prepare("SELECT * FROM payment_products WHERE id=? AND event_type_id=? AND is_coupon=0").bind(productId,eventId).first<Product>();
@@ -56,8 +59,8 @@ export class Entitlements {
   if(product.kind==="membership"){params["line_items[0][price_data][recurring][interval]"]="month";params["subscription_data[metadata][dial_entitlement_id]"]=row.id;}
   // Stripe mails the receipt. A subscription takes no address here; its invoices follow the owner's Stripe settings.
   else params["payment_intent_data[receipt_email]"]=emailFold;
-  // Only a settled payment activates credit, so outside US dollars Checkout offers no method that settles days later.
-  if(row.currency!=="usd")Object.assign(params,withoutDelayedMethods(row.currency,product.kind==="membership"?"setup":"payment"));
+  // As for bookings, a payment that settles days later is offered only in US dollars and where the host allows ACH.
+  if(row.currency!=="usd"||!await this.db.prepare("SELECT 1 FROM payment_connections WHERE account_id=? AND ach_enabled=1").bind(live.accountId).first())Object.assign(params,withoutDelayedMethods(row.currency,product.kind==="membership"?"setup":"payment"));
   const session=await live.api.createCheckoutSession(live.accountId,params,`dial-entitlement-${row.id}`);
   if(!session.url&&row.state==='pending')throw Error("purchase_checkout_unavailable");
   await this.db.prepare("UPDATE payment_entitlements SET checkout_session_id=?,updated_at=? WHERE id=? AND state='pending'").bind(session.id,now,row.id).run();
@@ -65,10 +68,13 @@ export class Entitlements {
  }
  /** What Stripe has confirmed about one purchase, for the buyer who comes back from Checkout with its session. */
  async purchased(eventId:string,session:string) {const row=await this.db.prepare("SELECT e.*,p.name FROM payment_entitlements e JOIN payment_products p ON p.id=e.product_id WHERE e.checkout_session_id=? AND e.event_type_id=? AND e.state<>'erased'").bind(session,eventId).first<Entitlement>();return row?entitlementSummary(row):undefined;}
- /** A gift certificate and a coupon are money, so they pay only for a price in their own currency. Sessions are not. */
+ async mailCode(event:{id:string;title:string},email:string,business:string) {await mailCreditCode(this.db,this.runtime.SESSION_SECRET,business,event,foldEmail(email),await this.clock());}
+ /** A credit is shown and spent with its own code, or with the code mailed to the address it belongs to. An address alone opens nothing.
+  * A gift certificate and a coupon are money, so they pay only for a price in their own currency. Sessions are not. */
  async resolve(eventId:string,email:string,code:string|undefined,{priceCents,currency}:{priceCents:number;currency:Currency}) {
-  const now=(await this.clock()).toISOString();
-  const hash=code?await hashToken(code,this.runtime.SESSION_SECRET):null;
+  if(!code)return {kind:"refused" as const,reason:"credit_code_required",balance:0};
+  const clock=await this.clock(),now=clock.toISOString();
+  const hash=await isMailedCode(code,eventId,foldEmail(email),this.runtime.SESSION_SECRET,clock)?null:await hashToken(code,this.runtime.SESSION_SECRET);
   const rows=(await this.db.prepare(`SELECT e.*,p.name,e.balance-${reservedCredit} AS available_balance FROM payment_entitlements e JOIN payment_products p ON p.id=e.product_id WHERE e.event_type_id=? AND (? IS NOT NULL AND e.code_hash=? OR ? IS NULL AND e.purchaser_email_folded=?) AND NOT EXISTS(SELECT 1 FROM person_erasure_locks l WHERE l.email=e.purchaser_email_folded) ORDER BY e.expires_at,e.id`).bind("",eventId,hash,hash,hash,foldEmail(email)).all<Entitlement>()).results;
   const needed=(row:Entitlement)=>row.kind==='gift'&&!row.is_coupon?priceCents:1;
   const reasonFor=(row:Entitlement)=>row.state!=="active"?row.state==='past_due'?"membership_unpaid":"credit_not_active":row.expires_at<=now||(row.kind==='membership'&&(!row.period_end||row.period_end<=now||!row.period_start||row.period_start>now))?"credit_expired":(row.is_coupon||row.kind==='gift')&&row.currency!==currency?"credit_other_currency":(row.available_balance??0)<needed(row)?"credit_balance_insufficient":undefined;
@@ -79,9 +85,11 @@ export class Entitlements {
   if(priceCents-discountCents>0&&priceCents-discountCents<minimumCents(currency))return {kind:"refused" as const,reason:"credit_remainder_below_minimum",balance:row.available_balance??0};
   return {kind:"available" as const,id:row.id,units:needed(row),at:now,discountCents,dueNowCents:priceCents-discountCents,entitlement:entitlementSummary(row)};
  }
- async list() {return Promise.all((await this.db.prepare(`SELECT e.*,p.name,e.balance-${reservedCredit} AS available_balance FROM payment_entitlements e JOIN payment_products p ON p.id=e.product_id ORDER BY e.id`).bind("").all<Entitlement>()).results.map(async row=>({...entitlementSummary(row),email:row.purchaser_email_folded,history:await this.history(row.id)})));}
+ async list() {return Promise.all((await this.db.prepare(`SELECT e.*,p.name,e.balance-${reservedCredit} AS available_balance,${returnedMoney} AS returned FROM payment_entitlements e JOIN payment_products p ON p.id=e.product_id ORDER BY e.id`).bind("").all<Entitlement&{returned:"all"|"part"|null}>()).results.map(async row=>({...entitlementSummary(row),returned:row.returned,email:row.purchaser_email_folded,history:await this.history(row.id)})));}
  /** Which of these bookings a package, membership, gift certificate or coupon paid for. */
  async redeemed(bookingIds:string[]) {return new Set((await this.db.prepare("SELECT booking_id AS id FROM payment_redemptions WHERE restored_at IS NULL AND booking_id IN (SELECT value FROM json_each(?))").bind(JSON.stringify(bookingIds)).all<{id:string}>()).results.map(row=>row.id));}
+ /** What a credit paid of this booking's price. One package or membership unit covers a visit of any length. */
+ async redemption(bookingId:string) {const row=await this.db.prepare("SELECT r.discount_cents AS discountCents,e.currency,e.kind<>'gift' AND e.is_coupon=0 AS anyLength FROM payment_redemptions r JOIN payment_entitlements e ON e.id=r.entitlement_id WHERE r.booking_id=?").bind(bookingId).first<{discountCents:number;currency:Currency;anyLength:number}>();return row?{discountCents:row.discountCents,currency:row.currency,coversAnyLength:row.anyLength===1}:undefined;}
  async forBooking(bookingId:string) {const row=await this.db.prepare(`SELECT e.*,p.name,e.balance-${reservedCredit} AS available_balance FROM payment_entitlements e JOIN payment_products p ON p.id=e.product_id JOIN payment_redemptions r ON r.entitlement_id=e.id WHERE r.booking_id=?`).bind("",bookingId).first<Entitlement>();return row?{...entitlementSummary(row),history:await this.history(row.id)}:undefined;}
  private async history(id:string) {return (await this.db.prepare("SELECT booking_id AS bookingId,units,discount_cents AS discountCents,restored_at AS restoredAt,created_at AS createdAt FROM payment_redemptions WHERE entitlement_id=? ORDER BY created_at,id").bind(id).all()).results;}
  async erasePurchases(email:string,record:(account:string,session:string)=>Promise<void>,customer:(account:string,id:string)=>Promise<void>) {
@@ -101,16 +109,21 @@ export class Entitlements {
   }
  }
  async receive(event:StripeEvent) {
+  const returned=await receiveReturn(this.db,this.live,this.clock,event);if(returned)return returned;
   const object=event.data.object,metadata=object.metadata as Record<string,unknown>|undefined;
   const subscription=typeof object.subscription==='string'?object.subscription:((object.parent as {subscription_details?:{subscription?:string}}|undefined)?.subscription_details?.subscription);
   const row=typeof metadata?.dial_entitlement_id==='string'?await this.db.prepare("SELECT * FROM payment_entitlements WHERE id=?").bind(metadata.dial_entitlement_id).first<Entitlement>():subscription?await this.db.prepare("SELECT * FROM payment_entitlements WHERE subscription_id=?").bind(subscription).first<Entitlement>():null;
   if(!row)return undefined;
   if(event.account!==row.account_id)return {kind:"unauthorized" as const};
-  if(!['checkout.session.completed','invoice.paid','invoice.payment_failed'].includes(event.type))return undefined;
+  const checkout=event.type==='checkout.session.completed'||event.type==='checkout.session.async_payment_succeeded';
+  if(!checkout&&!['invoice.paid','invoice.payment_failed'].includes(event.type))return undefined;
   const live=await this.live();if('refusal' in live||live.accountId!==row.account_id)throw Error('entitlement_processor_unavailable');
   const now=(await this.clock()).toISOString();let state=row.state,periodStart=row.period_start,periodEnd=row.period_end,subscriptionId=row.subscription_id;
-  if(event.type==='checkout.session.completed') {
-   if(object.id!==row.checkout_session_id||object.payment_status!=='paid'||object.amount_total!==row.amount_cents||object.currency!==row.currency)return {kind:'rejected' as const};
+  if(checkout) {
+   if(object.id!==row.checkout_session_id||object.amount_total!==row.amount_cents||object.currency!==row.currency)return {kind:'rejected' as const};
+   // A bank payment completes Checkout before it is paid; its credits wait for Stripe's later event.
+   if(event.type==='checkout.session.completed'&&object.payment_status==='unpaid')return {kind:'processed' as const};
+   if(object.payment_status!=='paid')return {kind:'rejected' as const};
    if(row.state!=='pending')return {kind:'processed' as const};
    state='active';
    if(row.kind==='membership'){if(typeof object.subscription!=='string')return {kind:'rejected' as const};subscriptionId=object.subscription;}

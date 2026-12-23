@@ -208,6 +208,9 @@ cannot repair expired consent, a blocked rule or a transferred target.
 1. Inspect `dial.availability.get_hours`. Configure the host profile, schedules,
    event hours, overrides and limits with the existing configuration permissions.
    Publish the intended event. Do not turn off host approval or reverse a mute.
+   A publication that waits for the owner states what clients would see, pay and be
+   sent: price, deposit, fees, packages, your own mail words, the page after booking.
+   Finish the draft first. Changing any of these ends the request; ask again.
 2. Call `dial.availability.slots` (`dial:availability`) with `eventTypeId` and
    optional host date `week`, visitor zone and duration. Page by week. Nothing is
    held. For a promise or a range of dates use `dial.availability.capacity`
@@ -365,43 +368,72 @@ No, yes to this one only, or a lasting yes. A lasting yes covers one kind:
 
 `tests/agent-door/first-yes.test.mjs` follows this at the built Worker.
 
-#### Go back to 0.5.26
+#### Go back to 0.5.27
 
-Restore the signed 0.5.26 build on the same store and keep migration 0118. Do not
-redeploy from a 0.5.26 source checkout: its migration step refuses the newer store.
+Restore the signed 0.5.27 build on the same store and keep migration 0118. Do not
+redeploy from a 0.5.27 source checkout: its migration step refuses the newer store.
 
 A business that has only ever been paid in US dollars does steps 1, 2, 6 and 7.
-One that has taken money in another currency should not go back. 0.5.26 shows those
+One that has taken money in another currency should not go back. 0.5.27 shows those
 amounts with a dollar sign and adds them to the dollars in its report. It cannot
 refund them, collect their balance, cancel a booking that such a refund belongs to,
 sell anything or change a price: each of these fails, and nobody is charged. Two cases
 do take money. A client who still has a payment page or an unpaid invoice open in the
-other currency pays at Stripe, and 0.5.26 books no visit and notes no payment. If it
-must go back, do all steps on 0.5.27.
+other currency pays at Stripe, and 0.5.27 books no visit, notes no payment and gives
+nothing back by itself. A package bought in that currency and refunded at Stripe does
+not end there. If it must go back, do all steps on 0.5.28.
 
 1. Stop agent work. Settle or reject waiting requests.
-2. Answer customer erasure requests. 0.5.26 still erases, but a person whose visit
+2. Answer customer erasure requests. 0.5.27 still erases, but a person whose visit
    Dial could never take comes back there with the next copy of the old calendar.
 3. Take the paid event types offline, and wait 10 minutes until no payment page is
    open. Settle paid requests that wait for the owner.
 4. Settle every balance, invoice and refund in the other currency: collect it, or
    cancel the booking, which also withdraws its open invoice. Refund what is owed.
-   Save the payments file and the report, because 0.5.26 no longer tells the
+   Save the payments file and the report, because 0.5.27 no longer tells the
    currencies apart.
 5. Have the owner change the currency back to US dollars under **Settings → Stripe
    payments → Currency** and check every price. The numbers stay as they are.
-6. Make a backup. 0.5.26 refuses to make one of this store, and does not restore one
-   that 0.5.27 made.
-7. Restore signed 0.5.26 and list the tools again.
+6. Make a backup. 0.5.27 refuses to make one of this store, and does not restore one
+   that 0.5.28 made.
+7. Restore signed 0.5.27 and list the tools again.
 
-On 0.5.26 new payments in US dollars work, and open ones finish. Stops, the
+On 0.5.27 new payments in US dollars work, and open ones finish. Stops, the
 connection to the tool that keeps the deals, days off and the saved copies of an old
 calendar are as before. Bookings paid in the other currency stand, and their amounts
 still read as dollars.
 
-To come back, settle waiting requests and restore 0.5.27. Each amount has its own
-currency again. A payment that 0.5.26 turned away is recorded, with its visit, when
-Stripe repeats its message. Otherwise refund it at Stripe.
+To come back, settle waiting requests and restore 0.5.28. Each amount has its own
+currency again. When Stripe repeats its message, a payment that 0.5.27 turned away is
+recorded with its visit, or refunded if the time is gone. Otherwise refund it at Stripe.
+
+#### Go back to 0.5.26
+
+Restore the signed 0.5.26 build on the same store. There is no migration between the
+two. What 0.5.27 closes is open again there, so stay only as long as you must. Do
+steps 1 and 2 on 0.5.27.
+
+1. Stop agent work. Settle or reject waiting requests.
+2. Make a backup.
+3. Restore signed 0.5.26 and list the tools again.
+
+On 0.5.26 bookings, payments and their mail go on, also a payment that was open when
+you went back. Backup and erasure work. A package or gift that ended because its money
+went back stays ended. These differ:
+
+- "Email me a code" is gone. A client's own redemption code works as before.
+- A package paid from a bank account does not become active, and a refund at Stripe
+  does not end one.
+- A payment whose time can no longer be booked is not refunded. Refund it in Stripe.
+- Automatic refunds take no account of earlier moves. Look at them by hand.
+- Removing a person leaves their webhooks on. Delete these by hand.
+
+To come back, settle waiting requests, restore 0.5.27 and list the tools again. A
+webhook added on 0.5.26 says that Dial does not know who added it, and those of people
+removed there are still on. Look at payments without a booking in Stripe: 0.5.27 does
+not refund those of the time between. For a package paid from a bank account or refunded
+in that time, have Stripe send `checkout.session.async_payment_succeeded` or
+`charge.refunded` again.
 
 #### Go back to 0.5.25
 
@@ -855,7 +887,7 @@ The scopes stay `dial:read` and `dial:write`. With one person nothing changes an
 5. `dial.people.remove` is refused with `person_has_bookings` and lists what is
    ahead. Give each to someone else (below) or cancel it: a new time alone keeps
    the person. The same handle in `dial.people.add` brings the person back with
-   their events unpublished.
+   their events unpublished and no notice address: give `noticeEmail` again.
 
 **Tell the person.** The first person hears about bookings as an operator. For an
 added person, save `noticeEmail` with `dial.people.add` or `dial.profile.save`: Dial
@@ -928,8 +960,9 @@ person's page and opens them at `/book/<first person>/<their event>`. A customer
 can book one, mail about their bookings names the first person, and their
 bookings block the first person's times. Disabling their events is not enough.
 
-To come back, restore 0.5.23 and add each person with the same handle. Their past
-bookings are still theirs. Publish their events again and remake shared pages.
+To come back, restore 0.5.23 and add each person with the same handle and their
+`noticeEmail`. Their past bookings are still theirs. Publish their events again
+and remake shared pages.
 
 ## Move a host in from another scheduler
 

@@ -3,6 +3,7 @@ import { nowIso } from "../../shared/ids";
 import { calendarOf, isPerson, peopleSql, type CalendarOf } from "../../shared/people-sql";
 import type { TermsSnapshot } from "../../shared/payment-terms";
 import { termsFromRow, type PaymentTermsInput, type TermsRow } from "./terms";
+import { movedAfterWindow } from "./late-move";
 
 export type CardConsent = { consentTextVersion: string; freeWindowHours: number | null; lateCancelFeeCents: number; noShowFeeCents: number; acceptedAt: string; accountId: string; customerId: string | null; paymentMethodId: string | null };
 /** A pending booking's money as the hold carries it until Stripe's signed event confirms the booking. */
@@ -43,6 +44,10 @@ export class MoneyRepository {
 
   snapshot(bookingId: string) {
     return this.db.prepare(`SELECT ${snapshotColumns} FROM booking_payment_terms WHERE booking_id=?`).bind(bookingId).first<TermsSnapshot>().then(row => row ?? undefined);
+  }
+
+  movedLate(bookingId: string) {
+    return this.db.prepare(`SELECT 1 FROM booking_payment_terms t WHERE t.booking_id=? AND ${movedAfterWindow("t.booking_id", "t.free_window_hours")}`).bind(bookingId).first().then(Boolean);
   }
 
   consent(bookingId: string) {

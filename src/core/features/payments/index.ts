@@ -17,7 +17,7 @@ export type { WebhookResult } from "./service";
 
 export { approvalCardSetup, closeApprovalSetup } from "./approval-card";
 
-export { creditSales, entitlementGuard, redeemStatements, restoreEntitlementStatements } from "./entitlement-repository";
+export { creditRefusal, creditSales, entitlementGuard, redeemStatements, restoreEntitlementStatements } from "./entitlement-repository";
 
 export { AppointmentProducts } from "./ui/appointment-products";
 export { BookingCredit, type AppliedCredit } from "./ui/booking-credit";

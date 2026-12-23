@@ -3,7 +3,8 @@ import { createOpaqueToken } from "../../platform/auth/tokens";
 import { seal } from "../../platform/crypto/sealed";
 import { webhookEndpoint } from "./endpoint";
 import { bookingWebhookScope } from "./booking-scope";
-import { hostExists } from "../api-credentials";
+import { auditStatement, hostExists } from "../api-credentials";
+import { webhookAuthorsSql } from "../../shared/webhook-authors-sql";
 
 export const webhookEventTypes = ["booking.created.v1", "booking.rescheduled.v1", "booking.reschedule-requested.v1", "booking.canceled.v1", "booking.no-show.v1", "booking.attendance.v1", "booking.payment.v1", "routing.submitted.v1", "poll.created.v1", "poll.voted.v1", "poll.closed.v1", "calendar.connection-health-changed.v1"] as const;
 export type SubscriptionInput = { endpoint: string; events: string[]; scope: "workspace" | "host" | "team"; scopeId: string | null };
@@ -21,14 +22,24 @@ export class WebhookSubscriptions {
     return { subscriptions: subscriptions.results.map(({ eventsJson, ...row }) => ({ ...row, events: JSON.parse(eventsJson) as string[] })), deliveries: deliveries.results, eventTypes: webhookEventTypes, hostId: host?.id ?? "", teams: teams.results };
   }
 
-  async create(input: SubscriptionInput) {
+  /** Who added each webhook, by its id. One made in Settings before Dial wrote this down is absent. */
+  async authors() {
+    const { results } = await this.db.prepare(`SELECT a.webhook_id AS id,o.display_name AS name FROM (${webhookAuthorsSql}) a JOIN oa_operators o ON o.id=a.operator_id`).all<{ id: string; name: string }>();
+    return new Map(results.map(({ id, name }) => [id, name]));
+  }
+
+  /** The webhook ends with the access of the operator who adds it, so both are written or neither. */
+  async create(input: SubscriptionInput, operatorId: string) {
     if (!input.events.length || input.events.some(event => !webhookEventTypes.includes(event as typeof webhookEventTypes[number]))) return undefined;
     if (input.scope === "workspace" && input.scopeId !== null) return undefined;
     if (input.scope === "host" && !await hostExists(this.db, input.scopeId ?? "")) return undefined;
     if (input.scope === "team" && !await this.db.prepare("SELECT id FROM teams WHERE id=?").bind(input.scopeId).first()) return undefined;
     const endpoint = await webhookEndpoint(input.endpoint, this.transport), id = createId(), secret = createOpaqueToken(), now = nowIso();
-    await this.db.prepare("INSERT INTO webhook_subscriptions(id,endpoint,events_json,scope,scope_id,secret_ciphertext,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)")
-      .bind(id, endpoint, JSON.stringify([...new Set(input.events)]), input.scope, input.scopeId, await seal(secret, this.secret), now, now).run();
+    await this.db.batch([
+      this.db.prepare("INSERT INTO webhook_subscriptions(id,endpoint,events_json,scope,scope_id,secret_ciphertext,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)")
+        .bind(id, endpoint, JSON.stringify([...new Set(input.events)]), input.scope, input.scopeId, await seal(secret, this.secret), now, now),
+      auditStatement(this.db, operatorId, "webhook_created", id),
+    ]);
     return { id, secret };
   }
 

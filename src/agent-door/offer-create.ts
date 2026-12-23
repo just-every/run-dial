@@ -10,8 +10,9 @@ import { bookingInstant } from "./booking-schemas";
 import { liveGrant, offerEvent, principal } from "./offer-access";
 import { external, live, nativeTool, objectOutput, required } from "./native-tool";
 import { refusal } from "./refusals";
+import { personName } from "../core/shared/one-line";
 
-const prospect = z.object({ name: z.string().trim().min(1).max(160), email: z.string().trim().email().max(320) }).strict();
+const prospect = z.object({ name: personName(), email: z.string().trim().email().max(320) }).strict();
 const tag = z.string().regex(/^[a-f0-9]{64}$/);
 const recipient = z.object({ address: tag, domain: tag, identity: tag }).strict();
 const offerInput = z.object({

@@ -24,7 +24,11 @@ export async function reconciliationProbes({call,data,state,hold,slot,day,comple
   });
   await probe('PAY-006 dispute flags and closes without reopening on old events',async()=>{
     const transaction=await data('/__fixtures/payments/payout',{intentId:intent,payoutId:'synthetic-dial-209'});
+    // Stripe may report the charge before the booking exists here; its fee is then read back once the booking is paid.
+    const fees=async()=>(await data(`/api/app/bookings/${id}/money`)).money.reconciliation.filter(f=>f.kind==='fee').map(f=>f.amountCents);
+    await call('/__fixtures/payments/fees-due',{},204);assert.deepEqual(await fees(),[100]);
     await webhook(stripeEvent('charge.succeeded',{id:'synthetic-dial-202',payment_intent:intent,currency:'usd',amount:2500,balance_transaction:transaction.id}));
+    assert.deepEqual(await fees(),[100],'the later event repeats nothing');
     await webhook(stripeEvent('payout.paid',{id:'synthetic-dial-209'}));await webhook(stripeEvent('payout.paid',{id:'synthetic-dial-209'}));
     const facts=(await data(`/api/app/bookings/${id}/money`)).money.reconciliation;
     assert.equal(facts.find(f=>f.kind==='fee').amountCents,100);assert.equal(facts.filter(f=>f.kind==='payout').length,1);assert.equal(facts.find(f=>f.kind==='payout').processorRef,'synthetic-dial-209');

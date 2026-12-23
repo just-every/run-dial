@@ -19,7 +19,7 @@ export function paymentSummary(money: BookingMoney | undefined, startAt: string,
     ...money.movements.filter(movement => movement.status === "succeeded" && movement.kind !== "refund").map(movement => ({ kind: movement.kind as string, amountCents: movement.amountCents, taxCents: movement.taxCents, reference: movement.processorRef ?? "", paidAt: movement.updatedAt })),
   ];
   const snapshot = snapshotOf(money), { ledger } = money;
-  const outcome = cancellationOutcome(snapshot, startAt, now);
+  const outcome = cancellationOutcome(snapshot, startAt, now, money.movedLate);
   const cardSaved = Boolean(money.consent?.paymentMethodId);
   return {
     amountCents: money.payment?.amountCents ?? 0, currency: ledger.currency, reference: money.payment?.checkoutSessionId ?? "",
@@ -29,8 +29,8 @@ export function paymentSummary(money: BookingMoney | undefined, startAt: string,
     ...(invoice ? { invoice: { url: invoice.invoiceUrl!, number: invoice.invoiceNumber, amountCents: invoice.amountCents, taxCents: invoice.taxCents, paid: invoice.status === "succeeded" } } : {}),
     balanceDueCents: ledger.balanceDueCents, balanceDueAt: ledger.balanceDueCents > 0 ? balanceDueAt(snapshot, startAt) : null,
     ...(money.balanceUrl ? { balanceUrl: money.balanceUrl } : {}),
-    freeWindowEndsAt: freeWindowEndsAt(snapshot, startAt),
-    policy: cancellationPolicyLines(snapshot),
+    freeWindowEndsAt: money.movedLate ? null : freeWindowEndsAt(snapshot, startAt),
+    policy: cancellationPolicyLines(snapshot, money.movedLate),
     cardSaved,
     movements: money.movements.map(movement => ({ kind: movement.kind, amountCents: movement.amountCents, status: movement.status, createdAt: movement.createdAt, reference: movement.processorRef })),
     ...(open ? { cancellation: outcome.kind === "refund" ? { outcome: "refund" as const, amountCents: ledger.refundableCents }
@@ -58,6 +58,7 @@ function outcomeNote(money: BookingMoney, plan: CancellationPlan | undefined) {
   }
   if (outcome.kind === "refund") return plan?.refundCents ? `Cancelled inside the free cancellation window: Dial refunds ${shown(plan.refundCents)} to the card that paid.` : "Cancelled inside the free cancellation window: nothing was paid, so nothing is refunded or charged.";
   if (outcome.kind === "late_fee") return `Cancelled after the free cancellation window: a late-cancellation fee of ${shown(outcome.feeCents)} is charged to the saved card.${money.payment ? " What was paid is not refunded." : ""}`;
+  if (outcome.reason === "moved_late") return `Cancelled after the booking had been moved once its free cancellation window had closed: ${money.payment ? "Dial issues no automatic refund. The host can refund from the booking record" : "nothing is charged"}.`;
   if (outcome.reason === "late_without_fee") return `Cancelled after the free cancellation window: ${money.payment ? "what was paid is not refunded" : "nothing is charged"}.`;
   return money.payment ? "This booking has no cancellation policy: Dial issues no automatic refund. The host can refund from the booking record." : "This booking has no cancellation policy: nothing is charged.";
 }

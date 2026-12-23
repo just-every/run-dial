@@ -55,7 +55,8 @@ export const calendarConnectionRoutes = new Hono<AppEnvironment>()
       if (validation) {
         await discardRequestBody(context.req.raw);
         if (validation.length > 4_096) return apiError(context, 400, "invalid_provider_callback", "Provider validation token is invalid.");
-        const admission = await context.get("admitProvider")("google_calendar");
+        // Nobody signs this call, so it counts for its own address alone and leaves the provider's allowance to signed notifications.
+        const admission = await context.get("admitProvider")();
         return admissionResponse(admission) ?? context.text(validation, 200);
       }
       const raw = await readLimitedBody(context.req.raw, providerCallbackMaxBytes);

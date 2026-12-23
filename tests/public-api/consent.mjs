@@ -34,7 +34,7 @@ export async function delegatedCredentialJourney({origin,call,json,issue,week,db
  const base="/api/public/book/dial-host/"+event.slug;
  const slots=await json(base+"/availability?week="+week+"&inviteeTimezone=UTC");assert.ok(slots.slots.length);
  const slot=slots.slots[0],selection=await json(base+"/selection",{body:{startAt:slot.startAt,inviteeTimezone:"UTC"}},201);
- const booked=await json(base+"/confirm",{body:{nonce:selection.nonce,startAt:slot.startAt,inviteeTimezone:"UTC",name:"Other host guest",email:address("synthetic-dial-1703"),answers:{}}},201);
+ const booked=await json(base+"/confirm",{body:{nonce:selection.nonce,startAt:slot.startAt,inviteeTimezone:"UTC",name:"Other host\nguest",email:address("synthetic-dial-1703"),answers:{}}},201);
  const bookingId=booked.bookingReference;assert.ok(bookingId);
  await json("/__fixtures/webhooks/process",{body:{}});
  assert.deepEqual(webhookCaptures.filter(row=>row.body.data.bookingId===bookingId).map(row=>row.path),["/host-two"],"a second-host booking reaches only that host's receiver; the primary-host receiver gets nothing");
@@ -103,7 +103,19 @@ export async function delegatedCredentialJourney({origin,call,json,issue,week,db
  assert.ok(secrets.every(secret=>!metadata.includes(secret)),"one-time secrets and codes are absent from lists, audit and provider logs");
  assert.equal((await call(`/api/app/operators/${admin.id}/remove`,{session:true,body:{}})).status,204);
  assert.equal((await exchange({code:unused})).status,400,"removing an application issuer cannot revive its pending code");
+ const hook=(path,options)=>json("/api/app/webhooks",{session:true,...options,body:{endpoint:"https://receiver.synthetic.test/"+path,events:["booking.created.v1"],scope:"workspace",scopeId:null}},201);
+ const kept=await hook("owner-kept"),unknown=await hook("before-authors"),partner=await hook("partner",{operatorCookie:second.cookie});
+ const partnerToken=await json("/api/app/api-credentials",{session:true,operatorCookie:second.cookie,body:{name:"Synthetic Dial partner token",scopes:["webhooks:manage"],expiresAt}},201);
+ const partnerApi=await json("/api/v1/webhook-subscriptions",{secret:partnerToken.secret,key:"synthetic-dial-webhook-partner",body:{endpoint:"https://receiver.synthetic.test/partner-api",events:["booking.created.v1"]}},201);
+ // As a store from before Dial wrote the author down.
+ for(const id of [unknown.id,partnerApi.id])await db.prepare("DELETE FROM api_credential_audit WHERE action='webhook_created' AND subject_id=?").bind(id).run();
+ const listed=async()=>new Map((await json("/api/app/webhooks",{session:true})).subscriptions.map(row=>[row.id,row.addedBy])),hooks=await listed();
+ assert.ok(hooks.get(kept.id)&&hooks.get(partner.id)&&hooks.get(kept.id)!==hooks.get(partner.id),"each webhook names who added it");
+ assert.equal(hooks.get(partnerApi.id),hooks.get(partner.id),"an earlier API webhook is still known by its credential");
+ assert.equal(hooks.get(unknown.id),null,"an earlier Settings webhook says that nobody is recorded");
  assert.equal((await call(`/api/app/operators/${second.id}/remove`,{session:true,body:{}})).status,204);
+ hooks.delete(partner.id);hooks.delete(partnerApi.id);
+ assert.deepEqual(await listed(),hooks,"a person's webhooks end with their access and nobody else's do");
  assert.equal((await call(`/api/v1/bookings/${bookingId}`,{secret:foreign.secret})).status,404,"a removed host cannot retain scoped access");
  assert.equal((await call(`/api/v1/bookings/${bookingId}`,{secret:primary.secret})).status,404,"erasing a host does not transfer its bookings to another host");
  assert.equal((await db.prepare("SELECT operator_id FROM api_hosts WHERE id=?").bind(host.id).first()).operator_id,null,"host partitions retain no erased native identity");

@@ -11,7 +11,7 @@ const stateLifetimeMs = 10 * 60 * 1000;
 /** Stripe Connect Standard OAuth under AUTH-004's rules: signed state bound to the operator session that began
  * it, single use, and issued less than ten minutes earlier. Only the connected account ID is kept. */
 export class StripeConnection {
-  constructor(private readonly repository: PaymentsRepository, private readonly runtime: RuntimeEnvironment, private readonly transport: typeof fetch) {}
+  constructor(private readonly repository: PaymentsRepository, private readonly runtime: RuntimeEnvironment, private readonly transport: typeof fetch, private readonly endPaymentWindows: () => Promise<void>) {}
 
   // A distinct HMAC key keeps calendar and payment states from verifying on each other's callback.
   private get stateSecret() { return `${this.runtime.SESSION_SECRET}:stripe-connect.v1`; }
@@ -53,11 +53,13 @@ export class StripeConnection {
     } catch { return { kind: "provider_failure" as const }; }
   }
 
-  /** Disconnect stops new paid bookings at once; Stripe is then asked to revoke Dial's access. */
+  /** Disconnect stops new paid bookings at once. Dial closes the Checkouts still open while it can, so nobody pays for
+   * a booking it would never hear of, and then asks Stripe to revoke its access. */
   async disconnect() {
     const config = stripeConfiguration(this.runtime), connection = await this.repository.connection();
     await this.repository.markDisconnected();
     if (!config || !connection?.accountId || connection.status !== "connected") return { revoked: false };
+    await this.endPaymentWindows();
     try { await new StripeApi(config.secretKey, this.transport).deauthorize(config.clientId, connection.accountId); return { revoked: true }; }
     catch { return { revoked: false }; }
   }

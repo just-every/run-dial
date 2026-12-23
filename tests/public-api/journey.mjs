@@ -96,6 +96,12 @@ export async function machineCredentialJourney(context) {
   await json("/__fixtures/deliver",{body:{}});await json("/__fixtures/deliver",{body:{}});
   const wire=await json("/wire/state"),mail=wire.wire_calls.filter(row=>new URL(row.url).hostname==="api.sendgrid.com"&&row.method==="POST").map(row=>JSON.parse(row.body));
   assert.equal(mail.filter(item=>item.subject?.startsWith("Booking cancelled:")).length,2,"ordinary cancellation reaches each recipient once");
+  const byTool=wire.booking_history.filter(row=>row.booking_id===created.id&&row.action!=="created");
+  assert.deepEqual(byTool.map(row=>[row.action,row.actor_type,row.actor_id]).sort(),["cancelled","rescheduled"].map(action=>[action,"system",`api:${writer.credential.id}:${writer.credential.name}`]),"history names the credential that moved and cancelled the booking");
+  for(const [subject,verb] of [["Rescheduled:","rescheduled"],["Booking cancelled:","cancelled"]]){
+    const texts=Object.fromEntries(mail.filter(item=>item.subject?.startsWith(subject)&&JSON.stringify(item).includes("synthetic-dial")).map(item=>[item.personalizations[0].to[0].email===body.email?"client":"host",item.content.find(part=>part.type==="text/plain").value]));
+    assert.match(texts.client,new RegExp(`${verb} by ${profile.name}\\.`),"the client is told it was the host's side");assert.match(texts.host,new RegExp(`${verb} by ${writer.credential.name}\\.`),"the host is told which tool did it");
+  }
   const deliveredState=await writes();
   assert.ok(!JSON.stringify(wire).includes(writer.secret),"credentials never enter provider requests or queued messages");
   const burst=await issue(["bookings:read"]);let limited;

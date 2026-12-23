@@ -137,7 +137,7 @@ Each part of the archive is checked before restore. Restore with the same versio
 The archive never holds a secret or a live key.
 
 - No Google access or refresh credentials, no sessions, no sign-in or invitation links, no setup or webhook secrets.
-- No redemption codes for packages, gift certificates or coupons. After a restore the balance is still there, and the client books with the email address it belongs to.
+- No redemption codes for packages, gift certificates or coupons. After a restore the balance is still there, and the client has a code sent to the email address it belongs to when they book.
 - No private manage links for bookings, and no saved email bodies that contain them.
 - Not your private settings in `.dev.vars`, including your session secret.
 

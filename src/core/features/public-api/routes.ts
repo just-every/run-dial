@@ -81,7 +81,7 @@ export const publicApiRoutes=new Hono<ApiEnvironment>()
     return idempotent(c,body,async()=>{
       const token=await manageToken(c,booking.id);
       if(!token)return {status:409,body:error("management_capability_unavailable")};
-      const result=await c.get("services").bookings.cancelByManageToken(token,body.reason);
+      const result=await c.get("services").bookings.cancelByManageToken(token,body.reason,c.get("apiCredential"));
       if(result.kind!=="cancelled")return {status:409,body:error("reason" in result&&result.reason?result.reason:result.kind)};
       const updated=await c.get("services").bookings.getForOperator(booking.id);
       if(!updated)throw new Error("api_booking_missing");
@@ -97,7 +97,7 @@ export const publicApiRoutes=new Hono<ApiEnvironment>()
       if(!token)return {status:409,body:error("management_capability_unavailable")};
       const selected=await c.get("services").bookings.issueRescheduleSelection(token,body.startAt,body.inviteeTimezone,body.durationMinutes);
       if(selected.kind!=="issued")return {status:422,body:error("reason" in selected&&selected.reason?selected.reason:selected.kind)};
-      const result=await c.get("services").bookings.rescheduleByManageToken({...body,token,nonce:selected.nonce.nonce});
+      const result=await c.get("services").bookings.rescheduleByManageToken({...body,token,nonce:selected.nonce.nonce},c.get("apiCredential"));
       if(result.kind!=="rescheduled"&&result.kind!=="replayed")return {status:422,body:error("reason" in result&&result.reason?result.reason:result.kind)};
       const updated=await c.get("services").bookings.getForOperator(booking.id);
       if(!updated)throw new Error("api_booking_missing");

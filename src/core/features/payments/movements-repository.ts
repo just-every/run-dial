@@ -36,6 +36,8 @@ export class MovementsRepository {
   }
 
   get(id: string) { return this.db.prepare(`SELECT ${columns} FROM payment_movements WHERE id=?`).bind(id).first<Movement>().then(row => row ?? undefined); }
+  /** What one refund request made, over every payment it was taken from. ';' is the sign after ':'. */
+  ofRefund(key: string) { return this.db.prepare("SELECT booking_id AS bookingId,SUM(amount_cents) AS amountCents FROM payment_movements WHERE idempotency_key>? AND idempotency_key<? GROUP BY booking_id").bind(`${key}:`, `${key};`).first<{ bookingId: string; amountCents: number }>(); }
   byKey(key: string) { return this.db.prepare(`SELECT ${columns} FROM payment_movements WHERE idempotency_key=?`).bind(key).first<Movement>().then(row => row ?? undefined); }
 
   /** A pending movement, unless its idempotency key (or a fee's once-per-booking rule) already holds one. The

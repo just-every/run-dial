@@ -2,6 +2,7 @@ import { z } from "zod";
 import { opportunityReference } from "../core/features/api-credentials";
 import { hostDateSchema, ianaTimeZoneSchema } from "../core/shared/scheduling";
 import { hasSupportedInstantPrecision } from "../core/shared/instants";
+import { changeReason, personName } from "../core/shared/one-line";
 
 export const bookingId = z.object({ id: z.string().length(26) }).strict();
 export const bookingInstant = z.string().datetime({ offset: true })
@@ -51,7 +52,7 @@ export const bookingCreate = z.object({
   eventTypeId: z.string().length(26), locationId: z.string().max(80).optional(),
   locationInput: z.string().max(1000).optional(), durationMinutes: z.number().int().min(5).max(480).optional(),
   startAt: bookingInstant, inviteeTimezone: ianaTimeZoneSchema,
-  name: z.string().trim().min(1).max(160), email: z.string().trim().email().max(320),
+  name: personName(), email: z.string().trim().email().max(320),
   // Base's schema dialect supports additionalProperties, but not propertyNames.
   answers: z.object({}).catchall(z.union([z.string().max(4_000), z.array(z.string().max(500)).max(50)]))
     .refine(values => Object.keys(values).every(key => key.length <= 100)),
@@ -59,12 +60,12 @@ export const bookingCreate = z.object({
 }).strict();
 
 export const cancellation = bookingId.extend({
-  reason: z.string().trim().max(500).optional(),
+  reason: changeReason(),
   refund: z.object({ amountCents: z.number().int().min(0).max(99_999_999), reason: z.string().trim().min(1).max(500) }).strict().optional(),
 });
 export const reschedule = bookingId.extend({
   durationMinutes: z.number().int().min(5).max(480).optional(), startAt: bookingInstant,
-  inviteeTimezone: ianaTimeZoneSchema, reason: z.string().trim().max(500).optional(),
+  inviteeTimezone: ianaTimeZoneSchema, reason: changeReason(),
   overridePublishedAvailability: z.boolean().default(false),
 });
 export const newTimeRequest = bookingId.extend({

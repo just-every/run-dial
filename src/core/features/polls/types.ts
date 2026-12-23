@@ -1,6 +1,7 @@
 import { z } from "zod";
+import { personName } from "../../shared/one-line";
 export const pollInput = z.object({ eventTypeId:z.string().regex(/^[0-9A-Z]{26}$/), title:z.string().trim().min(1).max(180),
- participants:z.array(z.object({name:z.string().trim().min(1).max(180),email:z.string().trim().email().max(320)}).strict()).min(1).max(50),
+ participants:z.array(z.object({name:personName(180),email:z.string().trim().email().max(320)}).strict()).min(1).max(50),
  starts:z.array(z.string().datetime({offset:true})).min(2).max(12), closesAt:z.string().datetime({offset:true}), hold:z.boolean().default(false), showTally:z.boolean().default(false)
 }).strict();
 export type PollInput=z.infer<typeof pollInput>;

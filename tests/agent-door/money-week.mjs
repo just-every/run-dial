@@ -21,6 +21,9 @@ async function stripeEdge() {
     answer: async request => send(request.url, { method: request.method, headers: request.headers, body: await request.text() }),
     pay: id => wire.payStripeSession(db, id),
     payInvoice: id => wire.payStripeInvoice(db, id),
+    /** Stripe's own record of what it kept from a payment. */
+    fee: (intent, fee, currency) => store.prepare("INSERT INTO wire_stripe_objects(id,type,payload) VALUES(?1,'balance_transactions',?2)")
+      .run(`txn_${intent}`, JSON.stringify({ id: `txn_${intent}`, object: "balance_transaction", currency, fee, source: { id: `ch_${intent}`, payment_intent: intent } })),
     calls: path => store.prepare("SELECT url, method, body FROM wire_calls").all().filter(call => call.method === "POST" && new URL(call.url).pathname === path).map(call => list(call.body)),
     close: () => store.close(),
   };

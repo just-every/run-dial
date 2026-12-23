@@ -66,24 +66,28 @@ export function freeWindowEndsAt(snapshot: Pick<TermsSnapshot, "freeWindowHours"
   return snapshot.freeWindowHours === null ? null : new Date(Date.parse(startAt) - snapshot.freeWindowHours * 3_600_000).toISOString();
 }
 
-/** What an invitee's cancellation at `now` does under the snapshot. A host-side cancellation refunds in full instead (D4). */
-export type CancellationOutcome = { kind: "refund" } | { kind: "late_fee"; feeCents: number } | { kind: "none"; reason: "no_policy" | "late_without_fee" };
-export function cancellationOutcome(snapshot: Pick<TermsSnapshot, "freeWindowHours" | "lateCancelFeeCents">, startAt: string, now: string): CancellationOutcome {
+/** What an invitee's cancellation at `now` does under the snapshot. A host-side cancellation refunds in full instead (D4).
+ * A window that had closed when the invitee moved the booking stays closed; the later start adds no fee either. */
+export type CancellationOutcome = { kind: "refund" } | { kind: "late_fee"; feeCents: number } | { kind: "none"; reason: "no_policy" | "late_without_fee" | "moved_late" };
+export function cancellationOutcome(snapshot: Pick<TermsSnapshot, "freeWindowHours" | "lateCancelFeeCents">, startAt: string, now: string, movedLate = false): CancellationOutcome {
   const closes = freeWindowEndsAt(snapshot, startAt);
   if (closes === null) return { kind: "none", reason: "no_policy" };
-  if (now <= closes) return { kind: "refund" };
+  if (now <= closes) return movedLate ? { kind: "none", reason: "moved_late" } : { kind: "refund" };
   return snapshot.lateCancelFeeCents > 0 ? { kind: "late_fee", feeCents: snapshot.lateCancelFeeCents } : { kind: "none", reason: "late_without_fee" };
 }
 
 const hours = (value: number) => `${value} ${value === 1 ? "hour" : "hours"}`;
 
 /** The cancellation policy as stated before booking, in the confirmation and on the manage page. */
-export function cancellationPolicyLines(snapshot: Pick<TermsSnapshot, "priceCents" | "freeWindowHours" | "lateCancelFeeCents" | "noShowFeeCents" | "currency">) {
+export function cancellationPolicyLines(snapshot: Pick<TermsSnapshot, "priceCents" | "freeWindowHours" | "lateCancelFeeCents" | "noShowFeeCents" | "currency">, movedLate = false) {
   const lines: string[] = [];
-  if (snapshot.freeWindowHours === null) lines.push(snapshot.priceCents > 0 ? "No cancellation policy: Dial issues no automatic refund and charges no fee when you cancel. The host can still refund you." : "No cancellation policy: cancelling costs nothing.");
+  if (movedLate && snapshot.freeWindowHours !== null && snapshot.priceCents > 0) {
+    lines.push("You moved this booking after its free cancellation window had closed, so Dial issues no automatic refund when you cancel. The host can still refund you.");
+    if (snapshot.lateCancelFeeCents > 0) lines.push(`If you cancel later than ${hours(snapshot.freeWindowHours)} before the start, a late-cancellation fee of ${formatMoney(snapshot.lateCancelFeeCents, snapshot.currency)} is charged to your saved card.`);
+  } else if (snapshot.freeWindowHours === null) lines.push(snapshot.priceCents > 0 ? "No cancellation policy: Dial issues no automatic refund and charges no fee when you cancel. The host can still refund you." : "No cancellation policy: cancelling costs nothing.");
   else {
     lines.push(snapshot.priceCents > 0 ? `Cancel at least ${hours(snapshot.freeWindowHours)} before the start and Dial refunds everything you paid, automatically.` : `Cancel at least ${hours(snapshot.freeWindowHours)} before the start at no charge.`);
-    const kept = snapshot.priceCents > 0 ? " What you paid is not refunded." : "";
+    const kept = snapshot.priceCents > 0 ? " What you paid is not refunded, and moving the booking to a later time does not change that." : "";
     lines.push(snapshot.lateCancelFeeCents > 0 ? `After that, a late-cancellation fee of ${formatMoney(snapshot.lateCancelFeeCents, snapshot.currency)} is charged to your saved card.${kept}` : `After that, cancelling costs nothing more.${kept}`);
   }
   if (snapshot.noShowFeeCents > 0) lines.push(`If you do not attend, the host may charge a no-show fee of ${formatMoney(snapshot.noShowFeeCents, snapshot.currency)} to your saved card.`);

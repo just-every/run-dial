@@ -116,7 +116,10 @@ try {
   await page.getByRole("button", { name: "Check and apply credit" }).click();
   await page.getByText("Remaining balance: 3 sessions", { exact: false }).waitFor();
   await page.getByRole("button", { name: "Confirm with appointment credit" }).waitFor();
-  await page.getByLabel("Find your credit").selectOption("email");
+  await page.getByRole("button", { name: "Email me a code" }).click();
+  await page.getByText(`If credit for this event belongs to ${person}, a code is on its way there.`, { exact: false }).waitFor();
+  const outbox = (await json(await owner.request.get(origin + "/__fixtures/payments/all-rows"))).delivery_outbox;
+  await page.getByLabel("Redemption code", { exact: true }).fill(JSON.parse(outbox.findLast(row => row.idempotency_key.startsWith("credit-code:")).payload_json).text.split("Code: ")[1]);
   await page.getByRole("button", { name: "Check and apply credit" }).click();
   await page.getByText("Remaining balance: 3 sessions", { exact: false }).waitFor();
   const confirmed = page.waitForResponse(response => new URL(response.url()).pathname.endsWith("/confirm") && response.request().method() === "POST");

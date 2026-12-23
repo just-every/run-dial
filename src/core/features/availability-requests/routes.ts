@@ -4,6 +4,7 @@ import type { AppEnvironment } from "../../app/context";
 import { apiError } from "../../shared/http";
 import { hostDateSchema, ianaTimeZoneSchema, timeWindowSchema, validateNonOverlappingWindows } from "../../shared/scheduling";
 import { validate } from "../../shared/validation";
+import { personName } from "../../shared/one-line";
 
 const publicEventSchema = z.object({ handle: z.string().regex(/^[a-z0-9-]+$/).max(80), slug: z.string().regex(/^[a-z0-9-]+$/).max(80) });
 const requestIdSchema = z.object({ id: z.string().length(26) });
@@ -14,7 +15,7 @@ const requestListQuerySchema = z.object({ state: z.enum(["submitted", "handled",
 
 export const requestCompositionSchema = z
   .object({
-    inviteeName: z.string().trim().min(1).max(160),
+    inviteeName: personName(),
     inviteeEmail: z.string().trim().email().max(320),
     inviteeTimezone: ianaTimeZoneSchema,
     browserTimezone: ianaTimeZoneSchema.nullable().optional(),

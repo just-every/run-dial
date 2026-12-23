@@ -52,6 +52,10 @@ async function checkoutSessions(db: D1Database, url: URL, method: string, form: 
   const match = /^\/v1\/checkout\/sessions(?:\/([^/]+))?(\/expire)?$/.exec(url.pathname);
   if (!match) return stripeError(404, "resource_missing");
   const [, id, expire] = match;
+  if (!id && method === "GET") {
+    const made = (await db.prepare("SELECT payload FROM wire_stripe_sessions WHERE json_extract(payload,'$.payment_intent')=?").bind(url.searchParams.get("payment_intent")).all<{ payload: string }>()).results;
+    return Response.json({ object: "list", data: made.map(row => JSON.parse(row.payload)), has_more: false });
+  }
   if (!id && method === "POST") {
     const prior = key ? await db.prepare("SELECT payload FROM wire_stripe_sessions WHERE idempotency_key=?").bind(key).first<{ payload: string }>() : null;
     if (prior) return Response.json(JSON.parse(prior.payload));
@@ -113,6 +117,11 @@ async function stripeObjects(db: D1Database, url: URL, method: string, form: URL
   if(url.pathname==='/v1/balance_transactions'&&method==='GET'){
     const rows=(await db.prepare("SELECT payload FROM wire_stripe_objects WHERE type='balance_transactions'").all<{payload:string}>()).results.map(r=>JSON.parse(r.payload)).filter(r=>r.payout===url.searchParams.get('payout'));
     return Response.json({data:rows,has_more:false});
+  }
+  if(url.pathname==='/v1/charges'&&method==='GET'){
+    const intent=await object(db,url.searchParams.get('payment_intent')??'');if(!intent)return stripeError(404,'resource_missing');
+    const rows=(await db.prepare("SELECT payload FROM wire_stripe_objects WHERE type='balance_transactions'").all<{payload:string}>()).results.map(r=>JSON.parse(r.payload)).filter(r=>r.source.payment_intent===intent.id);
+    return Response.json({object:'list',data:rows.map(row=>({id:row.source.id,object:'charge',status:'succeeded',created:Math.floor(Date.now()/1000),amount:intent.payload.amount,currency:intent.payload.currency,payment_intent:intent.id,balance_transaction:row})),has_more:false});
   }
   const transaction=/^\/v1\/balance_transactions\/([^/]+)$/.exec(url.pathname);
   if(transaction&&method==='GET'){const row=await object(db,transaction[1]);return row?Response.json(row.payload):stripeError(404,'resource_missing');}

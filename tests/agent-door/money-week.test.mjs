@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { contract } from "../contract.mjs";
 import { age, connectStripe, hold, mailsTo, moneyRuntime, pay, reported, twoServices } from "./money-week.mjs";
 import { eventInput } from "./native-owner.mjs";
@@ -88,6 +89,75 @@ contract(["PAY-001", "PAY-003", "AGENT-001"], "a business paid in euros has one 
   } finally { await r.close(); }
 });
 
+contract(["PAY-001", "PAY-003", "PAY-004", "PAY-006", "EVENT-011"], "in euros, a late payment goes back, a package needs its code and ends with its money, a changed price is asked again, and a move keeps to what was agreed", async () => {
+  const r = await moneyRuntime(), { agent, owner, client, stripe } = r;
+  const to = async code => owner("/api/app/payments/currency", { currency: code, fingerprint: (await owner(`/api/app/payments/currency?to=${code}`)).fingerprint }, "PUT");
+  const mailed = async (email, subject) => { for (let tries = 0; tries < 20 && !mailsTo(r, email).some(mail => mail.startsWith(subject)); tries++) await r.scheduled(); return mailsTo(r, email).filter(mail => mail.startsWith(subject)); };
+  try {
+    await connectStripe(r);
+    await to("EUR");
+    await twoServices(r);
+    const talk = await owner("/api/app/event-types", { ...eventInput("talk"), title: "Talk", durationMinutes: 60, durationOptionsMinutes: [30, 60], slotIncrementMinutes: 60, postBookingRedirect: undefined });
+    const price = (amountCents, half) => agent("payments.price_set", { id: talk.id, price: { amountCents, durationPrices: [{ durationMinutes: 30, amountCents: half }] } });
+    await price(6000, 3000);
+    await agent("event.publish", { id: talk.id });
+
+    // Olga pays after her time was given up: the money goes back in euros, and the owner hears of it.
+    const olga = await hold(r, "talk", "Olga"), session = r.sessionOf(olga.checkoutUrl);
+    await r.stripeSays("checkout.session.expired", { id: session, object: "checkout.session", status: "expired" });
+    const late = await r.settle(olga.checkoutUrl);
+    assert.deepEqual([(await client(`/api/public/payments/${olga.returnToken}`)).state, stripe.calls("/v1/refunds").map(call => [call.payment_intent, call.amount])], ["unbookable", [[late.payment_intent, "6000"]]]);
+    const { email: ownerEmail } = await r.db.prepare("SELECT email FROM operators WHERE removed_at IS NULL").first();
+    assert.equal((await mailed(ownerEmail, "Payment refunded: €60.00")).length, 1);
+
+    // Paul saw 60.00, and the price rises before he confirms: he is asked again and nothing is held.
+    const book = "/api/public/book/salon/talk", week = new Date(r.now() + 12 * 86_400_000).toISOString().slice(0, 10), { slots } = await client(`${book}/availability?week=${week}&durationMinutes=60`);
+    const choose = async (index, name, more, expected) => {
+      const when = { startAt: slots[index].startAt, inviteeTimezone: "Europe/Berlin", durationMinutes: 60 }, { nonce } = await client(`${book}/selection`, when);
+      return client(`${book}/confirm`, { nonce, ...when, name, email: `${name.toLowerCase()}@example.invalid`, answers: {}, shownCurrency: "eur", ...more }, expected);
+    };
+    await price(6500, 3000);
+    assert.equal((await choose(0, "Paul", { shownPriceCents: 6000, shownPaymentCents: 6000 }, 409)).error.code, "payment_terms_changed");
+    assert.equal(await r.db.prepare("SELECT id FROM payment_holds WHERE invitee_email_folded='paul@example.invalid'").first(), null);
+
+    // Rosa buys a package in euros. Her address alone opens nothing, a mailed code does, and money given back ends it.
+    const pack = await owner(`/api/app/event-types/${talk.id}/products`, { kind: "package", name: "Five talks", sessions: 5, amountCents: 25000, validityDays: 180, currency: "eur" });
+    const bought = await client(`${book}/products/${pack.id}/purchase`, { email: "rosa@example.invalid", idempotencyKey: randomUUID(), currency: "eur" }), paid = await r.settle(bought.checkoutUrl);
+    const ask = (code, expected) => client(`${book}/credit`, { email: "rosa@example.invalid", durationMinutes: 60, ...(code ? { code } : {}) }, expected);
+    assert.equal((await ask(undefined, 409)).error.code, "credit_code_required");
+    await client(`${book}/credit/code`, { email: "rosa@example.invalid" });
+    const code = (await mailed("rosa@example.invalid", "Your code"))[0].match(/^Code: (\S+)$/mu)[1];
+    const credit = await ask(code);
+    assert.deepEqual([credit.discountCents, credit.dueNowCents, credit.currency], [6500, 0, "eur"]);
+    await choose(1, "Rosa", { redemption: { code }, shownPriceCents: 6500, shownPaymentCents: 0 });
+    const back = async cents => { await r.stripeSays("charge.refunded", { id: "ch_rosa", object: "charge", payment_intent: paid.payment_intent, currency: "eur", amount: 25000, amount_refunded: cents }); return (await owner("/api/app/payments/entitlements"))[0].returned; };
+    assert.equal(await back(5000), "part");
+    await ask(bought.code);
+    assert.equal(await back(25000), "all");
+    assert.equal((await ask(bought.code, 409)).error.code, "credit_expired");
+    assert.equal((await r.db.prepare("SELECT state FROM bookings WHERE invitee_email='rosa@example.invalid'").first()).state, "confirmed", "a visit already booked stays");
+
+    // Sven pays 65.00. Stripe's fee is found although its event never came, and one refund is one amount.
+    const sven = await pay(r, await hold(r, "talk", "Sven")), { payment_intent_id: intent } = await r.db.prepare("SELECT payment_intent_id FROM booking_payments WHERE booking_id=?").bind(sven.id).first();
+    stripe.fee(intent, 210, "eur");
+    await r.db.prepare("UPDATE booking_payments SET paid_at=? WHERE booking_id=?").bind(new Date(Date.now() - 120_000).toISOString(), sven.id).run();
+    await r.scheduled();
+    assert.deepEqual((await sven.money()).reconciliation.filter(fact => fact.kind === "fee").map(fact => [fact.amountCents, fact.currency]), [[210, "eur"]]);
+    const sameTry = randomUUID(), refund = (amountCents, expected) => owner(`/api/app/bookings/${sven.id}/refunds`, { amountCents, reason: "Late start", idempotencyKey: sameTry }, "POST", expected);
+    assert.equal((await refund(500)).money.ledger.refundedCents, 500);
+    assert.equal((await refund(900, 409)).error.code, "idempotency_key_reused");
+    assert.equal((await refund(500)).money.ledger.refundedCents, 500);
+
+    // He may move to a shorter, cheaper visit. After a change of currency the prices cannot be compared, and his length stays.
+    const lengths = async () => (await client(`/api/public/manage/${sven.manage}/reschedule/availability?week=${week}`)).durationOptionsMinutes;
+    assert.deepEqual(await lengths(), [30, 60]);
+    await to("USD");
+    assert.deepEqual(await lengths(), [60]);
+    await client(`/api/public/manage/${sven.manage}/reschedule/selection`, { startAt: slots[3].startAt, inviteeTimezone: "Europe/Berlin", durationMinutes: 30 }, 400);
+    assert.equal((await ask(bought.code, 409)).error.code, "credit_expired");
+  } finally { await r.close(); }
+});
+
 contract(["PAY-005", "PAY-008", "BOOK-011"], "in euros, a receipt names the person who gives the visit, and a visit part paid before the move is never invoiced in full", async () => {
   const r = await moneyRuntime(), { agent, owner, client } = r;
   try {
@@ -109,7 +179,7 @@ contract(["PAY-005", "PAY-008", "BOOK-011"], "in euros, a receipt names the pers
     // Nia paid a deposit of 20.10 at the old service. The bill for the rest is the owner's, and the desk takes it.
     const week = new Date(r.now() + 17 * 86_400_000).toISOString().slice(0, 10), { slots } = await client(`/api/public/book/salon/cut/availability?week=${week}&durationMinutes=60`);
     const nia = (await owner("/api/app/bookings", { eventTypeId: cut.id, startAt: slots.at(-3).startAt, inviteeTimezone: "Europe/Berlin", name: "Nia", email: "nia@example.invalid", answers: {} })).id;
-    // Dial 0.5.26 on the same store writes dollars wherever it names no currency. Here that never becomes an invoice.
+    // Dial 0.5.27 on the same store writes dollars wherever it names no currency. Here that never becomes an invoice.
     await assert.rejects(r.db.prepare("INSERT INTO payment_movements (id,booking_id,kind,amount_cents,status,actor_type,reason,account_id,idempotency_key,created_at,updated_at) VALUES (?1,?1,'invoice',6000,'pending','operator','Older Dial','acct_wirehost',?1,?2,?2)").bind(nia, new Date(r.now()).toISOString()).run());
     assert.equal((await owner(`/api/app/bookings/${nia}/money`)).invoiceOffer.currency, "eur");
     await r.db.prepare("UPDATE bookings SET imported=1 WHERE id=?").bind(nia).run();

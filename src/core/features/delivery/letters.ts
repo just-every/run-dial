@@ -1,6 +1,6 @@
 import type { DeliveryOutboxRecord } from "./repository";
 
-const aboutTheirOwn = ["confirmation", "reschedule", "cancellation", "rescheduleRequest", "receipt", "invoice", "invitation_manage"];
+const aboutTheirOwn = ["confirmation", "reschedule", "cancellation", "rescheduleRequest", "receipt", "invoice", "invitation_manage", "credit_code"];
 
 /** PUBLIC-006: is this mail a letter, which a person can stop? Anything that is not known to be their own business is.
  * Their own are: an appointment and its reminders, a request or approval they wait for, money, a link they asked for, and

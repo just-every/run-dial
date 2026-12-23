@@ -83,8 +83,9 @@ contract(["NOTIFY-001", "NOTIFY-009", "PUBLIC-006", "AGENT-001"], "the host's co
   const r = await practiceOfTwo(), reason = "Joss is ill.";
   try {
     const pat = await r.publish("pat", "visit"), joss = await r.publish("joss", "visit-joss", {}, { rescheduleBody: "See you on {date and time}.", cancellationBody: "Your {event name} is off." });
-    const cancel = async (name, hours, event) => r.ok("bookings.cancel", { ...r.target(await r.ok("bookings.create", r.booking(name, at(hours), event))), reason });
-    const ann = await cancel("Ann", 50, pat);
+    const cancel = async (name, hours, event, said = reason) => r.ok("bookings.cancel", { ...r.target(await r.ok("bookings.create", r.booking(name, at(hours), event))), reason: said });
+    // A reason typed over two lines is still one line of the mail.
+    const ann = await cancel("Ann", 50, pat, "Joss is\r\nill.");
     assert.ok((await r.letter(address("Ann"), "Booking cancelled")).text.includes(`Reason: ${reason}`));
     assert.match(ann.notices.next, /emails the invitee that the booking is cancelled, with its time and any reason you gave/);
 

@@ -10,7 +10,7 @@ import { suppressesMail } from "../../platform/mail/development";
 import type { RescheduleRequestInput } from "./reschedule-requests";
 import { requestEmail } from "./reschedule-request-mail";
 import { bookingRedirect, cleanAttribution, type BookingAttribution } from "./link-context";
-import { resolveEventDuration } from "../../shared/event-duration";
+import { eventDurationOptions, resolveEventDuration } from "../../shared/event-duration";
 import type { FieldIssue } from "../../shared/field-issues";
 import { normalizePhoneNumber, phoneReading } from "../../shared/phone";
 import type { BookingMessage } from "./messages";
@@ -35,6 +35,7 @@ import { firstManageLink } from "./first-manage-link";
 import { ManageCapabilityService } from "./manage-capability";
 import type { BookingClaim, BookingConfirmation, BookingEmail, BookingNonce, BookingRecord } from "./types";
 import { askedByInvitee, validateInvitee } from "./types";
+import { toolActorId, type BookingTool } from "./tool-actor";
 import { bookingIcs, initialBookingIcs } from "./calendar-file";
 import { reconcileDeletionProbe, type DeletionReconciliationDependencies } from "./deletion-reconciliation";
 import { bookingCancellationMail, bookingChangeHtml, bookingConfirmationMail, formatTimeRange } from "../delivery/mail";
@@ -273,7 +274,7 @@ export class BookingsService {
       if(!this.payments || !quote || quote.saveCard || quote.taxRequired || paymentApproval.required)return {kind:"entitlement_refused",reason:"credit_payment_terms_unsupported",balance:0,currency};
       const credit=await this.payments.entitlements.resolve(event.id,invitee.email,input.redemption.code,quote.snapshot);
       if(credit.kind==='refused')return {kind:"entitlement_refused",reason:credit.reason,balance:credit.balance,currency,...(credit.expiresAt?{expiresAt:credit.expiresAt}:{})};
-      if(input.shownPaymentCents!==undefined && input.shownPaymentCents!==credit.dueNowCents)return {kind:"payment_terms_changed"};
+      if(input.shownPaymentCents!==undefined && input.shownPaymentCents!==credit.dueNowCents || input.shownPriceCents!==undefined && input.shownPriceCents!==quote.snapshot.priceCents)return {kind:"payment_terms_changed"};
       entitlement={id:credit.id,units:credit.units,at:credit.at,freeWindowHours:quote.snapshot.freeWindowHours,discountCents:credit.discountCents};
       quote=credit.dueNowCents>0?{...quote,amountCents:credit.dueNowCents,mode:"payment",snapshot:{...quote.snapshot,priceCents:credit.dueNowCents,dueNowCents:credit.dueNowCents,balanceCents:0,depositCents:0}}:undefined;
     }
@@ -282,7 +283,8 @@ export class BookingsService {
     if (quote && this.payments) {
       const priced = quote.taxRequired ? await this.taxedQuote(quote, input.billingAddress, input.shownTaxCents, `event:${event.id}`) : { kind: "ready" as const, quote };
       if (priced.kind !== "ready") return paymentApproval.required && quote.mode==="payment" && priced.kind==="tax_changed" ? {kind:"payment_terms_changed"} : priced;
-      if (paymentApproval.required && quote.mode==="payment" && (input.shownPaymentCents!==priced.quote.amountCents || input.shownPriceCents!==priced.quote.snapshot.priceCents))return {kind:"payment_terms_changed"};
+      // The sums on the page are what the client agrees to: an approval always names them, any other confirmation when it sends them.
+      if (!entitlement && quote.mode==="payment" && (paymentApproval.required || input.shownPriceCents!==undefined) && (input.shownPaymentCents!==priced.quote.amountCents || input.shownPriceCents!==priced.quote.snapshot.priceCents))return {kind:"payment_terms_changed"};
       const approvalToken=paymentApproval.required ? await this.approvals.token(input.nonce) : undefined;
       const paid = await beginPaidConfirmation({ repository: this.repository, payments: this.payments, runtime: this.runtime, confirmationEmails: (manageToken, payment) => this.confirmationEmails({ profile, event, invitee, startAt: selection.slot.startAt, endAt: selection.slot.endAt, inviteeTimezone: input.inviteeTimezone, manageToken, bookingId, calendarRequired: selection.calendarRequired, payment }) },
         { claim: {...claimBase,entitlement}, nonce: input.nonce, handle: input.handle, slug: input.slug, quote: priced.quote, durationMinutes: selectedDuration, consent: quote.saveCard ? { version: cardConsentVersion(quote.snapshot) } : undefined,...(approvalToken?{approval:{windowHours:paymentApproval.windowHours,tokenHash:await hashToken(approvalToken,this.runtime.SESSION_SECRET),url:new URL(`/manage/${approvalToken}`,this.runtime.APP_URL).toString()}}:{}) });
@@ -381,10 +383,20 @@ export class BookingsService {
     if (access.booking.changePolicy?.rescheduleReason) return { kind: "policy_blocked" as const, reason: access.booking.changePolicy.rescheduleReason };
     if (access.booking.state === "cancelled" || (Date.parse(access.booking.occurrence.startAt) <= Date.now() && !openRequest(access.booking))) return { kind: "policy_blocked" as const };
     if (!access.booking.eventTypeId) return { kind: "not_found" as const };
+    const event = await this.movableEvent(access.booking);
+    if (!event) return { kind: "not_found" as const };
+    if (resolveEventDuration(event, durationMinutes ?? access.booking.durationMinutes, access.booking.durationMinutes) === undefined) return { kind: "invalid_duration" as const };
     const availability = await this.availability.listRescheduleWeek(access.booking.eventTypeId, access.booking.id, week, inviteeTimezone, new Date(), durationMinutes, access.booking.durationMinutes);
     if (availability && "kind" in availability) return availability;
-    const event = await this.bookingLinks?.resolveForBooking(access.booking.id) ?? await this.eventTypes.getEventType(access.booking.eventTypeId);
-    return availability && event ? { kind: "found" as const, availability: { ...availability, durationOptionsMinutes: event.durationOptionsMinutes } } : { kind: "not_found" as const };
+    return availability ? { kind: "found" as const, availability: { ...availability, durationOptionsMinutes: event.durationOptionsMinutes } } : { kind: "not_found" as const };
+  }
+
+  /** The event a client moves this booking within, offering the lengths its agreed price covers (EVENT-011, PAY-001). */
+  private async movableEvent(booking: BookingRecord) {
+    if (!booking.eventTypeId) return undefined;
+    const event = await this.bookingLinks?.resolveForBooking(booking.id) ?? await this.eventTypes.getEventType(booking.eventTypeId);
+    if (!event || !this.payments) return event;
+    return { ...event, durationOptionsMinutes: await this.payments.coveredDurations({ id: booking.id, eventTypeId: booking.eventTypeId, durationMinutes: booking.durationMinutes }, eventDurationOptions(event)) };
   }
 
   /** A receipt URL is bound to the public host and event route, not just its capability. */
@@ -690,7 +702,8 @@ export class BookingsService {
     return { kind: "sent" as const };
   }
 
-  async cancelByManageToken(token: string, reason?: string) {
+  /** `tool` is the credential that acts through the public API. The invitee's terms still decide the money (API-003). */
+  async cancelByManageToken(token: string, reason?: string, tool?: BookingTool) {
     const result = await this.repository.findManageToken(await hashToken(token, this.runtime.SESSION_SECRET), nowIso());
     if (!result) return { kind: "not_found" as const };
     if (result.status !== "active") return { kind: "expired" as const };
@@ -703,8 +716,8 @@ export class BookingsService {
     const now = nowIso();
     const plan = result.booking.state === "cancelled" ? undefined : await this.payments?.money.inviteeCancellationPlan(result.booking.id, result.booking.occurrence.startAt, now, cancelledAt(result.booking.id, now));
     const manageUrl = await this.repository.storedManageUrl(result.booking.id) ? undefined : new URL(`/manage/${token}`, this.runtime.APP_URL).toString();
-    const emails = await this.changeEmails(profile, result.booking, "booking_cancelled", reason, { actor: "the invitee", manageUrl, money: await this.cancellationMoney(result.booking, plan) });
-    const booking = await this.repository.cancel(result.booking, { type: "invitee" }, reason?.trim() || undefined, now, askedByInvitee(emails, now), plan?.statements);
+    const emails = await this.changeEmails(profile, result.booking, "booking_cancelled", reason, { ...changedBy(profile, tool), manageUrl, money: await this.cancellationMoney(result.booking, plan) });
+    const booking = await this.repository.cancel(result.booking, tool ? { type: "system", id: toolActorId(tool), inviteeTerms: true } : { type: "invitee" }, reason?.trim() || undefined, now, tool ? emails : askedByInvitee(emails, now), plan?.statements);
     if (booking && booking.state !== "cancelled") return { kind: "policy_blocked" as const, reason: booking.changePolicy?.cancellationReason ?? "cancellation_cutoff" };
     if (booking && plan?.statements.length) await this.payments?.money.afterCancellation(booking.id);
     return booking ? { kind: "cancelled" as const, booking: await this.toConfirmation(booking, profile, token) } : { kind: "not_found" as const };
@@ -717,9 +730,10 @@ export class BookingsService {
     if (access.status !== "active") return { kind: "expired" };
     if (access.booking.changePolicy?.rescheduleReason) return { kind: "policy_blocked", reason: access.booking.changePolicy.rescheduleReason };
     if ((Date.parse(access.booking.occurrence.startAt) <= Date.now() && !openRequest(access.booking))) return { kind: "policy_blocked" };
-    const [profile, event] = await Promise.all([this.profiles.getProfile(access.booking), access.booking.eventTypeId ? this.bookingLinks?.resolveForBooking(access.booking.id).then(event=>event ?? this.eventTypes.getEventType(access.booking.eventTypeId!)) ?? this.eventTypes.getEventType(access.booking.eventTypeId) : undefined]);
+    const [profile, event] = await Promise.all([this.profiles.getProfile(access.booking), this.movableEvent(access.booking)]);
     if (!profile || !event || event.status !== "published") return { kind: "slot_invalid" };
     if (openRequest(access.booking) && durationMinutes !== undefined && durationMinutes !== access.booking.durationMinutes) return {kind:"invalid_duration"};
+    if (resolveEventDuration(event, durationMinutes ?? access.booking.durationMinutes, access.booking.durationMinutes) === undefined) return { kind: "invalid_duration" };
     const verified = await this.availability.verifyManagedSelection(event.id, access.booking.id, startAt, new Date(), durationMinutes, access.booking.durationMinutes);
     if (verified.kind !== "valid") return verified;
     const rawNonce = createOpaqueToken();
@@ -729,7 +743,7 @@ export class BookingsService {
     return { kind: "issued", nonce: { nonce: rawNonce, expiresAt, selection: { startAt: verified.slot.startAt, endAt: verified.slot.endAt, inviteeTimezone } } };
   }
 
-  async rescheduleByManageToken(input: { token: string; nonce: string; startAt: string; inviteeTimezone: string; reason?: string; durationMinutes?: number }) {
+  async rescheduleByManageToken(input: { token: string; nonce: string; startAt: string; inviteeTimezone: string; reason?: string; durationMinutes?: number }, tool?: BookingTool) {
     if (!isIsoInstant(input.startAt) || !isCanonicalIanaTimeZone(input.inviteeTimezone)) return { kind: "invalid_nonce" as const };
     const access = await this.repository.findManageToken(await hashToken(input.token, this.runtime.SESSION_SECRET), nowIso());
     if (!access) return { kind: "not_found" as const };
@@ -752,7 +766,7 @@ export class BookingsService {
       const booking = await this.repository.getByConsumedNonce(nonce);
       return booking ? { kind: "replayed" as const, booking: await this.toConfirmation(booking, profile, input.token) } : { kind: "invalid_nonce" as const };
     }
-    const event = access.booking.eventTypeId ? await this.bookingLinks?.resolveForBooking(access.booking.id) ?? await this.eventTypes.getEventType(access.booking.eventTypeId) : undefined;
+    const event = await this.movableEvent(access.booking);
     if (!event || event.status !== "published") return { kind: "slot_invalid" as const };
     const selectedDuration = intervalDuration(nonce.selectionStartAt, nonce.selectionEndAt);
     if (selectedDuration === undefined || (openRequest(access.booking) && selectedDuration !== access.booking.durationMinutes)) return { kind: "invalid_nonce" as const };
@@ -763,7 +777,7 @@ export class BookingsService {
     if (verified.kind === "invalid_duration") return verified;
     if (verified.kind !== "valid" || verified.slot.endAt !== nonce.selectionEndAt) return verified.kind === "calendar_unavailable" ? { kind: "calendar_unavailable" as const } : { kind: "slot_invalid" as const };
     if (owesCalendarEntry(access.booking) && verified.calendarRequired === false) return { kind: "calendar_unavailable" as const };
-    const emails = await this.changeEmails(profile, access.booking, "booking_changed", input.reason, { actor: "the invitee", newStartAt: verified.slot.startAt, newEndAt: verified.slot.endAt, newInviteeTimezone: input.inviteeTimezone, manageUrl: new URL(`/manage/${input.token}`, this.runtime.APP_URL).toString(), calendarRequired: verified.calendarRequired });
+    const emails = await this.changeEmails(profile, access.booking, "booking_changed", input.reason, { ...changedBy(profile, tool), newStartAt: verified.slot.startAt, newEndAt: verified.slot.endAt, newInviteeTimezone: input.inviteeTimezone, manageUrl: new URL(`/manage/${input.token}`, this.runtime.APP_URL).toString(), calendarRequired: verified.calendarRequired });
     const outcome = await this.repository.reschedule({
       booking: access.booking, nonceId: nonce.id, nonceHash, payloadHash, reason: input.reason?.trim() || undefined,
       selection: { startAt: verified.slot.startAt, endAt: verified.slot.endAt, inviteeTimezone: input.inviteeTimezone },
@@ -773,7 +787,7 @@ export class BookingsService {
       occupiedEndAt: new Date(Date.parse(verified.slot.endAt) + event.afterBufferMinutes * 60_000).toISOString(),
       now,
       calendarPayload: verified.calendarRequired !== false ? { bookingId: access.booking.id, icalUid: access.booking.icalUid, eventTitle: event.title, startAt: verified.slot.startAt, endAt: verified.slot.endAt, hostTimezone: profile.timezone, lockedTimezone: access.booking.lockedTimezone, invitee: { name: access.booking.inviteeName, email: access.booking.inviteeEmail }, location: access.booking.locationValue, locationType: access.booking.locationType } : undefined,
-      emails: askedByInvitee(emails, now),
+      emails: tool ? emails : askedByInvitee(emails, now), tool,
     });
     if (outcome === "slot_taken") {
       const current = await this.repository.getById(access.booking.id);
@@ -860,7 +874,7 @@ export class BookingsService {
     return [...emails, { to, personAccess: { id: person.id }, recipientRole: "operator", ...mail() }];
   }
 
-  private async changeEmails(profile: ProfileRecord, before: BookingRecord, template: "booking_changed" | "booking_cancelled", reason?: string, change: { actor: string; newStartAt?: string; newEndAt?: string; newInviteeTimezone?: string; manageUrl?: string; calendarRequired?: boolean; money?: { amount: string; reference: string; kind: "payment" | "deposit" | "setup"; notes: string[] }; handover?: { from: string; event: EventTypeRecord } } = { actor: "the invitee" }): Promise<BookingEmail[]> {
+  private async changeEmails(profile: ProfileRecord, before: BookingRecord, template: "booking_changed" | "booking_cancelled", reason?: string, change: { actor: string; hostActor?: string; newStartAt?: string; newEndAt?: string; newInviteeTimezone?: string; manageUrl?: string; calendarRequired?: boolean; money?: { amount: string; reference: string; kind: "payment" | "deposit" | "setup"; notes: string[] }; handover?: { from: string; event: EventTypeRecord } } = { actor: "the invitee" }): Promise<BookingEmail[]> {
     const to = change.handover?.event;
     const booking = to ? { ...before, eventTitle: to.title, locationType: to.locationType, locationLabel: to.locationLabel, locationValue: to.locationValue, hostTimezone: profile.timezone, person: to.person } : before;
     const changed = template === "booking_cancelled";
@@ -898,9 +912,10 @@ export class BookingsService {
     if (changed) {
       const template = { kind: "booking-cancellation" as const, hostName: profile.name, actor: change.actor, ...(normalizedReason ? { reason: normalizedReason } : {}), ...(untold ? { reasonUntold: true } : {}), ...(change.money ? { payment: change.money } : {}) };
       const inviteeMail = bookingCancellationMail({ ...mailDetails, calendarState: (change.calendarRequired ?? (booking.calendarState !== "not_required")) ? "pending" : "not_required", actor: template.actor, reason: template.reason, recipientRole: "invitee", inviteeName: booking.inviteeName, inviteeEmail: booking.inviteeEmail });
+      const hostTemplate = { ...template, actor: change.hostActor ?? change.actor };
       const hostMail = () => {
-        const { subject, text, html } = bookingCancellationMail({ ...mailDetails, calendarState: (change.calendarRequired ?? (booking.calendarState !== "not_required")) ? "pending" : "not_required", actor: template.actor, reason: template.reason, recipientRole: "operator", inviteeName: booking.inviteeName, inviteeEmail: booking.inviteeEmail });
-        return { subject, text, html, mailTemplate: template };
+        const { subject, text, html } = bookingCancellationMail({ ...mailDetails, calendarState: (change.calendarRequired ?? (booking.calendarState !== "not_required")) ? "pending" : "not_required", actor: hostTemplate.actor, reason: template.reason, recipientRole: "operator", inviteeName: booking.inviteeName, inviteeEmail: booking.inviteeEmail });
+        return { subject, text, html, mailTemplate: hostTemplate };
       };
       return this.withPerson([
         { to: booking.inviteeEmail, recipientRole: "invitee" as const, messageKind: "cancellation", subject: inviteeMail.subject, text: inviteeMail.text, html: inviteeMail.html, mailTemplate: template, ...(change.manageUrl ? { manageUrl: change.manageUrl } : {}) },
@@ -912,7 +927,7 @@ export class BookingsService {
     const forInvitee = handover("Your");
     const subject = forInvitee ? `Now with ${profile.name}: ${booking.eventTitle}` : `Rescheduled: ${booking.eventTitle}`;
     const inviteeMail = bookingChangeHtml({ ...mailDetails, handover: forInvitee, recipientRole: "invitee", ...(inviteeManageUrl ? { manageUrl: inviteeManageUrl } : {}) });
-    const hostMail = () => ({ subject, ...bookingChangeHtml({ ...mailDetails, handover: handover("This"), recipientRole: "operator" }) });
+    const hostMail = () => ({ subject, ...bookingChangeHtml({ ...mailDetails, actor: change.hostActor ?? change.actor, handover: handover("This"), recipientRole: "operator" }) });
     const told = await this.withPerson([
       { to: booking.inviteeEmail, recipientRole: "invitee", messageKind: "reschedule", changeReason: normalizedReason, ...(forInvitee ? { personChanged: forInvitee.sentence } : {}), subject, text: inviteeMail.text, ...(inviteeManageUrl ? { manageUrl: inviteeManageUrl } : {}), html: inviteeMail.html },
       ...(await this.repository.guests.list(booking.id)).map(to => guestNotice({ eventTitle: booking.eventTitle, startAt, endAt, location: booking.meetingUrl ?? booking.locationValue }, to, "reschedule")),
@@ -921,6 +936,10 @@ export class BookingsService {
     return forInvitee ? this.withPerson(told, before.person, () => ({ ...hostMail(), handedOver: true })) : told;
   }
 }
+
+/** Who the mail says made the change. A tool's change reaches the invitee under the host's name, a credential's default
+ * display name (API-003), and the host's side by the credential's own. */
+const changedBy = (profile: ProfileRecord, tool: BookingTool | undefined) => tool ? { actor: profile.name, hostActor: tool.name } : { actor: "the invitee" };
 
 /** The booking's place with the other person: what the invitee chose where that person offers it too, else that person's
  * one fixed place. Nothing when the invitee would have to choose or answer again. */

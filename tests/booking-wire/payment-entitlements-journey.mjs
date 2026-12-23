@@ -23,6 +23,7 @@ export async function paymentEntitlements({data,call,webhook,stripeEvent,future}
  const bought=JSON.parse(processor.wire_stripe_sessions.find(row=>row.id===stored.checkout_session_id).payload);
  assert.equal(bought.mode,'payment');
  assert.equal(bought.payment_intent_data?.receipt_email,email,'Stripe is asked to mail the buyer a receipt');
+ assert.deepEqual(bought.excluded_payment_method_types,['us_bank_account'],'a purchase offers bank payment only where the host allows ACH, as a booking does');
  assert.equal((await data(`${root}/purchases/${bought.id}`)).state,'pending');
  assert.equal(snapshot.payment_entitlements.filter(row=>row.purchase_key===stored.purchase_key).length,1);
  const slots=()=>data(`${root}/availability?week=${future}`).then(value=>value.slots.map(row=>row.startAt));
@@ -38,8 +39,20 @@ export async function paymentEntitlements({data,call,webhook,stripeEvent,future}
  await webhook(stripeEvent('checkout.session.completed',paid));
  await webhook(stripeEvent('checkout.session.completed',paid));
  assert.equal((await data('/api/app/payments/entitlements')).find(row=>row.id===stored.id).balance,3,'duplicate signed completion activates exactly three sessions');
+ // An address alone shows and spends nothing. The code goes to the address on record, and every address gets the same answer.
+ const mailedCode=async()=>{
+  assert.deepEqual(await data(`${root}/credit/code`,{email},202),{accepted:true});
+  return JSON.parse((await rows()).delivery_outbox.filter(row=>row.idempotency_key.startsWith('credit-code:')).at(-1).payload_json).text.split('Code: ')[1];
+ };
+ assert.equal((await data(`${root}/confirm`,await selection(points[1],{}),409)).error.code,'credit_code_required');
+ assert.equal((await data(`${root}/credit`,{email,durationMinutes:30},409)).error.code,'credit_code_required');
+ const byMail=await mailedCode();
+ assert.deepEqual(await data(`${root}/credit/code`,{email:'nobody-here@example.test'},202),{accepted:true});
+ const codeMail=(await rows()).delivery_outbox.filter(row=>row.idempotency_key.startsWith('credit-code:'));
+ assert.deepEqual(codeMail.map(row=>JSON.parse(row.payload_json).to),[email]);
+ assert.equal((await data(`${root}/credit`,{email:'nobody-here@example.test',code:byMail,durationMinutes:30},409)).error.code,'credit_not_found','a mailed code works for its own address only');
  const bookings=[];
- for(let i=0;i<3;i++)bookings.push(await data(`${root}/confirm`,await selection(points[i],i===1?{}:{code:purchase.code}),201));
+ for(let i=0;i<3;i++)bookings.push(await data(`${root}/confirm`,await selection(points[i],{code:i===1?byMail:purchase.code}),201));
  const fourth=await data(`${root}/confirm`,await selection(points[3]),409);
  assert.deepEqual([fourth.error.code,fourth.error.details],['credit_balance_insufficient',['0']]);
  const manage=booking=>new URL(booking.manageUrl).pathname.split('/').at(-1);
@@ -56,14 +69,26 @@ export async function paymentEntitlements({data,call,webhook,stripeEvent,future}
  assert.equal(snapshot.payment_redemptions.filter(row=>row.entitlement_id===stored.id).length,4);
  const gift=await define('gift',1,5000),giftPurchase=await data(`${root}/products/${gift.id}/purchase`,{email,idempotencyKey:randomUUID()},201);
  let giftRow=(await rows()).payment_entitlements.find(row=>row.id===giftPurchase.entitlement.id);
- await webhook(stripeEvent('checkout.session.completed',await data('/__fixtures/payments/pay',{sessionId:giftRow.checkout_session_id})));
+ // A bank payment completes Checkout first and is paid days later: only the later signed event activates the gift.
+ const bankPaid=await data('/__fixtures/payments/pay',{sessionId:giftRow.checkout_session_id,paymentStatus:'unpaid'});
+ await webhook(stripeEvent('checkout.session.completed',bankPaid));
+ const giftState=async()=>{const row=(await rows()).payment_entitlements.find(row=>row.id===giftRow.id);return [row.state,row.balance];};
+ assert.deepEqual(await giftState(),['pending',0]);
+ await webhook(stripeEvent('checkout.session.async_payment_succeeded',{...bankPaid,payment_status:'paid'}));
+ assert.deepEqual(await giftState(),['active',5000]);
+ // Money returned at Stripe: part of the price leaves the gift usable and is shown to the host; all of it ends the gift.
+ const giftCharge={id:`synthetic-dial-gift-charge-${suffix}`,payment_intent:bankPaid.payment_intent,currency:'usd',amount:5000};
+ const giftCredit=async()=>[(await data('/api/app/payments/entitlements')).find(row=>row.id===giftRow.id).returned,(await call(`${root}/credit`,{email,code:giftPurchase.code,durationMinutes:30},[200,409])).status];
+ await webhook(stripeEvent('charge.refunded',{...giftCharge,amount_refunded:1000}));assert.deepEqual(await giftCredit(),['part',200]);
+ await webhook(stripeEvent('charge.refunded',{...giftCharge,amount_refunded:5000}));assert.deepEqual(await giftCredit(),['all',409]);
+ assert.equal((await data('/api/app/payments/reconciliation')).creditSales.find(row=>row.id===giftRow.id).returned,'all');
  await data('/__fixtures/payments/entitlement-expiry',{id:giftRow.id,expiresAt:'2000-01-01T00:00:00.000Z'});
  assert.equal((await data(`${root}/confirm`,await selection((await slots())[0],{code:giftPurchase.code}),409)).error.code,'credit_expired');
  const membership=await define('membership',4,15000),memberPurchase=await data(`${root}/products/${membership.id}/purchase`,{email,idempotencyKey:randomUUID()},201);
  const memberRow=(await rows()).payment_entitlements.find(row=>row.id===memberPurchase.entitlement.id);
  const memberPaid=await data('/__fixtures/payments/pay',{sessionId:memberRow.checkout_session_id});assert.equal(memberPaid.mode,'subscription');
  await webhook(stripeEvent('checkout.session.completed',memberPaid));
- await data(`${root}/confirm`,await selection((await slots())[0],{}),201);
+ await data(`${root}/confirm`,await selection((await slots())[0],{code:await mailedCode()}),201);
  assert.equal((await data('/api/app/payments/entitlements')).find(row=>row.id===memberRow.id).balance,3);
  const clock=Date.UTC(2027,1,1),start=Math.floor(clock/1000),end=Date.UTC(2027,2,1)/1000;
  await data('/__fixtures/payments/control',{name:'entitlement-clock',value:clock});

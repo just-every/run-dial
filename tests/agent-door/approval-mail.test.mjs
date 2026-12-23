@@ -45,5 +45,36 @@ contract(["NOTIFY-001", "AGENT-001"], "requests that wait for a yes reach the ow
     assert.equal(asked().length, 1);
     await later(16);
     assert.deepEqual(asked().map(({ to, subject }) => [to, subject]).slice(1), [[r.email, "A request waits for your yes"]]);
+
+    // The owner says yes to what clients would see, pay and be sent, and to nothing that changed since.
+    const id = events[0], shown = async asked => (await (await r.api(`/agents/api/approvals/${asked.id}`)).json()).approval;
+    const answer = async asked => { const { revision, summary_sha256 } = await shown(asked); return (await (await r.api(`/agents/api/approvals/${asked.id}/approve`, { method: "POST", body: JSON.stringify({ revision, summary_sha256 }) })).json()).approval; };
+    const plain = await ask(id), items = (await shown(plain)).summary.items;
+    assert.ok(items.includes("Place: Meeting link (meet.example.invalid)"), items.join());
+    assert.ok(!items.some(item => /fee|Deposit|Sells|After booking|^Own/.test(item)), "only what is set is stated");
+    const words = await ok("payments.price_set", { id, price: { amountCents: 9000, durationPrices: [] } }).then(() => r.privateTool("dial.event.get_correspondence", { id }, "dial:read")).then(given => given.result.structuredContent);
+    const product = { kind: "package", name: "Five visits", sessions: 5, amountCents: 40000, validityDays: 365 };
+    const terms = { deposit: { kind: "percent", percent: 20 }, balanceDueHours: 24, freeWindowHours: 48, lateCancelFeeCents: 1500, noShowFeeCents: 3000 };
+    const details = eventInput("one");
+    delete details.availability; delete details.alternativeRequestsEnabled;
+    const inEuros = async () => {
+      const { fingerprint } = await (await r.api("/api/app/payments/currency?to=EUR")).json();
+      const saved = await r.api("/api/app/payments/currency", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ currency: "EUR", fingerprint }) });
+      assert.equal(saved.status, 200, await saved.text());
+    };
+    for (const [change, line] of [
+      [() => ok("payments.terms_set", { id, terms }), "Deposit: 20%, the rest 24 hours before the visit|Free cancellation: until 48 hours before the visit|Late cancellation fee: $15.00 USD|No-show fee: $30.00 USD"],
+      [() => ok("entitlements.product_define", { id, product }), "Sells a package: Five visits, 5 sessions for $400.00 USD, valid 365 days"],
+      [() => ok("event.save_correspondence", { id, correspondence: { ...words, templates: { ...words.templates, confirmationBody: "Bring a towel." } } }), "Own confirmation body: Bring a towel."],
+      [() => ok("event.update_details", { id, details: { ...details, postBookingRedirect: { url: "https://thanks.example.invalid/a", fields: ["name", "email"] } } }), "After booking, opens thanks.example.invalid and sends it: name, email"],
+      [inEuros, "Price: €90.00|Late cancellation fee: €15.00|No-show fee: €30.00|Sells a package: Five visits, 5 sessions for €400.00, valid 365 days"],
+    ]) {
+      const before = await ask(id); await change();
+      const settled = await answer(before);
+      assert.deepEqual([settled.state, settled.code], ["refused", "approval_evidence_changed"], line);
+      const stated = (await shown(await ask(id))).summary.items;
+      for (const part of line.split("|")) assert.ok(stated.includes(part), `${part} in ${stated.join(" / ")}`);
+    }
+    assert.equal((await answer(await ask(id))).state, "executed");
   } finally { await r.close(); }
 });

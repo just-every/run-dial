@@ -7,9 +7,13 @@ export async function credentialAdministrator(db: D1Database, id: string) {
   return Boolean(await db.prepare("SELECT id FROM oa_operators WHERE id=? AND status='active' AND role IN ('owner','admin')").bind(id).first());
 }
 export async function auditCredential(db: D1Database, actor: string, action: string, subject: string) {
+  await auditStatement(db,actor,action,subject).run();
+}
+/** For a caller that must record the actor together with what they made, or neither. */
+export function auditStatement(db: D1Database, actor: string, action: string, subject: string) {
   const now=nowIso();
-  await db.prepare("INSERT INTO api_credential_audit(id,actor_id,action,subject_id,created_at,updated_at) VALUES(?,?,?,?,?,?)")
-    .bind(createId(),actor,action,subject,now,now).run();
+  return db.prepare("INSERT INTO api_credential_audit(id,actor_id,action,subject_id,created_at,updated_at) VALUES(?,?,?,?,?,?)")
+    .bind(createId(),actor,action,subject,now,now);
 }
 export async function apiHosts(db: D1Database) {
   return (await db.prepare(`SELECT p.id,p.name,s.operator_id AS operatorId FROM host_profiles p

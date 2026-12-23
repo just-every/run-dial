@@ -6,7 +6,7 @@ import { Badge, Button, Card, Input, Select, noticeClassName } from "../../../ap
 
 const subscriptionSchema = z.object({
   id: z.string(), endpoint: z.string(), events: z.array(z.string()),
-  scope: z.enum(["workspace", "host", "team"]), scopeId: z.string().nullable(), createdAt: z.string(),
+  scope: z.enum(["workspace", "host", "team"]), scopeId: z.string().nullable(), createdAt: z.string(), addedBy: z.string().nullable(),
 });
 const deliverySchema = z.object({
   id: z.string(), eventId: z.string(), eventType: z.string(), subscriptionId: z.string(),
@@ -131,6 +131,7 @@ export function WebhookSettingsCard() {
             <div className="min-w-0 flex-1">
               <h3 className="break-all text-[15px] font-semibold text-ink">{subscription.endpoint}</h3>
               <p className="mt-1 text-sm text-soft">{subscription.scope === "workspace" ? "Workspace" : subscription.scope === "host" ? "Host" : `Team: ${settings.teams.find(team => team.id === subscription.scopeId)?.name ?? subscription.scopeId}`} · {subscription.events.map(eventLabel).join(", ")}</p>
+              <p className="mt-1 text-sm text-soft">{subscription.addedBy ? `Added by ${subscription.addedBy}` : "Dial does not know who added this. Delete it if you do not recognise the address."}</p>
             </div>
             <Button type="button" variant="danger" disabled={busy} onClick={() => void remove(subscription.id)}>Delete webhook</Button>
           </div>

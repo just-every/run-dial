@@ -44,9 +44,11 @@ export async function resourceJourney({call,json,issue,fixture,week,profile,db})
   assert.equal(JSON.stringify(await captures())===settled,true,"foreign team submissions create nothing");
   assert.ok((await json("/api/v1/routing-submissions",options)).data.some(row=>row.id===submitted.submissionId));
   const day=new Date(week+"T00:00:00Z");
-  const poll=await json("/api/v1/polls",{...options,key:"synthetic-dial-poll-once",body:{eventTypeId:fixture.eventId,title:"Synthetic Dial poll",participants:[{name:"Synthetic participant",email:`synthetic-dial-902${String.fromCharCode(64)}example.test`}],starts:[new Date(+day+3*86400000).toISOString(),new Date(+day+4*86400000).toISOString()],closesAt:new Date(+day+86400000).toISOString()}},201);
+  const poll=await json("/api/v1/polls",{...options,key:"synthetic-dial-poll-once",body:{eventTypeId:fixture.eventId,title:"Synthetic Dial poll",participants:[{name:"Synthetic\nparticipant",email:`synthetic-dial-902${String.fromCharCode(64)}example.test`}],starts:[new Date(+day+3*86400000).toISOString(),new Date(+day+4*86400000).toISOString()],closesAt:new Date(+day+86400000).toISOString()}},201);
   assert.ok((await json("/api/v1/polls",options)).data.some(row=>row.id===poll.id));
-  assert.equal((await json(`/api/v1/polls/${poll.id}`,options)).id,poll.id);
+  const reading=await json(`/api/v1/polls/${poll.id}`,options),configured=await json(`/api/v1/polls/${poll.id}`,editOptions);
+  assert.deepEqual([reading.id,reading.participants.map(row=>row.name)],[poll.id,["Synthetic participant"]],"a name is kept on one line");
+  assert.deepEqual([configured.id,"participants" in configured],[poll.id,false],"event configuration authority reads no poll participants");
   assert.equal((await json(`/api/v1/polls/${poll.id}/close`,{...options,key:"synthetic-dial-close-poll",body:{}})).closed,true);
   const prior=(await db.prepare("SELECT id FROM webhook_subscriptions ORDER BY id").all()).results;
   assert.equal((await call("/api/v1/webhook-subscriptions",{...options,key:"synthetic-dial-private-hook",body:{endpoint:"https://127.0.0.1/private",events:["booking.created.v1"]}})).status,422);

@@ -34,6 +34,7 @@ export async function paymentFixtures(url: URL, request: Request, db: D1Database
     const value={id:'synthetic-dial-208',object:'balance_transaction',payout:payoutId,currency:'usd',amount:2500,fee:100,net:2400,source:{id:'synthetic-dial-202',payment_intent:intentId}};
     await providerDb.prepare("INSERT INTO wire_stripe_objects(id,type,payload) VALUES(?,'balance_transactions',?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload").bind(value.id,JSON.stringify(value)).run();return Response.json(value);
   }
+  if (url.pathname === "/__fixtures/payments/fees-due") { await services.payments.reconciliation.catchUp(Date.now() + 60_000); return new Response(null, { status: 204 }); }
   if (url.pathname === "/__fixtures/payments/accounting-expired") { await db.prepare("UPDATE accounting_oauth_states SET expires_at='2000-01-01T00:00:00Z'").run();return new Response(null,{status:204}); }
   if (url.pathname === "/__fixtures/payments/accounting-token-expired") { await db.prepare("UPDATE accounting_connections SET expires_at='2000-01-01T00:00:00Z'").run();return new Response(null,{status:204}); }
   if (url.pathname === "/__fixtures/payments/accounting-state") { return Response.json({receipts:(await providerDb.prepare("SELECT payload FROM wire_accounting_objects WHERE kind='SalesReceipt'").all<{payload:string}>()).results.map(r=>JSON.parse(r.payload)),exports:(await db.prepare("SELECT * FROM accounting_exports").all()).results}); }

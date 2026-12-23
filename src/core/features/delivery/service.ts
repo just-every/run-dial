@@ -334,11 +334,11 @@ export class ProviderDeliveryService {
 }
 
 const inviteeActedAt = (payload: Record<string, unknown>) => payload.recipientRole === "invitee" && payload.guest !== true ? string(payload.inviteeActedAt) : undefined;
-/** The relay's labels. A link the invitee asked for is `auth`. A confirmation of what they booked, changed or paid
+/** The relay's labels. A link or code the invitee asked for is `auth`. A confirmation of what they booked, changed or paid
  * is `transactional`. A reminder, an offer and anything that the host or an agent set off carry none. */
 function answerKind(record: DeliveryOutboxRecord, payload: Record<string, unknown>) {
   if (record.kind !== "mail_send" || !inviteeActedAt(payload)) return undefined;
-  return payload.messageKind === "invitation_manage" ? "auth" : "transactional";
+  return payload.messageKind === "invitation_manage" || payload.messageKind === "credit_code" ? "auth" : "transactional";
 }
 
 function calendarEventFrom(payload: Record<string, unknown>, record: DeliveryOutboxRecord) {

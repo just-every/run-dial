@@ -23,6 +23,7 @@ import { cardRequired, termsSnapshot, validateTerms, type PaymentTermsInput, typ
 import { dueNowTaxCents } from "../../shared/payment-terms";
 import { calculateTax, type BillingAddress } from "./tax";
 import { receiptOperators, receiptStatements } from "./receipts";
+import { refundUnbooked, unbookedNotices } from "./unbooked-payment";
 import type { PaymentSettings } from "./money-repository";
 import { verifyStripeSignature } from "./webhook-signature";
 import type { Admission } from "../../platform/public-admission";
@@ -66,7 +67,7 @@ export class PaymentsService {
     this.accounting = new Accounting(db, runtime, transport);
     this.repository = new PaymentsRepository(db);
     this.terms = new MoneyRepository(db);
-    this.connection = new StripeConnection(this.repository, runtime, transport);
+    this.connection = new StripeConnection(this.repository, runtime, transport, () => this.sweepExpiredHolds("9999"));
     const movements = new MovementsRepository(db);
     this.money = new MoneyService(db, this.repository, this.terms, movements, runtime, transport);
     this.entitlements = new Entitlements(db,runtime,()=>this.money.live(),clock);
@@ -138,6 +139,20 @@ export class PaymentsService {
     if (connection?.status !== "connected" || !connection.accountId) return { kind: "unavailable", amountCents: snapshot.dueNowCents, reason: connection?.status === "deauthorized" ? "stripe_deauthorized" : "stripe_not_connected" };
     const taxRequired = snapshot.priceCents > 0 && (await this.terms.settings()).taxEnabled;
     return { kind: "available", mode: snapshot.dueNowCents > 0 ? "payment" : "setup", amountCents: snapshot.dueNowCents, snapshot, saveCard, taxRequired, accountId: connection.accountId, achEnabled: connection.achEnabled };
+  }
+
+  /** The lengths a client may move a booking to: the one it has, and any whose price is no higher than what was agreed
+   * for it. While nothing has been paid, invoiced or redeemed the host still bills the length it ends up with, and a
+   * package or membership covers a visit of any length, so then every offered length stays open. A price
+   * in another currency than the one agreed cannot be compared with it, so it covers no other length. */
+  async coveredDurations(booking: { id: string; eventTypeId: string; durationMinutes: number }, offered: number[]) {
+    const [payment, credit] = await Promise.all([this.repository.bookingPayment(booking.id), this.entitlements.redemption(booking.id)]);
+    const money = await this.money.bookingMoney(booking.id, payment);
+    if (credit ? credit.coversAnyLength : !money) return offered;
+    const price = await this.eventPrice(booking.eventTypeId);
+    const comparable = price.currency === (money?.ledger.currency ?? credit?.currency);
+    const agreedCents = comparable ? Math.max((money?.ledger.priceCents ?? 0) + (credit?.discountCents ?? 0), priceForDuration(price, booking.durationMinutes) ?? 0) : 0;
+    return offered.filter(minutes => minutes === booking.durationMinutes || (priceForDuration(price, minutes) ?? 0) <= agreedCents);
   }
 
   /** The payment-return capability (AUTH-007): derived from the selection nonce's 256 random bits, bound to one
@@ -234,9 +249,9 @@ export class PaymentsService {
         return this.confirm(hold, object, typeof object.payment_intent === "string" ? object.payment_intent : null);
       case "payment_intent.succeeded":
         return this.confirm(hold, { amount_total: object.amount_received, currency: object.currency }, typeof object.id === "string" ? object.id : null);
+      // A declined card ends nothing: Checkout stays open for another card until the payment window closes it.
       case "checkout.session.expired":
       case "checkout.session.async_payment_failed":
-      case "payment_intent.payment_failed":
         await this.repository.endHold(hold.id, "released", event.type === "checkout.session.expired" ? "checkout_expired" : "payment_failed");
         return { kind: "processed" };
       default:
@@ -244,22 +259,34 @@ export class PaymentsService {
     }
   }
 
-  /** Release holds whose window ended: Dial expires the Checkout Session first, so a released slot can never be paid. */
+  /** Release holds whose window ended: Dial expires the Checkout Session first, so a released slot can never be paid.
+   * One hold Stripe gives no answer for waits for the next minute and keeps none of the others waiting. */
   async sweepExpiredHolds(now = nowIso()) {
     for (const hold of await this.repository.dueHolds(now)) {
-      if(hold.claimJson && (JSON.parse(hold.claimJson) as BookingClaim).money?.approval) { if(!this.approvalLifecycle)throw new Error("Approval payment lifecycle is not configured"); await this.approvalLifecycle.expire(hold);continue; }
-      if (!hold.checkoutSessionId) { await this.repository.endHold(hold.id, "released", "payment_window_expired"); continue; }
-      try {
-        await this.api().expireCheckoutSession(hold.accountId, hold.checkoutSessionId);
-        await this.repository.endHold(hold.id, "released", "payment_window_expired");
-      } catch (error) {
-        if (!(error instanceof StripeApiError) || error.status !== 400) throw error;
-        // Only an open session can be expired: the payer finished first, so read Stripe's outcome.
-        const session = await this.api().getCheckoutSession(hold.accountId, hold.checkoutSessionId);
-        if (session.status === "complete" && (session.payment_status === "paid" || hold.kind === "setup")) await this.confirm(hold, session as unknown as Record<string, unknown>, session.payment_intent);
-        else if (session.status === "complete") await this.repository.markProcessing(hold.id);
-        else if (session.status === "expired") await this.repository.endHold(hold.id, "released", "checkout_expired");
+      try { await this.endWindow(hold); } catch (error) { console.error(`Payment window ${hold.id} waits for the next check`, error); }
+    }
+  }
+
+  private async endWindow(hold: PaymentHold) {
+    const approval = Boolean(hold.claimJson && (JSON.parse(hold.claimJson) as BookingClaim).money?.approval);
+    try {
+      if (approval) {
+        if (!this.approvalLifecycle) throw new Error("Approval payment lifecycle is not configured");
+        await this.approvalLifecycle.expire(hold);
+        return;
       }
+      if (hold.checkoutSessionId) await this.api().expireCheckoutSession(hold.accountId, hold.checkoutSessionId);
+      await this.repository.endHold(hold.id, "released", "payment_window_expired");
+    } catch (error) {
+      if (!(error instanceof StripeApiError)) throw error;
+      // Stripe no longer lets Dial into this account, so nothing paid there can reach Dial: the slot is free again.
+      if ([403, 404].includes(error.status) && hold.state === "held") { await this.repository.endHold(hold.id, "released", "payment_window_expired"); return; }
+      if (approval || error.status !== 400 || !hold.checkoutSessionId) throw error;
+      // Only an open session can be expired: the payer finished first, so read Stripe's outcome.
+      const session = await this.api().getCheckoutSession(hold.accountId, hold.checkoutSessionId);
+      if (session.status === "complete" && (session.payment_status === "paid" || hold.kind === "setup")) await this.confirm(hold, session as unknown as Record<string, unknown>, session.payment_intent);
+      else if (session.status === "complete") await this.repository.markProcessing(hold.id);
+      else if (session.status === "expired") await this.repository.endHold(hold.id, "released", "checkout_expired");
     }
   }
 
@@ -269,12 +296,14 @@ export class PaymentsService {
   }
   private async confirm(hold: PaymentHold, paid: Record<string, unknown>, paymentIntentId: string | null, approval?:{id:string;operatorId:string;payment:ApprovalPayment}): Promise<WebhookResult> {
     if (hold.state === "confirmed") return { kind: "processed" };
-    if (!["held", "processing"].includes(hold.state) || !hold.claimJson || !hold.checkoutSessionId) return { kind: "processed" };
+    if (hold.state === "unbookable" || !hold.checkoutSessionId) return { kind: "processed" };
     // Dial confirms only the amount the invitee was shown, in the currency it was shown in; a setup confirms only a completed card setup.
     const setup = hold.kind === "setup";
     if (setup ? paid.mode !== "setup" || paid.status !== "complete" || typeof paid.setup_intent !== "string" : paid.amount_total !== hold.amountCents || paid.currency !== hold.currency) return { kind: "rejected" };
+    const claim = heldClaim(hold);
+    if (hold.state === "released" || !claim) { if (!approval) await this.unbooked(hold, paymentIntentId, "paid_late"); return { kind: "processed" }; }
     if (!this.convert) throw new Error("Paid booking conversion is not configured");
-    const claim = heldClaim(hold)!, now = nowIso(), money = claim.money;
+    const now = nowIso(), money = claim.money;
     const card = money?.consent ? approval ? {accountId:hold.accountId,customerId:approval.payment.customerId,paymentMethodId:approval.payment.paymentMethodId} : await this.savedCard(hold, paid, paymentIntentId) : undefined;
     const kind = money && money.snapshot.depositCents > 0 ? "deposit" as const : "payment" as const, taxCents = money ? dueNowTaxCents(money.snapshot) : 0;
     // PAY-005: the first payment's receipt is queued with the booking, keyed by its Stripe reference.
@@ -295,9 +324,17 @@ export class PaymentsService {
     if (outcome !== "claimed") {
       const current = await this.repository.hold(hold.id);
       // A concurrent duplicate already confirmed it; otherwise the paid slot can no longer be booked.
-      if (current?.state !== "confirmed" && !approval) await this.repository.endHold(hold.id, "unbookable", outcome === "blocked" ? "invitee_blocked" : "slot_unavailable");
+      if (current?.state !== "confirmed" && !approval) await this.unbooked(hold, paymentIntentId, outcome === "blocked" ? "invitee_blocked" : "slot_unavailable");
     }
     return { kind: "processed" };
+  }
+
+  /** The time cannot be booked: what was paid goes back first, so a refund Stripe did not accept is tried again. */
+  private async unbooked(hold: PaymentHold, paymentIntentId: string | null, reason: string) {
+    if (hold.kind === "setup") { await this.repository.endHold(hold.id, "unbookable", reason); return; }
+    if (!paymentIntentId) throw new Error("A paid Checkout named no payment to refund");
+    await refundUnbooked(this.api(), hold, paymentIntentId);
+    await this.repository.endHold(hold.id, "unbookable", reason, unbookedNotices(this.db, hold, heldClaim(hold), (await this.settings({ eventId: hold.eventTypeId })).effectiveBusinessName, await receiptOperators(this.db)));
   }
 
   /** The saved card's references come from Stripe's own objects: the SetupIntent of a setup session, or the

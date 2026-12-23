@@ -16,10 +16,13 @@ export const webhookRoutes = new Hono<AppEnvironment>()
   .use("/api/app/webhooks", privateResponse)
   .use("/api/app/webhooks/:id", privateResponse)
   .use("/api/app/webhook-deliveries/:id/redeliver", privateResponse)
-  .get("/api/app/webhooks", async c => c.json(await c.get("services").webhooks.subscriptions.status()))
+  .get("/api/app/webhooks", async c => {
+    const { subscriptions } = c.get("services").webhooks, [status, authors] = await Promise.all([subscriptions.status(), subscriptions.authors()]);
+    return c.json({ ...status, subscriptions: status.subscriptions.map(row => ({ ...row, addedBy: authors.get(row.id) ?? null })) });
+  })
   .post("/api/app/webhooks", validate("json", subscription), async c => {
     try {
-      const result = await c.get("services").webhooks.subscriptions.create(c.req.valid("json"));
+      const result = await c.get("services").webhooks.subscriptions.create(c.req.valid("json"), c.get("session").id);
       return result ? c.json(result, 201) : apiError(c, 400, "invalid_webhook_scope", "Choose existing event types and a scope in this workspace.");
     } catch { return apiError(c, 400, "endpoint_not_public_https", "Use a public HTTPS endpoint without credentials or redirects to private addresses."); }
   })

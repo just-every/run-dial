@@ -6,9 +6,10 @@ import { foldCase } from "../../shared/case-fold.mjs";
 import { deriveOpaqueToken, hashToken } from "../../platform/auth/tokens";
 import type { RuntimeEnvironment } from "../../shared/runtime-env";
 import { entitlementSummary, type Entitlement } from "./entitlement-repository";
+import { personName } from "../../shared/one-line";
 
 export const couponInput = z.object({
- name:z.string().trim().min(1).max(120),email:z.string().trim().email().max(320),
+ name:personName(120),email:z.string().trim().email().max(320),
  amountCents:z.number().int().min(50).max(99_999_999),sessions:z.number().int().min(1).max(1000),
  validityDays:z.number().int().min(1).max(3660),idempotencyKey:z.string().uuid(),currency:statedCurrency,
 }).strict();

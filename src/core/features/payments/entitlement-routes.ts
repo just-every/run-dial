@@ -3,8 +3,8 @@ import { z } from "zod";
 import type { AppEnvironment } from "../../app/context";
 import { validate } from "../../shared/validation";
 import { apiError } from "../../shared/http";
-import { currencyCode, minimumText } from "../../shared/currency";
 import { productInput, couponInput } from "./entitlements";
+import { creditRefusal } from "./entitlement-repository";
 const eventId=z.object({id:z.string().min(1).max(64)});
 const publicEvent=z.object({handle:z.string().regex(/^[a-z0-9-]+$/).max(80),slug:z.string().regex(/^[a-z0-9-]+$/).max(80)});
 const productChange=productInput.omit({kind:true}).strict();
@@ -61,8 +61,16 @@ export const entitlementRoutes=new Hono<AppEnvironment>()
   const approval=await services.bookings.approvalSettings(event.id);
   if(!quote||quote.kind!=='available'||quote.saveCard||quote.taxRequired||approval?.required)return apiError(c,409,'credit_payment_terms_unsupported','Appointment credits cannot be used with these payment terms.');
   const result=await services.payments.entitlements.resolve(event.id,input.email,input.code,quote.snapshot);
-  if(result.kind==='refused')return apiError(c,409,result.reason,`${result.reason==="credit_remainder_below_minimum"?`Stripe requires a remaining payment of at least ${minimumText(quote.snapshot.currency)}. Use another credit or remove it. `:result.reason==="credit_other_currency"?`This credit is in another currency than the price, which is in ${currencyCode(quote.snapshot.currency)}. `:""}This appointment credit cannot be used. Remaining balance: ${result.balance}.${result.expiresAt?` Expired: ${result.expiresAt}.`:""}`,[String(result.balance),...(result.expiresAt?[result.expiresAt]:[])]);
+  if(result.kind==='refused')return apiError(c,409,result.reason,creditRefusal(result,quote.snapshot.currency),[String(result.balance),...(result.expiresAt?[result.expiresAt]:[])]);
   return c.json({kind:result.kind,entitlement:result.entitlement,discountCents:result.discountCents,dueNowCents:result.dueNowCents,currency:quote.snapshot.currency});
+ })
+ .post('/api/public/book/:handle/:slug/credit/code',validate('param',publicEvent),validate('json',z.object({email:z.string().trim().email().max(320)}).strict()),async c=>{
+  const {handle,slug}=c.req.valid('param'),services=c.get('services');
+  const profile=await services.hostProfile.getPublicProfile(handle,slug);
+  const event=profile?await services.eventTypes.resolvePublishedEventForPublicRequest(slug):undefined;
+  if(!profile||!event||event.status!=='published')return apiError(c,404,'event_not_available','This event type is not available.');
+  await services.payments.entitlements.mailCode(event,c.req.valid('json').email,profile.name);
+  return c.json({accepted:true},202);
  })
  .post('/api/public/book/:handle/:slug/products/:product/purchase',validate('param',publicProduct),validate('json',z.object({email:z.string().trim().email().max(320),idempotencyKey:z.string().uuid(),currency:z.string().max(3).optional()}).strict()),async c=>{
   const {handle,slug,product}=c.req.valid('param'),services=c.get('services');

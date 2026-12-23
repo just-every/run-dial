@@ -18,7 +18,7 @@ import { voidAtStripe } from "./cancellation-voids";
 import { withoutDelayedMethods } from "./checkout-params";
 
 export type MoneyRefusal = "payments_not_configured" | "stripe_not_connected" | "stripe_deauthorized";
-export type BookingMoney = { reconciliation: ProcessorFact[]; payment?: BookingPayment; snapshot?: TermsSnapshot; consent?: CardConsent; movements: Movement[]; ledger: Ledger; balanceUrl?: string };
+export type BookingMoney = { reconciliation: ProcessorFact[]; payment?: BookingPayment; snapshot?: TermsSnapshot; consent?: CardConsent; movements: Movement[]; ledger: Ledger; balanceUrl?: string; movedLate?: boolean };
 /** What a cancellation does to the money, and the movements that carry it out, committed with the cancellation. */
 export type CancellationPlan = { outcome: CancellationOutcome | HostRefundOutcome; refundCents: number; voids: Array<"balance" | "invoice">; statements: D1PreparedStatement[] };
 type Condition = { sql: string; params: unknown[] };
@@ -46,12 +46,12 @@ export class MoneyService {
   async balanceTokenHash(salt: string) { return hashToken(await this.balanceToken(salt), this.runtime.SESSION_SECRET); }
 
   async bookingMoney(bookingId: string, payment?: BookingPayment): Promise<BookingMoney | undefined> {
-    const [snapshot, consent, movements, salt, facts] = await Promise.all([this.money.snapshot(bookingId), this.money.consent(bookingId), this.movements.forBooking(bookingId), this.money.balanceLink(bookingId), this.facts(bookingId)]);
+    const [snapshot, consent, movements, salt, facts, movedLate] = await Promise.all([this.money.snapshot(bookingId), this.money.consent(bookingId), this.movements.forBooking(bookingId), this.money.balanceLink(bookingId), this.facts(bookingId), this.money.movedLate(bookingId)]);
     if (!payment && !snapshot && !movements.length) return undefined;
     const reconciliation = await new Reconciliation(this.db).facts(bookingId);
     const summary = ledger(payment, snapshot, movements, facts?.state === "cancelled", reconciliation);
     const balanceUrl = salt && summary.balanceDueCents > 0 ? new URL(`/manage/balance/${await this.balanceToken(salt)}`, this.runtime.APP_URL).toString() : undefined;
-    return { reconciliation, ...(payment ? { payment } : {}), ...(snapshot ? { snapshot } : {}), ...(consent ? { consent } : {}), movements, ledger: summary, ...(balanceUrl ? { balanceUrl } : {}) };
+    return { reconciliation, ...(payment ? { payment } : {}), ...(snapshot ? { snapshot } : {}), ...(consent ? { consent } : {}), movements, ledger: summary, ...(balanceUrl ? { balanceUrl } : {}), ...(movedLate ? { movedLate } : {}) };
   }
 
   private async cancellationFacts(bookingId: string, now: string, condition: Condition) {
@@ -66,7 +66,7 @@ export class MoneyService {
   async inviteeCancellationPlan(bookingId: string, startAt: string, now: string, condition: Condition): Promise<CancellationPlan | undefined> {
     const { payment, snapshot, consent, movements, accountId, voids, voidStatements } = await this.cancellationFacts(bookingId, now, condition);
     if (!snapshot) return voids.length ? { outcome: { kind: "none", reason: "no_policy" }, refundCents: 0, voids, statements: voidStatements } : undefined;
-    const outcome = cancellationOutcome(snapshot, startAt, now), summary = ledger(payment, snapshot, movements, false, await new Reconciliation(this.db).facts(bookingId));
+    const outcome = cancellationOutcome(snapshot, startAt, now, await this.money.movedLate(bookingId)), summary = ledger(payment, snapshot, movements, false, await new Reconciliation(this.db).facts(bookingId));
     if (outcome.kind === "refund" && summary.refundableCents > 0 && accountId) {
       const parts = allocateRefund(summary.charges, summary.refundableCents) ?? [];
       return { outcome, refundCents: summary.refundableCents, voids, statements: [...voidStatements, ...parts.map(part => this.movements.insertStatement({ bookingId, kind: "refund", amountCents: part.amountCents, taxCents: part.taxCents, actorType: "policy", actorId: null, reason: "Cancelled inside the free cancellation window", accountId, sourceRef: part.ref, idempotencyKey: `policy-refund:${bookingId}:${part.ref}` }, now, condition))] };
@@ -132,7 +132,7 @@ export class MoneyService {
   async refund(bookingId: string, operatorId: string, input: { amountCents: number; reason: string; idempotencyKey: string }) {
     const facts = await this.facts(bookingId);
     if (!facts) return { kind: "not_found" as const };
-    const replayed = await this.movements.byKey(`${input.idempotencyKey}:0`);
+    const replayed = await this.movements.ofRefund(input.idempotencyKey);
     if (!replayed) {
       const live = await this.live();
       if ("refusal" in live) return { kind: "refused" as const, reason: live.refusal };
@@ -140,7 +140,7 @@ export class MoneyService {
       const parts = input.amountCents <= summary.refundableCents ? allocateRefund(summary.charges, input.amountCents) : undefined;
       if (!parts?.length) return { kind: "exceeds_refundable" as const, refundableCents: summary.refundableCents, currency: summary.currency };
       await this.movements.insert(parts.map((part, index): NewMovement => ({ bookingId, kind: "refund", amountCents: part.amountCents, taxCents: part.taxCents, actorType: "operator", actorId: operatorId, reason: input.reason, accountId: live.accountId, sourceRef: part.ref, idempotencyKey: `${input.idempotencyKey}:${index}` })));
-    } else if (replayed.bookingId !== bookingId) return { kind: "key_reused" as const };
+    } else if (replayed.bookingId !== bookingId || replayed.amountCents !== input.amountCents) return { kind: "key_reused" as const };
     await this.settle(bookingId);
     return { kind: "done" as const };
   }

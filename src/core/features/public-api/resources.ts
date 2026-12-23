@@ -9,6 +9,7 @@ import { apiError } from "../../shared/http";
 import { pollInput } from "../polls";
 import { validate } from "../../shared/validation";
 import { createId } from "../../shared/ids";
+import { without } from "../../shared/without";
 import { apiTeamSchema as teamInput, apiRoutingSubmissionSchema as routingSubmission, apiWebhookSchema as webhookInput } from "./request-schemas";
 import { eventAllowed, hostAllowed, hasRequestReceipt, idempotent, page, parsePage, pageResult, refusal, type ApiEnvironment } from "./support";
 
@@ -120,7 +121,9 @@ export const resourceRoutes=new Hono<ApiEnvironment>()
  .get("/api/v1/polls/:id",async c=>{
   const poll=await c.get("services").polls.repository.get(c.req.param("id"));
   if(!poll||!await eventAllowed(c,c.get("apiCredential"),poll.eventTypeId))return refusal(c,404,"not_found","This poll does not exist.");
-  return c.json(await c.get("services").polls.host(poll.id));
+  const host=(await c.get("services").polls.host(poll.id))!;
+  // Who takes part and how they voted is booking data, which managing event types does not open.
+  return c.json(c.get("apiCredential").scopes.includes("bookings:read")?host:without(host,"participants"));
  })
  .post("/api/v1/polls/:id/close",async c=>{
   const poll=await c.get("services").polls.repository.get(c.req.param("id"));
@@ -134,7 +137,7 @@ export const resourceRoutes=new Hono<ApiEnvironment>()
  .post("/api/v1/webhook-subscriptions",validate("json",webhookInput),async c=>{
   const credential=c.get("apiCredential"),body=c.req.valid("json");
   return idempotent(c,body,async()=>{
-    try{const created=await c.get("services").webhooks.subscriptions.create({...body,scope:credential.teamId?"team":credential.hostId?"host":"workspace",scopeId:credential.teamId??credential.hostId??null});
+    try{const created=await c.get("services").webhooks.subscriptions.create({...body,scope:credential.teamId?"team":credential.hostId?"host":"workspace",scopeId:credential.teamId??credential.hostId??null},credential.operatorId);
       return created?{status:201,body:created,replayBody:{id:created.id,secretShown:false}}:{status:422,body:fail("invalid_webhook_scope")};
     }catch{return {status:422,body:fail("endpoint_not_public_https")};}
   });

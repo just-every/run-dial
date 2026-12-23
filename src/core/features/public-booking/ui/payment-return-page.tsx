@@ -45,7 +45,7 @@ export function PaymentReturnPage({ handle, slug, token }: { handle: string; slu
       {status.state === "held" ? <p>Your time is held until {format(status.expiresAt, timezone)}. {status.approvalRequired ? "Finish on Stripe to submit your request. Nothing is charged before the host approves. The booking is confirmed only after approval and, for a priced request, Stripe confirms the capture." : "If you have not paid yet, return to Stripe to finish. The booking is confirmed only when Stripe confirms the payment."}</p> : null}
       {status.state === "processing" ? <p>{status.approvalRequired ? "Stripe is checking your authorization. The host can decide once it is accepted; no booking has been confirmed." : "Your bank payment is processing. Your time stays held, and you will receive a confirmation email once Stripe confirms the payment."}</p> : null}
       {status.state === "released" ? <p>No booking was made and nothing was charged. Choose a new time to try again.</p> : null}
-      {status.state === "unbookable" ? <p>No booking was made. Dial does not issue refunds; contact the host, who refunds payments in Stripe.</p> : null}
+      {status.state === "unbookable" ? <p>{status.mode === "setup" ? "No booking was made and nothing was charged." : `No booking was made. ${formatMoney(status.amountCents, status.currency)} is refunded in full to the card or account that paid.`}</p> : null}
       {status.state === "held" && status.checkoutUrl ? <a className="pb-primary-link" href={status.checkoutUrl}>Return to Stripe Checkout</a> : null}
       {status.state === "released" ? <a className="pb-primary-link" href={`/book/${handle}/${slug}`}>Choose a new time</a> : null}
       {error ? <p role="alert">{error}</p> : null}

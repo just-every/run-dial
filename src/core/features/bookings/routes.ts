@@ -9,6 +9,7 @@ import { unavailableTimeMessage, type SlotExclusion } from "../availability";
 import { reportRefusal } from "../reports";
 import { opportunityHistory } from "./opportunities";
 import { instantSchema, operatorListSchema, resolveOperatorBookingQuery } from "./operator-query";
+import { changeReason, personName } from "../../shared/one-line";
 
 const bookingIdSchema = z.object({ id: z.string().length(26) });
 const calendarConflictSchema = bookingIdSchema.extend({ conflictId: z.string().length(26) });
@@ -21,22 +22,22 @@ const operatorCreateSchema = z.object({
   durationMinutes: z.number().int().min(5).max(480).optional(),
   startAt: instantSchema,
   inviteeTimezone: ianaTimeZoneSchema,
-  name: z.string().trim().min(1).max(160),
+  name: personName(),
   email: z.string().trim().email().max(320),
   answers: z.record(z.string().max(100), z.union([z.string().max(4_000), z.array(z.string().max(500)).max(50)])),
   overrideNoticeAndHorizon: z.boolean().default(false),
 });
-const cancellationSchema = z.object({ reason: z.string().trim().max(500).optional() });
+const cancellationSchema = z.object({ reason: changeReason() });
 /** PAY-003 (D4): an operator's cancellation refunds everything paid unless they choose less, or nothing, with a reason. */
 const operatorCancellationSchema = cancellationSchema.extend({ refund: z.object({ amountCents: z.number().int().min(0).max(99_999_999), reason: z.string().trim().min(1).max(500) }).strict().optional() });
 const deletionRetrySchema = z.object({ providerEventId: z.string().min(1).max(1024) }).strict();
-const rescheduleSchema = z.object({ durationMinutes: z.number().int().min(5).max(480).optional(), startAt: instantSchema, inviteeTimezone: ianaTimeZoneSchema, reason: z.string().trim().max(500).optional(), overridePublishedAvailability: z.boolean().default(false) });
+const rescheduleSchema = z.object({ durationMinutes: z.number().int().min(5).max(480).optional(), startAt: instantSchema, inviteeTimezone: ianaTimeZoneSchema, reason: changeReason(), overridePublishedAvailability: z.boolean().default(false) });
 const attendanceSchema = z.object({ status: z.enum(["attended", "no_show"]), note: z.string().trim().max(4_000) });
 
 /** Session-gated lifecycle endpoints. Booking IDs and delivery detail never cross this boundary. */
 export const bookingOperatorRoutes = new Hono<AppEnvironment>()
   .get("/api/app/booking-approvals",async context=>context.json(await context.get("services").bookings.pendingApprovals()))
-  .post("/api/app/booking-approvals/:id/decision",validate("param",bookingIdSchema),validate("json",z.object({decision:z.enum(["approve","decline"]),reason:z.string().trim().max(500).optional()}).strict()),async context=>{const result=await context.get("services").bookings.decideApproval(context.req.valid("param").id,context.get("session").id,context.req.valid("json").decision,context.req.valid("json").reason);return ["approved","declined","capture_pending","void_pending"].includes(result.kind)?context.json(result):apiError(context,result.kind==="not_found"?404:409,result.kind,"This request cannot be approved. Its deadline, event settings or availability may have changed.");})
+  .post("/api/app/booking-approvals/:id/decision",validate("param",bookingIdSchema),validate("json",z.object({decision:z.enum(["approve","decline"]),reason:changeReason()}).strict()),async context=>{const result=await context.get("services").bookings.decideApproval(context.req.valid("param").id,context.get("session").id,context.req.valid("json").decision,context.req.valid("json").reason);return ["approved","declined","capture_pending","void_pending"].includes(result.kind)?context.json(result):apiError(context,result.kind==="not_found"?404:409,result.kind,"This request cannot be approved. Its deadline, event settings or availability may have changed.");})
   .post("/api/app/booking-approvals/:id/cancel",validate("param",bookingIdSchema),validate("json",cancellationSchema),async context=>{const result=await context.get("services").bookings.cancelApproval(context.req.valid("param").id,context.get("session").id,context.req.valid("json").reason);return ["approved","declined","capture_pending","void_pending"].includes(result.kind)?context.json(result):apiError(context,result.kind==="not_found"?404:409,result.kind,"This request cannot be cancelled.");})
   .post("/api/app/bookings/:id/reschedule-request", validate("param", bookingIdSchema), validate("json", z.object({ message:z.string().trim().max(1000).default(""),releaseTime:z.boolean(),expiresInDays:z.number().int().min(1).max(30).default(14),reminderHours:z.number().int().min(1).max(168).nullable().default(null) }).strict()), async context=> {
     const result=await context.get("services").bookings.requestReschedule(context.req.valid("param").id,context.get("session").id,context.req.valid("json"));
