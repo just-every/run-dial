@@ -12,6 +12,7 @@ import { Badge, Card, buttonClassName, phoneTapClassName, textLinkClassName } fr
 import { MiniDial } from "../../../shared/drawing/MiniDial";
 import type { EventTypeRecord } from "../../event-types";
 import { readProfile, type ProfileRecord } from "../../host-profile";
+import { withPerson } from "../../../shared/person-label";
 import { OverviewActivity } from "./overview-activity";
 
 export function DashboardPage() {
@@ -55,7 +56,7 @@ export function DashboardPage() {
             <span aria-hidden="true" className="h-5 w-1 shrink-0 rounded-full" style={{ backgroundColor: eventType.color }} />
             <strong className="min-w-0 wrap-anywhere text-base font-bold">{eventType.title}</strong>
           </span>
-          <small className="wrap-anywhere text-sm text-soft">{eventType.durationMinutes} minutes · {eventType.locationLabel}</small>
+          <small className="wrap-anywhere text-sm text-soft">{withPerson(`${eventType.durationMinutes} minutes`, eventType.person)} · {eventType.locationLabel}</small>
           <span><Badge tone={eventType.status === "published" ? "success" : eventType.status === "disabled" ? "danger" : "warning"}>{eventType.status}</Badge></span>
         </Link>)}
       </div> : eventTypes ? <p className="mt-5 text-sm leading-6 text-soft">No event types are configured yet.</p> : null}

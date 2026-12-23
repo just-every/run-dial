@@ -15,6 +15,7 @@ import { Button, Card, buttonClassName } from "../../../app/ui/primitives";
 import { Tooltip } from "../../../app/ui/tooltip";
 import { useHydrated } from "../../../app/use-hydrated";
 import { hostSetupChanged } from "../../host-setup";
+import { withPerson } from "../../../shared/person-label";
 import type { EventTypeRecord } from "../repository";
 
 export function EventTypesPage({ workspace = "/app" }: { workspace?: "/app" | "/setup" }) {
@@ -68,7 +69,7 @@ function EventTypeRow({ eventType, link, workspace }: { workspace: "/app" | "/se
           <h2 className="text-[19px] font-[750] tracking-[-.01em]">{eventType.title}</h2>
           {status ? <span className="text-sm text-soft">{status}</span> : null}
         </div>
-        <p className="mt-1 truncate text-sm leading-6 text-soft">{eventType.durationMinutes} minutes · {offeredLocations(eventType).map(location => location.label).join(" or ")} · {eventType.listed ? "Listed on profile" : "Unlisted link only"}</p>
+        <p className="mt-1 truncate text-sm leading-6 text-soft">{withPerson(`${eventType.durationMinutes} minutes`, eventType.person)} · {offeredLocations(eventType).map(location => location.label).join(" or ")} · {eventType.listed ? "Listed on profile" : "Unlisted link only"}</p>
       </div>
     </div>
     <div className="dial-event-controls mt-4 flex shrink-0 flex-wrap gap-2 sm:mt-0">

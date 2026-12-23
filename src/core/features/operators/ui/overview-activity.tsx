@@ -6,6 +6,7 @@ import { api, errorMessage } from "../../../api/client";
 import { SectionHeading } from "../../../app/ui/page-header";
 import { Badge, Card, phoneTapClassName, textLinkClassName } from "../../../app/ui/primitives";
 import type { IconName } from "../../../shared/drawing/icons";
+import { withPerson } from "../../../shared/person-label";
 import type { OperatorRequest } from "../../availability-requests";
 import type { BookingRecord } from "../../bookings";
 
@@ -43,7 +44,7 @@ export function OverviewActivity() {
       renderItem={(booking) => <li key={booking.id} className="flex min-w-0 items-start justify-between gap-3 py-3 first:pt-0 last:pb-0">
         <span className="min-w-0">
           <strong className="block break-words text-base font-bold">{booking.inviteeName}</strong>
-          <small className="block break-words text-sm text-muted">{booking.imported ? "Imported · " : ""}{booking.eventTitle}<span className="block sm:inline sm:before:content-['·_'] sm:before:ml-1">{displayBookingTime(booking)}</span></small>
+          <small className="block break-words text-sm text-muted">{booking.imported ? "Imported · " : ""}{withPerson(booking.eventTitle, booking.person)}<span className="block sm:inline sm:before:content-['·_'] sm:before:ml-1">{displayBookingTime(booking)}</span></small>
         </span>
         <Badge tone={booking.state === "cancelled" ? "danger" : booking.state === "rescheduled" ? "warning" : "success"}>{booking.state}</Badge>
       </li>}

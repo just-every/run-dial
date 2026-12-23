@@ -22,6 +22,7 @@ import { useEventTypes } from "./use-event-types";
 import { SchedulingReportView } from "./scheduling-report";
 import { ReportDrillNotice } from "./report-drill-notice";
 import { timeRange } from "./operator-time";
+import { withPerson } from "../../../shared/person-label";
 
 /** The bookings list, its calendar or the scheduling report (REPORT-001), and a booking at its own path /app/bookings/<id>. */
 export function BookingsPage(): React.JSX.Element {
@@ -121,7 +122,7 @@ function BookingList({ booking }: { booking: BookingRead }): React.JSX.Element {
         {bookings.map(row => <RecordRow key={row.id} to="/app/bookings/$id" params={{ id: row.id }} search={previous => previous} state={recordTrail(list)} row={row.id} list={list} current={row.id === booking.id}>
           <div className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 ${open ? "" : bookingColumns}`}>
             <strong className="min-w-0 wrap-anywhere text-base leading-snug">{row.inviteeName}</strong>
-            <span className={`col-start-1 wrap-anywhere text-sm text-soft ${open ? "" : "xl:col-start-auto"}`}>{row.eventTitle}{row.imported ? " · Imported" : ""}</span>
+            <span className={`col-start-1 wrap-anywhere text-sm text-soft ${open ? "" : "xl:col-start-auto"}`}>{withPerson(row.eventTitle, row.person)}{row.imported ? " · Imported" : ""}</span>
             <span className={`col-span-2 text-sm text-muted ${open ? "" : "xl:col-span-1"}`}>{timeRange(row.occurrence.startAt, row.occurrence.endAt, row.hostTimezone)}</span>
             <span className={`col-start-2 row-start-1 justify-self-end ${open ? "" : "xl:col-start-4"}`}>
               {row.state === "confirmed"

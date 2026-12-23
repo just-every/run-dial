@@ -2,6 +2,7 @@ import { OperatorLocation } from "./operator-location";
 import { offeredLocations } from "../../event-types/client";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { withPerson } from "../../../shared/person-label";
 import { stableJson } from "../../../shared/stable-json";
 import { api, errorMessage } from "../../../api/client";
 import { useHydrated } from "../../../app/use-hydrated";
@@ -91,7 +92,7 @@ function CreateBookingForm({ requestId }: { requestId?: string }) {
     <Card className="max-w-3xl p-5 sm:p-6"><form onSubmit={(formEvent) => void create(formEvent)}>
       <fieldset disabled={!hydrated || !ready || saving} className="border-0 p-0">
         <div className="grid gap-4 sm:grid-cols-2">
-          <label className="grid gap-2 text-sm font-[650] text-ink">Event type<Select value={eventTypeId} onChange={(entry) => { setNotice(""); setEventTypeId(entry.target.value); setDurationMinutes(undefined); setLocationId(""); setLocationInput(""); setAnswers({}); }} disabled={Boolean(request)}>{events?.map((entry) => <option key={entry.id} value={entry.id}>{entry.title} · {entry.durationMinutes} min</option>)}</Select></label>
+          <label className="grid gap-2 text-sm font-[650] text-ink">Event type<Select value={eventTypeId} onChange={(entry) => { setNotice(""); setEventTypeId(entry.target.value); setDurationMinutes(undefined); setLocationId(""); setLocationInput(""); setAnswers({}); }} disabled={Boolean(request)}>{events?.map((entry) => <option key={entry.id} value={entry.id}>{withPerson(entry.title, entry.person)} ·{entry.durationMinutes} min</option>)}</Select></label>
           <label className="grid gap-2 text-sm font-[650] text-ink">Duration<Select value={durationMinutes ?? event?.durationMinutes ?? ""} onChange={entry => setDurationMinutes(Number(entry.target.value))}>{(event?.durationOptionsMinutes ?? (event ? [event.durationMinutes] : [])).map(value => <option key={value} value={value}>{value} minutes</option>)}</Select></label><label className="grid gap-2 text-sm font-[650] text-ink">Editing time zone<Select aria-label="Editing time zone" value={timezone} onChange={(entry) => { setNotice(""); if (selected) setStartLocal(localInput(selected, entry.target.value)); setTimezone(entry.target.value); setChoice(""); }}>{zones.map((zone) => <option key={zone}>{zone}</option>)}</Select></label>
           <label className="grid gap-2 text-sm font-[650] text-ink">Start time<Input type="datetime-local" step={60} value={startLocal} onChange={(entry) => { setNotice(""); setStartLocal(entry.target.value); setChoice(""); }} required /></label>
           <label className="grid gap-2 text-sm font-[650] text-ink">Invitee time zone<Select aria-label="Invitee time zone" value={inviteeTimezone} onChange={(entry) => { setNotice(""); setInviteeTimezone(entry.target.value); }}>{zones.map((zone) => <option key={zone}>{zone}</option>)}</Select></label>

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useHydrated } from "../../../app/use-hydrated";
 import type { EventTypeRecord } from "../../event-types";
 import { Button, Card, Input, Segmented, Select } from "../../../app/ui/primitives";
+import { withPerson } from "../../../shared/person-label";
 import { hasBookingFilters, type BookingFilters } from "./booking-filters";
 
 type LifecycleState = NonNullable<BookingFilters["state"]> | "all";
@@ -50,7 +51,7 @@ export function BookingsFilterBar({
         Event type
         <Select value={filters.eventTypeId ?? "all"} onChange={(event) => onChange({ eventTypeId: event.currentTarget.value === "all" ? undefined : event.currentTarget.value })}>
           <option value="all">All event types</option>
-          {eventTypes.map((eventType) => <option value={eventType.id} key={eventType.id}>{eventType.title}</option>)}
+          {eventTypes.map((eventType) => <option value={eventType.id} key={eventType.id}>{withPerson(eventType.title, eventType.person)}</option>)}
         </Select>
       </label>
       {compactOnPhone ? <div className="col-span-full flex items-center justify-between gap-2 sm:hidden">

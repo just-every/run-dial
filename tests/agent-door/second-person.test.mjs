@@ -71,6 +71,13 @@ contract(["TEAM-001", "AGENT-001", "NOTIFY-001"], "an agent runs a second person
     assert.equal((await write("bookings.create", booking("Bea", at(51)))).notices.people[0].queued, true);
     await write("bookings.create", booking("Cy", at(52)));
     assert.equal((await write("bookings.create", booking("Una", at(52), ines))).notices.people, undefined, "the first person hears as an operator");
+    // Two people's visits of one name stand in one list, so the owner's page says which are Joss's.
+    const post = async (path, body) => assert.equal((await r.api(path, { method: "POST", headers: { "X-Dial-Copy-Report": "1" }, body: JSON.stringify(body) })).status, 200, path);
+    await post(`/api/app/event-types/${ines}/copy-report`, { url: `${r.origin}/book/ines/visit` });
+    await post("/api/app/host-setup/complete", {});
+    const page = (await (await r.api("/app/bookings")).text()).replaceAll("<!-- -->", "");
+    assert.equal(page.match(/>Clinic visit · Joss Amin<\/span>/g)?.length, 3, "Ada, Bea and Cy");
+    assert.equal(page.match(/>Clinic visit<\/span>/g)?.length, 1, "Una");
 
     // Inside the notice only on purpose, and never over a clash.
     assert.deepEqual((await refused("bookings.create", booking("Eli", at(3)), "slot_invalid")).reasons, ["minimum_notice"]);
