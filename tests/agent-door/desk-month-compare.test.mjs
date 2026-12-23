@@ -1,0 +1,28 @@
+import assert from "node:assert/strict";
+import { contract } from "../contract.mjs";
+import { errorCode } from "../../modules/agent-door/conformance/protocol.mjs";
+import { deskFiles, visits } from "../move-in/desk-month.mjs";
+import { reportRuntime } from "./report-runtime.mjs";
+
+contract(["DATA-003", "AGENT-001"], "a business whose desk makes the bookings is told what its desk could still have done, and what its files do not say", async () => {
+  const r = await reportRuntime();
+  r.release();
+  try {
+    const november = { fromDate: "2026-11-01", throughDate: "2026-11-30" };
+    const reply = await r.privateTool("dial.move_in.compare", { ...november, files: deskFiles() }, "dial:move-in");
+    assert.ok(!errorCode(reply), JSON.stringify(reply.result));
+    const form = new FormData();
+    for (const file of deskFiles()) form.append("files", new File([file.text], file.name));
+    form.set("options", JSON.stringify({ choices: {}, asOf: new Date().toISOString(), ...november }));
+    const response = await r.request(r.origin + "/api/app/move-in/compare", { method: "POST", body: form, headers: { Cookie: r.cookie, Origin: r.origin } });
+    assert.equal(response.status, 200, await response.clone().text());
+    const { all } = await response.json();
+    assert.equal(reply.result.structuredContent.cases, visits.length);
+    for (const visit of visits) {
+      const shown = all.find(item => item.at === `${visit.start}:00.000Z`);
+      assert.match(shown.new, visit.dial, visit.id);
+      assert.equal(shown.better, visit.better, visit.id);
+      if (visit.note) assert.match(shown.note ?? "", visit.note, visit.id);
+    }
+  } finally { await r.close(); }
+});

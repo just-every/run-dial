@@ -5,6 +5,7 @@ import type { EventQuestionInput, EventTypeRecord } from "../event-types";
 import type { MailAttachment } from "../../platform/mail";
 import type { BookingCancellationTemplate, NoticeMetadata } from "../delivery";
 import type { FieldIssue } from "../../shared/field-issues";
+import { isInviteeEmail } from "../../shared/invitee-email";
 import { normalizePhoneNumber, phoneInstruction, type PhoneReading } from "../../shared/phone";
 
 export type InviteeAnswers = Record<string, string | string[]>;
@@ -231,7 +232,7 @@ export function validateInvitee(event: EventTypeRecord, candidate: { name: strin
   const name = candidate.name.trim();
   const email = candidate.email.trim().toLowerCase();
   if (name.length === 0 || name.length > 160) issues.push({ field: "name", message: "Name: enter the name the booking is for, up to 160 characters." });
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(email) || email.length > 320) issues.push({ field: "email", message: "Email: enter an email address such as name@example.com." });
+  if (!isInviteeEmail(email)) issues.push({ field: "email", message: "Email: enter an email address such as name@example.com." });
   const given = isRecord(candidate.answers) ? candidate.answers : {};
   const answers: InviteeAnswers = {};
   const questionKeys = new Set<string>();
