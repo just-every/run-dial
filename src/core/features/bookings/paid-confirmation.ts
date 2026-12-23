@@ -37,7 +37,7 @@ export async function beginPaidConfirmation(deps: { repository: BookingsReposito
     return { kind: "payments_unavailable", reason: "stripe_unavailable" };
   }
   const balanceUrl = balanceSalt ? new URL(`/manage/balance/${await payments.money.balanceToken(balanceSalt)}`, runtime.APP_URL).toString() : undefined;
-  const paid = { amountCents: quote.amountCents, reference: session.id, snapshot: quote.snapshot, ...(balanceUrl ? { balanceUrl } : {}),...(input.approval ? {businessName:(await payments.settings()).effectiveBusinessName} : {}) };
+  const paid = { amountCents: quote.amountCents, reference: session.id, snapshot: quote.snapshot, ...(balanceUrl ? { balanceUrl } : {}),...(input.approval ? {businessName:(await payments.settings({ eventId: claim.event.id })).effectiveBusinessName} : {}) };
   const facts: PaymentMailLines = language => paymentMailFacts(paid, claim.selection.startAt, language);
   await payments.attachCheckout(holdId, session, { ...claim, emails: askedByInvitee(await deps.confirmationEmails(manageToken, facts), claim.now) });
   return { kind: "payment_required", payment: { checkoutUrl: session.url!, returnUrl, amountCents: quote.amountCents, currency: quote.snapshot.currency, expiresAt: timing.expiresAt, mode: quote.mode } };

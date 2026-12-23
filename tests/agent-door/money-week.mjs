@@ -77,8 +77,8 @@ export async function twoServices({ agent }) {
 }
 
 /** The client's own steps up to Stripe's page: pick a time, read what is due, agree, continue. */
-export async function hold({ client, now }, slug, name) {
-  const book = `/api/public/book/salon/${slug}`, email = `${name.toLowerCase()}@example.invalid`;
+export async function hold({ client, now }, slug, name, page = "salon") {
+  const book = `/api/public/book/${page}/${slug}`, email = `${name.toLowerCase()}@example.invalid`;
   const week = new Date(now() + 10 * 24 * hour).toISOString().slice(0, 10);
   const { startAt } = (await client(`${book}/availability?week=${week}&durationMinutes=60`)).slots[0], when = { startAt, inviteeTimezone: zone };
   const { nonce } = await client(`${book}/selection`, { ...when, durationMinutes: 60 });

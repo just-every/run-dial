@@ -1,5 +1,6 @@
 import type { Currency } from "../../shared/currency";
 import { nowIso } from "../../shared/ids";
+import { calendarOf, isPerson, peopleSql, type CalendarOf } from "../../shared/people-sql";
 import type { TermsSnapshot } from "../../shared/payment-terms";
 import { termsFromRow, type PaymentTermsInput, type TermsRow } from "./terms";
 
@@ -70,10 +71,12 @@ export class MoneyRepository {
     ];
   }
 
-  /** PAY-005: Stripe Tax on or off and the business name receipts and invoices carry (the host's name when unset). */
-  async settings(): Promise<PaymentSettings & { currency: Currency; hostName: string | null }> {
-    const row = await this.db.prepare("SELECT s.tax_enabled AS taxEnabled, s.business_name AS businessName, s.currency, (SELECT name FROM host_profiles WHERE singleton_key='default') AS hostName FROM (SELECT 1) LEFT JOIN payment_settings s ON s.singleton_key='default'")
-      .first<{ taxEnabled: number | null; businessName: string | null; currency: Currency | null; hostName: string | null }>();
+  /** PAY-005: Stripe Tax on or off and the business name receipts and invoices carry. When that is unset, they carry the
+   * name of the person whose event or booking it is, and the first person's where no visit is concerned. */
+  async settings(visit: CalendarOf = { personId: null }): Promise<PaymentSettings & { currency: Currency; hostName: string | null }> {
+    const owner = calendarOf(visit);
+    const row = await this.db.prepare(`SELECT s.tax_enabled AS taxEnabled, s.business_name AS businessName, s.currency, (SELECT p.name FROM (SELECT ${owner.sql} AS id) whose JOIN ${peopleSql} p ON ${isPerson("whose.id")}) AS hostName FROM (SELECT 1) LEFT JOIN payment_settings s ON s.singleton_key='default'`)
+      .bind(owner.param).first<{ taxEnabled: number | null; businessName: string | null; currency: Currency | null; hostName: string | null }>();
     return { taxEnabled: row?.taxEnabled === 1, businessName: row?.businessName ?? null, currency: row?.currency ?? "usd", hostName: row?.hostName ?? null };
   }
 

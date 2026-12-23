@@ -3,6 +3,7 @@ import { Accounting } from "./accounting";
 import { Reconciliation } from "./reconciliation";
 import { deriveOpaqueToken, hashToken } from "../../platform/auth/tokens";
 import { nowIso } from "../../shared/ids";
+import type { CalendarOf } from "../../shared/people-sql";
 import type { RuntimeEnvironment } from "../../shared/runtime-env";
 import type { EventTypeRecord } from "../event-types";
 import type { BookingClaim } from "../bookings";
@@ -98,9 +99,9 @@ export class PaymentsService {
 
   eventTerms(eventTypeId: string) { return this.terms.eventTerms(eventTypeId); }
 
-  /** PAY-005: Stripe Tax on or off, the business name receipts and invoices carry, and the currency of every amount. */
-  async settings() {
-    const settings = await this.terms.settings();
+  /** PAY-005: Stripe Tax on or off, the business name receipts and invoices carry (for a visit, its own host's), and the currency of every amount. */
+  async settings(visit?: CalendarOf) {
+    const settings = await this.terms.settings(visit);
     return { currency: settings.currency, taxEnabled: settings.taxEnabled, businessName: settings.businessName, effectiveBusinessName: settings.businessName ?? settings.hostName ?? "Dial" };
   }
   saveSettings(settings: PaymentSettings) { return this.terms.saveSettings(settings); }
@@ -278,7 +279,7 @@ export class PaymentsService {
     const kind = money && money.snapshot.depositCents > 0 ? "deposit" as const : "payment" as const, taxCents = money ? dueNowTaxCents(money.snapshot) : 0;
     // PAY-005: the first payment's receipt is queued with the booking, keyed by its Stripe reference.
     const receipt = setup || approval ? [] : receiptStatements(this.db, { id: claim.bookingId, inviteeName: claim.invitee.name, inviteeEmail: claim.invitee.email, eventTitle: claim.event.title, startAt: claim.selection.startAt, hostTimezone: claim.hostTimezone, inviteeTimezone: claim.selection.inviteeTimezone, ...(money?.manageUrl ? { manageUrl: money.manageUrl } : {}) },
-      { ref: hold.checkoutSessionId, kind, amountCents: hold.amountCents, currency: hold.currency, taxCents, taxSummary: money?.snapshot.taxSummary ?? null, paidAt: now }, (await this.settings()).effectiveBusinessName, await receiptOperators(this.db));
+      { ref: hold.checkoutSessionId, kind, amountCents: hold.amountCents, currency: hold.currency, taxCents, taxSummary: money?.snapshot.taxSummary ?? null, paidAt: now }, (await this.settings({ eventId: claim.event.id })).effectiveBusinessName, await receiptOperators(this.db));
     const outcome = await this.convert({ ...claim, now }, { holdId: hold.id, statements: [
       ...(setup ? [] : [this.repository.bookingPaymentStatement({ bookingId: claim.bookingId, accountId: hold.accountId, amountCents: hold.amountCents, currency: hold.currency, checkoutSessionId: hold.checkoutSessionId, paymentIntentId, paidAt: now, kind, taxCents, taxSummary: money?.snapshot.taxSummary ?? null })]),
       ...(money ? this.terms.confirmationStatements(claim.bookingId, money, card, money.balanceSalt ? await this.money.balanceTokenHash(money.balanceSalt) : undefined, now) : []),

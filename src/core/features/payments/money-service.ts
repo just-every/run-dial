@@ -207,7 +207,7 @@ export class MoneyService {
   async receipt(movement: Movement, ref: string) {
     const audience = await receiptAudience(this.db, movement.bookingId);
     if (!audience) return [];
-    const settings = await this.money.settings();
+    const settings = await this.money.settings({ bookingId: movement.bookingId });
     return receiptStatements(this.db, audience.booking, { ref, kind: movement.kind as ReceiptKind, amountCents: movement.amountCents, currency: movement.currency, taxCents: movement.taxCents, taxSummary: movement.taxSummary, paidAt: nowIso() }, settings.businessName ?? settings.hostName ?? "Dial", audience.operators);
   }
 

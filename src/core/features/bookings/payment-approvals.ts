@@ -131,7 +131,7 @@ export class PaymentApprovals {
     const quote: Quote = {kind:"available",mode:hold.kind,amountCents:hold.amountCents,snapshot:money.snapshot,saveCard:Boolean(money.consent),taxRequired:money.snapshot.taxCents>0,accountId:hold.accountId,achEnabled:false};
     const session = await this.deps.payments.openCheckout({holdId:hold.id,quote,eventTitle:claim.event.title,durationMinutes:(Date.parse(claim.selection.endAt)-Date.parse(claim.selection.startAt))/60000,returnUrl:money.approval!.returnUrl,customerEmail:claim.invitee.email,approval:true,createdAt:hold.createdAt});
     const balanceUrl = money.balanceSalt ? new URL(`/manage/balance/${await this.deps.payments.money.balanceToken(money.balanceSalt)}`,new URL(money.manageUrl!).origin).toString() : undefined;
-    const paid = {amountCents:hold.amountCents,reference:session.id,snapshot:money.snapshot,businessName:(await this.deps.payments.settings()).effectiveBusinessName,...(balanceUrl?{balanceUrl}:{})};
+    const paid = {amountCents:hold.amountCents,reference:session.id,snapshot:money.snapshot,businessName:(await this.deps.payments.settings({eventId:claim.event.id})).effectiveBusinessName,...(balanceUrl?{balanceUrl}:{})};
     await this.deps.payments.attachCheckout(hold.id,session,{...claim,emails:await this.deps.confirmationEmails(claim,language=>paymentMailFacts(paid,claim.selection.startAt,language))});
     return this.deps.payments.holdForNonce(hold.nonceId);
   }

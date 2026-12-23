@@ -25,13 +25,18 @@ export class InvoiceService {
     if (!booking || booking.state === "cancelled" || await this.payments.bookingPayment(bookingId) || (await this.movements.forBooking(bookingId)).some(movement => movement.kind === "invoice")) return undefined;
     const price = booking.eventTypeId ? await this.payments.eventPrice(booking.eventTypeId) : undefined;
     const priceCents = price && priceForDuration(price, booking.durationMinutes);
-    return !price || priceCents === undefined || await this.agreedInOther(bookingId, price.currency) ? undefined : { priceCents, currency: price.currency, taxRequired: (await this.money.settings()).taxEnabled };
+    return !price || priceCents === undefined || await this.agreedInOther(bookingId, price.currency) || await this.paidBeforeMove(bookingId) ? undefined : { priceCents, currency: price.currency, taxRequired: (await this.money.settings()).taxEnabled };
   }
 
   /** Today's price never becomes money in the currency a booking's own terms were agreed in. */
   private async agreedInOther(bookingId: string, currency: Currency) {
     const agreed = await this.money.snapshot(bookingId);
     return agreed !== undefined && agreed.currency !== currency;
+  }
+
+  /** The old booking service already took money for this visit, all or part of it: an invoice for the whole price would ask for it twice. */
+  private async paidBeforeMove(bookingId: string) {
+    return await this.db.prepare("SELECT 1 FROM bookings b JOIN booking_answers a ON a.booking_id=b.id WHERE b.id=? AND b.imported=1 AND a.question_key='imported_payment'").bind(bookingId).first() !== null;
   }
 
   /** `shownCurrency` is the one the operator saw beside the price before asking for the invoice. */
@@ -48,8 +53,9 @@ export class InvoiceService {
     const priceCents = price && priceForDuration(price, booking.durationMinutes);
     if (!price || priceCents === undefined) return { kind: "not_eligible" as const, reason: "not_priced" };
     if (!existing && await this.agreedInOther(bookingId, price.currency)) return { kind: "not_eligible" as const, reason: "agreed_in_other_currency" };
+    if (!existing && await this.paidBeforeMove(bookingId)) return { kind: "not_eligible" as const, reason: "paid_before_move" };
     if (!existing && shownCurrency !== undefined && shownCurrency !== price.currency) return { kind: "not_eligible" as const, reason: "price_currency_changed" };
-    const settings = await this.money.settings();
+    const settings = await this.money.settings({ bookingId });
     if (settings.taxEnabled && !address) return { kind: "address_required" as const };
     const live = await this.service.live();
     if ("refusal" in live) return { kind: "refused" as const, reason: live.refusal };

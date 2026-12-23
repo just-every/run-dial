@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { contract } from "../contract.mjs";
 import { age, connectStripe, hold, mailsTo, moneyRuntime, pay, reported, twoServices } from "./money-week.mjs";
+import { eventInput } from "./native-owner.mjs";
 
 const figures = tile => Object.fromEntries(tile.map(figure => [figure.key, figure.value]));
 
@@ -84,5 +85,46 @@ contract(["PAY-001", "PAY-003", "AGENT-001"], "a business paid in euros has one 
     assert.deepEqual((await owner(`/api/app/bookings/${jon}/invoice`, { currency: "eur" }, "POST", 409)).error.details, ["price_currency_changed"], "a price seen in euros is never invoiced in dollars");
     const both = figures(await reported(r));
     assert.deepEqual([both.revenue, both.revenue_eur, both.refunds_eur, both.net_eur], [6500, 43000, 5000, 42000]);
+  } finally { await r.close(); }
+});
+
+contract(["PAY-005", "PAY-008", "BOOK-011"], "in euros, a receipt names the person who gives the visit, and a visit part paid before the move is never invoiced in full", async () => {
+  const r = await moneyRuntime(), { agent, owner, client } = r;
+  try {
+    await connectStripe(r);
+    await owner("/api/app/payments/currency", { currency: "EUR", fingerprint: (await owner("/api/app/payments/currency?to=EUR")).fingerprint }, "PUT");
+    const { cut } = await twoServices(r);
+    await agent("people.add", { handle: "noor", name: "Noor Haddad", timezone: "Europe/Berlin", title: "Barber", biography: "Cuts.", focusAreas: [], socialProof: [] });
+    const { id } = await agent("event.create", { ...eventInput("shave"), title: "Shave", durationMinutes: 60, slotIncrementMinutes: 60, person: "noor" });
+    await agent("payments.price_set", { id, price: { amountCents: 4000, durationPrices: [] } });
+    await agent("event.publish", { id });
+
+    // Mia is the first person here. Lea pays for a visit to Noor, and Max for one to Mia.
+    const receipt = async email => { for (let tries = 0; tries < 20 && !mailsTo(r, email).some(mail => mail.startsWith("Receipt:")); tries++) await r.scheduled(); return mailsTo(r, email).find(mail => mail.startsWith("Receipt:")); };
+    const lea = await pay(r, await hold(r, "shave", "Lea", "noor")), max = await pay(r, await hold(r, "cut", "Max"));
+    assert.match(await receipt(lea.email), /^Receipt: €40\.00 paid to Noor Haddad$/mu);
+    assert.doesNotMatch(await receipt(lea.email), /Mia Krause/u);
+    assert.match(await receipt(max.email), /paid to Mia Krause$/mu);
+
+    // Nia paid a deposit of 20.10 at the old service. The bill for the rest is the owner's, and the desk takes it.
+    const week = new Date(r.now() + 17 * 86_400_000).toISOString().slice(0, 10), { slots } = await client(`/api/public/book/salon/cut/availability?week=${week}&durationMinutes=60`);
+    const nia = (await owner("/api/app/bookings", { eventTypeId: cut.id, startAt: slots.at(-3).startAt, inviteeTimezone: "Europe/Berlin", name: "Nia", email: "nia@example.invalid", answers: {} })).id;
+    assert.equal((await owner(`/api/app/bookings/${nia}/money`)).invoiceOffer.currency, "eur");
+    await r.db.prepare("UPDATE bookings SET imported=1 WHERE id=?").bind(nia).run();
+    await r.db.prepare("INSERT INTO booking_answers (id,booking_id,question_key,question_label,question_kind,value_json,created_at) VALUES (?,?,'imported_payment','Paid before the move','textarea',?,?)")
+      .bind(nia, nia, JSON.stringify("20.1 EUR through stripe, reference synthetic"), new Date(r.now()).toISOString()).run();
+    assert.equal((await owner(`/api/app/bookings/${nia}/money`)).invoiceOffer, null);
+    assert.deepEqual((await owner(`/api/app/bookings/${nia}/invoice`, { currency: "eur" }, "POST", 409)).error.details, ["paid_before_move"]);
+    await age(r, nia);
+    const { occurrence } = await agent("bookings.read", { id: nia }, "read"), date = occurrence.startAt.slice(0, 10);
+    await agent("bookings.attendance", { id: nia, occurrenceId: occurrence.id, status: "attended", previousMarkedAt: null }, "attendance");
+    const bill = async currency => (await agent("bookings.to_bill", { fromDate: date, throughDate: date, prices: [{ eventTypeId: cut.id, amount: "60" }], currency, taxable: false, dueInDays: 14 }, "read")).others.find(visit => visit.client === "Nia").reason;
+    assert.deepEqual([await bill("EUR"), await bill("USD")], ["part_paid_before_move", "paid_before_move"]);
+    const paidOn = new Date(r.now()).toISOString().slice(0, 10), take = amount => agent("desk_money.record", { id: nia, amount, currency: "EUR", paidOn, method: "cash", another: true }, "desk-money");
+    await take("39.89");
+    assert.equal(await bill("EUR"), "part_paid_at_desk", "one cent is still due");
+    await take("0.01");
+    assert.equal(await bill("EUR"), "desk_payment");
+    assert.deepEqual(figures(await reported(r)), { revenue: 10000, fees: 0, refunds: 0, net: 10000 }, "money from before the move and from the desk is in no Stripe figure");
   } finally { await r.close(); }
 });
