@@ -17,7 +17,8 @@ type Heard = Stop & { told?: boolean; sure?: boolean };
 export class LetterStops {
   constructor(private readonly db: D1Database, private readonly secret: string, private readonly relay?: RelayStops) {}
 
-  /** Adds stops, never lifts one. The first record of a stop keeps its day and words. */
+  /** Adds stops, never lifts one. The latest day somebody said it stands, with its words, so that it outlasts a yes given
+   * to another tool in between. It takes a new place in the list, and the relay is told again. An older one changes nothing. */
   async record(stops: readonly Heard[]) {
     if (!stops.length) return { taken: 0, already: 0, newer_yes: [] };
     const now = new Date().toISOString();
@@ -28,7 +29,7 @@ export class LetterStops {
       this.db.prepare(`INSERT OR REPLACE INTO letter_stops(address, erased, stopped_at, said_to, told_at)
         SELECT COALESCE(e.address, g.email), e.address IS NOT NULL, g.at, CASE WHEN e.address IS NULL THEN g.said_to ELSE '' END, g.told
         FROM (${rows}) g LEFT JOIN letter_stops e ON e.address = g.mark
-        WHERE NOT EXISTS (SELECT 1 FROM letter_stops s WHERE s.address IN (g.email, g.mark) AND (s.lifted_at IS NULL OR s.lifted_at > g.over))
+        WHERE NOT EXISTS (SELECT 1 FROM letter_stops s WHERE s.address IN (g.email, g.mark) AND (s.lifted_at IS NULL AND s.stopped_at >= g.over OR s.lifted_at > g.over))
         ORDER BY g.row RETURNING address`).bind(given),
       this.db.prepare(`SELECT g.email, s.address, s.lifted_at AS yes_at FROM (${rows}) g JOIN letter_stops s ON s.address IN (g.email, g.mark) ORDER BY g.row`).bind(given),
     ]);
@@ -40,7 +41,7 @@ export class LetterStops {
   /** Every exact blocked address is a stop that Dial heard itself, also one from before Dial kept this list. */
   private async gather() {
     const rules = (await this.db.prepare(`SELECT value AS email, created_at AS at FROM blocked_address_rules r WHERE kind = 'email'
-      AND NOT EXISTS (SELECT 1 FROM letter_stops s WHERE s.address = r.value AND (s.lifted_at IS NULL OR s.lifted_at > r.created_at))
+      AND NOT EXISTS (SELECT 1 FROM letter_stops s WHERE s.address = r.value AND (s.lifted_at IS NULL AND s.stopped_at >= r.created_at OR s.lifted_at > r.created_at))
       ORDER BY created_at, id`).all<{ email: string; at: string }>()).results;
     for (let from = 0; from < rules.length; from += STOPS_AT_ONCE)
       await this.record(rules.slice(from, from + STOPS_AT_ONCE).map(({ email, at }) => ({ email: spelled(email), at, said_to: "Dial, under Blocked addresses" })));

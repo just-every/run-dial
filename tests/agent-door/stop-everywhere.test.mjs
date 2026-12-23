@@ -64,13 +64,16 @@ contract("PUBLIC-006", "a stop said elsewhere holds back Dial's letters and noth
     const first = await poll("Lena", "Otto");
     const taken = await take([elsewhere("Lena <LENA@Example.Test>"), elsewhere("nobody"), elsewhere("x@example.test", "soon"), elsewhere("y@example.test", "2026-01-05", " ")]);
     assert.deepEqual(taken, { taken: 1, already: 0, newer_yes: [], unreadable: [{ row: 1, why: "address" }, { row: 2, why: "day" }, { row: 3, why: "said_to" }] });
-    assert.equal((await take([elsewhere(" lena@EXAMPLE.test ", "2026-02-01", "Buoy, by phone")])).already, 1);
-    const lena = { email: person("Lena").email, at: "2026-01-05T23:59:59.999Z", said_to: "Platter, the stop link in a letter" };
+    // Said again later, it is listed again: a tool that had her yes in between must hear of it.
+    const { mark } = await read();
+    assert.equal((await take([elsewhere(" lena@EXAMPLE.test ", "2026-02-01", "Buoy, by phone")])).taken, 1);
+    for (const day of ["2026-02-01", "2026-01-31"]) assert.deepEqual(await take([elsewhere(person("Lena").email, day)]), { taken: 0, already: 1, newer_yes: [], unreadable: [] });
+    const lena = { email: person("Lena").email, at: "2026-02-01T23:59:59.999Z", said_to: "Buoy, by phone" };
     const known = await read();
-    assert.deepEqual(known.stops, [lena], "the first record keeps its day and words");
+    assert.deepEqual([known.stops, (await read(mark)).stops], [[lena], [lena]], "the latest day stands with its words, once");
 
     await r.release();
-    assert.equal(await heldBack(first.id, "Lena"), "This person said on 2026-01-05 that they want no letters (Platter, the stop link in a letter). Nothing was sent.");
+    assert.equal(await heldBack(first.id, "Lena"), "This person said on 2026-02-01 that they want no letters (Buoy, by phone). Nothing was sent.");
     await until("the confirmation and the other invitation", () => to("Lena").length && to("Otto").length);
     // She can still book, also through an agent, and hears about it.
     const booked = await r.book(at(plus(monday, 1), "09:00"), person("Lena"));
@@ -109,6 +112,9 @@ contract("PUBLIC-006", "a stop said elsewhere holds back Dial's letters and noth
     const after = await read();
     assert.deepEqual([after.stops, after.address_unknown, after.mark], [before.stops.filter(stop => stop.email !== email), 1, before.mark]);
     assert.equal((await take([elsewhere(email)])).already, 1);
+    assert.equal((await take([{ ...elsewhere(email), at: new Date().toISOString() }])).taken, 1);
+    const later = await read(after.mark);
+    assert.deepEqual([later.stops, later.address_unknown], [[], 1], "said again, it is still only a mark");
     const rows = JSON.stringify((await (await r.readDatabase()).prepare("SELECT * FROM letter_stops").all()).results);
     assert.ok(!rows.includes(email) && rows.includes(person("Quinn").email));
     assert.match(await heldBack((await poll("Lena")).id, "Lena"), /^This person said on \d{4}-\d\d-\d\d that they want no letters\. Nothing was sent\.$/);
@@ -233,5 +239,28 @@ contract("PUBLIC-006", "the company's mail relay is told of each stop once and a
     assert.equal(told.length, 3);
     await r.scheduled();
     assert.equal(told.length, 3, "the relay answered in time, so it is not told again");
+
+    // Sam says it again later: the relay is told once more. What the relay itself says later is kept and not told back.
+    const sam = person("Sam"), stopOf = async name => (await read()).stops.find(stop => stop.email === person(name).email);
+    await take([elsewhere(sam.email, "2026-03-03", "Buoy, by phone")]);
+    for (let pass = 0; pass < 2; pass++) await r.scheduled();
+    assert.deepEqual(told.slice(3), [{ up: true, stops: [{ email: sam.email, at: "2026-03-03T23:59:59.999Z" }] }]);
+    refusing.add(sam.email);
+    const refused = async (hour, said) => {
+      stopped.set(sam.email, said);
+      const before = asked.length;
+      await ok("bookings.create", write({ eventTypeId: event.id, startAt: at(plus(monday, 1), hour), inviteeTimezone: zone, answers: {}, ...sam }), "dial:book");
+      await until("the relay refuses the visit's mail and is asked why", () => asked.length > before);
+    };
+    await refused("09:00", undefined);
+    await pause(500);
+    assert.equal((await stopOf("Sam")).at, "2026-03-03T23:59:59.999Z", "a stop without a sure day is never later");
+    await refused("10:30", "2026-04-01T10:00:00.000Z");
+    await until("the relay's later day", async () => (await stopOf("Sam")).at === "2026-04-01T10:00:00.000Z");
+    // Blocked in Dial after a stop said elsewhere: that is a later stop too, and it travels.
+    const { mark } = await read(), vera = await owner("blocked-addresses", { kind: "email", value: person("Vera").email });
+    assert.deepEqual((await read(mark)).stops, [{ email: person("Vera").email, at: vera.createdAt, said_to: "Dial, under Blocked addresses" }]);
+    await r.scheduled();
+    assert.deepEqual(told.slice(4), [{ up: true, stops: [{ email: person("Vera").email, at: vera.createdAt }] }]);
   } finally { await r.close(); }
 });

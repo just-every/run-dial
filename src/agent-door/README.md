@@ -1107,8 +1107,10 @@ same two calls as the others:
   recorded them: its own, taken ones and those learned from the mail relay. Save
   `mark` and give it as `since` the next time. Repeat while `more` is true.
 - `dial.stops.take` (`stops:write`) records stops from elsewhere, up to 1000 in one
-  call, with the day and the words of the first record. Repeating is safe. Give
-  `since` to get Dial's own new stops in the same answer.
+  call. Repeating is safe: the same or an earlier time counts as `already`. When the
+  person says stop again later, Dial keeps the later time and its words, counts it as
+  `taken` and lists it again after every mark, so that a tool that had their yes in
+  between hears of it. Give `since` to get Dial's own new stops in the same answer.
 
 A taken stop is milder than `dial.clients.stop`. It holds back letters only:
 
