@@ -54,10 +54,10 @@ export class Entitlements {
   if(!row||row.product_id!==productId||row.purchaser_email_folded!==emailFold||row.account_id!==live.accountId||row.state==='erased')return {kind:"refused" as const,reason:"purchase_unavailable"};
   const params:Record<string,string>={mode:product.kind==="membership"?"subscription":"payment",customer_email:emailFold,success_url:new URL(returnPath,this.runtime.APP_URL).toString()+"?purchase={CHECKOUT_SESSION_ID}",cancel_url:this.runtime.APP_URL,"line_items[0][quantity]":"1","line_items[0][price_data][currency]":row.currency,"line_items[0][price_data][unit_amount]":String(row.amount_cents),"line_items[0][price_data][product_data][name]":product.name,"metadata[dial_entitlement_id]":row.id};
   if(product.kind==="membership"){params["line_items[0][price_data][recurring][interval]"]="month";params["subscription_data[metadata][dial_entitlement_id]"]=row.id;}
-  // Only a settled payment activates credit, so outside US dollars Checkout offers no method that settles days later.
-  if(row.currency!=="usd")Object.assign(params,withoutDelayedMethods(row.currency,product.kind==="membership"?"setup":"payment"));
   // Stripe mails the receipt. A subscription takes no address here; its invoices follow the owner's Stripe settings.
   else params["payment_intent_data[receipt_email]"]=emailFold;
+  // Only a settled payment activates credit, so outside US dollars Checkout offers no method that settles days later.
+  if(row.currency!=="usd")Object.assign(params,withoutDelayedMethods(row.currency,product.kind==="membership"?"setup":"payment"));
   const session=await live.api.createCheckoutSession(live.accountId,params,`dial-entitlement-${row.id}`);
   if(!session.url&&row.state==='pending')throw Error("purchase_checkout_unavailable");
   await this.db.prepare("UPDATE payment_entitlements SET checkout_session_id=?,updated_at=? WHERE id=? AND state='pending'").bind(session.id,now,row.id).run();

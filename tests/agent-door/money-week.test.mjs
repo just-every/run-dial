@@ -58,6 +58,12 @@ contract(["PAY-001", "PAY-003", "AGENT-001"], "a business paid in euros has one 
     for (const amount of ["€60.00", "€30.00", "€90.00", "€40.00"]) assert.ok(sent.includes(amount), `a mail states ${amount}`);
     assert.doesNotMatch(sent, /\$\d|USD/u);
 
+    // A package is sold in euros too, and Stripe mails its receipt.
+    const pack = await owner(`/api/app/event-types/${cut.id}/products`, { kind: "package", name: "Five cuts", sessions: 5, amountCents: 25000, validityDays: 180, currency: "eur" });
+    await client(`/api/public/book/salon/cut/products/${pack.id}/purchase`, { email: anna.email, idempotencyKey: crypto.randomUUID(), currency: "eur" });
+    const sale = stripe.calls("/v1/checkout/sessions").at(-1);
+    assert.deepEqual([sale["line_items[0][price_data][currency]"], sale["payment_intent_data[receipt_email]"], sale["excluded_payment_method_types[0]"]], ["eur", anna.email, "sepa_debit"]);
+
     // The owner changes to US dollars. Open money stays in euros, new business is in dollars, and nothing is added up across them.
     // Ida was booked by the owner and pays an invoice; Jon was too, and has none yet.
     const booked = async (name, days) => {

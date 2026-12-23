@@ -59,6 +59,8 @@ async function checkoutSessions(db: D1Database, url: URL, method: string, form: 
     const items = [...new Set([...form.keys()].map(name => /^line_items\[(\d+)\]/.exec(name)?.[1]).filter(Boolean))];
     // The current Checkout API uses allowed_payment_method_types, and rejects the old parameter.
     if ([...form.keys()].some(name => name.startsWith("payment_method_types[")) || !form.get("success_url")?.includes("{CHECKOUT_SESSION_ID}")) return stripeError(400, "parameter_invalid");
+    // Stripe takes payment_intent_data in payment mode only.
+    if (mode !== "payment" && [...form.keys()].some(name => name.startsWith("payment_intent_data["))) return stripeError(400, "parameter_invalid");
     const currency = mode === "setup" ? form.get("currency") : form.get(`line_items[${items[0]}][price_data][currency]`);
     if (!sold.includes(currency ?? "") || ((mode === "payment" || mode === "subscription") ? !items.length || items.some(index => form.get(`line_items[${index}][price_data][currency]`) !== currency) : mode !== "setup" || items.length)) return stripeError(400, "parameter_invalid");
     const sessionId = `cs_test_wire${crypto.randomUUID().replaceAll("-", "")}`;
