@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { errorMessage, publicApi } from "../../../api/client";
-import { formatUsd } from "../../../shared/event-price";
+import { moneyIn } from "../../../shared/currency";
+
+// Dial calculates United States sales tax only, always in US dollars.
+const shown = moneyIn("usd");
 
 export type TaxQuote = { taxCents: number; summary: string | null; dueNowCents: number; dueNowTaxCents: number; dueNowTotalCents: number; balanceTotalCents: number };
 export type BillingAddress = { line1: string; city: string; state: string; postalCode: string; country: "US" };
@@ -43,7 +46,7 @@ export function BillingTax({ tax, disabled, error }: { tax: ReturnType<typeof us
     {field("City", "city", { autoComplete: "billing address-level2", maxLength: 100 })}
     {field("State", "state", { autoComplete: "billing address-level1", maxLength: 2, placeholder: "NY" })}
     {field("ZIP code", "postalCode", { autoComplete: "billing postal-code", inputMode: "numeric", maxLength: 10 })}
-    <p className="pb-tax-line" role="status">{tax.quoting ? "Calculating sales tax…" : tax.quote ? tax.quote.dueNowTaxCents > 0 ? `Sales tax: ${formatUsd(tax.quote.dueNowTaxCents)}${tax.quote.summary ? ` (${tax.quote.summary})` : ""} · Due now: ${formatUsd(tax.quote.dueNowTotalCents)}` : `No sales tax applies to this address. Due now: ${formatUsd(tax.quote.dueNowTotalCents)}` : "Enter your billing address to see the sales tax before you pay."}</p>
+    <p className="pb-tax-line" role="status">{tax.quoting ? "Calculating sales tax…" : tax.quote ? tax.quote.dueNowTaxCents > 0 ? `Sales tax: ${shown(tax.quote.dueNowTaxCents)}${tax.quote.summary ? ` (${tax.quote.summary})` : ""} · Due now: ${shown(tax.quote.dueNowTotalCents)}` : `No sales tax applies to this address. Due now: ${shown(tax.quote.dueNowTotalCents)}` : "Enter your billing address to see the sales tax before you pay."}</p>
     {tax.error || error ? <p className="pb-field-error">{tax.error || error}</p> : null}
   </fieldset>;
 }

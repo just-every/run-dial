@@ -95,7 +95,7 @@ Every table is listed below. Native B/Q/O children are explicitly discovered and
 | `event_questions` | Host-authored configuration, schedule or calendar data: H; retained, not invitee-owned. No invitee attachment ownership. | E | `migrations/core/0001_configuration_spine.sql` |
 | `event_schedule_bindings` | Host-authored event schedule assignment: H; retained. | E | `migrations/core/0055_availability_controls.sql` |
 | `event_type_payment_terms` | Host-authored configuration: H; deposit, balance due time, cancellation window and fee amounts, retained, not invitee-owned. | E | `migrations/core/0069_deposits_refunds_fees.sql` |
-| `event_type_prices` | Host-authored configuration: H; USD prices per event and duration, retained, not invitee-owned. | E | `migrations/core/0068_stripe_payments.sql` |
+| `event_type_prices` | Host-authored configuration: H; prices and their currency per event and duration, retained, not invitee-owned. | E | `migrations/core/0068_stripe_payments.sql` |
 | `event_types` | Host-authored configuration, schedule or calendar data: H; retained, not invitee-owned. No invitee attachment ownership. | E | `migrations/core/0001_configuration_spine.sql` |
 | `ext_custom_field_definitions` | Host-authored labels/options: H; no per-invitee values. Retained. | E | `migrations/core/0034_extension_custom_fields.sql` |
 | `ext_custom_field_values` | Yes: B/Q explicitly delete subject annotations. Event-type and control-person values remain. | E | `migrations/core/0034_extension_custom_fields.sql` |
@@ -183,7 +183,7 @@ Every table is listed below. Native B/Q/O children are explicitly discovered and
 | `operator_sessions` | Yes: O deletes revoked legacy sessions. | X | `migrations/core/0001_configuration_spine.sql` |
 | `operator_setup_identity` | Protected setup-owner identity and first-run completion: H; explicit hold preserves installation access. | E | `migrations/core/0013_operator_access.sql` |
 | `operators` | Yes before removal; O replaces email with anonymous author stub and keeps foreign-key authorship of unrelated facts. | E | `migrations/core/0001_configuration_spine.sql` |
-| `payment_settings` | Host configuration: Stripe Tax on or off and the business name on receipts and invoices; no invitee data. | E | `migrations/core/0070_sales_tax_receipts_invoices.sql` |
+| `payment_settings` | Host configuration: the currency payments are taken in, Stripe Tax on or off and the business name on receipts and invoices; no invitee data. | E | `migrations/core/0070_sales_tax_receipts_invoices.sql` |
 | `person_erasure_locks` | Yes: temporary email admission; removed under the transfer guard before success. Failure retains a visible resumable admission and blocks export. | X | `migrations/core/0035_person_erasure.sql` |
 | `person_erasure_receipts` | A: counts/time/local completion and associated-operator-retained status at completion only, with separate calendar state, the counts of saved cards Stripe detached and could not be asked to detach (PAY-003), and the counts of the payer's observed Stripe customers and pending Checkout sessions left in the host's Stripe account (D7; Customer count null before 0071, Checkout count null before 0074). | E | `migrations/core/0035_person_erasure.sql`, `0036_person_record_erasure.sql`, `0069_deposits_refunds_fees.sql`, `0071_erasure_stripe_customers.sql` |
 | `profile_focus_areas` | Host-authored configuration, schedule or calendar data: H; retained, not invitee-owned. No invitee attachment ownership. | E | `migrations/core/0001_configuration_spine.sql` |

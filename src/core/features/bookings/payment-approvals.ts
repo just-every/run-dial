@@ -1,4 +1,4 @@
-import { approvalCardSetup } from "../payments";
+import { approvalCardSetup, heldClaim } from "../payments";
 import { nowIso } from "../../shared/ids";
 import { approvalAuditIds, approvalPayment, type ApprovalPayment, type StripeEvent } from "../payments";
 import { StripeApiError, type CheckoutSession } from "../payments";
@@ -7,14 +7,14 @@ import type { PaymentsService, Quote } from "../payments";
 import type { WebhookResult } from "../payments";
 import type { BookingClaim, BookingEmail } from "./types";
 import type { ApprovalRequest, ApprovalsRepository } from "./approvals";
-import { paymentMailFacts } from "./money-presentation";
+import { paymentMailFacts, type PaymentMailLines } from "./money-presentation";
 import { ApprovalPaymentCommands } from "./approval-payment-commands";
 
 type Dependencies = {
   repository: ApprovalsRepository; payments: PaymentsService;
   notices(claim: BookingClaim, state: "pending" | "declined" | "expired", expiresAt?: string, reason?: string): Promise<BookingEmail[]>;
   available(request: ApprovalRequest, claim: BookingClaim): Promise<boolean>;
-  confirmationEmails(claim: BookingClaim, payment: ReturnType<typeof paymentMailFacts>): Promise<BookingEmail[]>;
+  confirmationEmails(claim: BookingClaim, payment: PaymentMailLines): Promise<BookingEmail[]>;
 };
 /** A paid request is an authorization, never a booking. Only the winning signed capture fact converts it. */
 export class PaymentApprovals {
@@ -30,7 +30,7 @@ export class PaymentApprovals {
       const payment = approvalPayment(request.paymentJson);
       if (!payment || !await this.commands.live(request,payment)) return {kind:"processed"};
       if (event.type==="payment_intent.succeeded") {
-        if (object.id!==payment.paymentIntentId || object.currency!=="usd" || object.amount_received!==payment.amountCents) return {kind:"rejected"};
+        if (object.id!==payment.paymentIntentId || object.currency!==payment.currency || object.amount_received!==payment.amountCents) return {kind:"rejected"};
         if (payment.state==="void_pending" || payment.state==="refund_pending") { await this.commands.recover(request); return {kind:"processed"}; }
         if (payment.state!=="capture_pending") return {kind:"rejected"};
         const captured = {...payment,capturedCents:payment.amountCents};
@@ -59,13 +59,13 @@ export class PaymentApprovals {
       if (!checkout || object.mode!=="setup" || object.status!=="complete" || typeof object.setup_intent!=="string" || !claim.money.consent) return {kind:"rejected"};
       const setup = await api.getSetupIntent(hold.accountId,object.setup_intent);
       if (setup.status!=="succeeded" || !setup.customer || !setup.payment_method) return {kind:"rejected"};
-      payment={holdId:hold.id,mode:"setup",amountCents:0,accountId:hold.accountId,paymentIntentId:null,setupIntentId:setup.id,customerId:setup.customer,paymentMethodId:setup.payment_method,state:"authorized",authorizedAt:nowIso(),audit:approvalAuditIds()};
+      payment={holdId:hold.id,mode:"setup",amountCents:0,currency:hold.currency,accountId:hold.accountId,paymentIntentId:null,setupIntentId:setup.id,customerId:setup.customer,paymentMethodId:setup.payment_method,state:"authorized",authorizedAt:nowIso(),audit:approvalAuditIds()};
     } else {
       const id = checkout ? object.payment_intent : object.id;
       if (typeof id!=="string") return {kind:"rejected"};
       const intent = await api.getPaymentIntent(hold.accountId,id);
-      if (intent.id!==id || intent.status!=="requires_capture" || intent.capture_method!=="manual" || intent.amount!==hold.amountCents || intent.amount_capturable!==hold.amountCents || intent.amount_received!==0 || intent.currency!=="usd") return {kind:"rejected"};
-      payment={holdId:hold.id,mode:"payment",amountCents:hold.amountCents,accountId:hold.accountId,paymentIntentId:id,setupIntentId:null,customerId:intent.customer,paymentMethodId:intent.payment_method,state:claim.money.consent?"setup_pending":"authorized",saveCard:Boolean(claim.money.consent),setupExpiresAt:hold.expiresAt,consentVersion:claim.money.consent?.version,authorizedAt:nowIso(),audit:approvalAuditIds()};
+      if (intent.id!==id || intent.status!=="requires_capture" || intent.capture_method!=="manual" || intent.amount!==hold.amountCents || intent.amount_capturable!==hold.amountCents || intent.amount_received!==0 || intent.currency!==hold.currency) return {kind:"rejected"};
+      payment={holdId:hold.id,mode:"payment",amountCents:hold.amountCents,currency:hold.currency,accountId:hold.accountId,paymentIntentId:id,setupIntentId:null,customerId:intent.customer,paymentMethodId:intent.payment_method,state:claim.money.consent?"setup_pending":"authorized",saveCard:Boolean(claim.money.consent),setupExpiresAt:hold.expiresAt,consentVersion:claim.money.consent?.version,authorizedAt:nowIso(),audit:approvalAuditIds()};
     }
     const late = hold.expiresAt<=nowIso();
     const expires = new Date(Math.min(Date.parse(claim.selection.startAt),Date.now()+claim.money.approval.windowHours*3600000)).toISOString();
@@ -127,12 +127,12 @@ export class PaymentApprovals {
     else await this.commands.recover(request);
   }
   async resume(hold: PaymentHold) {
-    const claim = JSON.parse(hold.claimJson!) as BookingClaim, money = claim.money!;
+    const claim = heldClaim(hold)!, money = claim.money!;
     const quote: Quote = {kind:"available",mode:hold.kind,amountCents:hold.amountCents,snapshot:money.snapshot,saveCard:Boolean(money.consent),taxRequired:money.snapshot.taxCents>0,accountId:hold.accountId,achEnabled:false};
     const session = await this.deps.payments.openCheckout({holdId:hold.id,quote,eventTitle:claim.event.title,durationMinutes:(Date.parse(claim.selection.endAt)-Date.parse(claim.selection.startAt))/60000,returnUrl:money.approval!.returnUrl,customerEmail:claim.invitee.email,approval:true,createdAt:hold.createdAt});
     const balanceUrl = money.balanceSalt ? new URL(`/manage/balance/${await this.deps.payments.money.balanceToken(money.balanceSalt)}`,new URL(money.manageUrl!).origin).toString() : undefined;
-    const facts = paymentMailFacts({amountCents:hold.amountCents,reference:session.id,snapshot:money.snapshot,businessName:(await this.deps.payments.settings()).effectiveBusinessName,...(balanceUrl?{balanceUrl}:{})},claim.selection.startAt);
-    await this.deps.payments.attachCheckout(hold.id,session,{...claim,emails:await this.deps.confirmationEmails(claim,facts)});
+    const paid = {amountCents:hold.amountCents,reference:session.id,snapshot:money.snapshot,businessName:(await this.deps.payments.settings()).effectiveBusinessName,...(balanceUrl?{balanceUrl}:{})};
+    await this.deps.payments.attachCheckout(hold.id,session,{...claim,emails:await this.deps.confirmationEmails(claim,language=>paymentMailFacts(paid,claim.selection.startAt,language))});
     return this.deps.payments.holdForNonce(hold.nonceId);
   }
   async expireHold(initial: PaymentHold) {

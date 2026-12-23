@@ -8,7 +8,8 @@ import { apiError, discardRequestBody, providerCallbackMaxBytes, providerCallbac
 import { validate } from "../../shared/validation";
 import { stripeCallbackPath, stripeWebhookPath } from "./config";
 import { eventPriceInputSchema } from "./pricing";
-import { paymentTermsInputSchema, termsRefusalMessages } from "./terms";
+import { formatMoney, minimumText } from "../../shared/currency";
+import { paymentTermsInputSchema, termsRefusalMessage } from "./terms";
 import { billingAddressSchema } from "./tax";
 import type { MoneyRefusal } from "./money-service";
 
@@ -38,7 +39,9 @@ export const paymentRoutes = new Hono<AppEnvironment>()
   })
   .delete("/api/app/payments/stripe", async context => context.json(await context.get("services").payments.connection.disconnect()))
   .put("/api/app/payments/stripe/ach", validate("json", z.object({ enabled: z.boolean() }).strict()), async context => {
-    if (!await context.get("services").payments.setAch(context.req.valid("json").enabled)) return apiError(context, 409, "stripe_not_connected", "Connect Stripe before choosing payment methods.");
+    const { enabled } = context.req.valid("json"), { payments } = context.get("services");
+    if (enabled && await payments.currency.current() !== "usd") return apiError(context, 409, "ach_usd_only", "ACH Direct Debit is for payments in US dollars only.");
+    if (!await payments.setAch(enabled)) return apiError(context, 409, "stripe_not_connected", "Connect Stripe before choosing payment methods.");
     return context.json(await context.get("services").payments.connection.status());
   })
   .get("/api/app/event-types/:id/price", validate("param", eventSchema), async context => {
@@ -52,7 +55,8 @@ export const paymentRoutes = new Hono<AppEnvironment>()
     if (event.groupCapacity != null && (input.amountCents !== null || input.durationPrices.length > 0)) return apiError(context, 409, "group_payment_unsupported", groupConfigurationMessages.group_payment_unsupported);
     const result = await context.get("services").payments.savePrice(event, context.req.valid("json"));
     if (result.kind === "deposit_conflict") return apiError(context, 409, "deposit_conflict", "The saved deposit must stay below every price. Change the deposit first.", ["deposit"]);
-    return result.kind === "saved" ? context.json(result.price) : apiError(context, 400, "invalid_price", "Price each offered duration at least $0.50, or set one event price.", ["durationPrices"]);
+    if (result.kind === "refused_amount") return apiError(context, 400, result.code, result.message, ["amountCents"]);
+    return result.kind === "saved" ? context.json(result.price) : apiError(context, 400, "invalid_price", `Price each offered duration at least ${minimumText(result.currency)}, or set one event price.`, ["durationPrices"]);
   })
   // PAY-003: the event type's deposit, balance due time and cancellation policy with its fees.
   .get("/api/app/event-types/:id/payment-terms", validate("param", eventSchema), async context => {
@@ -65,13 +69,25 @@ export const paymentRoutes = new Hono<AppEnvironment>()
     const input = context.req.valid("json");
     if (event.groupCapacity != null && (input.deposit.kind !== "none" || input.lateCancelFeeCents > 0 || input.noShowFeeCents > 0)) return apiError(context, 409, "group_payment_unsupported", groupConfigurationMessages.group_payment_unsupported);
     const result = await context.get("services").payments.saveTerms(event, context.req.valid("json"));
-    return result.kind === "saved" ? context.json(result.terms) : apiError(context, 400, result.refusal, termsRefusalMessages[result.refusal]);
+    return result.kind === "saved" ? context.json(result.terms) : apiError(context, 400, result.refusal, termsRefusalMessage(result.refusal, result.currency));
   })
   // PAY-005: Stripe Tax on or off, and the business name receipts and invoices carry.
   .get("/api/app/payments/settings", async context => context.json(await context.get("services").payments.settings()))
   .put("/api/app/payments/settings", validate("json", z.object({ taxEnabled: z.boolean(), businessName: z.string().trim().max(120).nullable() }).strict()), async context => {
     const input = context.req.valid("json");
-    await context.get("services").payments.saveSettings({ taxEnabled: input.taxEnabled, businessName: input.businessName || null });
+    if (!await context.get("services").payments.saveSettings({ taxEnabled: input.taxEnabled, businessName: input.businessName || null })) return apiError(context, 409, "tax_usd_only", "Dial calculates United States sales tax only, for payments in US dollars. Nothing was saved.", ["taxEnabled"]);
+    return context.json(await context.get("services").payments.settings());
+  })
+  // PAY-001: the installation's one currency. The owner sees what a change touches, and saves against that same list.
+  .get("/api/app/payments/currency", validate("query", z.object({ to: z.string().max(8) }).strict()), async context => {
+    const result = await context.get("services").payments.currency.preview(context.req.valid("query").to);
+    return result.kind === "preview" ? context.json(result.preview) : apiError(context, 400, "currency_unsupported", result.message, ["to"]);
+  })
+  .put("/api/app/payments/currency", validate("json", z.object({ currency: z.string().max(8), fingerprint: z.string().length(64) }).strict()), async context => {
+    const input = context.req.valid("json"), result = await context.get("services").payments.currency.change(input.currency, input.fingerprint);
+    if (result.kind === "refused") return apiError(context, 400, "currency_unsupported", result.message, ["currency"]);
+    if (result.kind === "blocked") return apiError(context, 409, "currency_blocked", result.preview.blocks.join(" "), ["currency"]);
+    if (result.kind === "changed") return apiError(context, 409, "currency_preview_changed", "Prices or open payments changed since you looked. Check the list again.", ["fingerprint"]);
     return context.json(await context.get("services").payments.settings());
   })
   .post("/api/app/bookings/:id/invoice", validate("param", bookingSchema), validate("json", z.object({ billingAddress: billingAddressSchema.optional() }).strict()), async context => {
@@ -93,7 +109,7 @@ export const paymentRoutes = new Hono<AppEnvironment>()
     const result = await context.get("services").payments.money.refund(id, context.get("session").id, context.req.valid("json"));
     if (result.kind === "not_found") return apiError(context, 404, "booking_not_found", "The booking does not exist.");
     if (result.kind === "refused") return apiError(context, 409, "payments_unavailable", moneyRefusalMessages[result.reason], [result.reason]);
-    if (result.kind === "exceeds_refundable") return apiError(context, 400, "refund_exceeds_paid", `At most ${(result.refundableCents / 100).toFixed(2)} USD can still be refunded.`, ["amountCents"]);
+    if (result.kind === "exceeds_refundable") return apiError(context, 400, "refund_exceeds_paid", `At most ${formatMoney(result.refundableCents, result.currency)} can still be refunded.`, ["amountCents"]);
     if (result.kind === "key_reused") return apiError(context, 409, "idempotency_key_reused", "Start a new refund.");
     return context.json({ money: (await context.get("services").bookings.getForOperator(id))?.money ?? null });
   })

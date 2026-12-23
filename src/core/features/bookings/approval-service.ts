@@ -1,6 +1,6 @@
 import { PaymentApprovals } from "./payment-approvals";
 import { approvalPayment, publicApprovalPayment } from "../payments";
-import type { PaymentMailFacts } from "./money-presentation";
+import type { PaymentMailLines } from "./money-presentation";
 import { approvalMail, type ApprovalRequest, type ApprovalSettings } from "./approvals";
 import type { BookingsRepository } from "./repository";
 import type { AvailabilityService } from "../availability";
@@ -21,7 +21,7 @@ type ConfirmationInput = {
     manageToken: string;
     bookingId: string;
     calendarRequired?: boolean;
-    payment?: PaymentMailFacts;
+    payment?: PaymentMailLines;
 };
 type Dependencies = {
     repository: BookingsRepository;
@@ -122,6 +122,6 @@ export class ApprovalService {
         }
         const payment=publicApprovalPayment(approvalPayment(request.paymentJson));
         const state = request.state === "pending" && !payment && request.expiresAt <= nowIso() ? "expired" : request.state;
-        return { kind: "found", booking: { approval: { state, expiresAt: request.expiresAt,...(payment?{paymentState:payment.state,saveCard:payment.saveCard,amountCents:payment.amountCents,capturedCents:payment.capturedCents,refundedCents:payment.refundedCents,mode:payment.mode}:{}) }, event: { eventTitle: request.eventTitle, durationMinutes: (Date.parse(request.endAt) - Date.parse(request.startAt)) / 60000 }, host: { name: profile.name, timezone: profile.timezone }, occurrence: { startAt: request.startAt, endAt: request.endAt }, inviteeTimezone: "UTC", location: { label: "Shown after approval", state: "pending" }, calendarState: "not_required", meetingState: "not_required", manageUrl: new URL(`/manage/${token}`, this.deps.runtime.APP_URL).toString(), icsUrl: "", state: state === "pending" ? "pending_approval" : state === "approved" ? "expired" : state } };
+        return { kind: "found", booking: { approval: { state, expiresAt: request.expiresAt,...(payment?{paymentState:payment.state,saveCard:payment.saveCard,amountCents:payment.amountCents,currency:payment.currency,capturedCents:payment.capturedCents,refundedCents:payment.refundedCents,mode:payment.mode}:{}) }, event: { eventTitle: request.eventTitle, durationMinutes: (Date.parse(request.endAt) - Date.parse(request.startAt)) / 60000 }, host: { name: profile.name, timezone: profile.timezone }, occurrence: { startAt: request.startAt, endAt: request.endAt }, inviteeTimezone: "UTC", location: { label: "Shown after approval", state: "pending" }, calendarState: "not_required", meetingState: "not_required", manageUrl: new URL(`/manage/${token}`, this.deps.runtime.APP_URL).toString(), icsUrl: "", state: state === "pending" ? "pending_approval" : state === "approved" ? "expired" : state } };
     }
 }

@@ -18,6 +18,7 @@ const messages: Record<string, readonly [string, string]> = {
   income_account_required: ["Choose and save a QuickBooks income account before exporting.", "Use Choose income account, then Save income account."],
   accounting_custom_transaction_numbers_required: ["Dial needs QuickBooks custom transaction numbers to be enabled before exporting.", "Verify that custom transaction numbers are ON in QuickBooks, then export after QuickBooks reports them enabled."],
   accounting_usd_company_required: ["Dial can export only when QuickBooks reports US dollars as the company’s home currency.", "Verify the company settings with your accountant or administrator; use Download payments CSV for an incompatible company."],
+  accounting_usd_payments_only: ["Dial exports payments in US dollars only, and none of yours are.", "Use Download payments CSV, which states the currency of every payment."],
   accounting_tax_mapping_required: ["This export includes payments with tax, which Dial cannot yet send to QuickBooks.", "Download payments CSV for separate accounting review."],
   accounting_recovery_mismatch: ["Dial found conflicting QuickBooks receipt details and stopped this export for review.", "Ask your accountant or administrator to review the receipts and references; Download payments CSV can help."],
   accounting_receipt_missing: ["QuickBooks did not return a receipt reference, so Dial cannot confirm this export.", "Keep the same company and connection; check availability, then use Export again so Dial can look for the existing receipt."],
@@ -74,6 +75,7 @@ export function actionFeedback(cause: unknown, action: Action): Feedback {
 
 export const statusSchema = z.object({ state: z.enum(["connected", "disconnected", "unhealthy", "reauthorization_required"]), configured: z.boolean(), incomeAccountId: z.string().nullable(), reason: z.string().nullable() });
 export const rowsSchema = z.object({ rows: z.array(z.object({ bookingId: z.string(), eventTitle: z.string(), inviteeName: z.string(), processorRef: z.string().nullable(), amountCents: z.number(), kind: z.string(), currency: z.string(), status: z.string(), disagreement: z.number(), exported: z.boolean() })) });
+export const settingsSchema = z.object({ currency: z.string() });
 export const accountsSchema = z.object({ accounts: z.array(z.object({ id: z.string(), name: z.string() })) });
 export const exportsSchema = z.object({ exports: z.array(z.object({ state: z.string() })) });
 export const acknowledgementSchema = z.object({ resolved: z.boolean() });

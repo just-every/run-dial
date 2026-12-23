@@ -32,7 +32,7 @@ export class Reconciliation {
     if (!intent) return { kind: "ignored" as const };
     const booking = await this.booking(intent,event.account);
     if (!booking) return { kind: "ignored" as const };
-    if (object.currency !== "usd") return {kind:"rejected" as const};
+    if (object.currency !== booking.currency) return {kind:"rejected" as const};
     const entries: Array<{kind:string;ref:string;amount:number;status:string;flag:number;currency?:string}> = [];
     if (event.type === "charge.refunded") {
       const embedded = object.refunds as {data?:Array<Record<string,unknown>>;has_more?:boolean}|undefined;
@@ -41,7 +41,7 @@ export class Reconciliation {
       if(!refunds)return {kind:"rejected" as const};
       for (const refund of refunds) {
         if (!ref(refund.id) || !Number.isInteger(refund.amount) || Number(refund.amount)<0 || !["succeeded","pending","failed","canceled"].includes(String(refund.status))) return {kind:"rejected" as const};
-        if (refund.currency!=="usd" || ref(refund.payment_intent)!==intent) return {kind:"rejected" as const};
+        if (refund.currency!==booking.currency || ref(refund.payment_intent)!==intent) return {kind:"rejected" as const};
         const local = await this.db.prepare("SELECT id FROM payment_movements WHERE processor_ref=? AND kind='refund'").bind(refund.id).first();
         entries.push({kind:"refund",ref:String(refund.id),amount:Number(refund.amount),status:String(refund.status),flag:local?0:1});
       }
@@ -56,14 +56,14 @@ export class Reconciliation {
     }
     if (!entries.length) return {kind:"ignored" as const};
     const now=nowIso();
-    await this.db.batch(entries.map(entry=>this.db.prepare(`INSERT INTO payment_processor_facts(id,booking_id,account_id,kind,processor_ref,source_ref,amount_cents,status,disagreement,event_created,created_at,updated_at,currency) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(account_id,kind,processor_ref,booking_id) DO UPDATE SET currency=excluded.currency,status=excluded.status,disagreement=CASE WHEN payment_processor_facts.resolved_at IS NOT NULL THEN 0 ELSE excluded.disagreement END,amount_cents=excluded.amount_cents,event_created=excluded.event_created,updated_at=excluded.updated_at WHERE excluded.event_created>payment_processor_facts.event_created OR (excluded.event_created=payment_processor_facts.event_created AND payment_processor_facts.status NOT IN ('won','lost','succeeded','failed','canceled'))`).bind(createId(),booking.id,event.account,entry.kind,entry.ref,intent,entry.amount,entry.status,entry.flag,event.created ?? 0,now,now,entry.currency??"usd")));
+    await this.db.batch(entries.map(entry=>this.db.prepare(`INSERT INTO payment_processor_facts(id,booking_id,account_id,kind,processor_ref,source_ref,amount_cents,status,disagreement,event_created,created_at,updated_at,currency) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(account_id,kind,processor_ref,booking_id) DO UPDATE SET currency=excluded.currency,status=excluded.status,disagreement=CASE WHEN payment_processor_facts.resolved_at IS NOT NULL THEN 0 ELSE excluded.disagreement END,amount_cents=excluded.amount_cents,event_created=excluded.event_created,updated_at=excluded.updated_at WHERE excluded.event_created>payment_processor_facts.event_created OR (excluded.event_created=payment_processor_facts.event_created AND payment_processor_facts.status NOT IN ('won','lost','succeeded','failed','canceled'))`).bind(createId(),booking.id,event.account,entry.kind,entry.ref,intent,entry.amount,entry.status,entry.flag,event.created ?? 0,now,now,entry.currency??booking.currency)));
     return {kind:"processed" as const};
   }
-  private booking(intent:string,account:string){return this.db.prepare(`SELECT booking_id AS id,amount_cents AS amountCents FROM booking_payments WHERE payment_intent_id=? AND account_id=? UNION SELECT booking_id AS id,amount_cents AS amountCents FROM payment_movements WHERE processor_ref=? AND account_id=? LIMIT 1`).bind(intent,account,intent,account).first<{id:string;amountCents:number}>();}
+  private booking(intent:string,account:string){return this.db.prepare(`SELECT booking_id AS id,amount_cents AS amountCents,currency FROM booking_payments WHERE payment_intent_id=? AND account_id=? UNION SELECT booking_id AS id,amount_cents AS amountCents,currency FROM payment_movements WHERE processor_ref=? AND account_id=? LIMIT 1`).bind(intent,account,intent,account).first<{id:string;amountCents:number;currency:string}>();}
   async resolve(bookingId:string,processorRef:string,operatorId:string){return (await this.db.prepare("UPDATE payment_processor_facts SET disagreement=0,resolved_at=?,resolved_by=? WHERE booking_id=? AND processor_ref=? AND disagreement=1 AND kind='refund'").bind(nowIso(),operatorId,bookingId,processorRef).run()).meta.changes===1;}
   async rows() {
-    const rows = (await this.db.prepare(`SELECT b.id AS bookingId,b.event_title AS eventTitle,b.invitee_name AS inviteeName,p.payment_intent_id AS processorRef,p.amount_cents AS amountCents,p.paid_at AS paidAt,'charge' AS kind,'succeeded' AS status,0 AS disagreement,'usd' AS currency FROM booking_payments p JOIN bookings b ON b.id=p.booking_id
-      UNION ALL SELECT b.id,b.event_title,b.invitee_name,m.processor_ref,m.amount_cents,m.updated_at,m.kind,m.status,0,'usd' FROM payment_movements m JOIN bookings b ON b.id=m.booking_id
+    const rows = (await this.db.prepare(`SELECT b.id AS bookingId,b.event_title AS eventTitle,b.invitee_name AS inviteeName,p.payment_intent_id AS processorRef,p.amount_cents AS amountCents,p.paid_at AS paidAt,'charge' AS kind,'succeeded' AS status,0 AS disagreement,p.currency FROM booking_payments p JOIN bookings b ON b.id=p.booking_id
+      UNION ALL SELECT b.id,b.event_title,b.invitee_name,m.processor_ref,m.amount_cents,m.updated_at,m.kind,m.status,0,m.currency FROM payment_movements m JOIN bookings b ON b.id=m.booking_id
       UNION ALL SELECT b.id,b.event_title,b.invitee_name,f.processor_ref,f.amount_cents,f.updated_at,f.kind,f.status,f.disagreement,f.currency FROM payment_processor_facts f JOIN bookings b ON b.id=f.booking_id WHERE NOT EXISTS (SELECT 1 FROM payment_movements m WHERE m.processor_ref=f.processor_ref AND f.kind='refund') ORDER BY paidAt DESC`).all<{bookingId:string;eventTitle:string;inviteeName:string;processorRef:string;amountCents:number;paidAt:string;kind:string;status:string;disagreement:number;currency:string}>()).results;
     const exports=(await this.db.prepare("SELECT payment_ref FROM accounting_exports WHERE state='exported'").all<{payment_ref:string}>()).results;
     return rows.map(row=>({...row,exported:exports.some(e=>e.payment_ref===row.processorRef)}));
@@ -73,6 +73,6 @@ export class Reconciliation {
   async csv() {
     const cell=(value:unknown)=>`"${String(value??"").replace(/^[=+@\-\t\r]/u,"'$&").replaceAll('"','""')}"`;
     return [["Booking","Event","Invitee","Kind","Minor units","Currency","Processor reference","State","Needs attention"],...(await this.rows()).map(r=>[r.bookingId,r.eventTitle,r.inviteeName,r.kind,r.amountCents,r.currency,r.processorRef,r.status,r.disagreement?"yes":"no"]),
-      ...(await this.creditSales()).map(sale=>["",sale.name,sale.email,`${sale.kind}_sale`,sale.amountCents,"usd",sale.checkoutRef,"succeeded","no"])].map(r=>r.map(cell).join(",")).join("\r\n");
+      ...(await this.creditSales()).map(sale=>["",sale.name,sale.email,`${sale.kind}_sale`,sale.amountCents,sale.currency,sale.checkoutRef,"succeeded","no"])].map(r=>r.map(cell).join(",")).join("\r\n");
   }
 }

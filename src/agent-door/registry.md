@@ -124,7 +124,7 @@ Tools that prepare queued work, administer providers or require a native human a
 | `dial.payments.price_set` | `dial:write` | write | standard, live, external | `PAY-001`, `PAY-003` |
 | `dial.payments.terms_get` | `dial:read` | read | standard | `PAY-003` |
 | `dial.payments.terms_set` | `dial:write` | write | standard, live, external | `PAY-003` |
-| `dial.payments.settings_get` | `dial:read` | read | standard | `PAY-005` |
+| `dial.payments.settings_get` | `dial:read` | read | standard | `PAY-001`, `PAY-005` |
 | `dial.payments.settings_set` | `dial:write` | write | live | `PAY-005` |
 | `dial.payments.booking_money` | `dial:read` | read | sensitive | `PAY-001`, `PAY-003`, `PAY-005`, `PAY-006` |
 | `dial.accounting.reconciliation` | `dial:read` | read | sensitive | `PAY-006` |

@@ -14,7 +14,7 @@ import { discardRequestBody, providerCallbackMaxBytes, readLimitedBody } from ".
 import type { OperatorNotificationCommand } from "../../platform/operator-notification-boundary";
 import { isOperatorNotification } from "./operator-mail";
 import { bookingCancellationMail, type BookingCancellationTemplate } from "./booking-mails";
-import { formatUsd } from "../../shared/event-price";
+import { formatMoney } from "../../shared/currency";
 import { escapeHtml, inviteeCalendarUrl, renderBrandedMail, validateMailUrl, type BrandedMailInput } from "./branded-layout";
 import { hashToken } from "../../platform/auth/tokens";
 import { isMessageRefusal } from "../../shared/mail-refusals";
@@ -232,7 +232,7 @@ export class ProviderDeliveryService {
         ...payload,
         ...bookingCancellationMail({
           ...snapshot,
-          payment: template.payment ?? (snapshot.paymentAmountCents && snapshot.paymentReference ? { amount: formatUsd(snapshot.paymentAmountCents), reference: snapshot.paymentReference } : undefined),
+          payment: template.payment ?? (snapshot.paymentAmountCents && snapshot.paymentCurrency && snapshot.paymentReference ? { amount: formatMoney(snapshot.paymentAmountCents, snapshot.paymentCurrency), reference: snapshot.paymentReference } : undefined),
           hostName: template.hostName,
           calendarState: snapshot.calendarState,
           actor: template.actor,

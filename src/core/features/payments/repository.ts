@@ -1,17 +1,18 @@
+import type { Currency } from "../../shared/currency";
 import { createId, nowIso } from "../../shared/ids";
-import type { PriceRow } from "./pricing";
+import { eventPrice, type PriceRow } from "./pricing";
 
 export type PaymentConnectionStatus = "connected" | "deauthorized" | "disconnected";
 export type PaymentConnection = { accountId: string | null; status: PaymentConnectionStatus; livemode: boolean; achEnabled: boolean; connectedAt: string | null; statusChangedAt: string };
 export type HoldState = "held" | "processing" | "confirmed" | "released" | "unbookable";
 export type PaymentHold = {
   id: string; nonceId: string; eventTypeId: string; accountId: string; state: HoldState; kind: "payment" | "setup";
-  startAt: string; endAt: string; amountCents: number; currency: "usd";
+  startAt: string; endAt: string; amountCents: number; currency: Currency;
   checkoutSessionId: string | null; checkoutUrl: string | null; returnExpiresAt: string;
   claimJson: string | null; bookingId: string | null; endedReason: string | null; expiresAt: string; createdAt: string;
 };
 /** The booking's first payment: the full price or, under PAY-003, a deposit. */
-export type BookingPayment = { amountCents: number; currency: "usd"; checkoutSessionId: string; paymentIntentId: string | null; accountId: string; paidAt: string; kind: "payment" | "deposit"; taxCents: number; taxSummary: string | null };
+export type BookingPayment = { amountCents: number; currency: Currency; checkoutSessionId: string; paymentIntentId: string | null; accountId: string; paidAt: string; kind: "payment" | "deposit"; taxCents: number; taxSummary: string | null };
 
 const holdColumns = `id, nonce_id AS nonceId, event_type_id AS eventTypeId, account_id AS accountId, state, kind, start_at AS startAt, end_at AS endAt,
   amount_cents AS amountCents, currency, checkout_session_id AS checkoutSessionId, checkout_url AS checkoutUrl, return_expires_at AS returnExpiresAt,
@@ -63,16 +64,20 @@ export class PaymentsRepository {
     return result.meta.changes === 1;
   }
 
-  async prices(eventTypeId: string): Promise<PriceRow[]> {
-    return (await this.db.prepare("SELECT duration_minutes AS durationMinutes, amount_cents AS amountCents FROM event_type_prices WHERE event_type_id=? ORDER BY duration_minutes").bind(eventTypeId).all<PriceRow>()).results;
+  /** An event's prices and the currency they are in, read together. */
+  async eventPrice(eventTypeId: string) {
+    const rows = (await this.db.prepare(`SELECT p.duration_minutes AS durationMinutes, p.amount_cents AS amountCents, COALESCE(p.currency, s.currency, 'usd') AS currency
+      FROM (SELECT 1) LEFT JOIN payment_settings s ON s.singleton_key='default' LEFT JOIN event_type_prices p ON p.event_type_id=? ORDER BY p.duration_minutes`)
+      .bind(eventTypeId).all<{ durationMinutes: number | null; amountCents: number; currency: Currency }>()).results;
+    return eventPrice(rows.flatMap(({ durationMinutes, amountCents }) => durationMinutes === null ? [] : [{ durationMinutes, amountCents }]), rows[0].currency);
   }
 
-  async replacePrices(eventTypeId: string, rows: PriceRow[]) {
+  async replacePrices(eventTypeId: string, rows: PriceRow[], currency: Currency) {
     const now = nowIso();
     await this.db.batch([
       this.db.prepare("DELETE FROM event_type_prices WHERE event_type_id=?").bind(eventTypeId),
-      ...rows.map(row => this.db.prepare("INSERT INTO event_type_prices (event_type_id, duration_minutes, amount_cents, currency, created_at, updated_at) SELECT ?, ?, ?, 'usd', ?, ? WHERE EXISTS (SELECT 1 FROM event_types WHERE id=?)")
-        .bind(eventTypeId, row.durationMinutes, row.amountCents, now, now, eventTypeId)),
+      ...rows.map(row => this.db.prepare("INSERT INTO event_type_prices (event_type_id, duration_minutes, amount_cents, currency, created_at, updated_at) SELECT ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM event_types WHERE id=?)")
+        .bind(eventTypeId, row.durationMinutes, row.amountCents, currency, now, now, eventTypeId)),
     ]);
   }
 
@@ -114,9 +119,9 @@ export class PaymentsRepository {
     return new Map(rows.map(({ bookingId, ...payment }) => [bookingId, payment]));
   }
 
-  bookingPaymentStatement(input: { bookingId: string; accountId: string; amountCents: number; checkoutSessionId: string; paymentIntentId: string | null; paidAt: string; kind: "payment" | "deposit"; taxCents: number; taxSummary: string | null }) {
-    return this.db.prepare("INSERT INTO booking_payments (id, booking_id, provider, account_id, amount_cents, currency, checkout_session_id, payment_intent_id, status, paid_at, created_at, updated_at, kind, tax_cents, tax_summary) SELECT ?, ?, 'stripe', ?, ?, 'usd', ?, ?, 'paid', ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM bookings WHERE id=?)")
-      .bind(createId(), input.bookingId, input.accountId, input.amountCents, input.checkoutSessionId, input.paymentIntentId, input.paidAt, input.paidAt, input.paidAt, input.kind, input.taxCents, input.taxSummary, input.bookingId);
+  bookingPaymentStatement(input: { bookingId: string; accountId: string; amountCents: number; currency: Currency; checkoutSessionId: string; paymentIntentId: string | null; paidAt: string; kind: "payment" | "deposit"; taxCents: number; taxSummary: string | null }) {
+    return this.db.prepare("INSERT INTO booking_payments (id, booking_id, provider, account_id, amount_cents, currency, checkout_session_id, payment_intent_id, status, paid_at, created_at, updated_at, kind, tax_cents, tax_summary) SELECT ?, ?, 'stripe', ?, ?, ?, ?, ?, 'paid', ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM bookings WHERE id=?)")
+      .bind(createId(), input.bookingId, input.accountId, input.amountCents, input.currency, input.checkoutSessionId, input.paymentIntentId, input.paidAt, input.paidAt, input.paidAt, input.kind, input.taxCents, input.taxSummary, input.bookingId);
   }
 
   confirmHoldStatement(holdId: string, bookingId: string, now: string) {

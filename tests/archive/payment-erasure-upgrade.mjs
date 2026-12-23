@@ -31,7 +31,10 @@ async function preservedUpgrade(source, file, check) {
   assert.ok(upgrade, file);
   try {
     const tables=[...upgrade.sql.matchAll(/\bCREATE TABLE\s+([a-z_]+)/gi)].map(match=>match[1]);
-    const dependent=tables.length?migrations.filter(row=>row!==upgrade&&new RegExp(`\\bALTER TABLE\\s+(?:${tables.join("|")})\\b`,"i").test(row.sql)):[];
+    const altered=[...upgrade.sql.matchAll(/\bALTER TABLE\s+([a-z_]+)/gi)].map(match=>match[1]);
+    // What needs this upgrade first: a change to a table it creates, or a later rebuild that copies a column it adds.
+    const needs=[tables.length&&`ALTER TABLE\\s+(?:${tables.join("|")})`,altered.length&&`CREATE TABLE\\s+(?:${altered.join("|")})`].filter(Boolean);
+    const dependent=migrations.filter((row,index)=>row!==upgrade&&needs.some(need=>new RegExp(`\\b${need}\\b`,"i").test(row.sql))&&(index>migrations.indexOf(upgrade)));
     for (const migration of migrations.filter(row => row !== upgrade&&!dependent.includes(row))) prior.exec(migration.sql);
     prior.exec("PRAGMA foreign_keys=OFF");
     const triggers = prior.prepare("SELECT name,sql FROM sqlite_master WHERE type='trigger'").all();

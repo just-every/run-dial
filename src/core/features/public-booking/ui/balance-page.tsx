@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { errorMessage, publicApi } from "../../../api/client";
 import { useHydrated } from "../../../app/use-hydrated";
-import { formatUsd } from "../../../shared/event-price";
+import { moneyIn, type Currency } from "../../../shared/currency";
 import { format } from "./flow-shell";
 import { PublicFooter, PublicHeader, PublicTheme } from "./public-shell";
 import { PublicRecoveryPage } from "./recovery-page";
 
-type BalanceStatus = { state: "due" | "paid" | "expired" | "cancelled"; amountCents: number; taxCents: number; taxSummary: string | null; balanceDueCents: number; dueAt: string; eventTitle: string; startAt: string; reference: string | null; processing: boolean };
+type BalanceStatus = { state: "due" | "paid" | "expired" | "cancelled"; amountCents: number; currency: Currency; taxCents: number; taxSummary: string | null; balanceDueCents: number; dueAt: string; eventTitle: string; startAt: string; reference: string | null; processing: boolean };
 
 /** PAY-003's balance link: what is still due on a deposit booking and until when, paid on Stripe Checkout. Only
  * Stripe's signed event marks it paid; returning from Stripe only reads the state again. */
@@ -39,17 +39,18 @@ export function BalancePage({ token }: { token: string }) {
     finally { setWorking(false); }
   }
   if (missing) return <PublicRecoveryPage kind="booking" />;
+  const shown = moneyIn(status?.currency ?? "usd");
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   return <PublicTheme><PublicHeader /><main className="pb-recovery"><section aria-live="polite">
     <p className="pb-eyebrow">Balance</p>
     {!status ? <p>{error || "Loading your balance…"}</p> : <>
-      <h1>{status.state === "paid" ? "Balance paid." : status.state === "cancelled" ? "This booking is cancelled." : status.state === "expired" ? "This payment link has closed." : returned ? "Waiting for Stripe to confirm your payment." : `${formatUsd(status.balanceDueCents)} due.`}</h1>
+      <h1>{status.state === "paid" ? "Balance paid." : status.state === "cancelled" ? "This booking is cancelled." : status.state === "expired" ? "This payment link has closed." : returned ? "Waiting for Stripe to confirm your payment." : `${shown(status.balanceDueCents)} due.`}</h1>
       <p>{status.eventTitle} · {format(status.startAt, timezone)} · {timezone}</p>
-      {status.state === "due" ? <p>Due by {format(status.dueAt, timezone)}.{status.taxCents ? ` Includes ${formatUsd(status.taxCents)} sales tax${status.taxSummary ? ` (${status.taxSummary})` : ""}.` : ""} You pay securely on Stripe Checkout; Dial never sees your card number.</p> : null}
-      {status.state === "paid" ? <p>{formatUsd(status.amountCents)} paid{status.reference ? <> · Stripe reference <code>{status.reference}</code></> : null}. Your receipt is on its way by email.</p> : null}
+      {status.state === "due" ? <p>Due by {format(status.dueAt, timezone)}.{status.taxCents ? ` Includes ${shown(status.taxCents)} sales tax${status.taxSummary ? ` (${status.taxSummary})` : ""}.` : ""} You pay securely on Stripe Checkout; Dial never sees your card number.</p> : null}
+      {status.state === "paid" ? <p>{shown(status.amountCents)} paid{status.reference ? <> · Stripe reference <code>{status.reference}</code></> : null}. Your receipt is on its way by email.</p> : null}
       {status.state === "cancelled" ? <p>Nothing more is due. The booking's cancellation policy decides any refund; see your manage link.</p> : null}
       {status.state === "expired" ? <p>The meeting has started, so this link no longer takes payment. Contact the host to settle the balance.</p> : null}
-      {status.state === "due" && !returned ? <button type="button" className="pb-primary-button mt-5" disabled={!hydrated || working} onClick={() => void pay()}>{working ? "Opening Stripe…" : `Pay the balance · ${formatUsd(status.balanceDueCents)}`}</button> : null}
+      {status.state === "due" && !returned ? <button type="button" className="pb-primary-button mt-5" disabled={!hydrated || working} onClick={() => void pay()}>{working ? "Opening Stripe…" : `Pay the balance · ${shown(status.balanceDueCents)}`}</button> : null}
       {error ? <p role="alert">{error}</p> : null}
     </>}
   </section></main><PublicFooter /></PublicTheme>;

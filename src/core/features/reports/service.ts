@@ -1,6 +1,7 @@
 import { datePlus, hostDateForInstant } from "../availability";
 import { hostDateFilterBounds } from "../bookings";
 import type { HostProfileService } from "../host-profile";
+import type { PaymentsService } from "../payments";
 import type { PersonRef } from "../../shared/people-sql";
 import { reportTileKeys, type ReportTileKey, type SchedulingReport } from "./catalog";
 import { ReportFactsRepository } from "./facts";
@@ -12,7 +13,7 @@ type ScopedPeriod = ReportPeriod & { nativeHostOnly?: boolean; person?: PersonRe
 
 /** REPORT-001: scheduling analytics for this install, or for one person who takes bookings here (TEAM-001). Roles arrive with TEAM-002 and OPER-001. */
 export class ReportsService {
-  constructor(private readonly facts: ReportFactsRepository, private readonly profiles: Pick<HostProfileService, "getProfile">) {}
+  constructor(private readonly facts: ReportFactsRepository, private readonly profiles: Pick<HostProfileService, "getProfile">, private readonly currency: Pick<PaymentsService["currency"], "current">) {}
 
   async report(period: ScopedPeriod, now = new Date()) {
     const resolved = await this.resolve(period, now);
@@ -41,8 +42,8 @@ export class ReportsService {
     if (fromDate > throughDate) return { kind: "invalid_period" as const };
     const { from, to } = hostDateFilterBounds(fromDate, throughDate, profile.timezone) as { from: string; to: string };
     const scope = { ...period, person: period.person === undefined ? undefined : period.person?.id ?? null };
-    const [facts, creditSales] = await Promise.all([this.facts.facts({ from, to }, scope), this.facts.creditSalesCents({ from, to }, scope)]);
-    const built = buildSchedulingReport(facts, { timezone: profile.timezone, from, to, now: now.toISOString(), creditSales });
+    const [facts, creditSales, currency] = await Promise.all([this.facts.facts({ from, to }, scope), this.facts.creditSales({ from, to }, scope), this.currency.current()]);
+    const built = buildSchedulingReport(facts, { timezone: profile.timezone, from, to, now: now.toISOString(), currency, creditSales });
     return { kind: "resolved" as const, fromDate, throughDate, timezone: profile.timezone, ...built };
   }
 }

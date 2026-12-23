@@ -1,8 +1,8 @@
-export type ProductChange = { name: string; sessions: number; amountCents: number; validityDays: number };
+export type ProductChange = { name: string; sessions: number; amountCents: number; validityDays: number; currency?: string };
 
 /** The host's catalog for one event: each product with how many purchases it already has. */
 export async function catalogWithSales(db: D1Database, eventId: string) {
-  return (await db.prepare(`SELECT p.id,p.kind,p.name,p.sessions,p.amount_cents AS amountCents,p.validity_days AS validityDays,
+  return (await db.prepare(`SELECT p.id,p.kind,p.name,p.sessions,p.amount_cents AS amountCents,p.currency,p.validity_days AS validityDays,
     (SELECT count(*) FROM payment_entitlements e WHERE e.product_id=p.id) AS sold
     FROM payment_products p WHERE p.event_type_id=? AND p.is_coupon=0 ORDER BY p.id`).bind(eventId).all()).results;
 }

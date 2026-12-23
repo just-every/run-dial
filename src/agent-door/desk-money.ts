@@ -4,6 +4,7 @@ import type { ToolDefinition } from "../../modules/agent-door/types.ts";
 import type { AppServices } from "../core/app/services";
 import { nativeBooking } from "../core/features/bookings/delegation";
 import { deskMoneyBetween, deskMoneyEntry, recordDeskMoney, takeBackDeskMoney } from "../core/features/bookings/desk-money";
+import { currencyCode } from "../core/shared/currency";
 import { deskAmount, deskMethods, deskWords } from "../core/shared/desk-money";
 import { hostDateSchema } from "../core/shared/scheduling";
 import { bookingReadClass } from "./booking-native-state";
@@ -56,7 +57,7 @@ export function deskMoneyTools(services: AppServices): ToolDefinition[] {
         }
         const balance = booking.money?.ledger.balanceDueCents ?? 0;
         return { result: { bookingId: id, deskMoney: deskEntry(await entryOf(written, ctx)), moved: "none",
-          ...(balance > 0 ? { next: `Dial still counts ${deskAmount({ amountCents: balance, currency: "USD" })} as open on this visit and goes on asking the client for it. A note here does not settle that. Tell the owner, who can decide in Dial.` } : {}) } };
+          ...(balance > 0 ? { next: `Dial still counts ${deskAmount({ amountCents: balance, currency: currencyCode(booking.money!.ledger.currency) })} as open on this visit and goes on asking the client for it. A note here does not settle that. Tell the owner, who can decide in Dial.` } : {}) } };
       },
     }),
     nativeTool({

@@ -1,3 +1,4 @@
+import { isCurrency } from "../../../shared/currency";
 import type { PublicEvent, PublicEventPayload, PublicProfile, SelectionPayment } from "./types";
 import type { BookingDetailsCapability, PublicSelectionLookup } from "./selection-types";
 
@@ -27,9 +28,9 @@ function profile(value: PublicProfile): PublicProfile {
 /** PAY-001: a paid event's price, shown with the times to choose from. */
 function eventPrice(value: unknown): PublicEvent["price"] {
   const cents = (amount: unknown): amount is number => Number.isInteger(amount);
-  if (!record(value) || value.currency !== "usd" || (value.amountCents !== null && !cents(value.amountCents)) || !Array.isArray(value.durationPrices)
+  if (!record(value) || !isCurrency(value.currency) || (value.amountCents !== null && !cents(value.amountCents)) || !Array.isArray(value.durationPrices)
     || !value.durationPrices.every(entry => record(entry) && cents(entry.durationMinutes) && cents(entry.amountCents))) return undefined;
-  return { amountCents: value.amountCents, currency: "usd", durationPrices: value.durationPrices.map(({ durationMinutes, amountCents }) => ({ durationMinutes, amountCents })) };
+  return { amountCents: value.amountCents, currency: value.currency, durationPrices: value.durationPrices.map(({ durationMinutes, amountCents }) => ({ durationMinutes, amountCents })) };
 }
 function event(value: PublicEvent): PublicEvent {
   const price = eventPrice(value.price);
@@ -62,12 +63,12 @@ export function seedSelection(value: unknown, handle: string, slug: string, capa
 
 /** PAY-001 and PAY-003: the pay step's amounts, balance, policy and consent, or nothing for a free booking. */
 function selectionPayment(value: unknown): SelectionPayment | undefined {
-  if (!record(value) || value.currency !== "usd" || !["payment", "setup"].includes(String(value.mode)) || !Array.isArray(value.policy) || !value.policy.every(line => typeof line === "string")) return undefined;
+  if (!record(value) || !isCurrency(value.currency) || !["payment", "setup"].includes(String(value.mode)) || !Array.isArray(value.policy) || !value.policy.every(line => typeof line === "string")) return undefined;
   const amounts = ["amountCents", "priceCents", "depositCents", "balanceCents"] as const;
   if (amounts.some(key => !Number.isInteger(value[key]))) return undefined;
   const instant = (entry: unknown) => typeof entry === "string" && Number.isFinite(Date.parse(entry)) ? entry : null;
   const consent = record(value.consent) && typeof value.consent.version === "string" && typeof value.consent.text === "string" && Number.isInteger(value.consent.lateCancelFeeCents) && Number.isInteger(value.consent.noShowFeeCents)
     ? { version: value.consent.version, text: value.consent.text, lateCancelFeeCents: value.consent.lateCancelFeeCents as number, noShowFeeCents: value.consent.noShowFeeCents as number } : undefined;
-  return { amountCents: value.amountCents as number, currency: "usd", mode: value.mode as SelectionPayment["mode"], priceCents: value.priceCents as number, depositCents: value.depositCents as number, balanceCents: value.balanceCents as number,
+  return { amountCents: value.amountCents as number, currency: value.currency, mode: value.mode as SelectionPayment["mode"], priceCents: value.priceCents as number, depositCents: value.depositCents as number, balanceCents: value.balanceCents as number,
     balanceDueAt: instant(value.balanceDueAt), freeWindowEndsAt: instant(value.freeWindowEndsAt), policy: value.policy as string[], taxRequired: value.taxRequired === true, ...(consent ? { consent } : {}) };
 }

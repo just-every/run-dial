@@ -40,8 +40,8 @@ await call("/__fixtures/payments/connect", { accountId: "acct_wirehost" }, 204);
 const eventInput = (slug, title) => ({ slug, title, description: "A synthetic paid session.", durationMinutes: 60, color: "#176b5a", locationType: "fixed_link", locationLabel: "Video room", locationValue: "https://meet.example.test/room", listed: true, alternativeRequestsEnabled: false, slotIncrementMinutes: 60, minimumNoticeMinutes: 0, bookingHorizonDays: 90, beforeBufferMinutes: 0, afterBufferMinutes: 0, hostDayBookingLimit: null, questions: [], availability: Array.from({ length: 7 }, (_, weekday) => ({ weekday, startMinute: 0, endMinute: 1440 })) });
 
 // Settings: Stripe Tax on, with the business name receipts carry.
-assert.deepEqual(await data("/api/app/payments/settings"), { taxEnabled: false, businessName: null, effectiveBusinessName: "Morgan Bell" }, "tax starts off and receipts default to the host's name");
-assert.deepEqual(await data("/api/app/payments/settings", { taxEnabled: true, businessName: "Morgan Bell Coaching" }, 200, "PUT"), { taxEnabled: true, businessName: "Morgan Bell Coaching", effectiveBusinessName: "Morgan Bell Coaching" });
+assert.deepEqual(await data("/api/app/payments/settings"), { currency: "usd", taxEnabled: false, businessName: null, effectiveBusinessName: "Morgan Bell" }, "tax starts off and receipts default to the host's name");
+assert.deepEqual(await data("/api/app/payments/settings", { taxEnabled: true, businessName: "Morgan Bell Coaching" }, 200, "PUT"), { currency: "usd", taxEnabled: true, businessName: "Morgan Bell Coaching", effectiveBusinessName: "Morgan Bell Coaching" });
 const session = await data("/api/app/event-types", eventInput("session", "Strategy session"), 201);
 await call(`/api/app/event-types/${session.id}/price`, { amountCents: 20000, durationPrices: [] }, 200, "PUT");
 await data(`/api/app/event-types/${session.id}/payment-terms`, { deposit: { kind: "none" }, balanceDueHours: 24, freeWindowHours: 24, lateCancelFeeCents: 3000, noShowFeeCents: 0 }, 200, "PUT");

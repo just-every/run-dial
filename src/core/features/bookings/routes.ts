@@ -1,6 +1,7 @@
 import { Hono, type Context } from "hono";
 import { z } from "zod";
 import type { AppEnvironment } from "../../app/context";
+import { formatMoney } from "../../shared/currency";
 import { apiError, fieldIssuesError } from "../../shared/http";
 import { ianaTimeZoneSchema } from "../../shared/scheduling";
 import { validate } from "../../shared/validation";
@@ -87,7 +88,7 @@ export const bookingOperatorRoutes = new Hono<AppEnvironment>()
   .post("/api/app/bookings/:id/cancel", validate("param", bookingIdSchema), validate("json", operatorCancellationSchema), async (context) => {
     const { reason, refund } = context.req.valid("json");
     const result = await context.get("services").bookings.cancelForOperator(context.req.valid("param").id, context.get("session").id, reason, refund);
-    if (result.kind === "exceeds_refundable") return apiError(context, 400, "refund_exceeds_paid", `At most ${(result.refundableCents / 100).toFixed(2)} USD can be refunded.`, ["refund"]);
+    if (result.kind === "exceeds_refundable") return apiError(context, 400, "refund_exceeds_paid", `At most ${formatMoney(result.refundableCents, result.currency)} can be refunded.`, ["refund"]);
     return result.kind === "cancelled" ? context.json(result.booking) : apiError(context, 404, "booking_not_found", "The booking does not exist.");
   })
   .get("/api/app/bookings/:id/calendar-deletion/status", validate("param", bookingIdSchema), async (context) => {

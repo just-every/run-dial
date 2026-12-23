@@ -1,20 +1,21 @@
 import { createOpaqueToken, hashToken } from "../../platform/auth/tokens";
+import type { Currency } from "../../shared/currency";
 import { createId } from "../../shared/ids";
 import type { RuntimeEnvironment } from "../../shared/runtime-env";
 import type { PaymentsService, PendingMoney, Quote } from "../payments";
-import { paymentMailFacts, type PaymentMailFacts } from "./money-presentation";
+import { paymentMailFacts, type PaymentMailLines } from "./money-presentation";
 import type { BookingsRepository } from "./repository";
 import { askedByInvitee, type BookingClaim, type BookingEmail } from "./types";
 import { StripeApiError } from "../payments";
 
-export type PaymentStep = { checkoutUrl: string; returnUrl: string; amountCents: number; currency: "usd"; expiresAt: string; mode: "payment" | "setup" };
+export type PaymentStep = { checkoutUrl: string; returnUrl: string; amountCents: number; currency: Currency; expiresAt: string; mode: "payment" | "setup" };
 export type PaidConfirmationResult = { kind: "payment_required"; payment: PaymentStep } | { kind: "payments_unavailable"; reason: string } | { kind: "slot_taken" | "blocked" };
 
 /** PAY-001: a paid event holds the slot through the BOOK-002 claim, then sends the invitee to Stripe Checkout.
  * PAY-003: the hold carries what the invitee was shown (price, deposit, balance, policy) and their card consent,
  * and Checkout charges only the amount due now, or only saves the consented card. Nothing confirms here; only
  * Stripe's signed event converts the hold into the booking. */
-export async function beginPaidConfirmation(deps: { repository: BookingsRepository; payments: PaymentsService; runtime: RuntimeEnvironment; confirmationEmails(manageToken: string, payment: PaymentMailFacts): Promise<BookingEmail[]> }, input: {
+export async function beginPaidConfirmation(deps: { repository: BookingsRepository; payments: PaymentsService; runtime: RuntimeEnvironment; confirmationEmails(manageToken: string, payment: PaymentMailLines): Promise<BookingEmail[]> }, input: {
   claim: Omit<BookingClaim, "manageTokenHash" | "emails">; nonce: string; handle: string; slug: string; quote: Quote; durationMinutes: number; consent?: { version: string }; approval?:{windowHours:number;tokenHash:string;url:string};
 }): Promise<PaidConfirmationResult> {
   const { payments, runtime } = deps, { quote } = input;
@@ -24,7 +25,7 @@ export async function beginPaidConfirmation(deps: { repository: BookingsReposito
   const money: PendingMoney = { snapshot: quote.snapshot, manageUrl: new URL(`/manage/${manageToken}`, runtime.APP_URL).toString(), ...(input.consent ? { consent: { version: input.consent.version, acceptedAt: input.claim.now } } : {}), ...(balanceSalt ? { balanceSalt } : {}),...(input.approval ? {approval:{...input.approval,returnUrl}} : {}) };
   const claim: BookingClaim = { ...input.claim, manageTokenHash: await hashToken(manageToken, runtime.SESSION_SECRET), emails: [], money };
   const holdId = createId(), timing = payments.holdTiming(Date.parse(input.claim.now));
-  const outcome = await deps.repository.claimPaymentHold(claim, { id: holdId, kind: quote.mode, accountId: quote.accountId, amountCents: quote.amountCents, returnTokenHash: await payments.hashReturnToken(returnToken), ...timing });
+  const outcome = await deps.repository.claimPaymentHold(claim, { id: holdId, kind: quote.mode, accountId: quote.accountId, amountCents: quote.amountCents, currency: quote.snapshot.currency, returnTokenHash: await payments.hashReturnToken(returnToken), ...timing });
   if (outcome !== "claimed") return { kind: outcome };
   let session;
   try {
@@ -34,9 +35,10 @@ export async function beginPaidConfirmation(deps: { repository: BookingsReposito
     return { kind: "payments_unavailable", reason: "stripe_unavailable" };
   }
   const balanceUrl = balanceSalt ? new URL(`/manage/balance/${await payments.money.balanceToken(balanceSalt)}`, runtime.APP_URL).toString() : undefined;
-  const facts = paymentMailFacts({ amountCents: quote.amountCents, reference: session.id, snapshot: quote.snapshot, ...(balanceUrl ? { balanceUrl } : {}),...(input.approval ? {businessName:(await payments.settings()).effectiveBusinessName} : {}) }, claim.selection.startAt);
+  const paid = { amountCents: quote.amountCents, reference: session.id, snapshot: quote.snapshot, ...(balanceUrl ? { balanceUrl } : {}),...(input.approval ? {businessName:(await payments.settings()).effectiveBusinessName} : {}) };
+  const facts: PaymentMailLines = language => paymentMailFacts(paid, claim.selection.startAt, language);
   await payments.attachCheckout(holdId, session, { ...claim, emails: askedByInvitee(await deps.confirmationEmails(manageToken, facts), claim.now) });
-  return { kind: "payment_required", payment: { checkoutUrl: session.url!, returnUrl, amountCents: quote.amountCents, currency: "usd", expiresAt: timing.expiresAt, mode: quote.mode } };
+  return { kind: "payment_required", payment: { checkoutUrl: session.url!, returnUrl, amountCents: quote.amountCents, currency: quote.snapshot.currency, expiresAt: timing.expiresAt, mode: quote.mode } };
 }
 
 /** A replayed confirmation before Stripe's event returns the same pending payment; a released hold is over. */
@@ -46,7 +48,7 @@ export async function paidReplay(payments: PaymentsService, runtime: RuntimeEnvi
   if (hold.state === "released" || hold.state === "unbookable") return { kind: "expired_nonce" };
   if (!hold.checkoutUrl && hold.state==="held" && hold.claimJson && (JSON.parse(hold.claimJson) as BookingClaim).money?.approval) { try { hold=await payments.resumeApprovalCheckout(hold) ?? hold; } catch { return {kind:"payments_unavailable",reason:"payment_processing"}; } }
   const returnUrl = returnPageUrl(runtime, handle, slug, await payments.returnToken(nonce));
-  return hold.checkoutUrl ? { kind: "payment_required", payment: { checkoutUrl: hold.checkoutUrl, returnUrl, amountCents: hold.amountCents, currency: "usd", expiresAt: hold.expiresAt, mode: hold.kind } } : { kind: "payments_unavailable", reason: "payment_processing" };
+  return hold.checkoutUrl ? { kind: "payment_required", payment: { checkoutUrl: hold.checkoutUrl, returnUrl, amountCents: hold.amountCents, currency: hold.currency, expiresAt: hold.expiresAt, mode: hold.kind } } : { kind: "payments_unavailable", reason: "payment_processing" };
 }
 
 function returnPageUrl(runtime: RuntimeEnvironment, handle: string, slug: string, token: string) {

@@ -23,6 +23,7 @@ import type { AvailabilityService } from "../availability";
 import { toPublicEventType, type EventTypeRecord, type EventTypesService } from "../event-types";
 import { toPublicProfile, type HostProfileService, type ProfileRecord } from "../host-profile";
 import { createOpaqueToken, deriveOpaqueToken, hashToken } from "../../platform/auth/tokens";
+import { formatMoney, type Currency } from "../../shared/currency";
 import { createId, nowIso } from "../../shared/ids";
 import { isCanonicalIanaTimeZone } from "../../shared/scheduling";
 import type { PersonFilter, PersonRef } from "../../shared/people-sql";
@@ -40,7 +41,7 @@ import { bookingCancellationMail, bookingChangeHtml, bookingConfirmationMail, fo
 import { type BillingAddress, type CancellationPlan, type HostCancellation, type PaymentsService, type Quote } from "../payments";
 import { balanceTaxCents, cardConsentVersion, dueNowTaxCents } from "../../shared/payment-terms";
 import { beginPaidConfirmation, paidReplay, type PaymentStep } from "./paid-confirmation";
-import { cancellationNotes, paymentSummary, selectionPayment, type PaymentMailFacts } from "./money-presentation";
+import { cancellationNotes, paymentSummary, selectionPayment, type PaymentMailLines } from "./money-presentation";
 
 const nonceLifetimeMs = 30 * 60 * 1000;
 const manageTokenLifetimeMs = 90 * 24 * 60 * 60 * 1000;
@@ -64,7 +65,7 @@ export type BookingSelectionResult =
   | { kind: "policy_blocked"; reason?: string }
   | { kind: "payments_unavailable"; reason: string };
 export type BookingConfirmationResult =
-  | {kind:"entitlement_refused";reason:string;balance:number;expiresAt?:string}
+  | {kind:"entitlement_refused";reason:string;balance:number;expiresAt?:string;currency:Currency}
   | { kind: "approval_required"; approval: { url:string; expiresAt:string } }
   | { kind: "created"; booking: BookingConfirmation }
   | { kind: "replayed"; booking: BookingConfirmation }
@@ -184,7 +185,7 @@ export class BookingsService {
     };
   }
 
-  async confirmPublic(input: { /** Why a shared page chose this person, for the booking's history. */ assignedBecause?: string; clickIds?: ClickIds; embedded?: boolean; redemption?:{code?:string}; handle: string; slug: string; nonce: string; startAt: string; inviteeTimezone: string; name: string; email: string; answers: unknown; guests?: string[]; durationMinutes?: number; attribution?: BookingAttribution; link?: string; locationId?: string; locationInput?: string; cardConsent?: { accepted: boolean; version: string }; billingAddress?: BillingAddress; shownTaxCents?: number; shownPriceCents?:number; shownPaymentCents?:number }): Promise<BookingConfirmationResult> {
+  async confirmPublic(input: { /** Why a shared page chose this person, for the booking's history. */ assignedBecause?: string; clickIds?: ClickIds; embedded?: boolean; redemption?:{code?:string}; handle: string; slug: string; nonce: string; startAt: string; inviteeTimezone: string; name: string; email: string; answers: unknown; guests?: string[]; durationMinutes?: number; attribution?: BookingAttribution; link?: string; locationId?: string; locationInput?: string; cardConsent?: { accepted: boolean; version: string }; billingAddress?: BillingAddress; shownTaxCents?: number; shownPriceCents?:number; shownPaymentCents?:number; shownCurrency?: string }): Promise<BookingConfirmationResult> {
     if (!isIsoInstant(input.startAt)) return { kind: "invalid_answers", issues: [{ field: "startAt", message: "Start time: send the startAt of the chosen time, in UTC and ending in Z." }] };
     if (!isCanonicalIanaTimeZone(input.inviteeTimezone)) return { kind: "invalid_answers", issues: [{ field: "inviteeTimezone", message: "Time zone: send an IANA time zone such as Australia/Brisbane." }] };
     const nonceHash = await hashToken(input.nonce, this.runtime.SESSION_SECRET);
@@ -196,7 +197,7 @@ export class BookingsService {
     const clicks = clickIdsSchema.safeParse(input.clickIds ?? {});
     if (!clicks.success) return { kind: "invalid_answers", issues: [{ field: "clickIds", message: "Click IDs: send them as the advertising link gave them, or leave them out." }] };
     const clickIds = clicks.data;
-    const payloadHash = await hashPayload({ ...(Object.keys(clickIds).length ? {clickIds} : {}), ...(input.embedded ? {embedded:true} : {}), ...(input.redemption?{redemption:input.redemption}:{}), ...(input.shownPriceCents===undefined?{}:{shownPriceCents:input.shownPriceCents}), ...(input.shownPaymentCents===undefined?{}:{shownPaymentCents:input.shownPaymentCents}), ...(input.guests === undefined ? {} : { guests: input.guests }), startAt: input.startAt, inviteeTimezone: input.inviteeTimezone, name: input.name.trim(), email: input.email.trim().toLowerCase(), answers: input.answers, ...(Object.keys(attribution).length ? { attribution } : {}), ...(input.durationMinutes === undefined ? {} : { durationMinutes: input.durationMinutes }), ...(input.locationId === undefined ? {} : { locationId: input.locationId }), ...(input.locationInput === undefined ? {} : { locationInput: input.locationInput }), ...(input.cardConsent === undefined ? {} : { cardConsent: input.cardConsent }), ...(input.billingAddress === undefined ? {} : { billingAddress: input.billingAddress, shownTaxCents: input.shownTaxCents }) });
+    const payloadHash = await hashPayload({ ...(Object.keys(clickIds).length ? {clickIds} : {}), ...(input.embedded ? {embedded:true} : {}), ...(input.redemption?{redemption:input.redemption}:{}), ...(input.shownPriceCents===undefined?{}:{shownPriceCents:input.shownPriceCents}), ...(input.shownPaymentCents===undefined?{}:{shownPaymentCents:input.shownPaymentCents}), ...(input.shownCurrency===undefined?{}:{shownCurrency:input.shownCurrency}), ...(input.guests === undefined ? {} : { guests: input.guests }), startAt: input.startAt, inviteeTimezone: input.inviteeTimezone, name: input.name.trim(), email: input.email.trim().toLowerCase(), answers: input.answers, ...(Object.keys(attribution).length ? { attribution } : {}), ...(input.durationMinutes === undefined ? {} : { durationMinutes: input.durationMinutes }), ...(input.locationId === undefined ? {} : { locationId: input.locationId }), ...(input.locationInput === undefined ? {} : { locationInput: input.locationInput }), ...(input.cardConsent === undefined ? {} : { cardConsent: input.cardConsent }), ...(input.billingAddress === undefined ? {} : { billingAddress: input.billingAddress, shownTaxCents: input.shownTaxCents }) });
     const profile = await this.profiles.getPublicProfile(input.handle, input.slug);
     if (!profile) return { kind: "invalid_nonce" };
     const offer = this.bookingLinks ? await this.bookingLinks.resolve(input.slug, input.link) : undefined;
@@ -264,11 +265,13 @@ export class BookingsService {
     if (event.groupCapacity != null && quote) return { kind: "payments_unavailable", reason: "Group seats currently support free events without saved-card fees only." };
     if (quote?.kind === "unavailable") return { kind: "payments_unavailable", reason: quote.reason };
     const paymentApproval = await this.repository.approvals.settings(event.id);
+    if (quote && input.shownCurrency !== undefined && input.shownCurrency !== quote.snapshot.currency) return { kind: "payment_terms_changed" };
+    const currency = quote?.snapshot.currency ?? "usd";
     let entitlement: import("../payments/entitlement-repository").Redemption|undefined;
     if(input.redemption) {
-      if(!this.payments || !quote || quote.saveCard || quote.taxRequired || paymentApproval.required)return {kind:"entitlement_refused",reason:"credit_payment_terms_unsupported",balance:0};
-      const credit=await this.payments.entitlements.resolve(event.id,invitee.email,input.redemption.code,quote.snapshot.priceCents);
-      if(credit.kind==='refused')return {kind:"entitlement_refused",reason:credit.reason,balance:credit.balance,...(credit.expiresAt?{expiresAt:credit.expiresAt}:{})};
+      if(!this.payments || !quote || quote.saveCard || quote.taxRequired || paymentApproval.required)return {kind:"entitlement_refused",reason:"credit_payment_terms_unsupported",balance:0,currency};
+      const credit=await this.payments.entitlements.resolve(event.id,invitee.email,input.redemption.code,quote.snapshot);
+      if(credit.kind==='refused')return {kind:"entitlement_refused",reason:credit.reason,balance:credit.balance,currency,...(credit.expiresAt?{expiresAt:credit.expiresAt}:{})};
       if(input.shownPaymentCents!==undefined && input.shownPaymentCents!==credit.dueNowCents)return {kind:"payment_terms_changed"};
       entitlement={id:credit.id,units:credit.units,at:credit.at,freeWindowHours:quote.snapshot.freeWindowHours,discountCents:credit.discountCents};
       quote=credit.dueNowCents>0?{...quote,amountCents:credit.dueNowCents,mode:"payment",snapshot:{...quote.snapshot,priceCents:credit.dueNowCents,dueNowCents:credit.dueNowCents,balanceCents:0,depositCents:0}}:undefined;
@@ -283,8 +286,8 @@ export class BookingsService {
       const paid = await beginPaidConfirmation({ repository: this.repository, payments: this.payments, runtime: this.runtime, confirmationEmails: (manageToken, payment) => this.confirmationEmails({ profile, event, invitee, startAt: selection.slot.startAt, endAt: selection.slot.endAt, inviteeTimezone: input.inviteeTimezone, manageToken, bookingId, calendarRequired: selection.calendarRequired, payment }) },
         { claim: {...claimBase,entitlement}, nonce: input.nonce, handle: input.handle, slug: input.slug, quote: priced.quote, durationMinutes: selectedDuration, consent: quote.saveCard ? { version: cardConsentVersion(quote.snapshot) } : undefined,...(approvalToken?{approval:{windowHours:paymentApproval.windowHours,tokenHash:await hashToken(approvalToken,this.runtime.SESSION_SECRET),url:new URL(`/manage/${approvalToken}`,this.runtime.APP_URL).toString()}}:{}) });
       if(paid.kind==="slot_taken" && entitlement) {
-        const credit=await this.payments.entitlements.resolve(event.id,invitee.email,input.redemption?.code,entitlement.discountCents??entitlement.units);
-        if(credit.kind==="refused")return {kind:"entitlement_refused",reason:credit.reason,balance:credit.balance,...(credit.expiresAt?{expiresAt:credit.expiresAt}:{})};
+        const credit=await this.payments.entitlements.resolve(event.id,invitee.email,input.redemption?.code,{priceCents:entitlement.discountCents??entitlement.units,currency});
+        if(credit.kind==="refused")return {kind:"entitlement_refused",reason:credit.reason,balance:credit.balance,currency,...(credit.expiresAt?{expiresAt:credit.expiresAt}:{})};
       }
       return paid.kind === "slot_taken" || paid.kind === "blocked" ? await this.confirmationReplay(nonceHash, payloadHash, profile, input.nonce) ?? paid : paid;
     }
@@ -327,8 +330,8 @@ export class BookingsService {
     const claim = await this.repository.claim(claimInput);
     if (claim === "blocked" || claim === "slot_taken") {
       if(entitlement && claim==='slot_taken') {
-        const credit=await this.payments!.entitlements.resolve(event.id,invitee.email,input.redemption?.code,entitlement.units);
-        if(credit.kind==='refused')return {kind:'entitlement_refused',reason:credit.reason,balance:credit.balance,...(credit.expiresAt?{expiresAt:credit.expiresAt}:{})};
+        const credit=await this.payments!.entitlements.resolve(event.id,invitee.email,input.redemption?.code,{priceCents:entitlement.units,currency});
+        if(credit.kind==='refused')return {kind:'entitlement_refused',reason:credit.reason,balance:credit.balance,currency,...(credit.expiresAt?{expiresAt:credit.expiresAt}:{})};
       }
       return await this.confirmationReplay(nonceHash, payloadHash, profile, input.nonce) ?? { kind: claim };
     }
@@ -666,8 +669,8 @@ export class BookingsService {
     if (!money || !notes) return undefined;
     // An invoiced booking (PAY-005) has no first payment: its line is what the invoice collected, by invoice number.
     const invoice = money.movements.find(movement => movement.kind === "invoice");
-    if (!money.payment && !money.consent && invoice) return { amount: formatUsdAmount(money.ledger.paidCents), reference: invoice.invoiceNumber ?? invoice.invoiceId ?? "", kind: "payment" as const, notes };
-    return { amount: formatUsdAmount(money.payment?.amountCents ?? 0), reference: money.payment?.checkoutSessionId ?? "", kind: money.payment?.kind ?? "setup" as const, notes };
+    if (!money.payment && !money.consent && invoice) return { amount: formatMoney(money.ledger.paidCents, money.ledger.currency), reference: invoice.invoiceNumber ?? invoice.invoiceId ?? "", kind: "payment" as const, notes };
+    return { amount: formatMoney(money.payment?.amountCents ?? 0, money.ledger.currency), reference: money.payment?.checkoutSessionId ?? "", kind: money.payment?.kind ?? "setup" as const, notes };
   }
 
   async getCalendarFile(token: string) {
@@ -818,7 +821,7 @@ export class BookingsService {
     };
   }
 
-  private async confirmationEmails(input: { profile: ProfileRecord; event: EventTypeRecord; invitee: { name: string; email: string; answers: Record<string, string | string[]>; guests?: string[] }; startAt: string; endAt: string; inviteeTimezone: string; browserTimezone?: string | null; manageToken: string; bookingId: string; calendarRequired?: boolean; payment?: PaymentMailFacts }): Promise<BookingEmail[]> {
+  private async confirmationEmails(input: { profile: ProfileRecord; event: EventTypeRecord; invitee: { name: string; email: string; answers: Record<string, string | string[]>; guests?: string[] }; startAt: string; endAt: string; inviteeTimezone: string; browserTimezone?: string | null; manageToken: string; bookingId: string; calendarRequired?: boolean; payment?: PaymentMailLines }): Promise<BookingEmail[]> {
     const { profile, event, invitee, startAt, endAt, inviteeTimezone, manageToken, bookingId } = input;
     const languageConfiguration = await this.confirmationLanguages.read(event.id);
     if (!languageConfiguration) throw new Error("Event disappeared before confirmation content was queued.");
@@ -839,10 +842,10 @@ export class BookingsService {
       inviteeTimezone, hostTimezone: profile.timezone, locationType: event.locationType, locationLabel: event.locationLabel,
       locationValue: event.locationValue, calendarState: input.calendarRequired === false ? "not_required" : "pending",
       inviteeName: invitee.name, inviteeEmail: invitee.email, answers: answerDetails,
-      ...(input.payment ? { payment: input.payment } : {}),
+      ...(input.payment ? { payment: input.payment() } : {}),
     };
     return this.withPerson([
-      { to: invitee.email, recipientRole: "invitee", messageKind: "confirmation", confirmationLanguage, manageUrl, subject: `${confirmationLanguage === "es" ? spanishConfirmation.subject : "Confirmed"}: ${event.title}`, ...bookingConfirmationMail({ ...details, confirmationLanguage, recipientRole: "invitee", manageUrl }), ...calendarFile },
+      { to: invitee.email, recipientRole: "invitee", messageKind: "confirmation", confirmationLanguage, manageUrl, subject: `${confirmationLanguage === "es" ? spanishConfirmation.subject : "Confirmed"}: ${event.title}`, ...bookingConfirmationMail({ ...details, ...(input.payment ? { payment: input.payment(confirmationLanguage) } : {}), confirmationLanguage, recipientRole: "invitee", manageUrl }), ...calendarFile },
       ...(invitee.guests ?? []).map(to => guestNotice({ eventTitle: event.title, startAt, endAt, location: event.locationType === "google_meet" ? undefined : event.locationValue }, to, "confirmation")),
       ...operators.map(({ email: to, id, generation }) => ({ to, operatorAccess: { id, generation }, recipientRole: "operator" as const, subject: `New booking: ${event.title}`, ...bookingConfirmationMail({ ...details, recipientRole: "operator" }) })),
     ], event.person, () => ({ subject: `New booking: ${event.title}`, ...bookingConfirmationMail({ ...details, recipientRole: "operator" }) }));
@@ -889,7 +892,7 @@ export class BookingsService {
       reasonUntold: untold,
       inviteeName: booking.inviteeName,
       inviteeEmail: booking.inviteeEmail,
-      ...(change.money ? { payment: change.money } : booking.payment ? { payment: { amount: formatUsdAmount(booking.payment.amountCents), reference: booking.payment.checkoutSessionId, kind: booking.payment.kind } } : {}),
+      ...(change.money ? { payment: change.money } : booking.payment ? { payment: { amount: formatMoney(booking.payment.amountCents, booking.payment.currency), reference: booking.payment.checkoutSessionId, kind: booking.payment.kind } } : {}),
     };
     if (changed) {
       const template = { kind: "booking-cancellation" as const, hostName: profile.name, actor: change.actor, ...(normalizedReason ? { reason: normalizedReason } : {}), ...(untold ? { reasonUntold: true } : {}), ...(change.money ? { payment: change.money } : {}) };
@@ -934,7 +937,6 @@ function handoverWords(whose: "Your" | "This", from: string, to: string, before:
     ...(after.locationValue === before.locationValue ? [] : [`The place is new: ${after.locationLabel}, ${after.locationValue}.`])].join(" ") };
 }
 
-function formatUsdAmount(cents: number) { return `$${(cents / 100).toFixed(2)} USD`; }
 
 function isIsoInstant(value: string) {
   return Number.isFinite(Date.parse(value)) && value.endsWith("Z");

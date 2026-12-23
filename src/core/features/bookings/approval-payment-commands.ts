@@ -16,7 +16,7 @@ export class ApprovalPaymentCommands {
   async live(request: ApprovalRequest, payment: ApprovalPayment): Promise<PaymentHold | undefined> {
     if (!request.claimJson || request.state !== "pending") return undefined;
     const claim = JSON.parse(request.claimJson) as BookingClaim, hold = await this.deps.payments.holdForNonce(claim.nonceId);
-    return hold && hold.id === payment.holdId && hold.claimJson && ["held", "processing"].includes(hold.state) && hold.accountId === payment.accountId && hold.amountCents === payment.amountCents && hold.kind === payment.mode ? hold : undefined;
+    return hold && hold.id === payment.holdId && hold.claimJson && ["held", "processing"].includes(hold.state) && hold.accountId === payment.accountId && hold.amountCents === payment.amountCents && hold.currency === payment.currency && hold.kind === payment.mode ? hold : undefined;
   }
   async capture(request: ApprovalRequest, payment: ApprovalPayment) {
     if (!await this.live(request,payment) || await this.deps.repository.erasing(request.inviteeEmail)) return;
@@ -56,7 +56,7 @@ export class ApprovalPaymentCommands {
         return;
       }
       const intent = await api.getPaymentIntent(payment.accountId,payment.paymentIntentId!);
-      if (intent.id!==payment.paymentIntentId || intent.currency!=="usd") throw new Error("approval_intent_mismatch");
+      if (intent.id!==payment.paymentIntentId || intent.currency!==payment.currency) throw new Error("approval_intent_mismatch");
       if (intent.status === "succeeded") {
         if (!Number.isSafeInteger(intent.amount_received) || intent.amount_received<=0) throw new Error("approval_capture_unresolved");
         const captured = {...payment,capturedCents:intent.amount_received};
@@ -83,7 +83,7 @@ export class ApprovalPaymentCommands {
       const refund = payment.refundId ? await api.getRefund(payment.accountId,payment.refundId) : await api.createRefund(payment.accountId,pendingRefundParams(payment.paymentIntentId!,amount),pendingRefundKey(payment.holdId));
       const next = {...payment,refundId:refund.id};
       await this.deps.repository.replacePayment(request,"refund_pending",next);
-      if (refund.payment_intent!==payment.paymentIntentId || refund.amount!==amount) throw new Error("approval_refund_mismatch");
+      if (refund.payment_intent!==payment.paymentIntentId || refund.amount!==amount || refund.currency!==payment.currency) throw new Error("approval_refund_mismatch");
       if (refund.status!=="succeeded") { await this.failed(request,next,new Error("approval_refund_pending")); return; }
       if(next.saveCard) { await closeApprovalSetup(api,next); await this.detach(request,next); }
       await this.finish(request,{...next,state:"refunded"},next.saveCard?["refund","detach"]:["refund"]);

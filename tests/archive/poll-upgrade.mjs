@@ -13,8 +13,9 @@ export async function pollUpgrade(source){const prior=new DatabaseSync(':memory:
  for(let changed=true;changed;){
   changed=false;
   const triggers=[...deferred].flatMap(m=>[...m.sql.matchAll(/\bCREATE TRIGGER\s+([a-z_]+)/gi)].map(match=>match[1]));
-  const drops=new RegExp(`\\bDROP TRIGGER(?: IF EXISTS)?\\s+(?:${triggers.join('|')})\\b`,'i');
-  for(const migration of migrations)if(!deferred.has(migration)&&(reference.test(migration.sql)||(triggers.length&&drops.test(migration.sql)))){deferred.add(migration);changed=true;}
+  // A table built again takes its triggers with it, so a later rebuild creates them once more without naming a drop.
+  const drops=new RegExp(`\\bDROP TRIGGER(?: IF EXISTS)?\\s+(?:${triggers.join('|')})\\b`,'i'),again=new RegExp(`\\bCREATE TRIGGER\\s+(?:${triggers.join('|')})\\b`,'i');
+  for(const migration of migrations)if(!deferred.has(migration)&&(reference.test(migration.sql)||(triggers.length&&(drops.test(migration.sql)||(migrations.indexOf(migration)>migrations.indexOf(added)&&again.test(migration.sql)))))){deferred.add(migration);changed=true;}
  }
  const dependent=migrations.filter(m=>m!==added&&deferred.has(m));
  for(const migration of migrations.filter(m=>m!==added&&!dependent.includes(m)))prior.exec(migration.sql);prior.exec('PRAGMA foreign_keys=OFF');const triggers=prior.prepare("SELECT name,sql FROM sqlite_master WHERE type='trigger'").all();for(const trigger of triggers)prior.exec(`DROP TRIGGER ${quote(trigger.name)}`);const before=new Map();

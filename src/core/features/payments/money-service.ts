@@ -1,5 +1,6 @@
 import { Reconciliation, type ProcessorFact } from "./reconciliation";
 import { deriveOpaqueToken, hashToken } from "../../platform/auth/tokens";
+import type { Currency } from "../../shared/currency";
 import { nowIso } from "../../shared/ids";
 import { cancellationOutcome, type CancellationOutcome } from "../../shared/payment-terms";
 import type { RuntimeEnvironment } from "../../shared/runtime-env";
@@ -14,6 +15,7 @@ import { balanceTaxCents } from "../../shared/payment-terms";
 import { receiptAudience, receiptStatements, type ReceiptKind } from "./receipts";
 import { hostRefund, type HostCancellation, type HostRefundOutcome } from "./host-cancellation";
 import { voidAtStripe } from "./cancellation-voids";
+import { withoutDelayedMethods } from "./checkout-params";
 
 export type MoneyRefusal = "payments_not_configured" | "stripe_not_connected" | "stripe_deauthorized";
 export type BookingMoney = { reconciliation: ProcessorFact[]; payment?: BookingPayment; snapshot?: TermsSnapshot; consent?: CardConsent; movements: Movement[]; ledger: Ledger; balanceUrl?: string };
@@ -77,7 +79,7 @@ export class MoneyService {
 
   /** PAY-003 (D4): a host-side cancellation refunds everything captured, once, charges no fee and voids any open
    * balance or invoice; an operator may refund less, or nothing, with a reason. */
-  async hostCancellationPlan(bookingId: string, now: string, by: HostCancellation, condition: Condition): Promise<CancellationPlan | { kind: "exceeds_refundable"; refundableCents: number } | undefined> {
+  async hostCancellationPlan(bookingId: string, now: string, by: HostCancellation, condition: Condition): Promise<CancellationPlan | { kind: "exceeds_refundable"; refundableCents: number; currency: Currency } | undefined> {
     const { payment, snapshot, movements, accountId, voids, voidStatements } = await this.cancellationFacts(bookingId, now, condition);
     if (!payment && !snapshot && !movements.length) return undefined;
     const refund = hostRefund(bookingId, ledger(payment, snapshot, movements, false, await new Reconciliation(this.db).facts(bookingId)), accountId, by);
@@ -136,7 +138,7 @@ export class MoneyService {
       if ("refusal" in live) return { kind: "refused" as const, reason: live.refusal };
       const summary = ledger(await this.payments.bookingPayment(bookingId), await this.money.snapshot(bookingId), await this.movements.forBooking(bookingId), false, await new Reconciliation(this.db).facts(bookingId));
       const parts = input.amountCents <= summary.refundableCents ? allocateRefund(summary.charges, input.amountCents) : undefined;
-      if (!parts?.length) return { kind: "exceeds_refundable" as const, refundableCents: summary.refundableCents };
+      if (!parts?.length) return { kind: "exceeds_refundable" as const, refundableCents: summary.refundableCents, currency: summary.currency };
       await this.movements.insert(parts.map((part, index): NewMovement => ({ bookingId, kind: "refund", amountCents: part.amountCents, taxCents: part.taxCents, actorType: "operator", actorId: operatorId, reason: input.reason, accountId: live.accountId, sourceRef: part.ref, idempotencyKey: `${input.idempotencyKey}:${index}` })));
     } else if (replayed.bookingId !== bookingId) return { kind: "key_reused" as const };
     await this.settle(bookingId);
@@ -164,7 +166,7 @@ export class MoneyService {
       if (movement.kind === "refund") {
         if (!movement.sourceRef) { await this.movements.fail(movement.id, "refund_source_missing"); return; }
         const refund = movement.processorRef ? await live.api.getRefund(movement.accountId, movement.processorRef) : await live.api.createRefund(movement.accountId, { payment_intent: movement.sourceRef, amount: String(movement.amountCents), "metadata[dial_movement_id]": movement.id, "metadata[dial_booking_id]": movement.bookingId }, `dial-movement-${movement.id}`);
-        if (refund.amount !== movement.amountCents || refund.payment_intent !== movement.sourceRef) return;
+        if (refund.amount !== movement.amountCents || refund.currency !== movement.currency || refund.payment_intent !== movement.sourceRef) return;
         if (refund.status === "succeeded") await this.movements.succeed(movement.id, refund.id);
         else if (["pending", "requires_action"].includes(refund.status)) await this.movements.pendingRefund(movement.id, refund.id);
         else await this.movements.fail(movement.id, `refund_${refund.status}`.replace(/[^a-z0-9_]/gi, "").slice(0, 80));
@@ -174,12 +176,12 @@ export class MoneyService {
       if (!consent?.customerId || !consent.paymentMethodId) { await this.movements.fail(movement.id, "no_saved_card"); return; }
       const facts = await this.facts(movement.bookingId);
       const intent = await live.api.chargeSavedCard(movement.accountId, {
-        amount: String(movement.amountCents), currency: "usd", customer: consent.customerId, payment_method: consent.paymentMethodId,
+        amount: String(movement.amountCents), currency: movement.currency, customer: consent.customerId, payment_method: consent.paymentMethodId,
         "automatic_payment_methods[enabled]": "true", "automatic_payment_methods[allow_redirects]": "never",
         description: `${movement.kind === "no_show_fee" ? "No-show fee" : "Late-cancellation fee"}: ${facts?.eventTitle ?? "booking"}`.slice(0, 200),
         "metadata[dial_movement_id]": movement.id, "metadata[dial_booking_id]": movement.bookingId,
       }, `dial-movement-${movement.id}`);
-      if (intent.status === "succeeded" && intent.amount === movement.amountCents) await this.movements.succeed(movement.id, intent.id, await this.receipt(movement, intent.id));
+      if (intent.status === "succeeded" && intent.amount === movement.amountCents && intent.currency === movement.currency) await this.movements.succeed(movement.id, intent.id, await this.receipt(movement, intent.id));
       else await this.movements.fail(movement.id, `payment_${intent.status}`.replace(/[^a-z0-9_]/gi, "").slice(0, 80));
     } catch (error) {
       // A definite refusal settles the movement as failed and is never retried; a lost or failed transport leaves it
@@ -193,7 +195,7 @@ export class MoneyService {
     if (event.account !== movement.accountId) return { kind: "unauthorized" as const };
     if (!["refund.created", "refund.updated", "refund.failed"].includes(event.type)) return { kind: "ignored" as const };
     const object = event.data.object;
-    if (typeof object.id !== "string" || (movement.processorRef && object.id !== movement.processorRef) || object.amount !== movement.amountCents || object.payment_intent !== movement.sourceRef || object.currency !== "usd") return { kind: "rejected" as const };
+    if (typeof object.id !== "string" || (movement.processorRef && object.id !== movement.processorRef) || object.amount !== movement.amountCents || object.payment_intent !== movement.sourceRef || object.currency !== movement.currency) return { kind: "rejected" as const };
     if (movement.status !== "pending") return { kind: "processed" as const };
     await this.movements.pendingRefund(movement.id, object.id);
     if (object.status === "succeeded") await this.movements.succeed(movement.id, object.id);
@@ -206,7 +208,7 @@ export class MoneyService {
     const audience = await receiptAudience(this.db, movement.bookingId);
     if (!audience) return [];
     const settings = await this.money.settings();
-    return receiptStatements(this.db, audience.booking, { ref, kind: movement.kind as ReceiptKind, amountCents: movement.amountCents, taxCents: movement.taxCents, taxSummary: movement.taxSummary, paidAt: nowIso() }, settings.businessName ?? settings.hostName ?? "Dial", audience.operators);
+    return receiptStatements(this.db, audience.booking, { ref, kind: movement.kind as ReceiptKind, amountCents: movement.amountCents, currency: movement.currency, taxCents: movement.taxCents, taxSummary: movement.taxSummary, paidAt: nowIso() }, settings.businessName ?? settings.hostName ?? "Dial", audience.operators);
   }
 
   private facts(bookingId: string) {
@@ -224,7 +226,7 @@ export class MoneyService {
     const summary = ledger(payment, snapshot, movements), balance = movements.find(movement => movement.kind === "balance");
     const state = balance?.status === "succeeded" ? "paid" as const : facts.state === "cancelled" ? "cancelled" as const : facts.startAt <= nowIso() ? "expired" as const : "due" as const;
     return { kind: "found" as const, bookingId, facts, snapshot, status: {
-      state, amountCents: snapshot.balanceCents + balanceTaxCents(snapshot), taxCents: balanceTaxCents(snapshot), taxSummary: snapshot.taxSummary, balanceDueCents: summary.balanceDueCents, dueAt: new Date(Date.parse(facts.startAt) - snapshot.balanceDueHours * 3_600_000).toISOString(),
+      state, amountCents: snapshot.balanceCents + balanceTaxCents(snapshot), currency: snapshot.currency, taxCents: balanceTaxCents(snapshot), taxSummary: snapshot.taxSummary, balanceDueCents: summary.balanceDueCents, dueAt: new Date(Date.parse(facts.startAt) - snapshot.balanceDueHours * 3_600_000).toISOString(),
       eventTitle: facts.eventTitle, startAt: facts.startAt, reference: balance?.processorRef ?? null, processing: balance?.status === "pending" && Boolean(balance.checkoutSessionId),
     } };
   }
@@ -244,10 +246,10 @@ export class MoneyService {
     if (movement.checkoutUrl) return { kind: "checkout" as const, checkoutUrl: movement.checkoutUrl };
     const returnUrl = new URL(`/manage/balance/${token}`, this.runtime.APP_URL).toString();
     const session = await live.api.createCheckoutSession(live.accountId, {
-      mode: "payment", "line_items[0][quantity]": "1", "line_items[0][price_data][currency]": "usd", "line_items[0][price_data][unit_amount]": String(movement.amountCents - movement.taxCents),
+      mode: "payment", "line_items[0][quantity]": "1", "line_items[0][price_data][currency]": movement.currency, "line_items[0][price_data][unit_amount]": String(movement.amountCents - movement.taxCents),
       "line_items[0][price_data][product_data][name]": `Balance: ${found.facts.eventTitle} (${found.facts.durationMinutes} minutes)`.slice(0, 250),
-      ...(movement.taxCents > 0 ? { "line_items[1][quantity]": "1", "line_items[1][price_data][currency]": "usd", "line_items[1][price_data][unit_amount]": String(movement.taxCents), "line_items[1][price_data][product_data][name]": `Sales tax${movement.taxSummary ? ` (${movement.taxSummary})` : ""}`.slice(0, 250) } : {}),
-      "excluded_payment_method_types[0]": "us_bank_account",
+      ...(movement.taxCents > 0 ? { "line_items[1][quantity]": "1", "line_items[1][price_data][currency]": movement.currency, "line_items[1][price_data][unit_amount]": String(movement.taxCents), "line_items[1][price_data][product_data][name]": `Sales tax${movement.taxSummary ? ` (${movement.taxSummary})` : ""}`.slice(0, 250) } : {}),
+      ...withoutDelayedMethods(movement.currency),
       success_url: `${returnUrl}?paid=1&session_id={CHECKOUT_SESSION_ID}`, cancel_url: `${returnUrl}?canceled=1`,
       expires_at: String(Math.floor(Date.now() / 1000) + balanceCheckoutSeconds), client_reference_id: movement.id, customer_email: found.facts.inviteeEmail,
       "metadata[dial_movement_id]": movement.id, "payment_intent_data[metadata][dial_movement_id]": movement.id,
@@ -275,7 +277,7 @@ export class MoneyService {
       case "checkout.session.async_payment_succeeded":
       case "payment_intent.succeeded":
         if (movement.status === "succeeded") return { kind: "processed" as const };
-        if (amount !== movement.amountCents || object.currency !== "usd" || !paymentIntent) return { kind: "rejected" as const };
+        if (amount !== movement.amountCents || object.currency !== movement.currency || !paymentIntent) return { kind: "rejected" as const };
         await this.settlePayment(movement, paymentIntent);
         return { kind: "processed" as const, settled: movement.id };
       case "checkout.session.expired":
