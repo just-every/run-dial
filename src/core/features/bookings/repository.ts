@@ -349,7 +349,7 @@ export class BookingsRepository {
   async cancel(booking: BookingRecord, actor: { type: "invitee" | "operator" | "calendar_provider" | "system"; id?: string }, reason: string | undefined, now: string, emails: BookingEmail[], money: D1PreparedStatement[] = [], delegation?: BookingDelegation) {
     if (booking.state === "cancelled") return booking;
     const guard = delegatedGuard(delegation, "canceled", booking);
-    const policy = actor.type === "invitee" || delegation ? inviteeChangePolicyPredicate({ bookingId: booking.id, action: "cancel", now }) : { sql: "1", params: [] };
+    const policy = actor.type === "invitee" || delegation && !delegation.pastClientLimit ? inviteeChangePolicyPredicate({ bookingId: booking.id, action: "cancel", now }) : { sql: "1", params: [] };
     // This transaction deliberately selects `current_occurrence_id` after it wins the
     // cancellation update. A concurrent reschedule therefore cancels its replacement,
     // instead of closing the stale occurrence supplied by the caller.
@@ -455,7 +455,7 @@ export class BookingsRepository {
     const leaving = delegatedGuard(input.delegation, "rescheduled", input.booking, Boolean(handover));
     const joining = delegatedGuard(handover && input.delegation && { ...input.delegation, eventId }, "rescheduled");
     const delegated = { sql: `${leaving.sql} AND ${joining.sql}`, params: [...leaving.params, ...joining.params] };
-    const policy = input.delegation ? inviteeChangePolicyPredicate({ bookingId: input.booking.id, action: "reschedule", now: input.now }) : { sql: "1", params: [] };
+    const policy = input.delegation && !input.delegation.pastClientLimit ? inviteeChangePolicyPredicate({ bookingId: input.booking.id, action: "reschedule", now: input.now }) : { sql: "1", params: [] };
     const occurrenceId = createId();
     const nextSequence = input.booking.occurrence.sequence + 1;
     const calendar=handover ? {eventId} : {bookingId:input.booking.id}, holds=offeredHoldPredicate(calendar,input.occupiedStartAt,input.occupiedEndAt), paid=paymentHoldPredicate(calendar,input.occupiedStartAt,input.occupiedEndAt), approvalHold=approvalHoldPredicate(calendar,input.occupiedStartAt,input.occupiedEndAt);
