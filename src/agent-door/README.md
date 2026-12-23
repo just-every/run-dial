@@ -931,12 +931,13 @@ desk sees "Double". Never add it by yourself to get past a refusal.
 Many clients of a practice only have a telephone number. Everything works for them
 but the mail.
 
-1. Book with `inviteeName` and, when you have it, `phone`, and leave `email` out.
-   Never make an address up and never use the company's own. The answer has `email`
-   null, `client`, a reference such as `no-email:01k…`, and `hearsNothing`.
+1. Book with `name` and, when you have it, `phone`, and leave `email` out. Never make
+   an address up and never use the company's own. The answer has `client`, a reference
+   such as `no-email:01k…`, and `hearsNothing`. Where a list or a booking gives an
+   email address, this client's is null.
 2. **Tell the desk in plain words that this client hears nothing from Dial**: no
-   confirmation, reminder or notice of a move or cancellation. `untold` in the answer to a
-   change says so again. Somebody has to call them.
+   confirmation, reminder or notice of a move or cancellation. `notices.hearsNothing`
+   in the answer to a change says so again. Somebody has to call them.
 3. Pass `client` wherever a tool asks for `email`: to book the same person again,
    read their history, add a note, merge or list their bookings. The person's
    erasure takes the same reference in Settings.
