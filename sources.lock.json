@@ -9931,7 +9931,7 @@
       "executable": false
     },
     "tests/agent-door/whose-calendar.test.mjs": {
-      "sha256": "e7629885defa1f4d91e2a526de9d80fbd8ce5503efdf0edf15ccd5fd514bcd65",
+      "sha256": "f8a0c9aa2f6ddfe05f61ca4ee7800d5df77c7ea19b4fe6d7a0df0946718950a9",
       "executable": false
     },
     "tests/agent-door/wrapped-build.mjs": {
