@@ -77,9 +77,12 @@ export function paymentTools(services: AppServices): ToolDefinition[] {
       },
     }),
     nativeTool({
-      name: "dial.payments.settings_get", title: "Read payment settings", description: "Read Stripe Tax and the business name used on invoices and receipts.",
+      name: "dial.payments.settings_get", title: "Read payment settings", description: "Read whether Stripe is connected and in live or test mode, Stripe Tax and the business name used on invoices and receipts. While stripe.state is not connected, nobody can book a priced event or buy a package. Only the owner can connect it, in Settings.",
       scope: "dial:read", readOnly: true, input: noInput, outputSchema: objectOutput, classes: ["standard"], clauses: ["PAY-005"],
-      classify: () => standard(), run: async () => ({ result: await services.payments.settings() }),
+      classify: () => standard(), run: async () => {
+        const { state, livemode } = await services.payments.connection.status();
+        return { result: { ...await services.payments.settings(), stripe: { state, mode: state === "connected" ? livemode ? "live" : "test" : null } } };
+      },
     }),
     nativeTool({
       name: "dial.payments.settings_set", title: "Set tax and business settings", description: "Set Stripe Tax and the business name used on future native invoices and receipts.",
