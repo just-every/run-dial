@@ -166,8 +166,13 @@ the other's bookings. So Calendly stops taking new bookings before Dial starts:
 2. Apply as drafts. Imported event types stay drafts; imported bookings hold time
    silently. Set the buffers, notice and limits that no capture contains, and
    connect Google Calendar and the sending address.
-3. Turn your event types off in Calendly. Keep the account. Check one existing
-   booking's change link there first, since Dial cannot see how it answers.
+3. Stop new bookings in Calendly. Keep the account. Turning an event type off
+   also closes its link in every mail you ever sent, and people still press
+   those. For each type whose link is out there, leave it on instead, take away
+   all its available hours, and put the new Dial link in its description. Then
+   open the old link in a private window: it must offer no time and show the new
+   link. If it does not, turn the type off. Check one existing booking's change
+   link too, since Dial cannot see how it answers.
 4. Capture again and apply the catch-up, for bookings made since. Resolve each
    difference, and close every time the report says Dial does not hold.
 5. Publish the event types you checked.
@@ -197,8 +202,8 @@ order. `dial.move_in.settle` follows, releases or keeps one difference, and
 `dial.move_in.undo` takes a move back out. An agent call carries up to 1 MiB of
 files; use Settings for more.
 
-Your part is the Calendly account: the access token for the capture, turning its
-event types off, and closing it. A move fills the calendar of the first person in
+Your part is the Calendly account: the access token for the capture, stopping
+new bookings there, and closing it. A move fills the calendar of the first person in
 this Dial; it cannot yet fill another person's. With several people, `preview`
 and `prepare` need `person` naming the first person. Calendly's responses have no
 list of people who asked not to be contacted. Give that list to your agent.

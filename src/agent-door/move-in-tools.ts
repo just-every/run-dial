@@ -116,7 +116,7 @@ export function moveInTools(services: AppServices): ToolDefinition[] {
         const differences = await moveIn.openDifferences(), published = state.eventTypes.some(type => type.status === "published");
         return { result: { ...state, jobs, openDifferences: differences, ...await moveIn.leftAtSource(agent(ctx), now.toISOString()),
           order: [
-            "Have the old account's owner turn its event types off, so nobody books there and here at once. An old link does not forward to Dial.",
+            "Have the old account's owner stop new bookings there, so nobody books there and here at once. An old link does not forward to Dial, and turning an event type off closes its link in every mail already sent. Where links are out there, have the owner leave the type on without any available hours and with the Dial link in its description, then open the old link and see that it offers no time and shows the new link. Turn the rest off.",
             "Take a last capture after that. Preview, prepare and apply it as a catch-up, then settle each open difference. If notHeld names someone new in a time you just settled, prepare and apply the same files once more.",
             "Close every time left under notHeld on each event type, for example with dial.event.save_date_override. Dial does not know those people are coming. capturedAt says when each was seen: check that it still stands.",
             "Publish the Dial event types and replace every old link where it is printed or posted.",
