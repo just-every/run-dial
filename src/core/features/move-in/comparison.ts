@@ -11,7 +11,7 @@ export type Better='old'|'new'|'same'|null;
 type Reason=SlotExclusion|'event_type'|'length'|'email';
 type Mail={what:'Confirmation'|'Change of time'|'Reminder'|'Cancellation';at:string};
 export type ComparedCase={at:string;title:string;old:string;new:string;better:Better;note?:string;mail:Mail[]};
-type Judged=ComparedCase&{raw:Booking;start:string;end:string;occupiedStart:string;occupiedEnd:string;stands:boolean;verdict:'offered'|'refused'|'unknown';/** Refused to a client, though the business could have entered it. */byHand:boolean;reasons:Reason[];clash:boolean;noShow:boolean|null};
+type Judged=ComparedCase&{raw:Booking;start:string;end:string;occupiedStart:string;occupiedEnd:string;stands:boolean;verdict:'offered'|'refused'|'unknown';/** Refused to a client, though the business could have entered it. */byHand:boolean;/** Cancelled at a time the record does not give. */endUnknown:boolean;reasons:Reason[];clash:boolean;noShow:boolean|null};
 export type History={data:SourceData;/** Bookings the source marks as pending, team or otherwise not one confirmed visit. */unjudged:Set<string>;/** When each booking was read from the source. */seenAt:Map<string,string>;capturedAt:string|null;erased:number;saved:boolean};
 export type Period={from:string;to:string;fromDate:string;throughDate:string};
 
@@ -42,7 +42,7 @@ export function compareHistory(history:History,rules:Map<string,EventRules>,zone
   const before=eventOfInvitee.get(String(field(invitee,'old_invitee'))),after=eventOfInvitee.get(String(field(invitee,'new_invitee')));
   if(before)movedFrom.set(invitee.event,before);if(after)movedFrom.set(after,invitee.event);
  }
- const moved=new Set(movedFrom.values());
+ const moved=new Set(movedFrom.values()),saysMoved=data.invitees.some(invitee=>field(invitee,'old_invitee')!==undefined);
  const cancelled=(raw:Booking)=>{const people=inviteesOf.get(raw.uri)??[];return raw.status!=='active'||people.length>0&&people.every(person=>person.status!=='active');};
  const releasedAt=(raw:Booking)=>instant(field(field(raw,'cancellation') as object|undefined,'created_at'))??(inviteesOf.get(raw.uri)??[]).map(person=>instant(field(field(person,'cancellation') as object|undefined,'created_at'))).find(Boolean)??null;
 
@@ -89,13 +89,14 @@ export function compareHistory(history:History,rules:Map<string,EventRules>,zone
   const verdict=reasons.length?'refused' as const:doubts.length?'unknown' as const:'offered' as const;
   const onlyClash=reasons.length>0&&reasons.every(reason=>reason==='dial_booking'||reason==='buffer');
   const label=(reason:Reason)=>reason==='event_type'?'this event type does not come across':reason==='length'?'the event type has no such length':reason==='email'?'the client has no email address':reason==='dial_booking'?'another visit is booked then':exclusionLabel(reason);
-  const mail:Mail[]=[];
+  const mail:Mail[]=[],endUnknown=verdict==='offered'&&!stands&&!released&&!moved.has(raw.uri);
+  if(endUnknown)notes.push('The old record does not say when it was cancelled, so which mail came after the confirmation is not known.');
   if(verdict==='offered'){
    const madeAt=createdAt!;mail.push({what:movedFrom.has(raw.uri)?'Change of time':'Confirmation',at:madeAt});
    for(const offset of reminderOffsets){const at=new Date(Date.parse(start)-offset*60000).toISOString();if(at>madeAt&&(stands||released!==null&&released>at))mail.push({what:'Reminder',at});}
    if(!stands&&released&&!moved.has(raw.uri))mail.push({what:'Cancellation',at:released});
   }
-  return {raw,start,end,occupiedStart,occupiedEnd,stands,verdict,byHand,reasons,clash,noShow,at:start,title:rule?.title??'Booking',
+  return {raw,start,end,occupiedStart,occupiedEnd,stands,verdict,byHand,endUnknown,reasons,clash,noShow,at:start,title:rule?.title??'Booking',
    old:!stands?`Booked, then ${moved.has(raw.uri)?'moved to another time':'cancelled'}`:noShow?'Booked, and marked as a no-show':clash?'Booked at the same time as another visit':'Booked, and it stands in the old record',
    new:verdict==='offered'?'Offered at the same time':verdict==='unknown'?'Not known':`Refused${byHand?' on the booking page':''}: ${[...new Set(reasons)].map(label).join('; ')}${byHand?'. You could still have entered it yourself':''}`,
    better:verdict==='refused'?!stands||noShow||byHand?null:clash&&onlyClash?'new':'old':verdict==='offered'&&stands&&!clash?'same':null,
@@ -137,7 +138,7 @@ export function compareHistory(history:History,rules:Map<string,EventRules>,zone
  const pairs=(list:Judged[])=>list.reduce((n,item,index)=>n+list.slice(index+1).filter(other=>meets(item.start,item.end,other.start,other.end)).length,0);
  const met=pairs(visits),metHere=pairs(visits.filter(item=>item.verdict==='offered'));
  const mails=offered.flatMap(item=>item.mail),mailed=(...what:Mail['what'][])=>mails.filter(item=>what.includes(item.what)).length;
- const reminders=reminderOffsets.map(span).join(' and ');
+ const endless=offered.filter(item=>item.endUnknown).length,reminders=reminderOffsets.map(span).join(' and ');
  const marked=visits.filter(item=>item.noShow!==null),noShows=marked.filter(item=>item.noShow).length,ended=cases.filter(item=>!item.stands),shifted=ended.filter(item=>moved.has(item.raw.uri)).length;
  const starting=[...rules.values()].some(rule=>rule.starting&&!rule.missing);
  const why=groups.flatMap(([name],index)=>{const n=refused.filter(item=>groupOf(item)===index).length;return n?[`${n} ${name}`]:[];});
@@ -147,7 +148,7 @@ export function compareHistory(history:History,rules:Map<string,EventRules>,zone
   {label:'Refused, and why',old:null,new:`${refused.length}${why.length?`: ${why.join(', ')}`:''}.${byHand.length?` You could still have entered ${byHand.length} of them yourself.`:''} Busy in another calendar: not known`,better:lost.length?'old':null},
   {label:'Times two visits met',old:String(met),new:String(metHere),better:unknown.length?null:met===metHere?'same':met>metHere?'new':'old'},
   {label:'Times sold while the business was taken',old:String(oldSold),new:bookable.length?String(sold.length):null,better:!bookable.length?null:sold.length>oldSold?'old':sold.length<oldSold?'new':'same'},
-  {label:'Mail to clients',old:null,new:`${count(mailed('Confirmation'),'confirmation')} when booked, ${count(mailed('Reminder'),'reminder')} (${reminders} before), ${count(mailed('Change of time','Cancellation'),'notice')} of a change or cancellation`,better:null},
+  {label:'Mail to clients',old:null,new:`${count(mailed('Confirmation'),'confirmation')} when booked, ${count(mailed('Reminder'),'reminder')} (${reminders} before), ${count(mailed('Change of time','Cancellation'),'notice')} of a change or cancellation, for the ${count(offered.length,'booking')} offered${endless?`. ${count(endless,'cancelled booking')} without a cancellation time: later mail not known`:''}${saysMoved?'':'. Which visits were moved is not known from these files, so mail about that is not counted'}`,better:null},
   {label:'No-shows recorded',old:marked.length?`${noShows}${marked.length<visits.length?` among the ${marked.length} of ${visits.length} visits whose record says`:''}`:null,new:null,better:null},
   {label:'Cancellations recorded',old:`${ended.length}${shifted?`, ${shifted} of them moved to another time`:''}`,new:null,better:null},
  ];
