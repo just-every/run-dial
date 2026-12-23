@@ -40,8 +40,9 @@ export class ReportsService {
     const fromDate = period.fromDate ?? datePlus(throughDate, -29);
     if (fromDate > throughDate) return { kind: "invalid_period" as const };
     const { from, to } = hostDateFilterBounds(fromDate, throughDate, profile.timezone) as { from: string; to: string };
-    const facts = await this.facts.facts({ from, to }, { ...period, person: period.person === undefined ? undefined : period.person?.id ?? null });
-    const built = buildSchedulingReport(facts, { timezone: profile.timezone, from, to, now: now.toISOString() });
+    const scope = { ...period, person: period.person === undefined ? undefined : period.person?.id ?? null };
+    const [facts, creditSales] = await Promise.all([this.facts.facts({ from, to }, scope), this.facts.creditSalesCents({ from, to }, scope)]);
+    const built = buildSchedulingReport(facts, { timezone: profile.timezone, from, to, now: now.toISOString(), creditSales });
     return { kind: "resolved" as const, fromDate, throughDate, timezone: profile.timezone, ...built };
   }
 }

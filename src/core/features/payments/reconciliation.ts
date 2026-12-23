@@ -1,4 +1,5 @@
 import { StripeApi } from "./stripe-api";
+import { creditSales, type CreditSale } from "./entitlement-repository";
 import { createId, nowIso } from "../../shared/ids";
 import type { StripeEvent } from "./approval-state";
 export type ProcessorFact = { id: string; bookingId: string; kind: string; processorRef: string; sourceRef: string; amountCents: number; currency:string; status: string; disagreement: number };
@@ -67,8 +68,11 @@ export class Reconciliation {
     const exports=(await this.db.prepare("SELECT payment_ref FROM accounting_exports WHERE state='exported'").all<{payment_ref:string}>()).results;
     return rows.map(row=>({...row,exported:exports.some(e=>e.payment_ref===row.processorRef)}));
   }
+  /** Packages and gift certificates sold. They belong to no booking until they are used. */
+  async creditSales() { return (await this.db.prepare(`${creditSales} ORDER BY paidAt DESC,e.id`).all<CreditSale>()).results; }
   async csv() {
     const cell=(value:unknown)=>`"${String(value??"").replace(/^[=+@\-\t\r]/u,"'$&").replaceAll('"','""')}"`;
-    return [["Booking","Event","Invitee","Kind","Minor units","Currency","Processor reference","State","Needs attention"],...(await this.rows()).map(r=>[r.bookingId,r.eventTitle,r.inviteeName,r.kind,r.amountCents,r.currency,r.processorRef,r.status,r.disagreement?"yes":"no"])].map(r=>r.map(cell).join(",")).join("\r\n");
+    return [["Booking","Event","Invitee","Kind","Minor units","Currency","Processor reference","State","Needs attention"],...(await this.rows()).map(r=>[r.bookingId,r.eventTitle,r.inviteeName,r.kind,r.amountCents,r.currency,r.processorRef,r.status,r.disagreement?"yes":"no"]),
+      ...(await this.creditSales()).map(sale=>["",sale.name,sale.email,`${sale.kind}_sale`,sale.amountCents,"usd",sale.checkoutRef,"succeeded","no"])].map(r=>r.map(cell).join(",")).join("\r\n");
   }
 }

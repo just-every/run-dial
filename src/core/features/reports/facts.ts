@@ -1,6 +1,7 @@
 import { nativeHostBooking } from "../bookings";
 import type { ReportPeriod } from "./schema";
-import { personOfBooking, type PersonFilter } from "../../shared/people-sql";
+import { creditSales } from "../payments";
+import { personOfBooking, personOfEvent, type PersonFilter } from "../../shared/people-sql";
 
 export type BookingFact = {
   id: string; state: "confirmed" | "rescheduled" | "cancelled"; imported: boolean;
@@ -19,6 +20,14 @@ const movementKind: Record<string, BookingFact["money"][number]["kind"]> = { bal
  * rescheduled or paid inside it. The report computes every tile from these rows. */
 export class ReportFactsRepository {
   constructor(private readonly db: D1Database) {}
+
+  /** What packages and gift certificates sold in the period brought in. A sale has no campaign, so a campaign's report has none. */
+  async creditSalesCents({ from, to }: { from: string; to: string }, { eventTypeId, utm_campaign, person }: ReportPeriod & { person?: PersonFilter }) {
+    if (utm_campaign) return 0;
+    const row = await this.db.prepare(`SELECT COALESCE(SUM(amountCents), 0) AS cents FROM (${creditSales}) s WHERE paidAt BETWEEN ?1 AND ?2 AND (?3 IS NULL OR eventTypeId = ?3)${person === undefined ? "" : ` AND ${personOfEvent("s.eventTypeId")} IS ?4`}`)
+      .bind(from, to, eventTypeId ?? null, ...(person === undefined ? [] : [person])).first<{ cents: number }>();
+    return row!.cents;
+  }
 
   async facts(range: { from: string; to: string }, { eventTypeId, utm_campaign, nativeHostOnly, person }: ReportPeriod & { nativeHostOnly?: boolean; person?: PersonFilter }): Promise<BookingFact[]> {
     const { from, to } = range;

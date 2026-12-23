@@ -4,7 +4,7 @@ import type { BookingFact } from "./facts";
 import { hostWeekdayAndHour } from "./zoned";
 import { attributionLabels, durationLabel, hourLabel, leadBuckets, moneyLabels, reasonLabel, weekdayNames, weekdayOrder } from "./buckets";
 
-export type ReportContext = { timezone: string; from: string; to: string; now: string };
+export type ReportContext = { timezone: string; from: string; to: string; now: string; creditSales?: number };
 const inside = (value: string | null, context: ReportContext) => value !== null && value >= context.from && value <= context.to;
 
 /** Every tile and, for every tile and bucket, the exact bookings it counts: a drill-through lists `members`, so a
@@ -80,9 +80,10 @@ export function buildSchedulingReport(facts: BookingFact[], context: ReportConte
     { key: "attendance_rate", label: "Attendance rate", value: percent(attended), unit: "percent" }, { key: "no_show_rate", label: "No-show rate", value: percent(noShow), unit: "percent" }]);
   figures.set("lead_time", [{ key: "average_hours", label: "Average lead time", value: leads.length ? Math.round(leads.reduce((sum, value) => sum + value, 0) / leads.length * 10) / 10 : null, unit: "hours" }, { key: "median_hours", label: "Median lead time", value: median === null ? null : Math.round(median * 10) / 10, unit: "hours" }]);
   figures.set("source", [{ key: "untagged", label: "Arrived with no UTM or source", value: untagged, unit: "bookings" }]);
+  const sold = context.creditSales ?? 0;
   figures.set("revenue", [
-    { key: "revenue", label: "Revenue", value: money.revenue, unit: "usd_cents" }, { key: "fees", label: "Fees", value: money.fees, unit: "usd_cents" },
-    { key: "refunds", label: "Refunds", value: money.refunds, unit: "usd_cents" }, { key: "net", label: "Net", value: money.revenue + money.fees - money.refunds, unit: "usd_cents" }]);
+    { key: "revenue", label: "Revenue", value: money.revenue, unit: "usd_cents" }, ...(sold ? [{ key: "credit_sales", label: "Packages and gift certificates sold", value: sold, unit: "usd_cents" as const }] : []), { key: "fees", label: "Fees", value: money.fees, unit: "usd_cents" },
+    { key: "refunds", label: "Refunds", value: money.refunds, unit: "usd_cents" }, { key: "net", label: "Net", value: money.revenue + sold + money.fees - money.refunds, unit: "usd_cents" }]);
   const group = (title: string, name: string, order?: (rows: ReportRow[]) => ReportRow[]) => {
     const list = [...(rows.get(name) ?? new Map()).entries()].map(([bucket, value]): ReportRow => ({ label: value.label, count: value.count, bucket }));
     return list.length ? [{ title, rows: order ? order(list) : list.sort((a, b) => b.count - a.count || a.label.localeCompare(b.label)) }] : [];

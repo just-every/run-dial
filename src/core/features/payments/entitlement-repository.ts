@@ -23,4 +23,11 @@ export function restoreEntitlementStatements(db:D1Database,bookingId:string,now:
   db.prepare(`UPDATE payment_redemptions AS r SET restored_at=?,updated_at=? WHERE booking_id=? AND restored_at IS NULL AND ${eligible}`).bind(now,now,bookingId,now,host?1:0,now),
  ];
 }
+export type CreditSale = {id:string;eventTypeId:string;kind:"package"|"gift";name:string;email:string;amountCents:number;paidAt:string;checkoutRef:string|null};
+/** One row for each package and gift certificate whose payment Stripe confirmed. Coupons are free, and Dial holds no
+ * amount for a membership's renewals, so neither is here. A restored Dial has no payment events; a sale then keeps the
+ * time its purchase began. */
+export const creditSales = `SELECT e.id,e.event_type_id AS eventTypeId,e.kind,p.name,e.purchaser_email_folded AS email,e.amount_cents AS amountCents,
+  COALESCE((SELECT MIN(v.created_at) FROM payment_entitlement_events v WHERE v.entitlement_id=e.id),e.created_at) AS paidAt,e.checkout_session_id AS checkoutRef
+ FROM payment_entitlements e JOIN payment_products p ON p.id=e.product_id WHERE e.is_coupon=0 AND e.kind<>'membership' AND (e.state='active' OR EXISTS(SELECT 1 FROM payment_entitlement_events v WHERE v.entitlement_id=e.id))`;
 export function entitlementSummary(row:Entitlement) { return {id:row.id,kind:row.is_coupon?"coupon" as const:row.kind,name:row.name,eventTypeId:row.event_type_id,balance:row.available_balance??row.balance,unit:row.is_coupon?"uses":row.kind==="gift"?"USD cents":"sessions",state:row.state,expiresAt:row.expires_at,periodEnd:row.period_end}; }
