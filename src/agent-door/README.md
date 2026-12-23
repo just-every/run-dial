@@ -367,6 +367,9 @@ No, yes to this one only, or a lasting yes. A lasting yes covers one kind:
 
 #### Go back to 0.5.25
 
+To go back over several versions at once, and for the commands that restore an older
+build, use [one list for the whole way](../../docs/updating.md#go-back-over-several-versions).
+
 Restore the signed 0.5.25 build on the same store and keep migrations 0116 and 0117.
 Do not redeploy from a 0.5.25 source checkout: its migration step refuses the newer
 store. Do steps 1 to 5 on 0.5.26.

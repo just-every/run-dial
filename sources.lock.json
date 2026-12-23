@@ -5727,7 +5727,7 @@
       "executable": false
     },
     "src/agent-door/README.md": {
-      "sha256": "526badee247bf3551842b611920c030c3d17ca116a332e285144d00824858e25",
+      "sha256": "5ed3e84b23b4d16fe333473c8e44555c770bde9e19a9d0a233e20b0d69ab7190",
       "executable": false
     },
     "src/agent-door/refusals.ts": {
