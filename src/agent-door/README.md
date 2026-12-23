@@ -888,11 +888,12 @@ question and Dial answers with the bills, ready for the tool that sends them.
    approves the bill there. The reference is the booking's, so asking again
    on another evening names the same bill and never a second one.
 4. Read `others`. Each visit that is not a bill is there with its reason: `cancelled`,
-   `no_show`, `not_marked`, `not_yet`, `dial_payment`, `paid_before_move`,
-   `desk_payment`, `part_paid_at_desk`, `no_event_type`, `no_price` or `free`.
-   Write a bill for `no_event_type` yourself: that visit moved in without the event
-   type a price belongs to. Whether to charge a missed or
-   late-cancelled visit, or the rest of a part-paid one, is the owner's decision.
+   `no_show`, `not_marked`, `not_yet`, `dial_payment`, `credit_used` (a package,
+   membership, gift certificate or coupon paid), `paid_before_move`, `desk_payment`,
+   `part_paid_at_desk`, `no_event_type`, `no_price` or `free`. Write a bill for
+   `no_event_type` yourself: that visit moved in without the event type a price
+   belongs to. Whether to charge a missed or late-cancelled visit, or the rest of a
+   part-paid one, is the owner's decision.
 
 This read writes nothing and does not know what was billed, or what was paid on a
 bill. Ask the tool that holds the bills. Everyone's visits are in the answer.

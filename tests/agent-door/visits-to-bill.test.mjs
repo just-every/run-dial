@@ -39,6 +39,11 @@ contract(["BOOK-004", "BOOK-011", "PAY-008", "AGENT-001"],"an evening's visits b
     await r.db.prepare("UPDATE bookings SET event_type_id=NULL WHERE id=?").bind(hal.id).run();
     await r.db.prepare("INSERT INTO booking_answers (id,booking_id,question_key,question_label,question_kind,value_json,created_at) VALUES (?,?,'imported_payment','Paid before the move','textarea',?,?)")
       .bind(gus.occurrenceId, gus.id, JSON.stringify("80 EUR through stripe, reference synthetic"), new Date().toISOString()).run();
+    // Ivy used one visit of her package. She paid for it when she bought the ten.
+    const ivy = await book(first, 360, "Ivy"), at0 = new Date().toISOString(), row = name => name.toUpperCase().padEnd(26, "0");
+    await r.db.prepare("INSERT INTO payment_products(id,event_type_id,kind,name,sessions,amount_cents,validity_days,created_at,updated_at) VALUES(?,?,'package','ten',10,70000,365,?,?)").bind(row("ten"), first, at0, at0).run();
+    await r.db.prepare("INSERT INTO payment_entitlements(id,product_id,event_type_id,kind,sessions,balance,amount_cents,purchaser_email_folded,code_hash,purchase_key,account_id,state,expires_at,created_at,updated_at) VALUES(?,?,?,'package',10,9,70000,'ivy@example.invalid','hash-ivy','key-ivy','acct_synthetic','active','2099-01-01T00:00:00.000Z',?,?)").bind(row("ivy"), row("ten"), first, at0, at0).run();
+    await r.db.prepare("INSERT INTO payment_redemptions(id,entitlement_id,booking_id,units,created_at,updated_at) VALUES(?,?,?,1,?,?)").bind(row("used"), row("ivy"), ivy.id, at0, at0).run();
     await ok("bookings.cancel", { ...flo, reason: "Cannot come", notify: false }, "dial:cancel");
     // Ada moves half an hour on the same day. The bill's reference must not move with it.
     await ok("bookings.reschedule", { ...ada, startAt: at(180), inviteeTimezone: zone, notify: false }, "dial:reschedule");
@@ -53,7 +58,7 @@ contract(["BOOK-004", "BOOK-011", "PAY-008", "AGENT-001"],"an evening's visits b
     date = dateOf(new Date(noon - 3 * dayMs));
     const due = new Date(Date.parse(date) + 14 * dayMs).toISOString().slice(0, 10);
     const mark = (visit, status) => ok("bookings.attendance", { ...visit, status, previousMarkedAt: null }, "dial:attendance");
-    await mark({ id: ada.id, occurrenceId: (await ok("bookings.read", { id: ada.id }, "dial:read")).occurrence.id }, "attended"); await mark(bo, "attended"); await mark(cy, "no_show"); await mark(ed, "attended"); await mark(gus, "attended"); await mark(hal, "attended");
+    await mark({ id: ada.id, occurrenceId: (await ok("bookings.read", { id: ada.id }, "dial:read")).occurrence.id }, "attended"); await mark(bo, "attended"); await mark(cy, "no_show"); await mark(ed, "attended"); await mark(gus, "attended"); await mark(hal, "attended"); await mark(ivy, "attended");
     const answer = await evening();
     const reference = `dial-visit-${ada.id}`;
     assert.deepEqual(answer.bills.find(bill => bill.reference === reference), {
@@ -63,7 +68,7 @@ contract(["BOOK-004", "BOOK-011", "PAY-008", "AGENT-001"],"an evening's visits b
     });
     assert.deepEqual(answer.bills.map(bill => [bill.customer.name, bill.total]).sort(), [["Ada Lane", "80.00"], ["Bo", "35.50"]]);
     assert.match(answer.bills.find(bill => bill.customer.name === "Bo").lines[0].description, /with Declan Roche/u);
-    assert.deepEqual(answer.others.map(visit => [visit.client, visit.reason]).sort(), [["Cy", "no_show"], ["Di", "not_marked"], ["Ed", "no_price"], ["Flo", "cancelled"], ["Gus", "paid_before_move"], ["Hal", "no_event_type"]]);
+    assert.deepEqual(answer.others.map(visit => [visit.client, visit.reason]).sort(), [["Cy", "no_show"], ["Di", "not_marked"], ["Ed", "no_price"], ["Flo", "cancelled"], ["Gus", "paid_before_move"], ["Hal", "no_event_type"], ["Ivy", "credit_used"]]);
     assert.match(answer.others.find(visit => visit.client === "Gus").paidBeforeMove, /^80 EUR/u);
     assert.ok(answer.others.find(visit => visit.client === "Flo").cancelledAt);
     assert.equal(answer.more, false);

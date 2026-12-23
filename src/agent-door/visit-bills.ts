@@ -48,12 +48,13 @@ const priceOf = (prices: Price[], { eventTypeId, durationMinutes }: BookingRecor
 const paidBefore = ({ imported, answers }: BookingRecord) => imported ? answers.find(answer => answer.key === "imported_payment") : undefined;
 
 /** Why a visit gets no bill here, or null when it took place and nothing has paid for it. */
-function unbilled(booking: BookingRecord, now: number) {
+function unbilled(booking: BookingRecord, now: number, credited: Set<string>) {
   if (booking.state === "cancelled") return "cancelled";
   if (Date.parse(booking.occurrence.endAt) > now) return "not_yet";
   if (!booking.attendance) return "not_marked";
   if (booking.attendance.status === "no_show") return "no_show";
   if (booking.payment) return "dial_payment";
+  if (credited.has(booking.id)) return "credit_used";
   if (paidBefore(booking)) return "paid_before_move";
   return booking.eventTypeId ? null : "no_event_type";
 }
@@ -67,7 +68,7 @@ function deskReason(paid: DeskMoney[], currency: string, price: number) {
 export function visitBillTool(services: AppServices): ToolDefinition {
   return nativeTool({
     name: "dial.bookings.to_bill", title: "Read visits ready to bill", scope: "dial:read", readOnly: true,
-    description: "Turn the visits marked attended between two days into bills, one for each, ready for another system. Mark who came with dial.bookings.attendance first. Each entry of bills has exactly the fields nectar.bills.propose takes: pass it on unchanged and add only an idempotency_key. Its reference comes from the booking and stays the same after a move or a repeat, so a visit is billed once however often you ask. others lists every other visit of those days with the reason it has no bill: not_marked still needs its outcome, no_price needs a price from you, dial_payment already has money in Dial, paid_before_move was paid through the old booking service and paidBeforeMove says how much, no_event_type moved in without one so write that bill yourself, desk_payment was written down as paid in full at the desk, part_paid_at_desk was paid there for less or in another currency, so ask the owner what is still owed, no_show and cancelled are yours to judge by the company's own rule. Covers everyone who takes bookings here. Dial bills nobody, sends nothing and keeps no price.",
+    description: "Turn the visits marked attended between two days into bills, one for each, ready for another system. Mark who came with dial.bookings.attendance first. Each entry of bills has exactly the fields nectar.bills.propose takes: pass it on unchanged and add only an idempotency_key. Its reference comes from the booking and stays the same after a move or a repeat, so a visit is billed once however often you ask. others lists every other visit of those days with the reason it has no bill: not_marked still needs its outcome, no_price needs a price from you, dial_payment already has money in Dial, credit_used was paid with a package, membership, gift certificate or coupon, paid_before_move was paid through the old booking service and paidBeforeMove says how much, no_event_type moved in without one so write that bill yourself, desk_payment was written down as paid in full at the desk, part_paid_at_desk was paid there for less or in another currency, so ask the owner what is still owed, no_show and cancelled are yours to judge by the company's own rule. Covers everyone who takes bookings here. Dial bills nobody, sends nothing and keeps no price.",
     input, outputSchema: objectOutput, classes: ["sensitive"], clauses: ["BOOK-004", "BOOK-011"], untrusted: true,
     classify: args => bookingReadClass(args.limit),
     async run({ fromDate, throughDate, prices, currency, taxable, dueInDays, limit, offset }, ctx) {
@@ -75,10 +76,11 @@ export function visitBillTool(services: AppServices): ToolDefinition {
       if (!profile) throw refusal("host_profile_required");
       const { bookings, totalCount } = await services.bookings.listForOperatorWithCount({ nativeHostOnly: true, limit, offset,
         ...hostDateFilterBounds(fromDate, throughDate, profile.timezone) });
+      const credited = await services.payments.entitlements.redeemed(bookings.map(booking => booking.id));
       const today = day(new Date(ctx.now()).toISOString(), profile.timezone);
       const read = await Promise.all(bookings.map(async booking => {
         const price = priceOf(prices, booking), paid = booking.deskMoney?.filter(entry => !entry.takenBackAt) ?? [];
-        const reason = unbilled(booking, ctx.now()) ?? (!price ? "no_price" : !cents(price.amount) ? "free" : deskReason(paid, currency, cents(price.amount)));
+        const reason = unbilled(booking, ctx.now(), credited) ?? (!price ? "no_price" : !cents(price.amount) ? "free" : deskReason(paid, currency, cents(price.amount)));
         const date = day(booking.occurrence.startAt, booking.hostTimezone), host = booking.person?.name ?? profile.name;
         const earlier = paidBefore(booking), what = resourceText(booking.eventTitle), name = resourceText(booking.inviteeName);
         if (reason) return { other: { bookingId: booking.id, eventTypeId: booking.eventTypeId, visit: what, with: host, date, client: name, reason,
