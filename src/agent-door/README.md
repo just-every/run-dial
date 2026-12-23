@@ -981,9 +981,12 @@ position. Each write scope below is separate from `dial:read` and `dial:write`.
    fields, so a repeat is identical and the other system can drop it. Fields
    under `booking` are current and can differ on a repeat. Skip an attendance
    change that disagrees with `booking.attendance`. It has been corrected.
-5. Before writing to anyone, check the other system for a request to stop. Record
-   one in Dial with `dial.clients.stop` (`dial:stop`), and one that you learn of
-   in Dial over there. `invitee.contactStopped` shows it on later changes.
+5. Before writing to anyone, check the other system for a request to stop, and
+   [carry it both ways](#carry-stops-between-the-companys-tools) with
+   `dial.stops.take` and `dial.stops.read`. Only for a person who wants no contact
+   at all, also not about their own appointments, use `dial.clients.stop`
+   (`dial:stop`). `invitee.contactStopped` shows that stricter stop on later
+   changes, and not a stop for letters alone.
 
 | `type` | What happened |
 | --- | --- |
@@ -1055,8 +1058,11 @@ With the company's managed mail, Dial tells the relay of its stops within about 
 minute, tries again while the relay is down, and asks it before each letter. You
 need not carry stops between tools that send through the same relay. The relay takes
 no stop back: it still refuses a letter after the stop was lifted in Dial. It can
-also refuse mail about an appointment that a host or an agent set off, because Dial
-labels only what the visitor did themselves. Dial does not tell the relay about a
+also refuse a reminder, and a booking, move or cancellation that a host or an agent
+made, because Dial labels only what the visitor did themselves. The person then does
+not hear of it. Read `dial.delivery.list` after such a change: where it failed with
+`business_mail_recipient_opted_out`, tell them another way. Without the relay, all
+mail about their own appointments goes. Dial does not tell the relay about a
 current teammate, whose work notices the relay would then refuse too. Their stop
 counts in Dial at once and is told when they leave the team.
 

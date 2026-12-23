@@ -35,10 +35,12 @@ export async function runScheduledWork(env: AppBindings, services: AppServices) 
   await runWorkflows(env.DB,parseRuntimeEnvironment(env));
   await services.polls.repository.reminders.sweep();
   await services.delivery.enqueueDue(env.JOBS);
-  await services.letterStops.tellRelay();
   await services.webhooks.delivery.enqueue(env.JOBS);
-  // INTEG-004: another tool's trouble never holds up Dial's own work.
-  await services.sales.run().catch((error: unknown) => console.error("Telling the deals waits for the next minute", error));
+  // INTEG-004, PUBLIC-006: another tool's trouble never holds up Dial's own work, nor what the other one hears.
+  await Promise.all([
+    services.sales.run().catch((error: unknown) => console.error("Telling the deals waits for the next minute", error)),
+    services.letterStops.tellRelay().catch((error: unknown) => console.error("Telling the mail relay waits for the next minute", error)),
+  ]);
   // Admission-state cleanup cannot prevent the independent booking recovery work above.
   await new PublicAdmissionGate(env.DB, parseRuntimeEnvironment(env)).expire();
 }

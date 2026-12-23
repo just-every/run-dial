@@ -696,11 +696,24 @@
       "name": "0115_desk_money.sql",
       "sha256": "cd41c80ef6e3c2c506a7e4452159e03778857d82d71a2560a48885c52f1723e7",
       "sql": "-- Money a client paid at the desk for one visit, as somebody wrote it down. Dial moved none of it: this is a note beside\n-- the visit, apart from booking_payments, which only a payment provider's own event may fill. Amounts are hundredths of\n-- the currency. A row changes once, when it is taken back, and stays readable. Only adds: one table, two indexes, one trigger.\nCREATE TABLE booking_desk_money (\n  id TEXT PRIMARY KEY NOT NULL,\n  booking_id TEXT NOT NULL REFERENCES bookings(id) ON DELETE CASCADE,\n  amount_cents INTEGER NOT NULL CHECK (typeof(amount_cents) = 'integer' AND amount_cents > 0),\n  currency TEXT NOT NULL CHECK (currency GLOB '[A-Z][A-Z][A-Z]'),\n  paid_on TEXT NOT NULL CHECK (date(paid_on) IS paid_on),\n  method TEXT NOT NULL CHECK (method IN ('cash', 'card_reader', 'bank_transfer', 'other')),\n  operator_id TEXT NOT NULL,\n  recorded_by TEXT NOT NULL,\n  recorded_at TEXT NOT NULL,\n  taken_back_at TEXT,\n  taken_back_by TEXT,\n  CHECK ((taken_back_at IS NULL) = (taken_back_by IS NULL))\n);\nCREATE INDEX booking_desk_money_booking_idx ON booking_desk_money(booking_id);\nCREATE INDEX booking_desk_money_day_idx ON booking_desk_money(paid_on);\nCREATE TRIGGER booking_desk_money_take_back_only\n  BEFORE UPDATE ON booking_desk_money\n  WHEN OLD.taken_back_at IS NOT NULL OR NEW.taken_back_at IS NULL\n    OR NEW.id IS NOT OLD.id OR NEW.booking_id IS NOT OLD.booking_id OR NEW.amount_cents IS NOT OLD.amount_cents\n    OR NEW.currency IS NOT OLD.currency OR NEW.paid_on IS NOT OLD.paid_on OR NEW.method IS NOT OLD.method\n    OR NEW.operator_id IS NOT OLD.operator_id OR NEW.recorded_by IS NOT OLD.recorded_by OR NEW.recorded_at IS NOT OLD.recorded_at\n  BEGIN SELECT RAISE(ABORT, 'desk_money_immutable'); END;\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0116_letter_stops.sql",
+      "sha256": "d297d460044aa73153bcb361b2613cb4225676beeab4bc2e7df0e22a21fefd18",
+      "sql": "-- Who said \"do not write to me\", to Dial or elsewhere. It holds back letters only: a blocked address keeps its stricter\n-- meaning in blocked_address_rules. The position is the order in which Dial learned of a stop and is never used twice.\n-- Erasure replaces the address with a one-way mark. lifted_at is when an owner or admin lifted the stop: a yes to mail,\n-- which an older stop does not undo. told_at is when the company's mail relay knew of it.\n-- Only adds one table and depends on no other, so it can be renumbered.\nCREATE TABLE letter_stops (\n  position INTEGER PRIMARY KEY AUTOINCREMENT,\n  address TEXT NOT NULL UNIQUE,\n  erased INTEGER NOT NULL DEFAULT 0 CHECK (erased IN (0, 1)),\n  stopped_at TEXT NOT NULL,\n  said_to TEXT NOT NULL,\n  lifted_at TEXT,\n  told_at TEXT,\n  CHECK (erased = 0 OR said_to = '')\n);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0117_sales_connection.sql",
+      "sha256": "1bdf70b287ce4dad1b759e19c5c8f4e7eff5acd853a97e3f11e1bec839dda3f3",
+      "sql": "-- INTEG-004: one connection to the tool that keeps the company's deals. Dial tells it what happens to\n-- calls. The position says what was told already; no event, name or address is kept here. The key is\n-- sealed and never leaves in a backup.\nCREATE TABLE sales_connections (\n id TEXT PRIMARY KEY NOT NULL CHECK (id = 'default'),\n generation TEXT NOT NULL,\n endpoint TEXT NOT NULL,\n secret_ciphertext TEXT NOT NULL,\n told_after TEXT NOT NULL,\n connected_at TEXT NOT NULL,\n last_told_at TEXT,\n problem TEXT CHECK (problem IN ('unreachable', 'refused')),\n problem_since TEXT,\n refused_events INTEGER NOT NULL DEFAULT 0,\n lease_until TEXT,\n CHECK ((problem IS NULL) = (problem_since IS NULL))\n) STRICT;\n"
     }
   ],
   "compatibilityDate": "2026-09-08",
   "compatibilityFlags": [
-    "nodejs_compat"
+    "nodejs_compat",
+    "global_fetch_strictly_public"
   ],
   "durableObjects": [
     {

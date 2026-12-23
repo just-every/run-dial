@@ -3,6 +3,7 @@ import test from "node:test";
 import { contract } from "../contract.mjs";
 import { at, capacityFixture, monday, plus, visit, write, zone } from "./capacity-fixture.mjs";
 import { eventInput, profile } from "./native-owner.mjs";
+import { openPolicy } from "./open-policy.mjs";
 import { reportRuntime } from "./report-runtime.mjs";
 import { isLetter } from "../../src/core/features/delivery/letters.ts";
 import { errorCode } from "../../modules/agent-door/conformance/protocol.mjs";
@@ -129,11 +130,19 @@ contract("PUBLIC-006", "a stop said elsewhere holds back Dial's letters and noth
 
 contract("PUBLIC-006", "the company's mail relay is told of each stop once and asked before each letter", async () => {
   const host = "https://relay.example.invalid/api/managed-mail/", sent = [], told = [], asked = [], stopped = new Map(), refusing = new Set();
-  let up = true;
-  const r = await reportRuntime({ bindings: { MAIL_PROVIDER: "rer", MAIL_RELAY_URL: host + "send" }, outbound(request) {
+  let up = true, relayWaits;
+  const dealTold = Promise.withResolvers();
+  const r = await reportRuntime({ movableClock: true, bindings: { MAIL_PROVIDER: "rer", MAIL_RELAY_URL: host + "send" }, outbound(request) {
+    const url = new URL(request.url);
+    if (url.hostname === "cloudflare-dns.com") return Response.json({ Status: 0, Answer: url.searchParams.get("type") === "1" ? [{ type: 1, data: "93.184.216.34" }] : [] });
+    if (url.hostname === "sales.example.com") return request.json().then(event => {
+      if (event.data?.name === "Nora") dealTold.resolve();
+      return Response.json({ connected: true });
+    });
     if (!request.url.startsWith(host)) return undefined;
     const path = request.url.slice(host.length);
-    return request.clone().json().then(body => {
+    return request.clone().json().then(async body => {
+      if (path === "outside/opt-outs") await relayWaits;
       if (path === "send") {
         const address = [body.to].flat()[0];
         if (refusing.has(address) && !body.kind) return Response.json({ error: "business_mail_recipient_opted_out" }, { status: 403 });
@@ -212,5 +221,17 @@ contract("PUBLIC-006", "the company's mail relay is told of each stop once and a
     await post("/confirm", { ...choice, nonce, answers: {}, ...person("Nora") });
     await until("the confirmation", () => to("Nora").length === 1);
     assert.deepEqual([to("Nora"), asked.length, to("Ivan")], [["Confirmed"], questions, []]);
+
+    // INTEG-004: a relay that gives no answer does not keep the call from the tool with the deals.
+    const connection = `https://sales.example.com/api/v1/signals/calls#${"s".repeat(64)}`;
+    assert.equal((await owner("sales-connection", { connection, recent: true }, "PUT")).connected, true);
+    await r.moveClock(60_000);
+    await r.adopt(openPolicy());
+    await take([elsewhere(person("Vera").email)]);
+    relayWaits = dealTold.promise;
+    await r.scheduled();
+    assert.equal(told.length, 3);
+    await r.scheduled();
+    assert.equal(told.length, 3, "the relay answered in time, so it is not told again");
   } finally { await r.close(); }
 });

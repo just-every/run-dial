@@ -8,7 +8,7 @@ const refusals: Record<string, Explained> = {
     next: "Keep the message as a draft and ask the owner to turn on mail to customers. The host can then retry this delivery in Dial." },
   business_mail_recipient_opted_out: { retry: false,
     explanation: "This person asked not to be written to. Nothing was sent.",
-    next: "Do not write to this person again. The mail service keeps this stop, also when it is lifted in Dial." },
+    next: "Do not write to this person again. If it was about their own appointment, tell them another way. The mail service keeps this stop, also when it is lifted in Dial." },
   business_mail_recipient_did_not_ask: { retry: false,
     explanation: "This person reported that they did not ask for this mail. Nothing was sent.",
     next: "Do not write to this person again." },

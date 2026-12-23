@@ -279,6 +279,7 @@ contract("NOTIFY-005", "each refusal of the managed mail service names its reaso
     assert.match(refused.off.next, /turn on mail to customers/);
     assert.match(refused.reply.next, /reply address/);
     for (const who of ["opted", "didnot"]) assert.match(refused[who].next, /Do not write to this person again/);
+    assert.match(refused.opted.next, /about their own appointment, tell them another way/);
     assert.equal(refused.other.next, undefined);
     assert.notEqual((await ok("delivery.health", {}, "read")).state, "unhealthy");
     // The owner's part, once the cause is gone. An opt-out has no cure.
