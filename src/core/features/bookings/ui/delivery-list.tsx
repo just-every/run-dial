@@ -28,6 +28,11 @@ function deliveryStatus(delivery: Delivery, state = delivery.state) {
   }
 }
 
+function failureLabel(recorded: string) {
+  const { lastErrorCode, lastErrorReason } = explainMailFailure(recorded);
+  return [lastErrorCode, lastErrorReason].filter(Boolean).join(": ").replaceAll("_", " ");
+}
+
 function Explanation({ delivery }: { delivery: Delivery }) {
   const { explanation, next } = explainMailFailure(delivery.lastErrorCode);
   return explanation && !delivery.retryState ? <p className="mt-1 text-soft">{explanation} {next}</p> : null;
@@ -42,7 +47,7 @@ export function DeliveryList({ deliveries, working, onRetry }: { deliveries: Del
       {delivery.recipient ? <p className="mt-1 text-soft">To: {delivery.recipient}</p> : null}
       {delivery.subject ? <p className="mt-1 text-ink">{delivery.subject}</p> : null}
       {delivery.attempts > 0 ? <p className="mt-1 text-muted">Attempts: {delivery.attempts}</p> : null}
-      {delivery.lastErrorCode ? <p className="mt-1 text-danger">Last failure: {delivery.lastErrorCode.replaceAll("_", " ").replace(":", ": ")}</p> : null}
+      {delivery.lastErrorCode ? <p className="mt-1 text-danger">Last failure: {failureLabel(delivery.lastErrorCode)}</p> : null}
       <Explanation delivery={delivery} />
       {delivery.retryState ? <p className="mt-2 text-soft">Retry: {deliveryStatus({ ...delivery, attempts: 0 }, delivery.retryState).toLowerCase()}</p> : null}
       {delivery.state === "failed" && !delivery.retryState ? delivery.lastErrorCode === "mail_outcome_unknown" || delivery.lastErrorCode === "operator_mail_outcome_unknown"

@@ -350,7 +350,7 @@ Gap: None.
 
 PUBLIC-006 is done: Abuse.
 
-Evidence: `tests/public-blocking.test.mjs`, `tests/public-admission.test.mjs`, `tests/agent-door/booking-carry.test.mjs`
+Evidence: `tests/public-blocking.test.mjs`, `tests/public-admission.test.mjs`, `tests/agent-door/booking-carry.test.mjs`, `tests/agent-door/stop-everywhere.test.mjs`
 
 Gap: Role refusals carried by `OPER-001`.
 

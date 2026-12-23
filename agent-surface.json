@@ -1089,6 +1089,28 @@
       ]
     },
     {
+      "name": "dial.stops.read",
+      "scope": "stops:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "PUBLIC-006"
+      ]
+    },
+    {
+      "name": "dial.stops.take",
+      "scope": "stops:write",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "PUBLIC-006"
+      ]
+    },
+    {
       "name": "dial.polls.grants",
       "scope": "dial:read",
       "readOnly": true,
@@ -4507,6 +4529,35 @@
         },
         {
           "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "stops_take",
+      "tool": "dial.stops.take",
+      "args": {
+        "stops": [
+          {
+            "email": "letters@example.test",
+            "at": "2026-01-05",
+            "said_to": "Platter, the stop link in a letter"
+          }
+        ],
+        "since": ""
+      },
+      "expect": [
+        {
+          "class": "standard"
+        }
+      ]
+    },
+    {
+      "id": "stops_read",
+      "tool": "dial.stops.read",
+      "args": {},
+      "expect": [
+        {
+          "class": "standard"
         }
       ]
     },

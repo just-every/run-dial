@@ -89,6 +89,8 @@ Tools that prepare queued work, administer providers or require a native human a
 | `dial.clients.add_field` | `dial:write` | write | standard | `CLIENT-001` |
 | `dial.clients.stop` | `dial:stop` | write | standard, sensitive | `PUBLIC-006`, `AGENT-001` |
 | `dial.clients.merge` | `dial:write` | write | standard, destructive | `CLIENT-001` |
+| `dial.stops.read` | `stops:read` | read | standard | `PUBLIC-006` |
+| `dial.stops.take` | `stops:write` | write | standard | `PUBLIC-006` |
 | `dial.move_in.preview` | `dial:move-in` | read | sensitive | `DATA-003`, `AGENT-001` |
 | `dial.move_in.compare` | `dial:move-in` | read | sensitive | `DATA-003`, `AGENT-001` |
 | `dial.move_in.prepare` | `dial:move-in` | write | standard, sensitive | `DATA-003`, `AGENT-001` |

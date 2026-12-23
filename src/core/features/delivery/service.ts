@@ -18,6 +18,8 @@ import { formatUsd } from "../../shared/event-price";
 import { escapeHtml, inviteeCalendarUrl, renderBrandedMail, validateMailUrl, type BrandedMailInput } from "./branded-layout";
 import { hashToken } from "../../platform/auth/tokens";
 import { isMessageRefusal } from "../../shared/mail-refusals";
+import { RELAY_STOPS, type LetterStops } from "../public-abuse";
+import { isLetter } from "./letters";
 
 const retryDelaysMs = [60_000, 3 * 60_000, 8 * 60_000, 18 * 60_000, 30 * 60_000];
 
@@ -38,6 +40,7 @@ export class ProviderDeliveryService {
     private readonly operatorNotification?: OperatorNotificationCommand,
     private readonly analytics?: AnalyticsDelivery,
     private readonly mailBrand?: MailBrandReader,
+    private readonly letterStops?: LetterStops,
   ) {}
 
   async processDue(limit = 25, now = new Date()) {
@@ -85,6 +88,7 @@ export class ProviderDeliveryService {
       const retryable = failure.retryable && delay !== undefined && remainingMs >= 0;
       if (this.repository.mailProvider !== "rer" && failure.code === "unauthorized" && ["mail_send", "reminder"].includes(record.kind)) await this.repository.setMailHealth("unhealthy", failure.code);
       await this.recordRelayOutcome(record, failure);
+      if (failure.code === "forbidden" && RELAY_STOPS.includes(failure.refusal ?? "")) await this.letterStops?.refusedByRelay(String(parsePayload(record.payloadJson).to));
       await this.repository.failed(record, {
         retryable,
         errorCode: failure.refusal ?? failure.code,
@@ -268,6 +272,9 @@ export class ProviderDeliveryService {
       throw new ProviderFailure("workflow_authority_revoked", false);
     }
     if (await this.repository.operatorMailRevoked(record)) throw new ProviderFailure("operator_removed", false);
+    // PUBLIC-006: every letter passes here just before it goes, whoever set it off and however long it waited.
+    const stopped = isLetter(record, payload) ? await this.letterStops?.refusal(message.to) : null;
+    if (stopped) throw new ProviderFailure("letter_stopped", false, undefined, false, stopped);
     // PUBLIC-006: checked at the send, so mail queued before the person asked to stop is refused too.
     // What they do themselves after that is still answered.
     const actedAt = inviteeActedAt(payload);

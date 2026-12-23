@@ -1,6 +1,7 @@
 import { foldEmail, mailRecipientMatches, emailFoldSql, personalRecords } from "./identity";
 import { ErasureError, toD1Sql, type PortabilityFence } from "../../../modules/erasure/index.mjs";
 import type { ErasureStatement } from "./booking-statements";
+import { LetterStops } from "../public-abuse";
 // @ts-expect-error Maintained native authentication hashing implementation.
 import { hashToken } from "../../../../modules/operator-auth/crypto.mjs";
 
@@ -57,6 +58,9 @@ export async function addressRemainders(db: D1Database, fence: PortabilityFence,
     SELECT id FROM oa_operators WHERE ${emailFoldSql("email")}=?
     UNION SELECT id FROM operators WHERE erased_at IS NULL AND ${emailFoldSql("normalized_email")}=?
   )`, params: [foldEmail(email),foldEmail(email)] });
+  // PUBLIC-006: erasing a person does not undo their stop. Only a one-way mark of the address stays.
+  const stop = await new LetterStops(db, secret).erasedRow(email);
+  if (stop) statements.push(...await deleteRows(db, fence, "letter_stops", "address=?", [stop.address]), stop.statement);
   statements.push(...await deleteRows(db, fence, "blocked_address_rules", `kind='email' AND ${emailFoldSql("value")}=?`, [foldEmail(email)]));
   const captures=(await db.prepare("SELECT rowid AS row_number,message FROM rer_mail_development_outbox").all<{row_number:number;message:string}>()).results.filter(row=>mailRecipientMatches(row.message,email)).map(row=>row.row_number);
   statements.push(...await deleteRows(db, fence, "rer_mail_development_outbox", "rowid IN (SELECT value FROM json_each(?))", [JSON.stringify(captures)]));

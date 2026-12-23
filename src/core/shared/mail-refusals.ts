@@ -8,7 +8,7 @@ const refusals: Record<string, Explained> = {
     next: "Keep the message as a draft and ask the owner to turn on mail to customers. The host can then retry this delivery in Dial." },
   business_mail_recipient_opted_out: { retry: false,
     explanation: "This person asked not to be written to. Nothing was sent.",
-    next: "Do not write to this person again." },
+    next: "Do not write to this person again. The mail service keeps this stop, also when it is lifted in Dial." },
   business_mail_recipient_did_not_ask: { retry: false,
     explanation: "This person reported that they did not ask for this mail. Nothing was sent.",
     next: "Do not write to this person again." },
@@ -29,7 +29,14 @@ const local: Record<string, Explained> = {
 export const isMessageRefusal = (recorded: string | undefined) => recorded !== undefined && Object.hasOwn(refusals, recorded);
 export const neverRetried = Object.keys(refusals).filter(code => !refusals[code].retry);
 
+/** A held-back letter is recorded with the time and place of the stop: `letter_stopped:<time> <where>`. */
+const letterStop = /^letter_stopped:(\d{4}-\d{2}-\d{2})\S* ?(.*)$/s;
+
 export function explainMailFailure(recorded: string | null) {
+  const [, day, where] = letterStop.exec(recorded ?? "") ?? [];
+  if (day) return { lastErrorCode: "letter_stopped",
+    explanation: `This person said on ${day} that they want no letters${where ? ` (${where})` : ""}. Nothing was sent.`,
+    next: "Do not write to this person. Only an owner or admin can lift the stop, in Settings under Blocked addresses." };
   const [code, reason] = (recorded ?? "").split(":");
   const known = recorded === null ? undefined : Object.hasOwn(refusals, recorded) ? refusals[recorded] : Object.hasOwn(local, recorded) ? local[recorded] : undefined;
   return { lastErrorCode: code || null, ...(reason ? { lastErrorReason: reason } : {}),

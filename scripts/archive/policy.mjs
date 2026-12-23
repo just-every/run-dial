@@ -25,7 +25,7 @@ export const exported = [
   'provider_connection_health', 'calendar_busy_intervals', 'calendar_busy_read_windows',
   'delivery_outbox', 'delivery_attempts', 'provider_webhook_events', 'operator_delivery_preferences',
   'bookings', 'booking_approval_requests', 'booking_guests', 'booking_occurrences', 'booking_answers', 'booking_history', 'booking_request_history', 'booking_reschedule_requests', 'booking_attendance', 'booking_opportunities', 'booking_people', 'booking_presentation', 'booking_correspondence',
-  'blocked_address_rules', 'availability_requests', 'availability_request_windows', 'embed_allowed_origins',
+  'blocked_address_rules', 'letter_stops', 'availability_requests', 'availability_request_windows', 'embed_allowed_origins',
   'meeting_polls', 'poll_candidates', 'poll_participants', 'poll_votes',
   'client_profiles', 'client_aliases', 'client_notes', 'client_fields',
   'booking_calendar_conflicts', 'booking_links', 'anonymized_audit', 'erased_calendar_targets', 'calendar_deletion_probes',

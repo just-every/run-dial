@@ -1011,6 +1011,50 @@ To roll back, first pause mail and review the queue, because 0.5.20 sends mail
 still queued to a stopped person. Then restore signed 0.5.20 on the same store.
 There is no migration. Stops remain as blocked addresses that refuse new bookings. Links remain and read as machine links.
 
+### Carry stops between the company's tools
+
+A person who says stop to one tool of the company has said it to all. Dial has the
+same two calls as the others:
+
+- `dial.stops.read` (`stops:read`) lists every stop Dial holds, in the order Dial
+  recorded them: its own, taken ones and those learned from the mail relay. Save
+  `mark` and give it as `since` the next time. Repeat while `more` is true.
+- `dial.stops.take` (`stops:write`) records stops from elsewhere, up to 1000 in one
+  call, with the day and the words of the first record. Repeating is safe. Give
+  `since` to get Dial's own new stops in the same answer.
+
+A taken stop is milder than `dial.clients.stop`. It holds back letters only:
+
+| Letters, held back by any stop | Not letters, still sent after a taken stop |
+| --- | --- |
+| Workflow messages and follow-ups | Confirmation, change, cancellation and reminder of their own appointment |
+| Poll invitations and poll reminders | A request to pick a new time for it, and answers to a request or approval they wait for |
+| The second nudge to pick a new time | Receipts, invoices, balances and links they asked for |
+
+They can still book. `dial.clients.stop` and an address under **Settings → Blocked
+addresses** keep their stricter meaning, and `dial.stops.read` lists them too. A
+blocked domain names nobody and is not listed.
+
+Dial checks each letter just before it goes, whoever set it off and however long it
+waited. A held letter fails with `letter_stopped`, and its `explanation` says when
+and where the person said stop. `dial.polls.read` says the same as `notInvited`.
+
+Only an owner or admin can lift a stop, under **Settings → Blocked addresses**. That
+is the person's yes in Dial. `dial.stops.take` answers `newer_yes` for a stop from
+before it and applies a later one. An agent cannot record a yes.
+
+With the company's managed mail, Dial tells the relay of its stops within about a
+minute, tries again while the relay is down, and asks it before each letter. You
+need not carry stops between tools that send through the same relay. The relay takes
+no stop back: it still refuses a letter after the stop was lifted in Dial. It can
+also refuse mail about an appointment that a host or an agent set off, because Dial
+labels only what the visitor did themselves. Dial does not tell the relay about a
+current teammate, whose work notices the relay would then refuse too. Their stop
+counts in Dial at once and is told when they leave the team.
+
+An erased person stays stopped by a one-way mark. `address_unknown` counts these.
+Dial never names or guesses them.
+
 ## Read opportunity and campaign outcomes
 
 For sales reporting, treat `attribution` (including `source` and `utm_campaign`) as
@@ -1074,7 +1118,8 @@ a recorded purpose can have a null kind. Inspect state, attempts and retry
 status before acting. Mail success records provider acceptance, not inbox
 receipt. Booking history retains superseded reminders with their error codes.
 
-A failed row can carry `explanation` and `next`. Dial's managed mail refuses a
+A failed row can carry `explanation` and `next`. `letter_stopped` means that the
+person said stop, and names when and where. Dial's managed mail refuses a
 message with one of these codes. Nothing was sent in any of these cases.
 
 | `lastErrorCode` | `lastErrorReason` | What to do |

@@ -7,6 +7,7 @@ import { stateDigest } from "./booking-native-state";
 import { upcomingFor } from "../core/features/bookings/changes";
 import { nativeTool,objectOutput,required,standard } from "./native-tool";
 import { resourceText } from "./resource-definition";
+import { stopAddress } from "../core/features/public-abuse/company-stops";
 
 const email = z.string().trim().email().max(320);
 const page = z.object({ limit: z.number().int().min(1).max(100).default(100), offset: z.number().int().min(0).default(0) }).strict();
@@ -99,6 +100,10 @@ export function clientTools(services: AppServices): ToolDefinition[] {
           const rule = required(await services.publicAbuse.add("email", address, ctx.person.id));
           stopped.push({ email: rule.value, since: rule.createdAt });
         }
+        await services.letterStops.record(stopped.flatMap(({ email, since }) => {
+          const address = stopAddress(email);
+          return address ? [{ email: address, at: since, said_to: "Dial, recorded by an agent" }] : [];
+        }));
         const upcoming = await upcomingFor(ctx.db, aliases, new Date(ctx.now()).toISOString());
         return { result: { stopped,
           covers: "Every email from Dial to these addresses from now on: mail already queued, reminders, and notices of changes that the host or an agent makes. New offers, bookings and requests are refused.",

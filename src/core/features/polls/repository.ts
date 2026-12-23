@@ -5,6 +5,7 @@ import { createId, nowIso } from "../../shared/ids";
 import { personOfEvent, transferredEvent, type PersonFilter } from "../../shared/people-sql";
 import { createOpaqueToken, hashToken } from "../../platform/auth/tokens";
 import { foldEmail } from "../erasure";
+import { explainMailFailure } from "../../shared/mail-refusals";
 import type { Candidate, Participant, Poll, PollInput, Vote } from "./types";
 const pollFields="id,event_type_id AS eventTypeId,title,closes_at AS closesAt,state,show_tally AS showTally,hold_link_id AS holdLinkId,reminder_offsets_json AS reminderOffsetsJson";
 export class PollsRepository {
@@ -16,7 +17,8 @@ export class PollsRepository {
    ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?`).bind(...(page?.person===undefined ? [] : [page.person]),page?.limit ?? 100,page?.offset ?? 0).all<Omit<Poll,"reminderOffsetsMinutes"> & {reminderOffsetsJson:string}>()).results.map(row=>this.view(row));}
  async get(id:string){const row=await this.db.prepare(`SELECT ${pollFields} FROM meeting_polls WHERE id=?`).bind(id).first<Omit<Poll,"reminderOffsetsMinutes"> & {reminderOffsetsJson:string}>();return row?this.view(row):null;}
  async candidates(id:string){return (await this.db.prepare("SELECT id,start_at AS startAt,end_at AS endAt FROM poll_candidates WHERE poll_id=? ORDER BY start_at,id").bind(id).all<Candidate>()).results;}
- async participants(id:string){return (await this.db.prepare("SELECT id,name,email,revision FROM poll_participants WHERE poll_id=? ORDER BY created_at,id").bind(id).all<Participant>()).results;}
+ async participants(id:string){return (await this.db.prepare("SELECT p.id,p.name,p.email,p.revision,d.last_error_code AS failure FROM poll_participants p LEFT JOIN delivery_outbox d ON d.idempotency_key='poll-invitation:'||p.id AND d.state='failed' WHERE p.poll_id=? ORDER BY p.created_at,p.id").bind(id).all<Participant & {failure:string|null}>()).results
+  .map(({failure,...person})=>{const {explanation}=explainMailFailure(failure);return {...person,...(explanation?{notInvited:explanation}:{})};});}
  async votes(id:string){return (await this.db.prepare("SELECT candidate_id AS candidateId,choice FROM poll_votes WHERE participant_id=? ORDER BY candidate_id").bind(id).all<Vote>()).results;}
  async create(input:PollInput, slots:Array<{startAt:string;endAt:string}>,holdLinkId:string|null){
   const id=createId(),now=nowIso();const statements=[this.db.prepare("INSERT INTO meeting_polls(id,event_type_id,title,closes_at,show_tally,hold_link_id,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)").bind(id,input.eventTypeId,input.title,input.closesAt,input.showTally?1:0,holdLinkId,now,now)];

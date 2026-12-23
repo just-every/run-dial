@@ -51,7 +51,8 @@ import { SiteLookService } from "../features/site-look/service";
 import { OperatorsService } from "../features/operators";
 import { PaymentsService } from "../features/payments";
 import { ReportFactsRepository, ReportsService } from "../features/reports";
-import { PublicAbuseRepository } from "../features/public-abuse";
+import { LetterStops, PublicAbuseRepository } from "../features/public-abuse";
+import { relayStops } from "../features/public-abuse/company-stops";
 import { createSpaSurface } from "../platform/assets/spa-surface";
 import { SendGridWebhookReceiver } from "../features/delivery/sendgrid-webhook";
 import { ResendMailSender } from "../platform/mail/resend";
@@ -71,6 +72,7 @@ export function createServices(binding: D1Database, runtime: RuntimeEnvironment,
   const mailConfig = mailConfiguration(runtime);
   const mail = adapters.mail ?? ((suppressesMail(runtime) || mailConfig.provider === "sendgrid" || mailConfig.provider === "rer" || mailConfig.provider === "development" || mailConfig.provider === "none") ? new BaseMailSender(binding, runtime)
     : new ResendMailSender(mailConfig.apiKey && mailConfig.from && (runtime.MAIL_PROVIDER === "resend" ? runtime.MAIL_WEBHOOK_KEY : runtime.RESEND_WEBHOOK_SECRET) ? { apiKey: mailConfig.apiKey, fromEmail: mailConfig.from } : undefined));
+  const letterStops = new LetterStops(binding, runtime.SESSION_SECRET, suppressesMail(runtime) ? undefined : relayStops(runtime));
   const deliveryRepository = new DeliveryRepository(binding, mailConfig.provider, Boolean(runtime.MAIL_PROVIDER ? runtime.MAIL_WEBHOOK_KEY : runtime.RESEND_WEBHOOK_SECRET));
   const eventTypes = new EventTypesService(new EventTypesRepository(binding), hostProfile, { calendar, mail, recorded: { calendar: () => calendar.connectionHealth(), mail: () => deliveryRepository.mailHealth() } });
   const bookingLinks = new BookingLinksService(new BookingLinksRepository(binding), eventTypes, runtime.SESSION_SECRET);
@@ -117,6 +119,7 @@ export function createServices(binding: D1Database, runtime: RuntimeEnvironment,
     operatorManagement: new OperatorManagementRepository(binding, operators, runtime.SESSION_SECRET),
     operators,
     publicAbuse: new PublicAbuseRepository(binding),
+    letterStops,
     avatarStorage: new AvatarStorage(new HostProfileRepository(binding), adapters.files),
     siteLook: new SiteLookService(new SiteLookRepository(binding), new BrandFiles(adapters.files)),
     hostProfile,
@@ -126,7 +129,7 @@ export function createServices(binding: D1Database, runtime: RuntimeEnvironment,
     calendar,
     mail,
     sendgridWebhook: new SendGridWebhookReceiver(binding, runtime.MAIL_WEBHOOK_KEY),
-    delivery: new ProviderDeliveryService(deliveryRepository, calendar, mail, runtime.MAIL_PROVIDER === "resend" ? runtime.MAIL_WEBHOOK_KEY : runtime.RESEND_WEBHOOK_SECRET, runtime.SESSION_SECRET, runtime, notices.delivery, adapters.operatorNotifications, analytics.delivery, new MailBrandReader(binding, runtime.APP_URL)),
+    delivery: new ProviderDeliveryService(deliveryRepository, calendar, mail, runtime.MAIL_PROVIDER === "resend" ? runtime.MAIL_WEBHOOK_KEY : runtime.RESEND_WEBHOOK_SECRET, runtime.SESSION_SECRET, runtime, notices.delivery, adapters.operatorNotifications, analytics.delivery, new MailBrandReader(binding, runtime.APP_URL), letterStops),
     availability,
     bookings,
     payments,

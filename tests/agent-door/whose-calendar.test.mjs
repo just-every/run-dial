@@ -37,7 +37,7 @@ const wholeDial = `accounting.csv accounting.reconciliation accounting.status bo
   clients.add_field clients.add_note clients.history clients.list clients.merge clients.stop custom_fields.create custom_fields.list custom_fields.read custom_fields.remove custom_fields.set
   desk_money.list delivery.check delivery.health delivery.preferences_read delivery.preferences_update entitlements.list entitlements.product_define entitlements.products events.list
   move_in.status notices.status outside.list payments.settings_get payments.settings_set people.add people.list shared_pages.list shared_pages.remove shared_pages.save
-  site_look.apply site_look.change site_look.clear site_look.read`.split(/\s+/);
+  site_look.apply site_look.change site_look.clear site_look.read stops.read stops.take`.split(/\s+/);
 
 contract(["TEAM-001", "AGENT-001"], "with two people, every tool that means a person refuses a call that names none", async () => {
   const r = await reportRuntime({ async interceptMail() {} });

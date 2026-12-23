@@ -96,6 +96,8 @@ export const applicationTables = [
   "host_link_copy_reports",
   "host_profiles",
   "ik_batches",
+  // PUBLIC-006: an erased person's stop stays as a one-way mark, so that no letter reaches them again.
+  "letter_stops",
   "ik_d1_assertions",
   "ik_d1_creation_plans",
   "ik_d1_custody_revisions",

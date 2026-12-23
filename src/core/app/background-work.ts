@@ -35,6 +35,7 @@ export async function runScheduledWork(env: AppBindings, services: AppServices) 
   await runWorkflows(env.DB,parseRuntimeEnvironment(env));
   await services.polls.repository.reminders.sweep();
   await services.delivery.enqueueDue(env.JOBS);
+  await services.letterStops.tellRelay();
   await services.webhooks.delivery.enqueue(env.JOBS);
   // Admission-state cleanup cannot prevent the independent booking recovery work above.
   await new PublicAdmissionGate(env.DB, parseRuntimeEnvironment(env)).expire();

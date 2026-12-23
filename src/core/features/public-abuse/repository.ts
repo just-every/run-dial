@@ -22,10 +22,6 @@ export class PublicAbuseRepository {
     return row ? toRule(row) : null;
   }
 
-  async remove(id: string) {
-    return (await this.binding.prepare("DELETE FROM blocked_address_rules WHERE id = ?").bind(id).run()).meta.changes === 1;
-  }
-
   async isBlocked(email: string) {
     return Boolean(await this.binding.prepare(`SELECT 1 WHERE ${blockedAddressSql}`).bind(...blockedAddressValues(email)).first());
   }
