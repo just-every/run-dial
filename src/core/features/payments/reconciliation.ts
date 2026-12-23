@@ -59,6 +59,20 @@ export class Reconciliation {
     await this.db.batch(entries.map(entry=>this.db.prepare(`INSERT INTO payment_processor_facts(id,booking_id,account_id,kind,processor_ref,source_ref,amount_cents,status,disagreement,event_created,created_at,updated_at,currency) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(account_id,kind,processor_ref,booking_id) DO UPDATE SET currency=excluded.currency,status=excluded.status,disagreement=CASE WHEN payment_processor_facts.resolved_at IS NOT NULL THEN 0 ELSE excluded.disagreement END,amount_cents=excluded.amount_cents,event_created=excluded.event_created,updated_at=excluded.updated_at WHERE excluded.event_created>payment_processor_facts.event_created OR (excluded.event_created=payment_processor_facts.event_created AND payment_processor_facts.status NOT IN ('won','lost','succeeded','failed','canceled'))`).bind(createId(),booking.id,event.account,entry.kind,entry.ref,intent,entry.amount,entry.status,entry.flag,event.created ?? 0,now,now,entry.currency??"usd")));
     return {kind:"processed" as const};
   }
+  /** Stripe reports a charge, with its fee, before or after the event that settles the payment here. A recent payment still
+   * without its fee is read again from Stripe, so the order of the two events loses nothing. */
+  async catchUp(now = Date.now()) {
+    if (!this.stripe) return;
+    const missing = (await this.db.prepare(`SELECT p.intent,p.account FROM (
+        SELECT payment_intent_id AS intent,account_id AS account,paid_at AS paidAt FROM booking_payments
+        UNION ALL SELECT processor_ref,account_id,updated_at FROM payment_movements WHERE kind<>'refund' AND status='succeeded') p
+      JOIN payment_connections c ON c.account_id=p.account AND c.status='connected'
+      WHERE substr(p.intent,1,3)='pi_' AND p.paidAt BETWEEN ? AND ? AND NOT EXISTS(SELECT 1 FROM payment_processor_facts f WHERE f.kind='fee' AND f.source_ref=p.intent)
+      ORDER BY p.paidAt DESC LIMIT 10`).bind(new Date(now-3_600_000).toISOString(),new Date(now-30_000).toISOString()).all<{intent:string;account:string}>()).results;
+    for (const {intent,account} of missing) try {
+      for (const charge of await this.stripe.settledCharges(account,intent)) await this.receive({id:String(charge.id),type:"charge.succeeded",account,created:Number(charge.created),data:{object:charge}});
+    } catch (error) { console.error("Reading a Stripe fee waits for the next minute", error); }
+  }
   private booking(intent:string,account:string){return this.db.prepare(`SELECT booking_id AS id,amount_cents AS amountCents FROM booking_payments WHERE payment_intent_id=? AND account_id=? UNION SELECT booking_id AS id,amount_cents AS amountCents FROM payment_movements WHERE processor_ref=? AND account_id=? LIMIT 1`).bind(intent,account,intent,account).first<{id:string;amountCents:number}>();}
   async resolve(bookingId:string,processorRef:string,operatorId:string){return (await this.db.prepare("UPDATE payment_processor_facts SET disagreement=0,resolved_at=?,resolved_by=? WHERE booking_id=? AND processor_ref=? AND disagreement=1 AND kind='refund'").bind(nowIso(),operatorId,bookingId,processorRef).run()).meta.changes===1;}
   async rows() {

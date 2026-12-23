@@ -951,7 +951,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "71d46a388cbd63cfc4485b322ee5af0f6da66d40b743f2a96c325d57ffaacc2e",
+      "sha256": "cd3fe44bb7b3d98b83a5a7498d7e22dbbdb75e2519022efc28d0048933d39edc",
       "executable": false
     },
     "DEMO.md": {
@@ -5919,7 +5919,7 @@
       "executable": false
     },
     "src/core/app/background-work.ts": {
-      "sha256": "a5897f20b6d6a998988606b7688fd690bf8a258e7089d93a94154424b275e708",
+      "sha256": "a2e81197c55ebb3061960e8a9ae966ee062238bf66ca61d4b344b7ec446f3248",
       "executable": false
     },
     "src/core/app/bindings.ts": {
@@ -7951,7 +7951,7 @@
       "executable": false
     },
     "src/core/features/payments/reconciliation.ts": {
-      "sha256": "3d63cd9c206916057a28e235b885bf6806b78bac8029c07d31a5f00dec1b3b77",
+      "sha256": "253f9d069f85513b1938730bc6f5988ad4f9972101b5a89a2ba1aef0ae116548",
       "executable": false
     },
     "src/core/features/payments/repository.ts": {
@@ -7967,7 +7967,7 @@
       "executable": false
     },
     "src/core/features/payments/stripe-api.ts": {
-      "sha256": "e72105d2ebd1225628fb9a613a6338289d9f996a2c43cea0e3574822c9b9154f",
+      "sha256": "cda75816bb63fc8b0d92e97a660ee974b5385ffc648d790f66bd2a7661c0a2cb",
       "executable": false
     },
     "src/core/features/payments/tax.ts": {
@@ -10551,7 +10551,7 @@
       "executable": false
     },
     "tests/booking-wire/payment-fixtures.ts": {
-      "sha256": "de2cbf774b2c907c559b298d1122b37dc02a860167d438f11f4ec7ae512243d6",
+      "sha256": "3593490e4c7f27dbf2608387bba404b1981d26b2b1ca6caca2a59d06925c7826",
       "executable": false
     },
     "tests/booking-wire/payment-journey.mjs": {
@@ -10591,7 +10591,7 @@
       "executable": false
     },
     "tests/booking-wire/reconciliation-probes.mjs": {
-      "sha256": "2cebb0c68f3cc31e5ee62d772a25b6f6771030352e5b95e23d2a4b8e34725ee2",
+      "sha256": "5d27c7ec87e984ab987f598315f7e1951ab52a175e61b5ae063c7294144184c7",
       "executable": false
     },
     "tests/booking-wire/recovery-journey.mjs": {
@@ -10627,7 +10627,7 @@
       "executable": false
     },
     "tests/booking-wire/stripe-wire.ts": {
-      "sha256": "e554dd92ae8a43b2d32038ec6c27e2f26db7701af3524f4885523d45ba1103c4",
+      "sha256": "7a711f22d1a96a674b34b306f8cb935cfbc466a5becdddf2e78b317f7688118c",
       "executable": false
     },
     "tests/booking-wire/transport.ts": {

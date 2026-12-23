@@ -28,6 +28,8 @@ export async function runScheduledWork(env: AppBindings, services: AppServices) 
   await services.payments.sweepExpiredHolds();
   // PAY-003: re-send, with the same idempotency key, any refund or fee whose Stripe call was cut off.
   await services.payments.money.sweepPending();
+  // PAY-006: a fee Stripe reported before its payment was settled here is read again.
+  await services.payments.reconciliation.catchUp();
   await services.delivery.reconcileConnections();
   await services.calendar.syncManagedEvents();
   await processDueCalendarDeletionProbes(env);

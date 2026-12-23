@@ -139,6 +139,11 @@ export class StripeApi {
     return this.request<{ id: string }>(`${apiOrigin}/v1/payment_methods/${encodeURIComponent(paymentMethodId)}/detach`, {}, { account: accountId, idempotencyKey });
   }
 
+  /** A payment's successful charges with the balance transaction that carries Stripe's fee. */
+  async settledCharges(accountId:string,intentId:string) {
+    const page=await this.request<{data:Array<Record<string,unknown>>}>(`${apiOrigin}/v1/charges?${new URLSearchParams({payment_intent:intentId,limit:'10','expand[]':'data.balance_transaction'})}`,undefined,{account:accountId});
+    return page.data.filter(charge=>charge.status==='succeeded');
+  }
   balanceTransaction(accountId:string,id:string) { return this.request<{id:string;fee:number;currency:string}>(`${apiOrigin}/v1/balance_transactions/${encodeURIComponent(id)}`,undefined,{account:accountId}); }
   async chargeRefunds(accountId:string,chargeId:string){
     const refunds:Array<Record<string,unknown>>=[];let after:string|undefined;
