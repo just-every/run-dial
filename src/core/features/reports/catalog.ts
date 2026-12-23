@@ -1,3 +1,5 @@
+import type { Currency } from "../../shared/currency";
+
 /** REPORT-001 vocabulary shared by the Worker and the browser: tile keys and titles, and the report's JSON shape. */
 export const reportTileKeys = ["created", "rescheduled", "cancelled", "attendance", "lead_time", "popular_days", "popular_hours", "source", "duration", "revenue"] as const;
 export type ReportTileKey = typeof reportTileKeys[number];
@@ -16,7 +18,8 @@ export const reportTileTitles: Record<ReportTileKey, string> = {
 };
 
 export type ReportRow = { label: string; count: number; bucket: string };
-export type ReportFigure = { key: string; label: string; value: number | null; unit: "bookings" | "percent" | "hours" | "usd_cents" };
+/** An amount is in hundredths of the currency its unit names, such as usd_cents or eur_cents. */
+export type ReportFigure = { key: string; label: string; value: number | null; unit: "bookings" | "percent" | "hours" | `${Currency}_cents` };
 export type ReportTile = {
   key: ReportTileKey; title: string; definition: string;
   /** The bookings the tile counts, and how many of them were imported (counted by their source creation time and start). */

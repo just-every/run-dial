@@ -1,4 +1,5 @@
 import type { ProcessorFact } from "./reconciliation";
+import type { Currency } from "../../shared/currency";
 import { balanceTaxCents, type TermsSnapshot } from "../../shared/payment-terms";
 import type { Movement } from "./movements-repository";
 import type { BookingPayment } from "./repository";
@@ -6,6 +7,8 @@ import type { BookingPayment } from "./repository";
 /** One captured Stripe payment a refund can draw from, with its tax and what is already refunded or being refunded. */
 export type Charge = { ref: string; amountCents: number; taxCents: number; refundedCents: number; refundedTaxCents: number; at: string };
 export type Ledger = {
+  /** All of one booking's money is in one currency. */
+  currency: Currency;
   priceCents: number; paidCents: number; feesCents: number; refundedCents: number; netCents: number;
   /** PAY-005: sales tax collected net of the tax refunded with it. */
   taxCents: number;
@@ -39,6 +42,7 @@ export function ledger(payment: BookingPayment | undefined, snapshot: TermsSnaps
   const balanceTotal = snapshot && snapshot.balanceCents > 0 && !cancelled ? snapshot.balanceCents + balanceTaxCents(snapshot) : 0;
   const invoice = movements.find(movement => movement.kind === "invoice" && movement.status !== "failed");
   return {
+    currency: snapshot?.currency ?? payment?.currency ?? movements[0]?.currency ?? "usd",
     priceCents: snapshot?.priceCents ?? payment?.amountCents ?? (invoice ? invoice.amountCents - invoice.taxCents : 0),
     paidCents, feesCents, refundedCents, netCents: paidCents + feesCents - refundedCents,
     taxCents: (payment?.taxCents ?? 0) + sum(["balance", "invoice"], "taxCents") - sum(["refund"], "taxCents") - externalRefundTax,

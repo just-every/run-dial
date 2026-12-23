@@ -1,5 +1,6 @@
 import type { AppServices } from "../core/app/services";
 import type { BookingRecord } from "../core/features/bookings/types";
+import { currencyCode, type Currency } from "../core/shared/currency";
 import { stableJson } from "../core/shared/stable-json";
 import { safeBooking } from "./resource-bookings";
 import { resourceText } from "./resource-definition";
@@ -12,7 +13,8 @@ export async function stateDigest(value: unknown): Promise<string> {
 }
 
 export const bookingReadClass = (records = 1): ClassAndFacts[] => [{ class: "sensitive", facts: { measure: records, kind: "booking_records" } }];
-export const moneyClass = (cents: number): ClassAndFacts => ({ class: "money", facts: { measure: cents, currency: "USD", counterparty: "known" } });
+/** Money in its own currency: the shared policy counts a limit only for the currency the limit names. */
+export const moneyClass = (cents: number, currency: Currency): ClassAndFacts => ({ class: "money", facts: { measure: cents, currency: currencyCode(currency), counterparty: "known" } });
 
 /** Native candidate recipients; delivery still rechecks authority, mute and suppression. */
 export async function hostRecipients(ctx: ToolContext) {
@@ -40,13 +42,13 @@ export function bookingResult(booking: BookingRecord) {
     externalStartAt: conflict.externalStartAt, externalEndAt: conflict.externalEndAt,
     state: conflict.state, createdAt: conflict.createdAt,
   })), ...(money ? { money: {
-    ledger: { priceCents: money.ledger.priceCents, paidCents: money.ledger.paidCents,
+    ledger: { currency: money.ledger.currency, priceCents: money.ledger.priceCents, paidCents: money.ledger.paidCents,
       refundedCents: money.ledger.refundedCents, feesCents: money.ledger.feesCents,
       netCents: money.ledger.netCents, taxCents: money.ledger.taxCents,
       balanceDueCents: money.ledger.balanceDueCents, refundableCents: money.ledger.refundableCents },
     cardSaved: Boolean(money.consent?.paymentMethodId),
     movements: money.movements.map(movement => ({ id: movement.id, kind: movement.kind,
-      amountCents: movement.amountCents, taxCents: movement.taxCents, status: movement.status,
+      amountCents: movement.amountCents, currency: movement.currency, taxCents: movement.taxCents, status: movement.status,
       actorType: movement.actorType, actorId: movement.actorId, reason: resourceText(movement.reason),
       processorRef: movement.processorRef, failureCode: movement.failureCode,
       createdAt: movement.createdAt, updatedAt: movement.updatedAt })),
@@ -79,6 +81,6 @@ export async function cancellationClasses(services: AppServices, id: string, ctx
     .reduce((sum, movement) => sum + movement.amountCents, 0) ?? 0;
   const refundable = (booking.state === "cancelled" ? 0 : amountCents ?? booking.money?.ledger.refundableCents ?? 0) + pending;
   if (booking.money) effects.push(live("stripe"));
-  if (refundable > 0) effects.push(moneyClass(refundable));
+  if (booking.money && refundable > 0) effects.push(moneyClass(refundable, booking.money.ledger.currency));
   return effects;
 }

@@ -1,5 +1,6 @@
+import { currencyCode, type Currency } from "../../shared/currency";
 import { createId } from "../../shared/ids";
-export type Entitlement = {id:string;product_id:string;event_type_id:string;kind:"package"|"membership"|"gift";is_coupon:number;name?:string;available_balance?:number;sessions:number;balance:number;amount_cents:number;purchaser_email_folded:string;code_hash:string;purchase_key:string;checkout_session_id:string|null;account_id:string;subscription_id:string|null;state:string;expires_at:string;period_start:string|null;period_end:string|null;last_event_at:number};
+export type Entitlement = {id:string;currency:Currency;product_id:string;event_type_id:string;kind:"package"|"membership"|"gift";is_coupon:number;name?:string;available_balance?:number;sessions:number;balance:number;amount_cents:number;purchaser_email_folded:string;code_hash:string;purchase_key:string;checkout_session_id:string|null;account_id:string;subscription_id:string|null;state:string;expires_at:string;period_start:string|null;period_end:string|null;last_event_at:number};
 export type Redemption = {id:string;units:number;at:string;freeWindowHours:number|null;discountCents?:number};
 // A payment hold reserves credit before Checkout opens. Its own conversion excludes that reservation.
 export const reservedCredit = "COALESCE((SELECT sum(CAST(json_extract(h.claim_json,'$.entitlement.units') AS INTEGER)) FROM payment_holds h WHERE h.state IN ('held','processing') AND json_extract(h.claim_json,'$.entitlement.id')=e.id AND h.id<>?),0)";
@@ -23,11 +24,11 @@ export function restoreEntitlementStatements(db:D1Database,bookingId:string,now:
   db.prepare(`UPDATE payment_redemptions AS r SET restored_at=?,updated_at=? WHERE booking_id=? AND restored_at IS NULL AND ${eligible}`).bind(now,now,bookingId,now,host?1:0,now),
  ];
 }
-export type CreditSale = {id:string;eventTypeId:string;kind:"package"|"gift";name:string;email:string;amountCents:number;paidAt:string;checkoutRef:string|null};
+export type CreditSale = {id:string;eventTypeId:string;kind:"package"|"gift";name:string;email:string;amountCents:number;currency:Currency;paidAt:string;checkoutRef:string|null};
 /** One row for each package and gift certificate whose payment Stripe confirmed. Coupons are free, and Dial holds no
  * amount for a membership's renewals, so neither is here. A restored Dial has no payment events; a sale then keeps the
  * time its purchase began. */
-export const creditSales = `SELECT e.id,e.event_type_id AS eventTypeId,e.kind,p.name,e.purchaser_email_folded AS email,e.amount_cents AS amountCents,
+export const creditSales = `SELECT e.id,e.event_type_id AS eventTypeId,e.kind,p.name,e.purchaser_email_folded AS email,e.amount_cents AS amountCents,e.currency,
   COALESCE((SELECT MIN(v.created_at) FROM payment_entitlement_events v WHERE v.entitlement_id=e.id),e.created_at) AS paidAt,e.checkout_session_id AS checkoutRef
  FROM payment_entitlements e JOIN payment_products p ON p.id=e.product_id WHERE e.is_coupon=0 AND e.kind<>'membership' AND (e.state='active' OR EXISTS(SELECT 1 FROM payment_entitlement_events v WHERE v.entitlement_id=e.id))`;
-export function entitlementSummary(row:Entitlement) { return {id:row.id,kind:row.is_coupon?"coupon" as const:row.kind,name:row.name,eventTypeId:row.event_type_id,balance:row.available_balance??row.balance,unit:row.is_coupon?"uses":row.kind==="gift"?"USD cents":"sessions",state:row.state,expiresAt:row.expires_at,periodEnd:row.period_end}; }
+export function entitlementSummary(row:Entitlement) { return {id:row.id,kind:row.is_coupon?"coupon" as const:row.kind,name:row.name,eventTypeId:row.event_type_id,balance:row.available_balance??row.balance,unit:row.is_coupon?"uses":row.kind==="gift"?`${currencyCode(row.currency)} cents`:"sessions",currency:row.currency,state:row.state,expiresAt:row.expires_at,periodEnd:row.period_end}; }

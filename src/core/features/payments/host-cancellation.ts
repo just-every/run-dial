@@ -17,7 +17,7 @@ const causeReasons = {
 export function hostRefund(bookingId: string, summary: Ledger, accountId: string | undefined, by: HostCancellation) {
   const choice = by.cause === "operator" ? by.refund : undefined;
   const refundCents = choice?.amountCents ?? summary.refundableCents;
-  if (refundCents > summary.refundableCents) return { kind: "exceeds_refundable" as const, refundableCents: summary.refundableCents };
+  if (refundCents > summary.refundableCents) return { kind: "exceeds_refundable" as const, refundableCents: summary.refundableCents, currency: summary.currency };
   const parts = refundCents > 0 && accountId ? allocateRefund(summary.charges, refundCents) ?? [] : [];
   const movements = parts.map((part): NewMovement => ({
     bookingId, kind: "refund", amountCents: part.amountCents, taxCents: part.taxCents,

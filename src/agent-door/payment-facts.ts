@@ -1,5 +1,6 @@
 import { ToolRefusal } from "../../modules/agent-door/errors.ts";
 import type { AppServices } from "../core/app/services";
+import { currencyCode, type Currency } from "../core/shared/currency";
 import type { BookingMoney } from "../core/features/payments/money-service";
 import { AccountingFailure } from "../core/features/payments/accounting-types";
 import { NoticeFailure } from "../core/features/workspace-notices/types";
@@ -8,10 +9,12 @@ import { required, type ClassAndFacts } from "./native-tool";
 
 export const financial = (records: number): ClassAndFacts => ({ class: "sensitive", facts: { measure: records, kind: "financial" } });
 
-/** Base's monetary policy measures are integer minor units, as in its M8 vectors. */
-export const moneyAmount = (amountCents: number): ClassAndFacts => ({ class: "money", facts: { measure: amountCents, currency: "USD", counterparty: "known" } });
-/** Approval pages print value directly, so display the same amount in dollars. */
-export const usdAmount = (amountCents: number) => ({ value: amountCents / 100, currency: "USD" });
+/** Approval pages print value directly, so display the same amount in whole units of its own currency. */
+export const approvalAmount = (amountCents: number, currency: Currency) => ({ value: amountCents / 100, currency: currencyCode(currency) });
+/** The same amount in words, for the lines an approver reads. */
+export const amountWords = (amountCents: number, currency: Currency) => `${amountCents / 100} ${currencyCode(currency)}`;
+/** The company policy compares a limit only with money of the same currency. */
+export const limitWords = (currency: Currency) => `Dial takes payment in ${currencyCode(currency)}. A money limit in the company policy counts only for the currency it names and is never converted, so a limit in another currency does not cover ${currencyCode(currency)}: the policy's general answer for money decides, which can be that a person must approve.`;
 
 export async function paymentBooking(services: AppServices, id: string) {
   return required(await services.bookings.getForOperator(id));
@@ -36,7 +39,7 @@ export function moneyView(money: BookingMoney | undefined) {
       noShowFeeCents: consent.noShowFeeCents, hasSavedCard: Boolean(consent.paymentMethodId),
     } : null,
     movements: money.movements.map(movement => ({
-      id: movement.id, kind: movement.kind, amountCents: movement.amountCents, taxCents: movement.taxCents,
+      id: movement.id, kind: movement.kind, amountCents: movement.amountCents, currency: movement.currency, taxCents: movement.taxCents,
       taxSummary: movement.taxSummary, status: movement.status, actorType: movement.actorType,
       actorId: movement.actorId, reason: movement.reason, reference: movement.processorRef,
       failureCode: movement.failureCode, invoiceId: movement.invoiceId, invoiceNumber: movement.invoiceNumber,

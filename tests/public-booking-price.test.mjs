@@ -10,5 +10,6 @@ contract('PAY-001', 'the page where a customer picks a time keeps the price the 
   assert.deepEqual(shown(price), price);
   assert.equal(shown(undefined), undefined, 'a free event names no price');
   assert.equal(shown({ ...price, amountCents: '6000' }), undefined);
-  assert.equal(shown({ ...price, currency: 'eur' }), undefined);
+  assert.deepEqual(shown({ ...price, currency: 'eur' }), { ...price, currency: 'eur' });
+  assert.equal(shown({ ...price, currency: 'jpy' }), undefined);
 });

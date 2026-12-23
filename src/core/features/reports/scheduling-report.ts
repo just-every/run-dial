@@ -1,10 +1,11 @@
 import { reportTileKeys, reportTileTitles, type ReportFigure, type ReportRow, type ReportTile, type ReportTileKey } from "./catalog";
 import { definitions } from "./definitions";
-import type { BookingFact } from "./facts";
+import { currencyCode, type Currency } from "../../shared/currency";
+import type { BookingFact, CreditSales } from "./facts";
 import { hostWeekdayAndHour } from "./zoned";
 import { attributionLabels, durationLabel, hourLabel, leadBuckets, moneyLabels, reasonLabel, weekdayNames, weekdayOrder } from "./buckets";
 
-export type ReportContext = { timezone: string; from: string; to: string; now: string; creditSales?: number };
+export type ReportContext = { timezone: string; from: string; to: string; now: string; currency: Currency; creditSales: CreditSales[] };
 const inside = (value: string | null, context: ReportContext) => value !== null && value >= context.from && value <= context.to;
 
 /** Every tile and, for every tile and bucket, the exact bookings it counts: a drill-through lists `members`, so a
@@ -29,7 +30,15 @@ export function buildSchedulingReport(facts: BookingFact[], context: ReportConte
   };
   const figures = new Map<ReportTileKey, ReportFigure[]>();
   let reschedules = 0, attended = 0, noShow = 0, unmarked = 0, untagged = 0;
-  const money = { revenue: 0, fees: 0, refunds: 0 };
+  // Each currency has its own sums; the installation's own comes first and is there even when nothing was paid.
+  const sums = new Map<Currency, { revenue: number; sold: number; fees: number; refunds: number }>();
+  const moneyOf = (currency: Currency) => {
+    const known = sums.get(currency) ?? { revenue: 0, sold: 0, fees: 0, refunds: 0 };
+    sums.set(currency, known);
+    return known;
+  };
+  moneyOf(context.currency);
+  for (const sale of context.creditSales) moneyOf(sale.currency).sold += sale.cents;
   const leads: number[] = [];
   for (const fact of facts) {
     if (inside(fact.createdAt, context)) {
@@ -66,7 +75,7 @@ export function buildSchedulingReport(facts: BookingFact[], context: ReportConte
     for (const [bucket, kinds] of [["revenue", ["payment", "balance", "invoice"]], ["fees", ["fee"]], ["refunds", ["refund"]]] as const) {
       const entries = moved.filter(entry => (kinds as readonly string[]).includes(entry.kind));
       if (!entries.length) continue;
-      money[bucket] += entries.reduce((total, entry) => total + entry.amountCents, 0);
+      for (const entry of entries) moneyOf(entry.currency)[bucket] += entry.amountCents;
       row("revenue", `money:${bucket}`, moneyLabels[bucket], fact, "revenue");
     }
   }
@@ -80,10 +89,12 @@ export function buildSchedulingReport(facts: BookingFact[], context: ReportConte
     { key: "attendance_rate", label: "Attendance rate", value: percent(attended), unit: "percent" }, { key: "no_show_rate", label: "No-show rate", value: percent(noShow), unit: "percent" }]);
   figures.set("lead_time", [{ key: "average_hours", label: "Average lead time", value: leads.length ? Math.round(leads.reduce((sum, value) => sum + value, 0) / leads.length * 10) / 10 : null, unit: "hours" }, { key: "median_hours", label: "Median lead time", value: median === null ? null : Math.round(median * 10) / 10, unit: "hours" }]);
   figures.set("source", [{ key: "untagged", label: "Arrived with no UTM or source", value: untagged, unit: "bookings" }]);
-  const sold = context.creditSales ?? 0;
-  figures.set("revenue", [
-    { key: "revenue", label: "Paid online", value: money.revenue, unit: "usd_cents" }, ...(sold ? [{ key: "credit_sales", label: "Packages and gift certificates sold", value: sold, unit: "usd_cents" as const }] : []), { key: "fees", label: "Fees", value: money.fees, unit: "usd_cents" },
-    { key: "refunds", label: "Refunds", value: money.refunds, unit: "usd_cents" }, { key: "net", label: "Net online", value: money.revenue + sold + money.fees - money.refunds, unit: "usd_cents" }]);
+  figures.set("revenue", [...sums].flatMap(([currency, { revenue, sold, fees, refunds }]) => {
+    const own = currency === context.currency;
+    const figure = (key: string, label: string, value: number): ReportFigure => ({ key: own ? key : `${key}_${currency}`, label: sums.size > 1 ? `${label} (${currencyCode(currency)})` : label, value, unit: `${currency}_cents` });
+    return [figure("revenue", "Paid online", revenue), ...(sold ? [figure("credit_sales", "Packages and gift certificates sold", sold)] : []), figure("fees", "Fees", fees),
+      figure("refunds", "Refunds", refunds), figure("net", "Net online", revenue + sold + fees - refunds)];
+  }));
   const group = (title: string, name: string, order?: (rows: ReportRow[]) => ReportRow[]) => {
     const list = [...(rows.get(name) ?? new Map()).entries()].map(([bucket, value]): ReportRow => ({ label: value.label, count: value.count, bucket }));
     return list.length ? [{ title, rows: order ? order(list) : list.sort((a, b) => b.count - a.count || a.label.localeCompare(b.label)) }] : [];

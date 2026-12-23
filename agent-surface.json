@@ -1458,6 +1458,7 @@
         "standard"
       ],
       "clauses": [
+        "PAY-001",
         "PAY-005"
       ]
     },

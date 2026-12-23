@@ -3,6 +3,7 @@ import { Card, IconTile } from "../../../app/ui/primitives";
 import { ExtensionSlot } from "../../../app/extensions";
 import { useWorkspaceRead } from "../../../app/workspace-reads";
 import type { IconName } from "../../../shared/drawing/icons";
+import { formatMoney } from "../../../shared/currency";
 import type { EventPrice } from "../../../shared/event-price";
 import type { PaymentTerms } from "../../../shared/payment-terms";
 import type { EventBookingPolicy } from "../../../shared/booking-policy";
@@ -124,4 +125,4 @@ function AdvancedGroups({ event, details, onSaved, hostName, hostTimezone, data 
   })}</Card></div>;
 }
 function cutoff(minutes: number | null) { return minutes === null ? "your usual rule" : minutes === 0 ? "until the start" : minutes < 60 || minutes % 60 ? `${minutes} minute${minutes === 1 ? "" : "s"} before` : `${minutes / 60} hour${minutes === 60 ? "" : "s"} before`; }
-function priceSummary(price: EventPrice) { return price.amountCents === null && !price.durationPrices.length ? "Free" : price.amountCents !== null ? `$${(price.amountCents / 100).toFixed(price.amountCents % 100 ? 2 : 0)}` : "Prices by length"; }
+function priceSummary(price: EventPrice) { return price.amountCents === null && !price.durationPrices.length ? "Free" : price.amountCents !== null ? price.currency === "usd" ? `$${(price.amountCents / 100).toFixed(price.amountCents % 100 ? 2 : 0)}` : formatMoney(price.amountCents, price.currency) : "Prices by length"; }

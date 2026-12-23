@@ -46,7 +46,7 @@ export const eventTypeRoutes = new Hono<AppEnvironment>()
       if (offer?.kind === "expired") return apiError(context,offer.event.bookingLink?.kind === "one_off" ? 404 : 410,"link_expired","This booking link has expired.");
       const eventType = offer ? toPublicEventType(offer.event) : undefined;
       if (!eventType) return apiError(context, 404, "event_not_available", "This event type is not publicly available.");
-      // PAY-001: a paid event shows its USD price, or the price of each offered duration.
+      // PAY-001: a paid event shows its price in the installation's currency, or the price of each offered duration.
       const price = await context.get("services").payments.eventPrice(offer!.event.id);
       return context.json({ profile: toPublicProfile(profile), eventType: isPaid(price) ? { ...eventType, price } : eventType });
     })

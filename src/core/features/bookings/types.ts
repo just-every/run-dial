@@ -114,7 +114,7 @@ export type BookingRecord = {
 export type PaymentSummary = {
   /** The first payment (PAY-001): the full price or a deposit; zero when only a card was saved. */
   amountCents: number;
-  currency: "usd";
+  currency: import("../../shared/currency").Currency;
   reference: string;
   kind: "payment" | "deposit" | "setup" | "invoice";
   priceCents: number;
@@ -160,7 +160,7 @@ export type BookingConfirmation = {
   meetingState: DeliveryState | "not_required";
   manageUrl: string;
   icsUrl: string;
-  approval?: { state: "pending"|"approved"|"declined"|"expired"; expiresAt: string; paymentState?: "setup_pending"|"authorized"|"capture_pending"|"void_pending"|"captured"|"voided"|"refund_pending"|"refunded"; amountCents?:number;capturedCents?:number;refundedCents?:number;saveCard?:boolean;mode?:"payment"|"setup" };
+  approval?: { state: "pending"|"approved"|"declined"|"expired"; expiresAt: string; paymentState?: "setup_pending"|"authorized"|"capture_pending"|"void_pending"|"captured"|"voided"|"refund_pending"|"refunded"; amountCents?:number;currency?:import("../../shared/currency").Currency;capturedCents?:number;refundedCents?:number;saveCard?:boolean;mode?:"payment"|"setup" };
   state: BookingState | "pending_approval" | "declined" | "expired";
   payment?: PaymentSummary;
 };

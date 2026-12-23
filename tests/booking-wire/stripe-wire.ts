@@ -8,6 +8,8 @@ import { stripeApprovalSetup } from "./stripe-approval-setup";
 import { stripeGate } from "./stripe-gates";
 import { stripeAuthorization } from "./stripe-authorization";
 
+/** This edge takes these currencies; every object keeps the one it was made in, and a refund follows its payment. */
+const sold = ["usd", "eur", "aud"];
 type Stored = { id: string; type: string; payload: Record<string, unknown> };
 
 export async function stripeWire(db: D1Database, url: URL, method: string, init: RequestInit) {
@@ -57,11 +59,12 @@ async function checkoutSessions(db: D1Database, url: URL, method: string, form: 
     const items = [...new Set([...form.keys()].map(name => /^line_items\[(\d+)\]/.exec(name)?.[1]).filter(Boolean))];
     // The current Checkout API uses allowed_payment_method_types, and rejects the old parameter.
     if ([...form.keys()].some(name => name.startsWith("payment_method_types[")) || !form.get("success_url")?.includes("{CHECKOUT_SESSION_ID}")) return stripeError(400, "parameter_invalid");
-    if ((mode === "payment" || mode === "subscription") ? !items.length || items.some(index => form.get(`line_items[${index}][price_data][currency]`) !== "usd") : mode !== "setup" || form.get("currency") !== "usd" || items.length) return stripeError(400, "parameter_invalid");
+    const currency = mode === "setup" ? form.get("currency") : form.get(`line_items[${items[0]}][price_data][currency]`);
+    if (!sold.includes(currency ?? "") || ((mode === "payment" || mode === "subscription") ? !items.length || items.some(index => form.get(`line_items[${index}][price_data][currency]`) !== currency) : mode !== "setup" || items.length)) return stripeError(400, "parameter_invalid");
     const sessionId = `cs_test_wire${crypto.randomUUID().replaceAll("-", "")}`;
     const session = { id: sessionId, object: "checkout.session", url: `https://checkout.stripe.com/c/pay/${sessionId}`, status: "open", payment_status: mode === "setup" ? "no_payment_required" : "unpaid", mode,
       amount_total: mode === "setup" ? null : items.reduce((total, index) => total + Number(form.get(`line_items[${index}][price_data][unit_amount]`)) * Number(form.get(`line_items[${index}][quantity]`) ?? 1), 0),
-      currency: "usd", payment_intent: null, setup_intent: null, customer: null, expires_at: Number(form.get("expires_at")),
+      currency, payment_intent: null, setup_intent: null, customer: null, expires_at: Number(form.get("expires_at")),
       client_reference_id: form.get("client_reference_id"), metadata: prefixed(form, "metadata"), customer_creation: form.get("customer_creation"), customer_email: form.get("customer_email"),
       allowed_payment_method_types: [...form.entries()].filter(([name]) => name.startsWith("allowed_payment_method_types[")).map(([, value]) => value),
       subscription_data: {metadata:prefixed(form,"subscription_data[metadata]")},
@@ -114,9 +117,9 @@ async function stripeObjects(db: D1Database, url: URL, method: string, form: URL
   if (url.pathname === "/v1/payment_intents" && method === "POST") {
     // An off-session charge of a saved card: it needs the customer the card is attached to and is confirmed at once.
     const card = await object(db, form.get("payment_method") ?? "");
-    if (form.get("off_session") !== "true" || form.get("confirm") !== "true" || form.get("currency") !== "usd" || !card || card.payload.customer !== form.get("customer")) return stripeError(400, "parameter_invalid");
+    if (form.get("off_session") !== "true" || form.get("confirm") !== "true" || !sold.includes(form.get("currency") ?? "") || !card || card.payload.customer !== form.get("customer")) return stripeError(400, "parameter_invalid");
     if (await control(db, "stripe-card-decline")) return stripeError(402, "card_declined");
-    const created = { id: `pi_wire${crypto.randomUUID().replaceAll("-", "").slice(0, 20)}`, object: "payment_intent", status: "succeeded", amount: Number(form.get("amount")), amount_received: Number(form.get("amount")), amount_capturable: 0, capture_method: "automatic", amount_refunded: 0, currency: "usd", customer: form.get("customer"), payment_method: card.id, off_session: true, description: form.get("description"), metadata: prefixed(form, "metadata") };
+    const created = { id: `pi_wire${crypto.randomUUID().replaceAll("-", "").slice(0, 20)}`, object: "payment_intent", status: "succeeded", amount: Number(form.get("amount")), amount_received: Number(form.get("amount")), amount_capturable: 0, capture_method: "automatic", amount_refunded: 0, currency: form.get("currency"), customer: form.get("customer"), payment_method: card.id, off_session: true, description: form.get("description"), metadata: prefixed(form, "metadata") };
     await save(db, created.id, "payment_intents", created);
     return Response.json(created);
   }
@@ -131,7 +134,7 @@ async function stripeObjects(db: D1Database, url: URL, method: string, form: URL
     if (!charged || charged.type !== "payment_intents" || charged.payload.status !== "succeeded") return stripeError(400, "resource_missing");
     if (!Number.isInteger(amount) || amount < 1 || amount > Number(charged.payload.amount) - Number(charged.payload.amount_refunded ?? 0)) return stripeError(400, "amount_too_large");
     await save(db, charged.id, "payment_intents", { ...charged.payload, amount_refunded: Number(charged.payload.amount_refunded ?? 0) + amount });
-    const refund = { id: `re_wire${crypto.randomUUID().replaceAll("-", "").slice(0, 20)}`, object: "refund", status: await control(db, "stripe-refund-pending") ? "pending" : "succeeded", amount, currency: "usd", payment_intent: charged.id, metadata: prefixed(form, "metadata") };
+    const refund = { id: `re_wire${crypto.randomUUID().replaceAll("-", "").slice(0, 20)}`, object: "refund", status: await control(db, "stripe-refund-pending") ? "pending" : "succeeded", amount, currency: charged.payload.currency, payment_intent: charged.id, metadata: prefixed(form, "metadata") };
     await save(db, refund.id, "refunds", refund);
     return Response.json(refund);
   }
@@ -144,14 +147,14 @@ async function stripeObjects(db: D1Database, url: URL, method: string, form: URL
   }
   if (url.pathname === "/v1/invoices" && method === "POST") {
     if (await control(db, "stripe-invoice-refused")) return stripeError(400, "invoice_refused");
-    if (!(await object(db, form.get("customer") ?? "")) || form.get("collection_method") !== "send_invoice" || !form.get("days_until_due")) return stripeError(400, "parameter_invalid");
-    const draft = { id: `in_wire${crypto.randomUUID().replaceAll("-", "").slice(0, 16)}`, object: "invoice", status: "draft", customer: form.get("customer"), total: 0, amount_due: 0, amount_paid: 0, currency: "usd", lines: [] as Array<{ amount: number; description: string | null }>, hosted_invoice_url: null, number: null, payment_intent: null, metadata: prefixed(form, "metadata") };
+    if (!(await object(db, form.get("customer") ?? "")) || form.get("collection_method") !== "send_invoice" || !form.get("days_until_due") || !sold.includes(form.get("currency") ?? "")) return stripeError(400, "parameter_invalid");
+    const draft = { id: `in_wire${crypto.randomUUID().replaceAll("-", "").slice(0, 16)}`, object: "invoice", status: "draft", customer: form.get("customer"), total: 0, amount_due: 0, amount_paid: 0, currency: form.get("currency"), lines: [] as Array<{ amount: number; description: string | null }>, hosted_invoice_url: null, number: null, payment_intent: null, metadata: prefixed(form, "metadata") };
     await save(db, draft.id, "invoices", draft);
     return Response.json(draft);
   }
   if (url.pathname === "/v1/invoiceitems" && method === "POST") {
     const invoice = await object(db, form.get("invoice") ?? "");
-    if (!invoice || invoice.payload.status !== "draft" || invoice.payload.customer !== form.get("customer") || form.get("currency") !== "usd") return stripeError(400, "parameter_invalid");
+    if (!invoice || invoice.payload.status !== "draft" || invoice.payload.customer !== form.get("customer") || form.get("currency") !== invoice.payload.currency) return stripeError(400, "parameter_invalid");
     const amount = Number(form.get("amount")), lines = [...invoice.payload.lines as Array<{ amount: number; description: string | null }>, { amount, description: form.get("description") }];
     await save(db, invoice.id, "invoices", { ...invoice.payload, lines, total: lines.reduce((total, line) => total + line.amount, 0), amount_due: lines.reduce((total, line) => total + line.amount, 0) });
     return Response.json({ id: `ii_wire${crypto.randomUUID().replaceAll("-", "").slice(0, 16)}`, object: "invoiceitem", amount, invoice: invoice.id });
@@ -209,7 +212,7 @@ export async function payStripeSession(db: D1Database, id: string, paymentStatus
     Object.assign(completed, { setup_intent: setup.id, payment_status: "no_payment_required" });
   } else {
     const manual = session.payment_intent_data.capture_method === "manual";
-    const intent = { id: `pi_wire${suffix}`, object: "payment_intent", status: manual ? "requires_capture" : paymentStatus === "paid" ? "succeeded" : "processing", capture_method: manual ? "manual" : "automatic", amount: session.amount_total, amount_capturable: manual ? session.amount_total : 0, amount_received: !manual && paymentStatus === "paid" ? session.amount_total : 0, payment_method_types: [paymentMethod], amount_refunded: 0, currency: "usd", customer, payment_method: card ?? `pm_wire_once${suffix}`, setup_future_usage: session.payment_intent_data.setup_future_usage, metadata: session.payment_intent_data.metadata };
+    const intent = { id: `pi_wire${suffix}`, object: "payment_intent", status: manual ? "requires_capture" : paymentStatus === "paid" ? "succeeded" : "processing", capture_method: manual ? "manual" : "automatic", amount: session.amount_total, amount_capturable: manual ? session.amount_total : 0, amount_received: !manual && paymentStatus === "paid" ? session.amount_total : 0, payment_method_types: [paymentMethod], amount_refunded: 0, currency: session.currency, customer, payment_method: card ?? `pm_wire_once${suffix}`, setup_future_usage: session.payment_intent_data.setup_future_usage, metadata: session.payment_intent_data.metadata };
     await save(db, intent.id, "payment_intents", intent);
     Object.assign(completed, { payment_intent: intent.id, payment_status: manual ? "unpaid" : paymentStatus });
   }
@@ -237,7 +240,7 @@ async function taxCalculation(db: D1Database, form: URLSearchParams) {
 export async function payStripeInvoice(db: D1Database, id: string) {
   const invoice = await object(db, id);
   if (!invoice || invoice.payload.status !== "open") return undefined;
-  const intent = { id: `pi_wire_inv${id.slice(-10)}`, object: "payment_intent", status: "succeeded", amount: invoice.payload.total, amount_received: invoice.payload.total, amount_capturable: 0, capture_method: "automatic", amount_refunded: 0, currency: "usd", customer: invoice.payload.customer, payment_method: `pm_wire_inv${id.slice(-10)}`, metadata: {} };
+  const intent = { id: `pi_wire_inv${id.slice(-10)}`, object: "payment_intent", status: "succeeded", amount: invoice.payload.total, amount_received: invoice.payload.total, amount_capturable: 0, capture_method: "automatic", amount_refunded: 0, currency: invoice.payload.currency, customer: invoice.payload.customer, payment_method: `pm_wire_inv${id.slice(-10)}`, metadata: {} };
   await save(db, intent.id, "payment_intents", intent);
   const paid = { ...invoice.payload, status: "paid", amount_paid: invoice.payload.total, amount_due: 0, payment_intent: intent.id };
   await save(db, id, "invoices", paid);

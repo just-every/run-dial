@@ -11,7 +11,7 @@ async function credits(db) {
     bundle: true, write: false, platform: 'node', format: 'esm', external: ['cloudflare:workers'] });
   const { Entitlements, issueCoupon } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString('base64')}`);
   const runtime = { SESSION_SECRET: 'synthetic-test-owner-held-salt' }, clock = async () => new Date('2026-10-08T15:00:00.000Z'), binding = sqliteBinding(db);
-  return { ledger: new Entitlements(binding, runtime, async () => ({ refusal: 'not_connected' }), clock), issue: input => issueCoupon(binding, runtime, clock, 'event_types-1', input) };
+  return { ledger: new Entitlements(binding, runtime, async () => ({ refusal: 'not_connected' }), clock), issue: input => issueCoupon(binding, runtime, clock, 'event_types-1', input, 'usd') };
 }
 const coupon = { name: 'Two visits left from before', email: 'rowan@example.test', amountCents: 9500, sessions: 2, validityDays: 90, idempotencyKey: '00000000-0000-4000-8000-000000000001' };
 
@@ -26,11 +26,11 @@ contract('PAY-004', 'a backup carries every package, coupon and used visit, and 
     await restoreArchive(destination, archive);
     for (const table of ['payment_products', 'payment_redemptions']) assert.deepEqual(target.db.prepare(`SELECT * FROM ${table} ORDER BY id`).all(), source.db.prepare(`SELECT * FROM ${table} ORDER BY id`).all(), table);
     const { ledger, issue } = await credits(target.db);
-    const bought = await ledger.resolve('event_types-1', 'invitee@example.test', undefined, 5000);
+    const bought = await ledger.resolve('event_types-1', 'invitee@example.test', undefined, { priceCents: 5000, currency: 'usd' });
     assert.equal(bought.kind, 'available'); assert.equal(bought.entitlement.balance, 2, 'the visits left are the visits left');
-    const carried = await ledger.resolve('event_types-1', coupon.email, undefined, 9500);
+    const carried = await ledger.resolve('event_types-1', coupon.email, undefined, { priceCents: 9500, currency: 'usd' });
     assert.equal(carried.kind, 'available'); assert.equal(carried.dueNowCents, 0); assert.equal(carried.entitlement.balance, 2);
-    assert.deepEqual((await ledger.resolve('event_types-1', coupon.email, issued.code, 9500)).reason, 'credit_not_found', 'an old code opens nothing after a restore');
+    assert.deepEqual((await ledger.resolve('event_types-1', coupon.email, issued.code, { priceCents: 9500, currency: 'usd' })).reason, 'credit_not_found', 'an old code opens nothing after a restore');
     await issue(coupon);
     assert.equal(target.db.prepare('SELECT count(*) AS n FROM payment_entitlements WHERE is_coupon=1').get().n, 1, 'repeating the old issue command creates no second credit');
     assert.deepEqual(await createArchive(destination), archive, 'the restored install backs up to the same content');

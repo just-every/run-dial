@@ -1,9 +1,10 @@
+import type { Currency } from "../../shared/currency";
 import { createId, nowIso } from "../../shared/ids";
 
 export type MovementKind = "balance" | "invoice" | "refund" | "late_cancel_fee" | "no_show_fee";
 export type MovementActor = "invitee" | "operator" | "policy";
 export type Movement = {
-  id: string; bookingId: string; kind: MovementKind; amountCents: number; status: "pending" | "succeeded" | "failed";
+  id: string; bookingId: string; kind: MovementKind; amountCents: number; currency: Currency; status: "pending" | "succeeded" | "failed";
   actorType: MovementActor; actorId: string | null; reason: string; accountId: string;
   sourceRef: string | null; processorRef: string | null; checkoutSessionId: string | null; checkoutUrl: string | null; checkoutAttempt: number;
   failureCode: string | null; idempotencyKey: string; createdAt: string; updatedAt: string;
@@ -12,10 +13,14 @@ export type Movement = {
 };
 export type NewMovement = Pick<Movement, "bookingId" | "kind" | "amountCents" | "actorType" | "actorId" | "reason" | "accountId" | "sourceRef" | "idempotencyKey"> & { taxCents?: number; taxSummary?: string | null };
 
-const columns = `id, booking_id AS bookingId, kind, amount_cents AS amountCents, status, actor_type AS actorType, actor_id AS actorId, reason, account_id AS accountId,
+const columns = `id, booking_id AS bookingId, kind, amount_cents AS amountCents, currency, status, actor_type AS actorType, actor_id AS actorId, reason, account_id AS accountId,
   source_ref AS sourceRef, processor_ref AS processorRef, checkout_session_id AS checkoutSessionId, checkout_url AS checkoutUrl, checkout_attempt AS checkoutAttempt, failure_code AS failureCode,
   idempotency_key AS idempotencyKey, created_at AS createdAt, updated_at AS updatedAt, tax_cents AS taxCents, tax_summary AS taxSummary,
   invoice_id AS invoiceId, invoice_number AS invoiceNumber, invoice_url AS invoiceUrl`;
+
+/** Later money on a booking is always in the booking's own currency. Only an invoice can be its first money, in the
+ * installation's. */
+const bookingCurrency = `COALESCE((SELECT currency FROM booking_payment_terms WHERE booking_id=?), (SELECT currency FROM booking_payments WHERE booking_id=?), (SELECT currency FROM payment_settings WHERE singleton_key='default'), 'usd')`;
 
 /** PAY-003 money movements: each row is written pending before Stripe is called and settles exactly once. */
 export class MovementsRepository {
@@ -37,8 +42,8 @@ export class MovementsRepository {
    * condition lets a caller tie the insert to its own transaction, for example to a cancellation that just won. */
   insertStatement(movement: NewMovement, now: string, condition = { sql: "1", params: [] as unknown[] }) {
     return this.db.prepare(`INSERT INTO payment_movements (id, booking_id, kind, amount_cents, currency, status, actor_type, actor_id, reason, account_id, source_ref, processor_ref, checkout_session_id, checkout_url, failure_code, idempotency_key, created_at, updated_at, tax_cents, tax_summary)
-      SELECT ?, ?, ?, ?, 'usd', 'pending', ?, ?, ?, ?, ?, NULL, NULL, NULL, NULL, ?, ?, ?, ?, ? WHERE ${condition.sql} ON CONFLICT DO NOTHING`)
-      .bind(createId(), movement.bookingId, movement.kind, movement.amountCents, movement.actorType, movement.actorId, movement.reason, movement.accountId, movement.sourceRef, movement.idempotencyKey, now, now, movement.taxCents ?? 0, movement.taxSummary ?? null, ...condition.params);
+      SELECT ?, ?, ?, ?, ${bookingCurrency}, 'pending', ?, ?, ?, ?, ?, NULL, NULL, NULL, NULL, ?, ?, ?, ?, ? WHERE ${condition.sql} ON CONFLICT DO NOTHING`)
+      .bind(createId(), movement.bookingId, movement.kind, movement.amountCents, movement.bookingId, movement.bookingId, movement.actorType, movement.actorId, movement.reason, movement.accountId, movement.sourceRef, movement.idempotencyKey, now, now, movement.taxCents ?? 0, movement.taxSummary ?? null, ...condition.params);
   }
 
   async insert(movements: NewMovement[]) {

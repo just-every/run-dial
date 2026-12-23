@@ -52,7 +52,7 @@ await call(`/api/app/event-types/${coaching.id}/booking-policy`, { lockedTimezon
 assert.equal((await (await call(`/api/app/event-types/${coaching.id}/payment-terms`, terms, 400, "PUT")).json()).error.code, "window_inside_cutoff", "a free window may not end inside the cancellation cut-off");
 await call(`/api/app/event-types/${coaching.id}/booking-policy`, { lockedTimezone: null, rescheduleCutoffMinutes: null, cancellationCutoffMinutes: 24 * 60, maxInviteeReschedules: null }, 200, "PUT");
 const saved = await data(`/api/app/event-types/${coaching.id}/payment-terms`, terms, 200, "PUT");
-assert.deepEqual({ ...saved, version: undefined }, { ...terms, version: undefined });
+assert.deepEqual({ ...saved, version: undefined }, { ...terms, currency: "usd", version: undefined });
 assert.equal((await (await call(`/api/app/event-types/${coaching.id}/booking-policy`, { lockedTimezone: null, rescheduleCutoffMinutes: null, cancellationCutoffMinutes: 72 * 60, maxInviteeReschedules: null }, 400, "PUT")).json()).error.code, "window_inside_cutoff", "the cut-off editor refuses a cut-off inside the saved free window");
 assert.equal((await (await call(`/api/app/event-types/${coaching.id}/price`, { amountCents: 2000, durationPrices: [] }, 409, "PUT")).json()).error.code, "deposit_conflict", "a price below the saved deposit is refused");
 await call(`/api/app/event-types/${coaching.id}/booking-policy`, { lockedTimezone: null, rescheduleCutoffMinutes: null, cancellationCutoffMinutes: null, maxInviteeReschedules: null }, 200, "PUT");

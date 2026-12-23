@@ -12,6 +12,9 @@ const json = new DatabaseSync(':memory:');
 const confirmation = json.prepare("SELECT CASE WHEN json_type(?1, '$.inviteeConfirmationEnabled') IS NULL THEN json_set(?1, '$.inviteeConfirmationEnabled', json('true')) ELSE ?1 END AS templates_json");
 const invitation = json.prepare("SELECT CASE WHEN json_type(?1, '$.invitationManageLinkEnabled') IS NULL THEN json_set(?1, '$.invitationManageLinkEnabled', json('true')) ELSE ?1 END AS templates_json");
 export const rowUpgrades = {
+  // Every amount before currencies was in US dollars.
+  'core/0116_payment_currency.sql': (table, row) => ['payment_settings', 'booking_payment_terms', 'payment_products', 'payment_entitlements'].includes(table) ? { ...row, currency: 'usd' }
+    : table === 'anonymized_audit' ? { ...row, currency: null } : row,
   // Only adds a table: before it, no desk payment could be written down.
   'core/0115_desk_money.sql': (_table, row) => row,
   // Only adds a table: before it, no owner had given a lasting yes.

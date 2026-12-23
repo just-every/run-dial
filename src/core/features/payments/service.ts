@@ -9,14 +9,16 @@ import type { BookingClaim } from "../bookings";
 import { stripeConfiguration } from "./config";
 import { StripeConnection } from "./connection";
 import { checkoutParams } from "./checkout-params";
-import { eventPrice, priceForDuration, validatePrice, type EventPriceInput } from "./pricing";
+import { amountRefusal, eventPrice, priceForDuration, validatePrice, type EventPriceInput } from "./pricing";
+import { PaymentCurrency } from "./currency-change";
+import { heldClaim } from "./held-claim";
 import { MoneyRepository } from "./money-repository";
 import { MoneyService } from "./money-service";
 import { MovementsRepository } from "./movements-repository";
 import { InvoiceService } from "./invoices";
 import { PaymentsRepository, type PaymentHold } from "./repository";
 import { StripeApi, StripeApiError, type CheckoutSession } from "./stripe-api";
-import { cardRequired, termsFromRow, termsSnapshot, validateTerms, type PaymentTermsInput, type TermsSnapshot } from "./terms";
+import { cardRequired, termsSnapshot, validateTerms, type PaymentTermsInput, type TermsSnapshot } from "./terms";
 import { dueNowTaxCents } from "../../shared/payment-terms";
 import { calculateTax, type BillingAddress } from "./tax";
 import { receiptOperators, receiptStatements } from "./receipts";
@@ -49,6 +51,8 @@ export class PaymentsService {
   readonly connection: StripeConnection;
   readonly money: MoneyService;
   readonly invoices: InvoiceService;
+  /** The installation's one currency, and the owner's change of it. */
+  readonly currency: PaymentCurrency;
   private readonly repository: PaymentsRepository;
   private readonly terms: MoneyRepository;
   private readonly db: D1Database;
@@ -56,6 +60,7 @@ export class PaymentsService {
   private approvalLifecycle?: ApprovalLifecycle;
   constructor(db: D1Database, private readonly runtime: RuntimeEnvironment, processorRequests:ProcessorRequestsRepository, private readonly transport: typeof fetch = fetch, clock?:()=>Promise<Date>) {
     this.db = db;
+    this.currency = new PaymentCurrency(db);
     this.reconciliation = new Reconciliation(db, stripeConfiguration(runtime) ? new StripeApi(stripeConfiguration(runtime)!.secretKey,transport) : undefined);
     this.accounting = new Accounting(db, runtime, transport);
     this.repository = new PaymentsRepository(db);
@@ -75,25 +80,28 @@ export class PaymentsService {
 
   setAch(enabled: boolean) { return this.repository.setAch(enabled); }
 
-  async eventPrice(eventTypeId: string) { return eventPrice(await this.repository.prices(eventTypeId)); }
+  eventPrice(eventTypeId: string) { return this.repository.eventPrice(eventTypeId); }
 
   async savePrice(event: EventTypeRecord, input: EventPriceInput) {
-    const durations = offeredDurations(event);
-    if (!validatePrice(input, durations)) return { kind: "invalid_price" as const };
-    const next = eventPrice([...(input.amountCents === null ? [] : [{ durationMinutes: 0, amountCents: input.amountCents }]), ...input.durationPrices]);
+    const durations = offeredDurations(event), { currency } = await this.terms.settings();
+    const refusal = amountRefusal([input.amountCents, ...input.durationPrices.map(entry => entry.amountCents)], input.currency, currency);
+    if (refusal) return { kind: "refused_amount" as const, ...refusal };
+    if (!validatePrice(input, durations)) return { kind: "invalid_price" as const, currency };
+    const rows = [...(input.amountCents === null ? [] : [{ durationMinutes: 0, amountCents: input.amountCents }]), ...input.durationPrices];
+    const next = eventPrice(rows, currency);
     // A price change may not leave the saved deposit at or above a price, or without one.
     const current = await this.eventTerms(event.id);
     if (current.deposit.kind !== "none" && validateTerms(current, next, durations, null)?.startsWith("deposit")) return { kind: "deposit_conflict" as const };
-    await this.repository.replacePrices(event.id, [...(input.amountCents === null ? [] : [{ durationMinutes: 0, amountCents: input.amountCents }]), ...input.durationPrices]);
+    await this.repository.replacePrices(event.id, rows, currency);
     return { kind: "saved" as const, price: await this.eventPrice(event.id) };
   }
 
-  async eventTerms(eventTypeId: string) { return termsFromRow(await this.terms.eventTerms(eventTypeId)); }
+  eventTerms(eventTypeId: string) { return this.terms.eventTerms(eventTypeId); }
 
-  /** PAY-005: Stripe Tax on or off, and the business name receipts and invoices carry. */
+  /** PAY-005: Stripe Tax on or off, the business name receipts and invoices carry, and the currency of every amount. */
   async settings() {
     const settings = await this.terms.settings();
-    return { taxEnabled: settings.taxEnabled, businessName: settings.businessName, effectiveBusinessName: settings.businessName ?? settings.hostName ?? "Dial" };
+    return { currency: settings.currency, taxEnabled: settings.taxEnabled, businessName: settings.businessName, effectiveBusinessName: settings.businessName ?? settings.hostName ?? "Dial" };
   }
   saveSettings(settings: PaymentSettings) { return this.terms.saveSettings(settings); }
 
@@ -105,8 +113,9 @@ export class PaymentsService {
   }
 
   async saveTerms(event: EventTypeRecord, input: PaymentTermsInput) {
-    const refusal = validateTerms(input, await this.eventPrice(event.id), offeredDurations(event), await this.terms.cancellationCutoffMinutes(event.id));
-    if (refusal) return { kind: "invalid_terms" as const, refusal };
+    const price = await this.eventPrice(event.id);
+    const refusal = validateTerms(input, price, offeredDurations(event), await this.terms.cancellationCutoffMinutes(event.id));
+    if (refusal) return { kind: "invalid_terms" as const, refusal, currency: price.currency };
     await this.terms.saveEventTerms(event.id, input);
     return { kind: "saved" as const, terms: await this.eventTerms(event.id) };
   }
@@ -141,7 +150,7 @@ export class PaymentsService {
   holdForNonce(nonceId: string) { return this.repository.holdByNonce(nonceId); }
 
   async openCheckout(input: { holdId: string; quote: Quote; eventTitle: string; durationMinutes: number; returnUrl: string; customerEmail: string; approval?:boolean;createdAt?:string }) {
-    const params = checkoutParams({ holdId: input.holdId, mode: input.quote.mode, amountCents: input.quote.snapshot.dueNowCents, taxCents: dueNowTaxCents(input.quote.snapshot), taxSummary: input.quote.snapshot.taxSummary, deposit: input.quote.snapshot.depositCents > 0, saveCard: input.quote.saveCard,
+    const params = checkoutParams({ holdId: input.holdId, mode: input.quote.mode, amountCents: input.quote.snapshot.dueNowCents, currency: input.quote.snapshot.currency, taxCents: dueNowTaxCents(input.quote.snapshot), taxSummary: input.quote.snapshot.taxSummary, deposit: input.quote.snapshot.depositCents > 0, saveCard: input.quote.saveCard,
       eventTitle: input.eventTitle, durationMinutes: input.durationMinutes, returnUrl: input.returnUrl, customerEmail: input.customerEmail, achEnabled: input.quote.achEnabled,
       approval:input.approval, expiresAt: Math.floor((input.createdAt ? Date.parse(input.createdAt) : Date.now()) / 1000) + checkoutLifetimeSeconds });
     return this.api().createCheckoutSession(input.quote.accountId, params, `dial-hold-${input.holdId}`);
@@ -254,24 +263,24 @@ export class PaymentsService {
   }
 
   async confirmApproval(hold:PaymentHold,payment:ApprovalPayment,approval:{id:string;operatorId:string}) {
-    await this.confirm(hold,payment.mode==="setup" ? {mode:"setup",status:"complete",setup_intent:payment.setupIntentId,customer:payment.customerId} : {amount_total:payment.amountCents,currency:"usd"},payment.paymentIntentId,{...approval,payment});
+    await this.confirm(hold,payment.mode==="setup" ? {mode:"setup",status:"complete",setup_intent:payment.setupIntentId,customer:payment.customerId} : {amount_total:payment.amountCents,currency:payment.currency},payment.paymentIntentId,{...approval,payment});
     return (await this.repository.hold(hold.id))?.state==="confirmed";
   }
   private async confirm(hold: PaymentHold, paid: Record<string, unknown>, paymentIntentId: string | null, approval?:{id:string;operatorId:string;payment:ApprovalPayment}): Promise<WebhookResult> {
     if (hold.state === "confirmed") return { kind: "processed" };
     if (!["held", "processing"].includes(hold.state) || !hold.claimJson || !hold.checkoutSessionId) return { kind: "processed" };
-    // Dial confirms only the amount the invitee was shown, in USD; a setup confirms only a completed card setup.
+    // Dial confirms only the amount the invitee was shown, in the currency it was shown in; a setup confirms only a completed card setup.
     const setup = hold.kind === "setup";
-    if (setup ? paid.mode !== "setup" || paid.status !== "complete" || typeof paid.setup_intent !== "string" : paid.amount_total !== hold.amountCents || paid.currency !== "usd") return { kind: "rejected" };
+    if (setup ? paid.mode !== "setup" || paid.status !== "complete" || typeof paid.setup_intent !== "string" : paid.amount_total !== hold.amountCents || paid.currency !== hold.currency) return { kind: "rejected" };
     if (!this.convert) throw new Error("Paid booking conversion is not configured");
-    const claim = JSON.parse(hold.claimJson) as BookingClaim, now = nowIso(), money = claim.money;
+    const claim = heldClaim(hold)!, now = nowIso(), money = claim.money;
     const card = money?.consent ? approval ? {accountId:hold.accountId,customerId:approval.payment.customerId,paymentMethodId:approval.payment.paymentMethodId} : await this.savedCard(hold, paid, paymentIntentId) : undefined;
     const kind = money && money.snapshot.depositCents > 0 ? "deposit" as const : "payment" as const, taxCents = money ? dueNowTaxCents(money.snapshot) : 0;
     // PAY-005: the first payment's receipt is queued with the booking, keyed by its Stripe reference.
     const receipt = setup || approval ? [] : receiptStatements(this.db, { id: claim.bookingId, inviteeName: claim.invitee.name, inviteeEmail: claim.invitee.email, eventTitle: claim.event.title, startAt: claim.selection.startAt, hostTimezone: claim.hostTimezone, inviteeTimezone: claim.selection.inviteeTimezone, ...(money?.manageUrl ? { manageUrl: money.manageUrl } : {}) },
-      { ref: hold.checkoutSessionId, kind, amountCents: hold.amountCents, taxCents, taxSummary: money?.snapshot.taxSummary ?? null, paidAt: now }, (await this.settings()).effectiveBusinessName, await receiptOperators(this.db));
+      { ref: hold.checkoutSessionId, kind, amountCents: hold.amountCents, currency: hold.currency, taxCents, taxSummary: money?.snapshot.taxSummary ?? null, paidAt: now }, (await this.settings()).effectiveBusinessName, await receiptOperators(this.db));
     const outcome = await this.convert({ ...claim, now }, { holdId: hold.id, statements: [
-      ...(setup ? [] : [this.repository.bookingPaymentStatement({ bookingId: claim.bookingId, accountId: hold.accountId, amountCents: hold.amountCents, checkoutSessionId: hold.checkoutSessionId, paymentIntentId, paidAt: now, kind, taxCents, taxSummary: money?.snapshot.taxSummary ?? null })]),
+      ...(setup ? [] : [this.repository.bookingPaymentStatement({ bookingId: claim.bookingId, accountId: hold.accountId, amountCents: hold.amountCents, currency: hold.currency, checkoutSessionId: hold.checkoutSessionId, paymentIntentId, paidAt: now, kind, taxCents, taxSummary: money?.snapshot.taxSummary ?? null })]),
       ...(money ? this.terms.confirmationStatements(claim.bookingId, money, card, money.balanceSalt ? await this.money.balanceTokenHash(money.balanceSalt) : undefined, now) : []),
       this.repository.confirmHoldStatement(hold.id, claim.bookingId, now),
       ...receipt,

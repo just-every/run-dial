@@ -1,4 +1,4 @@
-import { formatUsd } from "./event-price";
+import { formatMoney, type Currency } from "./currency";
 
 /** PAY-003 money terms shared by the Worker and the browser: an event type's deposit and cancellation policy,
  * the snapshot a booking keeps of what the invitee was shown, and the policy and consent wording. */
@@ -11,9 +11,11 @@ export type PaymentTerms = {
   freeWindowHours: number | null;
   lateCancelFeeCents: number;
   noShowFeeCents: number;
+  /** The installation's currency, which every amount here is in. */
+  currency: Currency;
   version: number;
 };
-export const noPaymentTerms: PaymentTerms = { deposit: { kind: "none" }, balanceDueHours: 24, freeWindowHours: null, lateCancelFeeCents: 0, noShowFeeCents: 0, version: 0 };
+export const noPaymentTerms = (currency: Currency): PaymentTerms => ({ deposit: { kind: "none" }, balanceDueHours: 24, freeWindowHours: null, lateCancelFeeCents: 0, noShowFeeCents: 0, currency, version: 0 });
 
 /** What one booking was shown before it was held: the snapshot never follows later edits of the event's terms. */
 export type TermsSnapshot = {
@@ -25,6 +27,8 @@ export type TermsSnapshot = {
   freeWindowHours: number | null;
   lateCancelFeeCents: number;
   noShowFeeCents: number;
+  /** The booking keeps this currency for good, whatever the installation's is later. */
+  currency: Currency;
   version: number;
   /** PAY-005: the sales tax Stripe Tax calculated on the whole price, and its jurisdiction summary. */
   taxCents: number;
@@ -51,7 +55,7 @@ export function termsSnapshot(terms: PaymentTerms, priceCents: number): TermsSna
   const depositCents = priceCents === 0 || terms.deposit.kind === "none" ? 0
     : terms.deposit.kind === "fixed" ? terms.deposit.amountCents : Math.round(priceCents * terms.deposit.percent / 100);
   const dueNowCents = depositCents || priceCents;
-  return { priceCents, depositCents, dueNowCents, balanceCents: priceCents - dueNowCents, balanceDueHours: terms.balanceDueHours, freeWindowHours: terms.freeWindowHours, lateCancelFeeCents: terms.lateCancelFeeCents, noShowFeeCents: terms.noShowFeeCents, version: terms.version, taxCents: 0, taxSummary: null };
+  return { priceCents, depositCents, dueNowCents, balanceCents: priceCents - dueNowCents, balanceDueHours: terms.balanceDueHours, freeWindowHours: terms.freeWindowHours, lateCancelFeeCents: terms.lateCancelFeeCents, noShowFeeCents: terms.noShowFeeCents, currency: terms.currency, version: terms.version, taxCents: 0, taxSummary: null };
 }
 
 /** The instant the balance is due and the instant the free cancellation window closes, both from the current start. */
@@ -74,24 +78,24 @@ export function cancellationOutcome(snapshot: Pick<TermsSnapshot, "freeWindowHou
 const hours = (value: number) => `${value} ${value === 1 ? "hour" : "hours"}`;
 
 /** The cancellation policy as stated before booking, in the confirmation and on the manage page. */
-export function cancellationPolicyLines(snapshot: Pick<TermsSnapshot, "priceCents" | "freeWindowHours" | "lateCancelFeeCents" | "noShowFeeCents">) {
+export function cancellationPolicyLines(snapshot: Pick<TermsSnapshot, "priceCents" | "freeWindowHours" | "lateCancelFeeCents" | "noShowFeeCents" | "currency">) {
   const lines: string[] = [];
   if (snapshot.freeWindowHours === null) lines.push(snapshot.priceCents > 0 ? "No cancellation policy: Dial issues no automatic refund and charges no fee when you cancel. The host can still refund you." : "No cancellation policy: cancelling costs nothing.");
   else {
     lines.push(snapshot.priceCents > 0 ? `Cancel at least ${hours(snapshot.freeWindowHours)} before the start and Dial refunds everything you paid, automatically.` : `Cancel at least ${hours(snapshot.freeWindowHours)} before the start at no charge.`);
     const kept = snapshot.priceCents > 0 ? " What you paid is not refunded." : "";
-    lines.push(snapshot.lateCancelFeeCents > 0 ? `After that, a late-cancellation fee of ${formatUsd(snapshot.lateCancelFeeCents)} is charged to your saved card.${kept}` : `After that, cancelling costs nothing more.${kept}`);
+    lines.push(snapshot.lateCancelFeeCents > 0 ? `After that, a late-cancellation fee of ${formatMoney(snapshot.lateCancelFeeCents, snapshot.currency)} is charged to your saved card.${kept}` : `After that, cancelling costs nothing more.${kept}`);
   }
-  if (snapshot.noShowFeeCents > 0) lines.push(`If you do not attend, the host may charge a no-show fee of ${formatUsd(snapshot.noShowFeeCents)} to your saved card.`);
+  if (snapshot.noShowFeeCents > 0) lines.push(`If you do not attend, the host may charge a no-show fee of ${formatMoney(snapshot.noShowFeeCents, snapshot.currency)} to your saved card.`);
   if (snapshot.priceCents > 0) lines.push("If the host cancels, Dial refunds everything you paid, automatically, and charges no fee.");
   return lines;
 }
 
 /** The unchecked consent an invitee gives before a fee-bearing booking, recorded with its version and amounts. */
-export function cardConsentText(snapshot: Pick<TermsSnapshot, "freeWindowHours" | "lateCancelFeeCents" | "noShowFeeCents">) {
+export function cardConsentText(snapshot: Pick<TermsSnapshot, "freeWindowHours" | "lateCancelFeeCents" | "noShowFeeCents" | "currency">) {
   const charges = [
-    ...(snapshot.lateCancelFeeCents > 0 && snapshot.freeWindowHours !== null ? [`${formatUsd(snapshot.lateCancelFeeCents)} if I cancel later than ${hours(snapshot.freeWindowHours)} before the start`] : []),
-    ...(snapshot.noShowFeeCents > 0 ? [`${formatUsd(snapshot.noShowFeeCents)} if I do not attend`] : []),
+    ...(snapshot.lateCancelFeeCents > 0 && snapshot.freeWindowHours !== null ? [`${formatMoney(snapshot.lateCancelFeeCents, snapshot.currency)} if I cancel later than ${hours(snapshot.freeWindowHours)} before the start`] : []),
+    ...(snapshot.noShowFeeCents > 0 ? [`${formatMoney(snapshot.noShowFeeCents, snapshot.currency)} if I do not attend`] : []),
   ];
   return `I agree that Stripe saves my card for this booking and that it may be charged ${charges.join(", or ")}. No other amount is charged to it.`;
 }

@@ -151,8 +151,9 @@ function toOperatorDelivery(row: DeliveryRow): BookingDelivery {
  * each with its actor, amount, outcome, reason and Stripe reference. Dial's automatic policy reads as the system. */
 function paymentHistory(idSet: string) {
   const reference = (column: string) => `CASE WHEN ${column} IS NOT NULL THEN ' · Stripe ' || ${column} ELSE '' END`;
+  const amount = "CASE currency WHEN 'usd' THEN printf('$%.2f USD', amount_cents / 100.0) ELSE printf('%.2f %s', amount_cents / 100.0, upper(currency)) END";
   return `SELECT booking_id AS bookingId, id, NULL AS occurrenceId, 'payment_received' AS action, 'invitee' AS actorType, NULL AS actorId, NULL AS previousStartAt, NULL AS newStartAt,
-      printf('%s $%.2f USD', CASE kind WHEN 'deposit' THEN 'Deposit' ELSE 'Payment' END, amount_cents / 100.0) || ${reference("COALESCE(payment_intent_id, checkout_session_id)")} AS reason, paid_at AS createdAt, NULL AS messageJson FROM booking_payments WHERE booking_id ${idSet}
+      CASE kind WHEN 'deposit' THEN 'Deposit ' ELSE 'Payment ' END || ${amount} || ${reference("COALESCE(payment_intent_id, checkout_session_id)")} AS reason, paid_at AS createdAt, NULL AS messageJson FROM booking_payments WHERE booking_id ${idSet}
     UNION ALL SELECT booking_id AS bookingId, id, NULL AS occurrenceId, 'payment_' || kind AS action, CASE actor_type WHEN 'policy' THEN 'system' ELSE actor_type END AS actorType, actor_id AS actorId, NULL AS previousStartAt, NULL AS newStartAt,
-      printf('$%.2f USD %s · %s', amount_cents / 100.0, status, reason) || CASE WHEN failure_code IS NOT NULL THEN ' · ' || failure_code ELSE '' END || ${reference("processor_ref")} AS reason, created_at AS createdAt, NULL AS messageJson FROM payment_movements WHERE booking_id ${idSet}`;
+      ${amount} || printf(' %s · %s', status, reason) || CASE WHEN failure_code IS NOT NULL THEN ' · ' || failure_code ELSE '' END || ${reference("processor_ref")} AS reason, created_at AS createdAt, NULL AS messageJson FROM payment_movements WHERE booking_id ${idSet}`;
 }

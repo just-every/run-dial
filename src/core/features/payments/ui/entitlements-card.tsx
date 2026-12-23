@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, errorMessage } from "../../../api/client";
 import { Button, Card, Select, noticeClassName } from "../../../app/ui/primitives";
 import { SectionHeading } from "../../../app/ui/page-header";
+import type { Currency } from "../../../shared/currency";
 import { AppointmentProductEditor } from "./appointment-product-editor";
 import { AppointmentProductList } from "./appointment-product-list";
 import { EntitlementSummary, type AppointmentCredit, type AppointmentProduct } from "./entitlement-summary";
@@ -11,18 +12,20 @@ type HostCredit = AppointmentCredit & { email: string };
 export function EntitlementsCard({ timezone }: { timezone: string | null }) {
   const [events, setEvents] = useState<EventChoice[]>([]), [eventId, setEventId] = useState("");
   const [products, setProducts] = useState<AppointmentProduct[]>([]), [editing, setEditing] = useState<AppointmentProduct>(), [stripeConnected, setStripeConnected] = useState(false), [credits, setCredits] = useState<HostCredit[]>([]);
-  const [error, setError] = useState(""), [loaded, setLoaded] = useState(false), [revision, setRevision] = useState(0);
+  const [error, setError] = useState(""), [loaded, setLoaded] = useState(false), [revision, setRevision] = useState(0), [currency, setCurrency] = useState<Currency>("usd");
   useEffect(() => {
     let active = true;
     void (async () => {
       try {
-        const [eventResponse, creditResponse, stripeResponse] = await Promise.all([api.api.app["event-types"].$get(), api.api.app.payments.entitlements.$get(), api.api.app.payments.stripe.$get()]);
+        const [eventResponse, creditResponse, stripeResponse, settingsResponse] = await Promise.all([api.api.app["event-types"].$get(), api.api.app.payments.entitlements.$get(), api.api.app.payments.stripe.$get(), api.api.app.payments.settings.$get()]);
         if (!eventResponse.ok) throw new Error(await errorMessage(eventResponse));
         if (!stripeResponse.ok) throw new Error(await errorMessage(stripeResponse));
         if (!creditResponse.ok) throw new Error(await errorMessage(creditResponse));
+        if (!settingsResponse.ok) throw new Error(await errorMessage(settingsResponse));
+        const nextCurrency = (await settingsResponse.json() as { currency: Currency }).currency;
         const nextEvents = await eventResponse.json() as EventChoice[], nextCredits = await creditResponse.json() as HostCredit[], nextStripe = await stripeResponse.json() as { state: string };
         if (!active) return;
-        setStripeConnected(nextStripe.state === "connected"); setEvents(nextEvents); setCredits(nextCredits); setLoaded(true); setError("");
+        setCurrency(nextCurrency); setStripeConnected(nextStripe.state === "connected"); setEvents(nextEvents); setCredits(nextCredits); setLoaded(true); setError("");
         setEventId(current => nextEvents.some(event => event.id === current) ? current : nextEvents[0]?.id ?? "");
       } catch { if (active) setError("Appointment credit could not be loaded. Retry to view current balances."); }
     })();
@@ -42,7 +45,7 @@ export function EntitlementsCard({ timezone }: { timezone: string | null }) {
     {error ? <p role="alert" className={noticeClassName("error", "mt-3")}>{error}</p> : null}
     {!loaded && !error ? <p className="mt-4 text-sm" role="status">Loading appointment credits…</p> : null}
     {events.length ? <details className="mt-5 rounded-2xl bg-row p-4"><summary className="cursor-pointer text-[15px] font-semibold max-sm:min-h-11 max-sm:py-2.5">Configure products and issue coupons</summary><label className="mt-4 grid gap-2 text-sm font-semibold">Event type<Select aria-label="Credit event type" value={eventId} onChange={event => setEventId(event.target.value)}>{events.map(event => <option key={event.id} value={event.id}>{event.title}{event.status === "published" ? "" : " (not published)"}</option>)}</Select></label>
-      {eventId ? <AppointmentProductEditor key={`${eventId}:${editing?.id ?? ""}`} eventId={eventId} editing={editing} stripeConnected={stripeConnected} onSaved={() => setRevision(current => current + 1)} onCancel={() => setEditing(undefined)} /> : null}
+      {eventId ? <AppointmentProductEditor key={`${eventId}:${editing?.id ?? ""}`} eventId={eventId} currency={currency} editing={editing} stripeConnected={stripeConnected} onSaved={() => setRevision(current => current + 1)} onCancel={() => setEditing(undefined)} /> : null}
       <AppointmentProductList eventId={eventId} products={products} onEdit={setEditing} onChanged={() => setRevision(current => current + 1)} />
     </details> : loaded ? <p className="mt-4 text-sm text-soft">Create an event type before offering appointment credit.</p> : null}
     <h3 className="mt-6 text-[17px] font-semibold">Balances and redemption history</h3>

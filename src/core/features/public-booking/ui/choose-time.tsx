@@ -1,7 +1,8 @@
 import { AppointmentProducts } from "../../payments";
 import { bookingAnalyticsEvent, useBookingAnalytics } from "./analytics";
 import { formatDay, formatRange } from "./invitee-time";
-import { formatUsd, priceForDuration } from "../../../shared/event-price";
+import { formatMoney } from "../../../shared/currency";
+import { priceForDuration } from "../../../shared/event-price";
 import { BookingChangeTerms } from "./booking-change-terms";
 import { resolveLockedTimezone } from "../../../shared/timezone-lock";
 import { LockedTimezoneNotice, useBrowserTimezone } from "./locked-timezone";
@@ -111,7 +112,7 @@ export function ChooseTime({ data, embedded = false, preview = false }: { data: 
   const changeWeek = (days: number) => { if (shownWeek) { const next = days < 0 && shiftHostDate(shownWeek, days) < today ? today : shiftHostDate(shownWeek, days); setWeek(next); setSelectedDay(undefined); if (!lockedTimezone) setInviteeTimezone(displayTimezone); remember({ week: next, timezone: displayTimezone, day: "" }); } };
   return <FlowShell data={{ ...data, eventType: { ...data.eventType, durationMinutes } }} embedded={embedded} step={1}>
     {preview ? <p className="pb-preview-banner">Operator preview — providers are not used from preview.</p> : null}
-    <div className="pb-event-heading"><div><p className="pb-eyebrow">{data.eventType.title} · {durationMinutes} minutes{data.eventType.price && priceForDuration(data.eventType.price, durationMinutes) !== undefined ? ` · ${formatUsd(priceForDuration(data.eventType.price, durationMinutes)!)}` : ""}</p><h1>Choose a day and time.</h1><p>Times are checked against the host’s availability before confirmation.</p></div></div>
+    <div className="pb-event-heading"><div><p className="pb-eyebrow">{data.eventType.title} · {durationMinutes} minutes{data.eventType.price && priceForDuration(data.eventType.price, durationMinutes) !== undefined ? ` · ${formatMoney(priceForDuration(data.eventType.price, durationMinutes)!, data.eventType.price.currency)}` : ""}</p><h1>Choose a day and time.</h1><p>Times are checked against the host’s availability before confirmation.</p></div></div>
     {new URLSearchParams(search).get("notice") === "slot_changed" ? <p className="pb-request-notice" role="status">That choice is no longer available. Choose another time.{hasRecoveryDraft ? " Your details are saved for this booking." : null}</p> : null}
     {requestedStart && availability?.state === "available" && !checking ? <section className="pb-request-notice" aria-label="Offered time">
       {offeredSlot ? <><h2>Your offered time</h2><p>{formatRange(offeredSlot.startAt, offeredSlot.endAt, displayTimezone)} · {displayTimezone}</p>

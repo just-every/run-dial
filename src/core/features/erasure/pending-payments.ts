@@ -17,7 +17,7 @@ export type CleanupPendingPayments = (email: string) => Promise<PendingPaymentCl
 /** Remote effects finish before deleting their authority. Stable provider keys make a failed local commit
  * safely resumable; receipt counts, anonymous accounting, nonce retirement and hold deletion commit together. */
 export async function erasePendingPayments(db: D1Database, email: string, session: SessionRecord, cleanup?: CleanupPendingPayments) {
-  const holds = (await db.prepare("SELECT id, nonce_id, checkout_session_id FROM payment_holds WHERE invitee_email_folded=? ORDER BY id").bind(email).all<{ id: string; nonce_id: string; checkout_session_id: string | null }>()).results;
+  const holds = (await db.prepare("SELECT id, nonce_id, checkout_session_id, currency FROM payment_holds WHERE invitee_email_folded=? ORDER BY id").bind(email).all<{ id: string; nonce_id: string; checkout_session_id: string | null; currency: string }>()).results;
   const purchases=await db.prepare("SELECT 1 FROM payment_entitlements WHERE purchaser_email_folded=? AND (state='pending' OR subscription_id IS NOT NULL OR checkout_session_id IS NOT NULL) LIMIT 1").bind(email).first();
   if (!holds.length && !purchases) return;
   if (!cleanup) throw new ErasureError("payment_erasure_unavailable", 503);
@@ -43,8 +43,8 @@ export async function erasePendingPayments(db: D1Database, email: string, sessio
     }
     if (outcome.savedCard === "detached") facts.push([outcome.approval ? "saved_card_detach" : "saved_card_detached", "operator", 0, outcome.paymentMethodId, outcome.audit?.detach]);
     for (const [action, actor, amount, reference, id] of facts) statements.push({
-      sql: "INSERT INTO anonymized_audit(id,entity_kind,action,actor_type,actor_id,happened_at,erased_at,amount_cents,processor_ref,reason) VALUES(?,'payment',?,?,?,?,?,?,?,'Person erasure before payment confirmation') ON CONFLICT(id) DO NOTHING",
-      params: [id ?? createId(), action, actor, actor === "invitee" ? null : session.id, now, now, amount, reference],
+      sql: "INSERT INTO anonymized_audit(id,entity_kind,action,actor_type,actor_id,happened_at,erased_at,amount_cents,processor_ref,currency,reason) VALUES(?,'payment',?,?,?,?,?,?,?,?,'Person erasure before payment confirmation') ON CONFLICT(id) DO NOTHING",
+      params: [id ?? createId(), action, actor, actor === "invitee" ? null : session.id, now, now, amount, reference, holds.find(hold => hold.id === outcome.holdId)!.currency],
     });
   }
   const ids = JSON.stringify(holds.map(hold => hold.id));

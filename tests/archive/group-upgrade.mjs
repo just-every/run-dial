@@ -13,7 +13,10 @@ async function populatedUpgrade(source) {
     const migrations = await migrationFiles();
     const added = migrations.find(row => row.file === 'core/0102_group_seat_capacity.sql');
     assert.ok(added, 'the additive group migration is present');
-    for (const migration of migrations.filter(row => row !== added)) prior.exec(migration.sql);
+    // A later rebuild of a table creates this migration's triggers on it again, so it keeps its place after this one.
+    const created = [...added.sql.matchAll(/\bCREATE TRIGGER\s+([a-z_]+)/gi)].map(match => match[1]);
+    const later = migrations.slice(migrations.indexOf(added) + 1).filter(row => created.some(name => new RegExp(`\\bCREATE TRIGGER\\s+${name}\\b`, 'i').test(row.sql)));
+    for (const migration of migrations.filter(row => row !== added && !later.includes(row))) prior.exec(migration.sql);
     prior.exec('PRAGMA foreign_keys=OFF');
     const triggers = prior.prepare("SELECT name,sql FROM sqlite_master WHERE type='trigger'").all();
     for (const trigger of triggers) prior.exec(`DROP TRIGGER ${quote(trigger.name)}`);
@@ -28,7 +31,7 @@ async function populatedUpgrade(source) {
       before.set(name, { selected, rows });
     }
     for (const trigger of triggers) prior.exec(trigger.sql);
-    prior.exec(added.sql);
+    for (const { sql } of [added, ...later]) prior.exec(sql);
     for (const [name, { selected, rows }] of before) assert.deepEqual(prior.prepare(`SELECT ${selected} FROM ${quote(name)}`).all(), rows, `${name}: capacity upgrade preserves every populated prior value`);
     assert.ok(prior.prepare('SELECT group_capacity FROM event_types').all().every(row => row.group_capacity === null), 'existing event types keep ordinary appointment admission');
     assert.deepEqual(prior.prepare('PRAGMA foreign_key_check').all(), []);

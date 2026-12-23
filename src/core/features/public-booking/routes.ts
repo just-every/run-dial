@@ -4,6 +4,7 @@ import { billingAddressSchema } from "../payments";
 import { Hono, type Context } from "hono";
 import { z } from "zod";
 import type { AppEnvironment } from "../../app/context";
+import { currencyCode, minimumText } from "../../shared/currency";
 import { apiError, fieldIssuesError } from "../../shared/http";
 import { validate } from "../../shared/validation";
 import { hostDateSchema, ianaTimeZoneSchema } from "../../shared/scheduling";
@@ -27,7 +28,7 @@ const confirmationSchema = selectionSchema.extend({ clickIds: clickIdsSchema.opt
   // PAY-003: the invitee's explicit agreement to a saved card for the stated fees, with the wording version shown.
   cardConsent: z.object({ accepted: z.boolean(), version: z.string().max(40) }).strict().optional(),
   // PAY-005: the billing address Stripe Tax prices, and the tax the booking step showed for it.
-  shownPriceCents:z.number().int().min(0).max(99_999_999).optional(), shownPaymentCents:z.number().int().min(0).max(99_999_999).optional(), billingAddress: billingAddressSchema.optional(), shownTaxCents: z.number().int().min(0).max(99_999_999).optional() });
+  shownPriceCents:z.number().int().min(0).max(99_999_999).optional(), shownPaymentCents:z.number().int().min(0).max(99_999_999).optional(), shownCurrency: z.string().max(3).optional(), billingAddress: billingAddressSchema.optional(), shownTaxCents: z.number().int().min(0).max(99_999_999).optional() });
 const taxQuoteSchema = z.object({ link: z.string().max(200).optional(), nonce: z.string().min(1).max(200), startAt: z.string().max(40), inviteeTimezone: z.string().max(80), billingAddress: billingAddressSchema }).strict();
 const manageRescheduleSchema = selectionSchema.extend({ nonce: z.string().max(200).optional(), reason: z.string().trim().max(500).optional() });
 const cancelSchema = z.object({ reason: z.string().trim().max(500).optional() });
@@ -205,7 +206,7 @@ function confirmationResult(context: Context<AppEnvironment>, result: Awaited<Re
   if (result.kind === "payment_required") return context.json({ paymentRequired: true, payment: result.payment }, 202);
   if (result.kind === "payments_unavailable") return paymentsUnavailable(context, result.reason);
   if (result.kind === "replayed") return context.json(result.booking);
-  if (result.kind === "entitlement_refused") return apiError(context,409,result.reason,`${result.reason==="credit_remainder_below_minimum"?"Stripe requires a remaining payment of at least $0.50. Use another credit or remove it. ":""}This appointment credit cannot be used. Remaining balance: ${result.balance}.${result.expiresAt?` Expired: ${result.expiresAt}.`:""}`,[String(result.balance),...(result.expiresAt?[result.expiresAt]:[])]);
+  if (result.kind === "entitlement_refused") return apiError(context,409,result.reason,`${result.reason==="credit_remainder_below_minimum"?`Stripe requires a remaining payment of at least ${minimumText(result.currency)}. Use another credit or remove it. `:result.reason==="credit_other_currency"?`This credit is in another currency than the price, which is in ${currencyCode(result.currency)}. `:""}This appointment credit cannot be used. Remaining balance: ${result.balance}.${result.expiresAt?` Expired: ${result.expiresAt}.`:""}`,[String(result.balance),...(result.expiresAt?[result.expiresAt]:[])]);
   if (result.kind === "invalid_answers") return fieldIssuesError(context, "invalid_answers", result.issues);
   if (result.kind === "card_consent_required") return apiError(context, 400, "card_consent_required", "Agree to the saved card and the stated fees to book this event.", ["cardConsent"]);
   if (result.kind === "billing_address_required") return apiError(context, 400, "billing_address_required", "Enter the billing address that sales tax is calculated for.", ["billingAddress"]);
