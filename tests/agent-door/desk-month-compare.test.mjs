@@ -20,6 +20,7 @@ contract(["DATA-003", "AGENT-001"], "a business whose desk makes the bookings is
     const answer = reply.result.structuredContent, measure = label => answer.measures.find(item => item.label === label);
     assert.equal(answer.cases, visits.length);
     assert.equal(measure("Mail to clients").new, mail);
+    assert.deepEqual(measure("Times two visits met"), { label: "Times two visits met", old: "1", new: "0", better: null });
     for (const visit of visits) {
       const shown = all.find(item => item.at === `${visit.start}:00.000Z`);
       assert.match(shown.new, visit.dial, visit.id);

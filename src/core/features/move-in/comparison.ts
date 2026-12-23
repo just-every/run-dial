@@ -7,7 +7,7 @@ import type { SourceData } from './source';
 type Booking=SourceData['scheduled_events'][number];
 /** One old event type under Dial's rules. `missing` says why nobody could book it here. */
 export type EventRules={title:string;missing?:string;hoursKnown:boolean;starting:boolean;durations:{durationMinutes:number;durationOptionsMinutes?:number[]};input:Omit<SlotEngineInput,'fromHostDate'|'days'|'internalClaims'>};
-export type Better='old'|'new'|'same'|null;
+export type Better='old'|'same'|null;
 type Reason=SlotExclusion|'event_type'|'length'|'email';
 type Mail={what:'Confirmation'|'Change of time'|'Reminder'|'Cancellation';at:string};
 export type ComparedCase={at:string;title:string;old:string;new:string;better:Better;note?:string;mail:Mail[]};
@@ -88,6 +88,7 @@ export function compareHistory(history:History,rules:Map<string,EventRules>,zone
   }
   const verdict=reasons.length?'refused' as const:doubts.length?'unknown' as const:'offered' as const;
   const onlyClash=reasons.length>0&&reasons.every(reason=>reason==='dial_booking'||reason==='buffer');
+  if(clash&&onlyClash)notes.push('The old record does not say whether the two visits belonged together. Dial takes only one of them, either way.');
   const label=(reason:Reason)=>reason==='event_type'?'this event type does not come across':reason==='length'?'the event type has no such length':reason==='email'?'the client has no email address':reason==='dial_booking'?'another visit is booked then':exclusionLabel(reason);
   const mail:Mail[]=[],endUnknown=verdict==='offered'&&!stands&&!released&&!moved.has(raw.uri);
   if(endUnknown)notes.push('The old record does not say when it was cancelled, so which mail came after the confirmation is not known.');
@@ -99,7 +100,7 @@ export function compareHistory(history:History,rules:Map<string,EventRules>,zone
   return {raw,start,end,occupiedStart,occupiedEnd,stands,verdict,byHand,endUnknown,reasons,clash,noShow,at:start,title:rule?.title??'Booking',
    old:!stands?`Booked, then ${moved.has(raw.uri)?'moved to another time':'cancelled'}`:noShow?'Booked, and marked as a no-show':clash?'Booked at the same time as another visit':'Booked, and it stands in the old record',
    new:verdict==='offered'?'Offered at the same time':verdict==='unknown'?'Not known':`Refused${byHand?' on the booking page':''}: ${[...new Set(reasons)].map(label).join('; ')}${byHand?'. You could still have entered it yourself':''}`,
-   better:verdict==='refused'?!stands||noShow||byHand?null:clash&&onlyClash?'new':'old':verdict==='offered'&&stands&&!clash?'same':null,
+   better:verdict==='refused'?!stands||noShow||byHand||clash&&onlyClash?null:'old':verdict==='offered'&&stands&&!clash?'same':null,
    ...(notes.length||doubts.length?{note:[...notes,...doubts].join(' ')}:{}),mail};
  };
  const inPeriod=(item:{start:string})=>item.start>=period.from&&item.start<period.to;
@@ -146,7 +147,7 @@ export function compareHistory(history:History,rules:Map<string,EventRules>,zone
   {label:'Bookings looked at',old:String(cases.length),new:null,better:null},
   {label:'Offered at the same time',old:String(cases.length),new:`${offered.length}${unknown.length?`, and ${unknown.length} not known`:''}`,better:lost.length?'old':unknown.length||refused.length?null:'same'},
   {label:'Refused, and why',old:null,new:`${refused.length}${why.length?`: ${why.join(', ')}`:''}.${byHand.length?` You could still have entered ${byHand.length} of them yourself.`:''} Busy in another calendar: not known`,better:lost.length?'old':null},
-  {label:'Times two visits met',old:String(met),new:String(metHere),better:unknown.length?null:met===metHere?'same':met>metHere?'new':'old'},
+  {label:'Times two visits met',old:String(met),new:String(metHere),better:!unknown.length&&met===metHere?'same':null},
   {label:'Times open to clients while the business was taken',old:`${oldBooked} booked over`,new:bookable.length?`${open.length} left open; whether anybody would have booked them is not known`:null,better:!bookable.length?null:open.length?'old':oldBooked?null:'same'},
   {label:'Mail to clients',old:null,new:`${count(mailed('Confirmation'),'confirmation')} when booked, ${count(mailed('Reminder'),'reminder')} (${reminders} before), ${count(mailed('Change of time','Cancellation'),'notice')} of a change or cancellation, for the ${count(offered.length,'booking')} offered${endless?`. ${count(endless,'cancelled booking')} without a cancellation time: later mail not known`:''}${saysMoved?'':'. Which visits were moved is not known from these files, so mail about that is not counted'}`,better:null},
   {label:'No-shows recorded',old:marked.length?`${noShows}${marked.length<visits.length?` among the ${marked.length} of ${visits.length} visits whose record says`:''}`:null,new:null,better:null},
@@ -155,7 +156,7 @@ export function compareHistory(history:History,rules:Map<string,EventRules>,zone
 
  // The worst first, with each kind of trouble represented before any is repeated.
  const spread=(list:Judged[])=>{const first=new Set<number>(),head:Judged[]=[],tail:Judged[]=[];for(const item of list){const group=groupOf(item);(first.has(group)?tail:head).push(item);first.add(group);}return [...head,...tail];};
- const tiers:ComparedCase[][]=[spread(lost),open,spread(byHand),refused.filter(item=>item.better==='new'),spread(refused.filter(item=>item.better===null&&!item.byHand)),unknown];
+ const tiers:ComparedCase[][]=[spread(lost),open,spread(byHand),refused.filter(item=>item.clash&&item.better===null&&!item.byHand),spread(refused.filter(item=>!item.clash&&item.better===null&&!item.byHand)),unknown];
  const kept=[4,4,1,1,1,1],examples=new Set<ComparedCase>(tiers.flatMap((tier,index)=>tier.slice(0,kept[index])));
  for(const item of tiers.flat())if(examples.size<12)examples.add(item);
  const more=tiers.flat().length-examples.size;
