@@ -10,6 +10,7 @@ import { ownersOf, personNamed, type Owner, type PlannedOwners } from './owners'
 import { identityOf } from './catch-up';
 import { sourceDifferences, type ImportedBooking } from './differences';
 import { captureFacts, schedulingUrl } from './facts';
+import { waitingName } from './not-held';
 import type { Difference } from './difference-report';
 /** A catch-up leaves every record it shares with an applied import out of its plan:
  * the import kit keeps one saved copy per source record, so those records are never
@@ -28,15 +29,15 @@ export async function planMoveIn(files:SavedFile[],choices:Choices,asOf:string,s
  const pending:Array<{kind:string;sourceId:string;input:ReturnType<typeof json>}>=[];
  const known=(kind:'profile'|'event'|'booking',sourceId:string)=>catchUp?.known.has(identityOf(kind,sourceId))??false;
  const alreadyHere={profile:0,eventTypes:0,bookings:0};
- function record(kind:string,sourceId:string,payload:unknown,accounting:Accounting[],value?:NativeValue){
+ function record(kind:string,sourceId:string,payload:unknown,accounting:Accounting[],value?:NativeValue,savedAs=sourceId){
   const related=new Set([sourceId]);
   if(kind==='booking')for(const invitee of data.invitees.filter(i=>i.event===sourceId))related.add(invitee.uri);
   if(kind==='event')for(const association of data.event_availability.filter(a=>a.event_type===sourceId))if(association.availability_rule.uri)related.add(association.availability_rule.uri);
   accounting=[...accounting,...losses.filter(loss=>related.has(loss.sourceId)).map(loss=>({kind:'settings' as const,sourceId,name:loss.field,outcome:'skipped' as const,reason:loss.reason}))];
   const origin=origins.get(`${({profile:'user',event:'event_types',booking:'scheduled_events'} as Record<string,string>)[kind]}:${sourceId}`)??artifact;
   const input=json({raw:payload,accounting});if(value)effects.set(sourceId,{targetKind:kind,targetId:stableId(sourceId),value:json(value)});
-  if(catchUp){pending.push({kind,sourceId,input});return;}
-  bundle.records.push({namespace,kind,sourceId,payload:input,payloadHash:sha256(canonicalJson(input)),artifactHash:origin.sha256,location:{artifact:origin.name}});
+  if(catchUp){pending.push({kind,sourceId:savedAs,input});return;}
+  bundle.records.push({namespace,kind,sourceId:savedAs,payload:input,payloadHash:sha256(canonicalJson(input)),artifactHash:origin.sha256,location:{artifact:origin.name}});
  }
  const profileId=stableId(user.uri);const profileReason=host?`Existing ${named?'profile of this person':'host profile'} retained: name ${user.name} → ${host.name}; zone ${user.timezone} → ${host.timezone}; handle ${user.slug} → ${host.handle}.`:'Name, source scheduling handle and chosen timezone retained.';
  let profile:NativeValue|undefined;
@@ -71,11 +72,11 @@ export async function planMoveIn(files:SavedFile[],choices:Choices,asOf:string,s
   }
   const token=await deriveOpaqueToken(nonces[index],secret,'dial.move-in.manage.v1');const tokenHash=await hashToken(token,secret);
   const owner=ownerOf(raw.event_type),mapped=mapBooking(raw,data,events,snapshot,zoneOf(owner),asOf,tokenHash,context.authorization.principalId,owner);
-  if(mapped.accounting.bookingOutcome==='overlapping'&&snapshot.busy.every(b=>b.hold||(b.person??null)!==(owner.person?.id??null)||leaving.has(b.id)||b.start>=new Date(raw.end_time).toISOString()||b.end<=new Date(raw.start_time).toISOString())){
-   // The time is only held, or somebody new took one that is waiting to be settled. Saving this record would keep
-   // every later catch-up from bringing it, so note the time under its own name, without the person.
-   const waiting=`${raw.uri}#waiting-${sha256(`${capture}:${asOf}`).slice(0,16)}`,{uri,event_type,name,status,start_time,end_time,event_memberships,invitees_counter}=raw;
-   record('booking',waiting,{event:{uri,event_type,name,status,start_time,end_time,event_memberships,invitees_counter}},[{...mapped.accounting,sourceId:waiting,name:raw.name??'Booking',reason:'held' in mapped?mapped.accounting.reason:'Someone new has this time in the source, because the booking Dial holds there moved or was cancelled. Settle that difference, then preview and apply these files again to bring this booking in.'}]);
+  if(!mapped.value&&raw.status==='active'&&Date.parse(raw.start_time)>Date.parse(asOf)){
+   // Dial does not hold this coming booking now, and may at the next capture.
+   const settling=mapped.accounting.bookingOutcome==='overlapping'&&!('held' in mapped)&&snapshot.busy.every(b=>b.hold||(b.person??null)!==(owner.person?.id??null)||leaving.has(b.id)||b.start>=new Date(raw.end_time).toISOString()||b.end<=new Date(raw.start_time).toISOString());
+   const reason=settling?'Someone new has this time in the source, because the booking Dial holds there moved or was cancelled. Settle that difference, then preview and apply these files again to bring this booking in.':mapped.accounting.reason;
+   record('booking',raw.uri,{event:raw,invitees},[{...mapped.accounting,reason}],undefined,waitingName(raw.uri,sha256(`${capture}:${asOf}`)));
    continue;
   }
   record('booking',raw.uri,{event:raw,invitees},[mapped.accounting],mapped.value);
