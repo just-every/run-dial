@@ -3,6 +3,8 @@ import { importExported } from './import-policy.mjs';
 import { scrub } from './redaction.mjs';
 import { parseJsonText } from './json-values.mjs';
 export { scrub, collectSecrets } from './redaction.mjs';
+// Exports refused these tables until they could travel, so a backup made before then has none of them.
+export const creditTables = ['payment_products', 'payment_entitlements', 'payment_redemptions'];
 // Exhaustive application-table policy. Unknown tables stop export and restore.
 // operator_setup_identity retains its durable first-run timestamp, including NULL.
 export const exported = [
@@ -39,6 +41,8 @@ export const exported = [
   // PAY-005: Stripe Tax on or off and the business name on receipts and invoices.
   'workspace_notice_destinations','workspace_notice_deliveries','notice_erasure_requests',
   'payment_settings', 'payment_processor_facts', 'accounting_connections', 'accounting_exports',
+  // PAY-004: packages, memberships, gifts and coupons, what each client has left and which bookings used it.
+  ...creditTables,
   // BRAND-001: the workspace's look read from its website; its read mark travels as an R2 brand/ file.
   'site_looks',
 ].sort();
@@ -88,6 +92,8 @@ export function canonicalRow(name, source, secrets = []) {
   // is removed too, which is the pairing import checks.
   if (name === 'operators' && row.normalized_email.endsWith('@dev.localhost')) row.removed_at ??= row.updated_at;
   if (name === 'availability_requests') row.nonce_hash = `restored:${source.id}`;
+  // A redemption code is a live key. Its credit stays with the buyer's email address.
+  if (name === 'payment_entitlements') row.code_hash = `restored:${source.id}`;
   if(name==='booking_approval_requests') { row.claim_json=null; if(row.state==='pending'){row.state='expired';row.reason='Restored historical request; create a fresh request to reserve a time.';} }
   if (name === 'delivery_outbox') {
     const payload = parseJsonText(row.payload_json);

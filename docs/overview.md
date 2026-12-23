@@ -42,7 +42,7 @@ Dial stays small on purpose. It does not offer:
 - Waitlists, class passes or resource capacity. One start can hold several people: your agent sets how many, up to 1,000, on a free event with one length, one location and no connected calendar. There is no screen for it yet, and the booking page does not show how many places are left.
 - Extra guests on a booking.
 - Bookings that wait for your approval before they are confirmed.
-- Packages, coupons and payment reconciliation. Paid bookings through your own Stripe account, with deposits, refunds, cancellation or no-show fees, sales tax, receipts and invoices, are included.
+- A record of money taken at the desk. Paid bookings through your own Stripe account, with deposits, refunds, cancellation or no-show fees, sales tax, receipts and invoices, are included, and so are packages, memberships, gift certificates and coupons. Each package or coupon is for one event type.
 - Recurring booking series or scheduling polls.
 - A marketplace, ratings or reviews from clients.
 - Text messages, WhatsApp, phone automation, a CRM or marketing campaigns.
