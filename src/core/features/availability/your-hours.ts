@@ -23,15 +23,15 @@ export type HoursRead = {
 type ScheduleRow = { id: string; name: string; windows_json: string; block_us_holidays: number; reopened_holidays_json: string; time_off_json: string; is_default: number; host_id: string | null; host_default: number };
 
 /** Make "Your hours", or another person's usual hours, when there are none yet, and return their id. */
-export async function yoursId(binding: D1Database, person?: string | null) {
+export async function yoursId(binding: D1Database, person?: string | null, windows = startingHours) {
   const now = nowIso();
   if (person) {
     await binding.prepare("INSERT INTO availability_schedules (id,name,windows_json,block_us_holidays,reopened_holidays_json,time_off_json,host_id,host_default,created_at,updated_at) SELECT ?,name,?,0,'[]','[]',id,1,?,? FROM api_hosts WHERE id=? ON CONFLICT DO NOTHING")
-      .bind(createId(), JSON.stringify(startingHours), now, now, person).run();
+      .bind(createId(), JSON.stringify(windows), now, now, person).run();
     return (await binding.prepare("SELECT id FROM availability_schedules WHERE host_default=1 AND host_id=?").bind(person).first<{ id: string }>())!.id;
   }
   await binding.prepare("INSERT INTO availability_schedules (id,name,windows_json,block_us_holidays,reopened_holidays_json,time_off_json,is_default,created_at,updated_at) SELECT ?,'Your hours',?,0,'[]','[]',1,?,? WHERE NOT EXISTS (SELECT 1 FROM availability_schedules WHERE is_default=1)")
-    .bind(createId(), JSON.stringify(startingHours), now, now).run();
+    .bind(createId(), JSON.stringify(windows), now, now).run();
   return (await binding.prepare("SELECT id FROM availability_schedules WHERE is_default=1").first<{ id: string }>())!.id;
 }
 
@@ -82,11 +82,12 @@ export class YourHours {
   }
 
   /** Your holidays and time off. An install without yours first makes "Your hours"; no event is bound or given other windows.
+   * Closing days says nothing about when somebody works, so hours made here hold no weekly time until they are set.
    * With `judgedOn` it saves only over the hours as they then stood, and answers undefined when somebody changed them since. */
   async saveClosures(closures: Closures, person?: string | null): Promise<NamedSchedule>;
   async saveClosures(closures: Closures, person: string | null | undefined, judgedOn: HoursRevision): Promise<NamedSchedule | undefined>;
   async saveClosures(closures: Closures, person?: string | null, judgedOn?: HoursRevision) {
-    const id = await yoursId(this.binding, person), unchanged = unchangedSince(judgedOn);
+    const id = await yoursId(this.binding, person, []), unchanged = unchangedSince(judgedOn);
     const saved = await this.binding.prepare(`UPDATE availability_schedules SET block_us_holidays=?,reopened_holidays_json=?,time_off_json=?,updated_at=${nextEventTimestampSql} WHERE id=? AND ${unchanged.sql}`)
       .bind(Number(closures.blockUsHolidays), JSON.stringify(closures.reopenedHolidays), JSON.stringify(closures.timeOff), nowIso(), id, ...unchanged.params).run();
     return saved.meta.changes ? (await new NamedSchedules(this.binding).get(id))! : undefined;

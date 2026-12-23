@@ -93,7 +93,10 @@ export function availabilityScheduleTools(services: AppServices): ToolDefinition
       run: async (args, ctx) => {
         const saved = await services.yourHours.saveClosures(without(args, "person"), ctx.whose?.id, ctx.judgedOn);
         if (!saved) throw refusal("hours_changed");
-        return { result: { ...saved, ...await visitsStanding(services, ctx, ctx.whose?.id,(_visit, hostDate) => closedOn(args, hostDate)) } };
+        const standing = await visitsStanding(services, ctx, ctx.whose?.id,(_visit, hostDate) => closedOn(args, hostDate));
+        if (saved.windows.length) return { result: { ...saved, ...standing } };
+        const noHours = "No weekly hours are saved for this person, so an event that uses Your hours offers no time. Ask when they work and save it with dial.availability.save_schedule and this id, keeping the days off.";
+        return { result: { ...saved, ...standing, next: standing.next ? `${standing.next} ${noHours}` : noHours } };
       },
     }),
   ];

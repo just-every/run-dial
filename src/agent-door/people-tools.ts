@@ -92,7 +92,7 @@ export function peopleTools(services: AppServices): ToolDefinition[] {
         if (!person) throw handleTaken();
         if (address !== undefined) await hostProfile.people.setNoticeEmail(person.id, address);
         const told = (await hostProfile.people.mailbox(person.id))?.email ?? null;
-        return { result: { ...person, noticeEmail: told, next: (told ? "" : "Dial has no address for them, so it tells them nothing about their bookings: ask for one and save it as noticeEmail with dial.profile.save. ") + "Name this person in every call for them. Add an event with dial.event.create: their first starts their hours at Monday to Friday 09:00–17:00 in their time zone. Change those with dial.availability.get_hours and save_schedule, then publish each event. Calls for the first person now need person too." } };
+        return { result: { ...person, noticeEmail: told, next: (told ? "" : "Dial has no address for them, so it tells them nothing about their bookings: ask for one and save it as noticeEmail with dial.profile.save. ") + "Name this person in every call for them. Add an event with dial.event.create: their first starts their hours at Monday to Friday 09:00–17:00 in their time zone, unless days off were saved before it. Change those with dial.availability.get_hours and save_schedule, then publish each event. Calls for the first person now need person too." } };
       },
     }),
     nativeTool({

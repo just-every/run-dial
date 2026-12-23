@@ -45,6 +45,8 @@ contract(["AVAIL-001", "AVAIL-011", "AGENT-001", "TEAM-001"], "somebody is ill: 
     const closed = await ok("availability.save_closures", { person: "owen", ...closures(ill) });
     assert.deepEqual([await free("owen/visit-owen", ill), await free("tess/visit", ill) > 0], [0, true]);
     assert.deepEqual(closed.visitsInClosedTime, [{ id: ada.id, eventTitle: "Standard visit", startAt: start }], "the visit stands, and the agent is told");
+    assert.deepEqual(closed.windows, [], "nobody said when Owen works, so closing a day writes no weekly hours");
+    assert.match(closed.next, /still stand.*No weekly hours are saved/su);
     assert.equal((await ok("bookings.read", { id: ada.id }, "dial:read")).state, "confirmed");
 
     // Closing more goes at once. Opening a day waits, alone or beside a new closed one, and nothing changes meanwhile.
