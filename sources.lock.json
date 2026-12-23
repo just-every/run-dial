@@ -11235,7 +11235,7 @@
       "executable": false
     },
     "tests/move-in-download.test.mjs": {
-      "sha256": "8df1a1aaa802b1de92c184bba45dc3288020ce6dedf960eb9c68bd07da613b1f",
+      "sha256": "55a6a64d7caa13065bc64f1fa57491787c09703aa91358b0e6a82a5080dcd0e4",
       "executable": false
     },
     "tests/move-in-holds.test.mjs": {
@@ -11635,7 +11635,7 @@
       "executable": false
     },
     "tests/move-in/scheduler-journey.mjs": {
-      "sha256": "d7a8d9f41e363e5770c0e7b080df0191931247b740f9c46f3f39dc4f71cc895c",
+      "sha256": "7701e71cdd395bcee8eeba4a1ce38caae623a56f58fb833cc57486f06548f641",
       "executable": false
     },
     "tests/move-in/table-rows.mjs": {
