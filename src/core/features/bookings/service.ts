@@ -49,6 +49,10 @@ const cancelledAt = (bookingId: string, now: string) => ({ sql: "EXISTS (SELECT 
 type OperatorMove = { id: string; operatorId: string; startAt: string; inviteeTimezone: string; reason?: string; overridePublishedAvailability: boolean; durationMinutes?: number; toEventTypeId?: string; belowNotice?: boolean };
 /** Stands for the private link in a mail that is only shown. It opens nothing. */
 const draftToken = "draft";
+/** Whether a move must reach a calendar entry Dial made or has queued. A moved-in booking has none until Dial first changes it,
+ * so a host without a connected calendar can move it. */
+const owesCalendarEntry = (booking: BookingRecord) => booking.calendarState !== "not_required"
+  && !(booking.imported && !booking.calendarProviderEventId && booking.calendarState === "succeeded");
 const visitOf = (booking: BookingRecord, profile: ProfileRecord) => ({ eventTypeId: booking.eventTypeId, eventTitle: booking.eventTitle, inviteeName: booking.inviteeName, hostName: profile.name,
   inviteeTimezone: booking.inviteeTimezone, hostTimezone: booking.hostTimezone, lockedTimezone: booking.lockedTimezone ?? null, startAt: booking.occurrence.startAt, endAt: booking.occurrence.endAt,
   locationType: booking.locationType, locationLabel: booking.locationLabel, locationValue: booking.locationValue, meetingUrl: booking.meetingUrl });
@@ -541,7 +545,7 @@ export class BookingsService {
     const from = input.toEventTypeId ? await this.profiles.getProfile(booking) : undefined;
     const handover = input.toEventTypeId ? placeAfterHandover(selection.event, booking) : undefined;
     if (input.toEventTypeId && (!from || !handover)) return { kind: "location_differs" as const };
-    if (booking.calendarState !== "not_required" && selection.calendarRequired === false) return { kind: "calendar_unavailable" as const };
+    if (owesCalendarEntry(booking) && selection.calendarRequired === false) return { kind: "calendar_unavailable" as const };
     if (delegation && (input.overridePublishedAvailability || selection.calendarRequired !== false ||
       booking.calendarState !== "not_required")) return { kind: "calendar_unavailable" as const };
     return { kind: "ready" as const, booking, selection, change: { actor: "an operator", newStartAt: selection.slot.startAt, newEndAt: selection.slot.endAt, newInviteeTimezone: input.inviteeTimezone, calendarRequired: selection.calendarRequired, ...(from && handover ? { handover: { from: from.name, event: handover } } : {}) } };
@@ -745,7 +749,7 @@ export class BookingsService {
     const verified = await this.availability.verifyManagedSelection(event.id, access.booking.id, input.startAt, new Date(), selectedDuration, access.booking.durationMinutes);
     if (verified.kind === "invalid_duration") return verified;
     if (verified.kind !== "valid" || verified.slot.endAt !== nonce.selectionEndAt) return verified.kind === "calendar_unavailable" ? { kind: "calendar_unavailable" as const } : { kind: "slot_invalid" as const };
-    if (access.booking.calendarState !== "not_required" && verified.calendarRequired === false) return { kind: "calendar_unavailable" as const };
+    if (owesCalendarEntry(access.booking) && verified.calendarRequired === false) return { kind: "calendar_unavailable" as const };
     const emails = await this.changeEmails(profile, access.booking, "booking_changed", input.reason, { actor: "the invitee", newStartAt: verified.slot.startAt, newEndAt: verified.slot.endAt, newInviteeTimezone: input.inviteeTimezone, manageUrl: new URL(`/manage/${input.token}`, this.runtime.APP_URL).toString(), calendarRequired: verified.calendarRequired });
     const outcome = await this.repository.reschedule({
       booking: access.booking, nonceId: nonce.id, nonceHash, payloadHash, reason: input.reason?.trim() || undefined,
