@@ -13,6 +13,6 @@ export type AppEnvironment = {
     apiDatabase: D1Database;
     apiCredential: import("../features/api-credentials/auth").Credential;
     inertMutation: boolean;
-    admitProvider: (provider: CallbackProvider) => Promise<Admission>;
+    admitProvider: (provider?: CallbackProvider) => Promise<Admission>;
   };
 };

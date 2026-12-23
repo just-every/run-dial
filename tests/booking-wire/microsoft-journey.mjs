@@ -104,11 +104,13 @@ await call("/__fixtures/calendar-channel-expiry", { expiresAt: new Date(Date.now
 await data("/api/app/calendar/check", {});
 snap = await state();
 assert.equal(snap.wire_calls.filter(row => row.method === "POST" && new URL(row.url).pathname === "/v1.0/subscriptions").length, subscriptionBefore + 1);
+const counted = async () => (await state()).public_rate_events.filter(row => row.provider === "google_calendar").length, countedBefore = await counted();
 assert.equal((await call("/api/webhooks/google-calendar?validationToken=synthetic-dial-827-validation", {}, 200)).headers.get("content-type").startsWith(["text", "plain"].join("/")), true);
 await call("/api/webhooks/google-calendar", { value: [{ subscriptionId: snap.calendar_push_channels[0].provider_resource_id, clientState: "invalid" }] }, 401);
 await call("/api/webhooks/google-calendar", { value: [{ subscriptionId: snap.calendar_push_channels[0].provider_resource_id, clientState: "synthetic-calendar-webhook-secret-for-test-only" }] }, 202);
+assert.equal(await counted(), countedBefore + 1, "only the signed notification uses the provider's allowance");
 assert.equal((await state()).calendar_busy_read_windows.length, 0);
-checks.push("A Graph mailbox subscription is replaced before expiry; validation is plain text and authenticated notifications invalidate the busy cache while invalid clientState is refused");
+checks.push("A Graph mailbox subscription is replaced before expiry; validation is plain text and leaves the provider allowance to signed notifications, and authenticated notifications invalidate the busy cache while invalid clientState is refused");
 await call("/__fixtures/calendar-provider-google", {}, 204);
 const beforeSwitch = await state();
 const blockedStart = new URL((await call("/api/app/calendar/oauth/start", undefined, 302)).headers.get("location"));

@@ -59,7 +59,7 @@ import { reportRoutes } from "../features/reports";
 import { auditRoutes } from "../features/audit/routes";
 
 /** Compose typed sub-apps so AppType retains the complete Hono RPC schema. */
-export function createApp(documents?: { fetch(request: Request): Promise<Response> }, servicesFactory?: (env: AppBindings) => AppServices, admitProvider?: (request: Request, env: AppBindings, provider: CallbackProvider) => Promise<Admission>) {
+export function createApp(documents?: { fetch(request: Request): Promise<Response> }, servicesFactory?: (env: AppBindings) => AppServices, admitProvider?: (request: Request, env: AppBindings, provider?: CallbackProvider) => Promise<Admission>) {
   const base = new Hono<AppEnvironment>()
     .use("*", async (context, next) => {
       const runtime = parseRuntimeEnvironment(context.env);
