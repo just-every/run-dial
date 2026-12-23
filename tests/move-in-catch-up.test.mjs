@@ -137,6 +137,13 @@ contract('DATA-003', 'release this time frees the slot and sends nothing; the or
     assert.deepEqual(Object.fromEntries(report.differences.filter(item => item.decision).map(item => [item.name, item.decision])), { 'Guest 4': 'kept', 'Guest 5': 'released', 'Guest 7': 'cancelled', 'Guest 8': 'kept', 'Guest 9': 'kept', 'Guest 10': 'kept' });
     assert.deepEqual(report.differences.filter(item => !item.resolved).map(item => item.name), ['Guest 6']);
 
+    // The next catch-up finds the same differences: what was kept stays kept, what was never decided is still open.
+    const newer = files.map(file => file.name === 'manifest.json' ? { ...file, bytes: Buffer.from(JSON.stringify({ ...JSON.parse(file.bytes), capturedAt: '2027-01-03T00:00:00.000Z' })) } : file);
+    const next = await rt.upload('preview', newer, { asOf: '2027-01-03T00:00:00.000Z' });
+    const again = await complete(await rt.upload('apply', newer, { fingerprint: next.report.fingerprint, acknowledged: true }));
+    assert.notEqual(again.job.id, job.id);
+    assert.deepEqual(Object.fromEntries(again.report.differences.filter(item => item.kind !== 'unchanged').map(item => [item.name, item.decision])), { 'Guest 4': 'kept', 'Guest 6': null, 'Guest 8': 'kept', 'Guest 9': 'kept', 'Guest 10': 'kept' });
+
     // Erasing the person withdraws their difference row and keeps everyone else's.
     const person = await bookingFor('guest-6@example.test');
     const erasure = await rt.data('/api/app/privacy/preview', { email: 'guest-6@example.test' });
