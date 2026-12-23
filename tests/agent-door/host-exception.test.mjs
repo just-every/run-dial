@@ -51,6 +51,8 @@ contract(["AGENT-001", "BOOK-008", "BOOK-009"], "somebody is ill the day before:
     const second = await book(plus(monday, 1));
     const free = await r.call("bookings.cancel", write({ id: second.id, occurrenceId: second.occurrence.id, notify: false, hostException: true }), "dial:cancel");
     assert.equal(errorCode(free), "policy_blocked");
+    // The button sits under More: a host sent to the page without that word does not find it.
+    assert.match(JSON.stringify(free), /open More and press Cancel booking/);
     assert.equal((await read(second.id)).state, "confirmed");
   } finally { await r.close(); }
 });
