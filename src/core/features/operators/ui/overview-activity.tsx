@@ -1,4 +1,5 @@
 import { WorkspaceLoadState } from "../../../app/ui/route-load-error";
+import { titleOf, type useWhose } from "../../../app/use-whose";
 import { useWorkspaceRead, useWorkspaceHeader } from "../../../app/workspace-reads";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
@@ -14,7 +15,7 @@ type ActivityState<T> =
   | { status: "error" }
   | { status: "loaded"; total: number; items: T[] };
 
-export function OverviewActivity() {
+export function OverviewActivity({ whose }: { whose: ReturnType<typeof useWhose> }) {
   const initialBookings = useWorkspaceRead<BookingRecord[]>("/api/app/bookings?order=created&limit=3");
   const initialCount = useWorkspaceHeader("/api/app/bookings?order=created&limit=3", "x-total-count");
   const initialRequests = useWorkspaceRead<OperatorRequest[]>("/api/app/availability-requests");
@@ -43,7 +44,7 @@ export function OverviewActivity() {
       renderItem={(booking) => <li key={booking.id} className="flex min-w-0 items-start justify-between gap-3 py-3 first:pt-0 last:pb-0">
         <span className="min-w-0">
           <strong className="block break-words text-base font-bold">{booking.inviteeName}</strong>
-          <small className="block break-words text-sm text-muted">{booking.imported ? "Imported · " : ""}{booking.eventTitle}<span className="block sm:inline sm:before:content-['·_'] sm:before:ml-1">{displayBookingTime(booking)}</span></small>
+          <small className="block break-words text-sm text-muted">{booking.imported ? "Imported · " : ""}{titleOf(booking.eventTitle, whose(booking))}<span className="block sm:inline sm:before:content-['·_'] sm:before:ml-1">{displayBookingTime(booking)}</span></small>
         </span>
         <Badge tone={booking.state === "cancelled" ? "danger" : booking.state === "rescheduled" ? "warning" : "success"}>{booking.state}</Badge>
       </li>}

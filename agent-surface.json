@@ -768,6 +768,18 @@
       ]
     },
     {
+      "name": "dial.bookings.to_bill",
+      "scope": "dial:read",
+      "readOnly": true,
+      "classes": [
+        "sensitive"
+      ],
+      "clauses": [
+        "BOOK-004",
+        "BOOK-011"
+      ]
+    },
+    {
       "name": "dial.bookings.create",
       "scope": "dial:book",
       "readOnly": false,
@@ -4247,6 +4259,31 @@
         {
           "class": "standard"
         },
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "to_bill",
+      "tool": "dial.bookings.to_bill",
+      "args": {
+        "fromDate": "2026-01-05",
+        "throughDate": "2026-01-05",
+        "prices": [
+          {
+            "eventTypeId": {
+              "$fixture": "nativeEvent",
+              "pointer": "/id"
+            },
+            "amount": "80.00"
+          }
+        ],
+        "currency": "EUR",
+        "taxable": false,
+        "dueInDays": 14
+      },
+      "expect": [
         {
           "class": "sensitive"
         }

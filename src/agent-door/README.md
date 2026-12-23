@@ -358,10 +358,12 @@ agent, not whom it is about; that is on the signed-in page. A request that is se
 before the mail goes is left out, and with nothing left no mail goes. Dial's mail must
 work: `dial.delivery.check` says whether it does. The mail asks once and is not repeated.
 
-To collect the answer, repeat the same call with the same `idempotency_key` and
-any live token of that agent. It returns the waiting request, then its one
-receipt. A yes is decided under the policy in force then: what is now blocked
-answers `policy_blocked`, and changed approvers or facts answer
+The yes itself carries the action out, at once. The owner need not tell the agent,
+and the agent need not call again for it to happen. To read the answer, repeat the
+same call with the same `idempotency_key` and any live token of that agent. It
+returns the waiting request, then its one receipt. A yes is
+decided under the policy in force then: what is now blocked answers
+`policy_blocked`, and changed approvers or facts answer
 `approval_evidence_changed`. While the current signed policy is late, the yes
 answers `policy_unavailable` and the request keeps waiting.
 
@@ -800,6 +802,28 @@ The old scheduler still owns the confirmation, change link and reminders of ever
 moved-in booking. `dial.bookings.reschedule` and `dial.bookings.cancel` refuse
 those with `moved_in_booking`. Attendance marks work, with or without an event type.
 A booking Dial has already written to the invitee about cannot be followed.
+
+## Bill the visits that took place
+
+Dial keeps no price for a visit that is paid outside it. Give the prices with the
+question and Dial answers with the bills, ready for the tool that sends them.
+
+1. After the day's last visit, mark each one with `dial.bookings.attendance`:
+   `attended` or `no_show`. A visit nobody marked is never handed over as a bill.
+2. Call `dial.bookings.to_bill` (`dial:read`) with the days, the currency, the days
+   to pay and one price per event type. Event type IDs come from `dial.event.list`.
+   A kind that several people offer is one event type for each of them. Add
+   `durationMinutes` where a longer visit costs more.
+3. Pass each entry of `bills` unchanged, with an `idempotency_key` of your own, to
+   `nectar.bills.propose` in Nectar, or to the like of it elsewhere. A person
+   approves the bill there. The reference is the booking's, so asking again
+   on another evening names the same bill and never a second one.
+4. Read `others`. Each visit that is not a bill is there with its reason: `cancelled`,
+   `no_show`, `not_marked`, `not_yet`, `dial_payment`, `no_price` or `free`. Whether
+   to charge a missed or late-cancelled visit is the owner's decision.
+
+This read writes nothing and does not know what was billed or paid. Ask the tool
+that holds the bills. Everyone's visits are in the answer.
 
 ## Carry bookings to a CRM or other system
 

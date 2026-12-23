@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useHydrated } from "../../../app/use-hydrated";
+import { titleOf, useWhose } from "../../../app/use-whose";
 import type { EventTypeRecord } from "../../event-types";
 import { Button, Card, Input, Segmented, Select } from "../../../app/ui/primitives";
 import { hasBookingFilters, type BookingFilters } from "./booking-filters";
@@ -23,7 +24,7 @@ export function BookingsFilterBar({
   onChange: (change: Partial<BookingFilters>) => void;
   onClear: () => void;
 }) {
-  const hydrated = useHydrated();
+  const hydrated = useHydrated(), whose = useWhose(eventTypes);
   const extraCount = [filters.deliveryFailed, filters.rescheduleRequest, filters.from, filters.to, filters.attendance].filter(Boolean).length;
   const [expanded, setExpanded] = useState(extraCount > 0);
   const deliverySelection = filters.deliveryFailed === "true" ? "failed" : filters.deliveryFailed === "false" ? "clear" : "any";
@@ -50,7 +51,7 @@ export function BookingsFilterBar({
         Event type
         <Select value={filters.eventTypeId ?? "all"} onChange={(event) => onChange({ eventTypeId: event.currentTarget.value === "all" ? undefined : event.currentTarget.value })}>
           <option value="all">All event types</option>
-          {eventTypes.map((eventType) => <option value={eventType.id} key={eventType.id}>{eventType.title}</option>)}
+          {eventTypes.map((eventType) => <option value={eventType.id} key={eventType.id}>{titleOf(eventType.title, whose(eventType))}</option>)}
         </Select>
       </label>
       {compactOnPhone ? <div className="col-span-full flex items-center justify-between gap-2 sm:hidden">

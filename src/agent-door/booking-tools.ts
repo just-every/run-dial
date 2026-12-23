@@ -17,6 +17,7 @@ import { nativeTool,objectOutput,required,standard } from "./native-tool";
 import { reportingTools } from "./reporting-tools";
 import { requestTools } from "./request-tools";
 import { resourceText } from "./resource-definition";
+import { visitBillTool } from "./visit-bills";
 import { personInput } from "./whose";
 
 /** Native booking operations and the request, reporting and delivery doors they use. */
@@ -101,7 +102,7 @@ export function bookingTools(services: AppServices, mail?: AgentMail): ToolDefin
         return { result: { bookingId: args.id, installationId: args.installationId, opportunityId: args.opportunityId, ...receipt } };
       },
     }),
-    ...bookingActions(services, mail),
+    visitBillTool(services), ...bookingActions(services, mail),
     ...bookingApprovalTools(services), ...bookingCalendarTools(services),
     ...requestTools(services), ...reportingTools(services), ...deliveryTools(services),
   ];

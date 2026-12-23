@@ -2,11 +2,13 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api, errorMessage } from "../../api/client";
 import { Badge, Button, Card, Input, Select } from "../../app/ui/primitives";
 import { useHydrated } from "../../app/use-hydrated";
+import { titleOf, useWhose } from "../../app/use-whose";
 import type { EventTypeRecord } from "../event-types";
 import type { BookingLinkInput } from "./types";
 type ListedLink = { id:string; eventTypeId:string; kind:string; offeredStarts?:string[]; holdUntil?:string|null; expiresAt:string; state:string };
 
 export function BookingLinksPanel({ events }: {events:EventTypeRecord[]}) {
+  const whose = useWhose(events);
   const hydrated = useHydrated(), busy = useRef(false);
   const [links,setLinks] = useState<ListedLink[]>([]), [kind,setKind] = useState<BookingLinkInput["kind"]>("single_use");
   const [pending,setPending] = useState(false), [error,setError] = useState(""), [url,setUrl] = useState("");
@@ -40,7 +42,7 @@ export function BookingLinksPanel({ events }: {events:EventTypeRecord[]}) {
   const available = events.filter(event=>event.status!=="disabled" && !event.requestOnly);
   return <Card className="p-5 sm:p-6"><h2 className="text-[22px] font-bold">Private booking links</h2><p className="mt-2 text-sm text-soft">Each link accepts one booking. One-off meetings use their own duration, location and hours without publishing another event type.</p>
     {available.length ? <form onSubmit={event=>void create(event)} className="mt-5 grid gap-4 sm:grid-cols-2">
-      <label>Event type<Select name="eventTypeId">{available.map(event=><option key={event.id} value={event.id}>{event.title}</option>)}</Select></label>
+      <label>Event type<Select name="eventTypeId">{available.map(event=><option key={event.id} value={event.id}>{titleOf(event.title, whose(event))}</option>)}</Select></label>
       <label>Link type<Select value={kind} onChange={event=>setKind(event.target.value as BookingLinkInput["kind"])}><option value="single_use">Single-use event link</option><option value="one_off">One-off meeting</option></Select></label>
       <label>Expires at (your device timezone)<Input type="datetime-local" name="expiry" required /></label>
       {kind === "one_off" ? <><label>Duration (minutes)<Input type="number" name="duration" min={5} max={480} defaultValue={30} required /></label>
