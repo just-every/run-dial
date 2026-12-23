@@ -17,7 +17,7 @@ import { validateInvitee, type BookingEmail, type BookingRecord, type ValidatedI
 
 export type OperatorBookingCreateResult =
   | { kind: "created" | "replayed"; booking: BookingRecord }
-  | { kind: "not_found" | "invalid_timezone" | "calendar_unavailable" | "slot_taken" | "blocked" | "payload_mismatch" | "attempt_erased" | "invalid_duration" }
+  | { kind: "not_found" | "invalid_timezone" | "calendar_unavailable" | "slot_taken" | "blocked" | "payload_mismatch" | "attempt_erased" | "invalid_duration" | "not_started" }
   | { kind: "invalid_answers"; issues: FieldIssue[] }
   | { kind: "slot_invalid"; exclusions: SlotExclusion[] };
 type CreationDependencies = {
@@ -41,7 +41,10 @@ export async function recoverOperatorBooking(dependencies: Pick<CreationDependen
 /** Every check a booking meets before its time is claimed. It writes nothing, so a request can be checked before somebody is asked about it. */
 export async function planOperatorBooking(dependencies: Pick<CreationDependencies, "repository" | "availability">, input: OperatorCreationPayload, delegation?: BookingDelegation) {
   if (!isIsoInstant(input.startAt) || !hasSupportedInstantPrecision(input.startAt) || !isCanonicalIanaTimeZone(input.inviteeTimezone)) return { kind: "invalid_timezone" as const };
-  const selection = await dependencies.availability.verifyOperatorSelection(input.eventTypeId, input.startAt, { overrideNoticeAndHorizon: input.overrideNoticeAndHorizon, belowNotice: input.belowNotice }, new Date(), undefined, input.durationMinutes);
+  const now = nowIso();
+  if (input.alreadyTookPlace && input.startAt > now) return { kind: "not_started" as const };
+  // Notice and horizon are about time to come. A visit that took place met neither, and every other rule still holds.
+  const selection = await dependencies.availability.verifyOperatorSelection(input.eventTypeId, input.startAt, { overrideNoticeAndHorizon: input.overrideNoticeAndHorizon || Boolean(input.alreadyTookPlace), belowNotice: input.belowNotice }, new Date(now),undefined, input.durationMinutes);
   if (selection.kind !== "valid") return selection;
   const phone = phoneReading(selection.profile), details = { name: input.name, email: input.email, answers: input.answers };
   const { event, issue } = resolveBookingLocation(selection.event, input, phone);
@@ -80,7 +83,7 @@ export async function createOperatorBooking(dependencies: CreationDependencies, 
     manageTokenExpiresAt: new Date(Date.parse(selection.slot.startAt) + manageTokenLifetimeMs).toISOString(),
     event,
     invitee,
-    assignedBecause: input.belowNotice ? belowNoticeNote(selection.event, selection.slot.startAt, now) : undefined,
+    assignedBecause: input.alreadyTookPlace ? "Written down after it had started: a visit that was not booked beforehand." : input.belowNotice ? belowNoticeNote(selection.event, selection.slot.startAt, now) : undefined,
     attribution: input.attribution,
     selection: { startAt: selection.slot.startAt, endAt: selection.slot.endAt, inviteeTimezone: input.inviteeTimezone },
     hostTimezone: selection.profile.timezone,

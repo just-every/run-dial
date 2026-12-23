@@ -730,6 +730,13 @@ event's minimum notice on purpose, and the history says so. Working hours, closu
 clashes, limits and the horizon still hold. `slot_invalid` lists its `reasons`; only
 `minimum_notice` alone can be passed this way.
 
+**A walk-in, written down afterwards.** `dial.bookings.create` with
+`alreadyTookPlace: true` records a visit that started without a booking, so the
+client and the visit count like any other. It emails nobody and sets no reminder.
+Opening hours, start times, clashes and limits still hold, so give the nearest start
+the event type allows. Mark it with `dial.bookings.attendance` once it has ended. A
+start still to come is refused with `not_started`.
+
 **Give your reason.** Every tool that changes something takes `why`, except those that
 only revoke or only record. The owner sees it with the approval request.
 
