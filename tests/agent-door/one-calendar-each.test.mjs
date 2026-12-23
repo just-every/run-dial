@@ -114,11 +114,17 @@ contract(["TEAM-001", "DATA-003", "AGENT-001"], "one saved calendar that two peo
     assert.match(draft.dialLink, /\/book\/tomas\//);
     assert.deepEqual((await ok("event.list", { person: "tomas" })).map(item => item.id), [draft.id]);
 
-    // Looking back replays the first person's rules only, and says how many visits of others it left out.
+    // Looking back replays one person's rules at a time, and says how many visits of others it left out.
     const december = { fromDate: "2026-12-01", throughDate: "2026-12-20" }, compared = await ok("move_in.compare", { person: "ana", ...december });
     assert.equal(compared.cases, 0);
     assert.match(compared.not_compared.join(" "), /2 old bookings of other people here/);
-    assert.equal(errorCode(await call("move_in.compare", { person: "tomas", ...december })), "compare_first_person_only");
+    const his = await ok("move_in.compare", { person: "tomas", ...december });
+    assert.equal(his.cases, 2);
+    assert.match(his.headline, /took for Tomas/);
+    assert.match(his.url, /&person=tomas#old-scheduler$/);
+    assert.ok(!/other people here/.test(his.not_compared.join(" ")));
+    const page = await r.request(his.url.replace(/\/(?:app|setup)\/settings/, "/api/app/move-in/comparison").replace("#old-scheduler", ""), { headers: { Cookie: r.cookie } });
+    assert.equal((await page.json()).all.length, 2, "the owner's page opens on the same person");
 
     // Each time is taken for the one who has it, and free for the other.
     await write("delivery.check", {});

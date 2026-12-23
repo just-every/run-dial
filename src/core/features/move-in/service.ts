@@ -112,23 +112,23 @@ export class MoveInService{
  /** What Dial would have done with the old scheduler's own bookings in a period already gone by: the saved captures, or
   * the files given. Reads only; what it is given is not kept. */
  async compare(range:ComparedRange,now:Date,session:MoveInActor,given?:{files:SavedFile[];choices:Choices}){
-  const context=importContext(this.db,session),snapshot=await this.snapshot();
+  const context=importContext(this.db,session),snapshot=await this.snapshot(),named=range.person??given?.choices.person,who=named===undefined?null:personNamed(snapshot.people,named);
   const source=given?await readSavedFiles(given.files):undefined;
   if(source)await guardErasedInvitees(context.destination,source.data.invitees.map(invitee=>invitee.uri),this.db);
-  const saved=source?undefined:await savedHistory(this.db,context),history=source?{data:source.data,capturedAt:source.capturedAt,erased:0,saved:false,choices:given!.choices,owners:{},
+  const saved=source?undefined:await savedHistory(this.db,context,who?.id??null),history=source?{data:source.data,capturedAt:source.capturedAt,erased:0,saved:false,choices:given!.choices,owners:{},
    unjudged:new Set(source.losses.filter(loss=>loss.field==='$booking').map(loss=>loss.sourceId)),seenAt:new Map(source.data.scheduled_events.map(event=>[event.uri,source.capturedAt]))}:saved;
-  const zone=canonicalZone(history?.choices.zone??String(snapshot.profile?.timezone??history?.data.user[0].timezone??'UTC'))??'UTC',period=comparedPeriod(range,zone,now);
+  const zone=canonicalZone(who?.timezone??history?.choices.zone??String(snapshot.profile?.timezone??history?.data.user[0].timezone??'UTC'))??'UTC',period=comparedPeriod(range,zone,now);
   // Until setup is finished the owner's settings open under /setup, and /app would send them away from this answer.
   const finished=await this.db.prepare("SELECT 1 FROM operator_setup_identity WHERE singleton_key='default' AND onboarding_completed_at IS NOT NULL").first();
-  const url=`${this.origin}/${finished?'app':'setup'}/settings?from=${period.fromDate}&through=${period.throughDate}#old-scheduler`,ranAt=now.toISOString();
+  const url=`${this.origin}/${finished?'app':'setup'}/settings?from=${period.fromDate}&through=${period.throughDate}${who?`&person=${who.handle}`:''}#old-scheduler`,ranAt=now.toISOString();
   if(!history)return nothingToCompare(period,zone,url,ranAt);
-  // The rules replayed are the first person's, so visits that go to somebody else are left out and counted.
-  const ownerOf=ownersOf(history.data,source?history.choices:{},snapshot,history.owners),mine=(eventType:string)=>{const {person,left}=ownerOf(eventType);return !person&&!left;},all=history.data.scheduled_events;
+  // One person's rules are replayed at a time, so visits that go to somebody else are left out and counted.
+  const ownerOf=ownersOf(history.data,source?history.choices:{},snapshot,history.owners),mine=(eventType:string)=>{const {person,left}=ownerOf(eventType);return (person?.id??null)===(who?.id??null)&&!left;},all=history.data.scheduled_events;
   history.data={...history.data,event_types:history.data.event_types.filter(type=>mine(type.uri)),scheduled_events:all.filter(event=>mine(event.event_type))};
   const others=all.filter(event=>!mine(event.event_type)&&Date.parse(event.start_time)>=Date.parse(period.from)&&Date.parse(event.start_time)<Date.parse(period.to)).length;
   const {rules,otherLimits}=await comparedRules(this.db,history.data,history.choices,zone,period);
-  const own=await this.db.prepare("SELECT count(*) AS n FROM bookings b JOIN booking_occurrences o ON o.id=b.current_occurrence_id WHERE b.imported=0 AND o.start_at>=? AND o.start_at<? AND NOT EXISTS (SELECT 1 FROM booking_people WHERE booking_id=b.id)").bind(period.from,period.to).first<{n:number}>();
-  return compareHistory(history,rules,zone,period,{ownBookings:own?.n??0,others,otherLimits,url,ranAt});
+  const own=await this.db.prepare(`SELECT count(*) AS n FROM bookings b JOIN booking_occurrences o ON o.id=b.current_occurrence_id WHERE b.imported=0 AND o.start_at>=? AND o.start_at<? AND ${personOfBooking('b.id')} IS ?`).bind(period.from,period.to,who?.id??null).first<{n:number}>();
+  return compareHistory(history,rules,zone,period,{who:who?.name??null,ownBookings:own?.n??0,others,otherLimits,url,ranAt});
  }
  /** Save a review without a person's upload step: the plan is stored, and nothing in the schedule changes. */
  async prepare(files:SavedFile[],choices:Choices,asOf:string,session:MoveInActor){

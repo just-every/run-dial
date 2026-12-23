@@ -64,14 +64,11 @@ export function moveInTools(services: AppServices): ToolDefinition[] {
     }),
     nativeTool({
       name: "dial.move_in.compare", title: "See what Dial would have done with the old scheduler's past bookings", scope, readOnly: true,
-      description: "Answers \"What would have happened last month if we had already switched?\" Runs the old scheduler's own past bookings (Calendly, Cal.com, SavvyCal or the templates) through Dial's rules: which it would have offered at the same time, which it would have refused and why, where visits met, and times it would have sold while the business was taken. Uses the saved moves; pass files, as for dial.move_in.preview, to compare records not saved here. Without dates it looks at the last full calendar month in the host's zone; at most 92 days. Tell the owner the headline, the worst examples, where the old service did better and what not_compared leaves open: null means unknown, never fine. The owner sees every case at url. Changes nothing and reaches nobody.",
+      description: "Answers \"What would have happened last month if we had already switched?\" Runs the old scheduler's own past bookings (Calendly, Cal.com, SavvyCal or the templates) through Dial's rules: which it would have offered at the same time, which it would have refused and why, where visits met, and times it would have sold while the business was taken. Uses the saved moves; pass files, as for dial.move_in.preview, to compare records not saved here. With several people, person says whose bookings to compare: ask once for each. Without dates it looks at the last full calendar month in the host's zone; at most 92 days. Tell the owner the headline, the worst examples, where the old service did better and what not_compared leaves open: null means unknown, never fine. The owner sees every case at url. Changes nothing and reaches nobody.",
       input: comparison, outputSchema: objectOutput, classes: ["sensitive"], clauses, classify: () => [sensitive()],
       async run(args, ctx) {
-        if (ctx.whose) throw new ToolRefusal("compare_first_person_only", `Dial compares only the first person's old bookings with its rules, not yet those of ${ctx.whose.name}.`, {
-          next: "Name the first person to compare theirs; the answer counts the old bookings of other people it left out.",
-        });
         const given = args.files ? { files: upload({ files: args.files }), choices: chosen(args, ctx) } : undefined;
-        const { answer } = await answered(moveIn.compare({ fromDate: args.fromDate, throughDate: args.throughDate }, new Date(ctx.now()), agent(ctx), given),
+        const { answer } = await answered(moveIn.compare({ fromDate: args.fromDate, throughDate: args.throughDate, person: ctx.whose?.id }, new Date(ctx.now()), agent(ctx), given),
           "Check the dates and files, and compare again. Nothing was saved or changed.");
         const { examples, ...rest } = answer;
         return { result: { ...rest, examples: examples.map(item => ({ ...item, title: resourceText(item.title), old: resourceText(item.old), ...(item.note ? { note: resourceText(item.note) } : {}) })) } };
