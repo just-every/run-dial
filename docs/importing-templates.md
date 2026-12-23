@@ -79,6 +79,51 @@ and backslashes. Recurrence must be expanded into individual bookings first.
 Duplicate properties, multiple invitees and local or all-day instants are
 refused rather than guessed.
 
+## Several people
+
+Save one set of files for each person, with that person's event types, hours and
+bookings, and give each set its own `accountId`, `name` and `handle`. Use a
+different event `slug` for each. Add the person in Dial first. Your agent then
+moves each set in with `person`; Settings fills the first person's calendar.
+
+## From Acuity Scheduling
+
+Save these from Acuity's API with the owner's user ID and API key. All are reads:
+`appointments`, `appointment-types`, `calendars`, `certificates`, `clients`,
+`forms` and `blocks`.
+
+- One Acuity account holds every person. Split its appointments and types by
+  `calendarID` into one set of files for each person, for example with the account
+  IDs `1234-ann` and `1234-ben`.
+- `appointments` answers with at most 100 rows, latest first, unless `max` asks
+  for more. Count the rows against Acuity's own calendar before you move.
+- Cancelled appointments are left out unless asked for with `canceled=true`. For a
+  catch-up, save those too and write them as `cancelled`. A booking that is only
+  absent is listed as missing, not as cancelled.
+- `datetime` has an offset without a colon, such as `-0600`. Write an ISO instant.
+- Padding between appointments, prices, deposits, intake questions, limits and
+  notice are not in the templates. Set them on each draft before publishing.
+
+## Packages and gift certificates from before
+
+Dial takes no balances from another scheduler's files. What is left on a package
+can live on as a coupon, which only an owner can issue: **Settings → Packages,
+memberships and credits → Configure products and issue coupons**.
+
+1. List every code with something left: client, email address, event type, visits
+   left and last day. Leave out visits already booked with it.
+2. Set the event type's price in Dial first.
+3. For each one issue a coupon on that event type: the client's email address, the
+   full price of a visit as the discount, the visits left as the uses, and the days
+   until it runs out. A gift certificate is one use of what is left on it.
+4. The client books with that email address, or with the code shown once when you
+   issue it.
+
+A coupon works on one event type. With two people offering the same visit, ask the
+client whose it is for. Bookings that were moved in use no coupon.
+
+## What the preview says
+
 Preview lists every unconsumed field by its source name, plus changed defaults,
 skipped events and rejected bookings. Download its report and acknowledge the
 losses before applying. Future single-invitee bookings occupy time silently;
