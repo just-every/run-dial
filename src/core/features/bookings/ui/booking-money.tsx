@@ -47,7 +47,7 @@ export function BookingMoney({ bookingId, timezone, noShow, onChanged }: { booki
     event.preventDefault();
     const billingAddress = offer?.taxRequired ? { line1: address.line1.trim(), city: address.city.trim(), state: address.state.trim().toUpperCase(), postalCode: address.postalCode.trim(), country: "US" as const } : undefined;
     if (billingAddress && (!billingAddress.line1 || !billingAddress.city || !/^[A-Z]{2}$/.test(billingAddress.state) || !/^\d{5}(-\d{4})?$/.test(billingAddress.postalCode))) { setError("Enter the invitee's billing address: street, city, two-letter state and ZIP code."); return; }
-    void act(() => api.api.app.bookings[":id"].invoice.$post({ param: { id: bookingId }, json: billingAddress ? { billingAddress } : {} }), "Invoice issued and emailed to the invitee.");
+    void act(() => api.api.app.bookings[":id"].invoice.$post({ param: { id: bookingId }, json: { ...(offer ? { currency: offer.currency } : {}), ...(billingAddress ? { billingAddress } : {}) } }), "Invoice issued and emailed to the invitee.");
   };
   const invoiceForm = offer ? <form className="mt-4 grid gap-4 sm:grid-cols-2" onSubmit={issue} aria-label="Issue invoice">
     <p className="text-sm leading-6 text-soft sm:col-span-2">Invoice this unpaid booking for {shown(offer.priceCents)}{offer.taxRequired ? " plus sales tax at the invitee's billing address" : ""}. Stripe hosts the invoice and its payment page; Dial emails the link and marks it paid only when Stripe confirms.</p>

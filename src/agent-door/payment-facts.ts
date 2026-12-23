@@ -14,7 +14,7 @@ export const approvalAmount = (amountCents: number, currency: Currency) => ({ va
 /** The same amount in words, for the lines an approver reads. */
 export const amountWords = (amountCents: number, currency: Currency) => `${amountCents / 100} ${currencyCode(currency)}`;
 /** The company policy compares a limit only with money of the same currency. */
-export const limitWords = (currency: Currency) => `Dial takes payment in ${currencyCode(currency)}. A money limit in the company policy counts only for the currency it names and is never converted, so a limit in another currency does not cover ${currencyCode(currency)}: the policy's general answer for money decides, which can be that a person must approve.`;
+export const limitWords = (currency: Currency) => `Dial takes payment in ${currencyCode(currency)}. A money limit in the company policy counts only for the currency it names and is never converted, so when it names another currency, do not compare the amounts: ask a person. No tool here moves a client's money: the client pays at Stripe, and the owner makes refunds and charges fees in Dial.`;
 
 export async function paymentBooking(services: AppServices, id: string) {
   return required(await services.bookings.getForOperator(id));

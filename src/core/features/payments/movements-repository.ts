@@ -19,8 +19,8 @@ const columns = `id, booking_id AS bookingId, kind, amount_cents AS amountCents,
   invoice_id AS invoiceId, invoice_number AS invoiceNumber, invoice_url AS invoiceUrl`;
 
 /** Later money on a booking is always in the booking's own currency. Only an invoice can be its first money, in the
- * installation's. */
-const bookingCurrency = `COALESCE((SELECT currency FROM booking_payment_terms WHERE booking_id=?), (SELECT currency FROM booking_payments WHERE booking_id=?), (SELECT currency FROM payment_settings WHERE singleton_key='default'), 'usd')`;
+ * installation's, and what follows it, such as its refund, stays in that. */
+const bookingCurrency = `COALESCE((SELECT currency FROM booking_payment_terms WHERE booking_id=?), (SELECT currency FROM booking_payments WHERE booking_id=?), (SELECT currency FROM payment_movements WHERE booking_id=? ORDER BY created_at, id LIMIT 1), (SELECT currency FROM payment_settings WHERE singleton_key='default'), 'usd')`;
 
 /** PAY-003 money movements: each row is written pending before Stripe is called and settles exactly once. */
 export class MovementsRepository {
@@ -43,7 +43,7 @@ export class MovementsRepository {
   insertStatement(movement: NewMovement, now: string, condition = { sql: "1", params: [] as unknown[] }) {
     return this.db.prepare(`INSERT INTO payment_movements (id, booking_id, kind, amount_cents, currency, status, actor_type, actor_id, reason, account_id, source_ref, processor_ref, checkout_session_id, checkout_url, failure_code, idempotency_key, created_at, updated_at, tax_cents, tax_summary)
       SELECT ?, ?, ?, ?, ${bookingCurrency}, 'pending', ?, ?, ?, ?, ?, NULL, NULL, NULL, NULL, ?, ?, ?, ?, ? WHERE ${condition.sql} ON CONFLICT DO NOTHING`)
-      .bind(createId(), movement.bookingId, movement.kind, movement.amountCents, movement.bookingId, movement.bookingId, movement.actorType, movement.actorId, movement.reason, movement.accountId, movement.sourceRef, movement.idempotencyKey, now, now, movement.taxCents ?? 0, movement.taxSummary ?? null, ...condition.params);
+      .bind(createId(), movement.bookingId, movement.kind, movement.amountCents, movement.bookingId, movement.bookingId, movement.bookingId, movement.actorType, movement.actorId, movement.reason, movement.accountId, movement.sourceRef, movement.idempotencyKey, now, now, movement.taxCents ?? 0, movement.taxSummary ?? null, ...condition.params);
   }
 
   async insert(movements: NewMovement[]) {

@@ -90,7 +90,7 @@ export function paymentMailFacts(money: { amountCents: number; reference: string
     amount: shown(money.amountCents), reference: money.reference,
     ...(money.businessName ? {businessName:money.businessName} : {}),
     kind: snapshot.dueNowCents === 0 ? "setup" as const : snapshot.depositCents > 0 ? "deposit" as const : "payment" as const,
-    ...(tax > 0 ? { tax: `${shown(tax)} included${snapshot.taxSummary ? ` (${snapshot.taxSummary})` : ""}` } : money.businessName ? {tax:"None"} : {}),
+    ...(tax > 0 ? { tax: `${shown(tax)} included${snapshot.taxSummary ? ` (${snapshot.taxSummary})` : ""}` } : money.businessName && snapshot.currency === "usd" ? {tax:"None"} : {}),
     ...(snapshot.balanceCents > 0 && due ? { balance: shown(snapshot.balanceCents + balanceTax), balanceDueAt: due, ...(money.balanceUrl ? { balanceUrl: money.balanceUrl } : {}) } : {}),
     policy: cancellationPolicyLines(snapshot),
   };

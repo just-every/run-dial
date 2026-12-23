@@ -11,7 +11,7 @@ type StripeStatus = { redirectUri: string; webhookUrl: string; webhookEvents: st
 
 /** PAY-001 Settings: connect the host's own Stripe account (Connect Standard), its status, ACH and disconnect,
  * plus the exact redirect URI and webhook endpoint to register. */
-export function StripeConnectionCard({ timezone }: { timezone: string | null }) {
+export function StripeConnectionCard({ timezone, onCurrencyChanged }: { timezone: string | null; onCurrencyChanged(currency: Currency): void }) {
   const [status, setStatus] = useState<StripeStatus>(), [currency, setCurrency] = useState<Currency>();
   const [working, setWorking] = useState(false), [notice, setNotice] = useState(""), [error, setError] = useState("");
   const load = async () => {
@@ -45,7 +45,7 @@ export function StripeConnectionCard({ timezone }: { timezone: string | null }) 
       </ol>
       {status ? <p className="mt-3 font-semibold">{status.configured ? "Required Stripe secrets are present." : "Required Stripe secrets are missing. Add all three before connecting."}</p> : null}
     </details>
-    {currency ? <CurrencySettings currency={currency} timezone={timezone ?? "UTC"} onChanged={setCurrency} /> : null}
+    {currency ? <CurrencySettings currency={currency} timezone={timezone ?? "UTC"} onChanged={next => { setCurrency(next); onCurrencyChanged(next); }} /> : null}
     {connected && currency === "usd" ? <label className="mt-5 flex items-start gap-3 text-sm text-ink"><input className="mt-0.5 h-[18px] w-[18px]" type="checkbox" checked={status.achEnabled} disabled={working} onChange={event => void act(() => api.api.app.payments.stripe.ach.$put({ json: { enabled: event.target.checked } }), () => "Payment methods saved.")} /><span>Offer <strong>ACH Direct Debit</strong> (US bank account) as well as cards, Apple Pay, Google Pay and Link. A bank payment holds the time until Stripe confirms it.</span></label> : null}
     {connected && currency ? <TaxSettings currency={currency} /> : null}
     {error ? <p role="alert" className={noticeClassName("error", "mt-4")}>{error}</p> : null}

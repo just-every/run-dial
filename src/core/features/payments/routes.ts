@@ -90,15 +90,15 @@ export const paymentRoutes = new Hono<AppEnvironment>()
     if (result.kind === "changed") return apiError(context, 409, "currency_preview_changed", "Prices or open payments changed since you looked. Check the list again.", ["fingerprint"]);
     return context.json(await context.get("services").payments.settings());
   })
-  .post("/api/app/bookings/:id/invoice", validate("param", bookingSchema), validate("json", z.object({ billingAddress: billingAddressSchema.optional() }).strict()), async context => {
-    const { id } = context.req.valid("param");
-    const result = await context.get("services").payments.invoices.issue(id, context.get("session").id, context.req.valid("json").billingAddress);
+  .post("/api/app/bookings/:id/invoice", validate("param", bookingSchema), validate("json", z.object({ billingAddress: billingAddressSchema.optional(), currency: z.string().max(3).optional() }).strict()), async context => {
+    const { id } = context.req.valid("param"), { billingAddress, currency } = context.req.valid("json");
+    const result = await context.get("services").payments.invoices.issue(id, context.get("session").id, billingAddress, currency);
     if (result.kind === "issued") return context.json({ invoice: result.invoice, money: (await context.get("services").bookings.getForOperator(id))?.money ?? null });
     if (result.kind === "not_found") return apiError(context, 404, "booking_not_found", "The booking does not exist.");
     if (result.kind === "refused") return apiError(context, 409, "payments_unavailable", moneyRefusalMessages[result.reason], [result.reason]);
     if (result.kind === "address_required") return apiError(context, 400, "billing_address_required", "Enter the invitee's billing address: Stripe Tax calculates the invoice's sales tax from it.", ["billingAddress"]);
     if (result.kind === "failed") return apiError(context, 503, "invoice_failed", "Stripe did not issue the invoice. Try again.", [result.reason]);
-    return apiError(context, 409, "invoice_not_available", result.reason === "paid_upfront" ? "This booking was paid when it was booked." : result.reason === "booking_cancelled" ? "A cancelled booking cannot be invoiced." : "This booking's event type and duration have no price.", [result.reason]);
+    return apiError(context, 409, "invoice_not_available", result.reason === "paid_upfront" ? "This booking was paid when it was booked." : result.reason === "booking_cancelled" ? "A cancelled booking cannot be invoiced." : result.reason === "agreed_in_other_currency" ? "This booking was agreed in another currency than today's price, so Dial cannot invoice it." : result.reason === "price_currency_changed" ? "The price is in another currency now. Reload this booking and check it before you send the invoice." : "This booking's event type and duration have no price.", [result.reason]);
   })
   .get("/api/app/bookings/:id/money", validate("param", bookingSchema), async context => {
     const booking = await context.get("services").bookings.getForOperator(context.req.valid("param").id);

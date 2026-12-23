@@ -9,7 +9,7 @@ import { askedByInvitee, type BookingClaim, type BookingEmail } from "./types";
 import { StripeApiError } from "../payments";
 
 export type PaymentStep = { checkoutUrl: string; returnUrl: string; amountCents: number; currency: Currency; expiresAt: string; mode: "payment" | "setup" };
-export type PaidConfirmationResult = { kind: "payment_required"; payment: PaymentStep } | { kind: "payments_unavailable"; reason: string } | { kind: "slot_taken" | "blocked" };
+export type PaidConfirmationResult = { kind: "payment_required"; payment: PaymentStep } | { kind: "payments_unavailable"; reason: string } | { kind: "slot_taken" | "blocked" | "payment_terms_changed" };
 
 /** PAY-001: a paid event holds the slot through the BOOK-002 claim, then sends the invitee to Stripe Checkout.
  * PAY-003: the hold carries what the invitee was shown (price, deposit, balance, policy) and their card consent,
@@ -25,7 +25,9 @@ export async function beginPaidConfirmation(deps: { repository: BookingsReposito
   const money: PendingMoney = { snapshot: quote.snapshot, manageUrl: new URL(`/manage/${manageToken}`, runtime.APP_URL).toString(), ...(input.consent ? { consent: { version: input.consent.version, acceptedAt: input.claim.now } } : {}), ...(balanceSalt ? { balanceSalt } : {}),...(input.approval ? {approval:{...input.approval,returnUrl}} : {}) };
   const claim: BookingClaim = { ...input.claim, manageTokenHash: await hashToken(manageToken, runtime.SESSION_SECRET), emails: [], money };
   const holdId = createId(), timing = payments.holdTiming(Date.parse(input.claim.now));
-  const outcome = await deps.repository.claimPaymentHold(claim, { id: holdId, kind: quote.mode, accountId: quote.accountId, amountCents: quote.amountCents, currency: quote.snapshot.currency, returnTokenHash: await payments.hashReturnToken(returnToken), ...timing });
+  const outcome = await deps.repository.claimPaymentHold(claim, { id: holdId, kind: quote.mode, accountId: quote.accountId, amountCents: quote.amountCents, currency: quote.snapshot.currency, returnTokenHash: await payments.hashReturnToken(returnToken), ...timing })
+    // The store refuses a hold in a currency the owner changed while this confirmation was on its way.
+    .catch((error: unknown) => { if (error instanceof Error && error.message.includes("payment_currency_changed")) return "payment_terms_changed" as const; throw error; });
   if (outcome !== "claimed") return { kind: outcome };
   let session;
   try {

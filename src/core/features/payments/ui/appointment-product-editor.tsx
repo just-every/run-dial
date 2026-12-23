@@ -19,7 +19,7 @@ export function AppointmentProductEditor({ eventId, currency, editing, stripeCon
     if (!name.trim() || !Number.isFinite(Number(amount)) || amountCents < least || !Number.isInteger(count) || count < 1 || !Number.isInteger(validityDays) || validityDays < 1) { setError(`Enter a name, at least ${kind === "coupon" ? `0.50 ${code}` : minimumText(currency)}, a whole session or use count, and a validity of at least one day.`); return; }
     setWorking(true); setError(""); setNotice(""); setIssued(undefined);
     try {
-      const body = { name: name.trim(), amountCents, sessions: count, validityDays };
+      const body = { name: name.trim(), amountCents, sessions: count, validityDays, currency };
       if (kind === "coupon") {
         const payload = JSON.stringify({ eventId, ...body, email: email.trim() });
         if (purchase.current?.payload !== payload) purchase.current = { payload, key: crypto.randomUUID() };

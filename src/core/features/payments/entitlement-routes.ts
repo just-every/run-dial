@@ -64,13 +64,13 @@ export const entitlementRoutes=new Hono<AppEnvironment>()
   if(result.kind==='refused')return apiError(c,409,result.reason,`${result.reason==="credit_remainder_below_minimum"?`Stripe requires a remaining payment of at least ${minimumText(quote.snapshot.currency)}. Use another credit or remove it. `:result.reason==="credit_other_currency"?`This credit is in another currency than the price, which is in ${currencyCode(quote.snapshot.currency)}. `:""}This appointment credit cannot be used. Remaining balance: ${result.balance}.${result.expiresAt?` Expired: ${result.expiresAt}.`:""}`,[String(result.balance),...(result.expiresAt?[result.expiresAt]:[])]);
   return c.json({kind:result.kind,entitlement:result.entitlement,discountCents:result.discountCents,dueNowCents:result.dueNowCents,currency:quote.snapshot.currency});
  })
- .post('/api/public/book/:handle/:slug/products/:product/purchase',validate('param',publicProduct),validate('json',z.object({email:z.string().trim().email().max(320),idempotencyKey:z.string().uuid()}).strict()),async c=>{
+ .post('/api/public/book/:handle/:slug/products/:product/purchase',validate('param',publicProduct),validate('json',z.object({email:z.string().trim().email().max(320),idempotencyKey:z.string().uuid(),currency:z.string().max(3).optional()}).strict()),async c=>{
   const {handle,slug,product}=c.req.valid('param'),services=c.get('services');
   const profile=await services.hostProfile.getPublicProfile(handle,slug);
   const event=profile?await services.eventTypes.resolvePublishedEventForPublicRequest(slug):undefined;
   if(!event||event.status!=='published')return apiError(c,404,'event_not_available','This event type is not available.');
-  const input=c.req.valid('json'),result=await services.payments.entitlements.purchase(event.id,product,input.email,input.idempotencyKey,`/book/${handle}/${slug}`);
+  const input=c.req.valid('json'),result=await services.payments.entitlements.purchase(event.id,product,input.email,input.idempotencyKey,`/book/${handle}/${slug}`,input.currency);
   if(result.kind==='not_found')return apiError(c,404,'product_not_found','This appointment product is not available.');
-  if(result.kind==='refused')return apiError(c,409,'purchase_unavailable','This purchase cannot be started.',[result.reason]);
+  if(result.kind==='refused')return apiError(c,409,'purchase_unavailable',result.reason==='price_currency_changed'?'The price is in another currency now. Reload this page to see it.':'This purchase cannot be started.',[result.reason]);
   return c.json(result,201);
  });

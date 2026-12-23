@@ -8,6 +8,7 @@ import type { StripeEvent } from "./approval-state";
 import type { StripeApi } from "./stripe-api";
 import { minimumCents, type Currency } from "../../shared/currency";
 import { amountRefusal, statedCurrency } from "./pricing";
+import { withoutDelayedMethods } from "./checkout-params";
 import { PaymentCurrency } from "./currency-change";
 import { issueCoupon, couponInput } from "./coupons";
 import { catalogWithSales, changeProduct, removeProduct, type ProductChange } from "./product-catalog";
@@ -37,12 +38,15 @@ export class Entitlements {
  /** Invitees are offered purchases only while Stripe can take them. */
  async offered(eventId:string) {return "refusal" in await this.live()?[]:this.products(eventId);}
  async products(eventId:string) {return (await this.db.prepare("SELECT id,kind,name,sessions,amount_cents AS amountCents,currency,validity_days AS validityDays FROM payment_products WHERE event_type_id=? AND is_coupon=0 ORDER BY id").bind(eventId).all()).results;}
- async purchase(eventId:string,productId:string,email:string,key:string,returnPath:string) {
+ /** `shownCurrency` is the one the buyer saw beside the price. */
+ async purchase(eventId:string,productId:string,email:string,key:string,returnPath:string,shownCurrency?:string) {
   const product=await this.db.prepare("SELECT * FROM payment_products WHERE id=? AND event_type_id=? AND is_coupon=0").bind(productId,eventId).first<Product>();
   if(!product)return {kind:"not_found" as const};
   const live=await this.live();if("refusal" in live)return {kind:"refused" as const,reason:live.refusal};
   const emailFold=foldEmail(email),purchaseKey=await hashToken(key,this.runtime.SESSION_SECRET),now=(await this.clock()).toISOString();
   const code=await deriveOpaqueToken(key,this.runtime.SESSION_SECRET,"appointment-credit.v1"),codeHash=await hashToken(code,this.runtime.SESSION_SECRET);
+  const begun=await this.db.prepare("SELECT currency FROM payment_entitlements WHERE purchase_key=?").bind(purchaseKey).first<{currency:Currency}>();
+  if(shownCurrency!==undefined&&shownCurrency!==(begun??product).currency)return {kind:"refused" as const,reason:"price_currency_changed"};
   await this.db.prepare(`INSERT INTO payment_entitlements(id,product_id,event_type_id,kind,sessions,amount_cents,currency,purchaser_email_folded,code_hash,purchase_key,account_id,state,expires_at,created_at,updated_at)
    SELECT ?,?,?,?,?,?,?,?,?,?,?,'pending',?,?,? WHERE NOT EXISTS(SELECT 1 FROM person_erasure_locks WHERE email=?) ON CONFLICT(purchase_key) DO NOTHING`)
    .bind(createId(),productId,eventId,product.kind,product.sessions,product.amount_cents,product.currency,emailFold,codeHash,purchaseKey,live.accountId,new Date(Date.parse(now)+product.validity_days*86400000).toISOString(),now,now,emailFold).run();
@@ -50,6 +54,8 @@ export class Entitlements {
   if(!row||row.product_id!==productId||row.purchaser_email_folded!==emailFold||row.account_id!==live.accountId||row.state==='erased')return {kind:"refused" as const,reason:"purchase_unavailable"};
   const params:Record<string,string>={mode:product.kind==="membership"?"subscription":"payment",customer_email:emailFold,success_url:new URL(returnPath,this.runtime.APP_URL).toString()+"?purchase={CHECKOUT_SESSION_ID}",cancel_url:this.runtime.APP_URL,"line_items[0][quantity]":"1","line_items[0][price_data][currency]":row.currency,"line_items[0][price_data][unit_amount]":String(row.amount_cents),"line_items[0][price_data][product_data][name]":product.name,"metadata[dial_entitlement_id]":row.id};
   if(product.kind==="membership"){params["line_items[0][price_data][recurring][interval]"]="month";params["subscription_data[metadata][dial_entitlement_id]"]=row.id;}
+  // Only a settled payment activates credit, so outside US dollars Checkout offers no method that settles days later.
+  if(row.currency!=="usd")Object.assign(params,withoutDelayedMethods(row.currency,product.kind==="membership"?"setup":"payment"));
   // Stripe mails the receipt. A subscription takes no address here; its invoices follow the owner's Stripe settings.
   else params["payment_intent_data[receipt_email]"]=emailFold;
   const session=await live.api.createCheckoutSession(live.accountId,params,`dial-entitlement-${row.id}`);

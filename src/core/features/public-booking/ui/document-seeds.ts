@@ -1,4 +1,4 @@
-import { isCurrency } from "../../../shared/currency";
+import { isCurrency } from "../../../shared/currency.ts";
 import type { PublicEvent, PublicEventPayload, PublicProfile, SelectionPayment } from "./types";
 import type { BookingDetailsCapability, PublicSelectionLookup } from "./selection-types";
 

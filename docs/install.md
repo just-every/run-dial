@@ -277,14 +277,14 @@ Payment methods (cards, Apple Pay, Google Pay, Link) come from your Stripe Dashb
 
 One installation takes payment in one currency. It is US dollars until an owner chooses another under **Settings → Stripe payments → Currency**; choose it before you set your first price. Dial takes AED, AUD, CAD, CHF, CZK, DKK, EUR, GBP, HKD, HUF, MXN, NOK, NZD, PLN, RON, SEK, SGD and USD. It refuses currencies without a smaller unit, such as JPY, and those with three decimals, such as KWD.
 
-Before a later change, Dial lists what it touches. Prices, fixed deposits, fees and products keep their number and take the new currency, so €60.00 becomes $60.00: check them afterwards. Checkouts, requests, unpaid balances, invoices, saved-card fees and credits already agreed keep their own currency until they are settled. Nothing is converted. Reports list each currency on its own line and never add two together.
+Before a later change, Dial lists what it touches. Prices, fixed deposits, fees and products keep their number and take the new currency, so $60.00 becomes €60.00: check them afterwards. Checkouts, requests, unpaid balances, invoices, saved-card fees and credits already agreed keep their own currency until they are settled. Nothing is converted. Reports list each currency on its own line and never add two together.
 
 In a currency other than US dollars:
 
 - Dial calculates no tax. Your prices are what the client pays, so include any VAT or GST in them.
 - The QuickBooks export takes US dollar payments only. The CSV exports carry every payment with its currency.
 - ACH Direct Debit is not offered.
-- A limit in your company policy counts only money in the currency the limit is written in. Add a limit in the new currency, or your agent has to ask a person for each payment. Dial never compares one currency with another.
+- A limit in your company policy counts only money in the currency the limit is written in. Set it again in the new currency: Dial never converts it or compares one currency with another.
 - Stripe may convert your payout. Dial shows Stripe's own fee and payout figures in the currency Stripe reports.
 
 `MAIL_WEBHOOK_KEY` is optional. Without it, sending and sender verification work but delivery and bounce tracking is off. To enable tracking, opt in to its deploy declaration and set the signed Event Webhook public verification key through `rer deploy --set-secret MAIL_WEBHOOK_KEY`. See [Optional delivery and bounce tracking](calendar-and-email.md#optional-delivery-and-bounce-tracking). The guide includes the declaration and exact command needed by the current deploy tool; existing Worker secrets are retained on later deploys.

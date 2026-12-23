@@ -265,7 +265,8 @@ export class BookingsService {
     if (event.groupCapacity != null && quote) return { kind: "payments_unavailable", reason: "Group seats currently support free events without saved-card fees only." };
     if (quote?.kind === "unavailable") return { kind: "payments_unavailable", reason: quote.reason };
     const paymentApproval = await this.repository.approvals.settings(event.id);
-    if (quote && input.shownCurrency !== undefined && input.shownCurrency !== quote.snapshot.currency) return { kind: "payment_terms_changed" };
+    // A page that names no currency is one from before there was a choice, and it showed US dollars.
+    if (quote && (input.shownCurrency ?? "usd") !== quote.snapshot.currency) return { kind: "payment_terms_changed" };
     const currency = quote?.snapshot.currency ?? "usd";
     let entitlement: import("../payments/entitlement-repository").Redemption|undefined;
     if(input.redemption) {

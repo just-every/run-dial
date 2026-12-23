@@ -12,7 +12,7 @@ const list = value => JSON.parse(value);
 
 /** The synthetic Stripe of the payment tests, in a store of its own beside the built Worker. */
 async function stripeEdge() {
-  const { outputFiles } = await build({ stdin: { contents: "export { payStripeSession, stripeHosts, stripeTransport } from './tests/booking-wire/stripe-wire.ts';", resolveDir: process.cwd() },
+  const { outputFiles } = await build({ stdin: { contents: "export { payStripeInvoice, payStripeSession, stripeHosts, stripeTransport } from './tests/booking-wire/stripe-wire.ts';", resolveDir: process.cwd() },
     bundle: true, write: false, platform: "node", format: "esm", external: ["cloudflare:workers"] });
   const wire = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString("base64")}`);
   const store = new DatabaseSync(":memory:"), db = sqliteBinding(store), send = wire.stripeTransport(db);
@@ -20,6 +20,7 @@ async function stripeEdge() {
     takes: request => wire.stripeHosts.includes(new URL(request.url).hostname),
     answer: async request => send(request.url, { method: request.method, headers: request.headers, body: await request.text() }),
     pay: id => wire.payStripeSession(db, id),
+    payInvoice: id => wire.payStripeInvoice(db, id),
     calls: path => store.prepare("SELECT url, method, body FROM wire_calls").all().filter(call => call.method === "POST" && new URL(call.url).pathname === path).map(call => list(call.body)),
     close: () => store.close(),
   };
@@ -82,7 +83,7 @@ export async function hold({ client, now }, slug, name) {
   const { startAt } = (await client(`${book}/availability?week=${week}&durationMinutes=60`)).slots[0], when = { startAt, inviteeTimezone: zone };
   const { nonce } = await client(`${book}/selection`, { ...when, durationMinutes: 60 });
   const shown = (await client(`${book}/selection?${new URLSearchParams({ nonce, ...when })}`)).payment;
-  const { payment } = await client(`${book}/confirm`, { nonce, ...when, durationMinutes: 60, name, email, answers: {}, ...(shown.consent ? { cardConsent: { accepted: true, version: shown.consent.version } } : {}) });
+  const { payment } = await client(`${book}/confirm`, { nonce, ...when, durationMinutes: 60, name, email, answers: {}, shownCurrency: shown.currency, ...(shown.consent ? { cardConsent: { accepted: true, version: shown.consent.version } } : {}) });
   return { name, email, startAt, shown, checkoutUrl: payment.checkoutUrl, returnToken: new URL(payment.returnUrl).searchParams.get("return") };
 }
 

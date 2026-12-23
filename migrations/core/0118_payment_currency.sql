@@ -168,5 +168,5 @@ CREATE TRIGGER payment_currency_entitlement BEFORE INSERT ON payment_entitlement
 WHEN NEW.currency <> COALESCE((SELECT currency FROM payment_settings WHERE singleton_key='default'),'usd')
 BEGIN SELECT RAISE(ABORT,'payment_currency_changed'); END;
 CREATE TRIGGER payment_currency_movement BEFORE INSERT ON payment_movements
-WHEN NEW.currency <> COALESCE((SELECT currency FROM booking_payment_terms WHERE booking_id=NEW.booking_id),(SELECT currency FROM booking_payments WHERE booking_id=NEW.booking_id),NEW.currency)
+WHEN NEW.currency <> COALESCE((SELECT currency FROM booking_payment_terms WHERE booking_id=NEW.booking_id),(SELECT currency FROM booking_payments WHERE booking_id=NEW.booking_id),(SELECT currency FROM payment_movements WHERE booking_id=NEW.booking_id ORDER BY created_at,id LIMIT 1),NEW.currency)
 BEGIN SELECT RAISE(ABORT,'payment_currency_changed'); END;
