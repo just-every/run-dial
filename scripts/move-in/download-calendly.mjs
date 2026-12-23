@@ -16,6 +16,6 @@ async function hiddenToken() {
 }
 try {
   const args=process.argv.slice(2);
-  if(args.length!==2 || args[0]!=='--out' || !args[1] || args[1].startsWith('--'))throw new Error('Usage: pnpm move-in:download-calendly --out <new folder>');
-  console.log(await download({out:args[1],token:process.env.CALENDLY_TOKEN || await hiddenToken()}));
+  if(![2,4].includes(args.length) || args[0]!=='--out' || !args[1] || args[1].startsWith('--') || (args.length===4 && args[2]!=='--since'))throw new Error('Usage: pnpm move-in:download-calendly --out <new folder> [--since YYYY-MM-DD]');
+  console.log(await download({out:args[1],since:args[3],token:process.env.CALENDLY_TOKEN || await hiddenToken()}));
 } catch(error) {console.error(error.message);process.exitCode=1;}

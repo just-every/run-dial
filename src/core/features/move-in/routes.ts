@@ -6,7 +6,7 @@ import { importLimits, type SavedFile } from './source';
 import { linksCsv } from './switch-over';
 import { moveInChoices } from './choices';
 import { captureScheduler } from './providers/api-download';
-const input=z.object({choices:moveInChoices,asOf:z.string().datetime(),fingerprint:z.string().optional(),acknowledged:z.boolean().optional(),uploadIdentity:z.string().max(32768).optional()}).strict();
+const input=z.object({choices:moveInChoices,asOf:z.string().datetime(),fingerprint:z.string().optional(),acknowledged:z.boolean().optional(),uploadIdentity:z.string().max(32768).optional(),fromDate:z.string().max(10).optional(),throughDate:z.string().max(10).optional()}).strict();
 export const moveInRoutes=new Hono<AppEnvironment>()
  .use('/api/app/move-in/*',bodyLimit({maxSize:importLimits.maxBytes+1024*1024,onError:c=>c.json({error:{message:'Upload exceeds 8 MiB.'}},413)}))
  .onError((error,c)=>{
@@ -26,14 +26,16 @@ export const moveInRoutes=new Hono<AppEnvironment>()
   return c.json(capture);
  })
  .post('/api/app/move-in/:action',async c=>{
-  const action=c.req.param('action');if(!['preview','apply'].includes(action))return c.notFound();
+  const action=c.req.param('action');if(!['preview','apply','compare'].includes(action))return c.notFound();
   const length=Number(c.req.header('content-length'));if(length>importLimits.maxBytes+1024*1024)return c.json({error:{message:'Upload exceeds 8 MiB.'}},413);
   const form=await c.req.formData();const parsed=input.parse(JSON.parse(String(form.get('options'))));
   const files:SavedFile[]=[];let total=0;for(const file of form.getAll('files')){if(!(file instanceof File))throw new Error('Choose saved response files.');total+=file.size;if(total>importLimits.maxBytes)throw new Error('Upload exceeds 8 MiB.');files.push({name:file.name,bytes:new Uint8Array(await file.arrayBuffer())});}
   const service=c.get('services').moveIn,session=c.get('session');
+  if(action==='compare'){const {answer,...rest}=await service.compare({fromDate:parsed.fromDate,throughDate:parsed.throughDate},new Date(),session,{files,choices:parsed.choices});return c.json({...answer,...rest});}
   if(action==='preview'){const {report,uploadIdentity}=await service.preview(files,parsed.choices,parsed.asOf,session,parsed.uploadIdentity);return c.json({report,uploadIdentity});}
   return c.json(await service.apply(files,parsed.choices,parsed.asOf,parsed.fingerprint??'',parsed.acknowledged??false,session,parsed.uploadIdentity));
  })
+ .get('/api/app/move-in/comparison',async c=>{const {answer,...rest}=await c.get('services').moveIn.compare({fromDate:c.req.query('from')||undefined,throughDate:c.req.query('through')||undefined},new Date(),c.get('session'));return c.json({...answer,...rest});})
  .get('/api/app/move-in/switch-over',async c=>{await c.get('services').moveIn.backfill(c.get('session'));return c.json(await c.get('services').switchOver.read());})
  .get('/api/app/move-in/switch-over/links.csv',async c=>{
   await c.get('services').moveIn.backfill(c.get('session'));

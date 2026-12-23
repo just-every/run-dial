@@ -5,8 +5,11 @@ import { readApiSource } from '../../modules/import-kit/src/readers/index.ts';
 const origin = 'https://api.calendly.com';
 export const limits = { maxBytes: 8 * 1024 * 1024, maxRecords: 2500, maxRecordBytes: 512 * 1024 };
 /** The transport seam is programmatic and test-only. No CLI or environment origin override. */
-export async function download({ out, token, transport = fetch, sleep, asOf = new Date().toISOString() }) {
+export async function download({ out, token, transport = fetch, sleep, asOf = new Date().toISOString(), since }) {
   if (!token || /[\r\n]/u.test(token)) throw new Error('A personal access token is required.');
+  // Past bookings are only wanted for a comparison; a catch-up needs those still to come.
+  if (since !== undefined && (!/^\d{4}-\d{2}-\d{2}$/u.test(since) || !Number.isFinite(Date.parse(since)))) throw new Error('Write --since as YYYY-MM-DD.');
+  const firstStart = since === undefined ? asOf : new Date(since).toISOString();
   const destination = resolve(out);
   try { await access(destination); throw new Error('Choose a new output folder; this folder already exists.'); }
   catch (error) { if (error.code !== 'ENOENT') throw error; }
@@ -51,7 +54,7 @@ export async function download({ out, token, transport = fetch, sleep, asOf = ne
   await get('schedules',`/user_availability_schedules?${query}`);
   for (const type of types) await get('event_availability',`/event_type_availability_schedules?${new URLSearchParams({event_type:type.uri})}`);
   // Active and cancelled future events: a catch-up needs cancellations and source reschedules (cancelled with a rescheduled invitee) to list them as differences.
-  const events = await get('scheduled_events',`/scheduled_events?${query}&min_start_time=${encodeURIComponent(asOf)}`);
+  const events = await get('scheduled_events',`/scheduled_events?${query}&min_start_time=${encodeURIComponent(firstStart)}`);
   if(events.length>500)throw new Error('Download exceeds Dial’s limit of 500 scheduled events. Nothing was saved.');
   for (const event of events) {
     const url=new URL(event.uri);

@@ -1564,6 +1564,18 @@
       ]
     },
     {
+      "name": "dial.move_in.compare",
+      "scope": "dial:move-in",
+      "readOnly": true,
+      "classes": [
+        "sensitive"
+      ],
+      "clauses": [
+        "DATA-003",
+        "AGENT-001"
+      ]
+    },
+    {
       "name": "dial.move_in.prepare",
       "scope": "dial:move-in",
       "readOnly": false,
@@ -4347,6 +4359,21 @@
     {
       "id": "move_in_preview",
       "tool": "dial.move_in.preview",
+      "args": {
+        "files": {
+          "$fixture": "moveIn",
+          "pointer": "/files"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "move_in_compare",
+      "tool": "dial.move_in.compare",
       "args": {
         "files": {
           "$fixture": "moveIn",

@@ -6,12 +6,13 @@ import { HOSTED_ORIGIN as origin, serveHosted } from "@runeditrun/rer/internal/c
 import { accessToken, seconds, signJws } from "../../modules/agent-door/conformance/crypto.mjs";
 import { createProtocol } from "../../modules/agent-door/conformance/protocol.mjs";
 import { openPolicy } from "./open-policy.mjs";
-import { meetingBuild, movableBuild } from "./wrapped-build.mjs";
+import { movableBuild } from "./wrapped-build.mjs";
 
 // One disposable built Worker for the signed agent and the native host. Keep all delivery work local.
-export async function reportRuntime({ interceptMail, bindings = {}, outbound, movableClock = false, meeting = false } = {}) {
+// `build` makes the copy to serve instead: see wrapped-build.mjs.
+export async function reportRuntime({ interceptMail, bindings = {}, outbound, movableClock = false, build = movableClock ? movableBuild : undefined } = {}) {
   const surface = JSON.parse(await readFile("agent-surface.json", "utf8"));
-  const wrapped = movableClock ? await movableBuild() : meeting ? await meetingBuild() : null;
+  const wrapped = await build?.();
   let offset = 0;
   const now = () => Date.now() + offset;
   const email = surface.verification.owner.email, issuer = "https://synthetic-dial-issuer.invalid";
@@ -91,7 +92,7 @@ export async function reportRuntime({ interceptMail, bindings = {}, outbound, mo
       adopt: context.adopt, decide: context.decideApproval, mcp: context.mcp,
       revoke: () => context.adopt(openPolicy(), { revoked: { agents: [], consents: [context.consent] } }),
       consentAgain: () => { context.consent = randomUUID(); },
-      scheduled: preparation.scheduled, restart: () => hosted.rebind([]), readDatabase: () => hosted.database("DB"),
+      scheduled: preparation.scheduled, restart: (without = []) => hosted.rebind(without), readDatabase: () => hosted.database("DB"),
       moveClock, meanwhile: (sql, ...values) => tellBuild("/__meanwhile", { sql, values }), now, revokeToken, context,
       close: async () => { await hosted.close(); await wrapped?.remove(); } };
   } catch (error) {

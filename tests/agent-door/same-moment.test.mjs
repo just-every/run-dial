@@ -2,9 +2,10 @@ import assert from "node:assert/strict";
 import { errorCode } from "../../modules/agent-door/conformance/protocol.mjs";
 import { contract } from "../contract.mjs";
 import { askingPolicy, at, closures, dateOf, practiceOfTwo } from "./practice-of-two.mjs";
+import { meetingBuild } from "./wrapped-build.mjs";
 
 contract(["AVAIL-001", "AVAIL-011", "AGENT-001"], "two changes of one person's days off at the same moment never reopen a day that either of them closed", async () => {
-  const r = await practiceOfTwo({ meeting: true });
+  const r = await practiceOfTwo({ build: meetingBuild });
   try {
     await r.publish("joss", "visit-joss");
     await r.adopt(askingPolicy());

@@ -13,12 +13,14 @@ import { issueUploadIdentity, verifyUploadIdentity } from './upload-identity.mjs
 import { uploadGeneration, fenceUploadGeneration } from './upload-generation';
 import { guardErasedInvitees, fenceErasedInvitees } from './erased-invitees';
 import { reserveSourceContext } from './source-claims';
-import type { Choices, NativeValue, Row, Snapshot } from './model';
+import { canonicalZone, type Choices, type NativeValue, type Row, type Snapshot } from './model';
 import { captureMode } from './catch-up';
 import { importedBookings, type SourceDifference } from './differences';
 import { captureFacts, recordFacts, forgetFacts } from './facts';
 import { describeDifferences, storedDifferences } from './difference-report';
 import { agentReport } from './agent-report';
+import { compareHistory, nothingToCompare } from './comparison';
+import { savedHistory, comparedRules, comparedPeriod, type ComparedRange } from './comparison-source';
 /** An owner or admin in the app, or a company agent working for a workspace owner. */
 export type MoveInActor=Pick<SessionRecord,'id'|'sessionId'>|{id:string;agent:true};
 const uploadSession=(actor:MoveInActor)=>'agent' in actor?'agent':actor.sessionId;
@@ -30,7 +32,7 @@ export function importContext(db:D1Database,session:MoveInActor):D1ImportContext
  authorization:{principalId:session.id,predicate:()=>'agent' in session?{sql:running,params:[session.id]}:({sql:"EXISTS(SELECT 1 FROM oa_sessions s JOIN oa_operators o ON o.id=s.operator_id WHERE s.id=? AND o.id=? AND o.status='active' AND o.role IN ('owner','admin') AND s.operator_version=o.version AND s.revoked_at IS NULL AND s.expires_at>CAST(unixepoch('subsec')*1000 AS INTEGER))",params:[session.sessionId,session.id]})}};
 }
 export class MoveInService{
- constructor(private readonly db:D1Database,private readonly secret:string){}
+ constructor(private readonly db:D1Database,private readonly secret:string,private readonly origin:string){}
  async snapshot():Promise<Snapshot>{
   const profile=await this.db.prepare("SELECT * FROM host_profiles WHERE singleton_key='default'").first<Row>();
   const slugs=(await this.db.prepare('SELECT slug FROM event_types').all<{slug:string}>()).results.map(r=>r.slug);
@@ -91,6 +93,23 @@ export class MoveInService{
  /** Read a capture for an agent: the person's review, with the times to keep free and the old links. */
  async agentPreview(files:SavedFile[],choices:Choices,asOf:string,session:MoveInActor){
   const {plan,report}=await this.preview(files,choices,asOf,session);return agentReport(plan,report);
+ }
+ /** What Dial would have done with the old scheduler's own bookings in a period already gone by: the saved captures, or
+  * the files given. Reads only; what it is given is not kept. */
+ async compare(range:ComparedRange,now:Date,session:MoveInActor,given?:{files:SavedFile[];choices:Choices}){
+  const context=importContext(this.db,session),snapshot=await this.snapshot();
+  const source=given?await readSavedFiles(given.files):undefined;
+  if(source)await guardErasedInvitees(context.destination,source.data.invitees.map(invitee=>invitee.uri),this.db);
+  const saved=source?undefined:await savedHistory(this.db,context),history=source?{data:source.data,capturedAt:source.capturedAt,erased:0,saved:false,choices:given!.choices,
+   unjudged:new Set(source.losses.filter(loss=>loss.field==='$booking').map(loss=>loss.sourceId)),seenAt:new Map(source.data.scheduled_events.map(event=>[event.uri,source.capturedAt]))}:saved;
+  const zone=canonicalZone(history?.choices.zone??String(snapshot.profile?.timezone??history?.data.user[0].timezone??'UTC'))??'UTC',period=comparedPeriod(range,zone,now);
+  // Until setup is finished the owner's settings open under /setup, and /app would send them away from this answer.
+  const finished=await this.db.prepare("SELECT 1 FROM operator_setup_identity WHERE singleton_key='default' AND onboarding_completed_at IS NOT NULL").first();
+  const url=`${this.origin}/${finished?'app':'setup'}/settings?from=${period.fromDate}&through=${period.throughDate}#old-scheduler`,ranAt=now.toISOString();
+  if(!history)return nothingToCompare(period,zone,url,ranAt);
+  const {rules,otherLimits}=await comparedRules(this.db,history.data,history.choices,zone,period);
+  const own=await this.db.prepare("SELECT count(*) AS n FROM bookings b JOIN booking_occurrences o ON o.id=b.current_occurrence_id WHERE b.imported=0 AND o.start_at>=? AND o.start_at<? AND NOT EXISTS (SELECT 1 FROM booking_people WHERE booking_id=b.id)").bind(period.from,period.to).first<{n:number}>();
+  return compareHistory(history,rules,zone,period,{ownBookings:own?.n??0,otherLimits,url,ranAt});
  }
  /** Save a review without a person's upload step: the plan is stored, and nothing in the schedule changes. */
  async prepare(files:SavedFile[],choices:Choices,asOf:string,session:MoveInActor){

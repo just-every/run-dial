@@ -35,7 +35,9 @@ export async function bookingRuntime({ developmentMail = false, stateDirectory, 
       for (const name of names.filter(name => name.endsWith('.sql')).sort()) await db.batch(splitSqlQuery(await readFile(new URL(name, directory), 'utf8')).map(sql => db.prepare(sql)));
     }
     let cookie = sessionCookie;
-    const api = (path, init = {}) => fetch(origin + path, { redirect: 'manual', ...init, headers: { origin, host: new URL(origin).host, ...(cookie ? { cookie } : {}), ...init.headers } });
+    // A connection each: the runtime closes one five seconds after its last answer, and on a busy machine that is while
+    // the next request is already on it, which then fails unread ("other side closed").
+    const api = (path, init = {}) => fetch(origin + path, { redirect: 'manual', ...init, headers: { connection: 'close', origin, host: new URL(origin).host, ...(cookie ? { cookie } : {}), ...init.headers } });
     const data = async (path, body, expected = 200, method = body === undefined ? 'GET' : 'POST') => {
       const response = await api(path, { method, ...(body === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }) });
       // Never include manage capabilities or response bodies in failure output.

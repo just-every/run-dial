@@ -21,7 +21,7 @@ const personal = () => ({
   "bookings.list": {}, "bookings.outcomes": { installationId: "synthetic-crm", opportunityId: "synthetic-deal" },"bookings.changes": { after: "2026-01-01T00:00:00.000Z" }, "bookings.approvals_list": {},
   "booking_links.list": {}, "booking_links.events": {}, "polls.list": {}, "requests.list": {},
   "reports.scheduling": {}, "reports.drill_through": { fromDate: "2026-01-01", throughDate: "2026-01-07", tile: "created" },
-  "move_in.preview": { files: sourceCalendar().files([]) }, "move_in.prepare": { files: sourceCalendar().files([]) },
+  "move_in.preview": { files: sourceCalendar().files([]) }, "move_in.compare": {}, "move_in.prepare": { files: sourceCalendar().files([]) },
 });
 
 // Every other tool names a record that has one owner, or concerns the whole Dial and reads or changes nobody's calendar.

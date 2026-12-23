@@ -52,7 +52,7 @@ export function calBooking(value: unknown, data: SourceData, losses: SourceLoss[
    }
   }
   data.invitees.push({ uri: `${uri}/attendees/${index}`, event: uri, name: attendee.text('name'), email: attendee.text('email'),
-   timezone: attendee.text('timeZone'), status: 'active', created_at: created, questions_and_answers: answers });
+   timezone: attendee.text('timeZone'), status: 'active', created_at: created, questions_and_answers: answers, ...(typeof attendee.raw.absent === 'boolean' ? { absent: attendee.raw.absent } : {}) });
  }
  if (unsupported) losses.push({ resource: 'scheduled_events', sourceId: uri, field: '$booking', reason: 'Booking is not a confirmed standard event with this single host; it is skipped.' });
  row.losses('scheduled_events', uri, losses);

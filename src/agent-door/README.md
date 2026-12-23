@@ -783,6 +783,13 @@ not cover it. With several people, `person` says whose calendar the files are.
 Only the first person's can be moved in. The files, the losses and the cutover order are in
 [Moving in](../../docs/importing.md).
 
+Asked what would have happened if the company had already switched, call
+`dial.move_in.compare`. It reads past bookings from the saved moves, or from
+`files`, and changes nothing. Its answer has the shape `rer-switch-preview/1`:
+`basis`, `period`, `ran_at`, `cases`, `headline`, `measures`, `examples`,
+`not_compared` and `url`. `better` and any side that is null are unknown: say so.
+A Calendly capture holds past bookings only when it was made with `--since`.
+
 1. Call `dial.move_in.preview` with every saved file. It writes nothing. Compare
    `bookings`, `notHeld` and `eventTypes` with what the old scheduler shows.
 2. Call `dial.move_in.prepare` with the same files. It returns `jobId` and

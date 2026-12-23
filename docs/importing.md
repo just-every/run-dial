@@ -21,6 +21,9 @@ origin receives GET requests only. Paging, redirects and rate-limit waits are
 bounded; a failed run keeps no output. A new owner-only folder holds exact response
 bytes and a manifest of hashes, sizes and capture times. Existing folders are refused.
 
+A capture holds the bookings still to come. To [see what Dial would have done](#see-what-would-have-happened)
+with bookings already past, add the first day you want: `--since 2026-11-01`.
+
 Manual capture uses `/users/me`, `/event_types?user=...`,
 `/user_availability_schedules?user=...`,
 `/event_type_availability_schedules?event_type=...`,
@@ -94,6 +97,27 @@ full undo, the same source can be previewed and applied again as a new idempoten
 import. If undo retained an edited record or required parent, preview and apply
 refuse without writes or saving a new source copy; open the saved job to review
 the retained conflicts.
+
+## See what would have happened
+
+Before you switch, **Settings → If you had already switched** runs your old
+scheduler's own past bookings through Dial's rules and shows every case beside
+what the old service did. Open **Choose what to compare** and choose the files, or
+leave them out to use the moves already saved. Without dates it looks at the last
+full month; at most 92 days.
+
+It shows which bookings Dial would have offered at the same time, which it would
+have refused and why, where two visits met, times Dial would have sold while the
+old service kept them, what the client would have been mailed and when, and the
+no-shows and cancellations on record. It uses each event type as Dial holds it
+now, or as a move would bring it in, with Dial's starting notice, window, limit
+and start step until you set your own.
+
+A booking is judged at the moment it was made, against the visits Dial would have
+held by then. Records that cannot be judged are counted as not known. The files do
+not hold appointments in other calendars, blocked time, earlier opening hours, the
+old service's messages or anyone who left without booking, and the page says so.
+Nothing is saved, changed or sent. A Calendly capture needs `--since` for this.
 
 ## Catch up from a newer capture
 
@@ -180,7 +204,8 @@ the other's bookings. So Calendly stops taking new bookings before Dial starts:
 
 A company agent with the `dial:move-in` scope can do every step that happens in
 Dial, under your company policy. `dial.move_in.preview` reads the files without
-writing. `dial.move_in.prepare` saves the reviewed plan. `dial.move_in.apply`
+writing. `dial.move_in.compare` says what Dial would have done with the old bookings
+of a past period, and links to every case. `dial.move_in.prepare` saves the reviewed plan. `dial.move_in.apply`
 brings it in, and is the step to hold for approval if you want to decide. It
 names only the saved plan, so an approval shows counts and no customer details.
 The yes can come days later: a request waits as long as your policy says, up to
