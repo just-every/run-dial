@@ -40,10 +40,8 @@ Dial stays small on purpose. It does not offer:
 - Multiple workspaces, or roles and permissions. Other people who take bookings get no sign-in or connected calendar of their own.
 - Weights or priorities in sharing out bookings, or meetings that need several hosts at once.
 - Group events, classes, waitlists or resource capacity.
-- Extra guests on a booking.
-- Bookings that wait for your approval before they are confirmed.
 - A record of money taken at the desk. Paid bookings through your own Stripe account, with deposits, refunds, cancellation or no-show fees, sales tax, receipts and invoices, are included, and so are packages, memberships, gift certificates and coupons. Each package or coupon is for one event type.
-- Recurring booking series or scheduling polls.
+- Recurring booking series.
 - A marketplace, ratings or reviews from clients.
 - Text messages, WhatsApp, phone automation, a CRM or marketing campaigns.
 - Changing reminder times. Reminders always go out 24 hours and 1 hour before a booking.

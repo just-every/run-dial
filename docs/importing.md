@@ -85,6 +85,8 @@ Undo followed by a new import creates new unsent capabilities. The private
 upload identity stays in browser memory and is excluded from downloaded reports
 and whole-install archives. A later operator cancellation sends one ordinary
 cancellation email to the invitee and leaves the source calendar entry alone.
+An agent cannot move or cancel an imported booking that is still ahead: change it
+at the old scheduler, then follow the change in a catch-up.
 
 Undo removes unchanged imported records and retains edited, published,
 rescheduled, canceled, attended or noted records with reasons. Events with new

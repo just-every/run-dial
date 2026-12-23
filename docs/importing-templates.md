@@ -102,6 +102,8 @@ Save these from Acuity's API with the owner's user ID and API key. All are reads
 - Cancelled appointments are left out unless asked for with `canceled=true`. For a
   catch-up, save those too and write them as `cancelled`. A booking that is only
   absent is listed as missing, not as cancelled.
+- Every client needs an email address in the file. For a client without one, use an
+  address that you receive, such as `you+client@` at your own domain.
 - `datetime` has an offset without a colon, such as `-0600`. Write an ISO instant.
 - `paddingBefore` and `paddingAfter` of an appointment type go in the bookings'
   `buffer_before` and `buffer_after`. Set the same buffers on the draft event types.
@@ -120,16 +122,23 @@ can live on as a coupon, which only an owner can issue: **Settings → Packages,
 memberships and credits → Configure products and issue coupons**.
 
 1. List every code with something left: client, email address, event type, visits
-   left and last day. Leave out visits already booked with it.
-2. Set the event type's price in Dial first.
+   left and last day. Use what is left after the visits already booked. Acuity's
+   count is already that, so subtract nothing.
+2. Set the event type's price in Dial and connect Stripe first. Without both a
+   coupon cannot be used, even when nothing is left to pay. Give each event type a
+   title that says whose it is, because the owner chooses it by title.
 3. For each one issue a coupon on that event type: the client's email address, the
    full price of a visit as the discount, the visits left as the uses, and the days
-   until it runs out. A gift certificate is one use of what is left on it.
+   until it runs out. It ends at the hour it was issued, so add a day. A gift
+   certificate is one use of what is left on it. A coupon cannot be changed or
+   withdrawn, so check each line before you issue it.
 4. The client books with that email address, or with the code shown once when you
    issue it.
 
 A coupon works on one event type. With two people offering the same visit, ask the
-client whose it is for. Bookings that were moved in use no coupon.
+client whose it is for. Coupons work on the booking page only: a booking you make
+yourself under **Bookings** uses none, and neither do bookings that were moved in. An
+address on your do-not-contact list cannot book, with a coupon or without.
 
 ## What the preview says
 
