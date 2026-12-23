@@ -109,6 +109,8 @@ contract(["PAY-005", "PAY-008", "BOOK-011"], "in euros, a receipt names the pers
     // Nia paid a deposit of 20.10 at the old service. The bill for the rest is the owner's, and the desk takes it.
     const week = new Date(r.now() + 17 * 86_400_000).toISOString().slice(0, 10), { slots } = await client(`/api/public/book/salon/cut/availability?week=${week}&durationMinutes=60`);
     const nia = (await owner("/api/app/bookings", { eventTypeId: cut.id, startAt: slots.at(-3).startAt, inviteeTimezone: "Europe/Berlin", name: "Nia", email: "nia@example.invalid", answers: {} })).id;
+    // Dial 0.5.26 on the same store writes dollars wherever it names no currency. Here that never becomes an invoice.
+    await assert.rejects(r.db.prepare("INSERT INTO payment_movements (id,booking_id,kind,amount_cents,status,actor_type,reason,account_id,idempotency_key,created_at,updated_at) VALUES (?1,?1,'invoice',6000,'pending','operator','Older Dial','acct_wirehost',?1,?2,?2)").bind(nia, new Date(r.now()).toISOString()).run());
     assert.equal((await owner(`/api/app/bookings/${nia}/money`)).invoiceOffer.currency, "eur");
     await r.db.prepare("UPDATE bookings SET imported=1 WHERE id=?").bind(nia).run();
     await r.db.prepare("INSERT INTO booking_answers (id,booking_id,question_key,question_label,question_kind,value_json,created_at) VALUES (?,?,'imported_payment','Paid before the move','textarea',?,?)")

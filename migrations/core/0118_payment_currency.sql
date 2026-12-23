@@ -153,8 +153,9 @@ INSERT OR IGNORE INTO webhook_deliveries(id,subscription_id,event_id,event_type,
 END;
 
 -- A price, a held payment and a purchased credit are in the installation's currency at the moment they are written, and
--- later money on a booking is in the booking's own. A change of currency that lands between reading and writing is refused
--- here, and so is an older Dial that would write 'usd' into an installation that is paid in something else.
+-- later money on a booking is in the booking's own, or in the installation's when none was agreed yet. A change of
+-- currency that lands between reading and writing is refused here, and so is an older Dial that would write 'usd' into
+-- an installation that is paid in something else.
 CREATE TRIGGER payment_currency_price BEFORE INSERT ON event_type_prices
 WHEN NEW.currency <> COALESCE((SELECT currency FROM payment_settings WHERE singleton_key='default'),'usd')
 BEGIN SELECT RAISE(ABORT,'payment_currency_changed'); END;
@@ -168,5 +169,5 @@ CREATE TRIGGER payment_currency_entitlement BEFORE INSERT ON payment_entitlement
 WHEN NEW.currency <> COALESCE((SELECT currency FROM payment_settings WHERE singleton_key='default'),'usd')
 BEGIN SELECT RAISE(ABORT,'payment_currency_changed'); END;
 CREATE TRIGGER payment_currency_movement BEFORE INSERT ON payment_movements
-WHEN NEW.currency <> COALESCE((SELECT currency FROM booking_payment_terms WHERE booking_id=NEW.booking_id),(SELECT currency FROM booking_payments WHERE booking_id=NEW.booking_id),(SELECT currency FROM payment_movements WHERE booking_id=NEW.booking_id ORDER BY created_at,id LIMIT 1),NEW.currency)
+WHEN NEW.currency <> COALESCE((SELECT currency FROM booking_payment_terms WHERE booking_id=NEW.booking_id),(SELECT currency FROM booking_payments WHERE booking_id=NEW.booking_id),(SELECT currency FROM payment_movements WHERE booking_id=NEW.booking_id ORDER BY created_at,id LIMIT 1),(SELECT currency FROM payment_settings WHERE singleton_key='default'),'usd')
 BEGIN SELECT RAISE(ABORT,'payment_currency_changed'); END;
