@@ -856,44 +856,6 @@ an outside calendar, times held for somebody, opening hours and limits still hol
 a coming visit. `beside` in the answer and on both bookings names the other, and the
 desk sees "Double". Never add it by yourself to get past a refusal.
 
-## A client without an email address
-
-Many clients of a practice only have a telephone number. Everything works for them
-but the mail.
-
-1. Book with `name` and, when you have it, `phone`, and leave `email` out. Never make
-   an address up and never use the company's own. The answer has `client`, a reference
-   such as `no-email:01k…`, and `hearsNothing`. Where a list or a booking gives an
-   email address, this client's is null.
-2. **Tell the desk in plain words that this client hears nothing from Dial**: no
-   confirmation, reminder or notice of a move or cancellation. `notices.hearsNothing`
-   in the answer to a change says so again. Somebody has to call them.
-3. Pass `client` wherever a tool asks for `email`: to book the same person again,
-   read their history, add a note, merge or list their bookings. The person's
-   erasure takes the same reference in Settings.
-4. Another client of the same name is refused with `client_unclear` and the clients
-   it could be, with their number and last visit. Ask who it is. Then pass that
-   `client`, or `newClient: true` for somebody new. Dial never joins two people
-   because their names match.
-5. When the person gives an address, call `dial.clients.set_email`. History, notes
-   and bills stay with them. Nothing is sent about it, visits already booked get no
-   reminder, and from then on they hear of changes. `address_in_use` means that
-   another client has that address: ask, then merge the two if they are one person.
-6. `dial.bookings.to_bill` lists such a visit under `byHand` beside its bill in
-   `bills`, which then names no address. Print it or hand it over.
-
-The public booking page still asks for an address, and the tool that keeps the deals
-hears nothing of these visits, because it knows people by address.
-
-## A client who wants no reminders
-
-`dial.clients.reminders` with `wanted: false` ends the reminders to one client, also
-those already queued, and `wanted: true` brings back every one whose time is still to
-come. Confirmations, moves and cancellations still go, and so do letters. It
-is not a stop: for somebody who wants no more letters use
-[`dial.stops.take`](#carry-stops-between-the-companys-tools), and for no contact at
-all `dial.clients.stop`. The host's own reminders are not touched.
-
 **Give your reason.** Every tool that changes something takes `why`, except those that
 only revoke or only record. The owner sees it with the approval request.
 
@@ -939,6 +901,62 @@ bookings block the first person's times. Disabling their events is not enough.
 
 To come back, restore 0.5.23 and add each person with the same handle. Their past
 bookings are still theirs. Publish their events again and remake shared pages.
+
+## A client without an email address
+
+Many clients of a practice only have a telephone number. Everything works for them
+but the mail.
+
+1. Book with `name` and, when you have it, `phone`, and leave `email` out. Never make
+   an address up and never use the company's own. The answer has `client`, a reference
+   such as `no-email:01k…`, and `hearsNothing`. Where a list or a booking gives an
+   email address, this client's is null.
+2. **Tell the desk in plain words that this client hears nothing from Dial**: no
+   confirmation, reminder or notice of a move or cancellation. `notices.hearsNothing`
+   in the answer to a change says so again. Somebody has to call them.
+3. Pass `client` wherever a tool asks for `email`: to book the same person again,
+   read their history, add a note, merge or list their bookings. The person's
+   erasure takes the same reference in Settings.
+4. Another client of the same name is refused with `client_unclear` and the clients
+   it could be, with their number and last visit. Ask who it is. Then pass that
+   `client`, or `newClient: true` for somebody new. Dial never joins two people
+   because their names match.
+5. When the person gives an address, call `dial.clients.set_email`. History, notes
+   and bills stay with them. Nothing is sent about it, visits already booked get no
+   reminder, and from then on they hear of changes. `address_in_use` means that
+   another client has that address: ask, then merge the two if they are one person.
+6. `dial.bookings.to_bill` lists such a visit under `byHand` beside its bill in
+   `bills`, which then names no address. Print it or hand it over.
+
+The public booking page still asks for an address, and the tool that keeps the deals
+hears nothing of these visits, because it knows people by address.
+
+## A client who wants no reminders
+
+`dial.clients.reminders` with `wanted: false` ends the reminders to one client, also
+those already queued, and `wanted: true` brings back every one whose time is still to
+come. Confirmations, moves and cancellations still go, and so do letters. It
+is not a stop: for somebody who wants no more letters use
+[`dial.stops.take`](#carry-stops-between-the-companys-tools), and for no contact at
+all `dial.clients.stop`. The host's own reminders are not touched.
+
+#### Go back to 0.5.26
+
+Restore the signed 0.5.26 build on the same store and keep migration 0119. Do not
+redeploy from a 0.5.26 source checkout, whose migration step refuses the newer store.
+First, on the newer version:
+
+1. Erase whoever asked for it and has no address. 0.5.26 cannot erase, open or
+   annotate a client by reference.
+2. With a connected calendar, let `dial.delivery.list` show no waiting calendar entry.
+   0.5.26 would name the reference as a guest, which a calendar can refuse.
+
+Visits without an address stay. 0.5.26 lists, moves and cancels them and shows the
+reference where an address would stand. It no longer says that these clients hear
+nothing, so tell the desk. The store itself drops mail to a reference and sets aside
+reminders to whoever wants none, whichever version queues them, also after a retry by
+hand. Doubles stay in both diaries without the word "Double". Going forward again
+needs nothing.
 
 ## Move a host in from another scheduler
 
