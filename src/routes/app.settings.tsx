@@ -1,3 +1,4 @@
+import { Fragment, useState } from "react";
 import { ApiCredentialsCard } from "../core/features/api-credentials/ui/settings-card";
 import { EntitlementsCard } from "../core/features/payments/ui/entitlements-card";
 import { WebhookSettingsCard } from "../core/features/webhooks/ui/settings-card";
@@ -22,5 +23,7 @@ export const Route = createFileRoute('/app/settings' )({ codeSplitGroupings: [],
 
 function SettingsRoute() {
   const { shell } = Route.useRouteContext();
-  return <><SettingsPage paymentSettings={timezone => <><StripeConnectionCard timezone={timezone} /><EntitlementsCard timezone={timezone} /><AccountingCard /><NoticeDestinationsCard /><WebhookSettingsCard /><ApiCredentialsCard /><AnalyticsSettingsCard /></>} privacySettings={<PersonErasureCard />} embedSettings={<EmbedSettingsCard publicOrigin={shell.publicOrigin} />} blockingSettings={<BlockedAddressesCard />} mailPreferences={<MailPreferencesCard />} />{shell.canInspectArchive ? <ArchiveStatusCard /> : null}<div className="mt-7"><MoveInCard /></div><SwitchOverCard className="mt-7" /><OldSchedulerCard className="mt-7" /></>;
+  // The cards beside it name the currency too, so a change starts them again.
+  const [currency, setCurrency] = useState("");
+  return <><SettingsPage paymentSettings={timezone => <><StripeConnectionCard timezone={timezone} onCurrencyChanged={setCurrency} /><Fragment key={currency}><EntitlementsCard timezone={timezone} /><AccountingCard /></Fragment><NoticeDestinationsCard /><WebhookSettingsCard /><ApiCredentialsCard /><AnalyticsSettingsCard /></>} privacySettings={<PersonErasureCard />} embedSettings={<EmbedSettingsCard publicOrigin={shell.publicOrigin} />} blockingSettings={<BlockedAddressesCard />} mailPreferences={<MailPreferencesCard />} />{shell.canInspectArchive ? <ArchiveStatusCard /> : null}<div className="mt-7"><MoveInCard /></div><SwitchOverCard className="mt-7" /><OldSchedulerCard className="mt-7" /></>;
 }

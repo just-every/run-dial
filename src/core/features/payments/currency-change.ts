@@ -13,13 +13,18 @@ const repriced = `SELECT 'price' AS kind, e.title AS eventTitle, CASE WHEN p.dur
   UNION ALL SELECT 'no_show_fee', e.title, NULL, t.no_show_fee_cents FROM event_type_payment_terms t JOIN event_types e ON e.id=t.event_type_id WHERE t.no_show_fee_cents>0
   UNION ALL SELECT p.kind, e.title, p.name, p.amount_cents FROM payment_products p JOIN event_types e ON e.id=p.event_type_id WHERE p.is_coupon=0
   ORDER BY 2, 1, 3, 4`;
-const kept = `SELECT CASE WHEN a.id IS NULL THEN 'checkout' ELSE 'approval' END AS kind, NULL AS bookingId, COALESCE(a.event_title, e.title, 'Booking') AS name, h.start_at AS startAt, h.amount_cents AS amountCents, h.currency FROM payment_holds h
+const stated = (fee: string) => `COALESCE(json_extract(h.claim_json,'$.money.snapshot.${fee}'),0)`;
+// A hold that only saves a card is listed by the fee agreed on it. After a visit its no-show fee can still be charged:
+// always once somebody marked the client absent, and for a month while nobody has said.
+const kept = `SELECT CASE WHEN a.id IS NOT NULL THEN 'approval' WHEN h.kind='setup' THEN 'saved_card_fee' ELSE 'checkout' END AS kind, NULL AS bookingId, COALESCE(a.event_title, e.title, 'Booking') AS name, h.start_at AS startAt,
+    CASE WHEN h.kind='setup' THEN MAX(${stated("lateCancelFeeCents")}, ${stated("noShowFeeCents")}) ELSE h.amount_cents END AS amountCents, h.currency FROM payment_holds h
     LEFT JOIN event_types e ON e.id=h.event_type_id LEFT JOIN booking_approval_requests a ON a.nonce_id=h.nonce_id AND a.state='pending' WHERE h.state IN ('held','processing')
   UNION ALL SELECT 'balance', b.id, b.event_title, o.start_at, t.balance_cents+t.tax_cents-COALESCE((SELECT p.tax_cents FROM booking_payments p WHERE p.booking_id=b.id),0), t.currency FROM booking_payment_terms t JOIN bookings b ON b.id=t.booking_id JOIN booking_occurrences o ON o.id=b.current_occurrence_id
     WHERE t.balance_cents>0 AND b.state<>'cancelled' AND o.start_at>?1 AND NOT EXISTS (SELECT 1 FROM payment_movements m WHERE m.booking_id=b.id AND m.kind='balance' AND m.status='succeeded')
   UNION ALL SELECT CASE m.kind WHEN 'invoice' THEN 'invoice' WHEN 'refund' THEN 'refund' ELSE 'saved_card_fee' END, b.id, b.event_title, o.start_at, m.amount_cents, m.currency FROM payment_movements m JOIN bookings b ON b.id=m.booking_id JOIN booking_occurrences o ON o.id=b.current_occurrence_id WHERE m.status='pending' AND m.kind<>'balance'
-  UNION ALL SELECT 'saved_card_fee', b.id, b.event_title, o.start_at, MAX(t.late_cancel_fee_cents, t.no_show_fee_cents), t.currency FROM booking_payment_terms t JOIN booking_card_consents c ON c.booking_id=t.booking_id JOIN bookings b ON b.id=t.booking_id JOIN booking_occurrences o ON o.id=b.current_occurrence_id
-    WHERE b.state<>'cancelled' AND o.end_at>?1 AND MAX(t.late_cancel_fee_cents, t.no_show_fee_cents)>0
+  UNION ALL SELECT 'saved_card_fee', b.id, b.event_title, o.start_at, CASE WHEN o.end_at>?1 THEN MAX(t.late_cancel_fee_cents, t.no_show_fee_cents) ELSE t.no_show_fee_cents END, t.currency FROM booking_payment_terms t JOIN booking_card_consents c ON c.booking_id=t.booking_id JOIN bookings b ON b.id=t.booking_id JOIN booking_occurrences o ON o.id=b.current_occurrence_id
+    LEFT JOIN booking_attendance s ON s.booking_id=b.id WHERE b.state<>'cancelled' AND (o.end_at>?1 AND MAX(t.late_cancel_fee_cents, t.no_show_fee_cents)>0
+      OR o.end_at<=?1 AND t.no_show_fee_cents>0 AND (s.status='no_show' OR s.status IS NULL AND o.end_at>strftime('%Y-%m-%dT%H:%M:%fZ',?1,'-30 days')) AND NOT EXISTS (SELECT 1 FROM payment_movements m WHERE m.booking_id=b.id AND m.kind='no_show_fee'))
   UNION ALL SELECT CASE WHEN e.is_coupon=1 THEN 'coupon' ELSE e.kind END, NULL, p.name, NULL, CASE WHEN e.kind='gift' AND e.is_coupon=0 AND e.state='active' THEN e.balance ELSE e.amount_cents END, e.currency FROM payment_entitlements e JOIN payment_products p ON p.id=e.product_id
     WHERE e.state IN ('pending','active','past_due') AND e.expires_at>?1 AND (e.kind<>'package' OR e.is_coupon=1 OR e.state='pending') AND (e.state='pending' OR e.balance>0 OR e.kind='membership')
   ORDER BY 1, 4, 3, 5`;
@@ -60,7 +65,7 @@ export class PaymentCurrency {
       "Sales tax with Stripe Tax is for US dollars in the United States only. Your prices are what the client pays, so include any VAT or GST in them.",
       "The QuickBooks export takes payments in US dollars only.",
       "ACH Direct Debit is for US dollars only.",
-      "A limit in your company policy that is set in another currency does not cover these payments. Dial never converts: your agent asks a person instead.",
+      "A money limit in your company policy counts only for the currency it names and is never converted. If yours is in another currency, set it again in this one.",
     ];
     const lists = { from, to, reprices: reprices.results, keeps: keeps.results };
     return { kind: "preview", preview: { ...lists, blocks, notes, fingerprint: await fingerprintOf(lists) } };

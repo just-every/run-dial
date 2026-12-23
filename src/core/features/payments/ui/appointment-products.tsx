@@ -53,7 +53,7 @@ export function AppointmentProducts({ handle, slug }: { handle: string; slug: st
     const key = `${product.id}:${email.trim().toLowerCase()}`;
     if (!keys.current.has(key)) keys.current.set(key, crypto.randomUUID());
     try {
-      const response = await publicApi.api.public.book[":handle"][":slug"].products[":product"].purchase.$post({ param: { handle, slug, product: product.id }, json: { email: email.trim(), idempotencyKey: keys.current.get(key)! } });
+      const response = await publicApi.api.public.book[":handle"][":slug"].products[":product"].purchase.$post({ param: { handle, slug, product: product.id }, json: { email: email.trim(), idempotencyKey: keys.current.get(key)!, currency: product.currency } });
       if (!response.ok) { setError(await errorMessage(response)); return; }
       const value = await response.json() as { code: string; checkoutUrl: string };
       setPurchase(value);

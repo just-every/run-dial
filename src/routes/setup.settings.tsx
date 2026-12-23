@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { EntitlementsCard } from "../core/features/payments/ui/entitlements-card";
 import { StripeConnectionCard } from "../core/features/payments/ui/stripe-connection-card";
 import { PersonErasureCard } from "../core/features/erasure/ui/person-erasure";
@@ -15,5 +16,7 @@ export const Route = createFileRoute('/setup/settings' )({ codeSplitGroupings: [
 
 function SettingsRoute() {
   const { shell } = Route.useRouteContext();
-  return <><SettingsPage paymentSettings={timezone => <><StripeConnectionCard timezone={timezone} /><EntitlementsCard timezone={timezone} /></>} privacySettings={<PersonErasureCard />} embedSettings={<EmbedSettingsCard publicOrigin={shell.publicOrigin} />} blockingSettings={<BlockedAddressesCard />} mailPreferences={<MailPreferencesCard />} /><div className="mt-7"><MoveInCard /></div><SwitchOverCard className="mt-7" /><OldSchedulerCard className="mt-7" /></>;
+  // The card beside it names the currency too, so a change starts it again.
+  const [currency, setCurrency] = useState("");
+  return <><SettingsPage paymentSettings={timezone => <><StripeConnectionCard timezone={timezone} onCurrencyChanged={setCurrency} /><EntitlementsCard key={currency} timezone={timezone} /></>} privacySettings={<PersonErasureCard />} embedSettings={<EmbedSettingsCard publicOrigin={shell.publicOrigin} />} blockingSettings={<BlockedAddressesCard />} mailPreferences={<MailPreferencesCard />} /><div className="mt-7"><MoveInCard /></div><SwitchOverCard className="mt-7" /><OldSchedulerCard className="mt-7" /></>;
 }

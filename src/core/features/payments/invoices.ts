@@ -25,10 +25,17 @@ export class InvoiceService {
     if (!booking || booking.state === "cancelled" || await this.payments.bookingPayment(bookingId) || (await this.movements.forBooking(bookingId)).some(movement => movement.kind === "invoice")) return undefined;
     const price = booking.eventTypeId ? await this.payments.eventPrice(booking.eventTypeId) : undefined;
     const priceCents = price && priceForDuration(price, booking.durationMinutes);
-    return !price || priceCents === undefined ? undefined : { priceCents, currency: price.currency, taxRequired: (await this.money.settings()).taxEnabled };
+    return !price || priceCents === undefined || await this.agreedInOther(bookingId, price.currency) ? undefined : { priceCents, currency: price.currency, taxRequired: (await this.money.settings()).taxEnabled };
   }
 
-  async issue(bookingId: string, operatorId: string, address?: BillingAddress) {
+  /** Today's price never becomes money in the currency a booking's own terms were agreed in. */
+  private async agreedInOther(bookingId: string, currency: Currency) {
+    const agreed = await this.money.snapshot(bookingId);
+    return agreed !== undefined && agreed.currency !== currency;
+  }
+
+  /** `shownCurrency` is the one the operator saw beside the price before asking for the invoice. */
+  async issue(bookingId: string, operatorId: string, address?: BillingAddress, shownCurrency?: string) {
     const booking = await this.db.prepare(`SELECT b.id, b.state, b.event_type_id AS eventTypeId, b.event_title AS eventTitle, (unixepoch(o.end_at) - unixepoch(o.start_at)) / 60 AS durationMinutes, b.invitee_name AS inviteeName, b.invitee_email AS inviteeEmail
       FROM bookings b JOIN booking_occurrences o ON o.id = b.current_occurrence_id WHERE b.id = ?`).bind(bookingId).first<InvoiceBooking>();
     if (!booking) return { kind: "not_found" as const };
@@ -37,8 +44,11 @@ export class InvoiceService {
     if (existing?.status === "failed") return { kind: "failed" as const, reason: existing.failureCode ?? "invoice_failed" };
     if (booking.state === "cancelled") return { kind: "not_eligible" as const, reason: "booking_cancelled" };
     if (await this.payments.bookingPayment(bookingId)) return { kind: "not_eligible" as const, reason: "paid_upfront" };
-    const priceCents = booking.eventTypeId ? priceForDuration(await this.payments.eventPrice(booking.eventTypeId), booking.durationMinutes) : undefined;
-    if (priceCents === undefined) return { kind: "not_eligible" as const, reason: "not_priced" };
+    const price = booking.eventTypeId ? await this.payments.eventPrice(booking.eventTypeId) : undefined;
+    const priceCents = price && priceForDuration(price, booking.durationMinutes);
+    if (!price || priceCents === undefined) return { kind: "not_eligible" as const, reason: "not_priced" };
+    if (!existing && await this.agreedInOther(bookingId, price.currency)) return { kind: "not_eligible" as const, reason: "agreed_in_other_currency" };
+    if (!existing && shownCurrency !== undefined && shownCurrency !== price.currency) return { kind: "not_eligible" as const, reason: "price_currency_changed" };
     const settings = await this.money.settings();
     if (settings.taxEnabled && !address) return { kind: "address_required" as const };
     const live = await this.service.live();

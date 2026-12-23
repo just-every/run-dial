@@ -59,13 +59,24 @@ contract(["PAY-001", "PAY-003", "AGENT-001"], "a business paid in euros has one 
     assert.doesNotMatch(sent, /\$\d|USD/u);
 
     // The owner changes to US dollars. Open money stays in euros, new business is in dollars, and nothing is added up across them.
+    // Ida was booked by the owner and pays an invoice; Jon was too, and has none yet.
+    const booked = async (name, days) => {
+      const week = new Date(r.now() + days * 86_400_000).toISOString().slice(0, 10), { slots } = await client(`/api/public/book/salon/cut/availability?week=${week}&durationMinutes=60`);
+      return (await owner("/api/app/bookings", { eventTypeId: cut.id, startAt: slots[0].startAt, inviteeTimezone: "Europe/Berlin", name, email: `${name.toLowerCase()}@example.invalid`, answers: {} })).id;
+    };
+    const ida = await booked("Ida", 17), jon = await booked("Jon", 24);
+    const { invoice } = await owner(`/api/app/bookings/${ida}/invoice`, { currency: "eur" });
+    await r.stripeSays("invoice.paid", await stripe.payInvoice(invoice.id));
     const gina = await hold(r, "cut", "Gina"), back = await owner("/api/app/payments/currency?to=USD");
     assert.deepEqual(back.keeps.filter(entry => entry.kind === "checkout").map(({ amountCents, currency }) => [amountCents, currency]), [[6500, "eur"]]);
     assert.equal((await owner("/api/app/payments/currency", { currency: "USD", fingerprint: look.fingerprint }, "PUT", 409)).error.code, "currency_preview_changed");
     await owner("/api/app/payments/currency", { currency: "USD", fingerprint: back.fingerprint }, "PUT");
     assert.equal((await (await pay(r, gina)).money()).ledger.currency, "eur");
     assert.equal((await (await pay(r, await hold(r, "cut", "Hugo"))).money()).ledger.currency, "usd");
+    const refunded = (await owner(`/api/app/bookings/${ida}/refunds`, { amountCents: 2000, reason: "Shorter visit", idempotencyKey: crypto.randomUUID() })).money;
+    assert.deepEqual(refunded.movements.map(({ kind, amountCents, currency, status }) => [kind, amountCents, currency, status]), [["invoice", 6500, "eur", "succeeded"], ["refund", 2000, "eur", "succeeded"]], "an invoice is given back in the currency it was paid in");
+    assert.deepEqual((await owner(`/api/app/bookings/${jon}/invoice`, { currency: "eur" }, "POST", 409)).error.details, ["price_currency_changed"], "a price seen in euros is never invoiced in dollars");
     const both = figures(await reported(r));
-    assert.deepEqual([both.revenue, both.revenue_eur, both.net_eur], [6500, 36500, 37500]);
+    assert.deepEqual([both.revenue, both.revenue_eur, both.refunds_eur, both.net_eur], [6500, 43000, 5000, 42000]);
   } finally { await r.close(); }
 });

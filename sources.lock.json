@@ -1019,7 +1019,7 @@
       "executable": false
     },
     "docs/install.md": {
-      "sha256": "212c9b682f898f951a6663ef30fabe4728b4a7d6a55068e3d378afa859603826",
+      "sha256": "1998191cfde2c20b422db7d313724d89eab0f92ae31c532d34941d4768b31f3f",
       "executable": false
     },
     "docs/overview.md": {
@@ -1731,7 +1731,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "f0b7b9ddea629a902d236f4c4f03eef5a88901de4f3ffe5efdd035d014ce44c9",
+      "sha256": "54a4c47bff58fc4dd60981b6e5c802be1d4d6e2c7f70c07245e80999a877551c",
       "executable": false
     },
     "migrations/core/0001_configuration_spine.sql": {
@@ -2187,7 +2187,7 @@
       "executable": false
     },
     "migrations/core/0116_payment_currency.sql": {
-      "sha256": "2fb1144dc460535082ab939cf2a2f386f66a60fff07e9f1bfddb2fb05f4bcc89",
+      "sha256": "060898878c0c95f3639e04834e499bb7fbd8e2a6ec1c442118f7535ba421cc92",
       "executable": false
     },
     "modules/agent-access-revocation/index.ts": {
@@ -5699,7 +5699,7 @@
       "executable": false
     },
     "src/agent-door/payment-facts.ts": {
-      "sha256": "0e2c55791205359b6c22dea2df978ec5a2f204a55f52dffaaaffb03ff33f75dc",
+      "sha256": "68693b99e7dab9012a384428293c62e30843c95d8c564c5b799f4d220dff5eee",
       "executable": false
     },
     "src/agent-door/payment-money-tools.ts": {
@@ -6547,7 +6547,7 @@
       "executable": false
     },
     "src/core/features/bookings/money-presentation.ts": {
-      "sha256": "a8781e836dbe33886e45d8b2b7bf90964da973cfa734c8e272312e566a22a30e",
+      "sha256": "a3bd77d3928d71e0cdcc699c1b288c6d65572d46dba321d911c4f30c730c20c7",
       "executable": false
     },
     "src/core/features/bookings/operator-booking-hydration.ts": {
@@ -6591,7 +6591,7 @@
       "executable": false
     },
     "src/core/features/bookings/paid-confirmation.ts": {
-      "sha256": "3d9a6c27f7cb32af07aa769662e9ffae9ad49facbda3b92236f04e64663a6f72",
+      "sha256": "e0fdb4358141a5861bf3a898bb721000b3ce5da9230c4713122d43eb873bb8fb",
       "executable": false
     },
     "src/core/features/bookings/payment-approvals.ts": {
@@ -6635,7 +6635,7 @@
       "executable": false
     },
     "src/core/features/bookings/service.ts": {
-      "sha256": "40dcf606cd933be0a9ad5be65134af8453bb066734374cde7bcdef8f45875873",
+      "sha256": "531c3dd6c9552cb61e4fd87f8ce7cdc714297b34870cc964867ba96bb552961f",
       "executable": false
     },
     "src/core/features/bookings/source-move.ts": {
@@ -6675,7 +6675,7 @@
       "executable": false
     },
     "src/core/features/bookings/ui/booking-money.tsx": {
-      "sha256": "06d5fe27e99f07f52ea5c740655c2b554b79f1d5c49aaa6b32ce09369e9b0961",
+      "sha256": "a97491d1ade477cae85aa8667e4fe0b0f1b427d136a893d0404ff8bb987486dd",
       "executable": false
     },
     "src/core/features/bookings/ui/booking-record.tsx": {
@@ -7055,7 +7055,7 @@
       "executable": false
     },
     "src/core/features/erasure/booking-statements.ts": {
-      "sha256": "43680af804af44ec2835f78fe57a20d002be71e3c8286a6674b68742bcf7a9f3",
+      "sha256": "debef372c930ff4687d3d5915cf96f9363d3bc0bb22969436f6c7f3fc6a1dd81",
       "executable": false
     },
     "src/core/features/erasure/calendar-cleanup.ts": {
@@ -7859,7 +7859,7 @@
       "executable": false
     },
     "src/core/features/payments/currency-change.ts": {
-      "sha256": "b09a85a9b4878fdc6706f83f7de7e35511f5f96f6e1ecefa48680b916c342328",
+      "sha256": "a6e9c9c46d065773fc858b3efeae9ea5acc7c4d75236f21858a50b46015c02b7",
       "executable": false
     },
     "src/core/features/payments/entitlement-repository.ts": {
@@ -7867,11 +7867,11 @@
       "executable": false
     },
     "src/core/features/payments/entitlement-routes.ts": {
-      "sha256": "557db5439bc29ef8824481f36b81d95004e4f5775d99155a5c197b9c7e4d3ee1",
+      "sha256": "f701d21e997236dc6ad4c93c1c6efdab5b922027d79fecbeafa07d77c321a0f0",
       "executable": false
     },
     "src/core/features/payments/entitlements.ts": {
-      "sha256": "0dedd077d8c3857ab5655c246904bfd06ff0ebd629bf5830610f76064faac5c0",
+      "sha256": "f92f94a2f404bcae0710b4ef1d7958aa35ebc1cd583f793700ae79d2ba2e0011",
       "executable": false
     },
     "src/core/features/payments/erasure.ts": {
@@ -7895,7 +7895,7 @@
       "executable": false
     },
     "src/core/features/payments/invoices.ts": {
-      "sha256": "376c20a5376d0ef1a2381d487c33f8778eb7c4c5e6d5f0d17ab006162ddd3c7a",
+      "sha256": "5de1d0c46b21e2eb7e1331e22c411dae962d83863d737eb1fb455fd9be641cf1",
       "executable": false
     },
     "src/core/features/payments/ledger.ts": {
@@ -7911,7 +7911,7 @@
       "executable": false
     },
     "src/core/features/payments/movements-repository.ts": {
-      "sha256": "f0b47579de20cc5dd20e5b892473f17eb6e3112674ddee32c44fc6b382d0932b",
+      "sha256": "9f4f2624d7da538bf1a4761e43ea0df9b7972021c125f5352f2912ebf26ad8e0",
       "executable": false
     },
     "src/core/features/payments/pending-refund.ts": {
@@ -7943,7 +7943,7 @@
       "executable": false
     },
     "src/core/features/payments/routes.ts": {
-      "sha256": "96e524761dcdcfc91c58f0ce7675710b70a01a25c2656e5ad72f2813359f4b8c",
+      "sha256": "8b1165b70cecf2a8f56268a9803739c4e47750d546614f3435735e81f891fddc",
       "executable": false
     },
     "src/core/features/payments/service.ts": {
@@ -7971,7 +7971,7 @@
       "executable": false
     },
     "src/core/features/payments/ui/appointment-product-editor.tsx": {
-      "sha256": "24a3877eb4fb7df6db3c55ba5f1f191bcc3b79946081e6d6b590886eae27d3d4",
+      "sha256": "d1f4374ce00901babb7eb5c0b63fa92f5fb7e532c90043e58ae277682fd25c7a",
       "executable": false
     },
     "src/core/features/payments/ui/appointment-product-list.tsx": {
@@ -7979,7 +7979,7 @@
       "executable": false
     },
     "src/core/features/payments/ui/appointment-products.tsx": {
-      "sha256": "9ff0ce649e8ec04d19aa1c18efef49238c01db95110dd598a4b1ea153bf748b8",
+      "sha256": "3750f74075417adc0638ee532bcca7a5f4ddf1efe15bef0afc04e8eb11f77142",
       "executable": false
     },
     "src/core/features/payments/ui/booking-credit.tsx": {
@@ -8015,7 +8015,7 @@
       "executable": false
     },
     "src/core/features/payments/ui/stripe-connection-card.tsx": {
-      "sha256": "753c999a35f8f262012920949e67b7e6a01a2cdf38a082b3118d9f62d414d6fc",
+      "sha256": "edde18dac740934d7ab1bb3ba1a2bf6fba9525fe65955fde011f282786349b4b",
       "executable": false
     },
     "src/core/features/payments/ui/tax-settings.tsx": {
@@ -8239,7 +8239,7 @@
       "executable": false
     },
     "src/core/features/public-booking/ui/document-seeds.ts": {
-      "sha256": "9bd1d32ab2655f40667a6340239c7f6733009fb8a83e87d989f1da775199f449",
+      "sha256": "3982b6d6740b4f2c0c29be468477554f32b281d453a3f31f227d4119aba3a8ee",
       "executable": false
     },
     "src/core/features/public-booking/ui/duration-choice.tsx": {
@@ -9551,7 +9551,7 @@
       "executable": false
     },
     "src/routes/app.settings.tsx": {
-      "sha256": "2c52ba22560b29cd4eada0211967653406030e6074528bd024666445b69dae2a",
+      "sha256": "6cc678a82258aa02f86bb12bd42d0714973aca0ce3ee044d0aea63a54d022847",
       "executable": false
     },
     "src/routes/app.tsx": {
@@ -9667,7 +9667,7 @@
       "executable": false
     },
     "src/routes/setup.settings.tsx": {
-      "sha256": "b5030b868642b000ce04cf8538732964c7938337df2bd8459e23bf82ebf7a479",
+      "sha256": "4db0901effbc5cf51905b369aed92400065045a0caebb6f8542623ca6414e061",
       "executable": false
     },
     "src/routes/setup.tsx": {
@@ -9823,11 +9823,11 @@
       "executable": false
     },
     "tests/agent-door/money-week.mjs": {
-      "sha256": "4a7316c483501af86c898b65ab9ecbf276319f891ab31fd9a90278e10fa29130",
+      "sha256": "a5fd9bbbf09f2253caee7f855c9050f5454d10b2b8fdbc69bfc32edf64f5ca6d",
       "executable": false
     },
     "tests/agent-door/money-week.test.mjs": {
-      "sha256": "defc5627b13c70aa63c0e0cf5b9c20df85589d76701e748045b8684c5df78423",
+      "sha256": "2257b1fc0b8a32b88c08f9a1c33f0c872b440d906c574d521c868512068855aa",
       "executable": false
     },
     "tests/agent-door/move-in-agent.test.mjs": {
