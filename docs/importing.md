@@ -239,9 +239,9 @@ Keep Dial running until its last visit is over.
 A company agent with the `dial:move-in` scope can do every step that happens in
 Dial, under your company policy. `dial.move_in.preview` reads the files without
 writing. `dial.move_in.compare` says what Dial would have done with the old bookings
-of a past period, and links to every case. Set each event type's notice, booking
-window, limits, start step and buffers first: the files do not hold them, and until
-then the answer uses Dial's starting values. `dial.move_in.prepare` saves the reviewed plan. `dial.move_in.apply`
+of a past period, and links to every case. Ask it after the move is applied
+and each draft has its notice, booking window, limits, start step and buffers: the
+files do not hold them, and until then the answer uses Dial's starting values. `dial.move_in.prepare` saves the reviewed plan. `dial.move_in.apply`
 brings it in, and is the step to hold for approval if you want to decide. It
 names only the saved plan, so an approval shows counts and no customer details.
 The yes can come days later: a request waits as long as your policy says, up to
@@ -265,8 +265,8 @@ types to somebody else, with all their bookings:
 what each person gets; check it against what you know before you say yes. An event type
 that has moved in keeps its person, and later catch-ups remember the rest. An added
 person's hours come along only when their time zone in Dial is the old schedule's zone.
-People who each had an account of their own move in one after the other: preview and
-prepare each account's files with its `person`. The files must name accounts with
+People who each had an account of their own move in one after the other: preview,
+prepare and apply one account's files with its `person`, then prepare the next. The files must name accounts with
 different handles. A later capture of an account goes to the same person and touches no
 other calendar. Settings, Move in fills the first person's calendar.
 
