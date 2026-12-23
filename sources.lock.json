@@ -951,7 +951,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "b29f405069eace60abc9f7230c6baa574e6dc405fac90e91fb51e9506517f7e9",
+      "sha256": "cfb7710f6eac74e3d73bfc0fefcaf82a4c9fa2945527cb16801018ef7aee73a7",
       "executable": false
     },
     "DEMO.md": {
@@ -7863,7 +7863,7 @@
       "executable": false
     },
     "src/core/features/payments/connection.ts": {
-      "sha256": "a64daa6440f09ea1b59bac36f7e90aa6c1fe7176f8bfeb6cf3358230d3e9c978",
+      "sha256": "db5576d4197a98a8fcff35cab5dfd716799dc299a6def5a29936f9885b6ada05",
       "executable": false
     },
     "src/core/features/payments/coupons.ts": {
@@ -7955,7 +7955,7 @@
       "executable": false
     },
     "src/core/features/payments/service.ts": {
-      "sha256": "f101fb1490e6ec6c0974c0ad998940248d15ada23c9015d5eaace29aa72035cb",
+      "sha256": "40da98a4a31a2c84158da25feaef5b1e9cd9d890ba545a6c30ba6bf96ff3736c",
       "executable": false
     },
     "src/core/features/payments/stripe-api.ts": {
@@ -10547,7 +10547,7 @@
       "executable": false
     },
     "tests/booking-wire/payment-journey.mjs": {
-      "sha256": "2d3c684b2d526393dca16222f2b89617c0a008c27b9209633b1d4f7da58d2eb9",
+      "sha256": "bf459032837d6d072e8be7226dd8e513403b9432493aadede834d88bb8863a57",
       "executable": false
     },
     "tests/booking-wire/payment-request.mjs": {

@@ -233,6 +233,16 @@ checks.push("reschedule keeps $90 paid; cancel keeps the payment record and, wit
 
 const entitlementAudit=await paymentEntitlements({data,call,webhook,stripeEvent,future});
 
+// S1: disconnecting closes the Checkout that is still open first, so nobody pays for a booking Dial would never hear of.
+const [openSlot] = await slots(30), left = await hold(openSlot, 30, "left-open@dial.test", "Left Open");
+const leftHold = (await state()).payment_holds.find(row => row.state === "held");
+assert.deepEqual(await data("/api/app/payments/stripe", undefined, 200, "DELETE"), { revoked: true });
+snap = await state();
+assert.deepEqual([snap.payment_holds.find(row => row.id === leftHold.id).state, JSON.parse(snap.wire_stripe_sessions.find(row => row.id === leftHold.checkout_session_id).payload).status], ["released", "expired"]);
+assert.equal((await data(`/api/public/payments/${left.returnToken}`)).state, "released");
+await call("/__fixtures/payments/connect", { accountId: "acct_wirehost" }, 204);
+checks.push("disconnecting Stripe closes the open Checkout and frees its time before Dial gives up its access");
+
 // S1: account.application.deauthorized marks the connection unhealthy and stops new paid bookings with a named reason.
 await webhook(stripeEvent("account.application.deauthorized", { id: "ca_wire", object: "application" }, "acct_someoneelse"), 401);
 assert.equal((await state()).payment_connections[0].status, "connected");

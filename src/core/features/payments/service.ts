@@ -61,7 +61,7 @@ export class PaymentsService {
     this.accounting = new Accounting(db, runtime, transport);
     this.repository = new PaymentsRepository(db);
     this.terms = new MoneyRepository(db);
-    this.connection = new StripeConnection(this.repository, runtime, transport);
+    this.connection = new StripeConnection(this.repository, runtime, transport, () => this.sweepExpiredHolds("9999"));
     const movements = new MovementsRepository(db);
     this.money = new MoneyService(db, this.repository, this.terms, movements, runtime, transport);
     this.entitlements = new Entitlements(db,runtime,()=>this.money.live(),clock);
@@ -247,22 +247,34 @@ export class PaymentsService {
     }
   }
 
-  /** Release holds whose window ended: Dial expires the Checkout Session first, so a released slot can never be paid. */
+  /** Release holds whose window ended: Dial expires the Checkout Session first, so a released slot can never be paid.
+   * One hold Stripe gives no answer for waits for the next minute and keeps none of the others waiting. */
   async sweepExpiredHolds(now = nowIso()) {
     for (const hold of await this.repository.dueHolds(now)) {
-      if(hold.claimJson && (JSON.parse(hold.claimJson) as BookingClaim).money?.approval) { if(!this.approvalLifecycle)throw new Error("Approval payment lifecycle is not configured"); await this.approvalLifecycle.expire(hold);continue; }
-      if (!hold.checkoutSessionId) { await this.repository.endHold(hold.id, "released", "payment_window_expired"); continue; }
-      try {
-        await this.api().expireCheckoutSession(hold.accountId, hold.checkoutSessionId);
-        await this.repository.endHold(hold.id, "released", "payment_window_expired");
-      } catch (error) {
-        if (!(error instanceof StripeApiError) || error.status !== 400) throw error;
-        // Only an open session can be expired: the payer finished first, so read Stripe's outcome.
-        const session = await this.api().getCheckoutSession(hold.accountId, hold.checkoutSessionId);
-        if (session.status === "complete" && (session.payment_status === "paid" || hold.kind === "setup")) await this.confirm(hold, session as unknown as Record<string, unknown>, session.payment_intent);
-        else if (session.status === "complete") await this.repository.markProcessing(hold.id);
-        else if (session.status === "expired") await this.repository.endHold(hold.id, "released", "checkout_expired");
+      try { await this.endWindow(hold); } catch (error) { console.error(`Payment window ${hold.id} waits for the next check`, error); }
+    }
+  }
+
+  private async endWindow(hold: PaymentHold) {
+    const approval = Boolean(hold.claimJson && (JSON.parse(hold.claimJson) as BookingClaim).money?.approval);
+    try {
+      if (approval) {
+        if (!this.approvalLifecycle) throw new Error("Approval payment lifecycle is not configured");
+        await this.approvalLifecycle.expire(hold);
+        return;
       }
+      if (hold.checkoutSessionId) await this.api().expireCheckoutSession(hold.accountId, hold.checkoutSessionId);
+      await this.repository.endHold(hold.id, "released", "payment_window_expired");
+    } catch (error) {
+      if (!(error instanceof StripeApiError)) throw error;
+      // Stripe no longer lets Dial into this account, so nothing paid there can reach Dial: the slot is free again.
+      if ([403, 404].includes(error.status) && hold.state === "held") { await this.repository.endHold(hold.id, "released", "payment_window_expired"); return; }
+      if (approval || error.status !== 400 || !hold.checkoutSessionId) throw error;
+      // Only an open session can be expired: the payer finished first, so read Stripe's outcome.
+      const session = await this.api().getCheckoutSession(hold.accountId, hold.checkoutSessionId);
+      if (session.status === "complete" && (session.payment_status === "paid" || hold.kind === "setup")) await this.confirm(hold, session as unknown as Record<string, unknown>, session.payment_intent);
+      else if (session.status === "complete") await this.repository.markProcessing(hold.id);
+      else if (session.status === "expired") await this.repository.endHold(hold.id, "released", "checkout_expired");
     }
   }
 
