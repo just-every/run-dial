@@ -5,6 +5,7 @@ import { contract } from "../contract.mjs";
 import { errorCode } from "../../modules/agent-door/conformance/protocol.mjs";
 import { autonomousPolicy } from "../../modules/agent-door/conformance/crypto.mjs";
 import { eventInput } from "./native-owner.mjs";
+import { openPolicy } from "./open-policy.mjs";
 import { reportRuntime } from "./report-runtime.mjs";
 
 const day = 86400000;
@@ -60,7 +61,7 @@ contract(["TEAM-001", "AGENT-001"], "a request about an added person approved 29
       gone: await hold("bookings.cancel", { ...ref("Gone"), reason: "Clinic closed" }),
       removeBusy: await hold("people.remove", { person: "una" }),
     };
-    await r.adopt(autonomousPolicy());
+    await r.adopt(openPolicy());
     await write("bookings.create", create("Walkin", at(46)));
     await write("bookings.create", create("Newcomer", at(47), "una"));
     await r.moveClock(29 * day);
@@ -79,7 +80,7 @@ contract(["TEAM-001", "AGENT-001"], "a request about an added person approved 29
       const text = content.map(part => part.value).join(" ");
       assert.ok(text.includes("Tomas Okoro") && !text.includes("Rosa Lind") && !text.includes("Una Berg"), text);
     }
-    await r.adopt(autonomousPolicy());
+    await r.adopt(openPolicy());
     const after = Object.fromEntries((await ok("bookings.list", { person: "tomas" })).bookings.map(item => [item.inviteeName, [item.state, item.occurrence.startAt]]));
     assert.deepEqual(after, { Free: ["confirmed", at(45)], Walkin: ["confirmed", at(46)], Move: ["rescheduled", at(50)], Cancel: ["cancelled", at(41)], Gone: ["confirmed", at(12)] });
   } finally { await r.close(); }

@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
-import { autonomousPolicy, heldPolicy } from "../../modules/agent-door/conformance/crypto.mjs";
+import { heldPolicy } from "../../modules/agent-door/conformance/crypto.mjs";
 import { errorCode } from "../../modules/agent-door/conformance/protocol.mjs";
 import { contract } from "../contract.mjs";
 import { sourceCalendar } from "./move-in-fixture.mjs";
 import { eventInput } from "./native-owner.mjs";
+import { openPolicy } from "./open-policy.mjs";
 import { reportRuntime } from "./report-runtime.mjs";
 
 const london = "Europe/London";
@@ -174,7 +175,7 @@ contract(["TEAM-001", "AGENT-001", "NOTIFY-001"], "every customer mail names the
   await r.scheduled();
   assert.equal(letters("Ines").length, 0);
   assert.equal((await r.decide(held)).body.approval.state, "executed");
-  await r.adopt(autonomousPolicy());
+  await r.adopt(openPolicy());
   await awaitSubjects("Ines", ["Confirmed"]);
   isFrom("tomas", letters("Ines")[0], "held booking");
   await ok("clients.stop", { email: "ines@example.invalid", idempotency_key: randomUUID() });

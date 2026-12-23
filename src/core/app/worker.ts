@@ -1,4 +1,5 @@
 import { dialAgentDoor } from "../../agent-door/index.server";
+import { isAgentDoorPath } from "../../../modules/agent-door/index.ts";
 import { operatorNotificationCommand } from "../platform/operator-notification-boundary";
 import { withPrivateRequest, privateRequestServices, nativeRequestSession, privateReadTasks, deferPrivateRead } from "./private-request.server";
 // Demo mode's guard comes first, so no later module can keep the real fetch; it does nothing without RER_DEMO=1.
@@ -80,7 +81,7 @@ return {
    const asset = url.pathname.startsWith("/assets/") ? null : await staticAssetResponse(request, env); if (asset) return asset;
    // Agent transport authenticates itself before native app setup/session redirects.
    // Archive admission still fences its synchronous effects and retained evidence.
-   if (url.pathname === "/mcp" || url.pathname === "/agents" || url.pathname.startsWith("/agents/") || ["/api/rer/agent-policy", "/api/rer/agent-decisions", "/api/rer/agent-access/revoke", "/api/rer/agent-grants"].includes(url.pathname) || url.pathname === "/api/rer/business-settings" || url.pathname.startsWith("/.well-known/oauth-protected-resource")) {
+   if (isAgentDoorPath(url.pathname) || url.pathname === "/api/rer/business-settings") {
     await admit();
     const response = await dialAgentDoor(env, runtime, servicesFor(env)).handle(request, tracked);
     if (response) return response;

@@ -11,6 +11,14 @@ export const VERSION = '2026-07-28';
 export const DECISION = 'com.runeditrun/decision';
 export const ERROR = 'com.runeditrun/error';
 export const APPROVAL = 'com.runeditrun/approval';
+/** The rule the door names when it asks before a first send of a kind. */
+export const STANDING_RULE = 'ask-customer-send';
+/** The open policy with the owner's own rule that names customer sends and lets them go: nothing asks about one. */
+function namingSends(document) {
+ const rules = document?.rules ?? [];
+ return rules.some(rule => rule.class === '*' && rule.do === 'autonomous') && !rules.some(rule => rule.class === 'external')
+  ? { ...document, rules: [...rules, { id: 'conformance-sends', class: 'external', do: 'autonomous' }] } : document;
+}
 export const subset = (actual, expected) => expected && typeof expected === 'object'
  ? actual !== null && typeof actual === 'object' && Object.entries(expected).every(([key, value]) => subset(actual[key], value))
  : isDeepStrictEqual(actual, expected);
@@ -175,7 +183,9 @@ export function createProtocol(context) {
   renewing = (async () => { await postPolicy(await renewalEnvelope(context, adopted)); })();
   try { await renewing; } finally { renewing = undefined; }
  };
- context.adopt = async (document, { captureUnattributed, ...options } = {}) => {
+ context.adopt = async (asked, { captureUnattributed, ...options } = {}) => {
+  // The journey has answered the door's question once. The other phases check other rules, so the owner has said yes.
+  const document = context.sendsAsked ? namingSends(asked) : asked;
   const signed = await policyEnvelope(context, document, { revoked: context.adoptedPolicy?.revoked, ...options });
   const body = await postPolicy(signed);
   context.seq = signed.payload.seq; context.revision = signed.payload.revision; context.document = document;

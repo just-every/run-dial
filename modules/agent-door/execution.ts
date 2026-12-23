@@ -3,7 +3,7 @@ import { businessHold, checkApproval, checkRead, type ApprovalExecution } from '
 import { businessRunning } from './business-state.ts'
 import { retire } from './retired-refs.ts'
 import { REPLAY_WINDOW_MS, captureFence } from './erasure.ts'
-import type { ClassAndFacts, CallResult, FixedRead, NativeTarget, Principal, Runtime, ToolContext, ToolDefinition, UndoContext, ApprovalDisplaySummary } from './types.ts'
+import type { ClassAndFacts, CallResult, FixedRead, NativeTarget, Principal, Runtime, StandingGuard, ToolContext, ToolDefinition, UndoContext, ApprovalDisplaySummary } from './types.ts'
 import { validateSchema } from './json-schema.ts'
 import { ToolRefusal } from './errors.ts'
 import { refused } from './answers.ts'
@@ -19,7 +19,7 @@ import { narrowPrincipal } from './principal.ts'
 import { continuationItem } from './operation.ts'
 
 export interface Effect { type: string; uri: string; data?: Record<string, unknown> }
-export function context(rt: Runtime, principal: Principal, door: ToolContext['door'], effects: Effect[], approvers: ToolContext['approvers'] = []): ToolContext {
+export function context(rt: Runtime, principal: Principal, door: ToolContext['door'], effects: Effect[], approvers: ToolContext['approvers'] = [], standing?: StandingGuard): ToolContext {
   const actor = preparedBy(principal)
   return Object.freeze({ db: rt.options.db, person: Object.freeze({ ...principal.person }), agent: Object.freeze({ ...principal.agent, specialist: principal.agent.specialist ?? null }),
     consent: principal.consent, scopes: Object.freeze([...principal.scopes]), clientId: principal.clientId,
@@ -29,6 +29,7 @@ export function context(rt: Runtime, principal: Principal, door: ToolContext['do
     actor: Object.freeze({ ...actor, agent: Object.freeze(actor.agent), for: Object.freeze(actor.for) }),
     seed: rt.options.seed, origin: rt.options.origin, now: rt.now, door,
     approvers: Object.freeze(approvers.map(person => Object.freeze({ ...person }))),
+    ...(standing ? { standing: Object.freeze({ ...standing, values: Object.freeze([...standing.values]) }) } : {}),
     emit(type: string, uri: string, data?: Record<string, unknown>) { effects.push({ type, uri, data }) } })
 }
 export async function classify(tool: ToolDefinition, args: Record<string, unknown>, ctx: ToolContext, completed?: readonly ClassAndFacts[]): Promise<ClassAndFacts[]> {
@@ -58,7 +59,7 @@ export async function livePrincipal(rt: Runtime, saved: Principal): Promise<Prin
   if (revoked(state, saved)) return null
   return person?.active && person.id === saved.person.id && !agent?.revoked ? narrowPrincipal(rt, { ...saved, person }) : null
 }
-export async function runTool(rt: Runtime, tool: ToolDefinition, args: Record<string, unknown>, principal: Principal, result: CallResult, door: ToolContext['door'], approvers: ToolContext['approvers'] = [], usageId = result.decision!.id, execution?: ApprovalExecution): Promise<{ result: CallResult; effects: Effect[]; undo?: unknown; confirmRead?: () => Promise<void> }> {
+export async function runTool(rt: Runtime, tool: ToolDefinition, args: Record<string, unknown>, principal: Principal, result: CallResult, door: ToolContext['door'], approvers: ToolContext['approvers'] = [], usageId = result.decision!.id, execution?: ApprovalExecution, standing?: StandingGuard): Promise<{ result: CallResult; effects: Effect[]; undo?: unknown; confirmRead?: () => Promise<void> }> {
   const effects: Effect[] = []
   try {
     if (await businessEnded(rt, principal)) throw refused('sponsor_unavailable')
@@ -71,7 +72,7 @@ export async function runTool(rt: Runtime, tool: ToolDefinition, args: Record<st
     principal = await nativeProof(rt, tool, args, principal, principal.nativeProof?.reference)
     if (await continuationItem(tool, args, context(rt, principal, door, [], approvers), principal.operationId) !== principal.continuationItemId) throw refused('operation_mismatch')
     await captureFence(rt, tool.name, args, context(rt, principal, door, effects, approvers))
-    const ctx = context(rt, principal, door, effects, approvers)
+    const ctx = context(rt, principal, door, effects, approvers, standing)
     const confirmRead = tool.readOnly && (principal.source === 'business' || principal.consent) ? async () => {
       if (principal.source === 'business') return checkRead(rt, principal, result.decision!.revision, execution)
       // An embedded caller can carry consent without a Business bearer.
@@ -121,7 +122,7 @@ export async function summary(tool: ToolDefinition, args: Record<string, unknown
   const schema = { type: 'object', additionalProperties: false, properties: {
     target: { type: 'object', additionalProperties: false, properties: { id: { type: 'string' }, name: { type: 'string' }, email: { type: 'string' } } },
     recipients: { type: 'array', items: { type: 'string' } }, amount: { type: 'object', required: ['value','currency'], additionalProperties: false, properties: { value: { type: 'number' }, currency: { type: 'string' } } },
-    payee: { type: 'string' }, role: { type: 'string' }, items: { type: 'array', items: { type: 'string' } },
+    text: { type: 'string' }, payee: { type: 'string' }, role: { type: 'string' }, items: { type: 'array', items: { type: 'string' } },
   } }
   if (!validateSchema(schema, value)) throw new Error('summary_invalid')
   return { ...value, ...attribution }

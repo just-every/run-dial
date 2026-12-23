@@ -10,7 +10,8 @@ const root = fileURLToPath(new URL("../", import.meta.url));
 // wrangler port and its inspector, review and webhook receiver ports) and the 4xxxx native
 // runtimes listed in scripts/ci-runtime-ports.mjs. 8787 is not here: it only appears as an
 // APP_URL or Host string, or as a DIAL_PORT default that every caller overrides.
-const fixedPort = /(?<![\d.-])(15[78]\d\d|4[12]\d{3})(?![\d-])/g;
+// A port stands on its own: the 42318 in the colour #b42318 is none.
+const fixedPort = /(?<![\w.-])(15[78]\d\d|4[12]\d{3})(?![\w-])/g;
 const reference = /["'`]([^"'`\s${}]+\.(?:mjs|js|ts|toml))["'`]/g;
 
 // The fixed ports a test file binds, read from the file and from every repo file it names

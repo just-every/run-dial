@@ -23,6 +23,8 @@ export const applicationTables = [
   "agent_door_retired_refs",
   "agent_door_installer_grants",
   "agent_door_access_revocations",
+  // The owner's lasting yes to a kind of customer send, and its take-back. It names no customer; it goes with the owner who gave it.
+  "agent_door_standing_approvals",
   "bs_retired",
   "oa_owner_mailboxes",
   "oa_local_mail_authority",

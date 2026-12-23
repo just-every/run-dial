@@ -7,7 +7,9 @@ import type { BookingRecord } from "./types";
 // The invitee and hosts are told as for an operator's own change, unless the call chose `silent`.
 // `message` names the request this came from. The history keeps it for the owner; no mail carries it.
 // A booking moved in without its event type has none to name.
-export type BookingDelegation = { operationId: string; eventId: string | null; operatorId: string; silent?: boolean; message?: BookingMessage };
+// `standing` is the owner's lasting yes this change runs on. Taking it back, or a Stop, first refuses the write and its mail.
+export type BookingDelegation = { operationId: string; eventId: string | null; operatorId: string; silent?: boolean; message?: BookingMessage;
+  standing?: { sql: string; values: readonly string[] } };
 export function historyActor(operatorId: string, delegation?: BookingDelegation) {
   return delegation ? ["system", "agent:" + delegation.operationId] : ["operator", operatorId];
 }
@@ -67,6 +69,10 @@ export function delegatedGuard(grant: BookingDelegation | undefined,
     "NOT EXISTS (SELECT 1 FROM event_type_prices WHERE event_type_id=e.id)",
     "NOT EXISTS (SELECT 1 FROM event_type_payment_terms WHERE event_type_id=e.id AND (late_cancel_fee_cents>0 OR no_show_fee_cents>0))");
   if (action === "created") clauses.push(`NOT ${eventWorkflow}`);
+  if (grant.standing) {
+    clauses.push(grant.standing.sql);
+    params.push(...grant.standing.values);
+  }
   if (booking) {
     clauses.push(`EXISTS (SELECT 1 FROM bookings b JOIN booking_occurrences o ON o.id=b.current_occurrence_id
       WHERE b.id=? AND b.event_type_id IS e.id AND (e.id IS NOT NULL OR b.imported=1) AND o.id=? AND b.state<>'cancelled'

@@ -16,7 +16,7 @@ export const external = (recipients: number, counterparty: "internal" | "known" 
 /** A tool with a `person` argument finds here whose calendar the call is for. */
 type NativeContext = ToolContext & Whose;
 
-type Definition<T extends z.ZodType> = Omit<ToolDefinition, "inputSchema" | "run" | "classify" | "summary" | "revision" | "authority" | "authorize"> & {
+type Definition<T extends z.ZodType> = Omit<ToolDefinition, "inputSchema" | "run" | "classify" | "summary" | "revision" | "authority" | "authorize" | "standing"> & {
   input: T;
   /** False when the arguments already say whose it is, as an event or booking id does. */
   needsPerson?(args: z.output<T>): boolean;
@@ -28,10 +28,12 @@ type Definition<T extends z.ZodType> = Omit<ToolDefinition, "inputSchema" | "run
   summary?: (args: z.output<T>, ctx: NativeContext) => ReturnType<NonNullable<ToolDefinition["summary"]>>;
   revision?: (args: z.output<T>, ctx: NativeContext) => ReturnType<NonNullable<ToolDefinition["revision"]>>;
   authority?: "none" | ((args: z.output<T>, ctx: NativeContext) => ReturnType<Exclude<ToolDefinition["authority"], string | undefined>>);
+  /** Kinds of mail to clients that wait for the owner's first yes, each with the sentence on what a lasting yes allows. */
+  standing?: { words: Record<string, string>; kind(args: z.output<T>, ctx: NativeContext): Promise<string | null> };
 };
 
 export function nativeTool<T extends z.ZodType>(definition: Definition<T>): ToolDefinition {
-  const { input, needsPerson, removedToo, run, classify, summary, revision, authority, authorize, ...rest } = definition;
+  const { input, needsPerson, removedToo, run, classify, summary, revision, authority, authorize, standing, ...rest } = definition;
   const takesWhy = !definition.readOnly && definition.widens === undefined && authority !== "none";
   const parsed = (args: Record<string, unknown>) => {
     const result = input.safeParse(takesWhy ? without(args, "why") : args);
@@ -81,6 +83,7 @@ export function nativeTool<T extends z.ZodType>(definition: Definition<T>): Tool
       const shown = await summary(...await check(ctx, args)), why = takesWhy && typeof args.why === "string" ? args.why.trim() : "";
       return why ? { ...shown, items: [...shown.items ?? [], `Reason given: ${why}`] } : shown;
     } } : {}),
+    ...(standing ? { standing: { words: standing.words, kind: async (args: Record<string, unknown>, ctx: ToolContext) => standing.kind(...await check(ctx, args)) } } : {}),
     ...(revision ? { revision: async (args: Record<string, unknown>, ctx: ToolContext) => revision(...await check(ctx, args)) } : {}),
     ...(authority === "none" ? { authority } : authority ? { authority: async (args: Record<string, unknown>, ctx: ToolContext) => authority(...await check(ctx, args)) } : {}),
   };

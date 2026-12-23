@@ -151,7 +151,9 @@ export async function auditPhase(c) {
   if (call.kind === 'approval/execute') c.add(`BASE-AGENT-006.6.held.${index}`, isDeepStrictEqual(row.classes, rows.find(item => item.id === decision.id)?.classes), 'Execution must retain the pending audit facts.');
   if (call.pending) c.add(`BASE-AGENT-009.2.pending.${index}`, row.outcome === 'pending' && Boolean(call.approval?.id) && row.approval?.id === call.approval.id, `${call.name} must retain its original pending audit outcome and approval handle after the approval executes.`);
   if (call.kind === 'approval/execute') c.add(`BASE-AGENT-008.5.execution.${index}`, row.approval?.id === call.approvalId && row.approval.by?.includes(principal.sponsor) && row.outcome === (call.state === 'refused' ? 'refused' : 'done') && row.code === (call.code ?? null), `${call.name} approval execution must retain its returned outcome, code and named sponsor approval.`);
-  if (call.result?._meta?.['com.runeditrun/receipt']) c.add(`BASE-AGENT-008.5.audit.${index}`, Boolean(row.approval?.id) && row.approval.by?.includes(row.sponsor.id), `${call.name} approval receipt lacks the signed-in sponsor as approver.`);
+  const receipt = call.result?._meta?.['com.runeditrun/receipt'];
+  if (receipt?.standing_approval && !receipt.approval_id) c.add(`BASE-AGENT-008.5.standing.${index}`, row.standing_approval === receipt.standing_approval, `${call.name} ran on a lasting yes its audit does not name.`);
+  else if (receipt) c.add(`BASE-AGENT-008.5.audit.${index}`, Boolean(row.approval?.id) && row.approval.by?.includes(row.sponsor.id), `${call.name} approval receipt lacks the signed-in sponsor as approver.`);
  }
  let extraIndex = 0;
  for (const extra of perAgent.values()) for (const row of extra) c.add(`BASE-AGENT-009.1.extra.${extraIndex++}`, false, `${row.tool} has no recorded harness call or valid native continuation.`);

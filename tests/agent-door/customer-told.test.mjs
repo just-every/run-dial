@@ -5,6 +5,7 @@ import { autonomousPolicy, heldPolicy } from "../../modules/agent-door/conforman
 import { errorCode } from "../../modules/agent-door/conformance/protocol.mjs";
 import { at, capacityFixture, monday, plus, write, zone } from "./capacity-fixture.mjs";
 import { eventInput, profile } from "./native-owner.mjs";
+import { openPolicy } from "./open-policy.mjs";
 import { reportRuntime } from "./report-runtime.mjs";
 
 const target = booking => ({ id: booking.id, occurrenceId: booking.occurrence.id });
@@ -52,7 +53,7 @@ contract(["AGENT-001", "NOTIFY-001", "NOTIFY-004", "NOTIFY-003"], "a customer is
     silent(shifted);
     silent(await r.ok("bookings.cancel", write({ ...target(shifted), notify: false }), "dial:cancel"), false);
     // The owner's answer later sends nothing about what is already done, also when a lost call is repeated.
-    await r.adopt(autonomousPolicy());
+    await r.adopt(openPolicy());
     assert.deepEqual(await r.ok("bookings.create", early, "dial:book"), quiet);
     assert.equal(await r.count("delivery_outbox"), 0);
     // A person's approval covers the mail, and nothing for the customer waits to leave before it. Only the owner is asked.
@@ -62,7 +63,7 @@ contract(["AGENT-001", "NOTIFY-001", "NOTIFY-004", "NOTIFY-003"], "a customer is
     const askingOwner = "json_extract(payload_json,'$.messageKind') IS 'approvals_waiting' AND json_extract(payload_json,'$.recipientRole') IS 'operator'";
     assert.deepEqual([await r.count("delivery_outbox"), await r.count(`delivery_outbox WHERE ${askingOwner}`)], [1, 1]);
     assert.equal((await r.decide(held)).body.approval.state, "executed");
-    await r.adopt(autonomousPolicy());
+    await r.adopt(openPolicy());
     const booked = await r.ok("bookings.create", args, "dial:book");
     assert.equal(booked.notices.queued, true);
     assert.equal(booked.notices.sent, false);

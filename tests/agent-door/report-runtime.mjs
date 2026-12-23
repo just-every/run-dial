@@ -3,8 +3,9 @@ import assert from "node:assert/strict";
 import { randomUUID, webcrypto } from "node:crypto";
 import { cp, readFile, rm, writeFile } from "node:fs/promises";
 import { HOSTED_ORIGIN as origin, serveHosted } from "@runeditrun/rer/internal/cli/hosted-output.mjs";
-import { accessToken, autonomousPolicy, seconds, signJws } from "../../modules/agent-door/conformance/crypto.mjs";
+import { accessToken, seconds, signJws } from "../../modules/agent-door/conformance/crypto.mjs";
 import { createProtocol } from "../../modules/agent-door/conformance/protocol.mjs";
+import { openPolicy } from "./open-policy.mjs";
 
 // The same build behind an entry whose clock a test can move forward. D1 keeps wall time, which only trails.
 // It runs from a copy beside the build: other fixtures load every module they find in dist/server.
@@ -88,7 +89,7 @@ export async function reportRuntime({ interceptMail, bindings = {}, outbound, mo
     const context = createProtocol({ fetch: request, origin, surface, signer: { issuer, installationId, kid, privateKey },
       person: { email, cookie, sub }, business, consent: randomUUID(), agentId: "synthetic-dial-2", seq: 0, revision: 0, points: [] });
     context.now = now;
-    await context.adopt(autonomousPolicy());
+    await context.adopt(openPolicy());
     // Move the Worker's clock and the issuer's together, and keep the owner signed in across the gap.
     const moveClock = async milliseconds => {
       offset = milliseconds;
@@ -115,7 +116,7 @@ export async function reportRuntime({ interceptMail, bindings = {}, outbound, mo
     });
     return { privateTool, release: preparation.queues.release, api: context.personRequest, db, calls, request, origin, cookie, email, tool, stop,
       adopt: context.adopt, decide: context.decideApproval, mcp: context.mcp,
-      revoke: () => context.adopt(autonomousPolicy(), { revoked: { agents: [], consents: [context.consent] } }),
+      revoke: () => context.adopt(openPolicy(), { revoked: { agents: [], consents: [context.consent] } }),
       consentAgain: () => { context.consent = randomUUID(); },
       scheduled: preparation.scheduled, restart: () => hosted.rebind([]), readDatabase: () => hosted.database("DB"),
       moveClock, now, revokeToken, context, close: async () => { await hosted.close(); await clock?.remove(); } };

@@ -15,7 +15,8 @@ import type { FieldIssue } from "../../shared/field-issues";
 import { normalizePhoneNumber, phoneReading } from "../../shared/phone";
 import type { BookingMessage } from "./messages";
 import { intervalDuration } from "./duration";
-import { belowNoticeNote, createOperatorBooking, recoverOperatorBooking, type OperatorBookingCreateResult } from "./operator-creation";
+import type { BookingMailDraft } from "../delivery";
+import { belowNoticeNote, createOperatorBooking, planOperatorBooking, recoverOperatorBooking, type OperatorBookingCreateResult } from "./operator-creation";
 import type { OperatorCreationPayload } from "./operator-creation-receipts";
 export type { OperatorBookingCreateResult } from "./operator-creation";
 import type { AvailabilityService } from "../availability";
@@ -44,6 +45,13 @@ const nonceLifetimeMs = 30 * 60 * 1000;
 const manageTokenLifetimeMs = 90 * 24 * 60 * 60 * 1000;
 /** Money statements of a cancellation commit only with the cancellation that won at `now`. */
 const cancelledAt = (bookingId: string, now: string) => ({ sql: "EXISTS (SELECT 1 FROM bookings WHERE id = ? AND state = 'cancelled' AND cancelled_at = ?)", params: [bookingId, now] });
+
+type OperatorMove = { id: string; operatorId: string; startAt: string; inviteeTimezone: string; reason?: string; overridePublishedAvailability: boolean; durationMinutes?: number; toEventTypeId?: string; belowNotice?: boolean };
+/** Stands for the private link in a mail that is only shown. It opens nothing. */
+const draftToken = "draft";
+const visitOf = (booking: BookingRecord, profile: ProfileRecord) => ({ eventTypeId: booking.eventTypeId, eventTitle: booking.eventTitle, inviteeName: booking.inviteeName, hostName: profile.name,
+  inviteeTimezone: booking.inviteeTimezone, hostTimezone: booking.hostTimezone, lockedTimezone: booking.lockedTimezone ?? null, startAt: booking.occurrence.startAt, endAt: booking.occurrence.endAt,
+  locationType: booking.locationType, locationLabel: booking.locationLabel, locationValue: booking.locationValue, meetingUrl: booking.meetingUrl });
 
 export type BookingSelectionResult =
   | { kind: "issued"; nonce: BookingNonce }
@@ -491,20 +499,11 @@ export class BookingsService {
 
   /** `toEventTypeId` gives the booking to the person whose event that is: the slot is checked and claimed in their
    * calendar, and the booking keeps its id, answers, history and manage link. */
-  async rescheduleForOperator(input: { id: string; operatorId: string; startAt: string; inviteeTimezone: string; reason?: string; overridePublishedAvailability: boolean; durationMinutes?: number; toEventTypeId?: string; belowNotice?: boolean }, delegation?: BookingDelegation & { booking: BookingRecord }) {
-    if (!isIsoInstant(input.startAt) || !isCanonicalIanaTimeZone(input.inviteeTimezone)) return { kind: "invalid_timezone" as const };
-    const booking = delegation?.booking ?? await this.repository.getById(input.id);
-    if (!booking || !booking.eventTypeId) return { kind: "not_found" as const };
-    const selection = await this.availability.verifyOperatorSelection(input.toEventTypeId ?? booking.eventTypeId, input.startAt, { overrideNoticeAndHorizon: input.overridePublishedAvailability, belowNotice: input.belowNotice, overridePublishedAvailability: input.overridePublishedAvailability }, new Date(), booking.id, input.durationMinutes, booking.durationMinutes);
-    if (selection.kind !== "valid") return selection;
-    const from = input.toEventTypeId ? await this.profiles.getProfile(booking) : undefined;
-    const handover = input.toEventTypeId ? placeAfterHandover(selection.event, booking) : undefined;
-    if (input.toEventTypeId && (!from || !handover)) return { kind: "location_differs" as const };
-    const now = nowIso();
-    const note = [from && `From ${from.name} to ${selection.profile.name}.`, input.belowNotice && belowNoticeNote(selection.event, selection.slot.startAt, now)].filter(Boolean).join(" ");
-    if (booking.calendarState !== "not_required" && selection.calendarRequired === false) return { kind: "calendar_unavailable" as const };
-    if (delegation && (input.overridePublishedAvailability || selection.calendarRequired !== false ||
-      booking.calendarState !== "not_required")) return { kind: "calendar_unavailable" as const };
+  async rescheduleForOperator(input: OperatorMove, delegation?: BookingDelegation & { booking: BookingRecord }) {
+    const plan = await this.planMove(input, delegation);
+    if (plan.kind !== "ready") return plan;
+    const { booking, selection, change } = plan, now = nowIso();
+    const note = [change.handover && `From ${change.handover.from} to ${selection.profile.name}.`, input.belowNotice && belowNoticeNote(selection.event, selection.slot.startAt, now)].filter(Boolean).join(" ");
     // An unsent capability has only a hash (for example after move-in). Issue its
     // first deliverable replacement together with the occurrence, never before it.
     const previousTokenId = delegation?.silent ? undefined : await this.repository.getActiveManageTokenId(booking.id);
@@ -517,7 +516,7 @@ export class BookingsService {
       booking,
       operatorId: input.operatorId,
       reason: [note, input.reason?.trim()].filter(Boolean).join(" ") || undefined,
-      handover,
+      handover: change.handover?.event,
       selection: { startAt: selection.slot.startAt, endAt: selection.slot.endAt, inviteeTimezone: input.inviteeTimezone },
       hostDate: hostDateForInstant(selection.slot.startAt, selection.profile.timezone),
       hostTimezone: selection.profile.timezone,
@@ -525,12 +524,56 @@ export class BookingsService {
       occupiedEndAt: new Date(Date.parse(selection.slot.endAt) + selection.event.afterBufferMinutes * 60_000).toISOString(),
       now,
       calendarPayload: selection.calendarRequired !== false ? { bookingId: booking.id, icalUid: booking.icalUid, eventTitle: selection.event.title, startAt: selection.slot.startAt, endAt: selection.slot.endAt, hostTimezone: selection.profile.timezone, lockedTimezone: booking.lockedTimezone, invitee: { name: booking.inviteeName, email: booking.inviteeEmail }, location: booking.locationValue, locationType: booking.locationType } : undefined,
-      emails: delegation?.silent ? [] : await this.changeEmails(selection.profile, booking, "booking_changed", input.reason, { actor: "an operator", newStartAt: selection.slot.startAt, newEndAt: selection.slot.endAt, newInviteeTimezone: input.inviteeTimezone, manageUrl, calendarRequired: selection.calendarRequired, ...(from && handover ? { handover: { from: from.name, event: handover } } : {}) }),
+      emails: delegation?.silent ? [] : await this.changeEmails(selection.profile, booking, "booking_changed", input.reason, { ...change, manageUrl }),
     });
     if (outcome === "slot_taken") return { kind: "slot_taken" as const };
     const updated = await this.repository.getById(booking.id);
     return updated ? { kind: "rescheduled" as const, booking: updated } : { kind: "slot_taken" as const };
   }
+
+  /** Every check a move meets before its new time is claimed. It writes nothing. */
+  private async planMove(input: OperatorMove, delegation?: BookingDelegation & { booking: BookingRecord }) {
+    if (!isIsoInstant(input.startAt) || !isCanonicalIanaTimeZone(input.inviteeTimezone)) return { kind: "invalid_timezone" as const };
+    const booking = delegation?.booking ?? await this.repository.getById(input.id);
+    if (!booking || !booking.eventTypeId) return { kind: "not_found" as const };
+    const selection = await this.availability.verifyOperatorSelection(input.toEventTypeId ?? booking.eventTypeId, input.startAt, { overrideNoticeAndHorizon: input.overridePublishedAvailability, belowNotice: input.belowNotice, overridePublishedAvailability: input.overridePublishedAvailability }, new Date(), booking.id, input.durationMinutes, booking.durationMinutes);
+    if (selection.kind !== "valid") return selection;
+    const from = input.toEventTypeId ? await this.profiles.getProfile(booking) : undefined;
+    const handover = input.toEventTypeId ? placeAfterHandover(selection.event, booking) : undefined;
+    if (input.toEventTypeId && (!from || !handover)) return { kind: "location_differs" as const };
+    if (booking.calendarState !== "not_required" && selection.calendarRequired === false) return { kind: "calendar_unavailable" as const };
+    if (delegation && (input.overridePublishedAvailability || selection.calendarRequired !== false ||
+      booking.calendarState !== "not_required")) return { kind: "calendar_unavailable" as const };
+    return { kind: "ready" as const, booking, selection, change: { actor: "an operator", newStartAt: selection.slot.startAt, newEndAt: selection.slot.endAt, newInviteeTimezone: input.inviteeTimezone, calendarRequired: selection.calendarRequired, ...(from && handover ? { handover: { from: from.name, event: handover } } : {}) } };
+  }
+
+  /** The mail an agent's booking would send, after the checks that booking meets. The three drafts write nothing. */
+  async draftCreation(input: OperatorCreationPayload, delegation: BookingDelegation) {
+    const plan = await planOperatorBooking({ repository: this.repository, availability: this.availability }, input, delegation);
+    if (plan.kind !== "ready") return plan;
+    const { selection: { profile, slot: { startAt, endAt }, calendarRequired }, event, invitee } = plan, { inviteeTimezone } = input;
+    const visit = { eventTypeId: event.id, eventTitle: event.title, inviteeName: invitee.name, hostName: profile.name, inviteeTimezone, hostTimezone: profile.timezone,
+      lockedTimezone: event.bookingPolicy?.lockedTimezone ?? null, startAt, endAt, locationType: event.locationType, locationLabel: event.locationLabel, locationValue: event.locationValue, meetingUrl: null };
+    const answers = event.questions.flatMap(({ key, label }) => key && invitee.answers[key] !== undefined ? [{ key, label, value: invitee.answers[key] }] : []);
+    const emails = await this.confirmationEmails({ profile, event, invitee, startAt, endAt, inviteeTimezone, browserTimezone: null, manageToken: draftToken, bookingId: draftToken, calendarRequired });
+    return { kind: "ready" as const, draft: { emails, visit, answers, bookingId: null, manageUrl: this.draftManageUrl() } };
+  }
+
+  async draftMove(input: OperatorMove, delegation: BookingDelegation & { booking: BookingRecord }) {
+    const plan = await this.planMove(input, delegation);
+    if (plan.kind !== "ready") return plan;
+    const { booking, selection: { profile, slot }, change } = plan, manageUrl = this.draftManageUrl(), to = change.handover?.event;
+    const visit = { ...visitOf(booking, profile), ...slot, inviteeTimezone: input.inviteeTimezone, ...(to ? { eventTypeId: to.id, eventTitle: to.title, hostTimezone: profile.timezone,
+      locationType: to.locationType, locationLabel: to.locationLabel, locationValue: to.locationValue } : {}) };
+    return { kind: "ready" as const, draft: { emails: await this.changeEmails(profile, booking, "booking_changed", input.reason, { ...change, manageUrl }), visit, answers: booking.answers, bookingId: booking.id, manageUrl } };
+  }
+
+  async draftCancellation(booking: BookingRecord, reason?: string): Promise<BookingMailDraft | undefined> {
+    const profile = await this.profiles.getProfile(booking);
+    return profile && { emails: await this.changeEmails(profile, booking, "booking_cancelled", reason, { actor: "an operator" }), visit: visitOf(booking, profile), answers: booking.answers, bookingId: booking.id, manageUrl: this.draftManageUrl() };
+  }
+
+  private draftManageUrl() { return new URL(`/manage/${draftToken}`, this.runtime.APP_URL).toString(); }
 
   async markAttendance(id: string, operatorId: string, status: "attended" | "no_show", note: string, delegation?: BookingDelegation & { booking: BookingRecord }) {
     const booking = delegation?.booking ?? await this.repository.getById(id);

@@ -23,6 +23,7 @@ An approved local agent can use its granted tool scopes immediately. The default
 | `POST /mcp` | Discovery, tools, resources, prompts and subscription streams. `paths` can add aliases; the token audience remains the canonical `/mcp` URI. |
 | `/.well-known/oauth-protected-resource` and `/.well-known/oauth-protected-resource/mcp` | Canonical MCP resource, trusted authorization server and scopes. |
 | `POST /api/rer/agent-decisions` | Signed Business pull of public decision projections; see the relay wire below. |
+| `POST /api/rer/native-approval-read`, `POST /api/rer/standing-approvals-read` | Signed Business pulls of one waiting request and of the owner's lasting yeses, [for their Today](ADOPTING.md#show-waiting-requests-in-the-business). |
 | `POST /api/rer/agent-policy` | Signed Business policy envelope; body `{"policy":"<JWS>"}`. |
 | `POST /api/rer/agent-grants` | Installer-issued agent grant; body `{"request":"<JWS>"}` signed by the deployer-set `installer` key ring. Dark without one. |
 | `GET /agents` and `GET /agents/approvals/:id` | Signed-in Agents page and exact pending action. |
@@ -31,7 +32,8 @@ An approved local agent can use its granted tool scopes immediately. The default
 | `GET` / `PUT /agents/api/policy` | Standalone owner policy read and complete-document confirmation; PUT body `{"document":{...}}`. Paired policy is managed by Business. |
 | `GET /agents/api/policy/head` | Paired installation owner only. Compare the committed signed policy and exclusions using [head fingerprints](ADOPTING.md#confirming-a-business-withdrawal). |
 | `POST /agents/api/pause` | Owner local Pause; body `{"paused":true}` or `false`. |
-| `GET /agents/api/approvals[?after=:cursor]`, `GET /agents/api/approvals/:id`, `POST /agents/api/approvals/:id/approve` or `/reject` | Approval history and named-person decisions. The POST body includes the exact saved `revision` and `summary_sha256`. |
+| `GET /agents/api/approvals[?after=:cursor]`, `GET /agents/api/approvals/:id`, `POST /agents/api/approvals/:id/approve` or `/reject` | Approval history and named-person decisions. The POST body includes the exact saved `revision` and `summary_sha256`. `/reject` also takes an optional `reason` of up to 1,000 characters, which the agent reads with the refusal. A decided approval can carry `declined` (`name`, `at`, `reason`) and an executed one `links` to its results. |
+| `GET /agents/standing/:id`, `GET /agents/api/standing[/:id]`, `POST /agents/api/standing/:id/take-back` | The signed-in owner's own [lasting yeses](ADOPTING.md#ask-before-the-first-customer-send) and how to end one. 404 when no tool declares a kind. For a waiting first send, `/approve` also takes `"yes":"once"` or `"standing"`; without it the approval covers that one request. |
 | `GET /agents/api/reviews[?after=:cursor]`, `POST /agents/api/reviews/:id/reviewed`, `/flag` or `/undo` | Review list, person marks and native reversal where supported. |
 
 ### Finding older work
@@ -345,7 +347,8 @@ Admission reservations prevent concurrent calls from exceeding daily policy sums
 | 403 for foreign Origin | Request cannot cross the application's Origin boundary. |
 | 413 | MCP body exceeds the configured byte capacity. `body_too_large` carries `max_bytes` and, when the request declared its length, `sent_bytes`. The credential is checked before the body is read. |
 | 429 `rate_limited`, with `Retry-After` | Per-agent request capacity exceeded. |
-| Tool result `isError:true` | Text content `{code, message, next, ...fields}`; the stable code also sits in the result error metadata; for example `policy_unset`, `policy_unavailable`, `agents_paused`, `policy_blocked`, `self_escalation`, `approval_rejected`, `approval_expired`, `idempotency_conflict` or `revision_conflict`. |
+| Tool result `isError:true` with code `approval_required` (clients before 2026-07-28) | The call waits for a person and has not failed. The text JSON says `status:"pending"` and gives `approval.id`. Send the same call with the same key after the person has answered. `isError` stays, because these clients reject any other result without `structuredContent`. |
+| Any other tool result `isError:true` | Text content `{code, message, next, ...fields}`; the stable code also sits in the result error metadata; for example `policy_unset`, `policy_unavailable`, `agents_paused`, `policy_blocked`, `self_escalation`, `approval_rejected`, `approval_expired`, `idempotency_conflict` or `revision_conflict`. |
 
 The CLI conformance installation intercepts supported mail-provider requests only at the paid network edge; native invitation authorization and database effects still run. Other outbound effects are refused unless the adopter supplies its network adapter.
 

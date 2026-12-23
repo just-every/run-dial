@@ -44,6 +44,8 @@ export async function eventVisible(rt: Runtime, principal: Principal, event: Age
     const saved = JSON.parse(row.saved)
     return (await matchingRefs(rt, person, saved.principal.person.id, saved.reviewers)).length > 0
   }
+  if (event.uri.startsWith(`${rt.options.origin}/agents/standing/`))
+    return !!await rt.options.db.prepare('SELECT 1 FROM agent_door_standing_approvals WHERE id=? AND native_owner=?').bind(event.uri.split('/').pop(), person.id).first()
   if (event.uri.startsWith(`${rt.options.origin}/agents/policy/`)) return !!businessRole(rt.options.people, person)
   return await rt.options.eventVisible?.(event, principal) ?? false
 }

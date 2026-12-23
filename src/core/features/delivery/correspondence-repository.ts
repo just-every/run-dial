@@ -4,11 +4,13 @@ import { isPerson, peopleSql, personOfBooking } from "../../shared/people-sql";
 import type { RuntimeEnvironment } from "../../shared/runtime-env";
 import { invitationManageUrl } from "../bookings";
 
-type BookingTemplateRow = {
-  config: string | null; eventTypeId: string | null; eventTitle: string; inviteeName: string; hostName: string;
+/** What a business's own words can name about one visit. */
+export type VisitFacts = {
+  eventTypeId: string | null; eventTitle: string; inviteeName: string; hostName: string;
   inviteeTimezone: string; hostTimezone: string; lockedTimezone: string | null;
   startAt: string; endAt: string; locationType: string; locationLabel: string; locationValue: string; meetingUrl: string | null;
 };
+export type VisitAnswer = { key: string; label: string; value: string | string[] };
 export type BookingCorrespondence = { config: CorrespondenceConfig; configured: boolean; invitationManageUrl?: string; values: CorrespondenceValues; questions: CorrespondenceQuestion[] };
 
 export class BookingCorrespondenceRepository {
@@ -25,32 +27,39 @@ export class BookingCorrespondenceRepository {
       LEFT JOIN booking_correspondence retained ON retained.booking_id=b.id
       LEFT JOIN booking_presentation presentation ON presentation.booking_id=b.id
       WHERE b.id=? AND o.id=?`)
-      .bind(bookingId, occurrenceId).first<BookingTemplateRow>();
+      .bind(bookingId, occurrenceId).first<VisitFacts & { config: string | null }>();
     if (!row || row.config === null && !runtime) return undefined;
-    const [answers, questions] = await Promise.all([
-      this.binding.prepare(`SELECT question_key AS key,question_label AS label,value_json AS value FROM booking_answers WHERE booking_id=? ORDER BY created_at`).bind(bookingId).all<{ key: string; label: string; value: string }>(),
-      this.binding.prepare(`SELECT COALESCE(public_key,'q_'||id) AS key,label,private FROM event_questions WHERE event_type_id=? ORDER BY position`).bind(row.eventTypeId).all<{ key: string; label: string; private: number }>(),
-    ]);
+    const { config, ...facts } = row;
+    const answers = await this.binding.prepare(`SELECT question_key AS key,question_label AS label,value_json AS value FROM booking_answers WHERE booking_id=? ORDER BY created_at`).bind(bookingId).all<{ key: string; label: string; value: string }>();
+    const written = await this.compose(config, facts, answers.results.map(answer => ({ ...answer, value: JSON.parse(answer.value) as string | string[] })));
+    return runtime && written.config.invitationManageLinkEnabled ? { ...written, invitationManageUrl: await invitationManageUrl(bookingId, runtime) } : written;
+  }
+
+  /** The business's saved words for a visit that is not saved yet, or undefined when it has none.
+   * `bookingId` is the booking this would change. It keeps words of its own when its event type is gone. */
+  async draft(facts: VisitFacts, answers: VisitAnswer[], bookingId: string | null): Promise<BookingCorrespondence | undefined> {
+    const config = await this.binding.prepare(`SELECT COALESCE((SELECT templates_json FROM event_correspondence WHERE event_type_id=?),
+      (SELECT templates_json FROM booking_correspondence WHERE booking_id=?)) AS config`).bind(facts.eventTypeId, bookingId).first<string | null>("config");
+    return config === null ? undefined : this.compose(config, facts, answers);
+  }
+
+  private async compose(saved: string | null, facts: VisitFacts, answers: VisitAnswer[]): Promise<BookingCorrespondence> {
+    const questions = await this.binding.prepare(`SELECT COALESCE(public_key,'q_'||id) AS key,label,private FROM event_questions WHERE event_type_id=? ORDER BY position`).bind(facts.eventTypeId).all<{ key: string; label: string; private: number }>();
     // Without a current event, answer privacy cannot be inferred. Mail still uses
     // the invitee's own snapshots; shared calendar defaults include no answers.
     const metadata = questions.results.length ? questions.results.map(question => ({ ...question, private: question.private === 1 }))
-      : answers.results.map(answer => ({ key: answer.key, label: answer.label, private: true }));
-    const answerValues = Object.fromEntries(answers.results.map(answer => {
-      const parsed: string | string[] = JSON.parse(answer.value);
-      return [answer.key, Array.isArray(parsed) ? parsed.join(", ") : parsed];
-    }));
+      : answers.map(answer => ({ key: answer.key, label: answer.label, private: true }));
+    const answerValues = Object.fromEntries(answers.map(({ key, value }) => [key, Array.isArray(value) ? value.join(", ") : value]));
     // Newly added questions have no answer on an older booking; absence is explicit.
     for (const question of metadata) if (!Object.hasOwn(answerValues, question.key)) answerValues[question.key] = "Not answered";
-    const zone = row.lockedTimezone ?? row.inviteeTimezone;
-    const config = row.config === null ? defaultCorrespondenceConfig() : JSON.parse(row.config) as CorrespondenceConfig;
-    return { config, configured: row.config !== null,
-      invitationManageUrl: runtime && config.invitationManageLinkEnabled ? await invitationManageUrl(bookingId, runtime) : undefined,
+    const zone = facts.lockedTimezone ?? facts.inviteeTimezone;
+    return { config: saved === null ? defaultCorrespondenceConfig() : JSON.parse(saved) as CorrespondenceConfig, configured: saved !== null,
       questions: metadata, values: {
-      "invitee full name": row.inviteeName, "invitee first name": row.inviteeName.trim().split(/\s+/u)[0],
-      "host name": row.hostName, "event name": row.eventTitle,
-      "date and time": formatTimeRange(row.startAt, row.endAt, zone, Boolean(row.lockedTimezone)),
-      duration: `${(Date.parse(row.endAt) - Date.parse(row.startAt)) / 60_000} minutes`,
-      location: row.locationType === "google_meet" ? row.meetingUrl ?? "Meeting link pending" : `${row.locationLabel}: ${row.locationValue}`,
+      "invitee full name": facts.inviteeName, "invitee first name": facts.inviteeName.trim().split(/\s+/u)[0],
+      "host name": facts.hostName, "event name": facts.eventTitle,
+      "date and time": formatTimeRange(facts.startAt, facts.endAt, zone, Boolean(facts.lockedTimezone)),
+      duration: `${(Date.parse(facts.endAt) - Date.parse(facts.startAt)) / 60_000} minutes`,
+      location: facts.locationType === "google_meet" ? facts.meetingUrl ?? "Meeting link pending" : `${facts.locationLabel}: ${facts.locationValue}`,
       "manage link": "", message: "", answers: answerValues,
     } };
   }

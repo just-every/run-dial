@@ -684,6 +684,12 @@
       "name": "0113_booking_messages.sql",
       "sha256": "14b869bca741cc63e1c4ff4bac2a342b1c56e3e3be76a891dd383680a2eeefa5",
       "sql": "-- The message, call note or other request that led to a booking or change, as the\n-- tool that holds it names it: {\"reference\": text, \"link\": https URL, optional}.\n-- NULL where nobody named one. No text of the message is kept here.\nALTER TABLE booking_history ADD COLUMN message_json TEXT CHECK (message_json IS NULL OR (\n  json_valid(message_json) AND json_type(message_json, '$.reference') IS 'text'\n  AND (json_type(message_json, '$.link') IS NULL OR json_extract(message_json, '$.link') LIKE 'https://%')));\nCREATE INDEX booking_history_message_idx ON booking_history(json_extract(message_json, '$.reference')) WHERE message_json IS NOT NULL;\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0114_agent_standing_approvals.sql",
+      "sha256": "49d58abec9f02597edb30cc138c434c4e6b9275faaccd8d20c0685c35f7ee295",
+      "sql": "-- The owner's lasting yes to one kind of customer send. Only adds: one table, one index, one trigger. Safe to run\n-- again and to renumber. A row changes once, when it is taken back.\nCREATE TABLE IF NOT EXISTS agent_door_standing_approvals (\n  id TEXT PRIMARY KEY NOT NULL,\n  business TEXT NOT NULL,\n  installation TEXT NOT NULL,\n  owner TEXT NOT NULL,\n  native_owner TEXT NOT NULL,\n  surface TEXT NOT NULL,\n  rule TEXT NOT NULL,\n  classes TEXT NOT NULL CHECK(json_valid(classes)),\n  granted_at TEXT NOT NULL,\n  granted_by_approval TEXT NOT NULL,\n  revoked_at TEXT,\n  revoked_by TEXT\n) WITHOUT ROWID;\nCREATE UNIQUE INDEX IF NOT EXISTS agent_door_standing_active\n  ON agent_door_standing_approvals(business, installation, surface) WHERE revoked_at IS NULL;\nCREATE TRIGGER IF NOT EXISTS agent_door_standing_revoke_only\n  BEFORE UPDATE ON agent_door_standing_approvals\n  WHEN OLD.revoked_at IS NOT NULL OR NEW.revoked_at IS NULL OR NEW.revoked_by IS NULL\n    OR NEW.id IS NOT OLD.id OR NEW.business IS NOT OLD.business OR NEW.installation IS NOT OLD.installation\n    OR NEW.owner IS NOT OLD.owner OR NEW.native_owner IS NOT OLD.native_owner OR NEW.surface IS NOT OLD.surface\n    OR NEW.rule IS NOT OLD.rule OR NEW.classes IS NOT OLD.classes OR NEW.granted_at IS NOT OLD.granted_at\n    OR NEW.granted_by_approval IS NOT OLD.granted_by_approval\n  BEGIN SELECT RAISE(ABORT,'standing_approval_immutable'); END;\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

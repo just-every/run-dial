@@ -9,6 +9,8 @@ export const exported = [
   ...importExported,
   // Durable agent attribution is history; agent execution and replay authority stay excluded.
   "agent_door_audit", "agent_door_retired_refs", "agent_door_access_revocations", "bs_retired",
+  // What the owner lets agents send without asking. A row counts only on the installation it was given on.
+  "agent_door_standing_approvals",
   "api_credentials", "api_oauth_applications", "api_oauth_grants", "api_hosts", "api_event_hosts", "api_credential_audit", "workflow_rules",
   "teams", "team_event_types", "routing_forms", "routing_submissions", "webhook_subscriptions", "webhook_deliveries",
   "analytics_settings", "analytics_connections", "analytics_deliveries",

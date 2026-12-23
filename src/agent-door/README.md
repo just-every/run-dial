@@ -5,8 +5,8 @@ verb with its scope, possible classes and contract clauses.
 
 Dial mounts one copied `createAgentDoor` in the production Worker, inside native
 archive admission and ahead of application authentication and setup redirects.
-The CLI is `rer-v0.2.273`. The door is the newer copy of `rer-v0.2.275`, Base
-commit `f3aeeb683874861ddaa0166e51dd2e4f1f1e34ed`. The copy record acknowledges
+The CLI and the door are both `rer-v0.2.278`, Base commit
+`8a5c7310c9b7404551e078050b19ea5224831b74`. The copy record acknowledges
 Dial's native receipt admission, event visibility and unit fixture adaptations,
 its handling of approvals saved before migration 0108, the personal text that a
 decided approval withholds, and its words for a
@@ -277,7 +277,8 @@ When a mail, a chat or a call asks for the booking or change:
 Telling people is part of each decision. A booking, move or cancellation that
 sends counts its recipients under the `external` class, so the owner decides in
 company policy whether agents' bookings may email people. A rule for `*` answers
-that class too. An approver sees who will be emailed.
+that class too, after the owner's [first yes](#the-owners-first-yes). An approver
+sees who will be emailed and the words that go out.
 
 Until company policy answers `external`, the three actions still work and send
 nothing, as they did before 0.5.22. `notices.ownerDecision` then names the class
@@ -312,6 +313,35 @@ The built journeys in `tests/agent-door/scheduling-policy.test.mjs` and
 `tests/agent-door/booking-opportunity.test.mjs` cover this path, and
 `tests/agent-door/customer-told.test.mjs` follows the mail.
 `tests/agent-door/message-to-booking.test.mjs` goes from a message to a booking.
+
+### The owner's first yes
+
+The first time an agent would email a client in the company's name, it waits for
+the owner, also under an open rule for `*`. The owner reads the message as it
+will go out, without the client's private links, and whom it reaches. They say
+No, yes to this one only, or a lasting yes. A lasting yes covers one kind:
+
+| Kind | What later calls may do without asking |
+| --- | --- |
+| `dial.booking.confirm` | Book a client into a free published event type. Dial emails the confirmation, a private link and the reminders. |
+| `dial.booking.move` | Move a booking or give it to another person here. Dial emails the client and their guests the new time and the reason. |
+| `dial.booking.cancel` | Cancel a booking. Dial emails the client and their guests that it is cancelled and the reason. |
+
+- The owner takes a lasting yes back on `/agents`. The next call waits again. Stop
+  and Pause end agents' work whether or not a yes stands.
+- A company policy rule that names `external` and says `autonomous` or `review`
+  is the yes already. A rule for `*` alone, or a rule with an approver, is not:
+  `*` keeps the first ask and an approver decides each time as before.
+- Nothing is asked when no client hears: with `notify: false`, for a person who
+  asked for no mail, and for a message that already made its booking.
+- What a client books, moves or cancels on the page is their own act and needs
+  no yes.
+- A time that cannot be booked is refused before the owner is asked. The request
+  holds no time. If the time goes while it waits, the yes books nothing.
+- `tools/list` says per kind in `_meta["com.runeditrun/standing"]` whether the
+  next call will wait (`needed`) or not (`standing`, `not_needed`).
+
+`tests/agent-door/first-yes.test.mjs` follows this at the built Worker.
 
 ## Waiting for a yes
 

@@ -6,6 +6,7 @@ import { describeTool } from './registry.ts'
 import { cache, challenge, rpcError, rpcResult, type Rpc } from './wire.ts'
 import { checkRead } from './saved-authority.ts'
 import { said } from './explain.ts'
+import { standingNotice } from './standing.ts'
 
 export type DiscoveryPrincipal = Pick<ToolContext, 'person' | 'agent' | 'scopes' | 'consent' | 'clientId'> & Readonly<Pick<Principal, 'source'>>
 
@@ -32,7 +33,13 @@ export async function toolList(rt: Runtime, state: PolicyState, principal: Princ
     try { await checkRead(rt, principal, state.revision) }
     catch { return rpcError(rpc.id, -32001, said(rt, 'unauthenticated'), 401, challenge(rt)) }
   }
-  return rpcResult(rpc, { ...cache, tools: tools.map(describeTool) })
+  return rpcResult(rpc, { ...cache, tools: await Promise.all(tools.map(async tool => {
+    const described = describeTool(tool)
+    if (!tool.standing) return described
+    // The agent learns here, before it calls, whether the owner's yes is still missing.
+    const { kinds, text } = await standingNotice(rt, state, tool, principal)
+    return { ...described, description: `${described.description} ${text}`, _meta: { ...described._meta, 'com.runeditrun/standing': kinds } }
+  })) })
 }
 
 /** Subscriptions can only observe names under current policy. */

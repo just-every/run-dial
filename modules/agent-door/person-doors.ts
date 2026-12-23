@@ -6,6 +6,7 @@ import { ownerHead } from './policy-head.ts'
 import { localPolicy, policyState, publicState } from './policy-store.ts'
 import { approvalDoor } from './approvals.ts'
 import { reviewDoor } from './reviews.ts'
+import { standingDoor } from './standing-wire.ts'
 import { auditPage } from './audit.ts'
 import { installerGrants, revokeInstallerGrants } from './installer-grants.ts'
 
@@ -57,6 +58,8 @@ export async function personDoor(rt: Runtime, request: Request): Promise<Respons
   }
   const approval = /^\/agents\/api\/approvals(?:\/([^/]+)(?:\/(approve|reject))?)?$/.exec(path)
   if (approval) return approvalDoor(rt, request, person, approval[1], approval[2])
+  const standing = /^\/agents\/api\/standing(?:\/([^/]+)(?:\/(take-back))?)?$/.exec(path)
+  if (standing) return standingDoor(rt, request, person, standing[1], standing[2])
   const review = /^\/agents\/api\/reviews(?:\/([^/]+)(?:\/(reviewed|flag|undo))?)?$/.exec(path)
   if (review) return reviewDoor(rt, request, person, review[1], review[2])
   return error('not_found', 404)

@@ -109,9 +109,9 @@ They are outside this door refresh. Native runtime source is distinct from the
 published CLI pin, and neither is evidence that optional families are complete.
 
 The agent door and its access-revocation helper are refreshed to Base commit
-`f3aeeb683874861ddaa0166e51dd2e4f1f1e34ed`, `rer-v0.2.275`, so that a request
-for a person outlives the bearer that asked. The CLI pin, mail and sign-in stay
-at rer 0.2.273. Kept adaptations: native receipt
+`8a5c7310c9b7404551e078050b19ea5224831b74`, `rer-v0.2.278`, so that the first
+message an agent sends a client waits for the owner's yes. The CLI pin is the
+same release. Mail and sign-in stay at the copy described below. Kept adaptations: native receipt
 admission (`pipeline.ts`, `types.ts`; a person-approved write is collected by a
 later bearer, whose consent differs), event visibility (`events.ts`,
 `types.ts`) and the unit fixture (`tests/runtime.mjs`). Added: approvals saved
@@ -121,11 +121,13 @@ tool takes (`schema-words.ts`, `json-schema.ts`, `arguments.ts`). A decided
 approval withholds text about a person whom only their address named, because
 person erasure could not find it again (`held-payload.ts`). Migration
 0108 carries Base's `saved-authority.sql` and `business-stop.sql`, marking
-unexpired earlier approvals instead of closing them.
+unexpired earlier approvals instead of closing them. Migration 0114 is a byte copy
+of Base's `schema/standing-approvals.sql`.
 The packaged conformance journey is the recorded one, so `rer verify` and
 `scripts/ci-verify.mjs` both check this door.
 
-`modules/mail` and `modules/operator-auth` move to the same commit together, so
+`modules/mail` and `modules/operator-auth` moved together to Base commit
+`f3aeeb683874861ddaa0166e51dd2e4f1f1e34ed`, `rer-v0.2.275`, so
 a message can say its `kind` and a sign-in link says `auth`. Dial keeps its own
 `service.mjs`, `index.d.mts`, `accounts/store.mjs` and
 `identity/email-link/index.mjs`. It leaves out Business Open, which needs a

@@ -21,7 +21,14 @@ function handoverConfig({ config, questions }: BookingCorrespondence) {
     rescheduleBody: rescheduleBody ?? `${defaultCorrespondenceTemplates(questions).confirmationBody}\n\n{message}` } };
 }
 
-export function templatedMail(payload: Record<string, unknown>, kind: "confirmation" | "reschedule" | "cancellation" | "reminder" | "rescheduleRequest" | "rescheduleRequestReminder", data: BookingCorrespondence, manageUrl: string, brand?: MailBrand) {
+/** The mail in the business's saved words. Dial's own words stay where it saved none, and in a Spanish confirmation it has not rewritten. */
+export function inBusinessWords(payload: Record<string, unknown>, kind: Parameters<typeof templatedMail>[1], data: BookingCorrespondence | undefined, manageUrl: string, brand?: MailBrand) {
+  const localizedBuiltIn = kind === "confirmation" && payload.confirmationLanguage === "es"
+    && !data?.config.templates.confirmationSubject && !data?.config.templates.confirmationBody;
+  return data && !localizedBuiltIn ? templatedMail(payload, kind, data, manageUrl, kind === "confirmation" ? brand : undefined) : payload;
+}
+
+function templatedMail(payload: Record<string, unknown>, kind: "confirmation" | "reschedule" | "cancellation" | "reminder" | "rescheduleRequest" | "rescheduleRequestReminder", data: BookingCorrespondence, manageUrl: string, brand?: MailBrand) {
   const template = payload.mailTemplate as { reason?: unknown } | undefined;
   const values = { ...data.values, "manage link": manageUrl, message: typeof template?.reason === "string" ? template.reason : typeof payload.changeReason === "string" ? payload.changeReason : "" };
   const handover = kind === "reschedule" && typeof payload.personChanged === "string" ? payload.personChanged : undefined;

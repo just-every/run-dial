@@ -1,6 +1,6 @@
 import type { MailBrandReader } from "./mail-brand";
 import type { AnalyticsDelivery } from "../analytics";
-import { templatedCalendar, templatedMail } from "./correspondence";
+import { inBusinessWords, templatedCalendar } from "./correspondence";
 import { reminderMessage } from "./reminders";
 import type { CalendarConnectionService } from "../calendar-connection";
 import { ProviderFailure } from "../../platform/calendar";
@@ -256,9 +256,7 @@ export class ProviderDeliveryService {
             return undefined;
           }
         }
-        const localizedBuiltIn = kind === "confirmation" && payload.confirmationLanguage === "es"
-          && !data?.config.templates.confirmationSubject && !data?.config.templates.confirmationBody;
-        if (data && !localizedBuiltIn) payload = templatedMail(payload, kind, data, await this.currentInviteeManageUrl(record, now), kind === "confirmation" ? brand : undefined);
+        if (data) payload = inBusinessWords(payload, kind, data, await this.currentInviteeManageUrl(record, now), brand);
       }
     }
     const message = toMailMessage(frozen ?? { ...payload, kind: answerKind(record, payload) }, providerKey);

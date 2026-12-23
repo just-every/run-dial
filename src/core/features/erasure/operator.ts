@@ -45,6 +45,8 @@ export async function eraseRemovedOperator(db:D1Database,target:{id:string;email
     {sql:`UPDATE calendar_connections SET account_email=NULL WHERE ${emailFoldSql("account_email") }=?`,params:[email]},
     {sql:`UPDATE api_hosts SET notice_email=NULL WHERE ${emailFoldSql("notice_email")}=?`,params:[email]},
     {sql:"UPDATE anonymized_audit SET actor_id=NULL WHERE actor_id=?",params:[target.id]},
+    // A lasting yes ends with the owner who gave it, and its rows cannot be rewritten.
+    {sql:"DELETE FROM agent_door_standing_approvals WHERE native_owner=? OR revoked_by=?",params:[target.id,target.id]},
     ...await deleteRows(db,fence,"person_erasure_locks","email=? AND receipt_id IS NULL",[email]),
     {sql:"DELETE FROM rer_erasure_guard",params:[]}, erasureAuthority(actor),
   ];

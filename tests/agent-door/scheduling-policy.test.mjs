@@ -5,6 +5,7 @@ import { errorCode } from "../../modules/agent-door/conformance/protocol.mjs";
 import { contract } from "../contract.mjs";
 import { at as wallTime, capacityFixture, monday, zone } from "./capacity-fixture.mjs";
 import { eventInput, profile } from "./native-owner.mjs";
+import { openPolicy } from "./open-policy.mjs";
 import { reportRuntime } from "./report-runtime.mjs";
 
 const write = args => ({ ...args, idempotency_key: randomUUID() });
@@ -56,7 +57,7 @@ contract(["AGENT-001", "BOOK-002", "BOOK-009", "BOOK-011"], "signed scheduling c
     await refused("revision_conflict", create, { ...input(12), expected_revision: "obsolete" }, "book");
     await r.adopt(policy([{ id: "live", class: "live", do: "autonomous" }]));
     await refused("policy_unset", create, args, "book");
-    await r.adopt(autonomousPolicy());
+    await r.adopt(openPolicy());
     const first = await ok(create, args, "book");
     assert.equal(first.state, "confirmed");
     assert.equal((await diagnose()).valid, false);
@@ -132,11 +133,11 @@ contract(["AGENT-001", "EVENT-008", "BOOK-008"], "elected approval waits for a p
     await r.adopt(policy([{ id: "block", class: "*", do: "blocked" }]));
     assert.equal((await r.decide(pending)).body.approval.state, "refused");
     assert.equal(errorCode(await call("bookings.cancel", change, "cancel")), "policy_blocked");
-    await r.adopt({ ...policy([{ id: "review", class: "*", do: "review" }]), reviewers: ["sponsor"] });
+    await r.adopt({ ...policy(["*", "external"].map(id => ({ id: id === "*" ? "review" : "review-mail", class: id, do: "review" }))), reviewers: ["sponsor"] });
     const reviewed = await call("bookings.cancel", write(target(booked)), "cancel");
     assert.equal(reviewed.decision.disposition, "review");
     assert.equal(reviewed.result.structuredContent.state, "cancelled");
-    await r.adopt(autonomousPolicy());
+    await r.adopt(openPolicy());
     const approval = { id: r.event.id, approval: { required: true, windowHours: 24 } };
     await ok("event.save_approval", write(approval), "write");
     const disable = write({ ...approval, approval: { required: false } });

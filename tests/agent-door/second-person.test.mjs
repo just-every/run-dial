@@ -5,6 +5,7 @@ import { autonomousPolicy } from "../../modules/agent-door/conformance/crypto.mj
 import { errorCode } from "../../modules/agent-door/conformance/protocol.mjs";
 import { contract } from "../contract.mjs";
 import { eventInput } from "./native-owner.mjs";
+import { openPolicy } from "./open-policy.mjs";
 import { reportRuntime } from "./report-runtime.mjs";
 
 const zone = "Europe/London", joss = "joss@example.invalid", address = name => `${name.toLowerCase()}@example.invalid`;
@@ -44,7 +45,7 @@ contract(["TEAM-001", "AGENT-001", "NOTIFY-001"], "an agent runs a second person
     const first = { ...person("ines", "Ines Varga"), why: "The clinic opens on Monday.", idempotency_key: randomUUID() };
     assert.ok((await approve(await call("profile.save", first))).includes("Reason given: The clinic opens on Monday."), "the owner sees why");
     const saved = await ok("profile.save", first);
-    await r.adopt(autonomousPolicy());
+    await r.adopt(openPolicy());
     const second = await write("people.add", person("joss", "Joss Amin"));
     assert.deepEqual([second.noticeEmail, await ok("profile.save", first)], [null, saved]);
     await refused("profile.save", person("ines", "Ines Varga"), "person_required");

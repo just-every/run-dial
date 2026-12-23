@@ -143,9 +143,173 @@ Run the focused proof from Base with the pinned workspace installed. The
 node --test --test-concurrency=1 --test-name-pattern='deltas plus relay' modules/agent-door/tests/schema-upgrade.test.ts
 ```
 
+## Show people what they decide
+
+The approval page puts the words a request sends or publishes first, with
+their line breaks. Give them as `text` in the tool's `summary`:
+
+```ts
+summary: args => ({ target: { id: args.chat, name: args.customer }, text: args.body, items: ['Channel: website'] })
+```
+
+- Without `text`, an item with a line break or more than 160 characters is
+  shown as the words. Tools that already pass the words as an item keep working.
+- Name the record in `target.name`. The page and the activity list use it.
+  Record ids in brackets after a label move to Details.
+- To link the result, return a resource whose `uri` is `https` or on the
+  app's own origin. Other schemes are not linked.
+- Waiting requests with the same tool and agent are offered on one page. Each
+  tick is a separate approval with its own revision and summary hash.
+- One approval releases one request. Nothing stands afterwards, except a lasting
+  yes to a kind of [customer send](#ask-before-the-first-customer-send).
+
+To take this into an existing copy, refresh the whole `agent-door` module and
+then add `text` in the tools that send words. There is no migration. A request
+that was already waiting when its tool's summary changed answers
+`approval_evidence_changed` and the agent has to ask again, so decide waiting
+requests first. To undo, restore the previous files. A decline reason stays in
+the saved request and older doors ignore it.
+
+## Ask before the first customer send
+
+A tool can declare that some of its calls write to a company's customers in a
+new way. The first call of each kind then waits for the owner, also where
+company policy lets it run. The owner chooses a lasting yes, or a yes to this
+one only. A tool that declares nothing is never held this way.
+
+```ts
+standing: {
+  words: {
+    'outreach.email.first': 'Agents may send a first email to somebody who never wrote to us.',
+    'outreach.email.reply': 'Agents may answer somebody who wrote to us first.',
+  },
+  async kind({ thread, campaign }) {
+    if (await campaignApproved(campaign)) return null
+    return await customerWroteFirst(thread) ? 'outreach.email.reply' : 'outreach.email.first'
+  },
+},
+```
+
+- `words` holds one sentence per kind. The owner reads it beside the button,
+  and it says all that a lasting yes allows. Name a kind once in the app. A
+  lasting yes stands for the name, so give a kind a new name when what it
+  allows grows. Rewording a sentence also closes the requests that wait on it
+  (`approval_evidence_changed`).
+- `kind` names the kind of this call from the tool's own records. Never take the
+  answer from an argument the agent sets. Give an answer to somebody who wrote
+  first its own kind, or return `null` to let policy alone decide it. Return
+  `null` for a step in something the owner already approved, and for a call that
+  sends nothing. A name missing from `words` fails the call.
+- Classify the send as `external`. Only silence keeps the first ask: the door
+  asks where the call would run and no rule names `external` and lets it. A `*`
+  rule names no customer sends, whatever limit, counterparty or direction it
+  carries, and also when it says `review`. A rule that names `external` and says
+  `autonomous` or `review` is the owner's yes already, for every kind: nothing is
+  held and no lasting yes is written. Such a rule for one seed, specialist or
+  agent answers for that one alone. Without the rule the door asks again, unless
+  a lasting yes stands. Look at the `external` rules already in place: the policy
+  form and per-class Business settings write them.
+- Policy still decides first: an approval rule, block or company policy hold
+  keeps deciding, and the door does not add its own question. Under a `*` rule
+  that says `review`, calls on a lasting yes are still reviewed afterwards.
+- A lasting yes begins with the send it was given for. Where the door or the tool
+  then refuses that send, the lasting yes ends with it.
+- Add `once: true` when a yes to these kinds must never last.
+- Put `ctx.standing` in the write that sends, when it is set:
+  `... WHERE ${ctx.standing.sql}` with `ctx.standing.values`. A take-back that
+  lands first then stops that write. The door checks once itself, as the call starts.
+
+The owner sees what stands on `/agents` and takes it back there. The row counts
+for one Business and installation, while the person who gave it is the owner.
+Under a new owner it no longer counts and the next one asks them.
+Agents read `_meta["com.runeditrun/standing"]` in `tools/list` before they call:
+`needed`, `standing`, `not_needed` (policy names it), `each_time` or `policy` per
+kind. Afterwards the receipt's `yes` is `once` or `standing`.
+
+To take this into an existing copy, refresh the whole `agent-door` module and
+apply [`schema/standing-approvals.sql`](schema/standing-approvals.sql) (reference
+migration `0053_agent_standing_approvals.sql`) in a new numbered migration
+**before** the new files run. It only adds one table, one index and one trigger,
+and can run again. A copy that already has this table keeps its rows. Add
+`agent_door_standing_approvals` to the erasure map as in
+`default-seed/src/agent-door/erasure.ts`. Where the map retires operator
+references, erasing the owner deletes the rows they gave.
+Archives carry the rows, so restoring an older one brings back the yeses it
+held. Look at `/agents` after a restore. Then declare `standing`.
+
+Without the table, a tool that declares `standing` sends nothing: those sends
+fail, and so do `tools/list` and `/agents`.
+
+A request that already waits when the app is updated is approved as before,
+unless the update changes what its summary says, for example by moving the words
+from `items` to `text`. That one answers `approval_evidence_changed` and the
+agent asks again.
+
+Conformance (`rer verify`) answers the first ask once, as the person, and checks
+that nothing changed before the yes. Its other phases then state a rule that
+names `external`. An earlier rer fails a tool that declares kinds at its first
+send, so pin rer 0.2.277 or later with the declaration.
+
+To undo, remove `standing` from the tools: policy alone decides again and saved
+rows have no effect. Keep the new migration and the erasure map entry. If you
+restore the older door files instead, on the same store: a first send that waits
+answers `approval_evidence_changed`; new sends run as policy says, with no first
+ask; lasting yes rows stay, unseen, and count again after the next update; and
+the audit counts the calls that were held as differing from policy.
+
+## Show waiting requests in the Business
+
+A copy paired with a Business can put a request that waits for the owner on
+their Today, and list the lasting yeses they gave. The door does it for every
+tool: a tool adds no code. The owner still answers and takes back here.
+
+1. The held answer carries `business_request`, also under
+   `_meta["com.runeditrun/business-request"]`: `tool` names the Business tool and
+   `arguments` are ids, digests and classes, never the words. The agent passes
+   them on unchanged. The same call with the same key returns them again. The
+   field is absent when somebody other than the owner has to answer, or when no
+   Business asked. It is not only for customer sends: every held call that only
+   the owner can answer has it, also in a tool that declares no kinds. A Business
+   that does not know these arguments refuses them; the request waits here as
+   before and nothing is lost.
+2. The Business reads the request with a signed pull,
+   `POST /api/rer/native-approval-read`. With the header `Rer-Business-Today: v1`
+   the answer also has `classes`, and while it waits `ask`: `title`, `subject`,
+   `to`, `text`, `lines`, `more` and `allows`, taken from the tool's `title`,
+   `summary` and `standing.words`. Put what goes out in the summary's `text`, and
+   whom it goes to in `recipients`: this is what the owner reads. Long words are
+   cut and marked `more`. Name each kind `<seed>.<name>` with letters, digits,
+   `-`, `_` and dots only, or the Business cannot list this copy's lasting yeses.
+3. `state` is `pending` until it is decided, then how it ended. `standing` says
+   whether a lasting yes is on offer under the policy in force. `ended` means a yes
+   can no longer carry it out. In the first minute after a yes, while the call is
+   still being carried out, the read answers 404: a yes that could not start
+   the call is given back and the request waits again. `standing` is true only
+   where the send would accept a lasting yes: with a daily limit used up, or a
+   company rule holding the act, the yes is for this one only. The approval page
+   here can still show the lasting choice then; pressing it says the effect
+   changed, and the request keeps waiting.
+4. `POST /api/rer/standing-approvals-read` lists the lasting yeses in force, with
+   `words` and `classes` under the same header. It lists none where a policy rule
+   names `external` and lets it go, because that rule is the owner's yes. It
+   answers 404 when no tool declares a kind.
+
+Both reads are for this Business, installation and owner only, last a minute and
+change nothing. While the Business or this copy is stopped, waiting requests are
+unavailable. A request your erasure map removed can no longer be read, so it may
+stay on Today until its deadline.
+
+To take this into an existing copy, refresh the whole `agent-door` module and
+route on `isAgentDoorPath(path)` from its index in place of a list of paths, as
+in `default-seed/src/server.ts`. A copy that keeps its own list must add the two
+paths above, or the Business cannot read them. There is no migration. Requests
+that were already waiting have no `business_request` and are answered on
+`/agents`. To undo, restore the previous files: waiting requests keep their
+deadline and are answered on `/agents`.
+
 ## Read approval and activity outcomes
 
-“Approved. Tool returned a result” means the decision passed and the call
+“Approved. The action ran” means the decision passed and the call
 returned a result. That result can still report unknown delivery. A failed
 call can also leave a change at the destination, for example when a write
 succeeds but the reply fails validation. Neither status establishes delivery
@@ -575,7 +739,9 @@ the [discovery error](README.md#errors-and-capacity) before reading the list.
 ### Let a request wait for 30 days
 
 From rer 0.2.275 a request outlives the bearer that asked for it, and the door
-accepts and advertises day-long Business bearers. There is no migration. Refresh
+accepts and advertises day-long Business bearers. A door from rer 0.2.262 or
+later needs no migration; an older one adds one (see "Saved Business
+approvals"). Refresh
 all of `modules/agent-door` with `modules/agent-access-revocation`, rebuild and
 deploy. In a copy with its own edits, merge these together: `bearer-lifetime.ts`
 (new), `credentials.ts`, `index.ts`, `transport.ts`, `native-write.ts`,
@@ -594,7 +760,11 @@ deploy. In a copy with its own edits, merge these together: `bearer-lifetime.ts`
   expired stays expired and the agent must ask again.
 - To undo, put the earlier copies back. Under the earlier door a yes given after
   the asking bearer expired closes the request as `approval_authority_lost`.
-  Nothing runs and the agent must ask again.
+  Nothing runs and the agent must ask again. An app that came from a door older
+  than rer 0.2.262 and goes back to it reads the stored policy as another head
+  and refuses agents (`policy_unavailable`) until a new policy arrives. To repair
+  it, once the old version serves, run
+  `UPDATE agent_door_state SET envelope=json_remove(envelope,'$.receipt_sha256') WHERE id=1`.
 
 Check with `rer verify`. The conformance run fails a door that does not
 advertise the lifetime (`BASE-AGENT-004.3.day.advertised`).
@@ -756,7 +926,9 @@ The tagged schemas in `rer-v0.2.93` and `rer-v0.2.94` are identical.
 `rer-v0.2.95` adds erasure/replay custody (reference migrations `0038` and
 `0039`). `rer-v0.2.96` adds the relay (`0040`). The current source additionally
 needs policy-reference suppression (`0041`), relay privacy (`0043`), installer
-grants (`0048`), access revocations (`0049`), review versions (`0051`) and [saved approvals](#saved-business-approvals) (`0052`).
+grants (`0048`), access revocations (`0049`), review versions (`0051`), [saved approvals](#saved-business-approvals) (`0052`)
+and [lasting yeses](#ask-before-the-first-customer-send) (`0053`), which every row
+below applies last.
 
 | Starting Base release | Additive SQL needed for current source |
 | --- | --- |

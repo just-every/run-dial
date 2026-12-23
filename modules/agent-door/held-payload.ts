@@ -32,7 +32,7 @@ export function keptSummary(summary: ApprovalDisplaySummary): ApprovalDisplaySum
       const items = unlinked ? [] : (value as string[]).filter(plain)
       if (items.length) kept.items = items
       if (items.length < (value as string[]).length) withheld.push(key)
-    } else if (['arguments', 'recipients'].includes(key) || typeof value === 'string' && !plain(value)) withheld.push(key)
+    } else if (['arguments', 'recipients', 'text'].includes(key) || typeof value === 'string' && !plain(value)) withheld.push(key)
     else kept[key] = value
   }
   return { ...kept, ...(withheld.length ? { withheld } : {}) } as ApprovalDisplaySummary
@@ -74,14 +74,15 @@ export function heldCallErasure(db: D1Database, values: readonly string[], now =
   const people = JSON.stringify(values.map(value => JSON.stringify(value.trim()).slice(1, -1)))
   const refusal = JSON.stringify({ outcome: 'refused', decision: null, code: 'subject_erased' })
   const names = (column: string) => `EXISTS(SELECT 1 FROM json_each(?1) person WHERE instr(lower(${column}),lower(person.value))>0)`
-  // The sponsor and approvers in `saved` are the record of the decision, so only what the call carried is searched.
-  const carried = `(${names("json_extract(saved,'$.args')")} OR ${names("json_extract(saved,'$.summary')")} OR ${names('result')})`
+  // The sponsor and approvers in `saved` are the record of the decision, so only what the call carried and what a
+  // person wrote when declining it are searched.
+  const carried = `(${names("json_extract(saved,'$.args')")} OR ${names("json_extract(saved,'$.summary')")} OR ${names("json_extract(saved,'$.declined.reason')")} OR ${names('result')})`
   return [
     db.prepare(`UPDATE agent_door_calls SET state='refused',outcome=?2,expires_at=coalesce(expires_at,?3) WHERE ${names('outcome')}
       OR decision_id IN (SELECT json_extract(saved,'$.decision_id') FROM agent_door_approvals WHERE state<>'executing' AND ${carried})`)
       .bind(people, refusal, now + REPLAY_WINDOW_MS),
     db.prepare(`UPDATE agent_door_approvals SET state=CASE state WHEN 'pending' THEN 'refused' ELSE state END,version=version+1,
-      saved=json_set(json_remove(saved,'$.args','$.digest'),'$.summary',json('{"withheld":["erased"]}'),'$.summary_sha256',''),
+      saved=json_set(json_remove(saved,'$.args','$.digest','$.declined.reason','$.standing.fingerprint'),'$.summary',json('{"withheld":["erased"]}'),'$.summary_sha256',''),
       result=CASE WHEN json_extract(result,'$.execution_id') IS NULL THEN ?2 ELSE json_set(?2,'$.execution_id',json_extract(result,'$.execution_id')) END
       WHERE state<>'executing' AND ${carried}`).bind(people, refusal),
   ]

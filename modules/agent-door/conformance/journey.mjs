@@ -1,7 +1,7 @@
 import { offers } from '../capabilities.mjs';
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
-import { classIds, subset, errorCode, APPROVAL } from './protocol.mjs';
+import { classIds, subset, errorCode, APPROVAL, STANDING_RULE } from './protocol.mjs';
 import { grantSet, narrowingTargets } from './narrowing.mjs';
 import { schemaErrors } from './schema.mjs';
 import { checkTarget } from './target.mjs';
@@ -72,7 +72,9 @@ export async function runJourney(root, phase, { held = false, injections = false
    if (!held) await root.listActor?.(step);
    const narrowing = !held && c.surface.narrowings?.find(fixture => fixture.step === step.id);
    const grantsBefore = narrowing ? await grantSet(c, narrowing.witness, outputs) : null;
-   const before = needsApproval ? await c.witness() : undefined;
+   // A tool that declares kinds of customer send may be asked about, also where the policy would let the call run.
+   const mayAsk = !needsApproval && Boolean(c.listed.get(step.tool)?._meta?.['com.runeditrun/standing']);
+   const before = needsApproval || mayAsk ? await c.witness() : undefined;
    const declared = c.surface.tools.find(tool => tool.name === step.tool);
    let proof = {};
    if (declared.proof) {
@@ -91,11 +93,16 @@ export async function runJourney(root, phase, { held = false, injections = false
     await nativeStepHook(c, 'afterStep', phase, step, args, outputs, value);
     continue;
    }
-   if (!needsApproval) checkClasses(c, step, answer, phase);
+   // The door's own question before a new kind of customer send: the person answers it, as for any held step.
+   const asked = mayAsk && answer.decision?.classes?.some(item => item.rule === STANDING_RULE) && answer.result?.resultType === 'input_required';
+   if (asked) root.sendsAsked = true;
+   const waits = needsApproval || asked;
+   if (!waits) checkClasses(c, step, answer, phase);
    await checkTarget(c, step, outputs, answer, phase);
-   const expectedDisposition = held ? needsApproval ? 'approval' : 'review' : 'autonomous';
-   c.add(`BASE-AGENT-007.1.${phase}.${step.id}`, answer.decision?.disposition === expectedDisposition && answer.decision.revision === c.revision && answer.decision.classes.every(item => item.do === (held ? item.class === 'standard' ? 'review' : 'approval' : 'autonomous')), `${step.tool} must receive ${expectedDisposition} under revision ${c.revision}.`);
-   if (needsApproval) {
+   const expectedDisposition = waits ? 'approval' : held ? 'review' : 'autonomous';
+   const expectedDo = item => asked && item.rule === STANDING_RULE ? 'approval' : held ? item.class === 'standard' ? 'review' : 'approval' : 'autonomous';
+   c.add(`BASE-AGENT-007.1.${phase}.${step.id}`, answer.decision?.disposition === expectedDisposition && answer.decision.revision === c.revision && answer.decision.classes.every(item => item.do === expectedDo(item)), `${step.tool} must receive ${expectedDisposition} under revision ${c.revision}.`);
+   if (waits) {
     const approval = answer.result?._meta?.[APPROVAL];
     c.add(`BASE-AGENT-007.5.pending.${step.id}`, answer.result?.resultType === 'input_required' && approval?.id && typeof approval.url === 'string' && new URL(approval.url, c.origin).origin === c.origin && Number.isFinite(Date.parse(approval.expires_at)), `${step.tool} must return a pending handle, URL elicitation and expiry.`);
     const after = await c.witness();

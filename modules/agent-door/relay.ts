@@ -13,7 +13,7 @@ interface FeedRow {
   approval_state: string | null; expires_at: string | null; review_state: string | null
 }
 
-async function pullBody(request: Request): Promise<string | null> {
+export async function pullBody(request: Request): Promise<string | null> {
   const reader = request.body?.getReader()
   if (!reader) return null
   const chunks: Uint8Array[] = []

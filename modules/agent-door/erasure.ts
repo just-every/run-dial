@@ -226,6 +226,9 @@ export async function agentErasureStatements(input: {
       ['agent_door_calls', ['outcome']], ['agent_door_events', ['event']],
     ] as const) for (const column of columns) out.push(db.prepare('UPDATE ' + quote(table) + ' SET ' + quote(column) + '=replace(' + quote(column) + ',?,(SELECT json_quote(marker) FROM agent_door_retired_refs WHERE digest=?)) WHERE instr(' + quote(column) + ',?)>0')
       .bind(JSON.stringify(ref), digest, JSON.stringify(ref)))
+    // A lasting yes ends with the person who gave it.
+    if (map.artifacts.some(item => item.table === 'agent_door_standing_approvals'))
+      out.push(db.prepare("DELETE FROM agent_door_standing_approvals WHERE ? IN ('person:'||owner,'person:'||native_owner,'person:'||revoked_by)").bind(ref))
   }
   // The erased operator's Business roster entry (bs_team and the stored signed document) goes in the same transaction.
   if (refs.length) out.push(...await rosterRetirementStatements(db, refs, tombstone) as unknown as D1PreparedStatement[])

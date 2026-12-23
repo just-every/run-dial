@@ -10,7 +10,8 @@ h1,h2,h3{font-family:var(--rer-font-heading);line-height:1.2;overflow-wrap:anywh
 button,.button{min-height:44px;padding:10px 18px;background:var(--rer-accent);color:var(--rer-accent-text);border:1px solid var(--rer-accent);border-radius:8px;font:inherit;cursor:pointer;text-decoration:none;white-space:normal;overflow-wrap:anywhere}button.secondary{background:var(--rer-surface);color:var(--rer-text);border-color:var(--rer-border)}button:disabled{opacity:.65;cursor:wait}label,legend{display:block;font-weight:600;margin:0 0 4px;padding:0}input,textarea,select{font:inherit;color:var(--rer-text);background:var(--rer-surface);min-height:44px;padding:10px;border:1px solid var(--rer-border);border-radius:8px;max-width:100%;width:100%}textarea{font: .875rem/1.6 ui-monospace,monospace;resize:vertical}pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0;font:.875rem/1.6 ui-monospace,monospace}
 fieldset{border:0;padding:0;margin:0;min-width:0}.field{margin:20px 0 0}.field .meta{margin:0 0 8px}.choice{display:flex;align-items:center;gap:12px;min-height:44px;font-weight:400;margin:0;cursor:pointer}.choice input{width:24px;min-width:24px;min-height:44px;margin:0;padding:0}.field-error{color:var(--rer-danger);font-weight:600;margin:6px 0 0}[aria-invalid=true]{border-color:var(--rer-danger)}
 .fields{display:grid;gap:8px;margin:8px 0 0}.fields>div{display:grid;grid-template-columns:minmax(0,11rem) minmax(0,1fr);gap:2px 16px}dt{font-weight:600}dd{margin:0;overflow-wrap:anywhere}.fields .fields{margin:0}.fields ul,.items{margin:4px 0 0;padding-left:20px}
-[data-approval-summary]{overflow-wrap:anywhere;margin:4px 0 16px}[data-approval-summary] p{margin:4px 0 0}table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{padding:12px 6px;text-align:left;border-bottom:1px solid var(--rer-border);overflow-wrap:anywhere}th:last-child,td:last-child{width:4.5rem;text-align:right}.notice{padding:12px 16px;border:1px solid var(--rer-border);border-radius:8px}.status{margin:0 0 16px;font-weight:600;white-space:pre-wrap;overflow-wrap:anywhere}.status:empty{margin:0}details{margin-top:16px}summary{cursor:pointer;min-height:44px;padding-block:10px}noscript{display:block;padding:16px}
+.words{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 16px;padding:16px;border:1px solid var(--rer-border);border-radius:8px;background:var(--rer-page)}.decide{display:grid;gap:20px;margin-top:20px}.decide form{margin:0}.decide .meta{margin:0 0 8px}.decide textarea{font:inherit}.also{list-style:none;padding:0;margin:0}.also>li{padding:12px 0;border-top:1px solid var(--rer-border)}
+[data-approval-summary]{overflow-wrap:anywhere;margin:4px 0 16px}[data-approval-summary] p{margin:4px 0 0}[data-approval-summary] dd{white-space:pre-wrap}table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{padding:12px 6px;text-align:left;border-bottom:1px solid var(--rer-border);overflow-wrap:anywhere}th:last-child,td:last-child{width:4.5rem;text-align:right}.notice{padding:12px 16px;border:1px solid var(--rer-border);border-radius:8px}.status{margin:0 0 16px;font-weight:600;white-space:pre-wrap;overflow-wrap:anywhere}.status:empty{margin:0}details{margin-top:16px}summary{cursor:pointer;min-height:44px;padding-block:10px}noscript{display:block;padding:16px}
 @media(max-width:600px){section{padding:16px}header,main{width:calc(100% - 24px)}h1{font-size:1.75rem}th,td{font-size:max(13px,.875rem);padding:10px 4px}.fields>div{grid-template-columns:minmax(0,1fr)}.actions{gap:8px}.actions form{flex:1 1 130px}.actions button{width:100%}}
 `
 
@@ -46,7 +47,11 @@ const messages = {
   policy_document_invalid: 'The policy document is invalid.',
   undo_unavailable: 'This action cannot be undone.',
   undo_evidence_changed: 'The saved note changed or was removed. It cannot be undone from this review.',
-  review_closed: 'This review is already closed.'
+  review_closed: 'This review is already closed.',
+  approval_effect_changed: 'What a yes does here changed since you opened this page. Nothing was approved. Reload and read it again.',
+  approval_conflict: 'This request was just decided. Reload to see the result.',
+  decision_busy: 'The app was busy with another decision. The request is still waiting. Try again.',
+  standing_conflict: 'This changed just now. Reload to see what stands.'
 };
 function fieldError(control, error, message) {
   if (!control || !error) return;
@@ -71,6 +76,26 @@ document.addEventListener('change', event => {
   if (field instanceof HTMLSelectElement && field.dataset.policyClass && field.value) fieldError(field, document.getElementById('error-' + field.dataset.policyClass), '');
   if (field instanceof HTMLInputElement && field.name === 'paidAI' && field.value === 'no') fieldError(field.closest('[data-paid-ai]'), document.getElementById('error-paid-ai'), '');
 });
+// Each ticked request is its own decision on the evidence shown beside it. The outcome is shown after the reload.
+const NOTE = 'agent-approvals-note';
+const went = approval => ['executed', 'executing', 'pending'].includes(approval && approval.state);
+async function approveAlso(first) {
+  const chosen = Array.from(document.querySelectorAll('[data-also]:checked'));
+  if (!chosen.length) return;
+  const failed = [];
+  let done = 0;
+  for (const box of went(first) ? chosen : []) {
+    try {
+      const response = await fetch(box.dataset.also, {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json', 'Accept': 'application/json'}, body: JSON.stringify({revision: JSON.parse(box.dataset.revision), summary_sha256: box.dataset.summary})});
+      const answer = await response.json();
+      if (response.ok && went(answer.approval)) done++; else failed.push(box.dataset.name);
+    } catch { failed.push(box.dataset.name); }
+  }
+  const note = !went(first) ? 'This request did not run, so the others you ticked were not approved. They are still waiting.'
+    : 'Also approved: ' + done + ' of ' + chosen.length + '.' + (failed.length ? ' Open these to see why they did not run: ' + failed.join('; ') + '.' : '');
+  try { sessionStorage.setItem(NOTE, note); } catch {}
+}
+try { const note = sessionStorage.getItem(NOTE); if (note) { sessionStorage.removeItem(NOTE); status.textContent = note; } } catch {}
 document.addEventListener('submit', async event => {
   const form = event.target;
   if (!(form instanceof HTMLFormElement) || !form.hasAttribute('data-json-action')) return;
@@ -79,13 +104,16 @@ document.addEventListener('submit', async event => {
     const unanswered = policyChoices(form);
     if (unanswered) { unanswered.focus(); return; }
   }
-  const buttons = Array.from(form.querySelectorAll('button'));
+  const buttons = Array.from(form.elements).filter(item => item instanceof HTMLButtonElement);
   buttons.forEach(button => button.disabled = true);
   status.textContent = 'Saving…';
   try {
     let body = {};
     if (form.elements.namedItem('revision')) body.revision = JSON.parse(form.elements.namedItem('revision').value);
     if (form.elements.namedItem('summary_sha256')) body.summary_sha256 = form.elements.namedItem('summary_sha256').value;
+    const reason = form.elements.namedItem('reason');
+    if (reason && reason.value.trim()) body.reason = reason.value;
+    if (event.submitter && event.submitter.name === 'yes') body.yes = event.submitter.value;
     if (form.elements.namedItem('paused')) body.paused = form.elements.namedItem('paused').value === 'true';
     if (form.hasAttribute('data-create-policy')) {
       const rules = Array.from(form.querySelectorAll('[data-policy-class]')).map(select => ({id: select.dataset.policyClass, class: select.dataset.policyClass, do: select.value, ...(select.value === 'approval' ? {approver:['role:owner'], wait:'P30D'} : {})}));
@@ -107,6 +135,7 @@ document.addEventListener('submit', async event => {
       if (result.problems) message += ' ' + result.problems.map(item => item.kind + (item.class ? ': ' + item.class : '') + (item.rule ? ' (rule ' + item.rule + ')' : '')).join('; ') + '.';
       throw new Error(message);
     }
+    if (form.hasAttribute('data-approve-also')) await approveAlso(result.approval);
     location.reload();
   } catch (error) {
     status.textContent = error instanceof Error ? error.message : 'Could not save. Reload to check the current state.';

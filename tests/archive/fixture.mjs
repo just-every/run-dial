@@ -42,6 +42,7 @@ const correspondence = JSON.stringify({ inviteeConfirmationEnabled: false, invit
   reminderBody: null,
 } });
 const overrides = {
+  agent_door_standing_approvals: {native_owner:"owner",surface:"dial.booking.confirm",rule:"*",classes:'[{"class":"external","facts":{"recipients":1}}]',revoked_at:null,revoked_by:null},
   workflow_rules: {name:"Synthetic Dial booking workflow",operator_id:"owner",enabled:1,enabled_at:instant,subject:"Booking preparation",text:"Please review the agreed preparation."},
   api_oauth_grants: {operator_id:"owner",scopes_json:'["bookings:read"]',expires_at:end,revoked_at:null},
   api_credential_audit: {actor_id:"owner",action:"consent_approved",subject_id:"api_oauth_grants-1"},

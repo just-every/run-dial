@@ -5,6 +5,7 @@ import { errorCode } from "../../modules/agent-door/conformance/protocol.mjs";
 import { autonomousPolicy } from "../../modules/agent-door/conformance/crypto.mjs";
 import { capture } from "../move-in/clinic/company.mjs";
 import { eventInput } from "./native-owner.mjs";
+import { openPolicy } from "./open-policy.mjs";
 import { reportRuntime } from "./report-runtime.mjs";
 
 const day = 86400000;
@@ -57,7 +58,7 @@ contract(["DATA-003", "AGENT-001"], "a move-in approved 29 days later runs once,
     const first = await ok("move_in.prepare", { files: files(list), ...key() });
     const lost = await hold(first);
     // Somebody takes one of its times here while the owner has not answered.
-    await r.adopt(autonomousPolicy());
+    await r.adopt(openPolicy());
     await ok("bookings.create", { eventTypeId: event.id, startAt: `${list[2].day}T09:00:00.000Z`, inviteeTimezone: "Europe/London", name: "Walk In", email: "walk-in@example.invalid", answers: {}, ...key() }, "dial:book");
     assert.ok((await emails()).includes("walk-in@example.invalid"));
 
@@ -87,7 +88,7 @@ contract(["DATA-003", "AGENT-001"], "a move-in approved 29 days later runs once,
     const receipt = (await month.again()).result;
     assert.equal(receipt._meta["com.runeditrun/receipt"].approval_id, month.id);
     assert.deepEqual((await month.again()).result._meta["com.runeditrun/receipt"], receipt._meta["com.runeditrun/receipt"]);
-    await r.adopt(autonomousPolicy());
+    await r.adopt(openPolicy());
     if (receipt.structuredContent.state !== "completed") await finish(second);
     const arrived = [list[1].email, "walk-in@example.invalid", list[3].email, list[4].email];
     assert.deepEqual((await emails()).sort(), arrived.sort(), "each booking is held once");
