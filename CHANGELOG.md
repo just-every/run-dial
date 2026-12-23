@@ -1,5 +1,85 @@
 # Changelog
 
+## 0.5.25 — 2026-12-23
+
+A practice can turn the visits that took place into bills without typing them, and one that leaves another booking service can bring its coming appointments along.
+
+- **From visits to bills.** An agent gives `dial.bookings.to_bill` the days and your prices and gets one ready bill for each visit marked as attended, for Nectar or another billing tool. Every other visit is listed with the reason it has no bill, also one that a package, gift certificate or coupon paid for. The reference is the booking’s, so asking again names the same bill. Dial bills nobody and sends nothing.
+- **Money taken at the desk.** An agent can write down that a client paid for a visit in cash, on your own card reader, by bank transfer or another way, and take a wrong note back. `dial.desk_money.list` adds up a day. The note is no card payment: it moves no money, mails nobody and is not in the revenue figures. You see it on the booking’s page.
+- **A walk-in.** An agent can record a visit that started without a booking. Nobody is mailed.
+- **Somebody is ill.** An agent can move or cancel a visit after the client’s own time to change it has ended, when you decided so. It always waits for your yes, once or lasting.
+- **Several people’s calendars.** A move fills the calendar of the person you name. People who each had an account of their own move in one after the other, and single event types of a shared calendar can go to somebody else. Before the yes you see what each person gets, and later catch-ups stay with each account.
+- **Whose visit it is.** With more than one person, the overview, bookings, calendar, filters and event types name the person.
+- **Coming from Calendly.** A phone question comes over as one. A paid event type and a payment already taken are named. Meetings with a passcode no longer stop the download. The guide keeps the links in old mails useful.
+- **Coming from Acuity or another service with a CSV export.** The templates take a later capture, so the last changes come along, and carry the time kept free around a booking. The guide says how to split an account of several people and what to do with half-used packages.
+- **Taking your bookings along.** The Bookings page offers the bookings you filtered as a CSV file, with the person, the client’s phone and whether they came.
+- **Packages and gift certificates.** Sales are in the report, the reconciliation and the payments file. The buyer reads on the page that the payment went through, and Stripe is asked to mail a receipt. A backup takes packages and coupons along with what is left on them.
+- **Prices.** The booking page shows the price where a client picks a time, and on a phone also the description and place. An agent is told whether Stripe is connected, and when a priced event cannot take a card yet.
+- **What happened outside.** `dial.outside.list` tells an agent, by ids and times alone, who booked, moved, cancelled or bought a package since it last looked, and which of these wait for somebody.
+
+Mended:
+
+- A hosted Dial could not connect Stripe, and accounting, Slack and analytics could not be reached either.
+- A Dial that had sold a package or issued a coupon could not make a backup.
+- A moved-in booking could not be moved unless a Google Calendar was connected.
+- A catch-up asked again about a difference you had already kept. Releasing it then could cancel a booking that you had moved in Dial.
+- One booking without an email address made a move refuse every file. It is now named with its time, and the others arrive.
+- An agent could price a group event, which nobody could then pay for.
+- A visit that a client had moved was listed as a failed delivery.
+- The report said “Revenue” for online payments only, so a week paid at the desk read $0.00. It now says “Paid online”.
+- The advice for people who asked not to be contacted also stopped the mail about their own bookings.
+
+This was tested with invented businesses and stand-ins for Stripe, mail and the old schedulers, not with real accounts. Imports of real calendars stay on hold.
+
+Before updating, settle every request that waits for a yes. Apply 0115, the only new migration beside those of 0.5.24. Then list the tools again: there are five new ones, and descriptions, arguments and answers changed.
+
+One permission is new: `dial:desk-money`, to write desk money down and take it back. No agent has it until you grant it, and no grant you gave before gains it. But permissions that agents already hold reach further: `dial:read` also reads the bills, the desk money and the package sales, `dial:book` can record a walk-in, `dial:move-in` can fill any person’s calendar, and `events:read` opens `dial.outside.list`.
+
+What you still do by hand:
+
+- Say your prices and who came, and approve each bill in your billing tool.
+- Compare the desk money with the drawer, the card reader and the bank. Dial cannot see them.
+- When you leave another service: stop new bookings there, connect Stripe, set prices, refund terms, notice and buffers, press **Finish setup**, issue a coupon for what is left on each old package, and refund old payments where they were paid.
+- Write down desk money through an agent. The Bookings page shows it and has no form for it.
+
+Limits:
+
+- Move in on the Settings page fills the first person’s calendar only. For the others, ask an agent.
+- An added person’s hours come along only when their time zone in Dial is the old schedule’s.
+- The comparison with the old scheduler covers the first person only.
+- An agent cannot move or cancel a paid booking, or a moved-in one still to come. You do that on the Bookings page, once setup is finished.
+- Dial books only with an email address, a walk-in too.
+- Bills leave tax to what you say, and desk money is not in the CSV file.
+- Dial mails you nothing about a sold package. The report, the reconciliation and `dial.outside.list` show it. A refund you make for one at Stripe is not taken off the figures, and membership renewals are not in them.
+- A backup holds no redemption codes. After a restore the client books with the email address the balance belongs to.
+- If a client began to buy a package just before the update, Stripe can refuse when they try again within a day. Nothing is charged then.
+- The limits of 0.5.24 stand.
+
+Known faults that can cost money:
+
+- Dial does not know what you billed by hand or under another reference, so such a visit gets a bill again. Look in your billing tool before you approve.
+- The CSV templates have no place for what a client already paid at Acuity or another service, so such a visit gets a bill like any other. Compare with the old service before you approve.
+- If a client pays at the desk after the bill went out, the bill still asks. Record the payment there too.
+- If Dial itself still asks for a balance, a desk note does not stop it, and a client could pay twice. The agent is told. Settle it in Dial.
+- Lessons that were paid and cancelled before the move are not in the move report. Look for refunds you still owe at Stripe or PayPal.
+
+Known faults that can lose a booking:
+
+- Appointments an added person keeps in an outside calendar do not block their times, so a time can be booked twice. Enter them as time off.
+- A time the move-in report lists as not held stays free in Dial until you close it: group lessons, and clients without an email address.
+- A booking made, moved or cancelled at the old service after the last capture is unknown to Dial until you capture again.
+- A client who picks a time of a priced event before Stripe is connected is refused at the payment. Connect it before you publish.
+- Two people who share one meeting link can have two visitors in one meeting.
+- An added person without an address for notices hears nothing from Dial. If nobody tells them, they may not turn up.
+- The owner’s Hours page saves everything it shows. A page left open can undo a closure that an agent made meanwhile. Reload it before saving.
+- When two calls change the weekly hours of one event at the same moment, the last one wins.
+- If company policy answers neither `external` nor `*`, the client hears of an agent’s booking, move or cancellation only if the agent tells them.
+- When the mail service gives no clear answer to a send, Dial does not send again.
+- A request waiting for a yes holds no time.
+- When a day’s cap or booking limit fills while a time is offered on a private link, accepting the offer is refused.
+
+To undo, answer erasure requests, note down the desk money, undo any move you want undone and make a backup, all on 0.5.25. Then restore signed 0.5.24 on the same store and keep 0115. 0.5.24 keeps every booking with its person and keeps the desk money without showing it, but it cannot back up this store. The full order is in [the agent door guide](src/agent-door/README.md#go-back-to-0524).
+
 ## 0.5.24 — 2026-12-23
 
 A practice of two can now run its diary with an agent and turn mail to clients on.

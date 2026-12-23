@@ -365,6 +365,36 @@ No, yes to this one only, or a lasting yes. A lasting yes covers one kind:
 
 `tests/agent-door/first-yes.test.mjs` follows this at the built Worker.
 
+#### Go back to 0.5.24
+
+Restore the signed 0.5.24 build on the same store and keep migration 0115. Do not
+redeploy from a 0.5.24 source checkout: its migration step refuses the newer store.
+Mail can stay on, because 0.5.24 asks for the first yes too. Do steps 1 to 5 on 0.5.25.
+
+1. Stop agent work. Settle or reject waiting requests.
+2. Answer customer erasure requests: 0.5.24 refuses them on this store
+   (`erasure_census_incomplete`).
+3. Read `dial.desk_money.list` for the days that matter and keep the answer. 0.5.24
+   keeps the notes and shows none of them, so nobody there sees that a visit was paid.
+4. If a move for anybody but the first person has to be undone, undo it now. 0.5.24
+   answers `undone` and leaves that person's visits and event types standing. Coming
+   forward again does not finish it, and the first person's next catch-up then lists
+   those visits as missing.
+5. Make a backup. 0.5.24 refuses to make one of this store, and does not restore one
+   that 0.5.25 made.
+6. Restore signed 0.5.24 and list the tools again.
+
+On 0.5.24 every booking stays with its person, also a walk-in and a moved-in visit,
+and its time is not sold again. Packages and coupons keep what is left on them, but
+the report no longer counts their sale. Run no catch-up of an old calendar there and
+undo no move: it knows the first person's calendar only, and it asks again about
+differences you had settled. `dial.bookings.to_bill`, `dial.outside.list` and the desk
+money tools are not there. `hostException` and `alreadyTookPlace` are refused as
+unknown arguments. A lasting yes for a change past the client's limit does nothing.
+
+To come back, settle waiting requests and restore 0.5.25. Desk money, open and kept
+differences and lasting yeses read as before.
+
 #### Go back to 0.5.23
 
 Restore the signed 0.5.23 build on the same store and keep migrations 0111 to 0114.
@@ -901,7 +931,8 @@ bill. Ask the tool that holds the bills. Everyone's visits are in the answer.
 ## Write down money taken at the desk
 
 A client pays in cash, on the shop's own card reader or by bank transfer. Dial has
-no part in that payment, and keeps one note of it beside the visit.
+no part in that payment, and keeps one note of it beside the visit. Writing and
+taking back have a scope of their own, `dial:desk-money`, that no older grant holds.
 
 1. Call `dial.desk_money.record` (`dial:desk-money`) once for each payment, with
    the booking, the amount, the currency, the day it was paid and `method`: `cash`,
