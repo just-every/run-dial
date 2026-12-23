@@ -17,7 +17,7 @@ export function agentReport(plan:ImportPlan,report:ReturnType<typeof reportFromP
   const type=accounting.find(item=>item.kind==='eventTypes'),arrives=entry.effects.length>0;
   return {eventTypeId:arrives?stableId(entry.source.sourceId):null,sourceId:entry.source.sourceId,title:type?.name??'',oldLink:schedulingUrl(raw?.event),
    arrives:arrives?'draft' as const:'not_moved' as const,why:type?.reason??'',
-   check:!arrives?[]:accounting.filter(item=>item!==type&&item.outcome!=='imported'&&(item.kind!=='settings'||item.reason.includes('The source held'))).map(item=>`${item.kind}: ${item.name}. ${item.reason}`).slice(0,30)};
+   check:!arrives?[]:accounting.filter(item=>item!==type&&item.outcome!=='imported'&&(item.kind!=='settings'||item.name==='price'||item.reason.includes('The source held'))).map(item=>`${item.kind}: ${item.name}. ${item.reason}`).slice(0,30)};
  });
  const {read,toImport,past,cancelled,movedAtSource}=report.bookingCounts;
  return {fingerprint:report.fingerprint,mode:report.mode,state:report.state,capturedAt:report.capturedAt,reviewedAt:report.asOf,
@@ -31,6 +31,6 @@ export function agentReport(plan:ImportPlan,report:ReturnType<typeof reportFromP
   }),
   arrivingChanged:bookings.filter(({item})=>item!.outcome==='changed').map(({raw,item})=>({bookingId:raw?stableId(raw.uri):null,startAt:instant(raw?.start_time),title:raw?.name??item!.name,note:item!.reason})),
   eventTypes,differences:report.differences.filter(item=>!item.resolved),
-  notInTheFiles:['Buffers, notice, booking horizon and daily limits of each event type','Reminder, confirmation and follow-up messages','Anyone who asked not to be contacted'],
+  notInTheFiles:['The price and refund terms of each paid event type','Buffers, notice, booking horizon and daily limits of each event type','Reminder, confirmation and follow-up messages','Anyone who asked not to be contacted'],
  };
 }
