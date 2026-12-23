@@ -14,6 +14,7 @@ import { titleOf, useWhose } from "../../../app/use-whose";
 import { BookingBadge } from "./booking-detail";
 import { BookingRecordPage, useBookingRead, type BookingRead } from "./booking-record";
 import { bookingPageSize, hasBookingFilters, writeBookingFilters, type BookingFilters } from "./booking-filters";
+import { BookingExportLink } from "./booking-export-link";
 import { BookingsFilterBar } from "./bookings-filter-bar";
 import { clientAddress, clientNamePath, type ClientHistory } from "../../clients/client";
 
@@ -108,6 +109,7 @@ function BookingList({ booking }: { booking: BookingRead }): React.JSX.Element {
         <p className="text-sm font-semibold text-soft" role="status" aria-live="polite">
           {loading ? null : bookings === undefined ? null : `Showing ${firstVisible.toLocaleString()}–${lastVisible.toLocaleString()} of ${totalCount.toLocaleString()} matching booking${totalCount === 1 ? "" : "s"}`}
         </p>
+        {!loading && bookings?.length ? <p><BookingExportLink filters={filters} count={totalCount} /></p> : null}
         {loading && !listError ? <WorkspaceLoadState label="Loading bookings…" onRetry={() => load()} /> : null}
         {!loading && bookings && pageCount > 1 ? <nav className="flex flex-wrap items-center gap-3" aria-label="Booking result pages">
           <button type="button" className={buttonClassName("secondary")} onClick={() => void navigate(filters, Math.max(1, page - 1))} disabled={page <= 1}>Previous page</button>

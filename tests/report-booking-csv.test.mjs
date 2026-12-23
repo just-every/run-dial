@@ -63,6 +63,16 @@ contract("REPORT-003", "owner CSV exports every filtered booking safely without 
       return csvRecords(await response.text()).map(row => row.bookingId);
     };
     await csvLifecycle(runtime, { eventId, exportIds, snapshot });
+    // What the next service needs to go on: with whom, how to reach them, and whether they came.
+    const moving = await insert({ index: 511, attended: true, name: "Moving on", searchable: false });
+    await runtime.db.batch([
+      runtime.db.prepare("INSERT INTO booking_answers (id,booking_id,question_key,question_label,question_kind,value_json,created_at) VALUES (?,?,'mobile','Mobile','phone','\"+12075550113\"',?)").bind(ulid(), moving, now),
+      runtime.db.prepare("INSERT INTO booking_answers (id,booking_id,question_key,question_label,question_kind,value_json,created_at) VALUES (?,?,'story','Story','text',?,?)").bind(ulid(), moving, JSON.stringify(privateMarker), now),
+    ]);
+    const everything = await (await runtime.api("/api/app/reports/bookings.csv?query=Moving")).text();
+    const [gone] = csvRecords(everything);
+    assert.deepEqual([gone.person, gone.inviteePhone, gone.attendance, gone.attendanceNote, gone.cancelledReason], [profile.name, "+12075550113", "attended", "synthetic-dial-1", ""]);
+    assert.ok(!everything.includes(privateMarker), "other answers stay out");
     const before = await snapshot();
     const filters = new URLSearchParams({ state: "confirmed", eventTypeId: eventId, fromDate: "2026-03-08", throughDate: "2026-03-08", attendance: "unmarked", deliveryFailed: "true", query: "SYNTHETIC-DIAL-" });
     const endpoint = `/api/app/reports/bookings.csv?${filters}`;
