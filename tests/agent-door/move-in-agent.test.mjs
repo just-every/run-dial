@@ -87,7 +87,8 @@ contract(["DATA-003", "AGENT-001"], "an agent moves a calendar in, follows what 
     await ok("bookings.attendance", { id: live[1].id, occurrenceId: visit.occurrence.id, status: "attended", note: "The host said so", previousMarkedAt: null, ...key() }, "dial:attendance");
 
     await r.scheduled();
-    assert.equal((await r.db.prepare("SELECT count(*) AS n FROM delivery_outbox").first("n")), 0);
+    // The owner alone is asked for the approvals above. Nothing is queued about any visit.
+    assert.equal((await r.db.prepare("SELECT count(*) AS n FROM delivery_outbox WHERE json_extract(payload_json,'$.messageKind') IS NOT 'approvals_waiting' OR json_extract(payload_json,'$.recipientRole') IS NOT 'operator'").first("n")), 0);
     assert.deepEqual([mail, r.calls], [[], []]);
     // Undo takes back what the catch-up added and nothing else.
     const undone = await ok("move_in.undo", { jobId: taken.jobId, fingerprint: taken.fingerprint, ...key() });

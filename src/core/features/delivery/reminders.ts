@@ -2,7 +2,7 @@ import { calendarStatus } from "../../shared/booking-status";
 import { bookingJoinUrl, bookingLocationLabel, bookingReminderHtml, formatTimeRange } from "./booking-mails";
 import { inviteeCalendarUrl } from "./branded-layout";
 
-export type ReminderBooking = { title: string; hostName: string; durationMinutes: number; startAt: string; endAt: string; hostTimezone: string; inviteeTimezone: string; lockedTimezone?: string; locationType: string; locationValue: string; locationLabel: string; meetingUrl: string | null; calendarState: string; meetingState?: string };
+export type ReminderBooking = { title: string; hostName: string; durationMinutes: number; startAt: string; endAt: string; hostTimezone: string; inviteeTimezone: string; inviteeName: string; inviteeEmail: string; lockedTimezone?: string; locationType: string; locationValue: string; locationLabel: string; meetingUrl: string | null; calendarState: string; meetingState?: string };
 export function reminderMessage(booking: ReminderBooking, payload: Record<string, unknown>) {
   if (typeof payload.to !== "string" || !["invitee", "operator"].includes(String(payload.recipientRole))) return undefined;
   const invitee = payload.recipientRole === "invitee";
@@ -22,6 +22,7 @@ export function reminderMessage(booking: ReminderBooking, payload: Record<string
     `Duration: ${booking.durationMinutes} minutes`,
     ...(!invitee ? [`Calendar setup: ${calendarStatus(booking.calendarState)}.`] : []),
     ...(joinUrl ? [`Join session: ${joinUrl}`] : []),
+    ...(!invitee ? [`Invitee: ${booking.inviteeName} <${booking.inviteeEmail}>`] : []),
     ...(invitee && manageUrl ? [`Add to calendar: ${inviteeCalendarUrl(manageUrl)}`] : []),
   ].join("\n");
   return {
@@ -44,6 +45,8 @@ export function reminderMessage(booking: ReminderBooking, payload: Record<string
       calendarState: booking.calendarState,
       meetingState: booking.meetingState,
       recipientRole: invitee ? "invitee" : "operator",
+      inviteeName: booking.inviteeName,
+      inviteeEmail: booking.inviteeEmail,
       timeRange,
       location,
       ...(manageUrl ? { manageUrl } : {}),

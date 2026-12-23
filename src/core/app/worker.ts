@@ -8,10 +8,8 @@ import { applicationRequest } from "../features/portability/request";
 import { hostedExport } from "../features/portability/routes";
 import { staticAssetResponse } from "../../base/static-assets";
 import { setupStateResponse, claimedWhen } from "../../base/setup-state";
-import { lobbyResponse } from "../../base/lobby";
 import { openSessionHome, plainAddressRedirect } from "./app-entry-redirects";
-import { identity } from "../../identity";
-import { PeopleRepository } from "../features/host-profile/people";
+import { frontPage } from "./front-page";
 import { ownerClaim } from "../features/operators/owner-claim.server";
 import { createApp } from "./hono";
 import type { AppBindings } from "./bindings";
@@ -91,8 +89,7 @@ return {
    const state = await setupStateResponse(request, lobbyBindings, claimed); if (state) return state;
    const plain = plainAddressRedirect(request); if (plain) return plain;
    const home = await openSessionHome(request, () => nativeRequestSession(request, servicesFor(env).operators.auth)); if (home) return home;
-   // Where several people work and one can be booked, a visitor gets the ordinary Lobby; the owner's Sign in leads on to what setup still needs.
-   const lobby = await lobbyResponse(request, lobbyBindings, identity, async db => await claimed(db) || (await new PeopleRepository(db).open()).length > 0); if (lobby) return lobby;
+   const front = await frontPage(request, lobbyBindings, servicesFor(env), claimed); if (front) return front;
    if (isAuthenticatedCallbackPath(request)) {
     // Provider handlers authenticate before calling this gate. Invalid callbacks
     // write nothing; accepted callbacks retain archive admission through effects.

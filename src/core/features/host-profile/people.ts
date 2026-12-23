@@ -37,14 +37,19 @@ export class PeopleRepository {
     return results.map(row => ({ ...row, first: row.first === 1 }));
   }
 
-  /** Who a visitor of a closed page can still book. Only a Dial that has had several people names anyone here,
-   * and only someone whose page is up and lists an event that takes direct bookings. */
-  async open(): Promise<OpenPerson[]> {
+  /** Who a visitor can book: only someone whose page is up and lists an event that takes direct bookings.
+   * A closed page names nobody in a Dial that has only ever had one person; `alone` names that person too. */
+  async open({ alone = false } = {}): Promise<OpenPerson[]> {
     const { results } = await this.db.prepare(`SELECT p.handle,p.name,COALESCE((SELECT title FROM api_hosts a WHERE a.id=p.id),(SELECT title FROM host_profiles h WHERE h.id=p.id)) AS title
-      FROM ${peopleSql} p WHERE p.removed_at IS NULL AND EXISTS (SELECT 1 FROM api_hosts WHERE handle IS NOT NULL)
+      FROM ${peopleSql} p WHERE p.removed_at IS NULL ${alone ? "" : "AND EXISTS (SELECT 1 FROM api_hosts WHERE handle IS NOT NULL)"}
         AND EXISTS (SELECT 1 FROM event_types e WHERE e.status='published' AND e.listed=1 AND e.request_only=0 AND NOT ${transferredEvent("e.id")} AND ${isPerson(personOfEvent("e.id"))})
       ORDER BY p.is_first DESC,p.created_at,p.id LIMIT 50`).all<OpenPerson>();
     return results;
+  }
+
+  /** The name on a page that is closed because its person left. Any other closed page stays unexplained. */
+  async left(handle: string) {
+    return this.db.prepare("SELECT name FROM api_hosts WHERE handle=? AND removed_at IS NOT NULL").bind(handle).first<string>("name");
   }
 
   /** Where an added person hears about their own bookings. The first person hears as this Dial's operator. */

@@ -25,8 +25,12 @@ export const hostProfileRoutes = new Hono<AppEnvironment>()
       if (!profile) return apiError(context, 404, "profile_not_found", "The requested public profile does not exist.");
       return context.json({ profile: toPublicProfile(profile), eventTypes: await context.get("services").eventTypes.listPublicListedEventTypes(profile.id) });
     })
-    // For a visitor whose page has closed. Empty in a Dial that has only ever had one person.
-    .get("/api/public/home/people", async (context) => context.json({ people: await context.get("services").hostProfile.people.open() }))
+    // For a visitor whose page has closed: who left it, and who can be booked instead. Empty in a Dial that has only ever had one person.
+    .get("/api/public/home/people", validate("query", z.object({ closed: handleSchema.shape.handle.optional() })), async (context) => {
+      const { people } = context.get("services").hostProfile, { closed } = context.req.valid("query");
+      const [open, left] = await Promise.all([people.open(), closed ? people.left(closed) : null]);
+      return context.json({ people: open, left });
+    })
     .get("/api/public/home/profile", async (context) => {
       const profile = await context.get("services").hostProfile.getProfile();
       return profile

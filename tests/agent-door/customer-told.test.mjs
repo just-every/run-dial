@@ -55,11 +55,12 @@ contract(["AGENT-001", "NOTIFY-001", "NOTIFY-004", "NOTIFY-003"], "a customer is
     await r.adopt(autonomousPolicy());
     assert.deepEqual(await r.ok("bookings.create", early, "dial:book"), quiet);
     assert.equal(await r.count("delivery_outbox"), 0);
-    // A person's approval covers the mail, and nothing leaves before it.
+    // A person's approval covers the mail, and nothing for the customer waits to leave before it. Only the owner is asked.
     await r.adopt(heldPolicy());
     const args = write(ann), held = await r.call("bookings.create", args, "dial:book");
     assert.equal(held.decision.disposition, "approval");
-    assert.equal(await r.count("delivery_outbox"), 0);
+    const askingOwner = "json_extract(payload_json,'$.messageKind') IS 'approvals_waiting' AND json_extract(payload_json,'$.recipientRole') IS 'operator'";
+    assert.deepEqual([await r.count("delivery_outbox"), await r.count(`delivery_outbox WHERE ${askingOwner}`)], [1, 1]);
     assert.equal((await r.decide(held)).body.approval.state, "executed");
     await r.adopt(autonomousPolicy());
     const booked = await r.ok("bookings.create", args, "dial:book");

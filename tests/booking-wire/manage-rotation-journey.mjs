@@ -92,7 +92,7 @@ export async function manageRotationJourney({ data, call, state, book, future, c
   await data("/__fixtures/deliver", { id: inviteeChange.id });
   await data("/__fixtures/deliver", { id: operatorChange.id });
   snapshot = await state();
-  assertChange(snapshot, first.receipt, changed, email, "reschedule", reason, "an operator", booking.id);
+  assertChange(snapshot, first.receipt, changed, email, "reschedule", reason, "the host", booking.id);
   const rescheduleWire = sentMail(snapshot, `Rescheduled: ${first.receipt.event.eventTitle}`, email);
   assertCurrentActions(rescheduleWire, thirdRotation.manageUrl, secondRotation.manageUrl);
   assert.equal(recipient(sentMail(snapshot, `Rescheduled: ${first.receipt.event.eventTitle}`, "operator@dial.test")).length, 1);

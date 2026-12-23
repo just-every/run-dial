@@ -28,6 +28,12 @@ export class SharedPagesService {
     return page && { ...page, members: await this.members(page.eventTypeIds) };
   }
 
+  /** The pages a visitor can book on now. One that would open only events the business keeps off its own pages is not named. */
+  async open(): Promise<SharedPage[]> {
+    const pages = await Promise.all((await this.pages.list()).map(async page => ({ ...page, members: await this.members(page.eventTypeIds) })));
+    return pages.filter(page => open(page).some(({ event }) => event.listed));
+  }
+
   /** Read live, so an event changed after the page was made drops out instead of taking a booking it cannot hold. */
   async members(eventTypeIds: string[]): Promise<Member[]> {
     const found = (await Promise.all(eventTypeIds.map(async id => {

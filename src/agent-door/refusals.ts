@@ -6,7 +6,7 @@ import { resourceText } from "./resource-definition";
 // Keep native result codes exhaustive and independent of private request values.
 const answers = {
   not_found: ["A required Dial record is missing or unavailable to this host.", "Check the current host and use the relevant list tool to find the record."],
-  event_not_found: ["The event type is unavailable.", "Find the current event ID with dial.event.list."],
+  event_not_found: ["No event type here has this id.", "Find the event's own id with dial.event.list. The id of a person, a booking or a shared page is not an event's."],
   event_unavailable: ["This event does not accept direct bookings.", "Check its publication and request settings with dial.event.get."],
   host_profile_required: ["This lookup requires a host profile.", "Check dial.profile.get and have the host complete setup in Dial."],
   profile_not_configured: ["The host profile has no time zone for this override.", "Have the host set a time zone in Dial before editing dates."],
@@ -64,6 +64,11 @@ export function unavailableTime(reasons: string[]) {
   return new ToolRefusal("slot_invalid", message, { reasons, next: reasons.length === 1 && reasons[0] === "minimum_notice"
     ? "The time is free but inside the event's minimum notice, which protects the host from late bookings. If the desk means to use it anyway, repeat the call with belowNotice true. Otherwise find a later time with dial.availability.slots." : next });
 }
+
+/** The commonest reason a booking is not available for a change, and one that no waiting or reading mends. */
+export const bookingStarted = () => new ToolRefusal("not_available", "This booking's start time has passed, so it can no longer be moved or cancelled.", {
+  next: "Once it has ended, record whether the client came with dial.bookings.attendance. For another visit, make a new booking with dial.bookings.create.",
+});
 
 export function refusal(code: keyof typeof answers) {
   const [message, next] = answers[code];

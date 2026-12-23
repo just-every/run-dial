@@ -10,6 +10,7 @@ import { missingEvent } from "./refusals";
 import { eventConfigurationTools } from "./event-configuration-tools";
 import { eventHoursTools } from "./event-hours-tools";
 import { eventIdInput,eventRecord,eventWrite,requireFreeSlug,validateEventQuestions,withFreeSlug } from "./event-tool-support";
+import { offerWords } from "./event-words";
 import { without } from "../core/shared/without";
 import { arrayOutput,nativeTool,objectOutput,required,standard } from "./native-tool";
 
@@ -96,7 +97,7 @@ export function eventTools(services: AppServices): ToolDefinition[] {
     eventWrite(services, {
       name: "dial.event.publish", title: "Publish event type", description: "Run native live mail/calendar readiness checks and publish the event for real bookings only when its requirements pass. Returns bookingUrl, the public page to share.",
       input: eventIdInput, clauses: ["EVENT-001", "EVENT-006", "AVAIL-004"], publicWrite: true,
-      items: (_args, event) => ["Publish this event for real bookings", `Public path: ${event.slug}`, "Check the native mail and calendar requirements before publication"],
+      items: async (_args, event) => ["Publish this event for real bookings", ...await offerWords(services, event), "Goes up only if mail and calendar are ready"],
       run: async (args, ctx) => {
         const result = await services.eventTypes.publishEventType(args.id);
         if (result.kind === "event_not_found") throw missingEvent();
@@ -110,7 +111,7 @@ export function eventTools(services: AppServices): ToolDefinition[] {
     eventWrite(services, {
       name: "dial.event.open_requests", title: "Open event for requests", description: "Run native request-opening readiness checks and publish a draft or disabled event in request-only mode. Returns bookingUrl, the public page to share.",
       input: eventIdInput, clauses: ["EVENT-006", "REQUEST-001", "REQUEST-004"], publicWrite: true,
-      items: () => ["Publish this event in request-only mode", "Require a valid host profile, alternative requests and a verified mail sender"],
+      items: async (_args, event) => ["Publish this event for requests only: clients ask for a time and nothing is booked until it is accepted", ...await offerWords(services, event), "Goes up only if the profile, requests and mail are ready"],
       run: async (args, ctx) => {
         const result = await services.eventTypes.openRequests(args.id);
         if (result.kind === "event_not_found") throw missingEvent();

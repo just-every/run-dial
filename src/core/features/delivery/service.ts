@@ -201,6 +201,12 @@ export class ProviderDeliveryService {
       if (!reminder) throw new ProviderFailure("invalid_delivery_payload", false);
       payload = { ...payload, ...reminder };
     }
+    if (payload.messageKind === "approvals_waiting" && !isRecord(payload.wireMail)) {
+      // Somebody may have answered in the meantime. What is settled is not asked for again.
+      const waiting = await this.repository.approvalMail(payload, now.toISOString());
+      if (!waiting) return undefined;
+      payload = { ...payload, ...waiting };
+    }
     if (typeof payload.rescheduleRequestId === "string" && !await this.repository.activeRescheduleRequest(payload.rescheduleRequestId,now.toISOString())) throw new ProviderFailure("superseded_occurrence",false);
     // Direct messages, receipts and invoices (PAY-005) belong to the booking, not to one of its times.
     if (record.kind === "mail_send" && !await this.repository.currentBookingMail(record, payload.bookingState === "cancelled", ["host_contact", "receipt", "invoice"].includes(String(payload.messageKind)))) throw new ProviderFailure("superseded_occurrence", false);
