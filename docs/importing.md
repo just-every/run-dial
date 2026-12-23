@@ -219,12 +219,29 @@ the other's bookings. So Calendly stops taking new bookings before Dial starts:
    reminds them; Dial sends moved-in bookings no confirmation and no reminder.
 8. Wait for the safe-to-close date shown under Switch over, then close Calendly.
 
+## Going back to the old scheduler
+
+You can go back for as long as the old account is open.
+
+1. Turn the event types off in Dial, and capture and settle once more.
+2. A visit booked in Dial, or moved in Dial, stays in Dial until it is over: its
+   client has Dial's mail, link and reminders. Close that time in the old scheduler
+   without entering the client there, or two services will write to them. If you
+   entered or moved it there as well, turn its reminders off there.
+3. Undo the moves, the newest first. That takes out every moved-in visit still as
+   it came. The old scheduler has kept writing to those clients all along.
+4. Open booking in the old scheduler, and put its links back.
+
+Keep Dial running until its last visit is over.
+
 ## Let an agent do it
 
 A company agent with the `dial:move-in` scope can do every step that happens in
 Dial, under your company policy. `dial.move_in.preview` reads the files without
 writing. `dial.move_in.compare` says what Dial would have done with the old bookings
-of a past period, and links to every case. `dial.move_in.prepare` saves the reviewed plan. `dial.move_in.apply`
+of a past period, and links to every case. Set each event type's notice, booking
+window, limits, start step and buffers first: the files do not hold them, and until
+then the answer uses Dial's starting values. `dial.move_in.prepare` saves the reviewed plan. `dial.move_in.apply`
 brings it in, and is the step to hold for approval if you want to decide. It
 names only the saved plan, so an approval shows counts and no customer details.
 The yes can come days later: a request waits as long as your policy says, up to
