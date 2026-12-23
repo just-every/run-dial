@@ -23,6 +23,7 @@ export async function paymentEntitlements({data,call,webhook,stripeEvent,future}
  const bought=JSON.parse(processor.wire_stripe_sessions.find(row=>row.id===stored.checkout_session_id).payload);
  assert.equal(bought.mode,'payment');
  assert.equal(bought.payment_intent_data?.receipt_email,email,'Stripe is asked to mail the buyer a receipt');
+ assert.deepEqual(bought.excluded_payment_method_types,['us_bank_account'],'a purchase offers bank payment only where the host allows ACH, as a booking does');
  assert.equal((await data(`${root}/purchases/${bought.id}`)).state,'pending');
  assert.equal(snapshot.payment_entitlements.filter(row=>row.purchase_key===stored.purchase_key).length,1);
  const slots=()=>data(`${root}/availability?week=${future}`).then(value=>value.slots.map(row=>row.startAt));
@@ -68,7 +69,13 @@ export async function paymentEntitlements({data,call,webhook,stripeEvent,future}
  assert.equal(snapshot.payment_redemptions.filter(row=>row.entitlement_id===stored.id).length,4);
  const gift=await define('gift',1,5000),giftPurchase=await data(`${root}/products/${gift.id}/purchase`,{email,idempotencyKey:randomUUID()},201);
  let giftRow=(await rows()).payment_entitlements.find(row=>row.id===giftPurchase.entitlement.id);
- await webhook(stripeEvent('checkout.session.completed',await data('/__fixtures/payments/pay',{sessionId:giftRow.checkout_session_id})));
+ // A bank payment completes Checkout first and is paid days later: only the later signed event activates the gift.
+ const bankPaid=await data('/__fixtures/payments/pay',{sessionId:giftRow.checkout_session_id,paymentStatus:'unpaid'});
+ await webhook(stripeEvent('checkout.session.completed',bankPaid));
+ const giftState=async()=>{const row=(await rows()).payment_entitlements.find(row=>row.id===giftRow.id);return [row.state,row.balance];};
+ assert.deepEqual(await giftState(),['pending',0]);
+ await webhook(stripeEvent('checkout.session.async_payment_succeeded',{...bankPaid,payment_status:'paid'}));
+ assert.deepEqual(await giftState(),['active',5000]);
  await data('/__fixtures/payments/entitlement-expiry',{id:giftRow.id,expiresAt:'2000-01-01T00:00:00.000Z'});
  assert.equal((await data(`${root}/confirm`,await selection((await slots())[0],{code:giftPurchase.code}),409)).error.code,'credit_expired');
  const membership=await define('membership',4,15000),memberPurchase=await data(`${root}/products/${membership.id}/purchase`,{email,idempotencyKey:randomUUID()},201);

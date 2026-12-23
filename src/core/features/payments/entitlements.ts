@@ -41,6 +41,8 @@ export class Entitlements {
   const row=await this.db.prepare("SELECT * FROM payment_entitlements WHERE purchase_key=?").bind(purchaseKey).first<Entitlement>();
   if(!row||row.product_id!==productId||row.purchaser_email_folded!==emailFold||row.account_id!==live.accountId||row.state==='erased')return {kind:"refused" as const,reason:"purchase_unavailable"};
   const params:Record<string,string>={mode:product.kind==="membership"?"subscription":"payment",customer_email:emailFold,success_url:new URL(returnPath,this.runtime.APP_URL).toString()+"?purchase={CHECKOUT_SESSION_ID}",cancel_url:this.runtime.APP_URL,"line_items[0][quantity]":"1","line_items[0][price_data][currency]":"usd","line_items[0][price_data][unit_amount]":String(product.amount_cents),"line_items[0][price_data][product_data][name]":product.name,"metadata[dial_entitlement_id]":row.id};
+  // As for bookings, a payment that settles days later is offered only where the host allows ACH.
+  if(!await this.db.prepare("SELECT 1 FROM payment_connections WHERE account_id=? AND ach_enabled=1").bind(live.accountId).first())params["excluded_payment_method_types[0]"]="us_bank_account";
   if(product.kind==="membership"){params["line_items[0][price_data][recurring][interval]"]="month";params["subscription_data[metadata][dial_entitlement_id]"]=row.id;}
   // Stripe mails the receipt. A subscription takes no address here; its invoices follow the owner's Stripe settings.
   else params["payment_intent_data[receipt_email]"]=emailFold;
@@ -96,11 +98,15 @@ export class Entitlements {
   const row=typeof metadata?.dial_entitlement_id==='string'?await this.db.prepare("SELECT * FROM payment_entitlements WHERE id=?").bind(metadata.dial_entitlement_id).first<Entitlement>():subscription?await this.db.prepare("SELECT * FROM payment_entitlements WHERE subscription_id=?").bind(subscription).first<Entitlement>():null;
   if(!row)return undefined;
   if(event.account!==row.account_id)return {kind:"unauthorized" as const};
-  if(!['checkout.session.completed','invoice.paid','invoice.payment_failed'].includes(event.type))return undefined;
+  const checkout=event.type==='checkout.session.completed'||event.type==='checkout.session.async_payment_succeeded';
+  if(!checkout&&!['invoice.paid','invoice.payment_failed'].includes(event.type))return undefined;
   const live=await this.live();if('refusal' in live||live.accountId!==row.account_id)throw Error('entitlement_processor_unavailable');
   const now=(await this.clock()).toISOString();let state=row.state,periodStart=row.period_start,periodEnd=row.period_end,subscriptionId=row.subscription_id;
-  if(event.type==='checkout.session.completed') {
-   if(object.id!==row.checkout_session_id||object.payment_status!=='paid'||object.amount_total!==row.amount_cents||object.currency!=='usd')return {kind:'rejected' as const};
+  if(checkout) {
+   if(object.id!==row.checkout_session_id||object.amount_total!==row.amount_cents||object.currency!=='usd')return {kind:'rejected' as const};
+   // A bank payment completes Checkout before it is paid; its credits wait for Stripe's later event.
+   if(event.type==='checkout.session.completed'&&object.payment_status==='unpaid')return {kind:'processed' as const};
+   if(object.payment_status!=='paid')return {kind:'rejected' as const};
    if(row.state!=='pending')return {kind:'processed' as const};
    state='active';
    if(row.kind==='membership'){if(typeof object.subscription!=='string')return {kind:'rejected' as const};subscriptionId=object.subscription;}
