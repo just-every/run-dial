@@ -22,6 +22,8 @@ export async function paymentEntitlements({data,call,webhook,stripeEvent,future}
  const processor=await data('/__fixtures/payments/processor-state');
  const bought=JSON.parse(processor.wire_stripe_sessions.find(row=>row.id===stored.checkout_session_id).payload);
  assert.equal(bought.mode,'payment');
+ assert.equal(bought.payment_intent_data?.receipt_email,email,'Stripe is asked to mail the buyer a receipt');
+ assert.equal((await data(`${root}/purchases/${bought.id}`)).state,'pending');
  assert.equal(snapshot.payment_entitlements.filter(row=>row.purchase_key===stored.purchase_key).length,1);
  const slots=()=>data(`${root}/availability?week=${future}`).then(value=>value.slots.map(row=>row.startAt));
  const selection=async(startAt,redemption={code:purchase.code})=>{

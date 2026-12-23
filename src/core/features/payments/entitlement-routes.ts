@@ -42,6 +42,13 @@ export const entitlementRoutes=new Hono<AppEnvironment>()
   if(!event||event.status!=='published')return apiError(c,404,'event_not_available','This event type is not available.');
   return c.json(await services.payments.entitlements.offered(event.id));
  })
+ .get('/api/public/book/:handle/:slug/purchases/:session',validate('param',publicEvent.extend({session:z.string().regex(/^[\w-]{8,255}$/u)})),async c=>{
+  const {handle,slug,session}=c.req.valid('param'),services=c.get('services');
+  const profile=await services.hostProfile.getPublicProfile(handle,slug);
+  const event=profile?await services.eventTypes.resolvePublishedEventForPublicRequest(slug):undefined;
+  const bought=event?await services.payments.entitlements.purchased(event.id,session):undefined;
+  return bought?c.json(bought):apiError(c,404,'purchase_not_found','This purchase is not known here.');
+ })
  .post('/api/public/book/:handle/:slug/credit',validate('param',publicEvent),validate('json',z.object({email:z.string().trim().email().max(320),code:z.string().min(1).max(200).optional(),durationMinutes:z.number().int().min(5).max(480).optional()}).strict()),async c=>{
   const {handle,slug}=c.req.valid('param'),services=c.get('services'),input=c.req.valid('json');
   const profile=await services.hostProfile.getPublicProfile(handle,slug);

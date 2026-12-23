@@ -66,7 +66,7 @@ async function checkoutSessions(db: D1Database, url: URL, method: string, form: 
       allowed_payment_method_types: [...form.entries()].filter(([name]) => name.startsWith("allowed_payment_method_types[")).map(([, value]) => value),
       subscription_data: {metadata:prefixed(form,"subscription_data[metadata]")},
       setup_intent_data: { metadata: prefixed(form, "setup_intent_data[metadata]") },
-      payment_intent_data: { capture_method: form.get("payment_intent_data[capture_method]") ?? "automatic", metadata: prefixed(form, "payment_intent_data[metadata]"), setup_future_usage: form.get("payment_intent_data[setup_future_usage]") },
+      payment_intent_data: { capture_method: form.get("payment_intent_data[capture_method]") ?? "automatic", metadata: prefixed(form, "payment_intent_data[metadata]"), receipt_email: form.get("payment_intent_data[receipt_email]"), setup_future_usage: form.get("payment_intent_data[setup_future_usage]") },
       line_items: items.map(index => ({ name: form.get(`line_items[${index}][price_data][product_data][name]`), amount: Number(form.get(`line_items[${index}][price_data][unit_amount]`)) })),
       excluded_payment_method_types: [...form.entries()].filter(([name]) => name.startsWith("excluded_payment_method_types[")).map(([, value]) => value) };
     await db.prepare("INSERT INTO wire_stripe_sessions(id,idempotency_key,payload) VALUES(?,?,?)").bind(sessionId, key, JSON.stringify(session)).run();
