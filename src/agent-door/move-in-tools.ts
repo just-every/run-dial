@@ -3,6 +3,7 @@ import { ToolRefusal } from "../../modules/agent-door/errors.ts";
 import type { ToolContext, ToolDefinition } from "../../modules/agent-door/types.ts";
 import type { AppServices } from "../core/app/services";
 import { moveInChoices, moveInLocation } from "../core/features/move-in";
+import { hostDateSchema } from "../core/shared/scheduling";
 import { live, nativeTool, objectOutput, required, standard } from "./native-tool";
 import { resourceText } from "./resource-definition";
 import { personInput, type Whose } from "./whose";
@@ -13,6 +14,7 @@ const review = z.object({
   choices: moveInChoices.omit({ locations: true }).extend({ locations: z.array(moveInLocation.extend({ sourceId: z.string().max(2000) }).strict()).max(100).optional() }).strict().default({}),
   person: personInput,
 }).strict();
+const comparison = review.partial({ files: true }).extend({ fromDate: hostDateSchema.optional(), throughDate: hostDateSchema.optional() }).strict();
 /** A moved-in calendar becomes the first person's: that is whose hours, zone and clashes the plan is checked against. */
 const intoCalendar = async ({ whose, named }: Whose) => {
   if (whose) throw new ToolRefusal("move_in_first_person_only", `Dial can move a saved schedule in only for the first person, not yet for ${whose.name}.`, {
@@ -20,13 +22,13 @@ const intoCalendar = async ({ whose, named }: Whose) => {
   });
   return named ? { person: named } : {};
 };
-const chosen = ({ choices: { locations, ...choices } }: z.output<typeof review>) => ({ ...choices,
+const chosen = ({ choices: { locations, ...choices } }: Pick<z.output<typeof review>, "choices">) => ({ ...choices,
   ...(locations ? { locations: Object.fromEntries(locations.map(({ sourceId, ...place }) => [sourceId, place])) } : {}) });
 const saved = z.object({ jobId: z.string().min(1).max(100), fingerprint: z.string().regex(/^[a-f0-9]{64}$/) }).strict();
 const sensitive = (measure = 1) => ({ class: "sensitive" as const, facts: { measure, kind: "booking and customer records" } });
 /** Batches one apply call writes. A calendar of 27 records then takes two calls of about 430 of D1's 1,000 queries a request. */
 const batches = 8;
-const upload = (args: z.output<typeof review>) => args.files.map(file => ({ name: file.name, bytes: new TextEncoder().encode(file.text) }));
+const upload = (args: Pick<z.output<typeof review>, "files">) => args.files.map(file => ({ name: file.name, bytes: new TextEncoder().encode(file.text) }));
 const agent = (ctx: ToolContext) => ({ id: ctx.person.id, agent: true as const });
 
 export function moveInTools(services: AppServices): ToolDefinition[] {
@@ -61,6 +63,19 @@ export function moveInTools(services: AppServices): ToolDefinition[] {
       description: "Read one person's saved scheduling files and say what would arrive, without writing anything. Pass every file as {name, text}: for Calendly manifest.json with all response files, else the CSV and calendar templates (docs: Moving in). The schedule moves into the first person's calendar; it cannot yet move into another person's. With several people, person must name the first person, and the answer names them. Read notHeld (future bookings Dial would not hold: keep those times free), arrivingChanged, eventTypes (what each old link becomes, and settings to redo) and notInTheFiles. A newer capture of the same account previews as a catch-up with differences. Up to 1 MiB in one call; larger captures go through Settings, Move in.",
       input: review, outputSchema: objectOutput, classes: ["sensitive"], clauses, classify: () => [sensitive()],
       run: async (args, ctx) => ({ result: { ...await intoCalendar(ctx), ...await answered(moveIn.agentPreview(upload(args), chosen(args), new Date(ctx.now()).toISOString(), agent(ctx)), recheck) } }),
+    }),
+    nativeTool({
+      name: "dial.move_in.compare", title: "See what Dial would have done with the old scheduler's past bookings", scope, readOnly: true,
+      description: "Answers \"What would have happened last month if we had already switched?\" Runs the old scheduler's own past bookings (Calendly, Cal.com, SavvyCal or the templates) through Dial's rules: which it would have offered at the same time, which it would have refused and why, where visits met, and times it would have sold while the business was taken. Uses the saved moves; pass files, as for dial.move_in.preview, to compare records not saved here. Without dates it looks at the last full calendar month in the host's zone; at most 92 days. Tell the owner the headline, the worst examples, where the old service did better and what not_compared leaves open: null means unknown, never fine. The owner sees every case at url. Changes nothing and reaches nobody.",
+      input: comparison, outputSchema: objectOutput, classes: ["sensitive"], clauses, classify: () => [sensitive()],
+      async run(args, ctx) {
+        await intoCalendar(ctx);
+        const given = args.files ? { files: upload({ files: args.files }), choices: chosen(args) } : undefined;
+        const { answer } = await answered(moveIn.compare({ fromDate: args.fromDate, throughDate: args.throughDate }, new Date(ctx.now()), agent(ctx), given),
+          "Check the dates and files, and compare again. Nothing was saved or changed.");
+        const { examples, ...rest } = answer;
+        return { result: { ...rest, examples: examples.map(item => ({ ...item, title: resourceText(item.title), old: resourceText(item.old), ...(item.note ? { note: resourceText(item.note) } : {}) })) } };
+      },
     }),
     nativeTool({
       name: "dial.move_in.prepare", title: "Save a move for approval", scope, readOnly: false,

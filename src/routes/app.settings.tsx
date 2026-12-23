@@ -8,6 +8,7 @@ import { StripeConnectionCard } from "../core/features/payments/ui/stripe-connec
 import { PersonErasureCard } from "../core/features/erasure/ui/person-erasure";
 import { MoveInCard } from "../core/features/move-in/ui/move-in-card";
 import { SwitchOverCard } from "../core/features/move-in/ui/switch-over-card";
+import { OldSchedulerCard } from "../core/features/move-in/ui/old-scheduler-card";
 import { withEditorLeaf } from "../core/features/editor/editor-leaf";
 import { createFileRoute } from "@tanstack/react-router";
 import { EmbedSettingsCard } from "../core/features/embeds/ui/embed-settings";
@@ -21,5 +22,5 @@ export const Route = createFileRoute('/app/settings' )({ codeSplitGroupings: [],
 
 function SettingsRoute() {
   const { shell } = Route.useRouteContext();
-  return <><SettingsPage paymentSettings={timezone => <><StripeConnectionCard timezone={timezone} /><EntitlementsCard timezone={timezone} /><AccountingCard /><NoticeDestinationsCard /><WebhookSettingsCard /><ApiCredentialsCard /><AnalyticsSettingsCard /></>} privacySettings={<PersonErasureCard />} embedSettings={<EmbedSettingsCard publicOrigin={shell.publicOrigin} />} blockingSettings={<BlockedAddressesCard />} mailPreferences={<MailPreferencesCard />} />{shell.canInspectArchive ? <ArchiveStatusCard /> : null}<div className="mt-7"><MoveInCard /></div><SwitchOverCard className="mt-7" /></>;
+  return <><SettingsPage paymentSettings={timezone => <><StripeConnectionCard timezone={timezone} /><EntitlementsCard timezone={timezone} /><AccountingCard /><NoticeDestinationsCard /><WebhookSettingsCard /><ApiCredentialsCard /><AnalyticsSettingsCard /></>} privacySettings={<PersonErasureCard />} embedSettings={<EmbedSettingsCard publicOrigin={shell.publicOrigin} />} blockingSettings={<BlockedAddressesCard />} mailPreferences={<MailPreferencesCard />} />{shell.canInspectArchive ? <ArchiveStatusCard /> : null}<div className="mt-7"><MoveInCard /></div><SwitchOverCard className="mt-7" /><OldSchedulerCard className="mt-7" /></>;
 }

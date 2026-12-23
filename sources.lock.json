@@ -895,7 +895,7 @@
       "executable": false
     },
     "agent-surface.json": {
-      "sha256": "59ca635bb35463d3c84e662d71dfa16cd7c2e04c867a3f21716170ac411d5f89",
+      "sha256": "ddd4b175d3e6f8308bf1498b0a2498bdc2b5f407a5286ecf1e62a7b176488e22",
       "executable": false
     },
     "AGENTS.consumer.md": {
@@ -951,7 +951,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "d43bef29efd01cc7f98e1477de736703add39c48d0ceae467780ea466c6366cb",
+      "sha256": "b7bbe80c010eb92513d98941ad252ebe05eb4129e25d843c31ee84bda55851a7",
       "executable": false
     },
     "DEMO.md": {
@@ -1015,7 +1015,7 @@
       "executable": false
     },
     "docs/importing.md": {
-      "sha256": "a9acee2ca3557f8993e9f8c122a461a147e178994bacbea4ad9041819b4120fa",
+      "sha256": "72529187b449fa194ef99a5f71b0c4fc8be009517ce0849d2ce52fd22d8a2e64",
       "executable": false
     },
     "docs/install.md": {
@@ -5191,7 +5191,7 @@
       "executable": false
     },
     "scripts/move-in/download-calendly.mjs": {
-      "sha256": "33fdacb818c393c24dd4aa5910e84b73e695fdbfb18572096938e281b4842d36",
+      "sha256": "297e7f1c8006e2e8a3ba677125b5c4f69674277d905fb181cccf259d2a81439e",
       "executable": false
     },
     "scripts/move-in/download-scheduler.mjs": {
@@ -5199,7 +5199,7 @@
       "executable": false
     },
     "scripts/move-in/download.mjs": {
-      "sha256": "b25891bcc189f548e0081fd9b9fbc9e1a2528dfb56c173f3f41bcfc3157d6582",
+      "sha256": "8a71c91b73583e1d4501614a2ee11741e6585ec7507f425b3f769fe297ea92d7",
       "executable": false
     },
     "scripts/move-in/report-schema.mts": {
@@ -5583,7 +5583,7 @@
       "executable": false
     },
     "src/agent-door/move-in-tools.ts": {
-      "sha256": "426f34152482c9887f156fe33c26603470f906bf8edddcbf7afb679696344eac",
+      "sha256": "8e0547cc3b3d43ef0a3e80b110cdb3b9603c2dd2f80400a2371b487b33b9f734",
       "executable": false
     },
     "src/agent-door/native-tool.ts": {
@@ -5635,7 +5635,7 @@
       "executable": false
     },
     "src/agent-door/README.md": {
-      "sha256": "16aa45e857c3e090a20a156c2f01ead1a3379d8ebc200109bfee6563701bb0ab",
+      "sha256": "b9f27514252adbc8e215b3300cbd254e066ea11b5391637f86314640168d842b",
       "executable": false
     },
     "src/agent-door/refusals.ts": {
@@ -5647,7 +5647,7 @@
       "executable": false
     },
     "src/agent-door/registry.md": {
-      "sha256": "93f102556907e7cd4d19cd0e3f81aae1db64bde2fb1dbe2ff245124151907471",
+      "sha256": "64c5406d7929f8090927f6421f28075269ff7c6e66fc0be5597b9a176b5eb491",
       "executable": false
     },
     "src/agent-door/reporting-tools.ts": {
@@ -5895,7 +5895,7 @@
       "executable": false
     },
     "src/core/app/services.ts": {
-      "sha256": "fbf5ad13935258e21be085b203bd558ae1664e20df43b6abe3fd9516df806469",
+      "sha256": "1a1ff2661b9c476153492a555a37329dfea814c79334d17beaac616cac3628ee",
       "executable": false
     },
     "src/core/app/signin-options.server.ts": {
@@ -6475,7 +6475,7 @@
       "executable": false
     },
     "src/core/features/bookings/reminder-commands.ts": {
-      "sha256": "7440c179a8317026a9d095764c2b38b137a0761f1bb2b78d8b8adf2aacd3d63b",
+      "sha256": "fbf8ef63d573d8477e03aff8609307fafa39ee844a65e77df90dd35c7c88ed3e",
       "executable": false
     },
     "src/core/features/bookings/repository.ts": {
@@ -7406,6 +7406,14 @@
       "sha256": "c47a841a78a4462c5ae641a26098a723a89d038f4b3c76e5f3e647da58baaa78",
       "executable": false
     },
+    "src/core/features/move-in/comparison-source.ts": {
+      "sha256": "897f73e5be5c4e32c5e2beb9d289bb1e5da0752b2f633d2ae143acc53e409d76",
+      "executable": false
+    },
+    "src/core/features/move-in/comparison.ts": {
+      "sha256": "5aedea3b9bfcf0a5d72de85d039884db4afb8e5f3969960e52f60865f111ca4c",
+      "executable": false
+    },
     "src/core/features/move-in/custody-tables.ts": {
       "sha256": "55cceb433333f471c84d7d721934068379e3628d8026fa577544a1250f270f8d",
       "executable": false
@@ -7467,7 +7475,7 @@
       "executable": false
     },
     "src/core/features/move-in/providers/api-calcom-bookings.ts": {
-      "sha256": "1752ab60fe3fccea68ca1c15f62b4521ed074edb72669c9a7b6a391e30f8429c",
+      "sha256": "1da6f45b9ffb586a6ba5c10ff581b4effa580927294bbf9aa2c57e4db3b22fa8",
       "executable": false
     },
     "src/core/features/move-in/providers/api-calcom.ts": {
@@ -7511,11 +7519,11 @@
       "executable": false
     },
     "src/core/features/move-in/routes.ts": {
-      "sha256": "a2cc85ca96366b589f203fca692d9fef0f67584532a25424522eba696cbd7286",
+      "sha256": "c1ab24b57a025036c2afaa200508b4fa87b03748e6264a20300b35fbbf82f83c",
       "executable": false
     },
     "src/core/features/move-in/service.ts": {
-      "sha256": "c05e3fac3a6ae02d644e7504514f12bd7902e621d760d2ee33ab20d1344ae5f8",
+      "sha256": "4b4e4dbb0ec3a691a383196fb32a8346481269b805746d50c864a610e92454d6",
       "executable": false
     },
     "src/core/features/move-in/source-claims.ts": {
@@ -7544,6 +7552,10 @@
     },
     "src/core/features/move-in/ui/move-in-card.tsx": {
       "sha256": "b96823ed8aaa05b49c78e8155ef935e6fb8bf0c9f58270a66bc48aa884ac6b1a",
+      "executable": false
+    },
+    "src/core/features/move-in/ui/old-scheduler-card.tsx": {
+      "sha256": "880682427ba9690f0e11a0bda3943ace5d8731bd03d72a79dadeb3b33f16359d",
       "executable": false
     },
     "src/core/features/move-in/ui/scheduler-source.tsx": {
@@ -9070,6 +9082,10 @@
       "sha256": "1d78e9ad225e49cbb9dd79c1274f11669f7567e4d88b04d967c30efe62a1f08f",
       "executable": false
     },
+    "src/core/shared/reminder-offsets.ts": {
+      "sha256": "fd3c6cf6df30b8ecd1fd857be319bf90c332ffe6e9475bc48a7a457fde90078e",
+      "executable": false
+    },
     "src/core/shared/runtime-env-schema.d.mts": {
       "sha256": "1360bc1f18e74aad97cec1b41b5337fbd15adef10e08dc6fc26edc4b3a36fd38",
       "executable": false
@@ -9355,7 +9371,7 @@
       "executable": false
     },
     "src/routes/app.settings.tsx": {
-      "sha256": "c17a4ecd1b3dfc99fd75466d7617c47a36da5781475479f23615a03a32c0e5d3",
+      "sha256": "2c52ba22560b29cd4eada0211967653406030e6074528bd024666445b69dae2a",
       "executable": false
     },
     "src/routes/app.tsx": {
@@ -9471,7 +9487,7 @@
       "executable": false
     },
     "src/routes/setup.settings.tsx": {
-      "sha256": "dbebf4fc0eb8122bfeb1abf12b2ed44011ca5c74d69e3a07eacf0b3b7202e53f",
+      "sha256": "b5030b868642b000ce04cf8538732964c7938337df2bd8459e23bf82ebf7a479",
       "executable": false
     },
     "src/routes/setup.tsx": {
@@ -9586,6 +9602,10 @@
       "sha256": "ee3465a8af2277969e9c558b4162e09ab8c033e0678282eb98c80a3295f3c7a8",
       "executable": false
     },
+    "tests/agent-door/move-in-compare.test.mjs": {
+      "sha256": "fa611879e1e757605da2200a6f85730d1849df841cf7344fe3fdab29c8d795b7",
+      "executable": false
+    },
     "tests/agent-door/move-in-fixture.mjs": {
       "sha256": "099213b68201b0a8e6be0e5c4b01a069da9ae8c4a0dbc16031f49b43da2d41d2",
       "executable": false
@@ -9671,7 +9691,7 @@
       "executable": false
     },
     "tests/agent-door/whose-calendar.test.mjs": {
-      "sha256": "2aac200e1d8d0a64e88f3ab769436a001f58ecdcdee39fbcfaf39d2be8da1291",
+      "sha256": "b7dab129ebd19063b6ebbde05b2252cc8d32480c0722212dcdb3d76ae033d7e3",
       "executable": false
     },
     "tests/api-worker.ts": {
@@ -10847,7 +10867,7 @@
       "executable": false
     },
     "tests/move-in-download.test.mjs": {
-      "sha256": "2d76299ebc510d262b5cad1948ad69e5e946315349cba47b315e1e60edd31a59",
+      "sha256": "e67331c90777eb15a02a63f36355605b844595280869026e7499fd2e63cdf739",
       "executable": false
     },
     "tests/move-in-holds.test.mjs": {
@@ -11220,6 +11240,10 @@
     },
     "tests/move-in/locations.mjs": {
       "sha256": "3ea78899eda55e11d18c962ee434e0abeeb51a22cf3e20b306b3d674a15572ec",
+      "executable": false
+    },
+    "tests/move-in/old-month.mjs": {
+      "sha256": "99f73afddd94e098894dffc9d510a4cd2a2a81e3b437e86323a39cbd4a965f91",
       "executable": false
     },
     "tests/move-in/report-validator.mjs": {
