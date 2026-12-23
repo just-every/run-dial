@@ -53,6 +53,24 @@ export async function schedulerImports(){
  }
 }
 
+/** Shops whose clients text have bookings without an email address. One such row must neither stop the others nor vanish. */
+export async function bookingsWithoutEmail(){
+ const rt=await runtime();try{
+  const files=genericFiles().map(file=>{
+   if(file.name!=='bookings.csv')return file;
+   const [header,row]=file.bytes.toString().split('\r\n');
+   const texted=row.replace('synthetic-dial-602','synthetic-dial-603').replace(invitee,'').replace('Ada Example','Bea Example').replaceAll('2027-01-05T15','2027-01-05T16');
+   return {...file,bytes:Buffer.from([header,row,texted,''].join('\r\n'))};
+  });
+  const review=await result(await rt.upload('preview',files));assertReport(review.report);
+  assert.equal(review.report.bookingCounts.toImport,1);
+  const missed=review.report.items.find(item=>item.kind==='bookings'&&item.name==='Bea Example');
+  assert.equal(missed.outcome,'rejected');assert.equal(missed.startAt,'2027-01-05T16:00:00.000Z');assert.match(missed.reason,/no email address.*does not hold this time/u);
+  await complete(rt,await result(await rt.upload('apply',files,{fingerprint:review.report.fingerprint,acknowledged:true})));
+  assert.deepEqual((await result(await rt.api('/api/app/bookings'))).map(booking=>booking.inviteeName),['Ada Example']);
+ }finally{await rt.close();}
+}
+
 export async function schedulerConnections(){
  let invitation;const cal=calCapture(),savvy=savvyCapture();
  const rt=await runtime({onMail:mail=>{invitation=mail.content.map(part=>part.value).join('\n').match(/https?:[^\s"<>]+\/auth\/confirm\?token=[^\s"<>]+/)?.[0]?.replaceAll('&amp;','&');},onRequest:async request=>{

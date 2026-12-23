@@ -50,7 +50,7 @@ export function readGenericSource(files:SavedFile[]):ExternalSource{
    dropped(answer,['question','answer','position'],'scheduled_events',uri,`answers[${index}].`);
    return {question:answer.question,answer:answer.answer,position:answer.position};
   });
-  data.invitees.push({uri:`${uri}/invitee`,event:uri,name:required(row,'name'),email:required(row,'email'),timezone:required(row,'timezone'),status:active?'active':'canceled',created_at:created,questions_and_answers:answers});
+  data.invitees.push({uri:`${uri}/invitee`,event:uri,name:required(row,'name'),email:row.email??'',timezone:required(row,'timezone'),status:active?'active':'canceled',created_at:created,questions_and_answers:answers});
   dropped(row,['id','event_type_id','title','start','end','created_at','name','email','timezone','location_type','location_value','status','answers',...extra],'scheduled_events',uri);
   return uri;
  }
