@@ -79,6 +79,9 @@ contract(["AGENT-001", "NOTIFY-001", "NOTIFY-004", "NOTIFY-003"], "a customer is
       .filter(row => row.kind === "reminder" && row.occurrenceId === occurrence.occurrence.id).map(row => row.state);
     assert.ok((await reminders(booked)).every(state => state === "failed"));
     assert.ok((await reminders(moved)).length && (await reminders(moved)).every(state => state === "pending"));
+    // The reminders of the old time were set aside, not lost. Nobody reads this booking as one whose mail failed.
+    assert.ok((await r.ok("bookings.read", { id: booked.id }, "dial:read")).deliveries.every(row => row.state !== "failed"));
+    assert.deepEqual((await (await r.api("/api/app/bookings?deliveryFailed=true")).json()).map(row => row.id), []);
 
     const cancel = write(target(moved)), gone = await r.ok("bookings.cancel", cancel, "dial:cancel");
     await r.ok("bookings.cancel", cancel, "dial:cancel");

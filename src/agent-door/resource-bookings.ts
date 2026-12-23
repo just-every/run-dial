@@ -1,6 +1,7 @@
 import { attributionKeys } from "../core/features/bookings/link-context";
 import type { AppServices } from "../core/app/services";
 import type { BookingDelivery, BookingOccurrence, BookingRecord } from "../core/features/bookings/types";
+import { wasSetAside } from "../core/shared/set-aside-mail";
 import { explainMailFailure } from "../core/shared/mail-refusals";
 import { customerTimes } from "./reply-facts";
 import { nativeResource, recordCount, resourceText } from "./resource-definition";
@@ -37,7 +38,7 @@ export function safeBooking(booking: BookingRecord) {
       value: Array.isArray(answer.value) ? answer.value.map(resourceText) : resourceText(answer.value),
     })),
     history: booking.history.map(entry => ({ ...entry, reason: entry.reason ? resourceText(entry.reason) : null })),
-    deliveries: booking.deliveries.map(safeDelivery),
+    deliveries: booking.deliveries.filter(delivery => !wasSetAside(delivery)).map(safeDelivery),
     attendance: booking.attendance ? { ...booking.attendance, note: resourceText(booking.attendance.note) } : null,
     ...(booking.rescheduleRequest ? { rescheduleRequest: {
       id: booking.rescheduleRequest.id, state: booking.rescheduleRequest.state,
