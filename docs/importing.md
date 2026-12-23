@@ -53,6 +53,7 @@ or skipped item. Download its JSON report, validated against
 | Undocumented schedule settings | Dial defaults: 15-minute increment, 240-minute notice, 60-day horizon, zero buffers, unlimited daily limit; all reported, with any time before or after that the bookings themselves show |
 | Active future event, one active invitee | Confirmed Imported booking; actual occupied times, answers and source location |
 | Active future booking on a skipped or deleted event type | Confirmed Imported booking without an event type; the same time, person and answers |
+| Meeting passcode (Zoom, Webex) | Not saved by the download or by Dial, in the field or in the join link; the booking keeps the link, which then asks for the passcode the person has in the source's confirmation |
 | Added guests | Named in the report and left with the source; the booking arrives |
 | Missing place or invitee time zone | The booking arrives; the report says what to find |
 | Time before or after that runs into a neighbor | Both bookings arrive, as the source holds them |

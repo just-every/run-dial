@@ -2,8 +2,24 @@ import { mkdir, writeFile, access, rename, rm, rmdir } from 'node:fs/promises';
 import { dirname, basename, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { readApiSource } from '../../modules/import-kit/src/readers/index.ts';
+import { REMOVED_CREDENTIAL, removeCredentials } from '../../modules/import-kit/src/provenance/credentials.ts';
 const origin = 'https://api.calendly.com';
 export const limits = { maxBytes: 8 * 1024 * 1024, maxRecords: 2500, maxRecordBytes: 512 * 1024 };
+/** Zoom and Webex locations carry the meeting passcode, as a field and in the join link. Dial saves no passcode:
+ * take it out here and leave the mark the preview reads, or one online lesson would refuse the whole download. */
+async function withoutPasscodes(response) {
+  if (!response.ok) return { response, removed: 0 };
+  const text = await response.text();
+  let page, removed = 0;
+  try { page = JSON.parse(text); } catch { /* The reader below reports the unreadable page. */ }
+  if (Array.isArray(page?.collection)) for (const event of page.collection) {
+    if (!event?.location || typeof event.location !== 'object') continue;
+    const clean = removeCredentials(event.location);
+    if (!clean.removed.length) continue;
+    event.location = { ...clean.value, data: { ...clean.value.data, password: REMOVED_CREDENTIAL } };removed++;
+  }
+  return { response: new Response(removed ? JSON.stringify(page) : text, { status: response.status, headers: { 'content-type': 'application/json' } }), removed };
+}
 /** The transport seam is programmatic and test-only. No CLI or environment origin override. */
 export async function download({ out, token, transport = fetch, sleep, asOf = new Date().toISOString() }) {
   if (!token || /[\r\n]/u.test(token)) throw new Error('A personal access token is required.');
@@ -12,10 +28,12 @@ export async function download({ out, token, transport = fetch, sleep, asOf = ne
   catch (error) { if (error.code !== 'ENOENT') throw error; }
   const bundles = [], manifest = { version: 1, capturedAt: asOf, files: [] };
   const resourceCounts={};
-  let bytes = 0, records = 0, requests = 0, status = 0;
+  let bytes = 0, records = 0, requests = 0, status = 0, passcodes = 0;
   const countedTransport = async request => {
     if (++requests > 1000) throw new Error('Request limit exceeded');
-    const response=await transport(request);status=response.status;return response;
+    const response=await transport(request);status=response.status;
+    if (new URL(request.url).pathname !== '/scheduled_events') return response;
+    const clean=await withoutPasscodes(response);passcodes+=clean.removed;return clean.response;
   };
   async function get(resource, path) {
     const url = new URL(path, origin);
@@ -70,5 +88,5 @@ export async function download({ out, token, transport = fetch, sleep, asOf = ne
     try { await rename(staging,destination); } catch(error) { await rmdir(destination).catch(()=>{});throw error; }
   } catch(error) { await rm(staging,{recursive:true,force:true});throw new Error(error.code==='EEXIST'?'Choose a new output folder; this folder already exists.':'Could not save the folder. Check available disk space and permissions.'); }
   const counts=Object.fromEntries([...new Set(manifest.files.map(f=>f.resource))].map(kind=>[kind,manifest.files.filter(f=>f.resource===kind).length]));
-  return `${Object.entries(counts).map(([kind,count])=>`${kind}: ${resourceCounts[kind]??0} records in ${count} pages`).join('; ')}. Upload this folder in Dial: Settings → Move in`;
+  return `${Object.entries(counts).map(([kind,count])=>`${kind}: ${resourceCounts[kind]??0} records in ${count} pages`).join('; ')}.${passcodes ? ` ${passcodes} bookings have an online meeting with a passcode; the passcode was not saved, and their link will ask for it.` : ''} Upload this folder in Dial: Settings → Move in`;
 }
