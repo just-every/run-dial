@@ -50,10 +50,12 @@ id,event_type_id,title,start,end,created_at,name,email,timezone,location_type,lo
 ```
 
 Use the source booking's stable ID, its event ID, ISO instants with explicit
-offsets, the original creation instant, the invitee's real name and address,
+offsets, the original creation instant, the invitee's real name and email address,
 an IANA timezone, a complete source location, and status `confirmed` or
 `cancelled`. Answers is blank or a JSON array of objects with `question`,
 `answer` and integer `position` fields. Quote that JSON as a CSV field.
+Leave `email` empty for a client who never gave one; never make one up. The preview then
+names that booking and its time as not held by Dial, and the others still arrive.
 Do not place API credentials in any file.
 
 Alternatively, `bookings.ics` contains a VCALENDAR with VERSION:2.0 and

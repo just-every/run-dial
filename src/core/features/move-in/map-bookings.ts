@@ -8,6 +8,7 @@ export function mapBooking(raw:SourceData['scheduled_events'][number],data:Sourc
  if(!Number.isFinite(Date.parse(raw.start_time))||!Number.isFinite(Date.parse(raw.end_time)))return skip('Invalid booking instant.',true);
  if(Date.parse(raw.start_time)<=Date.parse(asOf))return skip('Already past at import time.',false,'past');
  if(invitees.length!==1||raw.invitees_counter.active!==1)return skip('Several invitees or missing invitee. Dial does not hold this time: close it in Dial before publishing.',false,'severalInvitees');
+ if(!invitee.email.trim())return skip('The saved data has no email address for this person, and Dial books only with one. Dial does not hold this time: ask them for an address, or close it in Dial before publishing.',true);
  // Somebody is booked whether or not their event type came along, so the time is held either way.
  const event=events.get(raw.event_type)?.tables.event_types[0],notes:string[]=[];
  if(!event)notes.push('Its event type is not in Dial, so Dial holds the time and the person without one.');
