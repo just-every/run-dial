@@ -55,7 +55,9 @@ an IANA timezone, a complete source location, and status `confirmed` or
 `cancelled`. Answers is blank or a JSON array of objects with `question`,
 `answer` and integer `position` fields. Quote that JSON as a CSV field.
 Leave `email` empty for a client who never gave one; never make one up. The preview then
-names that booking and its time as not held by Dial, and the others still arrive.
+names that booking and its time as not held by Dial, and the others still arrive. To
+have Dial hold the time, ask the client for an address, or write one that you receive
+yourself, such as `you+client@` at your own domain: their mail then comes to you.
 Two more columns are optional: `buffer_before` and `buffer_after`, the whole
 minutes kept free around that booking. Without them a new booking can start the
 moment a moved-in one ends.
@@ -104,8 +106,8 @@ Save these from Acuity's API with the owner's user ID and API key. All are reads
 - Cancelled appointments are left out unless asked for with `canceled=true`. For a
   catch-up, save those too and write them as `cancelled`. A booking that is only
   absent is listed as missing, not as cancelled.
-- Every client needs an email address in the file. For a client without one, use an
-  address that you receive, such as `you+client@` at your own domain.
+- Acuity takes clients without an email address and Dial does not. Look for an empty
+  `email` before you move, and settle each one as described above for `bookings.csv`.
 - `datetime` has an offset without a colon, such as `-0600`. Write an ISO instant.
 - `paddingBefore` and `paddingAfter` of an appointment type go in the bookings'
   `buffer_before` and `buffer_after`. Set the same buffers on the draft event types.

@@ -1,0 +1,21 @@
+// November 2026 at an invented yoga studio whose front desk makes many of the bookings, in the CSV templates of
+// docs/importing-templates.md. Open 9:00 to 17:00 every day in London. Every person is made up.
+const at = local => `${local}:00.000Z`;
+/** What Dial makes of each visit, worked out by hand from its starting settings: 4 hours' notice, 60 days ahead. */
+export const visits = [
+  { id: "plain", start: "2026-11-02T10:00", made: "2026-10-20T12:00", dial: /^Offered at the same time$/, better: "same" },
+  { id: "no-email", start: "2026-11-03T10:00", made: "2026-10-20T12:00", email: "", dial: /^Refused: the client has no email address$/, better: "old", note: /at the desk either/ },
+];
+const weekdays = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
+const csv = rows => `${rows.map(row => row.join(",")).join("\n")}\n`;
+
+export function deskFiles(rows = visits) {
+  return Object.entries({
+    "source.json": JSON.stringify({ version: 1, accountId: "still-water", name: "Still Water Yoga", handle: "still-water", timezone: "Europe/London", capturedAt: "2026-12-02T09:00:00.000Z" }),
+    "event-types.csv": csv([["id", "title", "slug", "duration", "description", "color", "listed", "location_type", "location_value"], ["class", "Private class", "private-class", 60, "", "#336699", "true", "in_person", "12 Mill Lane"]]),
+    "availability.csv": csv([["event_type_id", "kind", "day", "start", "end"], ...weekdays.map(day => ["class", "weekly", day, "09:00", "17:00"])]),
+    "bookings.csv": csv([["id", "event_type_id", "title", "start", "end", "created_at", "name", "email", "timezone", "location_type", "location_value", "status", "answers"],
+      ...rows.map(row => [row.id, "class", "Private class", at(row.start), new Date(Date.parse(at(row.start)) + 3_600_000).toISOString(), at(row.made), "Pat Visitor", row.email ?? `${row.id}@example.invalid`,
+        "Europe/London", "in_person", "12 Mill Lane", row.status ?? "confirmed", ""])]),
+  }).map(([name, text]) => ({ name, text }));
+}

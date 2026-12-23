@@ -1,5 +1,6 @@
 import { evaluateSlot, exclusionLabel, hostDateForInstant, listAvailableSlots, zonedParts, type AvailableSlot, type InternalClaim, type SlotEngineInput, type SlotExclusion } from '../availability';
 import { resolveEventDuration } from '../../shared/event-duration';
+import { isInviteeEmail } from '../../shared/invitee-email';
 import { reminderOffsets } from '../../shared/reminder-offsets';
 import type { SourceData } from './source';
 
@@ -7,7 +8,7 @@ type Booking=SourceData['scheduled_events'][number];
 /** One old event type under Dial's rules. `missing` says why nobody could book it here. */
 export type EventRules={title:string;missing?:string;hoursKnown:boolean;starting:boolean;durations:{durationMinutes:number;durationOptionsMinutes?:number[]};input:Omit<SlotEngineInput,'fromHostDate'|'days'|'internalClaims'>};
 export type Better='old'|'new'|'same'|null;
-type Reason=SlotExclusion|'event_type'|'length';
+type Reason=SlotExclusion|'event_type'|'length'|'email';
 type Mail={what:'Confirmation'|'Change of time'|'Reminder'|'Cancellation';at:string};
 export type ComparedCase={at:string;title:string;old:string;new:string;better:Better;note?:string;mail:Mail[]};
 type Judged=ComparedCase&{raw:Booking;start:string;end:string;occupiedStart:string;occupiedEnd:string;stands:boolean;verdict:'offered'|'refused'|'unknown';reasons:Reason[];clash:boolean;noShow:boolean|null};
@@ -23,7 +24,7 @@ function span(minutes:number){const whole=(unit:number)=>minutes>=unit&&minutes%
 
 /** Each refused booking counts once, under the first of these that applies. */
 const groups:Array<[string,Reason[]]>=[
- ['on a kind of event type a move does not bring',['event_type']],['of a length Dial does not offer',['length']],['outside the hours',['schedule','date_override']],
+ ['on a kind of event type a move does not bring',['event_type']],['of a length Dial does not offer',['length']],['for a client without an email address',['email']],['outside the hours',['schedule','date_override']],
  ['at too short notice',['minimum_notice']],['too far ahead',['horizon']],['over the daily limit',['host_day_limit']],['at the time of another visit',['dial_booking','buffer']],['off the start step',['start_increment']],
 ];
 const groupOf=(item:{reasons:Reason[]})=>groups.findIndex(([,reasons])=>reasons.some(reason=>item.reasons.includes(reason)));
@@ -63,6 +64,7 @@ export function compareHistory(history:History,rules:Map<string,EventRules>,zone
   else if(!rule||rule.missing){reasons.push('event_type');notes.push(rule?.missing??'Its event type is not in the files.');}
   else{
    if(resolveEventDuration(rule.durations,minutes)===undefined)reasons.push('length');
+   if(people.some(person=>!isInviteeEmail(person.email.trim()))){reasons.push('email');notes.push('The old record has no email address for this client, and nobody can be booked in Dial without one, at the desk either.');}
    const madeAt=createdAt??start,at=new Date(start),parts=zonedParts(at,zone),input=rule.input,from=movedFrom.get(raw.uri);
    const claims=held.filter(item=>item.uri!==from&&item.madeAt<=madeAt&&(item.stands||item.releasedAt!==null&&item.releasedAt>madeAt));
    const evaluation=evaluateSlot({...input,internalClaims:claims.map(item=>item.claim),constraints:{...input.constraints,durationMinutes:minutes,...(createdAt?{}:{enforceMinimumNotice:false,enforceHorizon:false})}},hostDateForInstant(start,zone),parts.hour*60+parts.minute,at,new Date(end),new Date(madeAt));
@@ -81,7 +83,7 @@ export function compareHistory(history:History,rules:Map<string,EventRules>,zone
   }
   const verdict=reasons.length?'refused' as const:doubts.length?'unknown' as const:'offered' as const;
   const onlyClash=reasons.length>0&&reasons.every(reason=>reason==='dial_booking'||reason==='buffer');
-  const label=(reason:Reason)=>reason==='event_type'?'this event type does not come across':reason==='length'?'the event type has no such length':reason==='dial_booking'?'another visit is booked then':exclusionLabel(reason);
+  const label=(reason:Reason)=>reason==='event_type'?'this event type does not come across':reason==='length'?'the event type has no such length':reason==='email'?'the client has no email address':reason==='dial_booking'?'another visit is booked then':exclusionLabel(reason);
   const mail:Mail[]=[];
   if(verdict==='offered'){
    const madeAt=createdAt!;mail.push({what:movedFrom.has(raw.uri)?'Change of time':'Confirmation',at:madeAt});
