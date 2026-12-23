@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { contract } from './contract.mjs';
 import { download } from '../scripts/move-in/download.mjs';
+import { runtime, saved } from './move-in/runtime.mjs';
 import { schedulerImports, schedulerConnections, bookingsWithoutEmail } from './move-in/scheduler-journey.mjs';
 contract('MIGRATE-004','scheduler captures and CSV or calendar templates preview losses, import silently, undo and fence erased or revoked replays',schedulerImports);
 contract('MIGRATE-004','scheduler API connection uses native authority and refuses member captures and CSV previews without writes',schedulerConnections);
@@ -39,4 +40,25 @@ contract('DATA-003','local GET-only downloader retains exact paged bytes and fai
   for(const variant of ['401','403','500','429','redirect','cycle']){mode=variant;const out=join(root,variant);await assert.rejects(()=>download({out,token:planted,transport,sleep:async()=>{}}),e=>!e.message.includes(planted));await assert.rejects(()=>stat(out),{code:'ENOENT'});}
   await assert.rejects(()=>download({out:join(root,'network'),token:planted,transport:async()=>{throw new Error(planted);}}),e=>!e.message.includes(planted)&&e.message.includes('retry later'));
  }finally{await new Promise(resolve=>server.close(resolve));await rm(root,{recursive:true,force:true});}
+});
+contract('DATA-003','a meeting passcode never leaves the download, does not stop it, and the preview says the link asks for it',async()=>{
+ const root=await mkdtemp(join(tmpdir(),'dial-passcode-')),out=join(root,'saved'),pages=new Map((await saved('solo')).map(file=>[file.name,JSON.parse(file.bytes)]));
+ const meeting=pages.get('scheduled_events-1.json').collection.find(event=>event.status==='active');
+ meeting.location={type:'zoom',status:'pushed',join_url:'https://zoom.example.test/j/5550142?pwd=synthetic-passcode&from=mail',data:{id:'5550142',password:'synthetic-passcode'}};
+ const transport=async request=>{
+  const url=new URL(request.url),all=resource=>[...pages].filter(([name])=>name.startsWith(resource+'-')).flatMap(([,page])=>page.collection);
+  if(url.pathname==='/users/me')return Response.json(pages.get('user-1.json'));
+  const uri=url.pathname.match(/^(\/scheduled_events\/[^/]+)\/invitees$/u)?.[1];
+  const collection=uri?all('invitees').filter(i=>i.event===url.origin+uri):url.pathname==='/event_types'?all('event_types'):url.pathname==='/user_availability_schedules'?all('schedules'):url.pathname==='/event_type_availability_schedules'?all('event_availability').filter(a=>a.event_type===url.searchParams.get('event_type')):all('scheduled_events');
+  return Response.json({collection,pagination:{next_page:null}});
+ };
+ const rt=await runtime();
+ try{
+  assert.match(await download({out,token:'synthetic-download-secret-EXAMPLE',transport,asOf:'2027-01-01T00:00:00.000Z'}),/1 bookings have an online meeting with a passcode/u);
+  const files=await Promise.all((await readdir(out)).map(async name=>({name,bytes:await readFile(join(out,name))})));
+  assert.ok(files.every(file=>!file.bytes.includes('synthetic-passcode')));
+  assert.ok(files.some(file=>file.bytes.includes('https://zoom.example.test/j/5550142?from=mail')));
+  const response=await rt.upload('preview',files);assert.equal(response.status,200);
+  assert.match(JSON.stringify((await response.json()).report),/Its meeting has a passcode, which Dial does not save/u);
+ }finally{await rt.close();await rm(root,{recursive:true,force:true});}
 });
