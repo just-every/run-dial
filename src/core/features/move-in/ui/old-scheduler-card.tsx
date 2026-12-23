@@ -5,7 +5,7 @@ import { Button, Card, fileInputClassName, Input } from '../../../app/ui/primiti
 import type { Comparison } from '../comparison';
 
 type Answer=Comparison['answer']&Omit<Comparison,'answer'>;
-const better={old:'The old service did better',new:'Dial did better',same:'The same'} as const;
+const better={old:'The old service did better',same:'The same'} as const;
 const time=(value:string,zone:string)=>new Intl.DateTimeFormat('en',{timeZone:zone,dateStyle:'medium',timeStyle:'short'}).format(new Date(value));
 
 /** What Dial would have done with the old scheduler's own past bookings, case by case. Reading it changes nothing. */

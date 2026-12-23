@@ -10,8 +10,10 @@ export const visits = [
   { id: "late-start", start: "2026-11-06T16:30", made: "2026-11-06T16:00", dial: /^Refused: outside .*minimum notice$/, better: "old" },
   { id: "closed-since", start: "2026-11-09T10:00", made: "2026-10-20T12:00", dial: /^Not known$/, better: null, note: /nothing here says since when/ },
   { id: "cancelled", start: "2026-11-10T10:00", made: "2026-10-20T12:00", status: "cancelled", dial: /^Offered at the same time$/, better: null, note: /does not say when it was cancelled/ },
+  { id: "couple-1", start: "2026-11-11T10:00", made: "2026-10-20T12:00", dial: /^Offered at the same time$/, better: null },
+  { id: "couple-2", start: "2026-11-11T10:30", made: "2026-10-20T12:05", dial: /^Refused: another visit is booked then/, better: null, note: /does not say whether the two visits belonged together/ },
 ];
-export const mail = "2 confirmations when booked, 2 reminders (1 day and 1 hour before), 0 notices of a change or cancellation, for the 2 bookings offered. 1 cancelled booking without a cancellation time: later mail not known. Which visits were moved is not known from these files, so mail about that is not counted";
+export const mail = "3 confirmations when booked, 4 reminders (1 day and 1 hour before), 0 notices of a change or cancellation, for the 3 bookings offered. 1 cancelled booking without a cancellation time: later mail not known. Which visits were moved is not known from these files, so mail about that is not counted";
 const closed = "2026-11-09";
 const weekdays = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
 const csv = rows => `${rows.map(row => row.join(",")).join("\n")}\n`;
