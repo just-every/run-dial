@@ -81,7 +81,7 @@ export function compareHistory(history:History,rules:Map<string,EventRules>,zone
    if(!createdAt)doubts.push('The old record does not say when it was booked.');
    if(!reasons.length||byHand)held.push({uri:raw.uri,madeAt,stands,releasedAt:released,certain:!doubts.length&&!byHand,claim:{eventTypeId:input.constraints.eventTypeId,hostDate:hostDateForInstant(start,zone),...placed,bookingStartAt:start,bookingEndAt:end}});
    const setting=own.starting?'Dial’s starting setting, because the files do not hold the old one':'the setting in Dial now';
-   if(reasons.includes('minimum_notice'))notes.push(madeAt<start?`Booked ${span(minutesBetween(madeAt,start))} ahead; Dial asks clients for ${span(input.constraints.minimumNoticeMinutes)} (${setting}).`:'Written down after it began, as for a walk-in. Dial can write down such a visit too.');
+   if(reasons.includes('minimum_notice'))notes.push(madeAt<start?`Booked ${span(minutesBetween(madeAt,start))} ahead; Dial asks clients for ${span(input.constraints.minimumNoticeMinutes)} (${setting}).`:`Written down after it began, as for a walk-in.${byHand?' Dial can write down such a visit too.':''}`);
    if(reasons.includes('horizon')&&madeAt<start)notes.push(`Booked ${span(Math.floor(minutesBetween(madeAt,start)/1440)*1440)} ahead, beyond how far Dial opens its calendar to clients (${setting}).`);
    if(byHand&&madeAt<start)notes.push('The old record does not say whether the client or the business booked it.');
    if(reasons.includes('start_increment'))notes.push(`Dial offers a start every ${input.constraints.slotIncrementMinutes} minutes (${setting}).`);
