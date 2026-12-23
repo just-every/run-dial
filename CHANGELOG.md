@@ -1,5 +1,63 @@
 # Changelog
 
+## 0.5.24 — 2026-12-23
+
+A practice of two can now run its diary with an agent and turn mail to clients on.
+
+- **The owner’s first yes.** The first booking, the first move and the first cancellation by an agent that would email a client each wait for the owner. The owner reads the message as it will go out and says no, yes to this one, or a lasting yes for later ones of that kind. A lasting yes can be taken back on the Agents page. Dial mails the link to those who may answer.
+- **A day closed at once.** An agent can close a day or take hours away without waiting. The answer names the visits that already stand in the closed time. Opening time on a public page waits as before.
+- **The second person.** A booking goes to another person in one step, and the client gets one email that says who they see now. An added person can get mail about their own bookings at an address you give. An agent can book below an event’s minimum notice on purpose, and the history says so.
+- **From a message to one booking.** An agent finds a client by phone number, name or address, and names the message a booking came from. One message makes one booking, also when two agents read it. Answers give the time where the client is and until when they may change it.
+- **Phone numbers and front page.** Clients can write a number as people in the business’s country do. A refused detail names its field and what to enter. The front page names the business and links to everyone who can be booked.
+- **See what Dial would have done.** Settings, and `dial.move_in.compare` for agents, run past bookings of Calendly or Cal.com through Dial’s rules and show every case beside what the old service did. Nothing is saved, changed or sent.
+
+Mended:
+
+- A client was not told of a cancellation when the agent had booked with `notify: false` and the event had saved words, though the answer said that the mail was queued.
+- Handing a booking to another person failed when its saved words used an answer and the new event had no saved words.
+- A host’s name was left out of a title that held it only inside another word, such as Pat in “New patient visit”.
+- The host’s copy said “Told to the client” when the client’s mail had been stopped or left out.
+- The approval text could claim facts that the business’s own saved words do not contain.
+- Saving hours for an added person could list the first person’s visits.
+- Two closures saved at the same moment could overwrite each other and open a closed day. The later one is now refused with `hours_changed`.
+- A message reference used again with another client’s address returned the first client’s booking. It is now refused with `message_used`.
+- Repeating a request for a cancelled booking did not say that it is cancelled, or how to book again.
+
+This was tested with invented practices and stand-ins for mail, not with a real mail provider or a real scheduler account. Imports of real calendars stay on hold.
+
+Before updating, settle every request that waits for a yes. A closure, hours, publish, booking or cancellation that was waiting is refused when the yes comes after the update, and the agent must ask again. Apply 0111 to 0114, the only new migrations beside those of 0.5.23. Then list the tools again.
+
+No permission is new. But permissions that agents already hold reach further: `dial:write` closes days without a yes unless company policy holds the `standard` class, `dial:reschedule` can give a booking to another person, and `dial:move-in` reads the comparison. A company rule that names `external` and says `autonomous` or `review` counts as the owner’s yes for bookings, moves and cancellations alike. A rule for `*` alone does not.
+
+After updating, choose the **Business country** in your host profile if your time zone is shared by several countries, such as Europe/Berlin. Until then clients there must start a phone number with + and the country code. Give each added person an address for their notices.
+
+Limits:
+
+- A connected calendar, Google Meet and the picture belong to the first person only, so appointments the others keep elsewhere do not block their times.
+- A rule that names `external` counts as the yes for every client, even if it is limited to known clients or an amount.
+- The list of visits in a closed day leaves out one that began the day before and runs past midnight.
+- When two agents each ask for a yes for the same message, the second yes is refused.
+- A repeat with the same `idempotency_key` returns the first answer. Read the booking for how it is now.
+- The comparison covers the last full calendar month unless you name dates, at most 92 days and the first person’s calendar only. What the files do not hold is given as not known. A Calendly capture needs `--since` for it.
+- The operator screens cannot add a person or a shared page, and show everyone’s bookings in the first person’s time zone.
+- A removed person’s name, title and biography stay stored.
+
+Known faults that can cost money: none known. Known faults that can lose a booking:
+
+- Appointments an added person keeps in an outside calendar do not block their times, so a time can be booked twice. Enter them as time off.
+- Two people who share one meeting link can have two visitors in one meeting.
+- An added person without an address for notices hears nothing from Dial. If nobody tells them, they may not turn up.
+- The owner’s Hours page saves everything it shows. A page left open can undo a closure that an agent made meanwhile. Reload it before saving.
+- When two calls change the weekly hours of one event at the same moment, the last one wins.
+- A time the move-in report lists as not held stays free in Dial until you close it.
+- A booking moved or cancelled in Calendly after the last capture is unknown to Dial until you capture again.
+- If company policy answers neither `external` nor `*`, the client hears of an agent’s booking, move or cancellation only if the agent tells them.
+- When the mail service gives no clear answer to a send, Dial does not send again.
+- A request waiting for a yes holds no time.
+- When a day’s cap or booking limit fills while a time is offered on a private link, accepting the offer is refused.
+
+To undo, turn mail off, then restore signed 0.5.23 on the same store and keep 0111 to 0114. 0.5.23 does not know the first yes, so under a rule for `*` it mails clients without asking. The full order is in [the agent door guide](src/agent-door/README.md#go-back-to-0523).
+
 ## 0.5.23 — 2026-12-22
 
 One Dial can now hold several people, each with their own page address, time zone, hours, time off, event types and bookings, and a shared page can give each booking to one of those who is free. An agent can set this up, and can move a Calendly account in, keeping the booked times and naming the ones Dial cannot hold. The mail for an agent’s booking, move or cancellation names the person booked, in that person’s time zone, with their place and link, once per change. Dial sends a moved-in booking nothing on its own: not when it is moved in, not when it follows a new time set in Calendly, and not by a reminder rule. No time is sold twice across people, moved-in bookings and the shared page. A move leaves out a time a customer is paying for, has been offered or has asked for in Dial, and says why. A paid time is now booked even if the day filled while the customer was paying. Erasing a customer also removes who their bookings were with.

@@ -343,6 +343,34 @@ No, yes to this one only, or a lasting yes. A lasting yes covers one kind:
 
 `tests/agent-door/first-yes.test.mjs` follows this at the built Worker.
 
+#### Go back to 0.5.23
+
+Restore the signed 0.5.23 build on the same store and keep migrations 0111 to 0114.
+Do not redeploy from a 0.5.23 source checkout: its migration step refuses the newer
+store (`changed-or-uncertain-migration-history`). 0.5.23 does not know the first yes.
+Under a rule for `*` it mails clients without asking, also after the owner took a
+lasting yes back. So mail goes off first. Do steps 1 to 4 on 0.5.24.
+
+1. Stop agent work. Settle or reject waiting requests.
+2. Answer customer erasure requests: 0.5.23 refuses them on this store
+   (`erasure_census_incomplete`).
+3. Wait until no mail is waiting (`dial.delivery.list`).
+4. Turn mail off: deploy with `MAIL_PROVIDER=none` and no sender or mail key. The
+   owner then signs in with `rer signin`, and no event type can be published.
+5. Restore signed 0.5.23, still with mail off. A booking made now is kept, and its mail
+   fails with `mail_off`: tell the client yourself.
+6. Publish a company rule that names `external` and asks for approval. Each mail to a
+   client then waits. Only now turn mail on again, and list the tools again.
+
+On 0.5.23 bookings stay, also those made from a message, and closed days stay closed.
+`message` is refused as an unknown argument, and the same request without it books the
+client a second time: look them up with `dial.bookings.list` first. Closing a day
+waits for whatever company policy asks. Added people get no mail of their own, so tell
+them. `dial.move_in.compare` is not there.
+
+To come back, settle waiting requests and restore 0.5.24. Lasting yeses, message
+references, notice addresses and the business country are in force as before.
+
 ## Waiting for a yes
 
 A request that needs a person's approval waits as long as its policy rule says,
