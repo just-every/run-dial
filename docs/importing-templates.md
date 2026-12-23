@@ -54,6 +54,9 @@ offsets, the original creation instant, the invitee's real name and address,
 an IANA timezone, a complete source location, and status `confirmed` or
 `cancelled`. Answers is blank or a JSON array of objects with `question`,
 `answer` and integer `position` fields. Quote that JSON as a CSV field.
+Two more columns are optional: `buffer_before` and `buffer_after`, the whole
+minutes kept free around that booking. Without them a new booking can start the
+moment a moved-in one ends.
 Do not place API credentials in any file.
 
 Alternatively, `bookings.ics` contains a VCALENDAR with VERSION:2.0 and
@@ -71,6 +74,7 @@ PRODID, then one VEVENT per booking. Required properties are:
 | LOCATION | Complete source meeting location |
 | STATUS | CONFIRMED or CANCELLED |
 | X-DIAL-ANSWERS | Optional JSON answers array, with calendar text escaping |
+| X-DIAL-BUFFER-BEFORE, X-DIAL-BUFFER-AFTER | Optional whole minutes kept free around the booking |
 
 Calendar text supports folded lines and escaped newlines, commas, semicolons
 and backslashes. Recurrence must be expanded into individual bookings first.
@@ -99,8 +103,10 @@ Save these from Acuity's API with the owner's user ID and API key. All are reads
   catch-up, save those too and write them as `cancelled`. A booking that is only
   absent is listed as missing, not as cancelled.
 - `datetime` has an offset without a colon, such as `-0600`. Write an ISO instant.
-- Padding between appointments, prices, deposits, intake questions, limits and
-  notice are not in the templates. Set them on each draft before publishing.
+- `paddingBefore` and `paddingAfter` of an appointment type go in the bookings'
+  `buffer_before` and `buffer_after`. Set the same buffers on the draft event types.
+- Prices, deposits, intake questions, limits and notice are not in the templates.
+  Set them on each draft before publishing.
 
 ## Packages and gift certificates from before
 

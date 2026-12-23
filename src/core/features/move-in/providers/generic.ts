@@ -44,22 +44,23 @@ export function readGenericSource(files:SavedFile[]):ExternalSource{
   if(data.scheduled_events.some(b=>b.uri===uri))throw new Error('Duplicate booking identifier.');
   if(!['confirmed','cancelled'].includes(row.status))throw new Error('Booking status must be confirmed or cancelled.');
   const sourceLocation=location(required(row,'location_type'),required(row,'location_value'));
+  const held=(field:string,from:string,side:number)=>{const minutes=Number(row[field]||0);if(!Number.isInteger(minutes)||minutes<0||minutes>1440)throw new Error(`${field} must be whole minutes from 0 to 1440.`);return minutes?new Date(Date.parse(from)+side*minutes*60_000).toISOString():undefined;};
   const active=row.status==='confirmed',created=required(row,'created_at');
-  data.scheduled_events.push({uri,event_type:`${base}/event-types/${encodeURIComponent(event)}`,name:required(row,'title'),status:active?'active':'canceled',start_time:required(row,'start'),end_time:required(row,'end'),created_at:created,location:{type:sourceLocation.kind,...sourceLocation},invitees_counter:{active:active?1:0,total:1,limit:1},event_memberships:[{user:data.user[0].uri}],event_guests:[]});
+  data.scheduled_events.push({uri,event_type:`${base}/event-types/${encodeURIComponent(event)}`,name:required(row,'title'),status:active?'active':'canceled',start_time:required(row,'start'),end_time:required(row,'end'),created_at:created,location:{type:sourceLocation.kind,...sourceLocation},invitees_counter:{active:active?1:0,total:1,limit:1},event_memberships:[{user:data.user[0].uri,buffered_start_time:held('buffer_before',row.start,-1),buffered_end_time:held('buffer_after',row.end,1)}],event_guests:[]});
   const answers=(row.answers?z.array(z.object({question:z.string(),answer:z.string(),position:z.number().int()}).passthrough()).parse(JSON.parse(row.answers)):[]).map((answer,index)=>{
    dropped(answer,['question','answer','position'],'scheduled_events',uri,`answers[${index}].`);
    return {question:answer.question,answer:answer.answer,position:answer.position};
   });
   data.invitees.push({uri:`${uri}/invitee`,event:uri,name:required(row,'name'),email:required(row,'email'),timezone:required(row,'timezone'),status:active?'active':'canceled',created_at:created,questions_and_answers:answers});
-  dropped(row,['id','event_type_id','title','start','end','created_at','name','email','timezone','location_type','location_value','status','answers',...extra],'scheduled_events',uri);
+  dropped(row,['id','event_type_id','title','start','end','created_at','name','email','timezone','location_type','location_value','status','answers','buffer_before','buffer_after',...extra],'scheduled_events',uri);
   return uri;
  }
  const csv=files.find(f=>f.name==='bookings.csv'),ics=files.find(f=>f.name==='bookings.ics');if(Boolean(csv)===Boolean(ics))throw new Error('Choose exactly one of bookings.csv or bookings.ics.');
  if(csv)for(const row of csvRecords(decode(csv)))booking(row);
  if(ics)for(const {fields:f,parameters:p} of calendarBookings(decode(ics))){
   if(!/^mailto:/iu.test(f.ATTENDEE??''))throw new Error('Calendar bookings need one mailto attendee.');
-  const uri=booking({id:f.UID,event_type_id:f['X-DIAL-EVENT-TYPE-ID'],title:f.SUMMARY,start:calendarInstant(f.DTSTART),end:calendarInstant(f.DTEND),created_at:calendarInstant(f.CREATED),name:p.ATTENDEE?.CN,email:f.ATTENDEE.slice(7),timezone:f['X-DIAL-INVITEE-TIMEZONE'],location_type:f['X-DIAL-LOCATION-TYPE'],location_value:f.LOCATION,status:f.STATUS==='CONFIRMED'?'confirmed':f.STATUS==='CANCELLED'?'cancelled':'',answers:f['X-DIAL-ANSWERS']??''});
-  dropped(f,['UID','X-DIAL-EVENT-TYPE-ID','SUMMARY','DTSTART','DTEND','CREATED','ATTENDEE','X-DIAL-INVITEE-TIMEZONE','X-DIAL-LOCATION-TYPE','LOCATION','STATUS','X-DIAL-ANSWERS'],'scheduled_events',uri);
+  const uri=booking({id:f.UID,event_type_id:f['X-DIAL-EVENT-TYPE-ID'],title:f.SUMMARY,start:calendarInstant(f.DTSTART),end:calendarInstant(f.DTEND),created_at:calendarInstant(f.CREATED),name:p.ATTENDEE?.CN,email:f.ATTENDEE.slice(7),timezone:f['X-DIAL-INVITEE-TIMEZONE'],location_type:f['X-DIAL-LOCATION-TYPE'],location_value:f.LOCATION,status:f.STATUS==='CONFIRMED'?'confirmed':f.STATUS==='CANCELLED'?'cancelled':'',answers:f['X-DIAL-ANSWERS']??'',buffer_before:f['X-DIAL-BUFFER-BEFORE']??'',buffer_after:f['X-DIAL-BUFFER-AFTER']??''});
+  dropped(f,['UID','X-DIAL-EVENT-TYPE-ID','SUMMARY','DTSTART','DTEND','CREATED','ATTENDEE','X-DIAL-INVITEE-TIMEZONE','X-DIAL-LOCATION-TYPE','LOCATION','STATUS','X-DIAL-ANSWERS','X-DIAL-BUFFER-BEFORE','X-DIAL-BUFFER-AFTER'],'scheduled_events',uri);
   for(const [key,parameters]of Object.entries(p))dropped(parameters,key==='ATTENDEE'?['CN']:[],'scheduled_events',uri,`${key}.`);
  }
  const allowed=new Set(['source.json','event-types.csv','availability.csv',csv?'bookings.csv':'bookings.ics']);if(files.some(f=>!allowed.has(f.name)))throw new Error('Select only the four files in the documented template.');
