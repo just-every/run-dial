@@ -7,7 +7,7 @@ import { AppointmentProductList } from "./appointment-product-list";
 import { EntitlementSummary, type AppointmentCredit, type AppointmentProduct } from "./entitlement-summary";
 
 type EventChoice = { id: string; title: string; status: string };
-type HostCredit = AppointmentCredit & { email: string };
+type HostCredit = AppointmentCredit & { email: string; returned: "all" | "part" | null };
 export function EntitlementsCard({ timezone }: { timezone: string | null }) {
   const [events, setEvents] = useState<EventChoice[]>([]), [eventId, setEventId] = useState("");
   const [products, setProducts] = useState<AppointmentProduct[]>([]), [editing, setEditing] = useState<AppointmentProduct>(), [stripeConnected, setStripeConnected] = useState(false), [credits, setCredits] = useState<HostCredit[]>([]);
@@ -46,6 +46,6 @@ export function EntitlementsCard({ timezone }: { timezone: string | null }) {
       <AppointmentProductList eventId={eventId} products={products} onEdit={setEditing} onChanged={() => setRevision(current => current + 1)} />
     </details> : loaded ? <p className="mt-4 text-sm text-soft">Create an event type before offering appointment credit.</p> : null}
     <h3 className="mt-6 text-[17px] font-semibold">Balances and redemption history</h3>
-    {credits.length ? <ul aria-label="Appointment credit balances" className="mt-3 grid gap-3">{credits.map(credit => <li className="min-w-0 rounded-2xl bg-row p-4" key={credit.id}><p className="mb-2 break-words text-sm text-soft">{credit.email} · {events.find(event => event.id === credit.eventTypeId)?.title ?? "Appointment credit"}</p><EntitlementSummary credit={credit} timezone={timezone ?? "UTC"} host /></li>)}</ul> : loaded ? <p className="mt-3 text-sm text-soft">No purchased credit or issued coupons yet.</p> : null}
+    {credits.length ? <ul aria-label="Appointment credit balances" className="mt-3 grid gap-3">{credits.map(credit => <li className="min-w-0 rounded-2xl bg-row p-4" key={credit.id}><p className="mb-2 break-words text-sm text-soft">{credit.email} · {events.find(event => event.id === credit.eventTypeId)?.title ?? "Appointment credit"}{credit.returned ? ` · ${credit.returned === "all" ? "Money" : "Part of the money"} returned to the buyer at Stripe` : ""}</p><EntitlementSummary credit={credit} timezone={timezone ?? "UTC"} host /></li>)}</ul> : loaded ? <p className="mt-3 text-sm text-soft">No purchased credit or issued coupons yet.</p> : null}
   </Card>;
 }

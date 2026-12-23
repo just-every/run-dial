@@ -13,7 +13,7 @@ export function entitlementTools(services: AppServices): ToolDefinition[] {
   const event = async (id: string) => required(await services.eventTypes.getEventType(id));
   return [
     nativeTool({
-      name: "dial.entitlements.list", title: "List appointment credits", description: "Read purchased packages, memberships and gift balances, expiry, purchaser email and redemption history. Does not expose redeemable codes.",
+      name: "dial.entitlements.list", title: "List appointment credits", description: "Read purchased packages, memberships and gift balances, expiry, purchaser email, redemption history and, as returned, whether all or part of the price went back to the buyer at Stripe; all of it ends the credit. Does not expose redeemable codes.",
       scope: "dial:read", readOnly: true, input: z.object({}).strict(), outputSchema: arrayOutput,
       classes: ["sensitive"], clauses: ["PAY-004"],
       classify: async () => [financial((await services.payments.entitlements.list()).length)],

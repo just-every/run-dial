@@ -10,6 +10,7 @@ import { issueCoupon, couponInput } from "./coupons";
 import { isMailedCode, mailCreditCode } from "./credit-code";
 import { catalogWithSales, changeProduct, removeProduct, type ProductChange } from "./product-catalog";
 export { couponInput };
+import { receiveReturn, returnedMoney } from "./entitlement-returns";
 import { entitlementSummary, reservedCredit, type Entitlement } from "./entitlement-repository";
 export const productInput = z.object({kind:z.enum(["package","membership","gift"]),name:z.string().trim().min(1).max(120),sessions:z.number().int().min(1).max(1000),amountCents:z.number().int().min(50).max(99_999_999),validityDays:z.number().int().min(1).max(3660)}).strict();
 type Product = {id:string;event_type_id:string;kind:Entitlement["kind"];name:string;sessions:number;amount_cents:number;validity_days:number};
@@ -69,7 +70,7 @@ export class Entitlements {
   if(priceCents-discountCents>0&&priceCents-discountCents<50)return {kind:"refused" as const,reason:"credit_remainder_below_minimum",balance:row.available_balance??0};
   return {kind:"available" as const,id:row.id,units:needed(row),at:now,discountCents,dueNowCents:priceCents-discountCents,entitlement:entitlementSummary(row)};
  }
- async list() {return Promise.all((await this.db.prepare(`SELECT e.*,p.name,e.balance-${reservedCredit} AS available_balance FROM payment_entitlements e JOIN payment_products p ON p.id=e.product_id ORDER BY e.id`).bind("").all<Entitlement>()).results.map(async row=>({...entitlementSummary(row),email:row.purchaser_email_folded,history:await this.history(row.id)})));}
+ async list() {return Promise.all((await this.db.prepare(`SELECT e.*,p.name,e.balance-${reservedCredit} AS available_balance,${returnedMoney} AS returned FROM payment_entitlements e JOIN payment_products p ON p.id=e.product_id ORDER BY e.id`).bind("").all<Entitlement&{returned:"all"|"part"|null}>()).results.map(async row=>({...entitlementSummary(row),returned:row.returned,email:row.purchaser_email_folded,history:await this.history(row.id)})));}
  /** Which of these bookings a package, membership, gift certificate or coupon paid for. */
  async redeemed(bookingIds:string[]) {return new Set((await this.db.prepare("SELECT booking_id AS id FROM payment_redemptions WHERE restored_at IS NULL AND booking_id IN (SELECT value FROM json_each(?))").bind(JSON.stringify(bookingIds)).all<{id:string}>()).results.map(row=>row.id));}
  /** What a credit paid of this booking's price. One package or membership unit covers a visit of any length. */
@@ -93,6 +94,7 @@ export class Entitlements {
   }
  }
  async receive(event:StripeEvent) {
+  const returned=await receiveReturn(this.db,this.live,this.clock,event);if(returned)return returned;
   const object=event.data.object,metadata=object.metadata as Record<string,unknown>|undefined;
   const subscription=typeof object.subscription==='string'?object.subscription:((object.parent as {subscription_details?:{subscription?:string}}|undefined)?.subscription_details?.subscription);
   const row=typeof metadata?.dial_entitlement_id==='string'?await this.db.prepare("SELECT * FROM payment_entitlements WHERE id=?").bind(metadata.dial_entitlement_id).first<Entitlement>():subscription?await this.db.prepare("SELECT * FROM payment_entitlements WHERE subscription_id=?").bind(subscription).first<Entitlement>():null;

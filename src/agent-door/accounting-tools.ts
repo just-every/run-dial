@@ -9,7 +9,7 @@ const noInput = z.object({}).strict();
 export function accountingTools(services: AppServices): ToolDefinition[] {
   return [
     nativeTool({
-      name: "dial.accounting.reconciliation", title: "Read payment reconciliation", description: "Read native local and signed processor payment facts, disagreements, disputes and accounting-export state. creditSales lists packages and gift certificates sold, which no booking carries. Does not move money.",
+      name: "dial.accounting.reconciliation", title: "Read payment reconciliation", description: "Read native local and signed processor payment facts, disagreements, disputes and accounting-export state. creditSales lists packages and gift certificates sold, which no booking carries; returned says whether all or part of the price went back to the buyer at Stripe. Does not move money.",
       scope: "dial:read", readOnly: true, input: noInput, outputSchema: objectOutput,
       classes: ["sensitive"], clauses: ["PAY-006"],
       classify: async () => [financial((await services.payments.reconciliation.rows()).length)],

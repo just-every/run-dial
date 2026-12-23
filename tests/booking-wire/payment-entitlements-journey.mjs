@@ -76,6 +76,12 @@ export async function paymentEntitlements({data,call,webhook,stripeEvent,future}
  assert.deepEqual(await giftState(),['pending',0]);
  await webhook(stripeEvent('checkout.session.async_payment_succeeded',{...bankPaid,payment_status:'paid'}));
  assert.deepEqual(await giftState(),['active',5000]);
+ // Money returned at Stripe: part of the price leaves the gift usable and is shown to the host; all of it ends the gift.
+ const giftCharge={id:`synthetic-dial-gift-charge-${suffix}`,payment_intent:bankPaid.payment_intent,currency:'usd',amount:5000};
+ const giftCredit=async()=>[(await data('/api/app/payments/entitlements')).find(row=>row.id===giftRow.id).returned,(await call(`${root}/credit`,{email,code:giftPurchase.code,durationMinutes:30},[200,409])).status];
+ await webhook(stripeEvent('charge.refunded',{...giftCharge,amount_refunded:1000}));assert.deepEqual(await giftCredit(),['part',200]);
+ await webhook(stripeEvent('charge.refunded',{...giftCharge,amount_refunded:5000}));assert.deepEqual(await giftCredit(),['all',409]);
+ assert.equal((await data('/api/app/payments/reconciliation')).creditSales.find(row=>row.id===giftRow.id).returned,'all');
  await data('/__fixtures/payments/entitlement-expiry',{id:giftRow.id,expiresAt:'2000-01-01T00:00:00.000Z'});
  assert.equal((await data(`${root}/confirm`,await selection((await slots())[0],{code:giftPurchase.code}),409)).error.code,'credit_expired');
  const membership=await define('membership',4,15000),memberPurchase=await data(`${root}/products/${membership.id}/purchase`,{email,idempotencyKey:randomUUID()},201);

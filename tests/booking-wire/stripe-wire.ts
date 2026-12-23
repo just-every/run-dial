@@ -50,6 +50,10 @@ async function checkoutSessions(db: D1Database, url: URL, method: string, form: 
   const match = /^\/v1\/checkout\/sessions(?:\/([^/]+))?(\/expire)?$/.exec(url.pathname);
   if (!match) return stripeError(404, "resource_missing");
   const [, id, expire] = match;
+  if (!id && method === "GET") {
+    const made = (await db.prepare("SELECT payload FROM wire_stripe_sessions WHERE json_extract(payload,'$.payment_intent')=?").bind(url.searchParams.get("payment_intent")).all<{ payload: string }>()).results;
+    return Response.json({ object: "list", data: made.map(row => JSON.parse(row.payload)), has_more: false });
+  }
   if (!id && method === "POST") {
     const prior = key ? await db.prepare("SELECT payload FROM wire_stripe_sessions WHERE idempotency_key=?").bind(key).first<{ payload: string }>() : null;
     if (prior) return Response.json(JSON.parse(prior.payload));

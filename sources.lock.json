@@ -951,7 +951,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "25ca2416a9c825f79a2c4d2dc1106443a315ce0c2ef59fc39e40a4b06c85014b",
+      "sha256": "71d46a388cbd63cfc4485b322ee5af0f6da66d40b743f2a96c325d57ffaacc2e",
       "executable": false
     },
     "DEMO.md": {
@@ -5535,7 +5535,7 @@
       "executable": false
     },
     "src/agent-door/accounting-tools.ts": {
-      "sha256": "dd169e3fca824c798b3adcbf9264f2f5876382d1eaf2724f11fc39155c1b978b",
+      "sha256": "719ee4a3c315ed60abae2fb55d6d7723fef09c969fa0ddfc0fad23f02c1e4c1d",
       "executable": false
     },
     "src/agent-door/approval-mail.ts": {
@@ -5619,7 +5619,7 @@
       "executable": false
     },
     "src/agent-door/entitlement-tools.ts": {
-      "sha256": "1f5b92084d49cb3cacc0e6852b2b01725e8672b40f588175435773ceba01b06e",
+      "sha256": "9c16f6da2003675f028cbb9f296720a7046336848b3d25c52f6ebdc325b65628",
       "executable": false
     },
     "src/agent-door/erasure.ts": {
@@ -7875,7 +7875,11 @@
       "executable": false
     },
     "src/core/features/payments/entitlement-repository.ts": {
-      "sha256": "406d3bc5cebeb4b86b7231f9abf8115af11fb799e3b1127825c39e7e747bb8fd",
+      "sha256": "c5bfdfa9ec59e8998df1c7757b72ece8ca1668fd5f0aa350188a6dbef310825b",
+      "executable": false
+    },
+    "src/core/features/payments/entitlement-returns.ts": {
+      "sha256": "436590b4aac5f11cb3a0eff1b5c9b1a10b1c58f1d089528a7dfa7e8f70db4de8",
       "executable": false
     },
     "src/core/features/payments/entitlement-routes.ts": {
@@ -7883,7 +7887,7 @@
       "executable": false
     },
     "src/core/features/payments/entitlements.ts": {
-      "sha256": "1e036ea25191141b0c49712327ba4a93c249a9bf33d242bccde75eb59be09f06",
+      "sha256": "cb6260803bf0b115dffd3ecc2f18df1081d644f741efb68a598c49e5ce4b94dc",
       "executable": false
     },
     "src/core/features/payments/erasure.ts": {
@@ -7963,7 +7967,7 @@
       "executable": false
     },
     "src/core/features/payments/stripe-api.ts": {
-      "sha256": "393a0850f40057a3ee95d22455f46e4e2ea854ff7b1b613caba5f7a509270d96",
+      "sha256": "e72105d2ebd1225628fb9a613a6338289d9f996a2c43cea0e3574822c9b9154f",
       "executable": false
     },
     "src/core/features/payments/tax.ts": {
@@ -8003,7 +8007,7 @@
       "executable": false
     },
     "src/core/features/payments/ui/entitlements-card.tsx": {
-      "sha256": "24836c5d18eeb7d974f850b44528ed3a9f09d031c5ab08c5c92e0f51a0c7608f",
+      "sha256": "eba3fa32deb0fcea23521e77082820190f029a8cb3ab190a012ebbb2ab368c66",
       "executable": false
     },
     "src/core/features/payments/ui/event-payment-settings.tsx": {
@@ -10535,7 +10539,7 @@
       "executable": false
     },
     "tests/booking-wire/payment-entitlements-journey.mjs": {
-      "sha256": "3267998c960a3033456d34dcb1bc5e2960db4a944ac089315d93a72fe6a06fba",
+      "sha256": "1db148450e2412387da86eaa18fc39bb0e9c251a685498e6414f002ed74c5c0f",
       "executable": false
     },
     "tests/booking-wire/payment-entitlements-screens.mjs": {
@@ -10623,7 +10627,7 @@
       "executable": false
     },
     "tests/booking-wire/stripe-wire.ts": {
-      "sha256": "be9f8f1844252ed40e60c4634eb18631d9a2f737e2c8291b1684ed02b4e8123c",
+      "sha256": "e554dd92ae8a43b2d32038ec6c27e2f26db7701af3524f4885523d45ba1103c4",
       "executable": false
     },
     "tests/booking-wire/transport.ts": {

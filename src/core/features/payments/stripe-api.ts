@@ -61,6 +61,11 @@ export class StripeApi {
     return this.request<CheckoutSession>(`${apiOrigin}/v1/checkout/sessions/${encodeURIComponent(sessionId)}`, undefined, { account: accountId });
   }
 
+  /** The Checkout a payment came from; undefined for a payment made any other way. */
+  async checkoutSessionForIntent(accountId: string, intentId: string) {
+    return (await this.request<{ data: CheckoutSession[] }>(`${apiOrigin}/v1/checkout/sessions?${new URLSearchParams({ payment_intent: intentId, limit: "1" })}`, undefined, { account: accountId })).data[0];
+  }
+
   getPaymentIntent(accountId: string, id: string) {
     return this.request<PaymentIntent>(`${apiOrigin}/v1/payment_intents/${encodeURIComponent(id)}`, undefined, { account: accountId });
   }
