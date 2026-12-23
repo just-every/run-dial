@@ -3,6 +3,7 @@ import { z } from "zod";
 import { ToolRefusal } from "../../modules/agent-door/errors.ts";
 import type { ToolDefinition } from "../../modules/agent-door/types.ts";
 import type { AppServices } from "../core/app/services";
+import { groupConfigurationMessages } from "../core/features/group-events/configuration";
 import { eventPriceInputSchema } from "../core/features/payments/pricing";
 import { paymentTermsInputSchema, termsRefusalMessages } from "../core/features/payments/terms";
 import { nativeTool, required, standard, live, objectOutput } from "./native-tool";
@@ -36,7 +37,11 @@ export function paymentTools(services: AppServices): ToolDefinition[] {
       revisionType: "string", revision: async args => JSON.stringify([(await event(args.id)).updatedAt, await services.payments.eventPrice(args.id), (await services.payments.eventTerms(args.id)).version]),
       summary: async args => ({ ...await eventSummary(args.id), ...(args.price.amountCents !== null ? { amount: usdAmount(args.price.amountCents) } : {}), items: args.price.durationPrices.map(price => `${price.durationMinutes} minutes: ${price.amountCents / 100} USD`) }),
       run: async args => {
-        const result = await services.payments.savePrice(await event(args.id), args.price);
+        const priced = await event(args.id);
+        if (priced.groupCapacity != null && (args.price.amountCents !== null || args.price.durationPrices.length > 0)) throw new ToolRefusal("group_payment_unsupported", groupConfigurationMessages.group_payment_unsupported, {
+          next: "Leave the group event without a price and say in its description how to pay, or offer it as one-to-one bookings.",
+        });
+        const result = await services.payments.savePrice(priced, args.price);
         if (result.kind === "deposit_conflict") throw new ToolRefusal("deposit_conflict", "The proposed price conflicts with the event deposit.", {
           next: "Check dial.payments.terms_get and ensure every duration supports the deposit and remaining balance.",
         });
