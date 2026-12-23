@@ -13,7 +13,7 @@ const types = {
   trial: { title: "Free trial", minutes: 15, pooling_type: "round_robin" },
 };
 /** The month, with what Dial's rules make of each row, worked out by hand: hours 9-12 and 13-17 on weekdays, closed
- * on the 26th, and Dial's starting settings of 4 hours' notice, 60 days ahead, a start every 15 minutes, no buffers. */
+ * on the 26th without a word on since when, and Dial's starting settings of 4 hours' notice, 60 days ahead, a start every 15 minutes, no buffers. */
 export const month = [
   { n: 1, type: "lesson", start: "2026-11-02T09:00", made: "2026-10-20T12:00", dial: "offered", sold: true },
   { n: 2, type: "check", start: "2026-11-02T14:00", made: "2026-11-02T13:20", dial: "minimum notice" },
@@ -30,7 +30,7 @@ export const month = [
   { n: 13, type: "check", start: "2026-11-13T15:00", made: "2026-11-03T12:00", cancelled: "2026-11-11T10:00", movedTo: 14, dial: "offered" },
   { n: 14, type: "check", start: "2026-11-13T15:15", made: "2026-11-11T10:00", movedFrom: 13, dial: "offered" },
   { n: 15, type: "lesson", start: "2026-11-16T09:00", minutes: 45, made: "2026-11-04T12:00", dial: "no such length" },
-  { n: 16, type: "check", start: "2026-11-26T10:00", made: "2026-11-05T12:00", dial: "availability override" },
+  { n: 16, type: "check", start: "2026-11-26T10:00", made: "2026-11-05T12:00", dial: "Not known" },
   { n: 17, type: "check", start: null, made: "2026-11-05T12:00" },
   { n: 18, type: "check", start: "2026-11-17T13:00", made: null, dial: "Not known" },
   { n: 19, type: "check", start: "2026-11-30T16:30", made: "2026-11-10T12:00", dial: "offered" },
@@ -42,8 +42,8 @@ export const month = [
 ].map(row => ({ ...row, at: row.start && at(row.start) }));
 /** The same table added up. */
 export const totals = {
-  cases: 21, offered: "10, and 1 not known", met: ["1", "0"], sold: ["1", "6"], noShows: "1", cancellations: "3, 1 of them moved to another time",
-  refused: "10: 3 on a kind of event type a move does not bring, 1 of a length Dial does not offer, 2 outside the hours, 1 at too short notice, 1 too far ahead, 1 at the time of another visit, 1 off the start step. You could still have entered 2 of them yourself. Busy in another calendar: not known",
+  cases: 21, offered: "10, and 2 not known", met: ["1", "0"], sold: ["1", "6"], noShows: "1", cancellations: "3, 1 of them moved to another time",
+  refused: "9: 3 on a kind of event type a move does not bring, 1 of a length Dial does not offer, 1 outside the hours, 1 at too short notice, 1 too far ahead, 1 at the time of another visit, 1 off the start step. You could still have entered 2 of them yourself. Busy in another calendar: not known",
   mail: "9 confirmations when booked, 14 reminders (1 day and 1 hour before), 2 notices of a change or cancellation",
 };
 
