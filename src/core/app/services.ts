@@ -61,9 +61,10 @@ import type { RuntimeEnvironment } from "../shared/runtime-env";
 
 export function createServices(binding: D1Database, runtime: RuntimeEnvironment, assets: Fetcher, adapters: { operatorNotifications?: OperatorNotificationCommand; files?: R2Bucket; calendar?: CalendarAdapter; mail?: MailSender; authMail?: import("../../../modules/operator-auth/index.mjs").MailSender; calendarChanges?: CalendarExternalChangeHandler; connectionWatch?: ConnectionWatchObservers; paymentsClock?:()=>Promise<Date>; paymentsTransport?: typeof fetch; webhookTransport?: typeof fetch } = {}) {
   const webhookTransport: typeof fetch = adapters.webhookTransport ?? ((input, init) => fetch(input, init));
-  const noticeTransport=adapters.paymentsTransport??fetch;
-  const analytics={settings:new AnalyticsSettings(binding,runtime.SESSION_SECRET),delivery:new AnalyticsDelivery(binding,runtime.SESSION_SECRET,adapters.paymentsTransport??fetch)};
-  const notices={destinations:new NoticeDestinations(binding,runtime,noticeTransport),delivery:new NoticeDelivery(binding,runtime,noticeTransport),erasure:new NoticeErasure(binding,runtime,noticeTransport)};
+  // workerd refuses a bare global fetch that a class keeps and calls as its own method, so providers get a function.
+  const providerTransport: typeof fetch = adapters.paymentsTransport ?? ((input, init) => fetch(input, init));
+  const analytics={settings:new AnalyticsSettings(binding,runtime.SESSION_SECRET),delivery:new AnalyticsDelivery(binding,runtime.SESSION_SECRET,providerTransport)};
+  const notices={destinations:new NoticeDestinations(binding,runtime,providerTransport),delivery:new NoticeDelivery(binding,runtime,providerTransport),erasure:new NoticeErasure(binding,runtime,providerTransport)};
   const hostProfile = new HostProfileService(new HostProfileRepository(binding), new PeopleRepository(binding));
   const calendar = new CalendarConnectionService(new CalendarConnectionRepository(binding), runtime, adapters.calendar);
   const mailConfig = mailConfiguration(runtime);
@@ -74,7 +75,7 @@ export function createServices(binding: D1Database, runtime: RuntimeEnvironment,
   const bookingLinks = new BookingLinksService(new BookingLinksRepository(binding), eventTypes, runtime.SESSION_SECRET);
   const availability = new AvailabilityService(new AvailabilityRepository(binding), hostProfile, eventTypes, calendar, bookingLinks);
   const bookingsRepository = new BookingsRepository(binding);
-  const payments = new PaymentsService(binding, runtime, new ProcessorRequestsRepository(binding), adapters.paymentsTransport,adapters.paymentsClock);
+  const payments = new PaymentsService(binding, runtime, new ProcessorRequestsRepository(binding), providerTransport,adapters.paymentsClock);
   payments.setConversion((claim, payment, approval) => bookingsRepository.claim(claim, payment, approval));
   const confirmationLanguages = new EventConfirmationLanguages(binding);
   const bookings = new BookingsService(bookingsRepository, availability, hostProfile, eventTypes, runtime, {
