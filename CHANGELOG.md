@@ -1,5 +1,55 @@
 # Changelog
 
+## 0.5.27 — 2026-12-23
+
+A business takes appointment money in its own currency, and an owner who comes from another calendar can trust what Dial says it would have done with last month’s visits.
+
+- **Your own currency.** An owner chooses one currency for the installation, under **Settings → Stripe payments → Currency**: AED, AUD, CAD, CHF, CZK, DKK, EUR, GBP, HKD, HUF, MXN, NOK, NZD, PLN, RON, SEK, SGD or USD. Prices, deposits, balances, fees, packages, invoices, refunds, pages, mails and reports all say it. US dollars stay the default.
+- **A list before the change.** Dial shows which prices, fees and products take the new currency and what stays as agreed. Nothing is converted, and two currencies are never added together.
+- **Each person’s own comparison.** With several people, Dial compares one person’s past bookings at a time, by that person’s hours and event types.
+- **An honest comparison.** It says which refused visits you could still have entered yourself, says “not known” where the old records do not say, claims nothing for two visits that may belong together, and lists what it does not look at. Someone who only gets no letters counts as bookable, because they are.
+- **Visits Dial could not take over.** A coming visit without an email address, or at a time already taken, is looked at again with each later copy of the old calendar.
+- **Deposits at the old service.** Such a visit is now named as part paid. Before, any earlier payment counted as the whole price. The templates take what was paid and who did not come.
+- **Keep the old calendar, or go back.** The [guide](docs/importing.md#keeping-both) says how to run both side by side, and how to return to the old one.
+
+Mended:
+
+- A card receipt named the first person of the business for a visit to somebody else.
+- Closing days for a person without saved hours gave that person Monday to Friday, 9 to 5. Now only the days off are saved.
+- Dial offered an invoice for the whole price of a visit that the old booking service had already taken money for.
+- A person who stood only in a saved copy of the old calendar came back with the next copy after being erased.
+- With many later captures, the first moves dropped out of the switch-over status, and with them the way to undo them.
+
+This was tested with invented businesses and a stand-in for Stripe. Nothing was tried at the real Stripe or with a real export from another booking service, so take one small real payment first, and compare with the old service.
+
+Before updating, settle every request that waits for a yes and make a backup. Apply 0118, the only new migration beside those of 0.5.26. It builds four payment tables again and keeps every row and amount. Then list the tools again: none is new, but descriptions, arguments and answers changed. No permission is new.
+
+What you still do by hand:
+
+- Choose the currency, and check every price after a change. The number stays, so $60.00 becomes €60.00.
+- Outside US dollars, include any VAT or GST in your prices.
+- Set money limits in your company policy again in the new currency.
+- Close the time of a visit that Dial lists as not held.
+- When the old calendar goes on beside Dial, give each its own hours or people. Neither sees what the other books.
+
+Limits:
+
+- Stripe Tax, ACH Direct Debit and the QuickBooks export work in US dollars only.
+- Currencies without a smaller unit, such as JPY, and with three decimals, such as KWD, are refused.
+- The smallest amount per currency was checked against quotes of Stripe’s currency page, not on the page itself. For pounds Dial asks for 0.50, where Stripe is quoted with 0.30. Stripe counts its minimum in the currency of your payout account, so it can refuse a small payment that it converts. Nobody is charged then.
+- Still without a place in Dial: a client without an email address, no reminders for one client, and a visit side by side with another.
+- An installation restored from a backup takes no later copy of an old calendar that had moved in before. Enter newer visits by hand there.
+- The limits of 0.5.26 stand.
+
+Known faults that can lose money or a record:
+
+- Going back to 0.5.26 while a client has a payment page open in another currency: Stripe takes the money, and 0.5.26 books nothing. Come forward again while Stripe still repeats its message, or refund the payment at Stripe.
+- A client without an email address who stands only in a saved copy of the old calendar cannot be found for erasure. Add the address there, capture again, and erase then.
+
+No other fault is known in the new parts that can lose money or a record. The known faults of 0.5.26 stand.
+
+To undo, restore signed 0.5.26 on the same store and keep 0118. **A business that has taken money in a currency other than US dollars should not go back.** 0.5.26 shows and adds up those amounts as dollars, and it cannot refund them, collect their balance, sell anything or change a price. If you must, first settle everything open in that currency on 0.5.27 and change the currency back to US dollars. The [full steps](src/agent-door/README.md#go-back-to-0526) are in the agent guide.
+
 ## 0.5.26 — 2026-12-23
 
 Dial works together with the other tools of a company: the deals hear of each call by themselves, and a person who said stop anywhere gets no more letters.

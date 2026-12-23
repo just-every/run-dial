@@ -365,6 +365,43 @@ No, yes to this one only, or a lasting yes. A lasting yes covers one kind:
 
 `tests/agent-door/first-yes.test.mjs` follows this at the built Worker.
 
+#### Go back to 0.5.26
+
+Restore the signed 0.5.26 build on the same store and keep migration 0118. Do not
+redeploy from a 0.5.26 source checkout: its migration step refuses the newer store.
+
+A business that has only ever been paid in US dollars does steps 1, 2, 6 and 7.
+One that has taken money in another currency should not go back. 0.5.26 shows those
+amounts with a dollar sign and adds them to the dollars in its report. It cannot
+refund them, collect their balance, cancel a booking that such a refund belongs to,
+sell anything or change a price: each of these fails, and nobody is charged. One case
+does take money. A client who still has a payment page open in the other currency
+pays at Stripe, and 0.5.26 books nothing. If it must go back, do all steps on 0.5.27.
+
+1. Stop agent work. Settle or reject waiting requests.
+2. Answer customer erasure requests. 0.5.26 still erases, but a person whose visit
+   Dial could never take comes back there with the next copy of the old calendar.
+3. Take the paid event types offline, and wait 10 minutes until no payment page is
+   open. Settle paid requests that wait for the owner.
+4. Settle every balance, invoice and refund in the other currency: collect it, or
+   cancel the booking, which also withdraws its open invoice. Refund what is owed.
+   Save the payments file and the report, because 0.5.26 no longer tells the
+   currencies apart.
+5. Have the owner change the currency back to US dollars under **Settings → Stripe
+   payments → Currency** and check every price. The numbers stay as they are.
+6. Make a backup. 0.5.26 refuses to make one of this store, and does not restore one
+   that 0.5.27 made.
+7. Restore signed 0.5.26 and list the tools again.
+
+On 0.5.26 new payments in US dollars work, and open ones finish. Stops, the
+connection to the tool that keeps the deals, days off and the saved copies of an old
+calendar are as before. Bookings paid in the other currency stand, and their amounts
+still read as dollars.
+
+To come back, settle waiting requests and restore 0.5.27. Each amount has its own
+currency again. A payment that 0.5.26 turned away is booked when Stripe repeats its
+message. Otherwise refund it at Stripe.
+
 #### Go back to 0.5.25
 
 Restore the signed 0.5.25 build on the same store and keep migrations 0116 and 0117.

@@ -23,7 +23,7 @@ export function SwitchOverCard({className=''}:{className?:string}){
  const zone=state.hostZone;
  return <Card id="switch-over" className={`min-w-0 space-y-4 p-5 sm:p-6 ${className}`}>
   <div><h2 className="text-xl font-bold">Switch over</h2>
-   <p className="mt-2 text-sm">Read from what Dial holds now. Dial never changes or contacts your Calendly account; closing it is your step, and the last one.</p>
+   <p className="mt-2 text-sm">Read from what Dial holds now. Dial never changes or contacts your Calendly account. Close it once nobody depends on it any more, or keep it.</p>
    <p role="status" className="mt-2 break-words text-sm font-semibold">{state.open.length?`Still open: ${state.open.map(row=>rowNames[row]).join('; ')}.`:'Every row is clear.'}</p>
   </div>
   <Row title="Links to update" clear={!state.open.includes('eventTypes')}>

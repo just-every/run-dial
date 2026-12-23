@@ -187,7 +187,7 @@ checklist) reads from what Dial holds now:
 - when the last capture was taken. Bookings made at Calendly after it are not here.
 
 It says when every row is clear and otherwise names the open ones. Dial never
-contacts or changes your Calendly account; closing it is your step.
+contacts or changes your Calendly account. Whether you close or keep it is up to you.
 
 ## Cutover day
 
@@ -217,7 +217,15 @@ the other's bookings. So Calendly stops taking new bookings before Dial starts:
    make an event type for it.
 7. Catch up again while people still move or cancel through Calendly. It alone
    reminds them; Dial sends moved-in bookings no confirmation and no reminder.
-8. Wait for the safe-to-close date shown under Switch over, then close Calendly.
+8. If you want to close Calendly, wait for the safe-to-close date shown under
+   Switch over.
+
+## Keeping both
+
+You can also run the old scheduler beside Dial for good. Neither sees what the other
+books, so give each its own hours or its own people, and close in one what the other
+sells. Capture again and catch up when you want Dial to know the old scheduler's
+newer visits. Each writes to the clients who booked with it.
 
 ## Going back to the old scheduler
 
@@ -256,7 +264,7 @@ order. `dial.move_in.settle` follows, releases or keeps one difference, and
 files; use Settings for more.
 
 Your part is the Calendly account: the access token for the capture, stopping
-new bookings there, and closing it.
+new bookings there, and closing it if you want to.
 
 **Several people.** Add everyone first. `person` then says whose calendar the files
 fill. When several people shared one old calendar, `choices.people` gives single event
