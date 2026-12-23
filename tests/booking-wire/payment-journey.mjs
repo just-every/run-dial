@@ -132,6 +132,10 @@ assert.equal(snap.bookings.filter(row => row.event_slug === "paid-session").leng
 assert.equal(snap.payment_holds[0].state, "held");
 checks.push("wrong secret, missing signature, timestamp outside 300 s and a foreign connected account return 401; a mismatched amount returns 400; none confirms");
 
+// S3: a declined card keeps the time, since Checkout is still open for another one.
+await webhook(stripeEvent("payment_intent.payment_failed", { id: paidSession.payment_intent, object: "payment_intent", amount_received: 0, currency: "usd", status: "requires_payment_method", metadata: { dial_hold_id: paidSession.metadata.dial_hold_id } }));
+assert.equal((await state()).payment_holds[0].state, "held", "the next card can still pay for the held time");
+
 // S3: Stripe's signed checkout.session.completed confirms once; duplicates and payment_intent.succeeded confirm nothing more.
 await webhook(completed);
 await webhook(completed);

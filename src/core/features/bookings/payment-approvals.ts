@@ -45,7 +45,8 @@ export class PaymentApprovals {
       return {kind:"processed"};
     }
     if (event.type==="checkout.session.completed" || event.type==="payment_intent.amount_capturable_updated") return this.authorize(hold,object,event.type.startsWith("checkout."));
-    if (["checkout.session.expired","checkout.session.async_payment_failed","payment_intent.payment_failed"].includes(event.type)) { await this.expireHold(hold); return {kind:"processed"}; }
+    // A declined card ends nothing: Checkout stays open for another card until the payment window closes it.
+    if (["checkout.session.expired","checkout.session.async_payment_failed"].includes(event.type)) { await this.expireHold(hold); return {kind:"processed"}; }
     return {kind:event.type==="payment_intent.succeeded" ? "rejected" : "ignored"};
   }
   async authorize(hold: PaymentHold, object: Record<string,unknown>, checkout: boolean): Promise<WebhookResult> {

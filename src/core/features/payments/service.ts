@@ -236,9 +236,9 @@ export class PaymentsService {
         return this.confirm(hold, object, typeof object.payment_intent === "string" ? object.payment_intent : null);
       case "payment_intent.succeeded":
         return this.confirm(hold, { amount_total: object.amount_received, currency: object.currency }, typeof object.id === "string" ? object.id : null);
+      // A declined card ends nothing: Checkout stays open for another card until the payment window closes it.
       case "checkout.session.expired":
       case "checkout.session.async_payment_failed":
-      case "payment_intent.payment_failed":
         await this.repository.endHold(hold.id, "released", event.type === "checkout.session.expired" ? "checkout_expired" : "payment_failed");
         return { kind: "processed" };
       default:

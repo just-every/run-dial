@@ -951,7 +951,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "49e03ce4419c4c33433ad597ebfc5e8f541a7da6b396dac2a3bb521446b94532",
+      "sha256": "8fb6bf8a19654d151466b43e6ab20bea6764aca1928e13b19a8e19d9c5b61e85",
       "executable": false
     },
     "DEMO.md": {
@@ -6603,7 +6603,7 @@
       "executable": false
     },
     "src/core/features/bookings/payment-approvals.ts": {
-      "sha256": "ca0e69c0cad0c40e594f39ae7cbc451ec25dc083336ad3d9a465e5c3d88e70ba",
+      "sha256": "f3545954365147a3f4a01447d7de7255093564a34c982dc735d0e17aa65df1af",
       "executable": false
     },
     "src/core/features/bookings/payment-state-filter.ts": {
@@ -7859,7 +7859,7 @@
       "executable": false
     },
     "src/core/features/payments/config.ts": {
-      "sha256": "3f1bd097b89dc7d8933212dcb935872c372500bcdb1e7d9ff4d6ba6ac9ca95cc",
+      "sha256": "d34ce533a3658094510e1cff013c383b5fd6e84e2ff377ba566ce099d3d6fb66",
       "executable": false
     },
     "src/core/features/payments/connection.ts": {
@@ -7955,7 +7955,7 @@
       "executable": false
     },
     "src/core/features/payments/service.ts": {
-      "sha256": "3b9a4367130ed621737937735d2c422a3db1dc25d2bc5d3a71cbf5c956f5e7f8",
+      "sha256": "143fdac33bcffc713ef7d2ee7c3928eeba0a76eaa8e09c59d500e9ef47b80ca4",
       "executable": false
     },
     "src/core/features/payments/stripe-api.ts": {
@@ -10543,7 +10543,7 @@
       "executable": false
     },
     "tests/booking-wire/payment-journey.mjs": {
-      "sha256": "85460eed74cc1306071092e09a7ad40a74c12368bf6e6e33599750958d0a83a2",
+      "sha256": "dc788c593c5de30796c502a463cfc3ba892535436904c9b174852c78753f7355",
       "executable": false
     },
     "tests/booking-wire/payment-request.mjs": {
