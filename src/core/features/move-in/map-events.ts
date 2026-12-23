@@ -4,7 +4,7 @@ import { hostDateSchema } from '../../shared/scheduling';
 import type { SourceData } from './source';
 import { stableId, safeText, canonicalZone, type Accounting, type Choices, type NativeValue, type Row, type Snapshot } from './model';
 import { mapLocations } from './map-locations';
-const questionKinds={string:'text',text:'textarea',single_select:'single_choice',multi_select:'multiple_choice'} as const;
+const questionKinds={string:'text',text:'textarea',phone_number:'phone',single_select:'single_choice',multi_select:'multiple_choice'} as const;
 export function mapEvent(raw:SourceData['event_types'][number],data:SourceData,choices:Choices,snapshot:Snapshot,zone:string,asOf:string){
  const id=stableId(raw.uri),accounting:Accounting[]=[];
  const add=(kind:Accounting['kind'],name:string,outcome:Accounting['outcome'],reason:string)=>accounting.push({kind,sourceId:raw.uri,name,outcome,reason});
@@ -35,7 +35,7 @@ export function mapEvent(raw:SourceData['event_types'][number],data:SourceData,c
   add('settings',name,'changed',`Set in Dial: not supplied by the documented event-type response.${minutes?` The source held ${minutes} minutes ${side} its bookings; set that here before publishing.`:''}`);
  }
  for(const q of [...raw.custom_questions].sort((a,b)=>a.position-b.position)){
- if(!q.enabled||q.type==='phone_number'){add('questions',q.name,'skipped',!q.enabled?'Disabled in source.':'Dial never collects an invitee phone number.');continue;}
+ if(!q.enabled){add('questions',q.name,'skipped','Disabled in source.');continue;}
  const kind=questionKinds[q.type as keyof typeof questionKinds];if(!kind)throw new Error('Unsupported question type.');
  safeText(q.name,240,'Question');if(q.answer_choices.length>50)throw new Error('Question exceeds 50 options.');
  const options=q.answer_choices.map((label,i)=>({value:`option_${i}`,label:safeText(label,120,'Option')}));

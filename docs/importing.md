@@ -47,7 +47,7 @@ or skipped item. Download its JSON report, validated against
 | Solo standard event | Draft title, plain description, default duration, color and visibility |
 | Several duration options | Default retained; alternatives reported as dropped |
 | Group, pooled, collective, ad hoc, poll | Skipped with reason; its bookings below still hold their time |
-| Text, multiline, single/multiple choice questions | Required/order retained; phone and disabled questions skipped; free other choice dropped |
+| Text, multiline, phone, single/multiple choice questions | Required/order retained; disabled questions skipped; free other choice dropped |
 | Google conferencing, address, inbound host phone, custom HTTPS | First supported location retained; additional locations reported |
 | Other conferencing or custom prose | Draft requires a supported owner-chosen location |
 | Associated weekly windows and overrides | Copied to event; past overrides skipped |
