@@ -24,8 +24,16 @@ function profile(value: PublicProfile): PublicProfile {
   return { avatarKey: value.avatarKey, handle: value.handle, name: value.name, title: value.title, biography: value.biography, timezone: value.timezone,
     focusAreas: value.focusAreas.map(({ label }) => ({ label })), socialProof: value.socialProof.map(({ quote, attribution }) => ({ quote, attribution })) };
 }
+/** PAY-001: a paid event's price, shown with the times to choose from. */
+function eventPrice(value: unknown): PublicEvent["price"] {
+  const cents = (amount: unknown): amount is number => Number.isInteger(amount);
+  if (!record(value) || value.currency !== "usd" || (value.amountCents !== null && !cents(value.amountCents)) || !Array.isArray(value.durationPrices)
+    || !value.durationPrices.every(entry => record(entry) && cents(entry.durationMinutes) && cents(entry.amountCents))) return undefined;
+  return { amountCents: value.amountCents, currency: "usd", durationPrices: value.durationPrices.map(({ durationMinutes, amountCents }) => ({ durationMinutes, amountCents })) };
+}
 function event(value: PublicEvent): PublicEvent {
-  return { bookingPolicy: value.bookingPolicy, requestOnly: value.requestOnly, slug: value.slug, title: value.title, description: value.description, bookingHorizonDays: value.bookingHorizonDays, bookingHorizonMode: value.bookingHorizonMode, bookingStartDate: value.bookingStartDate, bookingEndDate: value.bookingEndDate, durationMinutes: value.durationMinutes, durationOptionsMinutes: value.durationOptionsMinutes, color: value.color,
+  const price = eventPrice(value.price);
+  return { ...(price ? { price } : {}), bookingPolicy: value.bookingPolicy, requestOnly: value.requestOnly, slug: value.slug, title: value.title, description: value.description, bookingHorizonDays: value.bookingHorizonDays, bookingHorizonMode: value.bookingHorizonMode, bookingStartDate: value.bookingStartDate, bookingEndDate: value.bookingEndDate, durationMinutes: value.durationMinutes, durationOptionsMinutes: value.durationOptionsMinutes, color: value.color,
     locations: value.locations?.map(({ key, label, input, prompt }) => ({ key, label, input, prompt })),
     locationLabel: value.locationLabel, alternativeRequestsEnabled: value.alternativeRequestsEnabled,
     questions: value.questions.map(({ key, kind, label, required, options }) => ({ key, kind, label, required, options: options.map(({ value, label }) => ({ value, label })) })) };
