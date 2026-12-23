@@ -6,6 +6,7 @@ import { liveOffer } from '../booking-links';
 import { activeHoldStates } from '../payments';
 import { personOfBooking, personOfEvent } from '../../shared/people-sql';
 import type { PeopleRepository } from '../host-profile';
+import { PublicAbuseRepository } from '../public-abuse';
 import { importTargets, plannedPerson, timeFree } from './targets';
 import { ownersOf, personNamed, type PlannedOwners } from './owners';
 import { planMoveIn, reportFromPlan, captureIdentity } from './planning';
@@ -128,7 +129,8 @@ export class MoveInService{
   const others=all.filter(event=>!mine(event.event_type)&&Date.parse(event.start_time)>=Date.parse(period.from)&&Date.parse(event.start_time)<Date.parse(period.to)).length;
   const {rules,otherLimits}=await comparedRules(this.db,history.data,history.choices,zone,period);
   const own=await this.db.prepare(`SELECT count(*) AS n FROM bookings b JOIN booking_occurrences o ON o.id=b.current_occurrence_id WHERE b.imported=0 AND o.start_at>=? AND o.start_at<? AND ${personOfBooking('b.id')} IS ?`).bind(period.from,period.to,who?.id??null).first<{n:number}>();
-  return compareHistory(history,rules,zone,period,{who:who?.name??null,ownBookings:own?.n??0,others,otherLimits,url,ranAt});
+  const stopped=await new PublicAbuseRepository(this.db).blockedAmong(history.data.invitees.map(invitee=>invitee.email));
+  return compareHistory(history,rules,zone,period,{who:who?.name??null,stopped,ownBookings:own?.n??0,others,otherLimits,url,ranAt});
  }
  /** Save a review without a person's upload step: the plan is stored, and nothing in the schedule changes. */
  async prepare(files:SavedFile[],choices:Choices,asOf:string,session:MoveInActor){

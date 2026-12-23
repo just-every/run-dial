@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { contract } from "../contract.mjs";
 import { errorCode } from "../../modules/agent-door/conformance/protocol.mjs";
 import { deskFiles, mail, visits } from "../move-in/desk-month.mjs";
@@ -9,6 +10,8 @@ contract(["DATA-003", "AGENT-001"], "a business whose desk makes the bookings is
   r.release();
   try {
     const november = { fromDate: "2026-11-01", throughDate: "2026-11-30" };
+    const stop = await r.privateTool("dial.clients.stop", { email: "stopped@example.invalid", idempotency_key: randomUUID() }, "dial:stop");
+    assert.ok(!errorCode(stop), JSON.stringify(stop.result));
     const reply = await r.privateTool("dial.move_in.compare", { ...november, files: deskFiles() }, "dial:move-in");
     assert.ok(!errorCode(reply), JSON.stringify(reply.result));
     const form = new FormData();

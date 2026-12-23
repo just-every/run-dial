@@ -3,7 +3,8 @@ import { createId, nowIso } from "../../shared/ids";
 /** `createdBy.email` is null once the author's operator identity is erased (`OPER-002`). */
 export type BlockedAddressRule = { id: string; kind: "email" | "domain"; value: string; createdAt: string; createdBy: { operatorId: string; email: string | null } };
 type RuleRow = Omit<BlockedAddressRule, "createdBy"> & { createdByOperatorId: string; createdByEmail: string | null };
-export const blockedAddressSql = "EXISTS (SELECT 1 FROM blocked_address_rules WHERE (kind = 'email' AND value = ?) OR (kind = 'domain' AND value = ?))";
+const blockedAddress = (email: string, domain: string) => `EXISTS (SELECT 1 FROM blocked_address_rules rule WHERE (rule.kind = 'email' AND rule.value = ${email}) OR (rule.kind = 'domain' AND rule.value = ${domain}))`;
+export const blockedAddressSql = blockedAddress("?", "?");
 export function blockedAddressValues(email: string) { const normalized = email.trim().toLowerCase(); return [normalized, normalized.split("@")[1]]; }
 
 const selectRules = "SELECT r.id, r.kind, r.value, r.created_at AS createdAt, r.created_by_operator_id AS createdByOperatorId, CASE WHEN o.erased_at IS NULL THEN o.email END AS createdByEmail FROM blocked_address_rules r LEFT JOIN operators o ON o.id = r.created_by_operator_id";
@@ -24,6 +25,13 @@ export class PublicAbuseRepository {
 
   async isBlocked(email: string) {
     return Boolean(await this.binding.prepare(`SELECT 1 WHERE ${blockedAddressSql}`).bind(...blockedAddressValues(email)).first());
+  }
+
+  /** Those of many addresses that a new booking is refused for, as given. */
+  async blockedAmong(emails: string[]) {
+    const given = JSON.stringify([...new Set(emails)].map(email => [email, ...blockedAddressValues(email)]));
+    const rows = await this.binding.prepare(`SELECT given.value ->> 0 AS email FROM json_each(?) given WHERE ${blockedAddress("given.value ->> 1", "given.value ->> 2")}`).bind(given).all<{ email: string }>();
+    return new Set(rows.results.map(row => row.email));
   }
 
   /** An exact address the workspace no longer writes to. Teammates keep their own notices; a domain rule only refuses new bookings.
