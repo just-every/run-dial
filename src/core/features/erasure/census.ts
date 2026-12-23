@@ -47,6 +47,8 @@ export const applicationTables = [
   "booking_request_history",
   "booking_answers",
   "booking_attendance",
+  // PAY-008: what the desk took for a visit; its amount goes to the anonymous audit and the row is erased with its booking.
+  "booking_desk_money",
   "booking_opportunities",
   "booking_calendar_conflicts",
   "booking_correspondence",

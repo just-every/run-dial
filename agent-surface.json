@@ -840,6 +840,43 @@
       ]
     },
     {
+      "name": "dial.desk_money.record",
+      "scope": "dial:desk-money",
+      "readOnly": false,
+      "classes": [
+        "standard",
+        "sensitive"
+      ],
+      "clauses": [
+        "PAY-008",
+        "AGENT-001"
+      ]
+    },
+    {
+      "name": "dial.desk_money.take_back",
+      "scope": "dial:desk-money",
+      "readOnly": false,
+      "classes": [
+        "standard",
+        "sensitive"
+      ],
+      "clauses": [
+        "PAY-008",
+        "AGENT-001"
+      ]
+    },
+    {
+      "name": "dial.desk_money.list",
+      "scope": "dial:read",
+      "readOnly": true,
+      "classes": [
+        "sensitive"
+      ],
+      "clauses": [
+        "PAY-008"
+      ]
+    },
+    {
       "name": "dial.bookings.approvals_list",
       "scope": "dial:read",
       "readOnly": true,
@@ -4368,6 +4405,59 @@
         },
         "status": "attended",
         "previousMarkedAt": null
+      },
+      "expect": [
+        {
+          "class": "standard"
+        },
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "desk_money",
+      "tool": "dial.desk_money.record",
+      "args": {
+        "id": {
+          "$fixture": "ended",
+          "pointer": "/id"
+        },
+        "amount": "18.00",
+        "currency": "USD",
+        "paidOn": "2026-01-05",
+        "method": "cash"
+      },
+      "expect": [
+        {
+          "class": "standard"
+        },
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "desk_money_list",
+      "tool": "dial.desk_money.list",
+      "args": {
+        "fromDate": "2026-01-05",
+        "throughDate": "2026-01-05"
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "desk_money_take_back",
+      "tool": "dial.desk_money.take_back",
+      "args": {
+        "id": {
+          "$from": "desk_money",
+          "pointer": "/deskMoney/id"
+        }
       },
       "expect": [
         {

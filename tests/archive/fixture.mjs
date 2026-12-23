@@ -112,6 +112,7 @@ const overrides = {
   teams: { name: 'Planning team', handle: 'planning-team', slug: 'plan', page_title: 'Plan with us', page_description: 'Whoever is free takes the call.' },
   booking_people: { booking_id: 'bookings-2', host_id: secondPerson },
   booking_attendance: { status: 'attended' },
+  booking_desk_money: { amount_cents: 1800, currency: 'USD', paid_on: '2026-10-07', method: 'cash', operator_id: 'owner', recorded_by: 'agent:synthetic-dial-1600', taken_back_at: instant, taken_back_by: 'agent:synthetic-dial-1601' },
   blocked_address_rules: { kind: 'email', value: 'blocked@example.test' },
   availability_requests: { state: 'submitted', nonce_hash: secret + '_NONCE', invitee_timezone: 'America/New_York', browser_timezone: 'America/Los_Angeles' },
   availability_request_windows: { requested_date: '2026-10-08', start_minute: 600, end_minute: 660 },

@@ -1,6 +1,7 @@
 import { attributionKeys } from "../core/features/bookings/link-context";
 import type { AppServices } from "../core/app/services";
 import type { BookingDelivery, BookingOccurrence, BookingRecord } from "../core/features/bookings/types";
+import type { DeskMoney } from "../core/shared/desk-money";
 import { wasSetAside } from "../core/shared/set-aside-mail";
 import { explainMailFailure } from "../core/shared/mail-refusals";
 import { customerTimes } from "./reply-facts";
@@ -15,6 +16,10 @@ export function safeDelivery(delivery: BookingDelivery) {
     createdAt: delivery.createdAt, succeededAt: delivery.succeededAt,
   };
 }
+
+/** One written-down desk payment as an agent reads it, with the amount as the desk would say it. */
+export const deskEntry = ({ id, amountCents, currency, paidOn, method, operatorId, recordedBy, recordedAt, takenBackAt, takenBackBy }: DeskMoney) =>
+  ({ id, amount: (amountCents / 100).toFixed(2), currency, paidOn, method, recordedAt, recordedBy: { operatorId, reference: recordedBy }, takenBackAt, takenBackBy });
 
 /** Explicit projection: newly added native fields never become agent disclosures by default. */
 export function safeBooking(booking: BookingRecord) {
@@ -51,6 +56,7 @@ export function safeBooking(booking: BookingRecord) {
       amountCents: booking.payment.amountCents, currency: booking.payment.currency, kind: booking.payment.kind,
       paidAt: booking.payment.paidAt, taxCents: booking.payment.taxCents,
     } } : {}),
+    ...(booking.deskMoney ? { deskMoney: booking.deskMoney.map(deskEntry) } : {}),
   };
 }
 

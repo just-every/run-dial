@@ -34,6 +34,8 @@ export const exported = [
   // PAY-003: event payment terms, each booking's terms snapshot, card consent (Stripe references, never card data)
   // and money movements.
   'event_type_payment_terms', 'booking_payment_terms', 'booking_card_consents', 'payment_movements',
+  // PAY-008: money written down as taken at the desk, never a provider's payment.
+  'booking_desk_money',
   // PAY-005: Stripe Tax on or off and the business name on receipts and invoices.
   'workspace_notice_destinations','workspace_notice_deliveries','notice_erasure_requests',
   'payment_settings', 'payment_processor_facts', 'accounting_connections', 'accounting_exports',

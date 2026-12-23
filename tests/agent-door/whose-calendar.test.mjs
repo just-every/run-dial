@@ -27,7 +27,7 @@ const personal = () => ({
 // Every other tool names a record that has one owner, or concerns the whole Dial and reads or changes nobody's calendar.
 const keyed = `availability.capacity availability.choose_event_hours availability.diagnose availability.get_schedule availability.save_schedule availability.slots
   booking_links.grants booking_links.handoff booking_links.offer booking_links.offer_times booking_links.outcome booking_links.revoke
-  bookings.attendance bookings.calendar_deletion_status bookings.cancel bookings.create bookings.link_opportunity bookings.read bookings.reschedule
+  bookings.attendance bookings.calendar_deletion_status bookings.cancel bookings.create bookings.link_opportunity bookings.read bookings.reschedule desk_money.record desk_money.take_back
   event.delete event.delete_date_override event.disable event.duplicate event.get event.get_approval event.get_correspondence event.get_guests event.get_policy
   event.list_date_overrides event.open_requests event.preview event.publish event.readiness event.replace_availability event.save_approval
   event.save_correspondence event.save_date_override event.save_guests event.save_policy event.set_alternative_requests event.update event.update_details
@@ -35,7 +35,7 @@ const keyed = `availability.capacity availability.choose_event_hours availabilit
   polls.close polls.grants polls.read polls.set_tally requests.read delivery.list`.split(/\s+/);
 const wholeDial = `accounting.csv accounting.reconciliation accounting.status bookings.to_bill calendar.disconnect calendar.grants calendar.health calendar.list calendar.select calendar.setup
   clients.add_field clients.add_note clients.history clients.list clients.merge clients.stop custom_fields.create custom_fields.list custom_fields.read custom_fields.remove custom_fields.set
-  delivery.check delivery.health delivery.preferences_read delivery.preferences_update entitlements.list entitlements.product_define entitlements.products events.list
+  desk_money.list delivery.check delivery.health delivery.preferences_read delivery.preferences_update entitlements.list entitlements.product_define entitlements.products events.list
   move_in.status notices.status payments.settings_get payments.settings_set people.add people.list shared_pages.list shared_pages.remove shared_pages.save
   site_look.apply site_look.change site_look.clear site_look.read`.split(/\s+/);
 

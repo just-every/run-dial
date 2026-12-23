@@ -13,6 +13,7 @@ import { bookingCalendarTools } from "./booking-calendar";
 import { bookingReadClass,bookingResult } from "./booking-native-state";
 import { bookingChangeList,bookingId,bookingList,bookingOpportunity } from "./booking-schemas";
 import { deliveryTools } from "./delivery-tools";
+import { deskMoneyTools } from "./desk-money";
 import { nativeTool,objectOutput,required,standard } from "./native-tool";
 import { reportingTools } from "./reporting-tools";
 import { requestTools } from "./request-tools";
@@ -102,7 +103,7 @@ export function bookingTools(services: AppServices, mail?: AgentMail): ToolDefin
         return { result: { bookingId: args.id, installationId: args.installationId, opportunityId: args.opportunityId, ...receipt } };
       },
     }),
-    visitBillTool(services), ...bookingActions(services, mail),
+    visitBillTool(services), ...bookingActions(services, mail), ...deskMoneyTools(services),
     ...bookingApprovalTools(services), ...bookingCalendarTools(services),
     ...requestTools(services), ...reportingTools(services), ...deliveryTools(services),
   ];

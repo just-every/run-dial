@@ -869,11 +869,37 @@ question and Dial answers with the bills, ready for the tool that sends them.
    approves the bill there. The reference is the booking's, so asking again
    on another evening names the same bill and never a second one.
 4. Read `others`. Each visit that is not a bill is there with its reason: `cancelled`,
-   `no_show`, `not_marked`, `not_yet`, `dial_payment`, `no_price` or `free`. Whether
-   to charge a missed or late-cancelled visit is the owner's decision.
+   `no_show`, `not_marked`, `not_yet`, `dial_payment`, `desk_payment`,
+   `part_paid_at_desk`, `no_price` or `free`. Whether to charge a missed or
+   late-cancelled visit, or the rest of a part-paid one, is the owner's decision.
 
-This read writes nothing and does not know what was billed or paid. Ask the tool
-that holds the bills. Everyone's visits are in the answer.
+This read writes nothing and does not know what was billed, or what was paid on a
+bill. Ask the tool that holds the bills. Everyone's visits are in the answer.
+
+## Write down money taken at the desk
+
+A client pays in cash, on the shop's own card reader or by bank transfer. Dial has
+no part in that payment, and keeps one note of it beside the visit.
+
+1. Call `dial.desk_money.record` (`dial:desk-money`) once for each payment, with
+   the booking, the amount, the currency, the day it was paid and `method`: `cash`,
+   `card_reader`, `bank_transfer` or `other`. Write only what the desk or the owner
+   told you. For somebody who was never booked, write the visit down first with
+   `dial.bookings.create` and `alreadyTookPlace`.
+2. Write it down before you ask for bills. `dial.bookings.to_bill` then makes none
+   for a visit paid in full. If a bill already went out, record the payment on the
+   bill as well, or its reminders go on.
+3. Count the day with `dial.desk_money.list` (`dial:read`). It adds up each currency
+   and way of paying. Have the owner compare that with the drawer, the reader and
+   the bank, which Dial cannot see.
+4. Correct a wrong note with `dial.desk_money.take_back` and write it again. The
+   old one stays readable and counts nowhere. Taking back refunds nobody.
+
+The note is never proof and never a card payment: reports, revenue, reconciliation,
+accounting and webhooks do not know it, and no mail follows from it. If Dial itself
+still asks for a balance on that visit, the answer says so, because a note does not
+settle it. The owner sees each note on the booking's page and has no form there to
+write one.
 
 ## Carry bookings to a CRM or other system
 

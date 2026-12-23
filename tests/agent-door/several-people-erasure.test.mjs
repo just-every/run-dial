@@ -69,10 +69,14 @@ contract(["DATA-002", "TEAM-001", "TEAM-003"], "erasing a customer removes who t
     assert.deepEqual(before.filter(row => row.email === email).map(row => row.host).sort(), [tomas.id, tomas.id, null].sort(), "shared and own page are Tomas's, the moved-in one the first person's");
     assert.equal(await links(), 4);
 
-    // One booking erased on its own.
+    // One booking erased on its own, with what she paid at the desk.
     const single = await r.db.prepare("SELECT id FROM bookings WHERE invitee_email='single-eve@example.invalid'").first();
+    const { deskMoney } = await write("desk_money.record", { id: single.id, amount: "18.00", currency: "USD", paidOn: "2026-01-05", method: "cash" }, "dial:desk-money");
     await owner(`/api/app/bookings/${single.id}`, undefined, "DELETE");
     assert.equal(await links(), 3);
+    assert.equal((await r.db.prepare("SELECT count(*) AS n FROM booking_desk_money").first()).n, 0);
+    assert.deepEqual((await r.db.prepare("SELECT action,actor_id AS owner,amount_cents AS cents,processor_ref AS provider FROM anonymized_audit WHERE entity_kind='desk_money'").all()).results,
+      [{ action: "cash:USD", owner: deskMoney.recordedBy.operatorId, cents: 1800, provider: null }]);
 
     // Then everything about one customer.
     const preview = await owner("/api/app/privacy/preview", { email });

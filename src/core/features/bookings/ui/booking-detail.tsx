@@ -9,6 +9,7 @@ import { useBookingDeliveries } from "./delivery-actions";
 import { timeRange } from "./operator-time";
 import { BookingHistory } from "./booking-history";
 import { calendarStatus, meetingStatus } from "../../../shared/booking-status";
+import { deskWords } from "../../../shared/desk-money";
 import { RescheduleRequestSummary } from "./reschedule-request-summary";
 import { BookingMoney } from "./booking-money";
 
@@ -34,6 +35,7 @@ export function BookingDetail({ booking, onChanged, onCancel, onAttendance, onEr
       {booking.inviteeTimezone !== booking.hostTimezone ? <Fact label="Invitee time" value={`${timeRange(booking.occurrence.startAt, booking.occurrence.endAt, booking.inviteeTimezone)} (${booking.inviteeTimezone})`} /> : null}
       {booking.lockedTimezone ? <><Fact label="Meeting timezone" value={booking.lockedTimezone} /><Fact label="Invitee browser zone" value={booking.browserTimezone ?? "Zone not provided by invitee"} /></> : null}
       <Fact label="Location" value={booking.meetingUrl || booking.locationValue || booking.locationLabel} />{booking.attendance ? <Fact label="Attendance" value={booking.attendance.status === "attended" ? "Attended" : "No-show"} /> : null}<Fact label="Calendar delivery" value={booking.imported ? "Original calendar entry retained" : calendarStatus(booking.calendarState)} /><Fact label="Meeting" value={meetingStatus(booking.meetingState)} />
+      {booking.deskMoney ? <div className="sm:col-span-2"><dt className="text-[13px] font-[650] text-muted">Written down as paid at the desk</dt><dd className="mt-1 grid gap-1">{booking.deskMoney.map(entry => <span className="break-words text-[15px] text-ink" key={entry.id}>{entry.takenBackAt ? <><s>{deskWords(entry)}</s> (taken back)</> : deskWords(entry)}</span>)}</dd></div> : null}
       {Object.keys(booking.attribution).length ? <div className="sm:col-span-2"><dt className="text-[13px] font-[650] text-muted">Booking source</dt><dd className="mt-2 grid gap-2">{Object.entries(booking.attribution).map(([key, value]) => <span className="break-words text-[15px]" key={key}><strong>{key}: </strong>{value}</span>)}</dd></div> : null}
       {booking.answers.length ? <div className="sm:col-span-2"><dt className="text-[13px] font-[650] text-muted">Answers</dt><dd className="mt-2 grid gap-2">{booking.answers.map((answer) => <span className="break-words rounded-xl bg-row px-3.5 py-3 text-[15px]" key={answer.key}><strong>{answer.label}: </strong>{Array.isArray(answer.value) ? answer.value.join(", ") : answer.value}</span>)}</dd></div> : null}
     </dl>

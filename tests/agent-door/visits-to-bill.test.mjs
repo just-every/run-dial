@@ -10,7 +10,7 @@ const dateOf = instant => new Intl.DateTimeFormat("en-CA", { timeZone: zone }).f
 const inWords = date => new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" }).format(new Date(date));
 const person = (handle, name) => ({ handle, name, timezone: zone, title: "Physiotherapist", biography: "Sports injuries.", focusAreas: [], socialProof: [] });
 
-contract(["BOOK-004", "BOOK-011", "AGENT-001"], "an evening's visits become one bill each: what took place, for both people, and nothing else", async () => {
+contract(["BOOK-004", "BOOK-011", "PAY-008", "AGENT-001"],"an evening's visits become one bill each: what took place, for both people, and nothing else", async () => {
   const r = await reportRuntime({ async interceptMail() {} });
   r.release();
   const call = (tool, args = {}, scope = "dial:write") => r.privateTool(`dial.${tool}`, { ...args, ...(scope === "dial:read" ? {} : { idempotency_key: randomUUID() }) }, scope);
@@ -61,11 +61,39 @@ contract(["BOOK-004", "BOOK-011", "AGENT-001"], "an evening's visits become one 
     assert.ok(answer.others.find(visit => visit.client === "Flo").cancelledAt);
     assert.equal(answer.more, false);
     assert.deepEqual((await evening()).bills, answer.bills, "a repeat says the same");
+
+    // PAY-008: Bo paid at the desk. Everything else in Dial that speaks of money, mail or work must stay as it was.
+    const elsewhere = async () => JSON.stringify([await ok("reports.scheduling", { fromDate: date, throughDate: date, person: "declan" }, "dial:read"),
+      ...await Promise.all(["booking_payments", "payment_movements", "payment_processor_facts", "delivery_outbox", "booking_history", "webhook_deliveries"].map(async table => (await r.db.prepare(`SELECT * FROM ${table} ORDER BY rowid`).all()).results))]);
+    const before = await elsewhere(), refused = async (given, scope = "dial:desk-money") => errorCode(await call("desk_money.record", given, scope));
+    const paid = { id: bo.id, amount: "20.5", currency: "EUR", paidOn: date, method: "cash" };
+    assert.ok(await refused(paid, "dial:write"), "no older grant can write it");
+    assert.equal(await refused({ ...paid, paidOn: dateOf(Date.now() + 2 * dayMs) }), "desk_money_in_future");
+    assert.equal(await refused({ ...paid, amount: "0.00" }), "invalid_arguments");
+    const { deskMoney: part } = await ok("desk_money.record", paid, "dial:desk-money");
+    assert.deepEqual([part.amount, part.currency, part.paidOn, part.method, part.takenBackAt], ["20.50", "EUR", date, "cash", null]);
+    assert.ok(part.recordedBy.operatorId); assert.match(part.recordedBy.reference, /^agent:/u);
+    assert.equal(await refused(paid), "desk_money_recorded");
+    const boIn = async () => (await evening()).others.find(visit => visit.client === "Bo");
+    assert.deepEqual([(await boIn()).reason, (await boIn()).deskMoney.length], ["part_paid_at_desk", 1]);
+    await ok("desk_money.record", { ...paid, amount: "15", method: "card_reader" }, "dial:desk-money");
+    assert.equal((await boIn()).reason, "desk_payment");
+    const twice = (await ok("desk_money.record", { ...paid, another: true }, "dial:desk-money")).deskMoney;
+    const back = (await ok("desk_money.take_back", { id: twice.id }, "dial:desk-money")).deskMoney;
+    assert.ok(back.takenBackAt);
+    assert.equal((await ok("desk_money.take_back", { id: twice.id }, "dial:desk-money")).deskMoney.takenBackAt, back.takenBackAt, "taken back once");
+    const drawer = await ok("desk_money.list", { fromDate: date, throughDate: date }, "dial:read");
+    assert.deepEqual(drawer.totals, [{ currency: "EUR", method: "card_reader", payments: 1, amount: "15.00" }, { currency: "EUR", method: "cash", payments: 1, amount: "20.50" }]);
+    assert.deepEqual(drawer.deskMoney.map(entry => [entry.client, entry.amount, Boolean(entry.takenBackAt)]).sort(), [["Bo", "15.00", false], ["Bo", "20.50", false], ["Bo", "20.50", true]]);
+    assert.equal((await ok("bookings.read", { id: bo.id }, "dial:read")).deskMoney.length, 3);
+    assert.equal(await elsewhere(), before, "no payment, revenue, mail, webhook or history came of it");
     // The owner's own list says whose visit each one is.
     const post = async (path, body) => assert.equal((await r.api(path, { method: "POST", headers: { "X-Dial-Copy-Report": "1" }, body: JSON.stringify(body) })).status, 200, path);
     await post(`/api/app/event-types/${first}/copy-report`, { url: `${r.origin}/book/orla/first` });
     await post("/api/app/host-setup/complete", {});
     const list = (await (await r.api("/app/bookings")).text()).replaceAll("<!-- -->", "");
     assert.match(list, /Short review · Declan Roche/u);
+    const page = (await (await r.api(`/app/bookings/${bo.id}`)).text()).replaceAll("<!-- -->", "");
+    assert.match(page, new RegExp(`Written down as paid at the desk.*15\\.00 EUR, card reader at the desk, ${date}.*<s>20\\.50 EUR, cash, ${date}</s> \\(taken back\\)`, "su"));
   } finally { await r.close(); }
 });

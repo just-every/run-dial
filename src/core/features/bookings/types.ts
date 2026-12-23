@@ -102,6 +102,8 @@ export type BookingRecord = {
   deliveries: BookingDelivery[];
   attendance: BookingAttendance | null;
   calendarConflicts: BookingCalendarConflict[];
+  /** PAY-008: money written down as paid at the desk, taken-back records included. Never part of `payment` or `money`. */
+  deskMoney?: import("../../shared/desk-money").DeskMoney[];
   /** PAY-001: present when the booking was paid through Stripe; cancel and reschedule keep it. */
   payment?: import("../payments").BookingPayment;
   /** PAY-003: the terms shown, the saved-card consent and every later money movement (operator record only). */

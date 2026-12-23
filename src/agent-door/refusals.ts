@@ -36,6 +36,7 @@ const answers = {
   attempt_erased: ["The earlier booking attempt was erased.", "Do not recreate the erased booking or retry this attempt."],
   not_started: ["This time is still to come, so the visit has not taken place yet. Nothing was booked.", "Leave alreadyTookPlace out to book it, or correct startAt to when the visit started."],
   not_ended: ["The booking has not ended yet.", "Wait until the occurrence ends and verify attendance before marking it."],
+  desk_money_in_future: ["This day is still to come where the visit takes place, so nothing can have been paid on it yet. Nothing was written.", "Give the day the money was paid, today or earlier. The visit itself may be later."],
 
   invalid_period: ["The report starts after its end date.", "Use a fromDate on or before throughDate in the host's time zone."],
   teammate_address: ["This address belongs to a teammate in this workspace.", "Check the address. A teammate manages their own notifications in Dial."],
@@ -62,7 +63,7 @@ export function invalidDetails(issues: FieldIssue[], phone: PhoneReading | undef
 
 /** Which rules the time breaks. The minimum notice alone is one the desk may go below on purpose. */
 export function unavailableTime(reasons: string[], passed: boolean) {
-  const [message, next] =answers.slot_invalid;
+  const [message, next] = answers.slot_invalid;
   if (passed && reasons.includes("minimum_notice")) return new ToolRefusal("slot_invalid", "This time has already passed, so nobody can be booked into it.", { reasons,
     next: "Find a time still to come with dial.availability.slots. If the visit already took place, such as a walk-in, write it down with dial.bookings.create and alreadyTookPlace true." });
   return new ToolRefusal("slot_invalid", message, { reasons, next: reasons.length === 1 && reasons[0] === "minimum_notice"

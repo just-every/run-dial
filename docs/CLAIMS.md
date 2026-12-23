@@ -2,7 +2,7 @@
 
 # Implemented contract claims
 
-The contract census is 90 done / 40 partial / 59 missing (189 clauses).
+The contract census is 91 done / 40 partial / 59 missing (190 clauses).
 
 Read each claim with its full requirement and acceptance in [CONTRACT.md](../CONTRACT.md). A partial or missing claim keeps its remaining work explicit.
 
@@ -689,6 +689,12 @@ PAY-007 is done: Priced and saved-card-fee approval.
 Evidence: `tests/approval-screens.test.mjs` (single and combined approval screens share one existing browser at 1440 and 390), `tests/booking-wire-approvals.test.mjs` (EVENT-008/PAY-007 approval requests authorize shown terms and confirm only after host approval and signed capture; single and combined upfront/deposit labels 1–9), `tests/booking-wire/paid-approval-journey.mjs`, `tests/booking-wire/paid-approval-combined.mjs`, `tests/booking-wire/paid-approval-combined-window.mjs`, `tests/booking-wire/paid-approval-movements.mjs`, `tests/export-base-adoption.test.mjs`, `tests/booking-wire/paid-approval-screens.mjs` (shared Verify browser, 1440/390), `migrations/core/0075_paid_approval.sql`, `ERASURE.md`
 
 Gap: Upfront, deposit, free saved-card and combined priced/deposit-plus-fee requests have public-door assertions for all nine sentence labels. Combined requests manually authorize only the shown amount and complete a distinct SetupIntent on the consented Checkout card, bound to its frozen terms, before any host decision. An incomplete consent stage is unapprovable; lost responses reconcile with the original operation key, and an expired or refused setup cancels any pending challenge, voids the authorization and detaches the card before releasing the claim and sending one notice. Approval captures only the frozen total; only matching signed capture confirms once. Decline, expiry and host cancellation void and detach once; deposit balance links follow signed capture. Stale full prices, including an unchanged fixed deposit, and stale fee consent refuse before Stripe writes. Authorizations, captures, voids, detachments, fees and refunds retain actor, amount, reason and processor reference. Combined erasure lists void, detach and Customer anonymization in its receipt; historical archive commands remain inert. Stripe is synthetic at the HTTP edge; no real provider call or consent was used. Live captures, voids and deployed webhook delivery remain unobserved.
+
+PAY-008 is done: Money taken at the desk.
+
+Evidence: `tests/agent-door/visits-to-bill.test.mjs`, `tests/agent-door/several-people-erasure.test.mjs`, `tests/export-base-adoption.test.mjs`, `src/agent-door/desk-money.ts`, `src/core/features/bookings/desk-money.ts`, `migrations/core/0115_desk_money.sql`, `ERASURE.md`
+
+Gap: The booking page shows a record and has no form for one: an owner without an agent keeps desk money elsewhere.
 
 REQUEST-001 is done: Compose.
 

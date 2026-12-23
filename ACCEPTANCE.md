@@ -2,7 +2,7 @@
 
 # Dial acceptance
 
-Counts: 189 clauses — 90 done, 40 partial, 59 missing.
+Counts: 190 clauses — 91 done, 40 partial, 59 missing.
 
 CONTRACT.md is the source of requirements, acceptance and status. Every row below retains its acceptance text; provider and role boundaries remain in the source clause.
 
@@ -122,6 +122,7 @@ CONTRACT.md is the source of requirements, acceptance and status. Every row belo
 | PAY-005 — Sales tax, receipts and invoices | Native test with Stripe Tax synthetic: a taxable address shows and charges tax, a non-taxable one does not, and the receipt and invoice carry matching amounts. | done |
 | PAY-006 — Payment reconciliation and accounting export | Native test: a refund issued in the Stripe dashboard is reconciled onto the booking, a dispute event flags it, and the QuickBooks Online export (synthetic edge) creates one sales receipt per payment with no duplicates on retry. | partial |
 | PAY-007 — Priced and saved-card-fee approval | Native test with Stripe synthetic at the HTTP edge proving each sentence above through the public booking and operator approval doors. | done |
+| PAY-008 — Money taken at the desk | Native test through the signed agent door proving each sentence above. | done |
 | REQUEST-001 — Compose | `tests/requests.test.mjs`: overlapping, reversed and incomplete windows are refused with the field named and nothing stored. | done |
 | REQUEST-002 — Submit | `tests/requests.test.mjs`: one record per nonce, on-screen acknowledgment and operator notice. | done |
 | REQUEST-003 — Operator workflow | `tests/requests.test.mjs` (`[REQUEST-003]`): list by state, both-zone windows, handled and closed once each; `tests/operator-creation-recovery.test.mjs` (its assertions name `REQUEST-003`): a booking from a request runs `BOOK-012` and marks the request handled. Target, carried by `OPER-001`: in the `OPER-001` role-scope journey the member's request list omits C's request R, and the member's and the viewer's open-to-change, mark and booking of R each return 403 with R unchanged. | done |
