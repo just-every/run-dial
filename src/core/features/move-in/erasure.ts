@@ -7,6 +7,7 @@ import { ErasureError, toD1Sql } from '../../../modules/erasure/index.mjs';
 import { importContext } from './service';
 import { importPersonValues, personInvitees } from './person-values';
 import { stableId } from './model';
+import { waitsFor } from './not-held';
 import { recordErasedInvitees } from './erased-invitees';
 
 /** Personal deletion, custody changes and the real restore checkpoint commit together. */
@@ -17,7 +18,8 @@ export async function eraseImportedBooking(db: D1Database, id: string, session: 
   const context = { ...importContext(db, session), originalErasurePolicy: 'withdraw-all-job-artifacts' as const };
   return new ErasureRepository(db, secret).booking(id, session, async statements => {
     const fence = await erasurePortability(db);
-    await retireD1ImportCustody({ target: { kind: 'booking', id }, values: person.values }, statements, context, (await fence.redactionStatements()).map(toD1Sql));
+    // Earlier captures may have saved it while Dial could not hold it.
+    await retireD1ImportCustody({ target: { kind: 'booking', id }, values: person.values, related: { source: source => waitsFor(source) === id } }, statements, context, (await fence.redactionStatements()).map(toD1Sql));
   });
 }
 

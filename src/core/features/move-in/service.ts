@@ -21,6 +21,7 @@ import { captureMode } from './catch-up';
 import { importedBookings, type SourceDifference } from './differences';
 import { captureFacts, plannedOwners, recordFacts, forgetFacts } from './facts';
 import { describeDifferences, latestCatchUps, storedDifferences } from './difference-report';
+import { waitingIn } from './not-held';
 import { agentReport } from './agent-report';
 import { compareHistory, nothingToCompare } from './comparison';
 import { savedHistory, comparedRules, comparedPeriod, type ComparedRange } from './comparison-source';
@@ -184,11 +185,12 @@ export class MoveInService{
   const seen=new Set((await this.db.prepare("SELECT id FROM move_in_targets WHERE kind='booking'").all<{id:string}>()).results.map(row=>row.id)),notHeld:Array<ReturnType<typeof agentReport>['notHeld'][number]&{capturedAt:string|null}>=[];
   for(const {id} of jobs){
    const {plan}=await stored(id,importContext(this.db,session)),report=await this.named(plan,reportFromPlan(plan)),facts=captureFacts(plan);
-   // The newest capture of each old account says which of its links are left.
+   // The newest capture of each old account says which of its links are left, and which bookings still wait to be held.
+   const superseded=accounts.has(facts.handle)?waitingIn(plan):new Set<string>();
    if(!accounts.has(facts.handle))for(const link of facts.links)if(!existing.has(link.eventTypeId))links.add(link.url);
    accounts.add(facts.handle);
    for(const item of report.notHeld){
-    if(item.bookingId){if(seen.has(item.bookingId))continue;seen.add(item.bookingId);}
+    if(item.bookingId){if(seen.has(item.bookingId)||superseded.has(item.bookingId))continue;seen.add(item.bookingId);}
     if(!item.keepFreeUntil||item.keepFreeUntil>now)notHeld.push({...item,capturedAt:report.capturedAt});
    }
   }
