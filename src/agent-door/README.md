@@ -791,7 +791,9 @@ each person's calendar in on its own. The files, the losses and the cutover orde
    `live` work asks a person once, before the first step. The request names the saved plan and counts,
    never the files.
 4. Read `dial.move_in.status` and follow its `order`. Publish only after the old
-   event types are off and the last capture is in.
+   event types are off and the last capture is in. Then ask the owner to press
+   **Copy booking link** and **Finish setup** at `/setup`: until they do, Dial shows
+   them that page in place of their bookings.
 5. For each open difference call `dial.move_in.settle`: `follow` a move,
    `release` a cancellation, or `keep`. Nobody is written to, because the old
    scheduler told them.
