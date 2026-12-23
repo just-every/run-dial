@@ -9,11 +9,11 @@ const noInput = z.object({}).strict();
 export function accountingTools(services: AppServices): ToolDefinition[] {
   return [
     nativeTool({
-      name: "dial.accounting.reconciliation", title: "Read payment reconciliation", description: "Read native local and signed processor payment facts, disagreements, disputes and accounting-export state. Does not move money.",
+      name: "dial.accounting.reconciliation", title: "Read payment reconciliation", description: "Read native local and signed processor payment facts, disagreements, disputes and accounting-export state. creditSales lists packages and gift certificates sold, which no booking carries. Does not move money.",
       scope: "dial:read", readOnly: true, input: noInput, outputSchema: objectOutput,
       classes: ["sensitive"], clauses: ["PAY-006"],
       classify: async () => [financial((await services.payments.reconciliation.rows()).length)],
-      run: async () => ({ result: { rows: await services.payments.reconciliation.rows() } }),
+      run: async () => ({ result: { rows: await services.payments.reconciliation.rows(), creditSales: await services.payments.reconciliation.creditSales() } }),
     }),
     nativeTool({
       name: "dial.accounting.csv", title: "Export payment CSV", description: "Read the native formula-safe reconciliation CSV. Amounts are labeled minor units with their currency.",

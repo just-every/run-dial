@@ -7,7 +7,7 @@ import { AccountingFailure } from "./accounting";
 export const accountingRoutes = new Hono<AppEnvironment>()
   .onError((error,context)=>error instanceof AccountingFailure?apiError(context,error.status as 400,error.code,error.code.replaceAll('_',' ')):Promise.reject(error))
   .post('/api/app/bookings/:id/reconciliation/acknowledge',validate('param',z.object({id:z.string().length(26)})),validate('json',z.object({processorRef:z.string().min(1).max(200)}).strict()),async c=>c.json({resolved:await c.get('services').payments.reconciliation.resolve(c.req.valid('param').id,c.req.valid('json').processorRef,c.get('session').id)}))
-  .get('/api/app/payments/reconciliation',async c=>c.json({rows:await c.get('services').payments.reconciliation.rows()}))
+  .get('/api/app/payments/reconciliation',async c=>c.json({rows:await c.get('services').payments.reconciliation.rows(),creditSales:await c.get('services').payments.reconciliation.creditSales()}))
   .get('/api/app/payments/export.csv',async c=>new Response(await c.get('services').payments.reconciliation.csv(),{headers:{'content-type':'text/csv; charset=utf-8','content-disposition':'attachment; filename="dial-payments.csv"','cache-control':'no-store'}}))
   .get('/api/app/payments/accounting',async c=>c.json(await c.get('services').payments.accounting.status()))
   .get('/api/app/payments/accounting/accounts',async c=>c.json({accounts:await c.get('services').payments.accounting.accounts()}))
