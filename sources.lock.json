@@ -7871,7 +7871,7 @@
       "executable": false
     },
     "src/core/features/payments/entitlements.ts": {
-      "sha256": "f92f94a2f404bcae0710b4ef1d7958aa35ebc1cd583f793700ae79d2ba2e0011",
+      "sha256": "a36be96261ca2b6d889b0826941f1264e515f2d066ae876be9c9b4cc5fd516e0",
       "executable": false
     },
     "src/core/features/payments/erasure.ts": {
@@ -9827,7 +9827,7 @@
       "executable": false
     },
     "tests/agent-door/money-week.test.mjs": {
-      "sha256": "2257b1fc0b8a32b88c08f9a1c33f0c872b440d906c574d521c868512068855aa",
+      "sha256": "c09b4f3b515148af2dbfdb0517d66ecad1a5b1c897ccdd42f03c3f0071cab0b4",
       "executable": false
     },
     "tests/agent-door/move-in-agent.test.mjs": {
@@ -10591,7 +10591,7 @@
       "executable": false
     },
     "tests/booking-wire/stripe-wire.ts": {
-      "sha256": "bf235667326aff2f01ff1b0003e61286b769caf153e84235a8dd3333e6169998",
+      "sha256": "bb4408fefb99263fdc7a26c0e30aa83d06e6b44367ddd150b3aaed3165867613",
       "executable": false
     },
     "tests/booking-wire/transport.ts": {
