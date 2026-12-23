@@ -42,12 +42,12 @@ const shown = 50;
 
 /** The visits ahead that stand where `closed` says nothing can be booked any more. It names no client:
  * who they are is for dial.bookings.read, under the class that covers it. */
-export async function visitsStanding(services: AppServices, ctx: ToolContext, person: PersonRef | null | undefined, closed: (visit: Visit, hostDate: string, span: Span) => boolean) {
-  const zone = await zoneOf(services, { person: person ?? undefined });
+export async function visitsStanding(services: AppServices, ctx: ToolContext, person: string | undefined, closed: (visit: Visit, hostDate: string, span: Span) => boolean) {
+  const zone = (person ? await services.hostProfile.people.get(person) : await services.hostProfile.getProfile())?.timezone ?? "UTC";
   const { results } = await ctx.db.prepare(`SELECT b.id,b.event_type_id AS eventTypeId,b.event_title AS eventTitle,o.start_at AS startAt,o.end_at AS endAt
     FROM bookings b JOIN booking_occurrences o ON o.id=b.current_occurrence_id
     WHERE b.state IN ('confirmed','rescheduled') AND o.end_at>? AND ${personOfBooking("b.id")} IS ? ORDER BY o.start_at,b.id`)
-    .bind(new Date(ctx.now()).toISOString(), person?.id ?? null).all<Visit>();
+    .bind(new Date(ctx.now()).toISOString(), person ?? null).all<Visit>();
   const standing = results.filter(visit => {
     const start = new Date(visit.startAt), { hour, minute } = zonedParts(start, zone), startMinute = hour * 60 + minute;
     return closed(visit, hostDateAt(start, zone), { startMinute, endMinute: startMinute + (Date.parse(visit.endAt) - start.getTime()) / 60_000 });
@@ -57,12 +57,13 @@ export async function visitsStanding(services: AppServices, ctx: ToolContext, pe
     ...(standing.length ? { next: "These visits still stand. Dial moved and cancelled none of them and told nobody. Read each with dial.bookings.read, then give it to another person or time with dial.bookings.reschedule, or call it off with dial.bookings.cancel." } : {}) };
 }
 
-/** The visits outside the hours these events have now, on one date or on any date, and on the person's days off when given. */
-export async function visitsOutsideHours(services: AppServices, ctx: ToolContext, events: EventTypeRecord[], closures?: Closures, onDate?: string) {
+/** The visits outside the hours these events have now, on one date or on any date, and on the person's days off when given.
+ * `person` is whose hours they are, by id. No event need use them, and undefined is the first person. */
+export async function visitsOutsideHours(services: AppServices, ctx: ToolContext, person: string | undefined, events: EventTypeRecord[], closures?: Closures, onDate?: string) {
   const hours = new Map(await Promise.all(events.map(async ({ id }) => [id, {
     week: (await services.eventTypes.getEventType(id))?.availability ?? [], overrides: await services.eventTypes.listDateAvailabilityOverrides(id) ?? [],
   }] as const)));
-  return visitsStanding(services, ctx, events[0]?.person, (visit, hostDate, span) => {
+  return visitsStanding(services, ctx, person, (visit, hostDate, span) => {
     const own = hours.get(visit.eventTypeId ?? "");
     return Boolean(closures && closedOn(closures, hostDate)) || own !== undefined && (!onDate || onDate === hostDate)
       && !windowsForDate(own.week, own.overrides, hostDate).some(open => span.startMinute >= open.startMinute && span.endMinute <= open.endMinute);

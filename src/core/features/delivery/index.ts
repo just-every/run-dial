@@ -9,6 +9,7 @@ export { DeliveryRecovery } from "./recovery";
 export { revokeOperatorMail } from "./operator-mail";
 export { approvalMailRecipients, queueApprovalMail } from "./approval-mails";
 export { clientMailPreview, type BookingMailDraft, type ClientMail } from "./client-mail-preview";
+export { clientMailNames, type ClientMailKind, type WordsOf } from "./saved-words";
 export { bookingCancellationMail, bookingChangeHtml, bookingConfirmationMail, bookingLinkReadyMail, formatTimeRange, requestSubmissionMail, requestUpdateMail } from "./mail";
 export type { BookingCancellationTemplate } from "./mail";
 

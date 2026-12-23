@@ -9,6 +9,7 @@ export type { RecommendationContext } from "./recommendations";
 export { exclusionLabel, unavailableTimeMessage } from "./diagnostics";
 export type { CapacityDate, FreeStarts, KnownCapacity } from "./capacity";
 export { NamedSchedules, bindEvent } from "./named-schedules";
+export type { HoursRevision } from "./hours-revision";
 export { YourHours, startingHours, yoursId } from "./your-hours";
 export type { Closures, HoursChoice, HoursRead } from "./your-hours";
 export { BookingLimits, bookingLimitsSchema, emptyBookingLimits } from "./booking-limits";

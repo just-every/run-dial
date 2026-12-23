@@ -41,7 +41,7 @@ export function correspondenceConfigSchema(questions: readonly CorrespondenceQue
       if (singleLineKey(key) && hasHeaderControls(template)) context.addIssue({ code: "custom", path: ["templates", key], message: "A title or subject must be a single line." });
       for (const name of invalidTemplateVariables(template, questionKeys)) context.addIssue({ code: "custom", path: ["templates", key], message: `Unknown template variable: ${name}` });
       if (calendarTemplate(key)) {
-        const names = new Set([...template.matchAll(/\{([^{}]+)\}/gu)].map((match) => match[1]));
+        const names = new Set(namedVariables(template));
         for (const name of bookingMailOnly) if (names.has(name)) context.addIssue({ code: "custom", path: ["templates", key], message: `Template variable {${name}} is available in booking emails, not shared calendar invitations.` });
         for (const question of questions) if (question.private && names.has(`answer.${question.key}`)) context.addIssue({ code: "custom", path: ["templates", key], message: `Template variable {answer.${question.key}} is private and cannot appear in a shared calendar.` });
       }
@@ -98,6 +98,9 @@ export function invalidTemplateVariables(template: string, questionKeys: readonl
   return [...invalid];
 }
 
+/** Every variable a template names, once each. */
+export const namedVariables = (template: string) => [...new Set([...template.matchAll(/\{([^{}]+)\}/gu)].map(match => match[1]))];
+
 export function editableCorrespondenceTemplates(config: CorrespondenceConfig, questions: readonly CorrespondenceQuestion[] = []) {
   const defaults = defaultCorrespondenceTemplates(questions);
   return Object.fromEntries(correspondenceTemplateKeys.map((key) => [key, config.templates[key] ?? defaults[key]])) as Record<CorrespondenceTemplateKey, string>;
@@ -125,7 +128,8 @@ export function renderMailCorrespondence(config: CorrespondenceConfig, kind: "co
   const questions = options.questions ?? [];
   const parsed = z.object({ inviteeConfirmationEnabled: z.boolean().default(true), invitationManageLinkEnabled: z.boolean().default(true), requestRouting: requestRoutingSchema.optional(), templates: correspondenceConfigSchema().shape.templates }).strict().parse(config);
   const templates = editableCorrespondenceTemplates(parsed, questions);
-  const keys = questions.map(({ key }) => key);
+  // Kept words can name a question of the event the booking had before. Its answer stays with the booking.
+  const keys = [...new Set([...questions.map(({ key }) => key), ...Object.keys(values.answers)])];
   const subject = renderCorrespondenceTemplate(templates[`${kind}Subject`], values, keys, true);
   const body = renderCorrespondenceTemplate(templates[`${kind}Body`], values, keys);
   return { subject, text: body };

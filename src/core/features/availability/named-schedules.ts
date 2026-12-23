@@ -3,6 +3,7 @@ import { nextEventTimestampSql } from "../../shared/event-revision";
 import { personOfEvent, type PersonFilter } from "../../shared/people-sql";
 import { usFederalHolidays } from "./us-holidays";
 import { datePlus } from "./timezone";
+import { unchangedSince, type HoursRevision } from "./hours-revision";
 import type { NamedSchedule, ScheduleInput } from "./schedule-input";
 import type { DateAvailabilityOverrideRecord } from "../event-types";
 
@@ -63,7 +64,7 @@ export class NamedSchedules {
     if (!schedule) return false;
     const now = nowIso();
     await this.binding.batch([
-      this.binding.prepare("UPDATE availability_schedules SET windows_json=?,updated_at=? WHERE id=?").bind(JSON.stringify(windows), now, schedule.id),
+      this.binding.prepare(`UPDATE availability_schedules SET windows_json=?,updated_at=${nextEventTimestampSql} WHERE id=?`).bind(JSON.stringify(windows), now, schedule.id),
       ...materializeSchedule(this.binding, schedule.id, now),
     ]);
     return true;
@@ -71,10 +72,20 @@ export class NamedSchedules {
   async save(input: ScheduleInput, id = createId(), person?: string | null) {
     const now = nowIso();
     await this.binding.batch([
-      this.binding.prepare(`INSERT INTO availability_schedules (id,name,windows_json,block_us_holidays,reopened_holidays_json,time_off_json,created_at,updated_at,host_id) VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,windows_json=excluded.windows_json,block_us_holidays=excluded.block_us_holidays,reopened_holidays_json=excluded.reopened_holidays_json,time_off_json=excluded.time_off_json,updated_at=excluded.updated_at`).bind(id, input.name, JSON.stringify(input.windows), Number(input.blockUsHolidays), JSON.stringify(input.reopenedHolidays), JSON.stringify(input.timeOff), now, now, person ?? null),
+      this.binding.prepare(`INSERT INTO availability_schedules (id,name,windows_json,block_us_holidays,reopened_holidays_json,time_off_json,created_at,updated_at,host_id) VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,windows_json=excluded.windows_json,block_us_holidays=excluded.block_us_holidays,reopened_holidays_json=excluded.reopened_holidays_json,time_off_json=excluded.time_off_json,updated_at=max(excluded.updated_at,strftime('%Y-%m-%dT%H:%M:%fZ',availability_schedules.updated_at,'+0.001 seconds'))`).bind(id, input.name, JSON.stringify(input.windows), Number(input.blockUsHolidays), JSON.stringify(input.reopenedHolidays), JSON.stringify(input.timeOff), now, now, person ?? null),
       ...materializeSchedule(this.binding, id, now),
     ]);
     return (await this.get(id))!;
+  }
+  /** Saves over the hours as they stood at `judgedOn`. Undefined when somebody changed them since: then the events keep the hours they have. */
+  async replace(id: string, input: ScheduleInput, judgedOn: HoursRevision) {
+    const now = nowIso(), unchanged = unchangedSince(judgedOn);
+    const [saved] = await this.binding.batch([
+      this.binding.prepare(`UPDATE availability_schedules SET name=?,windows_json=?,block_us_holidays=?,reopened_holidays_json=?,time_off_json=?,updated_at=${nextEventTimestampSql} WHERE id=? AND ${unchanged.sql}`)
+        .bind(input.name, JSON.stringify(input.windows), Number(input.blockUsHolidays), JSON.stringify(input.reopenedHolidays), JSON.stringify(input.timeOff), now, id, ...unchanged.params),
+      ...materializeSchedule(this.binding, id, now),
+    ]);
+    return saved.meta.changes ? this.get(id) : undefined;
   }
   /** Your holidays and time off close dates on every event of yours, whichever hours it uses (AVAIL-011). */
   async applyClosures(eventId: string, overrides: DateAvailabilityOverrideRecord[], firstDate: string, days: number) {

@@ -15,6 +15,8 @@ export const external = (recipients: number, counterparty: "internal" | "known" 
 
 /** A tool with a `person` argument finds here whose calendar the call is for. */
 type NativeContext = ToolContext & Whose;
+/** `judgedOn` is what the tool's `judges` answered when this very call was judged. */
+type RunContext = NativeContext & { judgedOn: string | null };
 
 type Definition<T extends z.ZodType> = Omit<ToolDefinition, "inputSchema" | "run" | "classify" | "summary" | "revision" | "authority" | "authorize" | "standing"> & {
   input: T;
@@ -22,7 +24,10 @@ type Definition<T extends z.ZodType> = Omit<ToolDefinition, "inputSchema" | "run
   needsPerson?(args: z.output<T>): boolean;
   /** A change that may name someone already removed. Reads always may. */
   removedToo?: true;
-  run(args: z.output<T>, ctx: NativeContext): ReturnType<ToolDefinition["run"]>;
+  run(args: z.output<T>, ctx: RunContext): ReturnType<ToolDefinition["run"]>;
+  /** The revision of what `classify` compares the call with. The write must hold only while it is still this one: between
+   * the judgement and the write another call can change it, and then nobody has judged what this one does. */
+  judges?(args: z.output<T>, ctx: NativeContext): Promise<string | null>;
   authorize?(args: z.output<T>, ctx: NativeContext): Promise<void>;
   classify(args: z.output<T>, ctx: NativeContext): ReturnType<ToolDefinition["classify"]>;
   summary?: (args: z.output<T>, ctx: NativeContext) => ReturnType<NonNullable<ToolDefinition["summary"]>>;
@@ -33,7 +38,7 @@ type Definition<T extends z.ZodType> = Omit<ToolDefinition, "inputSchema" | "run
 };
 
 export function nativeTool<T extends z.ZodType>(definition: Definition<T>): ToolDefinition {
-  const { input, needsPerson, removedToo, run, classify, summary, revision, authority, authorize, standing, ...rest } = definition;
+  const { input, needsPerson, removedToo, run, judges, classify, summary, revision, authority, authorize, standing, ...rest } = definition;
   const takesWhy = !definition.readOnly && definition.widens === undefined && authority !== "none";
   const parsed = (args: Record<string, unknown>) => {
     const result = input.safeParse(takesWhy ? without(args, "why") : args);
@@ -71,14 +76,23 @@ export function nativeTool<T extends z.ZodType>(definition: Definition<T>): Tool
   // The owner decides on what the request shows, so a change can carry its reason there. Two kinds of tool publish a
   // closed schema that Base checks field by field: those that only revoke, and those that only record.
   if (takesWhy) inputSchema.properties = { ...inputSchema.properties, why: { type: "string", maxLength: 500, description: "Your reason, shown to the owner if this needs approval." } };
+  // The door judges and runs one call with the same arguments object, so what was judged stays with it.
+  const judged = new WeakMap<Record<string, unknown>, string | null>();
   return {
     ...rest, inputSchema, untrusted: true,
     async authorize(args, ctx) { await check(ctx, args); },
     async classify(args, ctx, completed) {
       const checked = await check(ctx, args);
-      return completed ? [...completed] : classify(...checked);
+      if (completed) return [...completed];
+      // Read before the judgement, so a change during it counts as one after it.
+      if (judges) judged.set(args, await judges(...checked));
+      return classify(...checked);
     },
-    async run(args, ctx) { return run(...await check(ctx, args)); },
+    async run(args, ctx) {
+      const [values, native] = await check(ctx, args), judgedOn = judged.get(args);
+      if (judges && judgedOn === undefined) throw new Error(`${definition.name} ran without being judged.`);
+      return run(values, { ...native, judgedOn: judgedOn ?? null });
+    },
     ...(summary ? { summary: async (args: Record<string, unknown>, ctx: ToolContext) => {
       const shown = await summary(...await check(ctx, args)), why = takesWhy && typeof args.why === "string" ? args.why.trim() : "";
       return why ? { ...shown, items: [...shown.items ?? [], `Reason given: ${why}`] } : shown;

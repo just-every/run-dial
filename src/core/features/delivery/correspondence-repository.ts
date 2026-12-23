@@ -1,5 +1,6 @@
-import { defaultCorrespondenceConfig, type CorrespondenceConfig, type CorrespondenceQuestion, type CorrespondenceValues } from "../../shared/correspondence";
+import { defaultCorrespondenceConfig, namedVariables, type CorrespondenceConfig, type CorrespondenceQuestion, type CorrespondenceValues } from "../../shared/correspondence";
 import { formatTimeRange } from "./booking-mail-times";
+import { savedWords } from "./saved-words";
 import { isPerson, peopleSql, personOfBooking } from "../../shared/people-sql";
 import type { RuntimeEnvironment } from "../../shared/runtime-env";
 import { invitationManageUrl } from "../bookings";
@@ -38,8 +39,7 @@ export class BookingCorrespondenceRepository {
   /** The business's saved words for a visit that is not saved yet, or undefined when it has none.
    * `bookingId` is the booking this would change. It keeps words of its own when its event type is gone. */
   async draft(facts: VisitFacts, answers: VisitAnswer[], bookingId: string | null): Promise<BookingCorrespondence | undefined> {
-    const config = await this.binding.prepare(`SELECT COALESCE((SELECT templates_json FROM event_correspondence WHERE event_type_id=?),
-      (SELECT templates_json FROM booking_correspondence WHERE booking_id=?)) AS config`).bind(facts.eventTypeId, bookingId).first<string | null>("config");
+    const config = await savedWords(this.binding, { eventTypeId: facts.eventTypeId, bookingId });
     return config === null ? undefined : this.compose(config, facts, answers);
   }
 
@@ -51,9 +51,12 @@ export class BookingCorrespondenceRepository {
       : answers.map(answer => ({ key: answer.key, label: answer.label, private: true }));
     const answerValues = Object.fromEntries(answers.map(({ key, value }) => [key, Array.isArray(value) ? value.join(", ") : value]));
     // Newly added questions have no answer on an older booking; absence is explicit.
-    for (const question of metadata) if (!Object.hasOwn(answerValues, question.key)) answerValues[question.key] = "Not answered";
+    // So is a question that only the saved words still name, as those a booking keeps after it went to another event do.
+    const config = saved === null ? defaultCorrespondenceConfig() : JSON.parse(saved) as CorrespondenceConfig;
+    const named = Object.values(config.templates).flatMap(template => template ? namedVariables(template) : []).flatMap(name => name.startsWith("answer.") ? [name.slice(7)] : []);
+    for (const key of [...metadata.map(question => question.key), ...named]) if (!Object.hasOwn(answerValues, key)) answerValues[key] = "Not answered";
     const zone = facts.lockedTimezone ?? facts.inviteeTimezone;
-    return { config: saved === null ? defaultCorrespondenceConfig() : JSON.parse(saved) as CorrespondenceConfig, configured: saved !== null,
+    return { config, configured: saved !== null,
       questions: metadata, values: {
       "invitee full name": facts.inviteeName, "invitee first name": facts.inviteeName.trim().split(/\s+/u)[0],
       "host name": facts.hostName, "event name": facts.eventTitle,

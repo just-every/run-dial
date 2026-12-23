@@ -11,11 +11,13 @@ import { delegatedObligation, nativeBooking, nativeEvent, type BookingDelegation
 import { attributionSchema, cleanAttribution } from "../core/features/bookings/link-context";
 import { bookingMessageSchema, type BookingMessage } from "../core/features/bookings/messages";
 import { bookingCreate, bookingId, cancellation, reschedule } from "./booking-schemas";
+import { clientMailNames, type BookingMailDraft } from "../core/features/delivery";
 import { firstAsk, outgoing, visitTime } from "./client-mail";
+import { alreadyMade, madeWords, requireSameClient } from "./message-booking";
+import { mailSays, noticeKinds, reasonLine, type Action } from "./mail-says";
 import { bookingReadClass, bookingRecipients, hostRecipients, stateDigest } from "./booking-native-state";
 import { external, live, nativeTool, objectOutput, required, type ToolContext } from "./native-tool";
-import { changeClosed, customerTimes, replyFacts } from "./reply-facts";
-import { resourceText } from "./resource-definition";
+import { changeClosed, replyFacts } from "./reply-facts";
 
 const current = bookingId.extend({ occurrenceId: z.string().length(26) });
 const notify = z.boolean().optional().describe("Dial emails the invitee and hosts unless this is false. Pass false only when somebody else tells them. true refuses when company policy does not let Dial send.");
@@ -62,7 +64,6 @@ const obligations = {
   webhook: ["webhook_required", "An enabled webhook must also report this booking change, which this tool never does."],
   workflow: ["workflow_required", "An enabled workflow must also run for this booking, which this tool never does."],
 } as const;
-type Action = "book" | "move" | "cancel";
 /** What Dial left undone, so nobody assumes that the invitee was told. */
 const unsent = (action: Action, stopped = false, before?: BookingRecord, decideAt?: string) => {
   const emailed = Boolean(before && holdsManageLink(before));
@@ -74,11 +75,8 @@ const unsent = (action: Action, stopped = false, before?: BookingRecord, decideA
       : `Tell the invitee yourself. Dial sends no notice of this change${action === "move" ? " and no reminder for the new time" : ""}.`)
       + (decideAt ? ` Dial sent no mail because company policy has no answer for the external class. ${ownerStep(decideAt)}` : "") };
 };
-const noticeKinds = { book: "confirmation", move: "reschedule", cancel: "cancellation" } as const;
-const mailSays = { book: "the service, time, place, their answers and a private link to move or cancel",
-  move: "the new and the old time, any reason you gave and their private link", cancel: "that the booking is cancelled, with its time and any reason you gave" } as const;
 /** What the committed queue holds for the invitee. Queued mail is not delivered mail. */
-const told = (action: Action, booking: BookingRecord, before: BookingRecord | undefined, mailProblem: string | null) => {
+const told = (action: Action, booking: BookingRecord, before: BookingRecord | undefined, mailProblem: string | null, { says, gaps }: ReturnType<typeof mailSays>) => {
   const own = booking.deliveries.filter(delivery => delivery.occurrenceId === booking.occurrence.id && delivery.recipientRole === "invitee");
   const notice = own.find(delivery => delivery.kind === "mail_send" && delivery.noticeKind === noticeKinds[action]);
   if (!notice) return unsent(action, false, before);
@@ -87,7 +85,7 @@ const told = (action: Action, booking: BookingRecord, before: BookingRecord | un
     inviteeHasEarlierConfirmation: Boolean(before && holdsManageLink(before)), contactStopped: false, mailProblem,
     next: mailProblem
       ? `Dial queued the ${noticeKinds[action]} email, but its mail connection reports ${mailProblem}. Read this deliveryId in dial.delivery.list with the booking id. If it failed, follow its next step and tell the host that the invitee has not heard.`
-      : `Dial emails the invitee ${mailSays[action]}, so do not send your own message about this. Dial's own wording gives no price or notice period, and the mail answers nothing else they asked: reply with that alone, from the facts in reply. The ${noticeKinds[action]} email is queued, not delivered. Before you say that they were told, check this deliveryId in dial.delivery.list with the booking id.` };
+      : `Dial emails the invitee ${says}, so do not send your own message about this. ${gaps} The ${noticeKinds[action]} email is queued, not delivered. Before you say that they were told, check this deliveryId in dial.delivery.list with the booking id.` };
 };
 
 export function bookingActions(services: AppServices, mail?: AgentMail): ToolDefinition[] {
@@ -157,8 +155,12 @@ export function bookingActions(services: AppServices, mail?: AgentMail): ToolDef
     const stopped = await Promise.all(once.map(address => services.publicAbuse.contactStopped(address)));
     return once.filter((_, index) => !stopped[index]);
   };
-  /** The booking this conversation already made. Naming it again books and sends nothing. */
-  const madeBefore = async ({ message }: Telling) => message && await services.bookings.madeFromMessage(message);
+  /** The booking this conversation already made for this client. Naming it again books and sends nothing. */
+  const madeBefore = async ({ message, email }: Telling & { email: string }) => {
+    const made = message && await services.bookings.madeFromMessage(message);
+    if (made) requireSameClient(made, email);
+    return made;
+  };
   /** The client and guests this call would write to. */
   const toldOfNew = async (args: z.output<typeof create>) => isSilent(args) || await madeBefore(args) ? [] : reachable([args.email]);
   const toldOfChange = async (args: z.output<typeof current> & Telling, ctx: ToolContext) => isSilent(args) ? [] : reachable(await bookingRecipients(ctx, (await existing(args, ctx)).booking, true));
@@ -182,13 +184,16 @@ export function bookingActions(services: AppServices, mail?: AgentMail): ToolDef
   };
   const scheduling = (emailed: string[], counterparty: "known" | "new") => [live("Dial bookings"), ...bookingReadClass(),
     ...(emailed.length ? [external(emailed.length, counterparty)] : [])];
-  const notices = async (action: Action, args: Telling, booking: BookingRecord, before?: BookingRecord) => {
+  const notices = async (action: Action, args: Telling, booking: BookingRecord, ctx: ToolContext, before?: BookingRecord) => {
     const stopped = await contactStopped(booking), people = await personNotices(args, booking, before);
     if (!isSilent(args)) mail?.queued();
     if (isSilent(args) || stopped) return { ...unsent(action, stopped, before, args.notify === false || args.send === false ? undefined : decideAt), ...people };
-    const health = await services.delivery.mailHealth();
-    return { ...told(action, booking, before, health.state === "unhealthy" ? health.reason ?? "unhealthy" : null), ...people };
+    const [health, names] = await Promise.all([services.delivery.mailHealth(), clientMailNames(ctx.db, { eventTypeId: booking.eventTypeId ?? null, bookingId: booking.id }, noticeKinds[action])]);
+    return { ...told(action, booking, before, health.state === "unhealthy" ? health.reason ?? "unhealthy" : null, mailSays(action, names)), ...people };
   };
+  /** The reason on a request, beside the mail the owner is asked about. */
+  const reasonShown = async (action: Action, args: Telling & { reason?: string }, { visit, bookingId }: BookingMailDraft, ctx: ToolContext) =>
+    reasonLine(args.reason, isSilent(args) || !args.reason ? undefined : await clientMailNames(ctx.db, { eventTypeId: visit.eventTypeId, bookingId }, noticeKinds[action]));
   /** The other person's event a booking is given to, after the checks a new booking there would meet. */
   const receiving = async (id: string, booking: BookingRecord, ctx: ToolContext) => {
     required(await nativeEvent(ctx.db, id));
@@ -245,7 +250,7 @@ export function bookingActions(services: AppServices, mail?: AgentMail): ToolDef
       revisionType: "string", revision: async args => (await published(args.eventTypeId)).updatedAt,
       async summary(args, ctx) {
         const event = await published(args.eventTypeId), target = { id: event.id, name: event.title, email: args.email }, made = await madeBefore(args);
-        if (made) return { target, items: [...fromMessage(args), `This conversation already made a booking for ${customerTimes(made).start} (${customerTimes(made).timezone}). Nothing more is booked or sent.`] };
+        if (made) return { target, items: [...fromMessage(args), madeWords(made)] };
         await blockedBy(event.id, "created", offerInstead, ctx);
         const planned = await services.bookings.draftCreation(creation(args, ctx), grant(ctx, event.id));
         if (planned.kind !== "ready") throw await bookingRefused(planned, event, ctx);
@@ -265,12 +270,11 @@ export function bookingActions(services: AppServices, mail?: AgentMail): ToolDef
         if (!("booking" in result)) {
           // Ask only once the guarded write has refused, so a lost answer to this very call still replays its own booking.
           const made = await madeBefore(args);
-          if (made) return receipt(made, ctx, { sent: false, queued: false,
-            next: "This conversation already made this booking, so nothing was booked or sent now. Compare it with what they ask. If they want one more visit, book that with # and a short name added to message.reference, such as #2." },
-          { alreadyMade: true, inviteeName: resourceText(made.inviteeName), reply: replyFacts(made) });
-          throw await bookingRefused(result, event, ctx);
+          if (!made) throw await bookingRefused(result, event, ctx);
+          const { notices: nothing, more } = alreadyMade(made);
+          return receipt(made, ctx, nothing, more);
         }
-        return receipt(result.booking, ctx, await notices("book", args, result.booking), { reply: replyFacts(result.booking, event) });
+        return receipt(result.booking, ctx, await notices("book", args, result.booking, ctx), { reply: replyFacts(result.booking, event) });
       },
     }),
     nativeTool({
@@ -289,7 +293,7 @@ export function bookingActions(services: AppServices, mail?: AgentMail): ToolDef
         return { target: targetOf(booking), ...await outgoing(ctx, draft, await toldOfChange(args, ctx)), items: [
           args.startAt === booking.occurrence.startAt ? `Keep ${booking.inviteeName}'s time: ${visitTime(draft.visit)}` : `Move ${booking.inviteeName} from ${visitTime(before)} to ${visitTime(draft.visit)}`,
           ...(args.toEventTypeId ? [`Give it from ${await nameOf(booking)} to ${await nameOf(event)} (${event.title})`] : []),
-          ...(args.belowNotice ? ["Inside the event's minimum notice if need be"] : []), ...(args.reason ? [`Reason: ${args.reason}`] : []), ...fromMessage(args),
+          ...(args.belowNotice ? ["Inside the event's minimum notice if need be"] : []), ...await reasonShown("move", args, draft, ctx), ...fromMessage(args),
           telltale(await changeRecipients(args, ctx), true)] };
       },
       async run(args, ctx) {
@@ -300,7 +304,7 @@ export function bookingActions(services: AppServices, mail?: AgentMail): ToolDef
           if (result.kind === "slot_invalid") throw unavailableTime(result.exclusions);
           throw refusal(result.kind);
         }
-        return receipt(result.booking, ctx, await notices("move", args, result.booking, delegated.booking), { reply: replyFacts(result.booking, event) });
+        return receipt(result.booking, ctx, await notices("move", args, result.booking, ctx, delegated.booking), { reply: replyFacts(result.booking, event) });
       },
     }),
     nativeTool({
@@ -314,7 +318,7 @@ export function bookingActions(services: AppServices, mail?: AgentMail): ToolDef
         await cancelBlocked(delegated, ctx);
         const draft = required(await services.bookings.draftCancellation(booking, args.reason));
         return { target: targetOf(booking), ...await outgoing(ctx, draft, await toldOfChange(args, ctx)), items: [
-          `Cancel ${booking.inviteeName}'s booking with ${draft.visit.hostName}: ${visitTime(draft.visit)}`, ...(args.reason ? [`Reason: ${args.reason}`] : []), ...fromMessage(args),
+          `Cancel ${booking.inviteeName}'s booking with ${draft.visit.hostName}: ${visitTime(draft.visit)}`, ...await reasonShown("cancel", args, draft, ctx), ...fromMessage(args),
           telltale(await changeRecipients(args, ctx), false)] };
       },
       async run(args, ctx) {
@@ -324,7 +328,7 @@ export function bookingActions(services: AppServices, mail?: AgentMail): ToolDef
           await cancelBlocked(delegated, ctx);
           throw refusal("not_available");
         }
-        return receipt(booking, ctx, await notices("cancel", args, booking, delegated.booking), { reply: replyFacts(booking) });
+        return receipt(booking, ctx, await notices("cancel", args, booking, ctx, delegated.booking), { reply: replyFacts(booking) });
       },
     }),
     nativeTool({

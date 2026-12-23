@@ -10,6 +10,7 @@ import { hoursChangeClasses,visitsOutsideHours,visitsStanding } from "./closing-
 import { eventIdInput } from "./event-tool-support";
 import { closureWords,visitsStay,weekWords } from "./hours-words";
 import { arrayOutput,nativeTool,objectOutput,required,standard } from "./native-tool";
+import { refusal } from "./refusals";
 import { without } from "../core/shared/without";
 import { personInput } from "./whose";
 
@@ -66,12 +67,14 @@ export function availabilityScheduleTools(services: AppServices): ToolDefinition
         return { target: { id: schedule.id, name: schedule.name }, items: [...(args.schedule.name === schedule.name ? [] : [`Rename to ${args.schedule.name}`]),
           `Changes the hours of ${events.map(event => event.title).join(", ") || "no event yet"}`, weekWords(args.schedule.windows), ...(schedule.isDefault ? closureWords(args.schedule, schedule) : []), visitsStay] };
       },
+      judges: async args => required(await services.namedSchedules.get(args.id)).updatedAt,
       run: async (args, ctx) => {
         const schedule = required(await services.namedSchedules.get(args.id));
         if (!schedule.isDefault) requireNoClosures(args.schedule);
         const { events, using } = await affected(schedule, args.schedule);
-        const saved = await services.namedSchedules.save(args.schedule, schedule.id, schedule.personId);
-        return { result: { ...saved, ...await visitsOutsideHours(services, ctx, events.filter(event => using.includes(event.id)), schedule.isDefault ? args.schedule : undefined) } };
+        const saved = await services.namedSchedules.replace(schedule.id, args.schedule, ctx.judgedOn);
+        if (!saved) throw refusal("hours_changed");
+        return { result: { ...saved, ...await visitsOutsideHours(services, ctx, schedule.personId, events.filter(event => using.includes(event.id)), schedule.isDefault ? args.schedule : undefined) } };
       },
     }),
     nativeTool({
@@ -86,9 +89,11 @@ export function availabilityScheduleTools(services: AppServices): ToolDefinition
         const schedule = await services.namedSchedules.yours(whose?.id);
         return { target: schedule ? { id: schedule.id, name: schedule.name } : { name: "Your hours" }, items: [`Set the days off on every event${named ? ` of ${named.name}` : ""}`, ...closureWords(args, schedule ?? noClosures), visitsStay] };
       },
+      judges: async (_args, { whose }) => (await services.namedSchedules.yours(whose?.id))?.updatedAt ?? null,
       run: async (args, ctx) => {
-        const saved = await services.yourHours.saveClosures(without(args, "person"), ctx.whose?.id);
-        return { result: { ...saved, ...await visitsStanding(services, ctx, ctx.whose, (_visit, hostDate) => closedOn(args, hostDate)) } };
+        const saved = await services.yourHours.saveClosures(without(args, "person"), ctx.whose?.id, ctx.judgedOn);
+        if (!saved) throw refusal("hours_changed");
+        return { result: { ...saved, ...await visitsStanding(services, ctx, ctx.whose?.id,(_visit, hostDate) => closedOn(args, hostDate)) } };
       },
     }),
   ];

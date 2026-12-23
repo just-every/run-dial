@@ -7,8 +7,8 @@ import { localTime } from "./reply-facts";
  * all that a lasting yes allows. A lasting yes stands for the name: give a kind a new name when what it allows grows. */
 const kinds = {
   book: ["dial.booking.confirm", "Agents may book a client into a free event type you published. Dial emails the client the confirmation, a private link to move or cancel, and the reminders."],
-  move: ["dial.booking.move", "Agents may move a client’s booking, or give it to another person here. Dial emails the client and their guests the new time and any reason the agent gives."],
-  cancel: ["dial.booking.cancel", "Agents may cancel a client’s booking. Dial emails the client and their guests that it is cancelled and any reason the agent gives."],
+  move: ["dial.booking.move", "Agents may move a client’s booking, or give it to another person here. Dial emails the client and their guests about it, and the client’s mail can carry any reason the agent gives."],
+  cancel: ["dial.booking.cancel", "Agents may cancel a client’s booking. Dial emails the client and their guests about it, and the client’s mail can carry any reason the agent gives."],
 } as const;
 
 /** `reached` finds the addresses of the client and their guests this call would write to. None needs no yes. */

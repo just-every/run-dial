@@ -233,6 +233,7 @@ export class ProviderDeliveryService {
           calendarState: snapshot.calendarState,
           actor: template.actor,
           reason: template.reason,
+          reasonUntold: template.reasonUntold,
           recipientRole: payload.recipientRole,
         }),
       };
@@ -399,7 +400,7 @@ function bookingCancellationTemplate(value: unknown): BookingCancellationTemplat
   const payment = isRecord(value.payment) && typeof value.payment.amount === "string" && typeof value.payment.reference === "string" && ["payment", "deposit", "setup"].includes(String(value.payment.kind)) && Array.isArray(value.payment.notes) && value.payment.notes.every(note => typeof note === "string")
     ? { amount: value.payment.amount, reference: value.payment.reference, kind: value.payment.kind as "payment" | "deposit" | "setup", notes: value.payment.notes as string[] } : undefined;
   if (value.payment !== undefined && !payment) return undefined;
-  return { kind: "booking-cancellation", hostName: value.hostName, actor: value.actor, ...(typeof value.reason === "string" ? { reason: value.reason } : {}), ...(payment ? { payment } : {}) };
+  return { kind: "booking-cancellation", hostName: value.hostName, actor: value.actor, ...(typeof value.reason === "string" ? { reason: value.reason } : {}), ...(value.reasonUntold === true ? { reasonUntold: true } : {}), ...(payment ? { payment } : {}) };
 }
 
 function refreshInviteeManageLinks(payload: Record<string, unknown>, manageUrl: string) {

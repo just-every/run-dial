@@ -4,7 +4,8 @@ import { personOfEvent, type PersonFilter } from "../../shared/people-sql";
 import { bookingLimitsSchema, emptyBookingLimits, type BookingLimitsConfig } from "./booking-limits";
 import { NamedSchedules, bindEvent, replaceEventWindows, scheduleWindowsSql } from "./named-schedules";
 import type { AvailabilityWindow } from "./engine";
-import type { ScheduleInput } from "./schedule-input";
+import { unchangedSince, type HoursRevision } from "./hours-revision";
+import type { NamedSchedule, ScheduleInput } from "./schedule-input";
 
 export type Closures = Pick<ScheduleInput, "blockUsHolidays" | "reopenedHolidays" | "timeOff">;
 
@@ -80,11 +81,14 @@ export class YourHours {
     return "saved";
   }
 
-  /** Your holidays and time off. An install without yours first makes "Your hours"; no event is bound or given other windows. */
-  async saveClosures(closures: Closures, person?: string | null) {
-    const id = await yoursId(this.binding, person);
-    await this.binding.prepare("UPDATE availability_schedules SET block_us_holidays=?,reopened_holidays_json=?,time_off_json=?,updated_at=? WHERE id=?")
-      .bind(Number(closures.blockUsHolidays), JSON.stringify(closures.reopenedHolidays), JSON.stringify(closures.timeOff), nowIso(), id).run();
-    return (await new NamedSchedules(this.binding).get(id))!;
+  /** Your holidays and time off. An install without yours first makes "Your hours"; no event is bound or given other windows.
+   * With `judgedOn` it saves only over the hours as they then stood, and answers undefined when somebody changed them since. */
+  async saveClosures(closures: Closures, person?: string | null): Promise<NamedSchedule>;
+  async saveClosures(closures: Closures, person: string | null | undefined, judgedOn: HoursRevision): Promise<NamedSchedule | undefined>;
+  async saveClosures(closures: Closures, person?: string | null, judgedOn?: HoursRevision) {
+    const id = await yoursId(this.binding, person), unchanged = unchangedSince(judgedOn);
+    const saved = await this.binding.prepare(`UPDATE availability_schedules SET block_us_holidays=?,reopened_holidays_json=?,time_off_json=?,updated_at=${nextEventTimestampSql} WHERE id=? AND ${unchanged.sql}`)
+      .bind(Number(closures.blockUsHolidays), JSON.stringify(closures.reopenedHolidays), JSON.stringify(closures.timeOff), nowIso(), id, ...unchanged.params).run();
+    return saved.meta.changes ? (await new NamedSchedules(this.binding).get(id))! : undefined;
   }
 }

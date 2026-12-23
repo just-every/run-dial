@@ -23,7 +23,7 @@ export function eventHoursTools(services: AppServices): ToolDefinition[] {
       run: async (args, ctx) => {
         const targets = await recurringTargets(services, args.id);
         const saved = required(await services.eventTypes.replaceRecurringAvailability(args.id, args.windows));
-        return { result: { ...saved, ...await visitsOutsideHours(services, ctx, targets) } };
+        return { result: { ...saved, ...await visitsOutsideHours(services, ctx, saved.person?.id, targets) } };
       },
     }),
     nativeTool({
@@ -40,7 +40,8 @@ export function eventHoursTools(services: AppServices): ToolDefinition[] {
       run: async (args, ctx) => {
         const result = await services.eventTypes.replaceDateAvailabilityOverride(args.id, args.override);
         if (result.kind !== "saved") throw refusal(result.kind);
-        return { result: { ...result.override, ...await visitsOutsideHours(services, ctx, [await eventRecord(services, args.id)], undefined, args.override.hostDate) } };
+        const event = await eventRecord(services, args.id);
+        return { result: { ...result.override, ...await visitsOutsideHours(services, ctx, event.person?.id, [event], undefined, args.override.hostDate) } };
       },
     }),
     eventWrite(services, {

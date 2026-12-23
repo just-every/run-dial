@@ -23,6 +23,9 @@ import { readOperatorCreation, isErasedOperatorCreation, operatorCreationStateme
 import { hydrateOperatorBooking, hydrateOperatorBookings, type OperatorBookingRow } from "./operator-booking-hydration";
 import { createId } from "../../shared/ids";
 import { personOfBooking, personOfEvent } from "../../shared/people-sql";
+import { cancelledManageLinkStatements, type FirstManageLink } from "./first-manage-link";
+import { reasonUntold } from "./reason-told";
+import type { ClientMailKind, WordsOf } from "../delivery/mail";
 import { moveToSourceTime } from "./source-move";
 import { blockedProbe, holdAdmission, nonceAdmission, slotClaimGuard } from "./claim-guard";
 import { activeHoldIntervals, paymentHoldPredicate, PaymentsRepository } from "../payments";
@@ -345,8 +348,9 @@ export class BookingsRepository {
     return moveToSourceTime(this.binding, booking, to, actor, reason, now);
   }
 
-  /** `money` holds PAY-003's pending refund or fee movements, each conditioned on this cancellation winning. */
-  async cancel(booking: BookingRecord, actor: { type: "invitee" | "operator" | "calendar_provider" | "system"; id?: string }, reason: string | undefined, now: string, emails: BookingEmail[], money: D1PreparedStatement[] = [], delegation?: BookingDelegation) {
+  /** `money` holds PAY-003's pending refund or fee movements, each conditioned on this cancellation winning.
+   * `link` is the private link the client's mail carries when none was ever mailed. */
+  async cancel(booking: BookingRecord, actor: { type: "invitee" | "operator" | "calendar_provider" | "system"; id?: string }, reason: string | undefined, now: string, emails: BookingEmail[], money: D1PreparedStatement[] = [], delegation?: BookingDelegation, link?: FirstManageLink) {
     if (booking.state === "cancelled") return booking;
     const guard = delegatedGuard(delegation, "canceled", booking);
     const policy = actor.type === "invitee" || delegation ? inviteeChangePolicyPredicate({ bookingId: booking.id, action: "cancel", now }) : { sql: "1", params: [] };
@@ -366,6 +370,7 @@ export class BookingsRepository {
           AND state = 'pending'
           AND EXISTS (SELECT 1 FROM bookings WHERE id = ? AND state = 'cancelled' AND cancelled_at = ?)`)
         .bind(now, booking.id, booking.id, now),
+      ...(link ? cancelledManageLinkStatements(this.binding, booking.id, link, now) : []),
       this.binding.prepare(`INSERT INTO booking_history (id, booking_id, occurrence_id, action, actor_type, actor_id, previous_start_at, reason, created_at, message_json)
         SELECT ?, booking.id, occurrence.id, 'cancelled', ?, ?, occurrence.start_at, ?, ?, ?
         FROM bookings booking JOIN booking_occurrences occurrence ON occurrence.id = booking.current_occurrence_id
@@ -498,6 +503,8 @@ export class BookingsRepository {
     const results = await this.binding.batch(statements);
     return results[0].meta.changes === 1 ? "rescheduled" : "slot_taken";
   }
+
+  reasonUntold(email: string, of: WordsOf, kind: ClientMailKind) { return reasonUntold(this.binding, email, of, kind); }
 
   async storedManageUrl(bookingId: string) {
     const rows = await this.binding.prepare("SELECT payload_json AS payload FROM delivery_outbox WHERE booking_id = ? AND json_extract(payload_json, '$.recipientRole') = 'invitee' ORDER BY updated_at DESC").bind(bookingId).all<{ payload: string }>();

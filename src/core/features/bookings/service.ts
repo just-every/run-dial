@@ -30,6 +30,7 @@ import type { RuntimeEnvironment } from "../../shared/runtime-env";
 import { hostDateForInstant } from "../availability";
 import { BookingsRepository } from "./repository";
 import { reconcileCalendarChange, type CalendarReconciliationChange } from "./calendar-reconciliation";
+import { firstManageLink } from "./first-manage-link";
 import { ManageCapabilityService } from "./manage-capability";
 import type { BookingClaim, BookingConfirmation, BookingEmail, BookingNonce, BookingRecord } from "./types";
 import { askedByInvitee, validateInvitee } from "./types";
@@ -460,8 +461,14 @@ export class BookingsService {
   async cancelDelegated(booking: BookingRecord, grant: BookingDelegation, reason?: string) {
     const profile = await this.profiles.getProfile(booking);
     if (!profile) return undefined;
-    const emails = grant.silent ? [] : await this.changeEmails(profile, booking, "booking_cancelled", reason, { actor: "an operator" });
-    return this.repository.cancel(booking, { type: "system", id: "agent:" + grant.operationId }, reason, nowIso(), emails, [], grant);
+    const now = nowIso(), link = grant.silent ? undefined : await this.unsentLink(booking, now);
+    const emails = grant.silent ? [] : await this.changeEmails(profile, booking, "booking_cancelled", reason, { actor: "an operator", manageUrl: link?.manageUrl });
+    return this.repository.cancel(booking, { type: "system", id: "agent:" + grant.operationId }, reason, now, emails, [], grant, link);
+  }
+
+  /** The private link for a cancellation's mail when no mail has carried one, as after a booking made without mail. */
+  private async unsentLink(booking: BookingRecord, now: string) {
+    return booking.state === "cancelled" || await this.repository.storedManageUrl(booking.id) ? undefined : firstManageLink(this.runtime, booking.occurrence.startAt, now);
   }
 
   /** An operator cancels from the booking record; everything paid is refunded unless they chose less, with a reason. */
@@ -477,8 +484,9 @@ export class BookingsService {
   private async cancelForHost(booking: BookingRecord, profile: ProfileRecord, input: { by: HostCancellation; actor: Parameters<BookingsRepository["cancel"]>[1]; reason?: string; mailActor: string; now: string; inviteeMailOnly?: boolean }) {
     const plan = booking.state === "cancelled" ? undefined : await this.payments?.money.hostCancellationPlan(booking.id, input.now, input.by, cancelledAt(booking.id, input.now));
     if (plan && "kind" in plan) return plan;
-    const emails = await this.changeEmails(profile, booking, "booking_cancelled", input.reason, { actor: input.mailActor, money: await this.cancellationMoney(booking, plan) });
-    const cancelled = await this.repository.cancel(booking, input.actor, input.reason, input.now, input.inviteeMailOnly ? emails.filter(email => email.recipientRole === "invitee") : emails, plan?.statements);
+    const link = await this.unsentLink(booking, input.now);
+    const emails = await this.changeEmails(profile, booking, "booking_cancelled", input.reason, { actor: input.mailActor, manageUrl: link?.manageUrl, money: await this.cancellationMoney(booking, plan) });
+    const cancelled = await this.repository.cancel(booking, input.actor, input.reason, input.now, input.inviteeMailOnly ? emails.filter(email => email.recipientRole === "invitee") : emails, plan?.statements, undefined, link);
     if (cancelled?.state === "cancelled") await this.payments?.money.afterCancellation(booking.id);
     return cancelled ? { kind: "cancelled" as const, booking: cancelled } : { kind: "not_found" as const };
   }
@@ -686,7 +694,8 @@ export class BookingsService {
     // the cancellation that wins; a repeated cancel finds the booking cancelled and moves no more money.
     const now = nowIso();
     const plan = result.booking.state === "cancelled" ? undefined : await this.payments?.money.inviteeCancellationPlan(result.booking.id, result.booking.occurrence.startAt, now, cancelledAt(result.booking.id, now));
-    const emails = await this.changeEmails(profile, result.booking, "booking_cancelled", reason, { actor: "the invitee", money: await this.cancellationMoney(result.booking, plan) });
+    const manageUrl = await this.repository.storedManageUrl(result.booking.id) ? undefined : new URL(`/manage/${token}`, this.runtime.APP_URL).toString();
+    const emails = await this.changeEmails(profile, result.booking, "booking_cancelled", reason, { actor: "the invitee", manageUrl, money: await this.cancellationMoney(result.booking, plan) });
     const booking = await this.repository.cancel(result.booking, { type: "invitee" }, reason?.trim() || undefined, now, askedByInvitee(emails, now), plan?.statements);
     if (booking && booking.state !== "cancelled") return { kind: "policy_blocked" as const, reason: booking.changePolicy?.cancellationReason ?? "cancellation_cutoff" };
     if (booking && plan?.statements.length) await this.payments?.money.afterCancellation(booking.id);
@@ -852,6 +861,8 @@ export class BookingsService {
     if (!changed && !inviteeManageUrl) throw new Error("Missing invitee manage capability for reschedule notification");
     const startAt = change.newStartAt ?? booking.occurrence.startAt;
     const endAt = change.newEndAt ?? booking.occurrence.endAt;
+    const untold = Boolean(normalizedReason) && change.actor === "an operator"
+      && await this.repository.reasonUntold(booking.inviteeEmail, { eventTypeId: to?.id ?? booking.eventTypeId ?? null, bookingId: booking.id }, changed ? "cancellation" : "reschedule");
     const mailDetails = {
       lockedTimezone: booking.lockedTimezone, browserTimezone: booking.browserTimezone,
       previousLockedTime: booking.lockedTimezone ? formatTimeRange(booking.occurrence.startAt, booking.occurrence.endAt, booking.lockedTimezone, true) : undefined,
@@ -871,19 +882,20 @@ export class BookingsService {
       previousInviteeTime: renderTimeRange(booking.occurrence.startAt, booking.occurrence.endAt, booking.inviteeTimezone),
       previousHostTime: renderTimeRange(booking.occurrence.startAt, booking.occurrence.endAt, booking.hostTimezone),
       reason: normalizedReason,
+      reasonUntold: untold,
       inviteeName: booking.inviteeName,
       inviteeEmail: booking.inviteeEmail,
       ...(change.money ? { payment: change.money } : booking.payment ? { payment: { amount: formatUsdAmount(booking.payment.amountCents), reference: booking.payment.checkoutSessionId, kind: booking.payment.kind } } : {}),
     };
     if (changed) {
-      const template = { kind: "booking-cancellation" as const, hostName: profile.name, actor: change.actor, ...(normalizedReason ? { reason: normalizedReason } : {}), ...(change.money ? { payment: change.money } : {}) };
+      const template = { kind: "booking-cancellation" as const, hostName: profile.name, actor: change.actor, ...(normalizedReason ? { reason: normalizedReason } : {}), ...(untold ? { reasonUntold: true } : {}), ...(change.money ? { payment: change.money } : {}) };
       const inviteeMail = bookingCancellationMail({ ...mailDetails, calendarState: (change.calendarRequired ?? (booking.calendarState !== "not_required")) ? "pending" : "not_required", actor: template.actor, reason: template.reason, recipientRole: "invitee", inviteeName: booking.inviteeName, inviteeEmail: booking.inviteeEmail });
       const hostMail = () => {
         const { subject, text, html } = bookingCancellationMail({ ...mailDetails, calendarState: (change.calendarRequired ?? (booking.calendarState !== "not_required")) ? "pending" : "not_required", actor: template.actor, reason: template.reason, recipientRole: "operator", inviteeName: booking.inviteeName, inviteeEmail: booking.inviteeEmail });
         return { subject, text, html, mailTemplate: template };
       };
       return this.withPerson([
-        { to: booking.inviteeEmail, recipientRole: "invitee" as const, messageKind: "cancellation", subject: inviteeMail.subject, text: inviteeMail.text, html: inviteeMail.html, mailTemplate: template },
+        { to: booking.inviteeEmail, recipientRole: "invitee" as const, messageKind: "cancellation", subject: inviteeMail.subject, text: inviteeMail.text, html: inviteeMail.html, mailTemplate: template, ...(change.manageUrl ? { manageUrl: change.manageUrl } : {}) },
         ...(await this.repository.guests.list(booking.id)).map(to => guestNotice({ eventTitle: booking.eventTitle, startAt, endAt, location: booking.meetingUrl ?? booking.locationValue }, to, "cancellation")),
         ...(await this.repository.listOperatorRecipients()).map(({ email: to, id, generation }) => ({ to, operatorAccess: { id, generation }, recipientRole: "operator" as const, ...hostMail() })),
       ], booking.person, hostMail);

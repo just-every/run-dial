@@ -14,6 +14,7 @@ const answers = {
   override_in_past: ["The override date has passed in the host's time zone.", "Choose today or a later date in the host's time zone."],
   invalid_override: ["The date override has invalid availability windows.", "Check the host date and supply ordered, non-overlapping time ranges."],
   schedule_not_found: ["The named schedule is unavailable.", "Find the current schedule ID with dial.availability.list_schedules."],
+  hours_changed: ["Somebody else changed these hours at the same moment, so this change was not saved. Theirs stands.", "Read dial.availability.get_hours again, keep what it lists now, add your change and send the whole list again."],
   start_not_found: ["The source event for copying hours is unavailable.", "Check startFrom against the events in dial.availability.get_hours."],
   invalid_time: ["The proposed start time is invalid.", "Supply startAt as a UTC timestamp with at most millisecond precision."],
   invalid_duration: ["This event does not offer the requested duration.", "Read dial.event.get and choose an offered duration in minutes."],

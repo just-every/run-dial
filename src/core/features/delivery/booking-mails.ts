@@ -27,15 +27,19 @@ export type BookingMailDetails = {
   payment?: { amount: string; reference: string; businessName?: string; kind?: "payment" | "deposit" | "setup"; tax?: string; balance?: string; balanceDueAt?: string; balanceUrl?: string; policy?: string[]; notes?: string[] };
 };
 
-/** A title that already says whom the visit is with is not told so again. */
-const titleWithHost = ({ eventTitle, hostName }: Pick<BookingMailDetails, "eventTitle" | "hostName">) =>
-  eventTitle.toLowerCase().includes(hostName.toLowerCase()) ? eventTitle : `${eventTitle} with ${hostName}`;
+/** A title that already says whom the visit is with is not told so again. A name inside another word, as Pat is in
+ * "New patient visit", says nothing. */
+const titleWithHost = ({ eventTitle, hostName }: Pick<BookingMailDetails, "eventTitle" | "hostName">) => {
+  const name = hostName.trim().replace(/[.*+?^${}()|[\]\\]/gu, "\\$&"), inWord = "[\\p{L}\\p{M}\\p{N}-]";
+  return new RegExp(`(?<!${inWord})${name}(?!${inWord})`, "iu").test(eventTitle) ? eventTitle : `${eventTitle} with ${hostName}`;
+};
 
 /** "Operator" is Dial's own word. A client and a colleague know them as the host. */
 const byWhom = (actor: string) => actor === "an operator" ? "the host" : actor;
 
-/** The host's side writes its reason to the client, so a colleague's copy says whose eyes it was for. */
-const toldToClient = (input: { recipientRole?: string; actor: string }) => input.recipientRole === "operator" && input.actor === "an operator";
+/** The host's side writes its reason to the client, so a colleague's copy says whether it reaches them. */
+const whoseReason = (input: { recipientRole?: string; actor: string; reasonUntold?: boolean }) => input.recipientRole !== "operator" || input.actor !== "an operator" ? undefined
+  : input.reasonUntold ? "Not told to the client" : "Told to the client";
 
 const recipientZone = (input: BookingMailDetails & { recipientRole?: "invitee" | "operator" }) => input.lockedTimezone ?? (input.recipientRole === "operator" ? input.hostTimezone : input.inviteeTimezone);
 const dueText = (input: BookingMailDetails & { recipientRole?: "invitee" | "operator" }) => input.payment?.balanceDueAt ? new Intl.DateTimeFormat("en-US", { timeZone: recipientZone(input), year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" }).format(new Date(input.payment.balanceDueAt)) : "";
@@ -66,6 +70,8 @@ export type BookingCancellationTemplate = {
   hostName: string;
   actor: string;
   reason?: string;
+  /** The client's own mail does not carry the reason: their address is stopped, or the business's saved words leave it out. */
+  reasonUntold?: boolean;
   /** PAY-003: the payment and what the cancellation did about it, decided when the cancellation was recorded. */
   payment?: { amount: string; reference: string; kind: "payment" | "deposit" | "setup"; notes: string[] };
 };
@@ -181,6 +187,7 @@ export function bookingChangeHtml(input: BookingMailDetails & {
   previousHostTime: string;
   previousLockedTime?: string;
   reason?: string;
+  reasonUntold?: boolean;
   recipientRole: "invitee" | "operator";
   inviteeName: string;
   inviteeEmail: string;
@@ -197,7 +204,8 @@ export function bookingChangeHtml(input: BookingMailDetails & {
     { label: bookingLocationLabel(input), value: locationText(input) },
     ...changeFacts(input),
   ];
-  if (input.reason) facts.push({ label: toldToClient(input) ? "Told to the client" : "Reason", value: input.reason });
+  const whose = whoseReason(input);
+  if (input.reason) facts.push({ label: whose ?? "Reason", value: input.reason });
   if (input.recipientRole === "operator") facts.push({ label: "Calendar state", value: calendarStatus(input.calendarState) });
   if (input.recipientRole === "operator") facts.push({ label: "Invitee", value: `${input.inviteeName} <${input.inviteeEmail}>` });
   const actions = joinAction(input);
@@ -208,7 +216,7 @@ export function bookingChangeHtml(input: BookingMailDetails & {
   const text = [
     input.handover ? `${input.handover.sentence}\nEvent: ${input.eventTitle}` : `${titleWithHost(input)} was rescheduled by ${byWhom(input.actor)}.`,
     timeFactsText(timeFacts),
-    ...(input.reason ? [...(toldToClient(input) ? ["Told to the client:"] : []), `Reason: ${input.reason}`] : []),
+    ...(input.reason ? [...(whose ? [`${whose}:`] : []), `Reason: ${input.reason}`] : []),
     ...(input.recipientRole === "operator" ? [`Calendar state: ${calendarStatus(input.calendarState)}.`] : []),
     `Duration: ${input.durationMinutes} minutes`,
     `${bookingLocationLabel(input)}: ${locationText(input)}`,
@@ -230,12 +238,13 @@ export function bookingChangeHtml(input: BookingMailDetails & {
 export function bookingCancellationMail(input: BookingMailDetails & {
   actor: string;
   reason?: string;
+  reasonUntold?: boolean;
   recipientRole: "invitee" | "operator";
   inviteeName: string;
   inviteeEmail: string;
 }) {
-  const reason = input.reason?.trim();
-  const reasonLines = [...(reason && toldToClient(input) ? ["Told to the client:"] : []), `Reason: ${reason || "No reason provided"}.`];
+  const reason = input.reason?.trim(), whose = reason && whoseReason(input);
+  const reasonLines = [...(whose ? [`${whose}:`] : []), `Reason: ${reason || "No reason provided"}.`];
   const timeFacts = bookingTimeFacts(input, "Previous");
   const location = locationText(input);
   // The cancellation outcome already names the refund/fee amount. Keep its processor reference beside it
