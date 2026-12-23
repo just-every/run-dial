@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { policy as portabilityPolicy, schemaIdentity } from '@runeditrun/rer/modules/portability/catalogue';
 import { applicationCatalog, catalogQuery } from './catalog.mjs';
 import { migrationFiles } from './schema.mjs';
-import { exported } from './policy.mjs';
+import { creditTables, exported } from './policy.mjs';
 
 // A backup made before Dial's latest migrations restores through Base's
 // acceptedSchemas. Each later migration states here exactly what it does to a
@@ -113,10 +113,13 @@ export const rowUpgrades = {
  * data-only migration's entry leaves a row it already migrated unchanged (as the
  * guarded json_set of 0063 and 0064 does). A set whose schema matches the current
  * one (later migrations changed only data) is left to Base's own migration placement.
+ * A backup made before credits could travel left their tables out, so each set that
+ * had them is read a second time without them, the current set included.
  * The history runs once: each schema is read as its last migration lands, because
  * an import holds its database open while this works. */
 export async function priorSchemas(policy) {
   const files = await migrationFiles(), result = new Map(), config = portabilityPolicy(policy);
+  const withoutCredits = portabilityPolicy({ ...policy, excludeTables: [...policy.excludeTables, ...creditTables] });
   let first = files.length;
   while (first > 1 && Object.hasOwn(rowUpgrades, files[first - 1].file)) first--;
   const stages = [], db = new DatabaseSync(':memory:');
@@ -124,20 +127,26 @@ export async function priorSchemas(policy) {
   try {
     for (const [index, { sql }] of files.entries()) {
       db.exec(sql);
-      if (index + 1 >= first) stages[index + 1] = { schema: await schemaIdentity(reader, config), catalog: applicationCatalog(db.prepare(catalogQuery).all()) };
+      if (index + 1 < first) continue;
+      const catalog = applicationCatalog(db.prepare(catalogQuery).all()), schema = await schemaIdentity(reader, config);
+      const without = catalog.some(entry => creditTables.includes(entry.name)) ? await schemaIdentity(reader, withoutCredits) : schema;
+      stages[index + 1] = { schema, without, catalog };
     }
   } finally { db.close(); }
   const current = stages[files.length].schema;
-  for (let k = files.length - 1; k >= first; k--) {
+  for (let k = files.length; k >= first; k--) {
     const earlier = files.slice(0, k), later = files.slice(k).map(m => rowUpgrades[m.file]);
-    const { schema, catalog } = stages[k];
-    if (schema === current) continue;
+    const { schema, without, catalog } = stages[k];
     const proof = JSON.stringify({ migrations: earlier.map(({ file, sha256 }) => ({ file, sha256 })), catalog });
-    const emptyTables = exported.filter(name => !catalog.some(entry => entry.type === 'table' && entry.name === name));
     const upgradeRow = (table, row) => later.reduce((value, upgrade) => upgrade(table, value), row);
-    const group = result.get(schema);
-    if (group) Object.assign(group, { proofs: [...group.proofs, proof], upgradeRow });
-    else result.set(schema, { identity: schema, proofs: [proof], upgradeRow, emptyTables });
+    for (const identity of new Set([schema, without])) {
+      if (identity === current) continue;
+      const missing = exported.filter(name => !catalog.some(entry => entry.type === 'table' && entry.name === name));
+      const emptyTables = identity === schema ? missing : [...new Set([...missing, ...creditTables])];
+      const group = result.get(identity);
+      if (group) Object.assign(group, { proofs: [...group.proofs, proof], upgradeRow });
+      else result.set(identity, { identity, proofs: [proof], upgradeRow, emptyTables });
+    }
   }
   return [...result.values()];
 }

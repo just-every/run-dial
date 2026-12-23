@@ -18,13 +18,14 @@ function bucket(platform) {
   async delete(key) { platform.objects.delete(key); },
  };
 }
-async function service(platform, transformRow, incoming) {
+async function service(platform, transformRow, incoming, leftOut = []) {
  const { policy, knownSecrets } = await dialPolicy(platform.binding, { ...vars, ...(platform.knownSecrets?.() ?? []).reduce((result, value, index) => ({ ...result, [`TEST_${index}_SECRET`]: value }), {}) }, incoming);
+ policy.excludeTables.push(...leftOut);
  if (transformRow) { const original=policy.exportRow; policy.exportRow=(name,row)=>transformRow(name,original(name,row)); }
  return createPortability({ db: platform.binding, buckets: { FILES: guardedBucket(bucket(platform), knownSecrets) }, policy });
 }
-export async function createArchive(platform, path, { transformRow } = {}) {
- const api = await service(platform, transformRow), id = await api.exports.create();
+export async function createArchive(platform, path, { transformRow, leftOut = [] } = {}) {
+ const api = await service(platform, transformRow, undefined, leftOut), id = await api.exports.create();
  try {
   while ((await api.exports.advance(id, { maxParts: 16 })).phase === 'building') { /* Base advances its durable snapshot. */ }
   const bytes = await new Response(await api.exports.download(id)).arrayBuffer();

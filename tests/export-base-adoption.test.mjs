@@ -65,10 +65,6 @@ contract('DATA-001', 'the actual Base cancellation ledger survives the full popu
     source.db.prepare("UPDATE bookings SET location_type='invitee_phone',location_value=?").run(phone);
     source.db.prepare(`INSERT INTO booking_answers(id,booking_id,question_key,question_label,question_kind,value_json,created_at)
       SELECT id||'-phone',booking_id,'synthetic-dial-907','Phone','phone',?,created_at FROM booking_answers`).run(JSON.stringify(phone));
-    // PAY-004 refuses a populated entitlement catalog before an archive can omit balances or carry code hashes.
-    source.db.exec("INSERT INTO payment_products(id,event_type_id,kind,name,sessions,amount_cents,validity_days,created_at,updated_at) VALUES('synthetic-dial-archive-credit','event_types-1','package','Appointment credit',3,300,30,'2026-10-07T00:00:00.000Z','2026-10-07T00:00:00.000Z')");
-    await assert.rejects(createArchive(testPlatform(source.db)), /archive-payment-entitlements-not-portable/);
-    source.db.exec("DELETE FROM payment_products WHERE id='synthetic-dial-archive-credit'");
     source.db.prepare("INSERT INTO oa_operators(id,email,display_name,role,status,version,created_at) VALUES(?,?,?,'admin','active',1,1791331200000)").run('synthetic-dial-archive-admin',['synthetic-dial-archive-admin','example.test'].join(String.fromCharCode(64)),'Synthetic Dial administrator');
     const compiled = await build({ entryPoints: ['src/core/features/event-types/duplicate.ts'], bundle: true, write: false, platform: 'node', format: 'esm' });
     const { duplicateEvent } = await import(`data:text/javascript;base64,${Buffer.from(compiled.outputFiles[0].text).toString('base64')}`);
@@ -109,7 +105,10 @@ contract('DATA-001', 'the actual Base cancellation ledger survives the full popu
     const webhookDelivery = archive.tables.find(table => table.name === 'webhook_deliveries').rows[0];
     assert.equal(webhookDelivery.state, 'failed');
     assert.equal(webhookDelivery.last_error, 'restored_historical_command');
-    assert.ok(!archive.tables.some(table=>['payment_products','payment_entitlements','payment_redemptions','payment_entitlement_events'].includes(table.name)),'live entitlement and redemption authority never leave an archive');
+    const archivedCredit = archive.tables.find(table => table.name === 'payment_entitlements').rows[0], credit = source.db.prepare('SELECT * FROM payment_entitlements').get();
+    assert.deepEqual(archivedCredit, { ...credit, code_hash: `restored:${credit.id}` }, 'PAY-004 a credit travels whole except for its redemption code');
+    assert.ok(!JSON.stringify(archive).includes(credit.code_hash), 'no redemption code hash leaves in an archive');
+    assert.ok(!archive.tables.some(table => table.name === 'payment_entitlement_events'), 'Stripe event replay authority stays on this installation');
     assert.equal(archive.tables.some(table=>table.name==='client_remember_links'),false);
     assert.equal(archive.tables.some(table=>table.name==='poll_vote_tokens'),false);
     assert.equal(JSON.stringify(archive).includes(poll.token),false);assert.equal(JSON.stringify(archive).includes(poll.hash),false);

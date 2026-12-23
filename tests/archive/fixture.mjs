@@ -138,6 +138,9 @@ const overrides = {
   notice_erasure_requests:{provider:'slack',source_delivery_id:'synthetic-dial-702',account_id:'synthetic-dial-701',channel_id:'synthetic-dial-700',state:'pending'},
   payment_settings: { singleton_key: 'default', tax_enabled: 1, business_name: 'Morgan Bell Coaching' },
   payment_movements: { kind: 'refund', tax_cents: 99, tax_summary: 'NY Sales Tax 8.875%', amount_cents: 1200, status: 'succeeded', actor_type: 'operator', actor_id: 'owner', reason: 'Partial refund for a late start', account_id: 'acct_fixture', source_ref: 'pi_test_fixture', processor_ref: 're_test_fixture', checkout_session_id: null, idempotency_key: 'fixture-refund:0' },
+  payment_products: { kind: 'package', name: 'Three planning sessions', sessions: 3, amount_cents: 13500, validity_days: 365, event_type_id: 'event_types-1' },
+  payment_entitlements: { kind: 'package', sessions: 3, balance: 2, amount_cents: 13500, event_type_id: 'event_types-1', purchaser_email_folded: 'invitee@example.test', code_hash: secret + '_CREDIT_CODE', checkout_session_id: 'cs_test_package', account_id: 'acct_fixture', state: 'active', expires_at: '2027-10-07T00:00:00.000Z' },
+  payment_redemptions: { units: 1, free_window_hours: 48 },
 };
 export async function fixture() {
   const model = await schemaModel();

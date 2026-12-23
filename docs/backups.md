@@ -44,6 +44,7 @@ Everything durable:
 - Bookings and every time they have been moved to, with the invitee's answers, attendance marks and the history of changes.
 - Alternative requests, delivery attempts, settings and the audit trail.
 - Calendar connection details and sync state, without the credentials.
+- Packages, memberships, gift certificates and coupons, what is left on each and which bookings used them.
 
 Each part of the archive is checked before restore. Restore with the same version of Dial that made the archive, or a later one: a later version fills in anything new with its default. Restore refuses an archive from a different or modified version, or one that has been changed since it was written, and says why before it changes anything. A local install that Run Edit Run manages keeps managing its own database upgrades, so export and import work with it as they are.
 
@@ -52,6 +53,7 @@ Each part of the archive is checked before restore. Restore with the same versio
 The archive never holds a secret or a live key.
 
 - No Google access or refresh credentials, no sessions, no sign-in or invitation links, no setup or webhook secrets.
+- No redemption codes for packages, gift certificates or coupons. After a restore the balance is still there, and the client books with the email address it belongs to.
 - No private manage links for bookings, and no saved email bodies that contain them.
 - Not your private settings in `.dev.vars`, including your session secret.
 

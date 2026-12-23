@@ -22,7 +22,10 @@ const credentialColumns = {
   booking_link_tokens: ['token_hash'],
   poll_vote_tokens: ['token_hash'],
   client_remember_links: ['token_hash'],
+  payment_entitlements: ['code_hash'],
 };
+// A restored row states that its capability is gone; that statement is no credential.
+const restoredMarks = { availability_requests: 'nonce_hash', payment_entitlements: 'code_hash' };
 // Exact field names in structured user data still identify embedded credentials.
 // Normalize naming conventions only; secretary/tokenizer/cookieRecipe are data.
 const credentialFields = new Set([
@@ -82,8 +85,8 @@ export function collectSecrets(tables, runtimeSecrets = []) {
   }
   for (const { name, rows } of tables) for (const row of rows) {
     for (const [column, value] of Object.entries(row)) {
-      const restoredNonce = name === 'availability_requests' && column === 'nonce_hash' && value === `restored:${row.id}`;
-      visit(value, !restoredNonce && (credentialColumns[name]?.includes(column) ?? false));
+      const restored = restoredMarks[name] === column && value === `restored:${row.id}`;
+      visit(value, !restored && (credentialColumns[name]?.includes(column) ?? false));
     }
   }
   const known = [...values, ...runtimeSecrets];

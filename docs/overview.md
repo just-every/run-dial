@@ -42,7 +42,7 @@ Dial stays small on purpose. It does not offer:
 - Group events, classes, waitlists or resource capacity.
 - Extra guests on a booking.
 - Bookings that wait for your approval before they are confirmed.
-- Packages, coupons and payment reconciliation. Paid bookings through your own Stripe account, with deposits, refunds, cancellation or no-show fees, sales tax, receipts and invoices, are included.
+- A record of money taken at the desk. Paid bookings through your own Stripe account, with deposits, refunds, cancellation or no-show fees, sales tax, receipts and invoices, are included, and so are packages, memberships, gift certificates and coupons. Each package or coupon is for one event type.
 - Recurring booking series or scheduling polls.
 - A marketplace, ratings or reviews from clients.
 - Text messages, WhatsApp, phone automation, a CRM or marketing campaigns.
