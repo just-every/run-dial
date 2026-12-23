@@ -34,7 +34,7 @@ export async function delegatedCredentialJourney({origin,call,json,issue,week,db
  const base="/api/public/book/dial-host/"+event.slug;
  const slots=await json(base+"/availability?week="+week+"&inviteeTimezone=UTC");assert.ok(slots.slots.length);
  const slot=slots.slots[0],selection=await json(base+"/selection",{body:{startAt:slot.startAt,inviteeTimezone:"UTC"}},201);
- const booked=await json(base+"/confirm",{body:{nonce:selection.nonce,startAt:slot.startAt,inviteeTimezone:"UTC",name:"Other host guest",email:address("synthetic-dial-1703"),answers:{}}},201);
+ const booked=await json(base+"/confirm",{body:{nonce:selection.nonce,startAt:slot.startAt,inviteeTimezone:"UTC",name:"Other host\nguest",email:address("synthetic-dial-1703"),answers:{}}},201);
  const bookingId=booked.bookingReference;assert.ok(bookingId);
  await json("/__fixtures/webhooks/process",{body:{}});
  assert.deepEqual(webhookCaptures.filter(row=>row.body.data.bookingId===bookingId).map(row=>row.path),["/host-two"],"a second-host booking reaches only that host's receiver; the primary-host receiver gets nothing");

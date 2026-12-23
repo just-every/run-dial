@@ -7,6 +7,7 @@ import type { AppEnvironment } from "../../app/context";
 import { apiError, fieldIssuesError } from "../../shared/http";
 import { validate } from "../../shared/validation";
 import { hostDateSchema, ianaTimeZoneSchema } from "../../shared/scheduling";
+import { changeReason, oneLine } from "../../shared/one-line";
 
 const handleSchema = z.object({ handle: z.string().regex(/^[a-z0-9-]+$/).max(80) });
 const eventSchema = handleSchema.extend({ slug: z.string().regex(/^[a-z0-9-]+$/).max(80) });
@@ -23,14 +24,14 @@ const selectionLookupSchema = z.object({
 });
 const confirmedLookupSchema = z.object({ token: z.string().min(1).max(512).optional() });
 const answerValueSchema = z.union([z.string().max(4_000), z.array(z.string().max(500)).max(50)]);
-const confirmationSchema = selectionSchema.extend({ clickIds: clickIdsSchema.optional(), embedded: z.boolean().optional(), redemption: z.object({code:z.string().min(1).max(200).optional()}).strict().optional(), guests: z.array(z.string().max(320)).max(20).optional(), locationId:z.string().max(80).optional(),locationInput:z.string().max(1000).optional(), nonce: z.string().max(200).optional(), name: z.string().max(160), email: z.string().max(320), answers: z.record(z.string().max(100), answerValueSchema), attribution: attributionSchema.optional(),
+const confirmationSchema = selectionSchema.extend({ clickIds: clickIdsSchema.optional(), embedded: z.boolean().optional(), redemption: z.object({code:z.string().min(1).max(200).optional()}).strict().optional(), guests: z.array(z.string().max(320)).max(20).optional(), locationId:z.string().max(80).optional(),locationInput:z.string().max(1000).optional(), nonce: z.string().max(200).optional(), name: oneLine().max(160), email: z.string().max(320), answers: z.record(z.string().max(100), answerValueSchema), attribution: attributionSchema.optional(),
   // PAY-003: the invitee's explicit agreement to a saved card for the stated fees, with the wording version shown.
   cardConsent: z.object({ accepted: z.boolean(), version: z.string().max(40) }).strict().optional(),
   // PAY-005: the billing address Stripe Tax prices, and the tax the booking step showed for it.
   shownPriceCents:z.number().int().min(0).max(99_999_999).optional(), shownPaymentCents:z.number().int().min(0).max(99_999_999).optional(), billingAddress: billingAddressSchema.optional(), shownTaxCents: z.number().int().min(0).max(99_999_999).optional() });
 const taxQuoteSchema = z.object({ link: z.string().max(200).optional(), nonce: z.string().min(1).max(200), startAt: z.string().max(40), inviteeTimezone: z.string().max(80), billingAddress: billingAddressSchema }).strict();
-const manageRescheduleSchema = selectionSchema.extend({ nonce: z.string().max(200).optional(), reason: z.string().trim().max(500).optional() });
-const cancelSchema = z.object({ reason: z.string().trim().max(500).optional() });
+const manageRescheduleSchema = selectionSchema.extend({ nonce: z.string().max(200).optional(), reason: changeReason() });
+const cancelSchema = z.object({ reason: changeReason() });
 
 export const availabilityResponseSchema = z.object({
   state: z.literal("temporarily_unavailable"),

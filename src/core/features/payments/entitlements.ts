@@ -12,7 +12,8 @@ import { catalogWithSales, changeProduct, removeProduct, type ProductChange } fr
 export { couponInput };
 import { receiveReturn, returnedMoney } from "./entitlement-returns";
 import { entitlementSummary, reservedCredit, type Entitlement } from "./entitlement-repository";
-export const productInput = z.object({kind:z.enum(["package","membership","gift"]),name:z.string().trim().min(1).max(120),sessions:z.number().int().min(1).max(1000),amountCents:z.number().int().min(50).max(99_999_999),validityDays:z.number().int().min(1).max(3660)}).strict();
+import { personName } from "../../shared/one-line";
+export const productInput = z.object({kind:z.enum(["package","membership","gift"]),name:personName(120),sessions:z.number().int().min(1).max(1000),amountCents:z.number().int().min(50).max(99_999_999),validityDays:z.number().int().min(1).max(3660)}).strict();
 type Product = {id:string;event_type_id:string;kind:Entitlement["kind"];name:string;sessions:number;amount_cents:number;validity_days:number};
 type Live=()=>Promise<{api:StripeApi;accountId:string}|{refusal:string}>;
 /** Purchases have no booking authority until the connected account's signed event confirms Stripe's outcome. */

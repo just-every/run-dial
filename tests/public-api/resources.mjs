@@ -44,7 +44,7 @@ export async function resourceJourney({call,json,issue,fixture,week,profile,db})
   assert.equal(JSON.stringify(await captures())===settled,true,"foreign team submissions create nothing");
   assert.ok((await json("/api/v1/routing-submissions",options)).data.some(row=>row.id===submitted.submissionId));
   const day=new Date(week+"T00:00:00Z");
-  const poll=await json("/api/v1/polls",{...options,key:"synthetic-dial-poll-once",body:{eventTypeId:fixture.eventId,title:"Synthetic Dial poll",participants:[{name:"Synthetic participant",email:`synthetic-dial-902${String.fromCharCode(64)}example.test`}],starts:[new Date(+day+3*86400000).toISOString(),new Date(+day+4*86400000).toISOString()],closesAt:new Date(+day+86400000).toISOString()}},201);
+  const poll=await json("/api/v1/polls",{...options,key:"synthetic-dial-poll-once",body:{eventTypeId:fixture.eventId,title:"Synthetic Dial poll",participants:[{name:"Synthetic\nparticipant",email:`synthetic-dial-902${String.fromCharCode(64)}example.test`}],starts:[new Date(+day+3*86400000).toISOString(),new Date(+day+4*86400000).toISOString()],closesAt:new Date(+day+86400000).toISOString()}},201);
   assert.ok((await json("/api/v1/polls",options)).data.some(row=>row.id===poll.id));
   assert.equal((await json(`/api/v1/polls/${poll.id}`,options)).id,poll.id);
   assert.equal((await json(`/api/v1/polls/${poll.id}/close`,{...options,key:"synthetic-dial-close-poll",body:{}})).closed,true);
