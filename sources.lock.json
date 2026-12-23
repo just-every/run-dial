@@ -943,7 +943,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "c2220dee9c53865c6a801034b1b1152e86542a21888800f673e6e3faabe57ed0",
+      "sha256": "40616abc939de9804d9a9e02a6a64d62c2a4331e181fbc3f57a8e6d610e007dc",
       "executable": false
     },
     "CLAUDE.md": {
@@ -1035,7 +1035,7 @@
       "executable": false
     },
     "docs/WEBHOOKS.md": {
-      "sha256": "0c57f6d923e7ec636d11d26cdad8cd3c5cb4166f018f35b0e116cf6c53def773",
+      "sha256": "627279fafa59e22d27df34b115e373e70133757b60da11e8a487d93d94cd1bd7",
       "executable": false
     },
     "edition.json": {
@@ -8843,7 +8843,7 @@
       "executable": false
     },
     "src/core/features/webhooks/ui/settings-card.tsx": {
-      "sha256": "519d1e8eeed06364c56c201fa35d2050fe7bccb8a88e542de88602e44f8c4ad8",
+      "sha256": "e8adba90cdcf790879948599a403f443e3eba3d4fb8a5427741ed7b1bd4dbad7",
       "executable": false
     },
     "src/core/features/workflows/duplicate.ts": {

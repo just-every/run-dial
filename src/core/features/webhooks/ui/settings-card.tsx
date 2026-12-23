@@ -175,8 +175,8 @@ export function WebhookSettingsCard() {
       <details className="mt-5 text-sm leading-6 text-soft"><summary className="min-h-11 cursor-pointer font-semibold text-ink">Verify incoming events</summary>
         <p>Read the signature fields <code>t</code> and <code>v1</code>. Compute HMAC-SHA256 using your signing secret over the timestamp, a period, and the unchanged raw request body (<code>t + '.' + rawBody</code>), then compare it securely with <code>v1</code>. Reject timestamps outside a five-minute window. Deduplicate using the stable event ID; retries and manual redeliveries can repeat an event.</p>
       </details>
-      <div className="mt-5">
-        <SectionHeading title="Deliveries" action={<Button type="button" variant="secondary" disabled={busy} onClick={() => void reload(true)}>{busy ? "Working…" : showDeliveries ? "Refresh deliveries" : "Load deliveries"}</Button>} />
+      {settings.subscriptions.length || settings.deliveries.length ? <div className="mt-5">
+        <SectionHeading title="Deliveries"action={<Button type="button" variant="secondary" disabled={busy} onClick={() => void reload(true)}>{busy ? "Working…" : showDeliveries ? "Refresh deliveries" : "Load deliveries"}</Button>} />
         {showDeliveries ? <ul className="mt-4 grid gap-3" aria-label="Webhook deliveries">
           {settings.deliveries.map(delivery => {
             const subscription = settings.subscriptions.find(item => item.id === delivery.subscriptionId);
@@ -195,7 +195,7 @@ export function WebhookSettingsCard() {
           })}
           {!settings.deliveries.length ? <li className="text-sm text-soft">No deliveries recorded.</li> : null}
         </ul> : null}
-      </div>
+      </div> : null}
     </> : null}
   </Card>;
 }

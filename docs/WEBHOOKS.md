@@ -42,7 +42,7 @@ The JSON envelope contains `id`, `type`, `occurredAt` and event-specific `data`.
 
 ## Delivery outcomes and replay
 
-Choose **Load deliveries** in Settings to inspect delivery status, HTTP response code, attempt count and event ID. **Refresh deliveries** fetches the latest status without automatically refreshing the screen. States are `pending`, `sending`, `delivered` and `failed`; a null response code means Dial recorded no HTTP response, not that the receiver did no work.
+Once there is a webhook or a delivery, choose **Load deliveries** in Settings to inspect delivery status, HTTP response code, attempt count and event ID. **Refresh deliveries** fetches the latest status without automatically refreshing the screen. States are `pending`, `sending`, `delivered` and `failed`; a null response code means Dial recorded no HTTP response, not that the receiver did no work.
 
 A successful HTTP 2xx response marks delivery as delivered. Other HTTP responses, transport failures and the ten-second request timeout are retried within a 24-hour window measured from the event. Retry delays start at one minute and grow exponentially, capped at one hour. Due work runs through the queue and scheduled background processing, so the next-attempt time is eligibility rather than a precise arrival promise. Delivery can ultimately fail; these are bounded, at-least-once attempts rather than a guarantee of successful receipt.
 

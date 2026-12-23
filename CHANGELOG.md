@@ -11,6 +11,7 @@ Dial works together with the other tools of a company: the deals hear of each ca
 - **With the company’s managed mail** nobody has to carry stops: Dial tells the mail service about its own and asks it before each letter.
 - **You see it.** Settings lists each stop with its day and place, a held-back letter says why it did not go, and only an owner or admin can lift a stop.
 - **A backup without a sign-in.** [Backups and export](docs/backups.md#save-the-hosted-database-without-a-sign-in) says how an agent saves a hosted database before an update, what is not in that file and how to put it back. The commands for a deployed Dial have not been run against one yet. The download in Settings stays the better backup.
+- **One stop fewer with the keyboard.** Settings shows **Deliveries** once there is a webhook or a delivery to look at.
 
 Connecting Orbit needs an Orbit newer than 0.4.61, which was not released yet when this version was made. Until yours is new enough, Dial says that it is too old and keeps no connection.
 
