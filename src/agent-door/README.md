@@ -208,6 +208,9 @@ cannot repair expired consent, a blocked rule or a transferred target.
 1. Inspect `dial.availability.get_hours`. Configure the host profile, schedules,
    event hours, overrides and limits with the existing configuration permissions.
    Publish the intended event. Do not turn off host approval or reverse a mute.
+   A publication that waits for the owner states what clients would see, pay and be
+   sent: price, deposit, fees, packages, your own mail words, the page after booking.
+   Finish the draft first. Changing any of these ends the request; ask again.
 2. Call `dial.availability.slots` (`dial:availability`) with `eventTypeId` and
    optional host date `week`, visitor zone and duration. Page by week. Nothing is
    held. For a promise or a range of dates use `dial.availability.capacity`

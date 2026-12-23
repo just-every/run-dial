@@ -29,7 +29,7 @@ export class Entitlements {
  remove(eventId:string,id:string) {return removeProduct(this.db,eventId,id);}
  /** Invitees are offered purchases only while Stripe can take them. */
  async offered(eventId:string) {return "refusal" in await this.live()?[]:this.products(eventId);}
- async products(eventId:string) {return (await this.db.prepare("SELECT id,kind,name,sessions,amount_cents AS amountCents,validity_days AS validityDays FROM payment_products WHERE event_type_id=? AND is_coupon=0 ORDER BY id").bind(eventId).all()).results;}
+ async products(eventId:string) {return (await this.db.prepare("SELECT id,kind,name,sessions,amount_cents AS amountCents,validity_days AS validityDays FROM payment_products WHERE event_type_id=? AND is_coupon=0 ORDER BY id").bind(eventId).all<{id:string;kind:Entitlement["kind"];name:string;sessions:number;amountCents:number;validityDays:number}>()).results;}
  async purchase(eventId:string,productId:string,email:string,key:string,returnPath:string) {
   const product=await this.db.prepare("SELECT * FROM payment_products WHERE id=? AND event_type_id=? AND is_coupon=0").bind(productId,eventId).first<Product>();
   if(!product)return {kind:"not_found" as const};

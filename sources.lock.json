@@ -951,7 +951,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "4efde34bd5fc27a35c6fda161ed344807069d552531c902f0cd47f53350f5f03",
+      "sha256": "94920b1fec58df8b73ee4debae4bf7a75cc0d2910dc878c23b436592a99bd2a2",
       "executable": false
     },
     "DEMO.md": {
@@ -5643,7 +5643,7 @@
       "executable": false
     },
     "src/agent-door/event-words.ts": {
-      "sha256": "56b524eafa24bfe99c47b95b4bc5df8c9f03f5620d517cc3dffb3ecaa9c6f19a",
+      "sha256": "54c2893ce20f19ee800e62cee1f1f9aedb5b97036dfb91e05364064276af3ae8",
       "executable": false
     },
     "src/agent-door/host-exception.ts": {
@@ -5727,7 +5727,7 @@
       "executable": false
     },
     "src/agent-door/README.md": {
-      "sha256": "526badee247bf3551842b611920c030c3d17ca116a332e285144d00824858e25",
+      "sha256": "70a9811a86ed6074c769e94755052851fa3fd5d88a840470186d37daa07f1ae9",
       "executable": false
     },
     "src/agent-door/refusals.ts": {
@@ -7891,7 +7891,7 @@
       "executable": false
     },
     "src/core/features/payments/entitlements.ts": {
-      "sha256": "cb6260803bf0b115dffd3ecc2f18df1081d644f741efb68a598c49e5ce4b94dc",
+      "sha256": "0b89424b16be8c61b6a13c679f296ea4b4bc250d8c7a4ea9cc6eecc6a78a3304",
       "executable": false
     },
     "src/core/features/payments/erasure.ts": {
@@ -9743,7 +9743,7 @@
       "executable": false
     },
     "tests/agent-door/approval-mail.test.mjs": {
-      "sha256": "8f3a5cd486efbfc6782f72f35bbd7a7dac5674fb8390a1a44d5840cc08ac9767",
+      "sha256": "10d739eea41b549be96e3891defa46941ef4f67854aff23e2ca6b6a797a3796d",
       "executable": false
     },
     "tests/agent-door/arguments.test.mjs": {
