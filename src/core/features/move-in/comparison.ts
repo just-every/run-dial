@@ -72,6 +72,7 @@ export function compareHistory(history:History,rules:Map<string,EventRules>,zone
    // What the business enters itself, a walk-in among it, needs neither the notice nor the booking window.
    const entered=refusals({enforceMinimumNotice:false,enforceHorizon:false});
    reasons.splice(0,reasons.length,...(createdAt?refusals({}):entered));byHand=reasons.length>0&&!entered.length;
+   if(entered.length&&entered.every(reason=>reason==='date_override')){reasons.length=0;doubts.push('That day is closed or has hours of its own, and nothing here says since when. A visit booked before you close a day stays in Dial; one tried afterwards is refused.');}
    const {beforeBufferMinutes:before,afterBufferMinutes:after}=input.constraints,occupied=(value:string,shift:number)=>new Date(Date.parse(value)+shift*60000).toISOString();
    const placed={startAt:occupied(start,-before),endAt:occupied(end,after)},blockers=claims.filter(({claim})=>meets(placed.startAt,placed.endAt,claim.startAt,claim.endAt));
    if(blockers.length&&blockers.every(item=>!item.certain)&&reasons.every(reason=>reason==='dial_booking'||reason==='buffer')){reasons.length=0;doubts.push('It meets another visit that cannot be judged.');}

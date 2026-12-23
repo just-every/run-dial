@@ -8,7 +8,9 @@ export const visits = [
   { id: "walk-in", start: "2026-11-04T10:00", made: "2026-11-04T10:05", dial: /^Refused on the booking page: .*minimum notice\. You could still have entered it yourself$/, better: null, note: /Written down after it began/ },
   { id: "by-phone", start: "2026-11-05T10:00", made: "2026-11-05T09:20", dial: /^Refused on the booking page: .*entered it yourself$/, better: null, note: /40 minutes ahead.*does not say whether the client or the business/ },
   { id: "late-start", start: "2026-11-06T16:30", made: "2026-11-06T16:00", dial: /^Refused: outside .*minimum notice$/, better: "old" },
+  { id: "closed-since", start: "2026-11-09T10:00", made: "2026-10-20T12:00", dial: /^Not known$/, better: null, note: /nothing here says since when/ },
 ];
+const closed = "2026-11-09";
 const weekdays = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
 const csv = rows => `${rows.map(row => row.join(",")).join("\n")}\n`;
 
@@ -16,7 +18,7 @@ export function deskFiles(rows = visits) {
   return Object.entries({
     "source.json": JSON.stringify({ version: 1, accountId: "still-water", name: "Still Water Yoga", handle: "still-water", timezone: "Europe/London", capturedAt: "2026-12-02T09:00:00.000Z" }),
     "event-types.csv": csv([["id", "title", "slug", "duration", "description", "color", "listed", "location_type", "location_value"], ["class", "Private class", "private-class", 60, "", "#336699", "true", "in_person", "12 Mill Lane"]]),
-    "availability.csv": csv([["event_type_id", "kind", "day", "start", "end"], ...weekdays.map(day => ["class", "weekly", day, "09:00", "17:00"])]),
+    "availability.csv": csv([["event_type_id", "kind", "day", "start", "end"], ...weekdays.map(day => ["class", "weekly", day, "09:00", "17:00"]), ["class", "date", closed, "", ""]]),
     "bookings.csv": csv([["id", "event_type_id", "title", "start", "end", "created_at", "name", "email", "timezone", "location_type", "location_value", "status", "answers"],
       ...rows.map(row => [row.id, "class", "Private class", at(row.start), new Date(Date.parse(at(row.start)) + 3_600_000).toISOString(), at(row.made), "Pat Visitor", row.email ?? `${row.id}@example.invalid`,
         "Europe/London", "in_person", "12 Mill Lane", row.status ?? "confirmed", ""])]),
