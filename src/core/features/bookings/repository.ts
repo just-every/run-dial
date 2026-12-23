@@ -27,6 +27,7 @@ import { cancelledManageLinkStatements, type FirstManageLink } from "./first-man
 import { reasonUntold } from "./reason-told";
 import type { ClientMailKind, WordsOf } from "../delivery/mail";
 import { moveToSourceTime } from "./source-move";
+import { toolActorId, type BookingTool } from "./tool-actor";
 import { blockedProbe, holdAdmission, nonceAdmission, slotClaimGuard } from "./claim-guard";
 import { activeHoldIntervals, paymentHoldPredicate, PaymentsRepository } from "../payments";
 import type { BookingClaim, BookingEmail, BookingRecord, BookingSelection } from "./types";
@@ -349,11 +350,13 @@ export class BookingsRepository {
   }
 
   /** `money` holds PAY-003's pending refund or fee movements, each conditioned on this cancellation winning.
+   * `inviteeTerms` marks a tool's cancellation, which API-003 holds to the invitee's own time limits and credit rules.
    * `link` is the private link the client's mail carries when none was ever mailed. */
-  async cancel(booking: BookingRecord, actor: { type: "invitee" | "operator" | "calendar_provider" | "system"; id?: string }, reason: string | undefined, now: string, emails: BookingEmail[], money: D1PreparedStatement[] = [], delegation?: BookingDelegation, link?: FirstManageLink) {
+  async cancel(booking: BookingRecord, actor: { type: "invitee" | "operator" | "calendar_provider" | "system"; id?: string; inviteeTerms?: true }, reason: string | undefined, now: string, emails: BookingEmail[], money: D1PreparedStatement[] = [], delegation?: BookingDelegation, link?: FirstManageLink) {
     if (booking.state === "cancelled") return booking;
     const guard = delegatedGuard(delegation, "canceled", booking);
-    const policy = actor.type === "invitee" || delegation && !delegation.pastClientLimit ? inviteeChangePolicyPredicate({ bookingId: booking.id, action: "cancel", now }) : { sql: "1", params: [] };
+    const inviteeTerms = actor.type === "invitee" || actor.inviteeTerms === true;
+    const policy = inviteeTerms || delegation && !delegation.pastClientLimit ? inviteeChangePolicyPredicate({ bookingId: booking.id, action: "cancel", now }) : { sql: "1", params: [] };
     // This transaction deliberately selects `current_occurrence_id` after it wins the
     // cancellation update. A concurrent reschedule therefore cancels its replacement,
     // instead of closing the stale occurrence supplied by the caller.
@@ -385,7 +388,7 @@ export class BookingsRepository {
         ON CONFLICT(idempotency_key) DO NOTHING`)
         .bind(createId(), `booking:${booking.id}:occurrence:`, now, now, now, booking.id, now),
       ...(delegation?.silent ? [] : cancellationOutboxStatements(this.binding, booking.id, emails, now)),
-      ...restoreEntitlementStatements(this.binding,booking.id,now,actor.type!=="invitee"),
+      ...restoreEntitlementStatements(this.binding,booking.id,now,!inviteeTerms),
       closeCalendarConflicts(this.binding, booking.id, now),
       ...money,
     ];
@@ -408,6 +411,7 @@ export class BookingsRepository {
     now: string;
     calendarPayload: Record<string, unknown> | undefined;
     emails: BookingEmail[];
+    tool?: BookingTool;
   }): Promise<"rescheduled" | "slot_taken"> {
     const policy = inviteeChangePolicyPredicate({ bookingId: input.booking.id, action: "reschedule", now: input.now });
     const occurrenceId = createId();
@@ -430,7 +434,7 @@ export class BookingsRepository {
       this.binding.prepare("UPDATE booking_occurrences SET is_current = 1 WHERE id = ? AND EXISTS (SELECT 1 FROM booking_occurrences WHERE id = ? AND is_current = 0 AND state = 'rescheduled')").bind(occurrenceId, input.booking.occurrence.id),
       this.binding.prepare("UPDATE bookings SET state = 'rescheduled', current_occurrence_id = ?, invitee_timezone = ?, calendar_required = ?, calendar_state = 'pending', updated_at = ? WHERE id = ? AND EXISTS (SELECT 1 FROM booking_occurrences WHERE id = ? AND is_current = 1)").bind(occurrenceId, input.selection.inviteeTimezone, input.calendarPayload ? 1 : 0, input.now, input.booking.id, occurrenceId),
       this.binding.prepare("UPDATE booking_presentation SET browser_timezone=?,updated_at=? WHERE booking_id=? AND EXISTS (SELECT 1 FROM booking_occurrences WHERE id=? AND is_current=1)").bind(input.selection.inviteeTimezone, input.now, input.booking.id, occurrenceId),
-      this.binding.prepare("INSERT INTO booking_history (id, booking_id, occurrence_id, action, actor_type, actor_id, previous_start_at, new_start_at, reason, created_at) SELECT ?, ?, ?, 'rescheduled', 'invitee', NULL, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM booking_occurrences WHERE id = ? AND is_current = 1)").bind(createId(), input.booking.id, occurrenceId, input.booking.occurrence.startAt, input.selection.startAt, input.reason ?? null, input.now, occurrenceId),
+      this.binding.prepare("INSERT INTO booking_history (id, booking_id, occurrence_id, action, actor_type, actor_id, previous_start_at, new_start_at, reason, created_at) SELECT ?, ?, ?, 'rescheduled', ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM booking_occurrences WHERE id = ? AND is_current = 1)").bind(createId(), input.booking.id, occurrenceId, input.tool ? "system" : "invitee", input.tool ? toolActorId(input.tool) : null, input.booking.occurrence.startAt, input.selection.startAt, input.reason ?? null, input.now, occurrenceId),
       this.binding.prepare("UPDATE booking_manage_tokens SET expires_at = ?, updated_at = ? WHERE booking_id = ? AND rotated_at IS NULL AND invalidated_at IS NULL AND EXISTS (SELECT 1 FROM booking_occurrences WHERE id = ? AND is_current = 1)").bind(new Date(Date.parse(input.selection.startAt) + 90 * 86400000).toISOString(), input.now, input.booking.id, occurrenceId),
       ...outboxStatements(this.binding, input.booking.id, occurrenceId, input.calendarPayload ? { ...input.calendarPayload, occurrenceId } : undefined, input.emails, input.now),
       this.binding.prepare("UPDATE booking_nonces SET consumed_at = ?, payload_hash = ?, result_booking_id = ? WHERE id = ? AND nonce_hash = ? AND consumed_at IS NULL AND EXISTS (SELECT 1 FROM booking_occurrences WHERE id = ? AND is_current = 1)").bind(input.now, input.payloadHash, input.booking.id, input.nonceId, input.nonceHash, occurrenceId),

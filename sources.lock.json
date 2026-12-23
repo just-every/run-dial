@@ -951,7 +951,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "7569dc021e0c5737ff3251a802d267982723522e8849e19dba27ecd08eac4e2b",
+      "sha256": "4efde34bd5fc27a35c6fda161ed344807069d552531c902f0cd47f53350f5f03",
       "executable": false
     },
     "DEMO.md": {
@@ -6619,7 +6619,7 @@
       "executable": false
     },
     "src/core/features/bookings/repository.ts": {
-      "sha256": "df8ad03bc674a71bd572c0f28e11e769b7666d7a4adf3de2035b5d2559081d66",
+      "sha256": "f89afe01777c8cb6d16e10760e22d44b8332a3f06d6ba1ee03ac9bab2001e02d",
       "executable": false
     },
     "src/core/features/bookings/reschedule-request-mail.ts": {
@@ -6643,11 +6643,15 @@
       "executable": false
     },
     "src/core/features/bookings/service.ts": {
-      "sha256": "2296b338c654576d9ee22a750a2ad814c37a0953f48526a2b91883fe46bc3342",
+      "sha256": "379042d3996092d3446b8baaac278ce5252cd2959dd0ef80c901080f34bf4de1",
       "executable": false
     },
     "src/core/features/bookings/source-move.ts": {
       "sha256": "dbc8d3195cb1f40a60a24e2ac8ab199ecc16ef34647e8036a84a2611c7519c1a",
+      "executable": false
+    },
+    "src/core/features/bookings/tool-actor.ts": {
+      "sha256": "40be01f915b9eecef6c0dcbf85a38d77113507478d4c97354cb91f76990695ee",
       "executable": false
     },
     "src/core/features/bookings/types.ts": {
@@ -6679,7 +6683,7 @@
       "executable": false
     },
     "src/core/features/bookings/ui/booking-history.tsx": {
-      "sha256": "a3f83527821fc65f5f51c721fc1806f097c87f30042b9dcf3365643580e8b3ab",
+      "sha256": "a48614760fd689636691c0c5250ee9bb86d4d7537540e8021924f3cf6dee787a",
       "executable": false
     },
     "src/core/features/bookings/ui/booking-money.tsx": {
@@ -8159,7 +8163,7 @@
       "executable": false
     },
     "src/core/features/public-api/routes.ts": {
-      "sha256": "1d3cbaa83dfd6ac14a936464d0a673707c5a18970c3e49194ccd682aff9ef887",
+      "sha256": "58ad2a28c6408d05bb08e14fd845aa44df54913f0c104535f1b78c8e3771c160",
       "executable": false
     },
     "src/core/features/public-api/spec.ts": {
@@ -11839,7 +11843,7 @@
       "executable": false
     },
     "tests/public-api/journey.mjs": {
-      "sha256": "d132cbc3a2d4e240896207a18f6c30d28da6fd572e1cafdfd94a0430cf50b0d6",
+      "sha256": "243d397e384aa18452d56977ef4a1c654e704d76a230b1c3d8a4ccdf66c9aaa4",
       "executable": false
     },
     "tests/public-api/resources.mjs": {
