@@ -8,12 +8,14 @@ export type ImportedBooking={id:string;state:string;startAt:string;originalStart
 /** Opaque Dial booking ids and source instants only: no personal data in the plan. */
 export type SourceDifference={bookingId:string;kind:DifferenceKind;sourceStartAt:string|null;sourceEndAt:string|null};
 
-export async function importedBookings(db:D1Database):Promise<ImportedBooking[]>{
+/** The bookings that came with one old account: a capture of another account says nothing about them. */
+export async function importedBookings(db:D1Database,account:string):Promise<ImportedBooking[]>{
  return (await db.prepare(`SELECT b.id,b.state,b.invitee_email AS inviteeEmail,current.start_at AS startAt,original.start_at AS originalStartAt,original.end_at AS originalEndAt
   FROM move_in_targets t JOIN bookings b ON b.id=t.id
   JOIN booking_occurrences current ON current.id=b.current_occurrence_id
   JOIN booking_occurrences original ON original.booking_id=b.id AND original.sequence=0
-  WHERE t.kind='booking' ORDER BY current.start_at,b.id`).all<ImportedBooking>()).results;
+  WHERE t.kind='booking' AND NOT EXISTS (SELECT 1 FROM ik_provenance p JOIN move_in_captures c ON c.job_id=p.job_id JOIN move_in_captures other ON other.source_handle=c.source_handle AND other.mode='first'
+   WHERE p.destination='dial' AND p.target_kind='booking' AND p.target_id=b.id AND p.reversed=0 AND c.source_handle<>?) ORDER BY current.start_at,b.id`).bind(account).all<ImportedBooking>()).results;
 }
 
 const iso=(value:string)=>new Date(value).toISOString();

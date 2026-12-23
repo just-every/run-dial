@@ -240,9 +240,10 @@ types to somebody else, with all their bookings:
 what each person gets; check it against what you know before you say yes. An event type
 that has moved in keeps its person, and later catch-ups remember the rest. An added
 person's hours come along only when their time zone in Dial is the old schedule's zone.
-Dial takes one old account. People who each had an account of their own cannot all be
-moved in: enter the other person's visits with `dial.bookings.create`, or close those
-times on each of their event types. Settings, Move in fills the first person's calendar.
+People who each had an account of their own move in one after the other: preview and
+prepare each account's files with its `person`. The files must name accounts with
+different handles. A later capture of an account goes to the same person and touches no
+other calendar. Settings, Move in fills the first person's calendar.
 
 Calendly's responses have no
 list of people who asked not to be contacted. Give that list to your agent, and

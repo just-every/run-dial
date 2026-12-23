@@ -58,8 +58,9 @@ export async function savedHistory(db:D1Database,context:D1ImportContext):Promis
  for(const {id} of jobs){
   const {plan}=await stored(id,context),facts=captureFacts(plan),{data,unjudged:odd}=await captured(plan),seen=facts.capturedAt??facts.asOf;
   const metadata=plan.entries.find(entry=>entry.source.kind==='metadata')?.source.payload as {raw?:Raw&{zone?:string}}|undefined;
-  zone??=metadata?.raw?.zone;choices={...choices,...metadata?.raw?.choices};owners={...owners,...plannedOwners(plan)};erased+=plan.entries.filter(entry=>entry.erased).length;capturedAt=seen||capturedAt;
-  if(!user.length)user.push(...data.user);
+  // The comparison is the first person's, so another person's own account gives neither its zone nor its hours.
+  if(!facts.person)zone??=metadata?.raw?.zone;choices={...choices,...metadata?.raw?.choices,...(facts.person?{zone:choices.zone}:{})};owners={...owners,...plannedOwners(plan)};erased+=plan.entries.filter(entry=>entry.erased).length;capturedAt=seen||capturedAt;
+  if(!user.length&&!facts.person)user.push(...data.user);
   for(const row of data.event_types)events.set(row.uri,row);for(const row of data.schedules)schedules.set(row.uri,row);for(const row of data.event_availability)hours.set(row.event_type,row);
   for(const row of data.scheduled_events)if(row.created_at||!bookings.has(row.uri)){bookings.set(row.uri,row);if(seen)seenAt.set(row.uri,seen);}
   for(const row of data.invitees)invitees.set(row.uri,row);for(const uri of odd)unjudged.add(uri);

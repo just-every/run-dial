@@ -6,7 +6,7 @@ import { readFileSource } from '../../../../modules/import-kit/src/readers/index
 import { stableId, json, canonicalZone, safeText, type Choices, type NativeValue, type Snapshot, type Accounting } from './model';
 import { mapEvent } from './map-events';
 import { mapBooking } from './map-bookings';
-import { ownersOf, type Owner, type PlannedOwners } from './owners';
+import { ownersOf, personNamed, type Owner, type PlannedOwners } from './owners';
 import { identityOf } from './catch-up';
 import { sourceDifferences, type ImportedBooking } from './differences';
 import { captureFacts, schedulingUrl } from './facts';
@@ -14,13 +14,15 @@ import type { Difference } from './difference-report';
 /** A catch-up leaves every record it shares with an applied import out of its plan:
  * the import kit keeps one saved copy per source record, so those records are never
  * duplicated, overwritten or saved again, and their erasure never depends on a second copy. */
-export type CatchUp={known:Set<string>;imported:ImportedBooking[];/** Whose each old event type was in the earlier moves. */owners:PlannedOwners};
+export type CatchUp={known:Set<string>;imported:ImportedBooking[];/** The handle this old account first moved in under. */account:string;/** Whose each old event type was in the earlier moves. */owners:PlannedOwners};
 /** The capture's identity: its file names and digests, as the upload review binds them. */
 export const captureIdentity=(artifacts:Array<{name:string;sha256:string;size:number}>)=>sha256(canonicalJson(artifacts.map(a=>({name:a.name,sha256:a.sha256,size:a.size})).sort((a,b)=>a.name.localeCompare(b.name))));
 export async function planMoveIn(files:SavedFile[],choices:Choices,asOf:string,snapshot:Snapshot,context:D1ImportContext,secret:string,nonces:string[],catchUp?:CatchUp){
  if(!Number.isFinite(Date.parse(asOf)))throw new Error('Invalid as-of instant.');
  const {bundle,data,origins,capturedAt,losses}=await readSavedFiles(files);const user=data.user[0];
- const zone=canonicalZone(choices.zone??String(snapshot.profile?.timezone??user.timezone));if(!zone)throw new Error('Choose a valid IANA host timezone.');
+ // Whose files these are: their time zone is the one a saved schedule must fit. An event type given to somebody else uses that person's.
+ const named=choices.person===undefined?null:personNamed(snapshot.people,choices.person),host=named??snapshot.profile;
+ const zone=canonicalZone(choices.zone??String(host?.timezone??user.timezone));if(!zone)throw new Error('Choose a valid IANA host timezone.');
  const effects=new Map<string,TargetEffect>();
  const artifact=bundle.artifacts[0],capture=captureIdentity(bundle.artifacts);
  const pending:Array<{kind:string;sourceId:string;input:ReturnType<typeof json>}>=[];
@@ -36,15 +38,15 @@ export async function planMoveIn(files:SavedFile[],choices:Choices,asOf:string,s
   if(catchUp){pending.push({kind,sourceId,input});return;}
   bundle.records.push({namespace,kind,sourceId,payload:input,payloadHash:sha256(canonicalJson(input)),artifactHash:origin.sha256,location:{artifact:origin.name}});
  }
- const profileId=stableId(user.uri);const profileReason=snapshot.profile?`Existing host profile retained: name ${user.name} → ${snapshot.profile.name}; zone ${user.timezone} → ${snapshot.profile.timezone}; handle ${user.slug} → ${snapshot.profile.handle}.`:'Name, source scheduling handle and chosen timezone retained.';
+ const profileId=stableId(user.uri);const profileReason=host?`Existing ${named?'profile of this person':'host profile'} retained: name ${user.name} → ${host.name}; zone ${user.timezone} → ${host.timezone}; handle ${user.slug} → ${host.handle}.`:'Name, source scheduling handle and chosen timezone retained.';
  let profile:NativeValue|undefined;
- if(known('profile',user.uri)){alreadyHere.profile++;if(choices.zone&&zone!==snapshot.profile?.timezone)throw new Error('Change your saved host timezone in Profile before adopting that schedule zone.');}
+ if(known('profile',user.uri)){alreadyHere.profile++;if(choices.zone&&zone!==host?.timezone)throw new Error('Change your saved host timezone in Profile before adopting that schedule zone.');}
  else{
   if(!snapshot.profile){safeText(user.name,120,'Host name');if(!/^[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(user.slug)||user.slug.length>80)throw new Error('Source handle is invalid; save a valid Dial host profile first.');profile={tables:{host_profiles:[{id:profileId,singleton_key:'default',handle:user.slug,name:user.name,title:'',biography:'',timezone:zone,created_at:asOf,updated_at:asOf}],profile_focus_areas:[],social_proof_entries:[]}};}
-  else if(choices.zone&&zone!==snapshot.profile.timezone)throw new Error('Change your saved host timezone in Profile before adopting that schedule zone.');
+  else if(choices.zone&&zone!==host?.timezone)throw new Error('Change your saved host timezone in Profile before adopting that schedule zone.');
   record('profile',user.uri,user,[{kind:'profile',sourceId:user.uri,name:user.name,outcome:profile?'imported':'skipped',reason:profileReason}],profile);
  }
- const events=new Map<string,NativeValue>(),ownerOf=ownersOf(data,choices,snapshot,catchUp?.owners),zoneOf=({person}:Owner)=>canonicalZone(person?.timezone)??zone;
+ const events=new Map<string,NativeValue>(),ownerOf=ownersOf(data,choices,snapshot,catchUp?.owners),zoneOf=({person}:Owner)=>canonicalZone(person?.timezone??(named?String(snapshot.profile?.timezone):undefined))??zone;
  for(const raw of data.event_types){
   const payload={event:raw,schedules:data.event_availability.filter(s=>s.event_type===raw.uri)};
   if(known('event',raw.uri)){
@@ -83,7 +85,7 @@ export async function planMoveIn(files:SavedFile[],choices:Choices,asOf:string,s
  const metadataId=sha256(canonicalJson(catchUp?['catch-up',capture,asOf]:bundle.artifacts.map(a=>({name:a.name,sha256:a.sha256}))));
  // Whose each old event type is, by id, so that the saved plan can say it whatever a handle means later.
  const owners:PlannedOwners=Object.fromEntries([...new Set([...data.event_types.map(type=>type.uri),...data.scheduled_events.map(event=>event.event_type)])].map(uri=>[uri,ownerOf(uri).person?.id??null]));
- record('metadata',metadataId,{asOf,zone,choices,...(Object.values(owners).some(Boolean)?{owners}:{}),mode:catchUp?'catch-up':'first',capture,capturedAt,sourceUser:{name:user.name,timezone:user.timezone,slug:user.slug},alreadyHere,links,differences},[]);
+ record('metadata',metadataId,{asOf,zone,choices,...(Object.values(owners).some(Boolean)?{owners}:{}),mode:catchUp?'catch-up':'first',...(catchUp?{account:catchUp.account}:{}),capture,capturedAt,sourceUser:{name:user.name,timezone:user.timezone,slug:user.slug},alreadyHere,links,differences},[]);
  if(catchUp){
   // The plan keeps an extract of only the records this catch-up reviews, plus the file that names the capture and no
   // visitor: Calendly's hash-only manifest or the templates' source.json. A single-file capture has neither.

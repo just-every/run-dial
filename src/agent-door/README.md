@@ -826,10 +826,11 @@ bookings are still theirs. Publish their events again and remake shared pages.
 ## Move a host in from another scheduler
 
 Moving in has its own scope, `dial:move-in`. A scope for reading or booking does
-not cover it. With several people, `person` says whose calendar the files fill, and
-`choices.people` gives single old event types to somebody else when one calendar was
-shared. Read `fills` back to the owner before the move. `dial.move_in.compare` looks at
-the first person's visits only. The files, the losses and the cutover order are in
+not cover it. With several people, `person` says whose calendar the files fill. People
+who each had an account of their own move in one after the other; when one calendar was
+shared, `choices.people` gives single old event types to somebody else. Read `fills`
+back to the owner before the move. `dial.move_in.compare` looks at the first person's
+visits only. The files, the losses and the cutover order are in
 [Moving in](../../docs/importing.md).
 
 Asked what would have happened if the company had already switched, call

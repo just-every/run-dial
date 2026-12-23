@@ -22,6 +22,13 @@ export async function describeDifferences(db:D1Database,items:Array<SourceDiffer
  });
 }
 
+/** The newest catch-up of each old account. Two people's accounts are caught up one after the other, and both stay open. */
+export async function latestCatchUps(db:D1Database){
+ return (await db.prepare(`SELECT c.job_id AS jobId,c.captured_at AS capturedAt,c.as_of AS asOf FROM move_in_captures c WHERE c.mode='catch_up'
+  AND NOT EXISTS(SELECT 1 FROM move_in_captures n WHERE n.mode='catch_up' AND n.source_handle=c.source_handle AND (n.recorded_at>c.recorded_at OR n.recorded_at=c.recorded_at AND n.rowid>c.rowid))
+  ORDER BY c.recorded_at DESC,c.rowid DESC`).all<{jobId:string;capturedAt:string|null;asOf:string}>()).results;
+}
+
 export async function storedDifferences(db:D1Database,jobId:string){
  const rows=(await db.prepare('SELECT booking_id AS bookingId,kind,source_start_at AS sourceStartAt,source_end_at AS sourceEndAt,decision FROM move_in_differences WHERE job_id=? ORDER BY rowid').bind(jobId).all<SourceDifference&{decision:'kept'|'released'|null}>()).results;
  return describeDifferences(db,rows);

@@ -7,7 +7,7 @@ import { activeHoldStates } from '../payments';
 import { personOfBooking, personOfEvent } from '../../shared/people-sql';
 import type { PeopleRepository } from '../host-profile';
 import { importTargets, plannedPerson, timeFree } from './targets';
-import { ownersOf, type PlannedOwners } from './owners';
+import { ownersOf, personNamed, type PlannedOwners } from './owners';
 import { planMoveIn, reportFromPlan, captureIdentity } from './planning';
 import { readSavedFiles, type SavedFile } from './source';
 import { reviewedApplication } from './application';
@@ -19,7 +19,7 @@ import { canonicalZone, type Choices, type Host, type NativeValue, type Row, typ
 import { captureMode } from './catch-up';
 import { importedBookings, type SourceDifference } from './differences';
 import { captureFacts, plannedOwners, recordFacts, forgetFacts } from './facts';
-import { describeDifferences, storedDifferences } from './difference-report';
+import { describeDifferences, latestCatchUps, storedDifferences } from './difference-report';
 import { agentReport } from './agent-report';
 import { compareHistory, nothingToCompare } from './comparison';
 import { savedHistory, comparedRules, comparedPeriod, type ComparedRange } from './comparison-source';
@@ -54,16 +54,19 @@ export class MoveInService{
  async preview(files:SavedFile[],choices:Choices,asOf:string,session:MoveInActor,uploadIdentity?:string,applying=false){
   const source=await readSavedFiles(files),context=importContext(this.db,session);
   await guardErasedInvitees(context.destination,source.data.invitees.map(invitee=>invitee.uri),this.db);
+  // The plan names an added person by id, and the first person by leaving them out.
+  const hosts=await this.hosts(),{person:given,...rest}=choices,person=given===undefined?null:personNamed(hosts,given)?.id??null;choices={...rest,...(person?{person}:{})};
   const previous=(await this.db.prepare("SELECT id,operation_key FROM ik_jobs WHERE principal_id=? AND destination='dial' ORDER BY rowid DESC").bind(session.id).all<{id:string;operation_key:string}>()).results;
   const identity=(artifacts:typeof source.bundle.artifacts)=>canonicalJson(artifacts.map(a=>({name:a.name,sha256:a.sha256,size:a.size})).sort((a,b)=>a.name.localeCompare(b.name)));
-  let existing:ImportPlan|undefined,operationKey:string|undefined,owners:PlannedOwners={};
-  for(const row of previous){await readD1ImportJob(row.id,context);const {job,plan}=await stored(row.id,context);if(job.state==='completed')owners={...plannedOwners(plan),...owners};if(identity(plan.source.artifacts)!==identity(source.bundle.artifacts)&&captureFacts(plan).capture!==captureIdentity(source.bundle.artifacts))continue;
+  let existing:ImportPlan|undefined,operationKey:string|undefined,owners:PlannedOwners={};const finished:ReturnType<typeof captureFacts>[]=[];
+  for(const row of previous){await readD1ImportJob(row.id,context);const {job,plan}=await stored(row.id,context),facts=captureFacts(plan);if(job.state==='completed'){owners={...plannedOwners(plan),...owners};finished.push(facts);}if(identity(plan.source.artifacts)!==identity(source.bundle.artifacts)&&facts.capture!==captureIdentity(source.bundle.artifacts))continue;
    if(plan.entries.some(e=>e.erased))throw new Error('This saved source contains erased personal data and cannot be replayed.');
    if(job.state==='undone'||job.state==='rolled_back'){
     const undo=await readD1ImportUndoReport(job.id,context,{limit:1000});
     if(undo.dispositions.some(item=>item.disposition==='retained'))throw new Error(`This import retained edited records or their required parents during undo. Reimport is blocked to preserve them. Open saved import ${job.id} to review retained conflicts; no new source copy was saved.`);
     continue;
    }
+   if(facts.person!==person)throw new Error("These files are already saved for another person's calendar. Undo that import first, or name that person. Nothing was saved.");
    existing=plan;operationKey=row.operation_key;break;
   }
   if(applying&&!uploadIdentity)throw new Error('Review an uploaded source before applying.');
@@ -71,8 +74,13 @@ export class MoveInService{
   const binding={owner:session.id,session:uploadSession(session),source:sha256(identity(source.bundle.artifacts)),asOf,generation,bookingCount:source.data.scheduled_events.length};
   const upload=uploadIdentity?await verifyUploadIdentity(uploadIdentity,this.secret,binding):await issueUploadIdentity(this.secret,{...binding,asOf:existing?reportFromPlan(existing).asOf:asOf});
   if(existing){const report=reportFromPlan(existing,'already here');report.items=report.items.map(item=>({...item,reason:`Already here. ${item.reason}`}));return {plan:existing,report,uploadIdentity:upload.identity,generation,operationKey};}
-  const mode=await captureMode(this.db,source.data);
-  const catchUp=mode.mode==='catch-up'?{known:mode.known,imported:await importedBookings(this.db),owners}:undefined;
+  const mode=await captureMode(this.db,source.data,person);
+  if(mode.mode==='catch-up'){
+   // New event types of a catch-up go to the person named, so a wrong name would put clients on the wrong calendar.
+   const before=finished.find(facts=>facts.handle===mode.account),whose=before&&before.person!==person?hosts.find(host=>before.person?host.id===before.person:host.first):undefined;
+   if(whose)throw new Error(`This old account moved in for ${whose.name}. Catch it up for the same person; an agent can give single event types to somebody else. Nothing was saved.`);
+  }
+  const catchUp=mode.mode==='catch-up'?{known:mode.known,account:mode.account,imported:await importedBookings(this.db,mode.account),owners}:undefined;
   const {plan}=await planMoveIn(files,choices,asOf,await this.snapshot(),context,this.secret,upload.nonces,catchUp);
   await guardErasedSources(plan,this.db);await reserveSourceContext(plan,context);
   return {plan,report:reportFromPlan(plan,'preview',await describeDifferences(this.db,captureFacts(plan).differences)),uploadIdentity:upload.identity,generation};
@@ -162,20 +170,21 @@ export class MoveInService{
   return described&&!described.resolved?{...described,sourceEndAt:row.sourceEndAt}:undefined;
  }
  async openDifferences(){
-  const latest=await this.db.prepare("SELECT job_id AS id FROM move_in_captures WHERE mode='catch_up' ORDER BY recorded_at DESC,rowid DESC LIMIT 1").first<{id:string}>();
-  return latest?(await storedDifferences(this.db,latest.id)).filter(item=>!item.resolved):[];
+  return (await Promise.all((await latestCatchUps(this.db)).map(({jobId})=>storedDifferences(this.db,jobId)))).flat().filter(item=>!item.resolved);
  }
  /** Every saved move with the fingerprint that names its reviewed plan. */
  async agentJobs(session:MoveInActor){return (await this.db.prepare("SELECT j.id AS jobId,j.fingerprint,j.state,j.checkpoint AS done,j.total,COALESCE(c.mode,'first') AS mode FROM ik_jobs j LEFT JOIN move_in_captures c ON c.job_id=j.id WHERE j.principal_id=? AND j.destination='dial' ORDER BY j.rowid DESC LIMIT 30").bind(session.id).all()).results;}
  /** What the applied captures hold that Dial does not: old links without a page here, and future times nobody may book. */
  async leftAtSource(session:MoveInActor,now:string){
   const jobs=(await this.db.prepare("SELECT id FROM ik_jobs WHERE principal_id=? AND destination='dial' AND state='completed' ORDER BY rowid DESC LIMIT 10").bind(session.id).all<{id:string}>()).results;
-  const existing=new Set((await this.db.prepare('SELECT id FROM event_types').all<{id:string}>()).results.map(row=>row.id)),links=new Set<string>();
+  const existing=new Set((await this.db.prepare('SELECT id FROM event_types').all<{id:string}>()).results.map(row=>row.id)),links=new Set<string>(),accounts=new Set<string>();
   // Newest capture first, and nothing a later one brought in after all.
   const seen=new Set((await this.db.prepare("SELECT id FROM move_in_targets WHERE kind='booking'").all<{id:string}>()).results.map(row=>row.id)),notHeld:Array<ReturnType<typeof agentReport>['notHeld'][number]&{capturedAt:string|null}>=[];
-  for(const [index,{id}] of jobs.entries()){
-   const {plan}=await stored(id,importContext(this.db,session)),report=await this.named(plan,reportFromPlan(plan));
-   if(!index)for(const link of captureFacts(plan).links)if(!existing.has(link.eventTypeId))links.add(link.url);
+  for(const {id} of jobs){
+   const {plan}=await stored(id,importContext(this.db,session)),report=await this.named(plan,reportFromPlan(plan)),facts=captureFacts(plan);
+   // The newest capture of each old account says which of its links are left.
+   if(!accounts.has(facts.handle))for(const link of facts.links)if(!existing.has(link.eventTypeId))links.add(link.url);
+   accounts.add(facts.handle);
    for(const item of report.notHeld){
     if(item.bookingId){if(seen.has(item.bookingId))continue;seen.add(item.bookingId);}
     if(!item.keepFreeUntil||item.keepFreeUntil>now)notHeld.push({...item,capturedAt:report.capturedAt});

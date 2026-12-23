@@ -6,14 +6,14 @@ import type { SourceDifference } from './differences';
 /** What a capture's plan records natively once applied: the capture itself, old
  * scheduling links and the differences list. Native rows travel in whole-install
  * archives and survive reload; the private plan that produced them does not. */
-export type CaptureFacts={mode:'first'|'catch-up';capture:string|null;handle:string;capturedAt:string|null;asOf:string;links:Array<{eventTypeId:string;url:string}>;differences:SourceDifference[]};
+export type CaptureFacts={mode:'first'|'catch-up';capture:string|null;/** The handle the old account first moved in under. */handle:string;/** The added person whose files these are, null for the first person. */person:string|null;capturedAt:string|null;asOf:string;links:Array<{eventTypeId:string;url:string}>;differences:SourceDifference[]};
 
 export function captureFacts(plan:ImportPlan):CaptureFacts{
- const metadata=(plan.entries.find(e=>e.source.kind==='metadata')?.source.payload as {raw?:Partial<CaptureFacts>&{asOf?:string;sourceUser?:{slug?:string}}}|undefined)?.raw??{};
+ const metadata=(plan.entries.find(e=>e.source.kind==='metadata')?.source.payload as {raw?:Partial<CaptureFacts>&{asOf?:string;account?:string;choices?:{person?:string};sourceUser?:{slug?:string}}}|undefined)?.raw??{};
  const user=(plan.entries.find(e=>e.source.kind==='profile')?.source.payload as {raw?:{slug?:string}}|undefined)?.raw??metadata.sourceUser;
  // Plans applied before catch-up existed carry no links; their event pages still name them.
  const links=metadata.links??plan.entries.filter(e=>e.source.kind==='event'&&e.effects.length&&!e.erased).flatMap(e=>{const url=schedulingUrl((e.source.payload as {raw?:{event?:unknown}}).raw?.event);return url?[{eventTypeId:stableId(e.source.sourceId),url}]:[];});
- return {mode:metadata.mode??'first',capture:metadata.capture??null,handle:user?.slug??'',capturedAt:metadata.capturedAt??null,asOf:metadata.asOf??'',links,differences:metadata.differences??[]};
+ return {mode:metadata.mode??'first',capture:metadata.capture??null,handle:metadata.account??user?.slug??'',person:metadata.choices?.person??null,capturedAt:metadata.capturedAt??null,asOf:metadata.asOf??'',links,differences:metadata.differences??[]};
 }
 /** Whose each old event type is in this plan. */
 export const plannedOwners=(plan:ImportPlan)=>(plan.entries.find(e=>e.source.kind==='metadata')?.source.payload as {raw?:{owners?:PlannedOwners}}|undefined)?.raw?.owners??{};
