@@ -10,6 +10,7 @@ import { Icon } from "../../../shared/drawing/icons";
 import { Badge, buttonClassName, noticeClassName } from "../../../app/ui/primitives";
 import { IndexHead, PageOnly, RecordBack, RecordLayout, RecordRow, RecordRows, countOf, recordTrail, useReturnFocus } from "../../../app/ui/record-layout";
 import { useRecordRead } from "../../../app/use-record-read";
+import { titleOf, useWhose } from "../../../app/use-whose";
 import { BookingBadge } from "./booking-detail";
 import { BookingRecordPage, useBookingRead, type BookingRead } from "./booking-record";
 import { bookingPageSize, hasBookingFilters, writeBookingFilters, type BookingFilters } from "./booking-filters";
@@ -54,6 +55,7 @@ function BookingList({ booking }: { booking: BookingRead }): React.JSX.Element {
   useEffect(() => { openRecord.current = booking.id; }, [booking.id]);
   const moveToPage = useCallback((nextPage: number) => navigate(filters, nextPage, true, undefined, openRecord.current), [filters, navigate]);
   const { bookings, totalCount, hostTimezone, loading, listError, load } = useBookingList(filters, page, moveToPage);
+  const whose = useWhose(eventTypes, bookings);
   // A client's "Open booking record" carries the client: its index is that client's bookings, under the client's name.
   const client = clientAddress(new URLSearchParams(searchStr).get("client") ?? undefined);
   const clientName = useRecordRead<ClientHistory>(open && client ? clientNamePath(client) : undefined).data?.name;
@@ -121,7 +123,7 @@ function BookingList({ booking }: { booking: BookingRead }): React.JSX.Element {
         {bookings.map(row => <RecordRow key={row.id} to="/app/bookings/$id" params={{ id: row.id }} search={previous => previous} state={recordTrail(list)} row={row.id} list={list} current={row.id === booking.id}>
           <div className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 ${open ? "" : bookingColumns}`}>
             <strong className="min-w-0 wrap-anywhere text-base leading-snug">{row.inviteeName}</strong>
-            <span className={`col-start-1 wrap-anywhere text-sm text-soft ${open ? "" : "xl:col-start-auto"}`}>{row.eventTitle}{row.imported ? " · Imported" : ""}</span>
+            <span className={`col-start-1 wrap-anywhere text-sm text-soft ${open ? "" : "xl:col-start-auto"}`}>{titleOf(row.eventTitle, whose(row))}{row.imported ? " · Imported" : ""}</span>
             <span className={`col-span-2 text-sm text-muted ${open ? "" : "xl:col-span-1"}`}>{timeRange(row.occurrence.startAt, row.occurrence.endAt, row.hostTimezone)}</span>
             <span className={`col-start-2 row-start-1 justify-self-end ${open ? "" : "xl:col-start-4"}`}>
               {row.state === "confirmed"

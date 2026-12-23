@@ -1,0 +1,87 @@
+import { z } from "zod";
+import type { ToolDefinition } from "../../modules/agent-door/types.ts";
+import type { AppServices } from "../core/app/services";
+import { hostDateFilterBounds } from "../core/features/bookings/operator-date-filters";
+import type { BookingRecord } from "../core/features/bookings/types";
+import { foldEmail } from "../core/features/erasure";
+import { hostDateSchema } from "../core/shared/scheduling";
+import { bookingReadClass, stateDigest } from "./booking-native-state";
+import { nativeTool, objectOutput } from "./native-tool";
+import { refusal } from "./refusals";
+import { resourceText } from "./resource-definition";
+
+const cents = (amount: string) => Math.round(Number(amount) * 100);
+const input = z.object({
+  fromDate: hostDateSchema.describe("The first day of visits, in the host profile's zone."),
+  throughDate: hostDateSchema.describe("The last day of visits, the same day for one evening."),
+  prices: z.array(z.object({
+    eventTypeId: z.string().length(26),
+    durationMinutes: z.number().int().min(5).max(480).optional().describe("Only when the price depends on the length."),
+    amount: z.string().regex(/^\d{1,7}(\.\d{1,2})?$/u).describe("What one visit costs, such as \"80.00\", without a currency sign. \"0\" for a free one."),
+  }).strict()).min(1).max(100).describe("The company's own prices. Dial does not know them. Ask if you were not told, and never read one from a guess."),
+  currency: z.string().regex(/^[A-Z]{3}$/u).describe("Such as EUR."),
+  taxable: z.boolean().describe("Whether sales tax applies to these visits: the company's own fact."),
+  dueInDays: z.number().int().min(0).max(365).describe("Days from the visit until the bill is due."),
+  limit: z.number().int().min(1).max(500).default(100),
+  offset: z.number().int().min(0).default(0),
+}).strict().refine(value => value.fromDate <= value.throughDate, { path: ["throughDate"], message: "The end must follow the start." });
+
+type Price = z.output<typeof input>["prices"][number];
+const day = (instant: string, timeZone: string) => new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(instant));
+const words = (date: string) => new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" }).format(new Date(date));
+const later = (date: string, days: number) => new Date(Date.parse(date) + days * 86_400_000).toISOString().slice(0, 10);
+/** One lasting ID for a client, in the characters billing systems take. Two addresses never share one: a bill would reach the wrong client. */
+const clientId = async (email: string) => {
+  const id = foldEmail(email).replace(/[^A-Za-z0-9.@-]/gu, sign => `:${sign.codePointAt(0)!.toString(16)}:`).replace("@", "_");
+  return id.length > 80 ? `${id.slice(0, 40)}:${(await stateDigest(id)).slice(-32)}` : id;
+};
+
+/** An exact length wins over the price for the event type. */
+const priceOf = (prices: Price[], { eventTypeId, durationMinutes }: BookingRecord) => {
+  const own = prices.filter(price => price.eventTypeId === eventTypeId);
+  return own.find(price => price.durationMinutes === durationMinutes) ?? own.find(price => price.durationMinutes === undefined);
+};
+
+/** Why a visit gets no bill here, or null when it took place and nothing has paid for it. */
+function unbilled({ state, payment, attendance, occurrence }: BookingRecord, now: number) {
+  if (state === "cancelled") return "cancelled";
+  if (Date.parse(occurrence.endAt) > now) return "not_yet";
+  if (!attendance) return "not_marked";
+  if (attendance.status === "no_show") return "no_show";
+  return payment ? "dial_payment" : null;
+}
+
+export function visitBillTool(services: AppServices): ToolDefinition {
+  return nativeTool({
+    name: "dial.bookings.to_bill", title: "Read visits ready to bill", scope: "dial:read", readOnly: true,
+    description: "Turn the visits marked attended between two days into bills, one for each, ready for another system. Mark who came with dial.bookings.attendance first. Each entry of bills has exactly the fields nectar.bills.propose takes: pass it on unchanged and add only an idempotency_key. Its reference comes from the booking and stays the same after a move or a repeat, so a visit is billed once however often you ask. others lists every other visit of those days with the reason it has no bill: not_marked still needs its outcome, no_price needs a price from you, dial_payment already has money in Dial, no_show and cancelled are yours to judge by the company's own rule. Covers everyone who takes bookings here. Dial bills nobody, sends nothing and keeps no price.",
+    input, outputSchema: objectOutput, classes: ["sensitive"], clauses: ["BOOK-004", "BOOK-011"], untrusted: true,
+    classify: args => bookingReadClass(args.limit),
+    async run({ fromDate, throughDate, prices, currency, taxable, dueInDays, limit, offset }, ctx) {
+      const profile = await services.hostProfile.getProfile();
+      if (!profile) throw refusal("host_profile_required");
+      const { bookings, totalCount } = await services.bookings.listForOperatorWithCount({ nativeHostOnly: true, limit, offset,
+        ...hostDateFilterBounds(fromDate, throughDate, profile.timezone) });
+      const today = day(new Date(ctx.now()).toISOString(), profile.timezone);
+      const read = await Promise.all(bookings.map(async booking => {
+        const price = priceOf(prices, booking), reason = unbilled(booking, ctx.now()) ?? (!price ? "no_price" : cents(price.amount) ? null : "free");
+        const date = day(booking.occurrence.startAt, booking.hostTimezone), host = booking.person?.name ?? profile.name;
+        const what = resourceText(booking.eventTitle), name = resourceText(booking.inviteeName);
+        if (reason) return { other: { bookingId: booking.id, eventTypeId: booking.eventTypeId, visit: what, with: host, date, client: name, reason,
+          ...(booking.cancelledAt ? { cancelledAt: booking.cancelledAt, startAt: booking.occurrence.startAt } : {}) } };
+        const amount = (cents(price!.amount) / 100).toFixed(2), due = later(date, dueInDays), id = `dial-visit-${booking.id}`;
+        const known = await services.clients.records.profile(booking.inviteeEmail);
+        return { bill: {
+          reference: id, source: { agreement: id, revision: 1, title: `${what}, ${name}, ${words(date)}`.slice(0, 200) },
+          customer: { external_id: await clientId(known?.email ?? booking.inviteeEmail), name, billing_email: booking.inviteeEmail }, currency,
+          lines: [{ description: `${what}, ${booking.durationMinutes} minutes, with ${host}, ${words(date)}`.slice(0, 200), amount, taxable }],
+          total: amount, due_date: due < today ? today : due,
+        } };
+      }));
+      const more = offset + bookings.length < totalCount;
+      return { result: { bills: read.flatMap(row => row.bill ? [row.bill] : []), others: read.flatMap(row => row.other ? [row.other] : []),
+        hostTimezone: profile.timezone, totalCount, limit, offset, more,
+        ...(taxable ? { tax: "The totals state no tax. Before you send a bill, add the tax the company told you, or say that it comes on top." } : {}) } };
+    },
+  });
+}

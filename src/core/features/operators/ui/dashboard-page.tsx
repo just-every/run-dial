@@ -1,4 +1,5 @@
 import { WorkspaceLoadState } from "../../../app/ui/route-load-error";
+import { titleOf, useWhose } from "../../../app/use-whose";
 import { useWorkspaceRead } from "../../../app/workspace-reads";
 import { useHostSetup } from "../../host-setup";
 import { SetupChecklist } from "../../host-setup";
@@ -38,12 +39,13 @@ export function DashboardPage() {
     });
     return () => { active = false; };
   }, []);
+  const whose = useWhose(eventTypes);
   const published = eventTypes?.filter((eventType) => eventType.status === "published").length ?? 0;
   return <div className="grid gap-5">
     <PageHeader title={profile ? `Welcome, ${profile.name.split(" ")[0]}.` : "Scheduling overview"} description={setup.state?.completedAt ? "Latest bookings and availability requests" : "Review live scheduling configuration and resolve the requirements that keep public booking unavailable."} art={<MiniDial size={56} />} actions={<Link to="/app/event-types/new" className={buttonClassName("primary", "workspace-action")}>New event type</Link>} />
     {profileError ? <WorkspaceLoadState error={profileError} /> : null}
     <div className="grid gap-5 xl:grid-cols-2">
-      <OverviewActivity />
+      <OverviewActivity whose={whose} />
     </div>
     <Card className="p-5 sm:p-6">
       <SectionHeading icon="calendar" title="Event types" description={eventTypes ? `${published} published of ${eventTypes.length} configured.` : eventError ? "Event types unavailable." : "Loading event types…"} action={<Link to="/app/event-types" className={`${textLinkClassName} ${phoneTapClassName} text-[15px]`}>Manage</Link>} />
@@ -53,7 +55,7 @@ export function DashboardPage() {
           className="grid min-w-0 content-start gap-2 rounded-xl border border-line-soft p-4 transition-colors hover:border-line hover:bg-row">
           <span className="flex items-center gap-2">
             <span aria-hidden="true" className="h-5 w-1 shrink-0 rounded-full" style={{ backgroundColor: eventType.color }} />
-            <strong className="min-w-0 wrap-anywhere text-base font-bold">{eventType.title}</strong>
+            <strong className="min-w-0 wrap-anywhere text-base font-bold">{titleOf(eventType.title, whose(eventType))}</strong>
           </span>
           <small className="wrap-anywhere text-sm text-soft">{eventType.durationMinutes} minutes · {eventType.locationLabel}</small>
           <span><Badge tone={eventType.status === "published" ? "success" : eventType.status === "disabled" ? "danger" : "warning"}>{eventType.status}</Badge></span>

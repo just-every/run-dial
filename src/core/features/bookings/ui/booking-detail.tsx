@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useDocumentInstant } from "../../../app/document-data";
 import { ExtensionSlot } from "../../../app/extensions";
+import { titleOf } from "../../../app/use-whose";
 import { Badge, Button, Input } from "../../../app/ui/primitives";
 import type { BookingRecord } from "../types";
 import { BookingChanges } from "./booking-changes";
@@ -27,7 +28,7 @@ export function BookingDetail({ booking, onChanged, onCancel, onAttendance, onEr
   // The attendance note (BOOK-011) is optional and goes in the same request as the mark; it never asks through a browser prompt.
   const mark = (status: "attended" | "no_show") => void onAttendance(booking.id, status, note.trim());
   return <article className="min-w-0" data-booking-detail={booking.id}>
-    <div className="flex flex-wrap items-start justify-between gap-4"><div className="min-w-0 break-words"><p className="text-xs font-bold uppercase tracking-[.12em] text-muted">{booking.eventTitle}</p><h1 className="mt-2 text-[34px] font-extrabold leading-[1.05] tracking-[-.02em] sm:text-[40px]">{booking.inviteeName}</h1><p className="mt-2 text-[15px] text-soft">{booking.inviteeEmail}</p><p className="mt-1 text-sm text-muted">Times in {booking.hostTimezone}</p></div><div className="flex flex-wrap gap-2">{booking.imported ? <Badge>Imported</Badge> : null}<BookingBadge state={booking.state} /></div></div>
+    <div className="flex flex-wrap items-start justify-between gap-4"><div className="min-w-0 break-words"><p className="text-xs font-bold uppercase tracking-[.12em] text-muted">{titleOf(booking.eventTitle, booking.person?.name)}</p><h1 className="mt-2 text-[34px] font-extrabold leading-[1.05] tracking-[-.02em] sm:text-[40px]">{booking.inviteeName}</h1><p className="mt-2 text-[15px] text-soft">{booking.inviteeEmail}</p><p className="mt-1 text-sm text-muted">Times in {booking.hostTimezone}</p></div><div className="flex flex-wrap gap-2">{booking.imported ? <Badge>Imported</Badge> : null}<BookingBadge state={booking.state} /></div></div>
     <dl className="mt-6 grid gap-x-6 gap-y-4 border-y border-line-soft py-5 sm:grid-cols-2">
       <Fact label={booking.inviteeTimezone === booking.hostTimezone ? "Time" : "Host time"} value={timeRange(booking.occurrence.startAt, booking.occurrence.endAt, booking.hostTimezone)} />
       {booking.inviteeTimezone !== booking.hostTimezone ? <Fact label="Invitee time" value={`${timeRange(booking.occurrence.startAt, booking.occurrence.endAt, booking.inviteeTimezone)} (${booking.inviteeTimezone})`} /> : null}

@@ -7,6 +7,7 @@ import { api, errorMessage } from "../../../api/client";
 import { useHydrated } from "../../../app/use-hydrated";
 import { PageHeader } from "../../../app/ui/page-header";
 import { Button, Card, Input, Select, buttonClassName, noticeClassName, PlainLink } from "../../../app/ui/primitives";
+import { titleOf, useWhose } from "../../../app/use-whose";
 import type { EventTypeRecord } from "../../event-types";
 import type { OperatorRequest } from "../../availability-requests";
 import { OperatorQuestion } from "./operator-question";
@@ -25,6 +26,7 @@ function CreateBookingForm({ requestId }: { requestId?: string }) {
   const [inviteeTimezone, setInviteeTimezone] = useState("UTC");
   const [hostTimezone, setHostTimezone] = useState<string | null>();
   const [events, setEvents] = useState<EventTypeRecord[]>();
+  const whose = useWhose(events);
   const [request, setRequest] = useState<OperatorRequest>();
   const [eventTypeId, setEventTypeId] = useState("");
   const [durationMinutes, setDurationMinutes] = useState<number>();
@@ -91,7 +93,7 @@ function CreateBookingForm({ requestId }: { requestId?: string }) {
     <Card className="max-w-3xl p-5 sm:p-6"><form onSubmit={(formEvent) => void create(formEvent)}>
       <fieldset disabled={!hydrated || !ready || saving} className="border-0 p-0">
         <div className="grid gap-4 sm:grid-cols-2">
-          <label className="grid gap-2 text-sm font-[650] text-ink">Event type<Select value={eventTypeId} onChange={(entry) => { setNotice(""); setEventTypeId(entry.target.value); setDurationMinutes(undefined); setLocationId(""); setLocationInput(""); setAnswers({}); }} disabled={Boolean(request)}>{events?.map((entry) => <option key={entry.id} value={entry.id}>{entry.title} · {entry.durationMinutes} min</option>)}</Select></label>
+          <label className="grid gap-2 text-sm font-[650] text-ink">Event type<Select value={eventTypeId} onChange={(entry) => { setNotice(""); setEventTypeId(entry.target.value); setDurationMinutes(undefined); setLocationId(""); setLocationInput(""); setAnswers({}); }} disabled={Boolean(request)}>{events?.map((entry) => <option key={entry.id} value={entry.id}>{titleOf(entry.title, whose(entry))} · {entry.durationMinutes} min</option>)}</Select></label>
           <label className="grid gap-2 text-sm font-[650] text-ink">Duration<Select value={durationMinutes ?? event?.durationMinutes ?? ""} onChange={entry => setDurationMinutes(Number(entry.target.value))}>{(event?.durationOptionsMinutes ?? (event ? [event.durationMinutes] : [])).map(value => <option key={value} value={value}>{value} minutes</option>)}</Select></label><label className="grid gap-2 text-sm font-[650] text-ink">Editing time zone<Select aria-label="Editing time zone" value={timezone} onChange={(entry) => { setNotice(""); if (selected) setStartLocal(localInput(selected, entry.target.value)); setTimezone(entry.target.value); setChoice(""); }}>{zones.map((zone) => <option key={zone}>{zone}</option>)}</Select></label>
           <label className="grid gap-2 text-sm font-[650] text-ink">Start time<Input type="datetime-local" step={60} value={startLocal} onChange={(entry) => { setNotice(""); setStartLocal(entry.target.value); setChoice(""); }} required /></label>
           <label className="grid gap-2 text-sm font-[650] text-ink">Invitee time zone<Select aria-label="Invitee time zone" value={inviteeTimezone} onChange={(entry) => { setNotice(""); setInviteeTimezone(entry.target.value); }}>{zones.map((zone) => <option key={zone}>{zone}</option>)}</Select></label>

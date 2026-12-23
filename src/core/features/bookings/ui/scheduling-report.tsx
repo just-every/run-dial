@@ -5,6 +5,7 @@ import { EmptyState } from "../../../app/ui/empty-state";
 import { PageHeader } from "../../../app/ui/page-header";
 import { Button, Card, Input, Select, buttonClassName, PlainLink } from "../../../app/ui/primitives";
 import { useHydrated } from "../../../app/use-hydrated";
+import { titleOf, useWhose } from "../../../app/use-whose";
 import { operatorDay } from "../../../shared/operator-format";
 import type { EventTypeRecord } from "../../event-types";
 import { countingNotes } from "../../reports/client";
@@ -16,7 +17,7 @@ const fieldLabel = "grid content-start gap-2 text-sm font-[650] text-ink";
 
 /** REPORT-001 inside the Bookings workspace: the same period and event-type filters, one card per figure. */
 export function SchedulingReportView({ filters, eventTypes, onChange }: { filters: BookingFilters; eventTypes: EventTypeRecord[]; onChange(change: Partial<BookingFilters>): void }) {
-  const hydrated = useHydrated();
+  const hydrated = useHydrated(), whose = useWhose(eventTypes);
   const [report, setReport] = useState<SchedulingReport>(), [error, setError] = useState(""), [loading, setLoading] = useState(true);
   const { from, to, eventTypeId } = filters;
   const load = useCallback(async () => {
@@ -35,7 +36,7 @@ export function SchedulingReportView({ filters, eventTypes, onChange }: { filter
     <Card className="p-4 sm:p-5"><fieldset disabled={!hydrated} aria-busy={!hydrated} className="grid min-w-0 gap-4 border-0 p-0 sm:grid-cols-2 xl:grid-cols-4">
       <label className={fieldLabel}>From date<Input type="date" value={from ?? report?.period.fromDate ?? ""} max={to} onChange={event => onChange({ from: event.currentTarget.value || undefined })} /></label>
       <label className={fieldLabel}>Through date<Input type="date" value={to ?? report?.period.throughDate ?? ""} min={from} onChange={event => onChange({ to: event.currentTarget.value || undefined })} /></label>
-      <label className={fieldLabel}>Event type<Select value={eventTypeId ?? "all"} onChange={event => onChange({ eventTypeId: event.currentTarget.value === "all" ? undefined : event.currentTarget.value })}><option value="all">All event types</option>{eventTypes.map(eventType => <option value={eventType.id} key={eventType.id}>{eventType.title}</option>)}</Select></label>
+      <label className={fieldLabel}>Event type<Select value={eventTypeId ?? "all"} onChange={event => onChange({ eventTypeId: event.currentTarget.value === "all" ? undefined : event.currentTarget.value })}><option value="all">All event types</option>{eventTypes.map(eventType => <option value={eventType.id} key={eventType.id}>{titleOf(eventType.title, whose(eventType))}</option>)}</Select></label>
       <div className="flex items-end"><Button type="button" variant="quiet" onClick={() => onChange({ from: undefined, to: undefined, eventTypeId: undefined })} disabled={!from && !to && !eventTypeId}>Last 30 days, all event types</Button></div>
     </fieldset></Card>
     {error || loading ? <WorkspaceLoadState error={error} label="Loading the report…" onRetry={() => { setError(""); return load(); }} /> : null}

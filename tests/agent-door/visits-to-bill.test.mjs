@@ -1,0 +1,71 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { errorCode } from "../../modules/agent-door/conformance/protocol.mjs";
+import { contract } from "../contract.mjs";
+import { eventInput } from "./native-owner.mjs";
+import { reportRuntime } from "./report-runtime.mjs";
+
+const zone = "Europe/Dublin", dayMs = 86_400_000;
+const dateOf = instant => new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(new Date(instant));
+const inWords = date => new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" }).format(new Date(date));
+const person = (handle, name) => ({ handle, name, timezone: zone, title: "Physiotherapist", biography: "Sports injuries.", focusAreas: [], socialProof: [] });
+
+contract(["BOOK-004", "BOOK-011", "AGENT-001"], "an evening's visits become one bill each: what took place, for both people, and nothing else", async () => {
+  const r = await reportRuntime({ async interceptMail() {} });
+  r.release();
+  const call = (tool, args = {}, scope = "dial:write") => r.privateTool(`dial.${tool}`, { ...args, ...(scope === "dial:read" ? {} : { idempotency_key: randomUUID() }) }, scope);
+  const ok = async (...given) => { const answer = await call(...given); assert.ok(!errorCode(answer) && answer.result.structuredContent, `${given[0]} ${JSON.stringify(answer.result ?? answer)}`); return answer.result.structuredContent; };
+  try {
+    await ok("profile.save", person("orla", "Orla Byrne"));
+    await ok("people.add", person("declan", "Declan Roche"));
+    const make = async (who, slug, title, durationMinutes) => {
+      const { id } = await ok("event.create", { ...eventInput(slug), title, durationMinutes, minimumNoticeMinutes: 0, person: who });
+      return id;
+    };
+    const first = await make("orla", "first", "First visit", 60), review = await make("declan", "review", "Short review", 20), other = await make("orla", "other", "Taping", 20);
+    await ok("delivery.check");
+    for (const id of [first, review, other]) await ok("event.publish", { id });
+    // Two days from now at noon UTC, so the whole day lies on one date there.
+    const noon = new Date(Date.now() + 2 * dayMs).setUTCHours(12, 0, 0, 0), at = minutes => new Date(noon + minutes * 60_000).toISOString();
+    const book = async (eventTypeId, minutes, name) => {
+      const { id } = await ok("bookings.create", { eventTypeId, startAt: at(minutes), inviteeTimezone: zone, name, email: `${name.toLowerCase().replace(" ", "+")}@example.invalid`, answers: {}, notify: false }, "dial:book");
+      return { id, occurrenceId: (await ok("bookings.read", { id }, "dial:read")).occurrence.id };
+    };
+    const ada = await book(first, 0, "Ada Lane"), bo = await book(review, 0, "Bo"), cy = await book(first, 60, "Cy"), ed = await book(other, 120, "Ed"), flo = await book(review, 120, "Flo");
+    await book(review, 60, "Di");
+    await ok("bookings.cancel", { ...flo, reason: "Cannot come", notify: false }, "dial:cancel");
+    // Ada moves half an hour on the same day. The bill's reference must not move with it.
+    await ok("bookings.reschedule", { ...ada, startAt: at(180), inviteeTimezone: zone, notify: false }, "dial:reschedule");
+    let date = dateOf(at(0));
+    const prices = [{ eventTypeId: first, amount: "80" }, { eventTypeId: review, amount: "35.5" }];
+    const evening = () => ok("bookings.to_bill", { fromDate: date, throughDate: date, prices, currency: "EUR", taxable: false, dueInDays: 14 }, "dial:read");
+    assert.deepEqual((await evening()).bills, [], "nothing is billed before it took place");
+
+    // Age only the synthetic visits, then mark them through the real end-time gate.
+    const aged = column => `${column}=strftime('%Y-%m-%dT%H:%M:%fZ',${column},'-3 days')`;
+    await r.db.prepare(`UPDATE booking_occurrences SET ${["start_at", "end_at", "occupied_start_at", "occupied_end_at"].map(aged).join(",")},host_date=date(host_date,'-3 days')`).run();
+    date = dateOf(new Date(noon - 3 * dayMs));
+    const due = new Date(Date.parse(date) + 14 * dayMs).toISOString().slice(0, 10);
+    const mark = (visit, status) => ok("bookings.attendance", { ...visit, status, previousMarkedAt: null }, "dial:attendance");
+    await mark({ id: ada.id, occurrenceId: (await ok("bookings.read", { id: ada.id }, "dial:read")).occurrence.id }, "attended"); await mark(bo, "attended"); await mark(cy, "no_show"); await mark(ed, "attended");
+    const answer = await evening();
+    const reference = `dial-visit-${ada.id}`;
+    assert.deepEqual(answer.bills.find(bill => bill.reference === reference), {
+      reference, source: { agreement: reference, revision: 1, title: `First visit, Ada Lane, ${inWords(date)}` },
+      customer: { external_id: "ada:2b:lane_example.invalid", name: "Ada Lane", billing_email: "ada+lane@example.invalid" }, currency: "EUR",
+      lines: [{ description: `First visit, 60 minutes, with Orla Byrne, ${inWords(date)}`, amount: "80.00", taxable: false }], total: "80.00", due_date: due,
+    });
+    assert.deepEqual(answer.bills.map(bill => [bill.customer.name, bill.total]).sort(), [["Ada Lane", "80.00"], ["Bo", "35.50"]]);
+    assert.match(answer.bills.find(bill => bill.customer.name === "Bo").lines[0].description, /with Declan Roche/u);
+    assert.deepEqual(answer.others.map(visit => [visit.client, visit.reason]).sort(), [["Cy", "no_show"], ["Di", "not_marked"], ["Ed", "no_price"], ["Flo", "cancelled"]]);
+    assert.ok(answer.others.find(visit => visit.client === "Flo").cancelledAt);
+    assert.equal(answer.more, false);
+    assert.deepEqual((await evening()).bills, answer.bills, "a repeat says the same");
+    // The owner's own list says whose visit each one is.
+    const post = async (path, body) => assert.equal((await r.api(path, { method: "POST", headers: { "X-Dial-Copy-Report": "1" }, body: JSON.stringify(body) })).status, 200, path);
+    await post(`/api/app/event-types/${first}/copy-report`, { url: `${r.origin}/book/orla/first` });
+    await post("/api/app/host-setup/complete", {});
+    const list = (await (await r.api("/app/bookings")).text()).replaceAll("<!-- -->", "");
+    assert.match(list, /Short review · Declan Roche/u);
+  } finally { await r.close(); }
+});

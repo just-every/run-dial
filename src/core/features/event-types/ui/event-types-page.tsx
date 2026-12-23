@@ -14,6 +14,7 @@ import { PageHeader } from "../../../app/ui/page-header";
 import { Button, Card, buttonClassName } from "../../../app/ui/primitives";
 import { Tooltip } from "../../../app/ui/tooltip";
 import { useHydrated } from "../../../app/use-hydrated";
+import { titleOf, useWhose } from "../../../app/use-whose";
 import { hostSetupChanged } from "../../host-setup";
 import type { EventTypeRecord } from "../repository";
 
@@ -22,7 +23,7 @@ export function EventTypesPage({ workspace = "/app" }: { workspace?: "/app" | "/
   const initialEvents = useWorkspaceRead<EventTypeRecord[]>("/api/app/event-types");
   const [eventTypes, setEventTypes] = useState<EventTypeRecord[] | undefined>(initialEvents);
   const [error, setError] = useState("");
-
+  const whose = useWhose(eventTypes);
   const [revision, setRevision] = useState(0);
   useEffect(() => {
     void api.api.app["event-types"].$get().then(async (response) => {
@@ -36,13 +37,13 @@ export function EventTypesPage({ workspace = "/app" }: { workspace?: "/app" | "/
       <PageHeader title="Event types" description="Create and maintain the booking experiences guests can select." actions={<Link to={`${workspace}/event-types/new`} className={buttonClassName()}>New event type</Link>} />
       {setup.error ? <p role="alert" className="rounded-[14px] bg-danger-wash p-3 text-sm leading-6 text-danger">{setup.error}</p> : null}
       {error && eventTypes !== undefined ? <WorkspaceLoadState error={error} onRetry={() => { setError(""); setRevision(value => value + 1); }} /> : null}
-      {eventTypes === undefined ? <WorkspaceLoadState error={error} label="Loading event types…" onRetry={() => { setError(""); setRevision(value => value + 1); }} /> : eventTypes.length === 0 ? <EmptyState title="No event types yet" description="Create your first event type to begin configuring availability and public booking." action={<Link to={`${workspace}/event-types/new`} className={buttonClassName()}>New event type</Link>} /> : <div className="grid gap-4">{eventTypes.map((eventType) => <EventTypeRow workspace={workspace} link={setup.state?.links.find((link) => link.eventTypeId === eventType.id)} eventType={eventType} key={eventType.id} />)}</div>}
+      {eventTypes === undefined ? <WorkspaceLoadState error={error} label="Loading event types…" onRetry={() => { setError(""); setRevision(value => value + 1); }} /> : eventTypes.length === 0 ? <EmptyState title="No event types yet" description="Create your first event type to begin configuring availability and public booking." action={<Link to={`${workspace}/event-types/new`} className={buttonClassName()}>New event type</Link>} /> : <div className="grid gap-4">{eventTypes.map((eventType) => <EventTypeRow title={titleOf(eventType.title, whose(eventType))} workspace={workspace} link={setup.state?.links.find((link) => link.eventTypeId === eventType.id)} eventType={eventType} key={eventType.id} />)}</div>}
       {workspace === "/app" && eventTypes ? <><OfferedTimesPanel events={eventTypes} /><BookingLinksPanel events={eventTypes} /></> : null}
     </div>
   );
 }
 
-function EventTypeRow({ eventType, link, workspace }: { workspace: "/app" | "/setup"; eventType: EventTypeRecord; link?: BookingLink }) {
+function EventTypeRow({ title, eventType, link, workspace }: { title: string; workspace: "/app" | "/setup"; eventType: EventTypeRecord; link?: BookingLink }) {
   const navigate = useNavigate(), hydrated = useHydrated(), inFlight = useRef(false);
   const [duplicating, setDuplicating] = useState(false), [error, setError] = useState("");
   const [actionsOpen, setActionsOpen] = useState(false);
@@ -65,7 +66,7 @@ function EventTypeRow({ eventType, link, workspace }: { workspace: "/app" | "/se
       <span aria-hidden="true" className="mt-1 h-10 w-2 shrink-0 rounded-full" style={{ backgroundColor: eventType.color }} />
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="text-[19px] font-[750] tracking-[-.01em]">{eventType.title}</h2>
+          <h2 className="text-[19px] font-[750] tracking-[-.01em]">{title}</h2>
           {status ? <span className="text-sm text-soft">{status}</span> : null}
         </div>
         <p className="mt-1 truncate text-sm leading-6 text-soft">{eventType.durationMinutes} minutes · {offeredLocations(eventType).map(location => location.label).join(" or ")} · {eventType.listed ? "Listed on profile" : "Unlisted link only"}</p>

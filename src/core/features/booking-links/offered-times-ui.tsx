@@ -3,6 +3,7 @@ import { operatorDateTime, operatorTimeRange } from "../../shared/operator-forma
 import { errorMessage } from "../../api/client";
 import { Button, Card, Input, Select, Textarea } from "../../app/ui/primitives";
 import { useHydrated } from "../../app/use-hydrated";
+import { titleOf, useWhose } from "../../app/use-whose";
 import type { EventTypeRecord } from "../event-types";
 import type { ProfileRecord } from "../host-profile";
 import { dateInZone, shiftHostDate, type PickerAvailability, type PickerSlot } from "../public-booking";
@@ -13,6 +14,7 @@ type CreatedOffer = { url: string; email: string };
 const fieldLabel = "grid gap-2 text-sm font-[650] text-ink";
 
 export function OfferedTimesPanel({ events }: { events: EventTypeRecord[] }) {
+  const whose = useWhose(events);
   const [host, setHost] = useState<Host>();
   const [profileError, setProfileError] = useState("");
   const [retry, setRetry] = useState(0);
@@ -50,7 +52,7 @@ export function OfferedTimesPanel({ events }: { events: EventTypeRecord[] }) {
     <p className="mt-2 text-sm text-soft">Pick up to 12 available times. Your recipient books one, and the other times are released.</p>
     {!eligible.length ? <p className="mt-4 text-sm">Publish an event type with automatic booking to offer times.</p> : <>
       <label className={`${fieldLabel} mt-5`}>Event type<Select value={selectedEvent?.id ?? ""} onChange={event => setEventId(event.target.value)}>
-        {eligible.map(event => <option key={event.id} value={event.id}>{event.title} · {event.durationMinutes} min</option>)}
+        {eligible.map(event => <option key={event.id} value={event.id}>{titleOf(event.title, whose(event))} · {event.durationMinutes} min</option>)}
       </Select></label>
       {profileError ? <div className="mt-4"><p role="alert" className="text-sm text-danger">{profileError}</p><Button type="button" variant="quiet" onClick={() => setRetry(value => value + 1)}>Retry profile</Button></div> : !host ? <p role="status" className="mt-4 text-sm text-soft">Loading host timezone…</p> : selectedEvent ? <OfferForm key={`${selectedEvent.id}:${host.handle}:${host.timezone}`} event={selectedEvent} host={host} onCreated={offer => { setCreated(offer); setCopyNotice(""); }} /> : null}
     </>}
