@@ -5,7 +5,7 @@ import type { SessionRecord } from '../operators';
 import { liveOffer } from '../booking-links';
 import { activeHoldStates } from '../payments';
 import { personOfBooking, personOfEvent } from '../../shared/people-sql';
-import { PeopleRepository } from '../host-profile/people';
+import type { PeopleRepository } from '../host-profile';
 import { importTargets, plannedPerson, timeFree } from './targets';
 import { ownersOf, type PlannedOwners } from './owners';
 import { planMoveIn, reportFromPlan, captureIdentity } from './planning';
@@ -34,7 +34,7 @@ export function importContext(db:D1Database,session:MoveInActor):D1ImportContext
  authorization:{principalId:session.id,predicate:()=>'agent' in session?{sql:running,params:[session.id]}:({sql:"EXISTS(SELECT 1 FROM oa_sessions s JOIN oa_operators o ON o.id=s.operator_id WHERE s.id=? AND o.id=? AND o.status='active' AND o.role IN ('owner','admin') AND s.operator_version=o.version AND s.revoked_at IS NULL AND s.expires_at>CAST(unixepoch('subsec')*1000 AS INTEGER))",params:[session.sessionId,session.id]})}};
 }
 export class MoveInService{
- constructor(private readonly db:D1Database,private readonly secret:string,private readonly origin:string){}
+ constructor(private readonly db:D1Database,private readonly secret:string,private readonly origin:string,private readonly people:Pick<PeopleRepository,'list'>){}
  async snapshot():Promise<Snapshot>{
   const profile=await this.db.prepare("SELECT * FROM host_profiles WHERE singleton_key='default'").first<Row>();
   const slugs=(await this.db.prepare('SELECT slug FROM event_types').all<{slug:string}>()).results.map(r=>r.slug);
@@ -48,9 +48,9 @@ export class MoveInService{
   const owners=new Map((await this.db.prepare('SELECT x.event_type_id AS event,p.id FROM api_event_hosts x JOIN api_hosts p ON p.id=x.host_id AND p.handle IS NOT NULL').all<{event:string;id:string}>()).results.map(row=>[row.event,row.id]));
   return {profile,slugs,busy,existing,events,owners,people:await this.hosts()};
  }
- private async hosts():Promise<Host[]>{return (await new PeopleRepository(this.db).list()).filter(person=>!person.removedAt);}
+ private async hosts():Promise<Host[]>{return (await this.people.list()).filter(person=>!person.removedAt);}
  /** The answer an agent acts on, with the names of the people its plan fills. */
- private async named(plan:ImportPlan,report:ReturnType<typeof reportFromPlan>){return agentReport(plan,report,await new PeopleRepository(this.db).list());}
+ private async named(plan:ImportPlan,report:ReturnType<typeof reportFromPlan>){return agentReport(plan,report,await this.people.list());}
  async preview(files:SavedFile[],choices:Choices,asOf:string,session:MoveInActor,uploadIdentity?:string,applying=false){
   const source=await readSavedFiles(files),context=importContext(this.db,session);
   await guardErasedInvitees(context.destination,source.data.invitees.map(invitee=>invitee.uri),this.db);
