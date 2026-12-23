@@ -174,7 +174,7 @@ export function compareHistory(history:History,rules:Map<string,EventRules>,zone
   ...(left.length?[`Left out: ${left.join('; ')}.`]:[]),
   'Appointments in other calendars and time blocked by hand are not in the records, so what a busy calendar would have refused, and what Dial would have offered over it, is not known.',
   `${starting?'The files do not hold the old notice, booking window, daily limit or start step. Where you have not set them in Dial, its starting settings were used, so those refusals change when you set them. ':'The files do not hold the old notice, booking window, daily limit or start step, so refusals follow what is set in Dial today. '}Hours are the old ones as last saved, or yours in Dial, read in ${zone}; earlier hours are not in the records.`,
-  'What the old service mailed, and when, is not in the records. A visit without a no-show mark is not proof that the client came.',
+  'What the old service mailed, and when, is not in the records. A visit without a no-show mark is not proof that the client came. Not looked at: prices, deposits, packages, receipts, text messages, and clients who asked for no reminders. Dial sends no texts, and has no setting that ends the reminders of one client and keeps their other mail.',
   'Clients who found no time and left are in no record, and a client Dial refused might have taken another time.',
  ];
  const forWhom=extra.who?` for ${extra.who}`:'';
