@@ -20,6 +20,7 @@ import { cardRequired, termsFromRow, termsSnapshot, validateTerms, type PaymentT
 import { dueNowTaxCents } from "../../shared/payment-terms";
 import { calculateTax, type BillingAddress } from "./tax";
 import { receiptOperators, receiptStatements } from "./receipts";
+import { refundUnbooked, unbookedNotices } from "./unbooked-payment";
 import type { PaymentSettings } from "./money-repository";
 import { verifyStripeSignature } from "./webhook-signature";
 import type { Admission } from "../../platform/public-admission";
@@ -271,10 +272,11 @@ export class PaymentsService {
   }
   private async confirm(hold: PaymentHold, paid: Record<string, unknown>, paymentIntentId: string | null, approval?:{id:string;operatorId:string;payment:ApprovalPayment}): Promise<WebhookResult> {
     if (hold.state === "confirmed") return { kind: "processed" };
-    if (!["held", "processing"].includes(hold.state) || !hold.claimJson || !hold.checkoutSessionId) return { kind: "processed" };
+    if (hold.state === "unbookable" || !hold.checkoutSessionId) return { kind: "processed" };
     // Dial confirms only the amount the invitee was shown, in USD; a setup confirms only a completed card setup.
     const setup = hold.kind === "setup";
     if (setup ? paid.mode !== "setup" || paid.status !== "complete" || typeof paid.setup_intent !== "string" : paid.amount_total !== hold.amountCents || paid.currency !== "usd") return { kind: "rejected" };
+    if (hold.state === "released" || !hold.claimJson) { if (!approval) await this.unbooked(hold, paymentIntentId, "paid_late"); return { kind: "processed" }; }
     if (!this.convert) throw new Error("Paid booking conversion is not configured");
     const claim = JSON.parse(hold.claimJson) as BookingClaim, now = nowIso(), money = claim.money;
     const card = money?.consent ? approval ? {accountId:hold.accountId,customerId:approval.payment.customerId,paymentMethodId:approval.payment.paymentMethodId} : await this.savedCard(hold, paid, paymentIntentId) : undefined;
@@ -297,9 +299,18 @@ export class PaymentsService {
     if (outcome !== "claimed") {
       const current = await this.repository.hold(hold.id);
       // A concurrent duplicate already confirmed it; otherwise the paid slot can no longer be booked.
-      if (current?.state !== "confirmed" && !approval) await this.repository.endHold(hold.id, "unbookable", outcome === "blocked" ? "invitee_blocked" : "slot_unavailable");
+      if (current?.state !== "confirmed" && !approval) await this.unbooked(hold, paymentIntentId, outcome === "blocked" ? "invitee_blocked" : "slot_unavailable");
     }
     return { kind: "processed" };
+  }
+
+  /** The time cannot be booked: what was paid goes back first, so a refund Stripe did not accept is tried again. */
+  private async unbooked(hold: PaymentHold, paymentIntentId: string | null, reason: string) {
+    if (hold.kind === "setup") { await this.repository.endHold(hold.id, "unbookable", reason); return; }
+    if (!paymentIntentId) throw new Error("A paid Checkout named no payment to refund");
+    await refundUnbooked(this.api(), hold, paymentIntentId);
+    const claim = hold.claimJson ? JSON.parse(hold.claimJson) as BookingClaim : undefined;
+    await this.repository.endHold(hold.id, "unbookable", reason, unbookedNotices(this.db, hold, claim, (await this.settings()).effectiveBusinessName, await receiptOperators(this.db)));
   }
 
   /** The saved card's references come from Stripe's own objects: the SetupIntent of a setup session, or the

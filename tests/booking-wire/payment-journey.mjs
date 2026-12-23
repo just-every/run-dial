@@ -184,6 +184,24 @@ snap = await state();
 assert.equal(snap.payment_holds.find(row => row.id === abandonedHold.id).state, "released");
 assert.equal(snap.bookings.filter(row => ["lapsed@dial.test", "abandoned@dial.test"].includes(row.invitee_email)).length, 0, "abandoned and expired payments create no booking");
 assert.equal((await data(`/api/public/payments/${abandoned.returnToken}`)).state, "released");
+// S3: a payment whose time can no longer be booked goes back in full, once, and both sides are told.
+const turned = await hold(second, 30, "refused@dial.test", "Refused Payer");
+const turnedHold = (await state()).payment_holds.find(row => row.state === "held");
+await data("/api/app/blocked-addresses", { kind: "email", value: "refused@dial.test" }, 201);
+for (const [sessionId, holdId, reason, payer, told] of [[turnedHold.checkout_session_id, turnedHold.id, "invitee_blocked", turned, ["operator@dial.test", "refused@dial.test"]], [abandonedHold.checkout_session_id, abandonedHold.id, "paid_late", abandoned, ["operator@dial.test"]]]) {
+  const paid = await data("/__fixtures/payments/pay", { sessionId });
+  await webhook(stripeEvent("checkout.session.completed", paid));
+  await webhook(stripeEvent("payment_intent.succeeded", { id: paid.payment_intent, object: "payment_intent", amount_received: 5000, currency: "usd", status: "succeeded", metadata: { dial_hold_id: holdId } }));
+  await deliver();
+  snap = await state();
+  assert.deepEqual(snap.payment_holds.filter(row => row.id === holdId).map(row => [row.state, row.ended_reason, row.claim_json]), [["unbookable", reason, null]]);
+  assert.deepEqual(snap.wire_calls.filter(row => row.method === "POST" && new URL(row.url).pathname === "/v1/refunds" && JSON.parse(row.body).payment_intent === paid.payment_intent).map(row => JSON.parse(row.body).amount), ["5000"], "the payment is refunded in full once");
+  const mails = snap.delivery_outbox.filter(row => row.idempotency_key.startsWith(`payment-unbooked:${holdId}:`));
+  assert.deepEqual(mails.map(row => [JSON.parse(row.payload_json).to, row.state]).sort(), told.map(to => [to, "succeeded"]));
+  assert.equal((await data(`/api/public/payments/${payer.returnToken}`)).state, "unbookable");
+}
+assert.equal(snap.bookings.filter(row => ["refused@dial.test", "abandoned@dial.test"].includes(row.invitee_email)).length, 0);
+checks.push("a payment for a time that can no longer be booked is refunded in full once; the payer and the owner are told by mail");
 checks.push("a lapsed 10-minute window expires the Stripe session and frees the slot; Stripe's checkout.session.expired releases an abandoned hold; neither creates a booking");
 
 // S4: reschedule keeps the amount paid; cancel keeps the payment record and states that Dial issues no refund.
@@ -204,7 +222,7 @@ assert.equal(cancelled.state, "cancelled"); assert.deepEqual(cancelled.payment, 
 await deliver();
 snap = await state();
 assert.equal(snap.booking_payments.length, 1);
-assert.deepEqual([snap.payment_movements.length, snap.wire_calls.filter(row => new URL(row.url).pathname === "/v1/refunds").length], [0, 0], "with no cancellation policy, Dial issues no automatic refund (PAY-003)");
+assert.deepEqual([snap.payment_movements.length, snap.wire_calls.filter(row => new URL(row.url).pathname === "/v1/refunds" && JSON.parse(row.body).payment_intent === paidSession.payment_intent).length], [0, 0], "with no cancellation policy, Dial issues no automatic refund (PAY-003)");
 const changeMail = bookingMail(snap, paidBookings[0].id).filter(mail => /^Rescheduled:|^Booking cancelled:/.test(mail.subject));
 assert.equal(changeMail.length, 4);
 for (const mail of changeMail) {

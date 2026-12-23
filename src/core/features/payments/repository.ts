@@ -91,10 +91,11 @@ export class PaymentsRepository {
     await this.db.prepare("UPDATE payment_holds SET state='processing', updated_at=? WHERE id=? AND state='held'").bind(nowIso(), holdId).run();
   }
 
-  /** Ending a hold frees its slot and drops the pending booking and payer details it carried. */
-  async endHold(holdId: string, state: "released" | "unbookable", reason: string) {
-    const result = await this.db.prepare(`UPDATE payment_holds SET state=?, ended_reason=?, claim_json=NULL, invitee_email_folded=NULL, checkout_url=NULL, updated_at=? WHERE id=? AND state IN ('held', 'processing')`)
-      .bind(state, reason, nowIso(), holdId).run();
+  /** Ending a hold frees its slot and drops the pending booking and payer details it carried. A released hold that
+   * was paid after all becomes unbookable. */
+  async endHold(holdId: string, state: "released" | "unbookable", reason: string, also: D1PreparedStatement[] = []) {
+    const [result] = await this.db.batch([this.db.prepare(`UPDATE payment_holds SET state=?, ended_reason=?, claim_json=NULL, invitee_email_folded=NULL, checkout_url=NULL, updated_at=? WHERE id=? AND (state IN ('held', 'processing') OR (state='released' AND ?='unbookable'))`)
+      .bind(state, reason, nowIso(), holdId, state), ...also]);
     return result.meta.changes > 0;
   }
 

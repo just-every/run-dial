@@ -951,7 +951,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "8fb6bf8a19654d151466b43e6ab20bea6764aca1928e13b19a8e19d9c5b61e85",
+      "sha256": "b29f405069eace60abc9f7230c6baa574e6dc405fac90e91fb51e9506517f7e9",
       "executable": false
     },
     "DEMO.md": {
@@ -7947,7 +7947,7 @@
       "executable": false
     },
     "src/core/features/payments/repository.ts": {
-      "sha256": "848d297c132f6157f001fa6307a0b3c4888b91562926e6b11d4dcf3fb1045c19",
+      "sha256": "827c4e5168d459c711401c189170a554dc21f65e03e25d81bb6298bbc4fc912f",
       "executable": false
     },
     "src/core/features/payments/routes.ts": {
@@ -7955,7 +7955,7 @@
       "executable": false
     },
     "src/core/features/payments/service.ts": {
-      "sha256": "143fdac33bcffc713ef7d2ee7c3928eeba0a76eaa8e09c59d500e9ef47b80ca4",
+      "sha256": "f101fb1490e6ec6c0974c0ad998940248d15ada23c9015d5eaace29aa72035cb",
       "executable": false
     },
     "src/core/features/payments/stripe-api.ts": {
@@ -8020,6 +8020,10 @@
     },
     "src/core/features/payments/ui/tax-settings.tsx": {
       "sha256": "ed8169a9b3801127d686e07b8ef668e6f84413c85e9a7eb726f7fe48db9cb45e",
+      "executable": false
+    },
+    "src/core/features/payments/unbooked-payment.ts": {
+      "sha256": "396b4ee2157cc2b573ba438805c4a683557c8c23951f25de5ea54fcf1f7ac792",
       "executable": false
     },
     "src/core/features/payments/webhook-signature.ts": {
@@ -8327,7 +8331,7 @@
       "executable": false
     },
     "src/core/features/public-booking/ui/payment-return-page.tsx": {
-      "sha256": "e54989fd81ef33a3dcbcb4b2aad978528bf51f7f7d04efb35b136ac9b6775cf5",
+      "sha256": "5c5cb36c85844c0c49bcc8e89a40601e86d5c1b5d16368329b7404d64038b6f8",
       "executable": false
     },
     "src/core/features/public-booking/ui/privacy-page.tsx": {
@@ -10543,7 +10547,7 @@
       "executable": false
     },
     "tests/booking-wire/payment-journey.mjs": {
-      "sha256": "dc788c593c5de30796c502a463cfc3ba892535436904c9b174852c78753f7355",
+      "sha256": "2d3c684b2d526393dca16222f2b89617c0a008c27b9209633b1d4f7da58d2eb9",
       "executable": false
     },
     "tests/booking-wire/payment-request.mjs": {
