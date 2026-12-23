@@ -208,7 +208,10 @@ checks.push("a lapsed 10-minute window expires the Stripe session and frees the 
 const options = await data(`/api/public/manage/${manage}/reschedule/availability?week=${future}&durationMinutes=60`);
 const moveTo = options.slots.find(slot => slot.startAt !== first && slot.startAt !== second).startAt;
 assert.deepEqual(options.durationOptionsMinutes, [30, 60], "a shorter, cheaper visit is covered by what was paid");
+const [agreedAt] = await slots(30), agreed = await data(`${book}/selection`, { startAt: agreedAt, inviteeTimezone: "UTC", durationMinutes: 30 }, 201);
 await call(`/api/app/event-types/${paid.id}/price`, { amountCents: 9500, durationPrices: [{ durationMinutes: 60, amountCents: 9000 }] }, 200, "PUT");
+const changedPrice = await data(`${book}/confirm`, { nonce: agreed.nonce, startAt: agreedAt, durationMinutes: 30, inviteeTimezone: "UTC", name: "Agreed Price", email: "agreed@dial.test", answers: {}, shownPriceCents: 5000, shownPaymentCents: 5000 }, 409);
+assert.equal(changedPrice.error.code, "payment_terms_changed", "a price changed after the client chose a time is shown again before anything is held");
 assert.deepEqual((await data(`/api/public/manage/${manage}/reschedule/availability?week=${future}`)).durationOptionsMinutes, [60], "a length that costs more than was paid is not offered");
 await call(`/api/public/manage/${manage}/reschedule/selection`, { startAt: moveTo, inviteeTimezone: "UTC", durationMinutes: 30 }, 400);
 await call(`/api/app/event-types/${paid.id}/price`, { amountCents: 5000, durationPrices: [{ durationMinutes: 60, amountCents: 9000 }] }, 200, "PUT");

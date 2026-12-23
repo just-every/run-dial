@@ -269,7 +269,7 @@ export class BookingsService {
       if(!this.payments || !quote || quote.saveCard || quote.taxRequired || paymentApproval.required)return {kind:"entitlement_refused",reason:"credit_payment_terms_unsupported",balance:0};
       const credit=await this.payments.entitlements.resolve(event.id,invitee.email,input.redemption.code,quote.snapshot.priceCents);
       if(credit.kind==='refused')return {kind:"entitlement_refused",reason:credit.reason,balance:credit.balance,...(credit.expiresAt?{expiresAt:credit.expiresAt}:{})};
-      if(input.shownPaymentCents!==undefined && input.shownPaymentCents!==credit.dueNowCents)return {kind:"payment_terms_changed"};
+      if(input.shownPaymentCents!==undefined && input.shownPaymentCents!==credit.dueNowCents || input.shownPriceCents!==undefined && input.shownPriceCents!==quote.snapshot.priceCents)return {kind:"payment_terms_changed"};
       entitlement={id:credit.id,units:credit.units,at:credit.at,freeWindowHours:quote.snapshot.freeWindowHours,discountCents:credit.discountCents};
       quote=credit.dueNowCents>0?{...quote,amountCents:credit.dueNowCents,mode:"payment",snapshot:{...quote.snapshot,priceCents:credit.dueNowCents,dueNowCents:credit.dueNowCents,balanceCents:0,depositCents:0}}:undefined;
     }
@@ -278,7 +278,8 @@ export class BookingsService {
     if (quote && this.payments) {
       const priced = quote.taxRequired ? await this.taxedQuote(quote, input.billingAddress, input.shownTaxCents, `event:${event.id}`) : { kind: "ready" as const, quote };
       if (priced.kind !== "ready") return paymentApproval.required && quote.mode==="payment" && priced.kind==="tax_changed" ? {kind:"payment_terms_changed"} : priced;
-      if (paymentApproval.required && quote.mode==="payment" && (input.shownPaymentCents!==priced.quote.amountCents || input.shownPriceCents!==priced.quote.snapshot.priceCents))return {kind:"payment_terms_changed"};
+      // The sums on the page are what the client agrees to: an approval always names them, any other confirmation when it sends them.
+      if (!entitlement && quote.mode==="payment" && (paymentApproval.required || input.shownPriceCents!==undefined) && (input.shownPaymentCents!==priced.quote.amountCents || input.shownPriceCents!==priced.quote.snapshot.priceCents))return {kind:"payment_terms_changed"};
       const approvalToken=paymentApproval.required ? await this.approvals.token(input.nonce) : undefined;
       const paid = await beginPaidConfirmation({ repository: this.repository, payments: this.payments, runtime: this.runtime, confirmationEmails: (manageToken, payment) => this.confirmationEmails({ profile, event, invitee, startAt: selection.slot.startAt, endAt: selection.slot.endAt, inviteeTimezone: input.inviteeTimezone, manageToken, bookingId, calendarRequired: selection.calendarRequired, payment }) },
         { claim: {...claimBase,entitlement}, nonce: input.nonce, handle: input.handle, slug: input.slug, quote: priced.quote, durationMinutes: selectedDuration, consent: quote.saveCard ? { version: cardConsentVersion(quote.snapshot) } : undefined,...(approvalToken?{approval:{windowHours:paymentApproval.windowHours,tokenHash:await hashToken(approvalToken,this.runtime.SESSION_SECRET),url:new URL(`/manage/${approvalToken}`,this.runtime.APP_URL).toString()}}:{}) });

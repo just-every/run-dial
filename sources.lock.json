@@ -951,7 +951,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "cd3fe44bb7b3d98b83a5a7498d7e22dbbdb75e2519022efc28d0048933d39edc",
+      "sha256": "7569dc021e0c5737ff3251a802d267982723522e8849e19dba27ecd08eac4e2b",
       "executable": false
     },
     "DEMO.md": {
@@ -6643,7 +6643,7 @@
       "executable": false
     },
     "src/core/features/bookings/service.ts": {
-      "sha256": "c15f81e02cb88353cdbcbf478244bf41c349d273eb64a7fc9c5e8f1b41bd3aa9",
+      "sha256": "2296b338c654576d9ee22a750a2ad814c37a0953f48526a2b91883fe46bc3342",
       "executable": false
     },
     "src/core/features/bookings/source-move.ts": {
@@ -8215,7 +8215,7 @@
       "executable": false
     },
     "src/core/features/public-booking/ui/booking-details-page.tsx": {
-      "sha256": "b1272e2ccc56042f7ba510d572d8aa662be1ce43c4ed797ea95bf86686fcb7c8",
+      "sha256": "7251add46d8145b4a924453f351af489a648dae2f2c80d18007c43c4bfeaa72b",
       "executable": false
     },
     "src/core/features/public-booking/ui/booking-location.tsx": {
@@ -10555,7 +10555,7 @@
       "executable": false
     },
     "tests/booking-wire/payment-journey.mjs": {
-      "sha256": "bf459032837d6d072e8be7226dd8e513403b9432493aadede834d88bb8863a57",
+      "sha256": "4dfe5fee1ad5b0d882e4fce1c243d002cda5a996aac88ab92c4c4beef95f4602",
       "executable": false
     },
     "tests/booking-wire/payment-request.mjs": {
