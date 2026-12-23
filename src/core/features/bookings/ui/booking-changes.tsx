@@ -114,7 +114,7 @@ function RescheduleForm({ booking, onChanged, onWorking }: Pick<Props, "booking"
     setWorking(true); onWorking(true); setNotice("");
     try {
       const response = await api.api.app.bookings[":id"].reschedule.$post({ param: { id: booking.id }, json: { startAt: selected, inviteeTimezone: booking.inviteeTimezone, reason: reason || undefined, overridePublishedAvailability: override, ...(beside ? { besideAnother: true } : {}) } });
-      if (!response.ok) { const refusal = await createRefusal(response); setNotice(refusal.message); setTaken(refusal.taken); return; }
+      if (!response.ok) { const refusal = await createRefusal(response); setNotice(refusal.message); setTaken(known => known || refusal.taken); return; }
       await onChanged();
     } catch { setNotice("Reschedule could not be checked. Refresh the booking before trying again."); }
     finally { setWorking(false); onWorking(false); }

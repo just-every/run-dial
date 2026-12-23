@@ -95,7 +95,7 @@ function CreateBookingForm({ requestId }: { requestId?: string }) {
       const response = await api.api.app.bookings.$post({ json: { ...payload, idempotencyKey: creationAttempt.current.key } });
       if (!response.ok) {
         const refusal = await createRefusal(response);
-        setNotice(`This booking cannot be created. ${refusal.message}`); setTaken(refusal.taken); setSameName(refusal.sameName);
+        setNotice(`This booking cannot be created. ${refusal.message}`); setTaken(known => known || refusal.taken); setSameName(known => refusal.sameName ?? known);
         return;
       }
       await navigate({ to: "/app/bookings" });
