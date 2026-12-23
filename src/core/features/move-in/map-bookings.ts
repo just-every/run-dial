@@ -1,5 +1,6 @@
 import type { SourceData } from './source';
 import { REMOVED_CREDENTIAL } from '../../../../modules/import-kit/src/provenance/credentials.ts';
+import { isInviteeEmail } from '../../shared/invitee-email';
 import { stableId, safeText, canonicalZone, hostDate, type NativeValue, type Snapshot, type Accounting } from './model';
 import type { Owner } from './owners';
 export function mapBooking(raw:SourceData['scheduled_events'][number],data:SourceData,events:Map<string,NativeValue>,snapshot:Snapshot,zone:string,asOf:string,tokenHash:string,operatorId:string,{person,left}:Owner={person:null}){
@@ -21,7 +22,7 @@ export function mapBooking(raw:SourceData['scheduled_events'][number],data:Sourc
  try{
  const start=new Date(raw.start_time).toISOString(),end=new Date(raw.end_time).toISOString(),duration=(Date.parse(end)-Date.parse(start))/60000;
  if(!Number.isInteger(duration)||duration<5||duration>480)throw new Error('Booking duration must be 5–480 minutes.');
- safeText(invitee.name,160,'Invitee name');safeText(invitee.email,320,'Invitee email');if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(invitee.email))throw new Error('Invalid invitee email.');
+ safeText(invitee.name,160,'Invitee name');safeText(invitee.email,320,'Invitee email');if(!isInviteeEmail(invitee.email))throw new Error('Invalid invitee email.');
  const inviteeZone=canonicalZone(invitee.timezone)??zone;
  if(!canonicalZone(invitee.timezone))notes.push(`The source has no usable time zone for this person; the host's is shown.`);
  const member=raw.event_memberships.find(m=>m.user===data.user[0].uri);
