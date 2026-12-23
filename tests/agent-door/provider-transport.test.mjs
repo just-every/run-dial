@@ -16,11 +16,14 @@ contract(["PAY-001"], "the built Worker reaches Stripe itself, so an owner can c
   });
   try {
     const status = async () => (await (await runtime.api("/api/app/payments/stripe")).json()).state;
+    const told = async () => (await runtime.privateTool("dial.payments.settings_get", {}, "dial:read")).result.structuredContent.stripe;
     assert.equal(await status(), "disconnected");
+    assert.deepEqual(await told(), { state: "disconnected", mode: null });
     const begun = await runtime.api("/api/app/payments/stripe/oauth/start", { redirect: "manual" });
     const state = new URL(begun.headers.get("location")).searchParams.get("state");
     const returned = await runtime.api(`/api/payments/stripe/oauth/callback?code=synthetic&state=${encodeURIComponent(state)}`, { redirect: "manual" });
     assert.equal(returned.status, 302);
     assert.deepEqual([asked, await status()], [["/oauth/token"], "connected"]);
+    assert.deepEqual(await told(), { state: "connected", mode: "test" });
   } finally { await runtime.close(); }
 });
