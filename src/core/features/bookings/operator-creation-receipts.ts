@@ -11,6 +11,8 @@ export type OperatorCreationPayload = {
   answers: unknown; overrideNoticeAndHorizon: boolean;
   /** The desk books inside the event's minimum notice on purpose. Every other rule still holds. */
   belowNotice?: boolean;
+  /** The visit has already started or taken place, such as a walk-in, and is being written down afterwards. */
+  alreadyTookPlace?: boolean;
   /** Where the booking came from, already cleaned. */
   attribution?: BookingAttribution;
 };
@@ -18,7 +20,7 @@ export type OperatorCreationReceipt = { bookingId: string; operatorId: string; p
 
 export async function operatorCreationIdentity(input: OperatorCreationPayload, secret: string): Promise<OperatorCreationIdentity | undefined> {
   if (!input.idempotencyKey || !hasSupportedInstantPrecision(input.startAt) || !Number.isFinite(Date.parse(input.startAt))) return undefined;
-  const payload = { ...(input.belowNotice ? { belowNotice: true } : {}), ...(input.attribution && Object.keys(input.attribution).length ? { attribution: input.attribution } : {}), ...(input.locationId === undefined ? {} : { locationId: input.locationId }), ...(input.locationInput === undefined ? {} : { locationInput: input.locationInput }), ...(input.durationMinutes === undefined ? {} : { durationMinutes: input.durationMinutes }), ...(input.requestId ? { requestId: input.requestId } : {}), eventTypeId: input.eventTypeId, startAt: new Date(input.startAt).toISOString(), inviteeTimezone: input.inviteeTimezone, name: input.name.trim(), email: input.email.trim().toLowerCase(), answers: input.answers, overrideNoticeAndHorizon: input.overrideNoticeAndHorizon };
+  const payload = { ...(input.belowNotice ? { belowNotice: true } : {}), ...(input.alreadyTookPlace ? { alreadyTookPlace: true } : {}),...(input.attribution && Object.keys(input.attribution).length ? { attribution: input.attribution } : {}), ...(input.locationId === undefined ? {} : { locationId: input.locationId }), ...(input.locationInput === undefined ? {} : { locationInput: input.locationInput }), ...(input.durationMinutes === undefined ? {} : { durationMinutes: input.durationMinutes }), ...(input.requestId ? { requestId: input.requestId } : {}), eventTypeId: input.eventTypeId, startAt: new Date(input.startAt).toISOString(), inviteeTimezone: input.inviteeTimezone, name: input.name.trim(), email: input.email.trim().toLowerCase(), answers: input.answers, overrideNoticeAndHorizon: input.overrideNoticeAndHorizon };
   const [keyHash, payloadHash] = await Promise.all([
     hashToken(`operator-create.v1:${input.operatorId}:${input.idempotencyKey}`, secret),
     hashToken(`operator-create-payload.v1:${stableJson(payload)}`, secret),

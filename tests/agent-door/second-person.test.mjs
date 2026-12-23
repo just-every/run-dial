@@ -77,6 +77,16 @@ contract(["TEAM-001", "AGENT-001", "NOTIFY-001"], "an agent runs a second person
     await write("bookings.create", { ...booking("Eli", at(3)), belowNotice: true });
     assert.deepEqual((await refused("bookings.create", { ...booking("Flo", at(3)), belowNotice: true }, "slot_invalid")).reasons, ["dial_booking"]);
 
+    // A walk-in is written down afterwards, tells nobody, and never over a visit that stands.
+    const passed = await refused("bookings.create", { ...booking("Wim", at(-2)), belowNotice: true }, "slot_invalid");
+    assert.match(passed.next, /alreadyTookPlace true/);
+    await refused("bookings.create", { ...booking("Wim", at(54)), alreadyTookPlace: true }, "not_started");
+    const walkIn = await write("bookings.create", { ...booking("Wim", at(-2)), alreadyTookPlace: true });
+    assert.deepEqual([walkIn.notices.queued, walkIn.notices.remindersScheduled, walkIn.attendance], [false, false, null]);
+    assert.deepEqual((await refused("bookings.create", { ...booking("Xan", at(-2)), alreadyTookPlace: true }, "slot_invalid")).reasons, ["dial_booking"]);
+    const wim = await ok("bookings.read", { id: walkIn.id });
+    assert.match(wim.history[0].reason, /^Written down after it had started/);
+
     // Two of Joss's visits go to Ines: one keeps its time, one moves because Ines is busy then.
     const find = async (name, who) => (await ok("bookings.list", { person: who, query: name })).bookings[0];
     const bea = await find("Bea", "joss"), cy = await find("Cy", "joss");
@@ -93,7 +103,7 @@ contract(["TEAM-001", "AGENT-001", "NOTIFY-001"], "an agent runs a second person
     await write("bookings.create", booking("Gus", at(51)));
     const [ada] = [await find("Ada", "joss")];
     await write("bookings.cancel", { id: ada.id, occurrenceId: ada.occurrence.id, reason: "Clinic closed" });
-    await settle({ [address("Bea")]: ["Confirmed", "Now with Ines Varga"], [address("Cy")]: ["Confirmed", "Now with Ines Varga"], [address("Ada")]: ["Confirmed", "Booking cancelled"],
+    await settle({ [address("Wim")]: [], [address("Bea")]:["Confirmed", "Now with Ines Varga"], [address("Cy")]: ["Confirmed", "Now with Ines Varga"], [address("Ada")]: ["Confirmed", "Booking cancelled"],
       [joss]: ["New booking", "New booking", "New booking", "New booking", "Now with Ines Varga", "Now with Ines Varga", "Booking cancelled"] });
     const words = name => mail.findLast(message => message.to === address(name)).text;
     assert.match(words("Bea"), /now with Ines Varga instead of Joss Amin\. The time has not changed\./);

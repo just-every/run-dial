@@ -22,12 +22,13 @@ import { changeClosed, replyFacts } from "./reply-facts";
 const current = bookingId.extend({ occurrenceId: z.string().length(26) });
 const notify = z.boolean().optional().describe("Dial emails the invitee and hosts unless this is false. Pass false only when somebody else tells them. true refuses when company policy does not let Dial send.");
 const belowNotice = z.boolean().optional().describe("true books a start still to come although it is inside the event's minimum notice, on purpose, and the booking's history says so. Working hours, closures, clashes, limits and the booking horizon still hold.");
+const alreadyTookPlace = z.boolean().optional().describe("true writes down a visit that has already started or taken place and was never booked, such as a walk-in. Dial emails nobody and schedules nothing. Opening hours, start times, clashes and limits still hold, so give the start nearest to the real one that dial.event.get allows. It is not marked attended: do that with dial.bookings.attendance once it has ended.");
 const message = bookingMessageSchema.optional().describe("What this came from: as reference the id of the ticket, conversation or call note, with its tool's name in front, and its https link if that tool gives one. Use the conversation's id rather than one message's, because a mail sent twice has two ids. The owner sees it in the booking's history; the customer never does. One reference makes one booking, whoever reads it and however often. For each further visit the same conversation asks for, add # and a short name, such as #2.");
 const scoped = { hostId: z.never().optional(), teamId: z.never().optional(), refund: z.never().optional() };
 const telling = { ...scoped, notify, message, send: z.literal(false).optional() };
 const create = bookingCreate.extend({ ...telling, requestId: z.never().optional(), idempotencyKey: z.never().optional(),
   attribution: attributionSchema.optional(),
-  belowNotice, overrideNoticeAndHorizon: z.literal(false).default(false) });
+  belowNotice, alreadyTookPlace, overrideNoticeAndHorizon: z.literal(false).default(false) });
 const move = current.extend({ ...telling, startAt: reschedule.shape.startAt, reason: reschedule.shape.reason, belowNotice,
   toEventTypeId: z.string().length(26).optional().describe("Give the booking to another person: that person's event type, from dial.event.list. Pass the current startAt to keep the time. Leave out to keep the person."),
   inviteeTimezone: reschedule.shape.inviteeTimezone, durationMinutes: reschedule.shape.durationMinutes,
@@ -37,7 +38,7 @@ const attendance = current.extend({ status: z.enum(["attended", "no_show"]), not
   previousMarkedAt: z.string().datetime().nullable() });
 
 const grant = (ctx: ToolContext, eventId: string | null) => ({ eventId, operationId: ctx.operationId, operatorId: ctx.person.id, ...(ctx.standing ? { standing: ctx.standing } : {}) });
-type Telling = { notify?: boolean; send?: false; message?: BookingMessage };
+type Telling = { notify?: boolean; send?: false; alreadyTookPlace?: boolean; message?: BookingMessage };
 /** `decideAt` is where the owner answers the external class. It is set only while company policy has no answer. */
 export type AgentMail = { queued(): void; decideAt?: string };
 const ownerQuestion = "Ask the owner to decide whether agents' bookings, moves and cancellations may email the customer, any guests and the hosts";
@@ -92,7 +93,8 @@ export function bookingActions(services: AppServices, mail?: AgentMail): ToolDef
   const decideAt = mail?.decideAt;
   // Until the owner has answered, these tools send nothing and so do not carry the class that sending does.
   const classes: ToolDefinition["classes"] = ["live", "sensitive", ...(decideAt ? [] : ["external" as const])];
-  const isSilent = (args: Telling) => args.notify === false || args.send === false || decideAt !== undefined;
+  const chosenSilent = (args: Telling) => args.notify === false || args.send === false || args.alreadyTookPlace === true;
+  const isSilent = (args: Telling) => chosenSilent(args) || decideAt !== undefined;
   const published = async (id: string) => {
     const event = required(await services.eventTypes.getEventType(id));
     if (event.status !== "published" || event.requestOnly) throw refusal("event_unavailable");
@@ -187,7 +189,9 @@ export function bookingActions(services: AppServices, mail?: AgentMail): ToolDef
   const notices = async (action: Action, args: Telling, booking: BookingRecord, ctx: ToolContext, before?: BookingRecord) => {
     const stopped = await contactStopped(booking), people = await personNotices(args, booking, before);
     if (!isSilent(args)) mail?.queued();
-    if (isSilent(args) || stopped) return { ...unsent(action, stopped, before, args.notify === false || args.send === false ? undefined : decideAt), ...people };
+    if (args.alreadyTookPlace) return { ...unsent(action, stopped), ...people,
+      next: "Nobody was emailed and no reminder is set, because the visit had already started. Once it has ended, mark it with dial.bookings.attendance: until then reports count it as unmarked." };
+    if (isSilent(args) || stopped) return { ...unsent(action, stopped, before, chosenSilent(args) ? undefined : decideAt), ...people };
     const [health, names] = await Promise.all([services.delivery.mailHealth(), clientMailNames(ctx.db, { eventTypeId: booking.eventTypeId ?? null, bookingId: booking.id }, noticeKinds[action])]);
     return { ...told(action, booking, before, health.state === "unhealthy" ? health.reason ?? "unhealthy" : null, mailSays(action, names)), ...people };
   };
@@ -210,10 +214,10 @@ export function bookingActions(services: AppServices, mail?: AgentMail): ToolDef
   const fromMessage = ({ message }: Telling) => message ? [`From message ${message.reference}`] : [];
   const creation = (args: z.output<typeof create>, ctx: ToolContext) => ({ ...args, attribution: cleanAttribution(args.attribution), operatorId: ctx.person.id });
   /** The same answers whether a booking is refused before the owner is asked or at its write. */
-  const bookingRefused = async (result: Exclude<OperatorBookingCreateResult, { booking: BookingRecord }>, event: EventTypeRecord, ctx: ToolContext) => {
+  const bookingRefused = async (result: Exclude<OperatorBookingCreateResult, { booking: BookingRecord }>, event: EventTypeRecord, startAt: string, ctx: ToolContext) => {
     if (result.kind === "calendar_unavailable" || result.kind === "slot_taken") await blockedBy(event.id, "created", offerInstead, ctx);
     if (result.kind === "invalid_answers") return invalidDetails(result.issues, (await services.hostProfile.getProfile(event))?.phoneNumbers);
-    if (result.kind === "slot_invalid") return unavailableTime(result.exclusions);
+    if (result.kind === "slot_invalid") return unavailableTime(result.exclusions, Date.parse(startAt) <= ctx.now());
     return refusal(result.kind);
   };
   /** The checks a move meets before its time is looked at. */
@@ -240,7 +244,7 @@ export function bookingActions(services: AppServices, mail?: AgentMail): ToolDef
   return [
     nativeTool({
       name: "dial.bookings.create", title: "Book a time and tell the invitee", scope: "dial:book", readOnly: false,
-      description: "Book an agreed slot on a published free event. Dial emails the invitee their confirmation with a private link to move or cancel, emails the hosts and schedules reminders, as when a host books. The link never appears here. Never send your own message about the booking as well: read notices in the answer, and tell the invitee yourself only when its next says so. That happens when you pass notify: false, or while company policy has no answer for the external class. If they also asked something else, answer that alone. reply holds the facts: their local time, the service with its description, and the last time to move or cancel. Supply the visitor's choices. When a message or call led to this, name it in message. In attribution, say where the call came from (source or utm_source and so on), or repeat the original booking's when you replace it, or reports count it as untagged. belowNotice books inside the event's minimum notice when the desk means to; there is no other override, and no approval bypass, payment or calendar write. When the booking is for a person who was added, notices.people says whether Dial emails them too or has no address for them. If the calendar must be written, offer the time with dial.booking_links.offer_times instead. Returns the booking and occurrence IDs, and in notices whether the mail was queued. If this waits for the owner's yes, that yes books it and sends the mail at once: ask the owner for nothing more.",
+      description: "Book an agreed slot on a published free event. Dial emails the invitee their confirmation with a private link to move or cancel, emails the hosts and schedules reminders, as when a host books. The link never appears here. Never send your own message about the booking as well: read notices in the answer, and tell the invitee yourself only when its next says so. That happens when you pass notify: false, or while company policy has no answer for the external class. If they also asked something else, answer that alone. reply holds the facts: their local time, the service with its description, and the last time to move or cancel. Supply the visitor's choices. When a message or call led to this, name it in message. In attribution, say where the call came from (source or utm_source and so on), or repeat the original booking's when you replace it, or reports count it as untagged. belowNotice books inside the event's minimum notice when the desk means to. alreadyTookPlace writes down a visit that was never booked, such as a walk-in, and emails nobody; there is no other override, and no approval bypass, payment or calendar write. When the booking is for a person who was added, notices.people says whether Dial emails them too or has no address for them. If the calendar must be written, offer the time with dial.booking_links.offer_times instead. Returns the booking and occurrence IDs, and in notices whether the mail was queued. If this waits for the owner's yes, that yes books it and sends the mail at once: ask the owner for nothing more.",
       input: create, outputSchema: objectOutput, classes, clauses: ["BOOK-001", "BOOK-002", "BOOK-012", "AGENT-001"],
       authorize: async (args, ctx) => { required(await nativeEvent(ctx.db, args.eventTypeId)); },
       // A new booking is about its time. Named by the event alone, a second client's request would read as replacing the first's.
@@ -253,10 +257,10 @@ export function bookingActions(services: AppServices, mail?: AgentMail): ToolDef
         if (made) return { target, items: [...fromMessage(args), madeWords(made)] };
         await blockedBy(event.id, "created", offerInstead, ctx);
         const planned = await services.bookings.draftCreation(creation(args, ctx), grant(ctx, event.id));
-        if (planned.kind !== "ready") throw await bookingRefused(planned, event, ctx);
+        if (planned.kind !== "ready") throw await bookingRefused(planned, event, args.startAt, ctx);
         const { draft } = planned, { visit } = draft, source = Object.entries(cleanAttribution(args.attribution));
         return { target, ...await outgoing(ctx, draft, await toldOfNew(args)), items: [
-          `Book ${visit.inviteeName} with ${visit.hostName}: ${visitTime(visit)}, ${args.durationMinutes ?? event.durationMinutes} minutes`,
+          `${args.alreadyTookPlace ? "Write down a visit that already took place, " : "Book "}${visit.inviteeName} with ${visit.hostName}:${visitTime(visit)}, ${args.durationMinutes ?? event.durationMinutes} minutes`,
           `Place: ${visit.locationLabel}${visit.locationValue ? `, ${visit.locationValue}` : ""}`,
           ...(args.belowNotice ? [`Inside the event's ${event.minimumNoticeMinutes}-minute notice if need be`] : []),
           ...draft.answers.map(({ label, value }) => `${label}: ${Array.isArray(value) ? value.join(", ") : value}`),
@@ -270,7 +274,7 @@ export function bookingActions(services: AppServices, mail?: AgentMail): ToolDef
         if (!("booking" in result)) {
           // Ask only once the guarded write has refused, so a lost answer to this very call still replays its own booking.
           const made = await madeBefore(args);
-          if (!made) throw await bookingRefused(result, event, ctx);
+          if (!made) throw await bookingRefused(result, event, args.startAt, ctx);
           const { notices: nothing, more } = alreadyMade(made);
           return receipt(made, ctx, nothing, more);
         }
@@ -287,7 +291,7 @@ export function bookingActions(services: AppServices, mail?: AgentMail): ToolDef
         const { delegated, event } = await moving(args, ctx), { booking } = delegated;
         await moveBlocked(args, delegated, ctx);
         const planned = await services.bookings.draftMove({ ...args, operatorId: ctx.person.id }, delegated);
-        if (planned.kind === "slot_invalid") throw unavailableTime(planned.exclusions);
+        if (planned.kind === "slot_invalid") throw unavailableTime(planned.exclusions, Date.parse(args.startAt) <= ctx.now());
         if (planned.kind !== "ready") throw refusal(planned.kind);
         const { draft } = planned, before = { ...draft.visit, startAt: booking.occurrence.startAt };
         return { target: targetOf(booking), ...await outgoing(ctx, draft, await toldOfChange(args, ctx)), items: [
@@ -301,7 +305,7 @@ export function bookingActions(services: AppServices, mail?: AgentMail): ToolDef
         const result = await services.bookings.rescheduleForOperator({ ...args, operatorId: ctx.person.id }, { ...delegated, silent: isSilent(args), message: args.message });
         if (result.kind !== "rescheduled") {
           if (result.kind === "slot_taken" || result.kind === "calendar_unavailable" && args.toEventTypeId) await moveBlocked(args, delegated, ctx);
-          if (result.kind === "slot_invalid") throw unavailableTime(result.exclusions);
+          if (result.kind === "slot_invalid") throw unavailableTime(result.exclusions, Date.parse(args.startAt) <= ctx.now());
           throw refusal(result.kind);
         }
         return receipt(result.booking, ctx, await notices("move", args, result.booking, ctx, delegated.booking), { reply: replyFacts(result.booking, event) });
