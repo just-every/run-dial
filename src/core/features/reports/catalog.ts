@@ -12,7 +12,7 @@ export const reportTileTitles: Record<ReportTileKey, string> = {
   popular_hours: "Popular hours",
   source: "Bookings by UTM and source",
   duration: "Bookings by duration",
-  revenue: "Revenue, refunds and fees",
+  revenue: "Online payments, refunds and fees",
 };
 
 export type ReportRow = { label: string; count: number; bucket: string };

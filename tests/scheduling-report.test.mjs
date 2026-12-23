@@ -54,6 +54,7 @@ contract("REPORT-001", "each scheduling tile matches a hand count of a seeded mo
     // no-show fee (Bea's failed charge is not money); refunds are Rae's $20.00 (her $10.00 refund on 2 April is outside).
     assert.equal(march.revenue.count, 2);
     assert.deepEqual(figures(march.revenue), { revenue: 17000, fees: 2500, refunds: 2000, net: 17500 });
+    assert.deepEqual([march.revenue.figures[0].label, /does not know what was paid at the desk/.test(march.revenue.definition)], ["Paid online", true], "money taken elsewhere is unknown, not zero");
     for (const tile of Object.values(march)) assert.ok(tile.definition.length > 40, `${tile.key} states its definition`);
 
     // One event type: the 60-minute Deep dive has Eli, Ivy and Rae.

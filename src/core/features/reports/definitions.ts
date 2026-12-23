@@ -18,5 +18,5 @@ export const definitions: Record<ReportTileKey, string> = {
   popular_hours: "Uncancelled bookings starting in the period, grouped by starting hour.",
   source: "Bookings created in the period, grouped by their tracked-link UTM and source values, with bookings carrying none counted as untagged.",
   duration: "Bookings created in the period, grouped by the invitee's chosen length at their current scheduled time.",
-  revenue: "Money settled by Stripe in the period: revenue is USD payments, deposits, balances and paid invoices including tax; fees are Dial cancellation/no-show charges, excluding Stripe processing fees; refunds are issued refunds; net is revenue plus fees minus refunds.",
+  revenue: "Only money settled by Stripe in the period. Dial does not know what was paid at the desk, on a card reader or by transfer, so this is not the business's income. Paid online is USD payments, deposits, balances and paid invoices including tax; fees are Dial cancellation/no-show charges, excluding Stripe processing fees; refunds are issued refunds; net online is paid online plus fees minus refunds.",
 };
