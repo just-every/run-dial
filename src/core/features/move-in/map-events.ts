@@ -34,6 +34,7 @@ export function mapEvent(raw:SourceData['event_types'][number],data:SourceData,c
   const side=name.startsWith('buffer before')?'before':name.startsWith('buffer after')?'after':undefined,minutes=side?held(side):0;
   add('settings',name,'changed',`Set in Dial: not supplied by the documented event-type response.${minutes?` The source held ${minutes} minutes ${side} its bookings; set that here before publishing.`:''}`);
  }
+ if(raw.is_paid===true)add('settings','price','changed','Paid in the source, which does not say how much in these files. Nobody is charged in Dial until a price is set: connect Stripe and set the price and the refund terms before publishing.');
  for(const q of [...raw.custom_questions].sort((a,b)=>a.position-b.position)){
  if(!q.enabled){add('questions',q.name,'skipped','Disabled in source.');continue;}
  const kind=questionKinds[q.type as keyof typeof questionKinds];if(!kind)throw new Error('Unsupported question type.');

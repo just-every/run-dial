@@ -37,24 +37,44 @@ contract('DATA-003','local GET-only downloader retains exact paged bytes and fai
   await assert.rejects(()=>download({out:join(root,'network'),token:planted,transport:async()=>{throw new Error(planted);}}),e=>!e.message.includes(planted)&&e.message.includes('retry later'));
  }finally{await new Promise(resolve=>server.close(resolve));await rm(root,{recursive:true,force:true});}
 });
-contract('DATA-003','a meeting passcode never leaves the download, does not stop it, and the preview says the link asks for it',async()=>{
- const root=await mkdtemp(join(tmpdir(),'dial-passcode-')),out=join(root,'saved'),pages=new Map((await saved('solo')).map(file=>[file.name,JSON.parse(file.bytes)]));
- const meeting=pages.get('scheduled_events-1.json').collection.find(event=>event.status==='active');
- meeting.location={type:'zoom',status:'pushed',join_url:'https://zoom.example.test/j/5550142?pwd=synthetic-passcode&from=mail',data:{id:'5550142',password:'synthetic-passcode'}};
+/** Downloads the solo account after `change` altered its pages, and hands the saved files to a running Dial. */
+async function capture(change,check){
+ const root=await mkdtemp(join(tmpdir(),'dial-capture-')),out=join(root,'saved'),pages=new Map((await saved('solo')).map(file=>[file.name,JSON.parse(file.bytes)]));
+ const all=resource=>[...pages].filter(([name])=>name.startsWith(resource+'-')).flatMap(([,page])=>page.collection);
+ change(all);
  const transport=async request=>{
-  const url=new URL(request.url),all=resource=>[...pages].filter(([name])=>name.startsWith(resource+'-')).flatMap(([,page])=>page.collection);
-  if(url.pathname==='/users/me')return Response.json(pages.get('user-1.json'));
+  const url=new URL(request.url);if(url.pathname==='/users/me')return Response.json(pages.get('user-1.json'));
   const uri=url.pathname.match(/^(\/scheduled_events\/[^/]+)\/invitees$/u)?.[1];
   const collection=uri?all('invitees').filter(i=>i.event===url.origin+uri):url.pathname==='/event_types'?all('event_types'):url.pathname==='/user_availability_schedules'?all('schedules'):url.pathname==='/event_type_availability_schedules'?all('event_availability').filter(a=>a.event_type===url.searchParams.get('event_type')):all('scheduled_events');
   return Response.json({collection,pagination:{next_page:null}});
  };
  const rt=await runtime();
  try{
-  assert.match(await download({out,token:'synthetic-download-secret-EXAMPLE',transport,asOf:'2027-01-01T00:00:00.000Z'}),/1 bookings have an online meeting with a passcode/u);
-  const files=await Promise.all((await readdir(out)).map(async name=>({name,bytes:await readFile(join(out,name))})));
+  const summary=await download({out,token:'synthetic-download-secret-EXAMPLE',transport,asOf:'2027-01-01T00:00:00.000Z'});
+  await check({rt,summary,files:await Promise.all((await readdir(out)).map(async name=>({name,bytes:await readFile(join(out,name))})))});
+ }finally{await rt.close();await rm(root,{recursive:true,force:true});}
+}
+const answered=async(response,status=200)=>{assert.equal(response.status,status);return response.json();};
+contract('DATA-003','a meeting passcode never leaves the download, does not stop it, and the preview says the link asks for it',async()=>{
+ await capture(all=>{all('scheduled_events').find(event=>event.status==='active').location={type:'zoom',status:'pushed',join_url:'https://zoom.example.test/j/5550142?pwd=synthetic-passcode&from=mail',data:{id:'5550142',password:'synthetic-passcode'}};},async({rt,summary,files})=>{
+  assert.match(summary,/1 bookings have an online meeting with a passcode/u);
   assert.ok(files.every(file=>!file.bytes.includes('synthetic-passcode')));
   assert.ok(files.some(file=>file.bytes.includes('https://zoom.example.test/j/5550142?from=mail')));
-  const response=await rt.upload('preview',files);assert.equal(response.status,200);
-  assert.match(JSON.stringify((await response.json()).report),/Its meeting has a passcode, which Dial does not save/u);
- }finally{await rt.close();await rm(root,{recursive:true,force:true});}
+  assert.match(JSON.stringify((await answered(await rt.upload('preview',files))).report),/Its meeting has a passcode, which Dial does not save/u);
+ });
+});
+contract('DATA-003','a lesson sold and paid in the source says so in the preview and stays on the booking',async()=>{
+ await capture(all=>{
+  const event=all('scheduled_events').filter(item=>item.status==='active'&&item.start_time>'2027-01-02'&&all('invitees').filter(i=>i.event===item.uri&&i.status==='active').length===1)[0];
+  const paid=all('invitees').find(i=>i.event===event.uri&&i.status==='active');
+  paid.payment={external_id:'ch_synthetic',provider:'stripe',amount:45,currency:'USD',terms:null,successful:true};
+  all('event_types').find(type=>type.kind==='solo').is_paid=true;
+ },async({rt,files})=>{
+  const preview=await answered(await rt.upload('preview',files)),reasons=JSON.stringify(preview.report);
+  assert.match(reasons,/Nobody is charged in Dial until a price is set/u);assert.match(reasons,/Already paid in the source: 45 USD through stripe, reference ch_synthetic/u);
+  let applied=await answered(await rt.upload('apply',files,{fingerprint:preview.report.fingerprint,acknowledged:true}));
+  for(let n=0;applied.job.state!=='completed'&&n<60;n++)applied=await answered(await rt.api(`/api/app/move-in/jobs/${applied.job.id}/resume`,{method:'POST'}));
+  const booking=(await answered(await rt.api('/api/app/bookings'))).find(item=>item.answers.some(answer=>answer.label==='Paid before the move'));
+  assert.equal(booking.answers.find(answer=>answer.label==='Paid before the move').value,'45 USD through stripe, reference ch_synthetic');
+ });
 });
