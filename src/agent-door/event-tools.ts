@@ -4,6 +4,7 @@ import { z } from "zod";
 import { ToolRefusal } from "../../modules/agent-door/errors.ts";
 import type { ToolDefinition } from "../../modules/agent-door/types.ts";
 import type { AppServices } from "../core/app/services";
+import type { EventTypeRecord } from "../core/features/event-types";
 import { eventDetailsInputSchema,eventTypeCreationSchema,eventTypeInputSchema } from "../core/features/event-types/event-input";
 import { eligibleBookingUrl } from "../core/features/host-setup/eligibility";
 import { missingEvent } from "./refusals";
@@ -13,6 +14,14 @@ import { eventIdInput,eventRecord,eventWrite,requireFreeSlug,validateEventQuesti
 import { offerWords } from "./event-words";
 import { without } from "../core/shared/without";
 import { arrayOutput,nativeTool,objectOutput,required,standard } from "./native-tool";
+
+/** Whether customers can pay a priced event now. Publication does not wait for Stripe, so an agent is told. */
+async function cardPayments(services: AppServices, event: EventTypeRecord) {
+  const quote = await services.payments.quote(event.id, event.durationMinutes);
+  if (!quote) return { needed: false };
+  return quote.kind === "available" ? { needed: true, ready: true } : { needed: true, ready: false, reason: quote.reason,
+    next: "Have the owner connect Stripe in Settings, Stripe payments. Until then the page offers times, and every customer who picks one is refused at the payment." };
+}
 
 export function eventTools(services: AppServices): ToolDefinition[] {
   const read = { scope: "dial:read", readOnly: true, classes: ["standard"] as ["standard"], classify: () => standard() };
@@ -81,9 +90,9 @@ export function eventTools(services: AppServices): ToolDefinition[] {
       run: async args => ({ result: required(await services.eventTypes.setAlternativeRequests(args.id, args.enabled)) }),
     }),
     nativeTool({
-      ...read, name: "dial.event.readiness", title: "Read publication readiness", description: "Read native publication and request-opening readiness from recorded provider health, including missing requirements and health age. Publishing performs live checks.",
+      ...read, name: "dial.event.readiness", title: "Read publication readiness", description: "Read native publication and request-opening readiness from recorded provider health, including missing requirements and health age. Publishing performs live checks. cardPayments says whether customers can pay an event with a price; publishing does not wait for it.",
       input: eventIdInput, outputSchema: objectOutput, clauses: ["EVENT-006", "CAL-006"],
-      run: async args => ({ result: required(await services.eventTypes.getReadiness(args.id)) }),
+      run: async args => ({ result: { ...required(await services.eventTypes.getReadiness(args.id)), cardPayments: await cardPayments(services, await eventRecord(services, args.id)) } }),
     }),
     nativeTool({
       ...read, name: "dial.event.preview", title: "Read event preview", description: "Read the native public-shaped event preview with the configured host profile. bookingUrl is the public page, or null while the event is not live.",
@@ -95,7 +104,7 @@ export function eventTools(services: AppServices): ToolDefinition[] {
       },
     }),
     eventWrite(services, {
-      name: "dial.event.publish", title: "Publish event type", description: "Run native live mail/calendar readiness checks and publish the event for real bookings only when its requirements pass. Returns bookingUrl, the public page to share.",
+      name: "dial.event.publish", title: "Publish event type", description: "Run native live mail/calendar readiness checks and publish the event for real bookings only when its requirements pass. Returns bookingUrl, the public page to share, and cardPayments: whether customers can pay an event with a price.",
       input: eventIdInput, clauses: ["EVENT-001", "EVENT-006", "AVAIL-004"], publicWrite: true,
       items: async (_args, event) => ["Publish this event for real bookings", ...await offerWords(services, event), "Goes up only if mail and calendar are ready"],
       run: async (args, ctx) => {
@@ -105,7 +114,7 @@ export function eventTools(services: AppServices): ToolDefinition[] {
           requirements: result.readiness.missing,
           next: "Check dial.event.readiness and resolve the missing requirements before trying again.",
         });
-        return { result: { ...result.eventType, bookingUrl: eligibleBookingUrl(ctx.origin, await services.hostProfile.getProfile(), result.eventType) } };
+        return { result: { ...result.eventType, bookingUrl: eligibleBookingUrl(ctx.origin, await services.hostProfile.getProfile(), result.eventType), cardPayments: await cardPayments(services, result.eventType) } };
       },
     }),
     eventWrite(services, {
