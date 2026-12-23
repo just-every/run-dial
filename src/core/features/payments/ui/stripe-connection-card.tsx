@@ -31,6 +31,8 @@ export function StripeConnectionCard({ timezone, onCurrencyChanged }: { timezone
     finally { setWorking(false); }
   }
   const connected = status?.state === "connected";
+  // Part of the setup until Stripe is connected, so that nobody passes it with the keyboard who takes no payment.
+  const currencySettings = currency ? <CurrencySettings currency={currency} timezone={timezone ?? "UTC"} onChanged={next => { setCurrency(next); onCurrencyChanged(next); }} /> : null;
   return <Card id="stripe-connection" className="min-w-0 p-5 sm:p-6 xl:col-span-2">
     <SectionHeading icon="shield" title="Stripe payments" action={<Badge tone={connected ? "success" : "warning"}>{connected ? "Connected" : status?.state === "deauthorized" ? "Access revoked" : "Not connected"}</Badge>} />
     <p className="mt-3 max-w-2xl text-sm leading-6 text-soft">{connected ? "Paid event types take payment through Stripe Checkout on your own Stripe account. A booking confirms only when Stripe's signed event arrives." : status?.state === "deauthorized" ? "Stripe reported that Dial's access was revoked. New paid bookings are refused until you connect again; free event types are unchanged." : "Connect your own Stripe account to charge for event types. Free event types work without Stripe."}</p>
@@ -44,8 +46,9 @@ export function StripeConnectionCard({ timezone, onCurrencyChanged }: { timezone
         <li>Return here and choose <strong>Connect Stripe</strong>. Dial stores only the connected account ID, never a card number.</li>
       </ol>
       {status ? <p className="mt-3 font-semibold">{status.configured ? "Required Stripe secrets are present." : "Required Stripe secrets are missing. Add all three before connecting."}</p> : null}
+      {connected ? null : currencySettings}
     </details>
-    {currency ? <CurrencySettings currency={currency} timezone={timezone ?? "UTC"} onChanged={next => { setCurrency(next); onCurrencyChanged(next); }} /> : null}
+    {connected ? currencySettings : null}
     {connected && currency === "usd" ? <label className="mt-5 flex items-start gap-3 text-sm text-ink"><input className="mt-0.5 h-[18px] w-[18px]" type="checkbox" checked={status.achEnabled} disabled={working} onChange={event => void act(() => api.api.app.payments.stripe.ach.$put({ json: { enabled: event.target.checked } }), () => "Payment methods saved.")} /><span>Offer <strong>ACH Direct Debit</strong> (US bank account) as well as cards, Apple Pay, Google Pay and Link. A bank payment holds the time until Stripe confirms it.</span></label> : null}
     {connected && currency ? <TaxSettings currency={currency} /> : null}
     {error ? <p role="alert" className={noticeClassName("error", "mt-4")}>{error}</p> : null}

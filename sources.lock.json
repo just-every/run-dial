@@ -1019,7 +1019,7 @@
       "executable": false
     },
     "docs/install.md": {
-      "sha256": "1998191cfde2c20b422db7d313724d89eab0f92ae31c532d34941d4768b31f3f",
+      "sha256": "bf471181afafece876681800d04a5b41ad6f8eebd53fd80d8480ace862163cb6",
       "executable": false
     },
     "docs/overview.md": {
@@ -8035,7 +8035,7 @@
       "executable": false
     },
     "src/core/features/payments/ui/stripe-connection-card.tsx": {
-      "sha256": "edde18dac740934d7ab1bb3ba1a2bf6fba9525fe65955fde011f282786349b4b",
+      "sha256": "380ac40ff0f76ec7b551fe80aee63e6902f0d2bf4aaa253cba11cf1428d3f78b",
       "executable": false
     },
     "src/core/features/payments/ui/tax-settings.tsx": {

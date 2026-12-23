@@ -275,7 +275,7 @@ Payment methods (cards, Apple Pay, Google Pay, Link) come from your Stripe Dashb
 
 #### Currency
 
-One installation takes payment in one currency. It is US dollars until an owner chooses another under **Settings → Stripe payments → Currency**; choose it before you set your first price. Dial takes AED, AUD, CAD, CHF, CZK, DKK, EUR, GBP, HKD, HUF, MXN, NOK, NZD, PLN, RON, SEK, SGD and USD. It refuses currencies without a smaller unit, such as JPY, and those with three decimals, such as KWD.
+One installation takes payment in one currency. It is US dollars until an owner chooses another under **Settings → Stripe payments → Currency**; choose it before you set your first price. Until Stripe is connected, the choice is inside **Set up Stripe for this installation** there. Dial takes AED, AUD, CAD, CHF, CZK, DKK, EUR, GBP, HKD, HUF, MXN, NOK, NZD, PLN, RON, SEK, SGD and USD. It refuses currencies without a smaller unit, such as JPY, and those with three decimals, such as KWD.
 
 Before a later change, Dial lists what it touches. Prices, fixed deposits, fees and products keep their number and take the new currency, so $60.00 becomes €60.00: check them afterwards. Checkouts, requests, unpaid balances, invoices, saved-card fees and credits already agreed keep their own currency until they are settled. Nothing is converted. Reports list each currency on its own line and never add two together.
 
