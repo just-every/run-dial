@@ -199,7 +199,9 @@ the other's bookings. So Calendly stops taking new bookings before Dial starts:
    link too, since Dial cannot see how it answers.
 4. Capture again and apply the catch-up, for bookings made since. Resolve each
    difference, and close every time the report says Dial does not hold.
-5. Publish the event types you checked.
+5. Publish the event types you checked. If Dial still opens on its setup page,
+   press **Copy booking link** and then **Finish setup** there. Until you do, no
+   other page opens, and only you can move or cancel a moved-in booking.
 6. Update your links: download the list under Switch over and replace the old
    Calendly links on your site, signatures and email templates. An old link
    never forwards to Dial. A pooled or team link has no Dial page until you
