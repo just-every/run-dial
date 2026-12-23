@@ -6,6 +6,7 @@ import { SharedPagesService } from "../features/shared-pages/service";
 import { RoutingRepository } from "../features/routing";
 import { WebhookSubscriptions } from "../features/webhooks/subscriptions";
 import { WebhookDelivery } from "../features/webhooks/delivery";
+import { SalesConnection } from "../features/sales-connection";
 import { AnalyticsSettings, AnalyticsDelivery } from "../features/analytics";
 import type { OperatorNotificationCommand } from "../platform/operator-notification-boundary";
 import { PollsService } from "../features/polls";
@@ -101,6 +102,7 @@ export function createServices(binding: D1Database, runtime: RuntimeEnvironment,
     sharedPages: new SharedPagesService(new SharedPagesRepository(binding), eventTypes, hostProfile, availability, bookings, payments),
     routing: new RoutingRepository(binding),
     webhooks: { subscriptions: new WebhookSubscriptions(binding, runtime.SESSION_SECRET, webhookTransport), delivery: new WebhookDelivery(binding, runtime.SESSION_SECRET, webhookTransport) },
+    sales: new SalesConnection(binding, runtime.SESSION_SECRET, webhookTransport, installPublicOrigin(runtime.APP_URL)),
     analytics,
     invitationManage: new InvitationManageService(binding, runtime),
     correspondence: new EventCorrespondenceRepository(binding),

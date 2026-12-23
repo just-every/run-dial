@@ -58,6 +58,23 @@ Deleting an event type keeps its historical routing submissions with no live des
 
 Erasure cannot recall a payload the receiver already accepted. Manage that receiver's retention separately; Dial removes its stored booking payloads and prevents future dispatch and replay.
 
+## Tell the tool that keeps your deals
+
+An owner connects Orbit once, and each call then shows on its deal by itself. Nobody copies it.
+
+1. In Orbit, open **Settings › Capture › Website and app events**. Connect a source, choose **Calls, offers and payments from another tool**, and copy the connection. It is one text: an address, a `#` and a private secret.
+2. In Dial, open **Settings → The tool that keeps your deals**, paste it and choose **Connect**. Dial checks it before keeping it. Tick **Also tell it about the last 30 days** to include recent calls.
+
+To end it, choose **Disconnect** in Dial, or remove the source in Orbit. Either is enough, and what the deals already show stays there.
+
+Dial tells the other tool when a booking is made, moved or cancelled and when its host side marks it attended or missed: the title, the times, a link that opens the booking for a teammate, the person's name and email address, and the reason given with a cancellation. It sends no answers, notes, payment details or private links. It sends in order, 30 seconds after a change at the earliest and within about two minutes. When the other tool is away, for a day or longer, Dial keeps its place, tries every minute and then tells everything it missed, 25 changes a minute. Settings shows since when there is a problem. Bookings themselves never wait for it. A booking moved in from another scheduler is told from its first change in Dial on.
+
+The other tool decides which deal a call belongs to and never guesses. When the deal of a booking is recorded in Dial, by [an agent](../src/agent-door/README.md#offer-112-available-starts-to-one-named-prospect), the call names it.
+
+Erasing a person in Dial stops everything about them that was not told yet. It does not erase what the other tool already has: erase them there too. Backups leave the connection out, so connect again after a restore.
+
+Another tool that keeps deals can take the same events: its address must accept Orbit's [documented request](https://github.com/just-every/run-orbit/blob/main/SIGNALS-AND-OUTREACH.md#calls-offers-and-payments-from-another-tool), its signature and the empty check. For any other receiver, use the webhooks above.
+
 ## Team setup and routing event sources
 
 A team groups event types, which can belong to different people. With an address it is also a [shared booking page](booking-page.md#more-than-one-person), which an agent makes. There is no team management interface. Host scope covers the first person only; to follow another person's bookings, use a team of their event types. Configure the host profile first. GET `/api/app/teams` lists teams with `hostId` and `eventTypeIds`. POST `/api/app/teams` creates a team with a name and existing event-type IDs:

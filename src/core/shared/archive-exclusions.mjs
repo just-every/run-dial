@@ -88,6 +88,7 @@ export const excluded = {
   rer_erasure_rates: 'Correlations for ephemeral authentication rate limits, which never travel',
   magic_link_tokens: 'Retired authentication capabilities', operator_sessions: 'Retired session capabilities',
   rer_mail_development_outbox: 'Captured mail contains raw sign-in and invitation capabilities', calendar_push_channels: 'Live callback authority; recreate on reconnect',
+  sales_connections: 'Live connection to the tool that keeps the deals, with its key and position; connect again at the destination',
   calendar_oauth_states: 'Session-bound OAuth capabilities', booking_nonces: 'Single-use booking capabilities',
   accounting_oauth_states: 'Session-bound accounting OAuth authority',
   payment_oauth_states: 'Session-bound Stripe Connect OAuth capabilities',

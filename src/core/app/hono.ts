@@ -4,6 +4,7 @@ import { consentRoutes } from "../features/api-credentials/consent";
 import { credentialRoutes } from "../features/api-credentials/routes";
 import { credentialOAuthRoutes } from "../features/api-credentials/oauth";
 import { publicApiRoutes } from "../features/public-api/routes";
+import { salesConnectionRoutes } from "../features/sales-connection/routes";
 import { webhookRoutes } from "../features/webhooks/routes";
 import { teamRoutes } from "../features/teams";
 import { routingRoutes } from "../features/routing";
@@ -141,6 +142,7 @@ export function createApp(documents?: { fetch(request: Request): Promise<Respons
     .route("/", paymentRoutes)
     .route("/", accountingRoutes)
     .route("/", webhookRoutes)
+    .route("/", salesConnectionRoutes)
     .route("/", teamRoutes)
     .route("/", routingRoutes)
     .route("/", externalRoutingRoutes)

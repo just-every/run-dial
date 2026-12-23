@@ -2,7 +2,7 @@
 
 # Implemented contract claims
 
-The contract census is 91 done / 40 partial / 59 missing (190 clauses).
+The contract census is 91 done / 41 partial / 58 missing (190 clauses).
 
 Read each claim with its full requirement and acceptance in [CONTRACT.md](../CONTRACT.md). A partial or missing claim keeps its remaining work explicit.
 
@@ -882,11 +882,11 @@ Evidence: None.
 
 Gap: No implementing code yet. The phone question's normalized E.164 value maps to the CRM phone field (`EVENT-003`).
 
-INTEG-004 is missing: Orbit and Pipedrive.
+INTEG-004 is partial: Orbit and Pipedrive.
 
-Evidence: None.
+Evidence: `tests/agent-door/sales-connection.test.mjs` — "a connected deal tool hears of each call once, in order, also after a day away" (`src/core/features/sales-connection/connection.ts`; bookings, moves, cancellations and attendance over Orbit's documented event door)
 
-Gap: No implementing code yet. The phone question's normalized E.164 value maps to the CRM phone field (`EVENT-003`).
+Gap: Pipedrive, routing answers, attribution and a link back to the CRM record remain. The phone question's normalized E.164 value maps to the CRM phone field (`EVENT-003`).
 
 INTEG-005 is missing: Calendar and conferencing marketplace presence.
 

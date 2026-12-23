@@ -1,0 +1,1 @@
+export { webhookEndpoint } from "./endpoint";

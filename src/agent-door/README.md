@@ -956,7 +956,15 @@ write one.
 
 ## Carry bookings to a CRM or other system
 
-Dial does not need to know which system you keep deals in, or that you keep
+First ask whether the owner has connected the tool that keeps the deals. If so,
+Dial tells it about each booking, move, cancellation and attendance mark by
+itself, within about two minutes, and there is nothing to carry: read
+the deals there. The owner does this once under **Settings → The tool that keeps
+your deals**, [as described here](../../docs/WEBHOOKS.md#tell-the-tool-that-keeps-your-deals).
+Recording the deal of a booking with `dial.bookings.link_opportunity` still
+helps, because the later changes then name it.
+
+Without that connection you carry them yourself. Dial does not need to know which system you keep deals in, or that you keep
 one. You read here, write there with the access you hold there, and save one
 position. Each write scope below is separate from `dial:read` and `dial:write`.
 

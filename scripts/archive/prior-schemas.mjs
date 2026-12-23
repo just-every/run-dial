@@ -12,6 +12,8 @@ const json = new DatabaseSync(':memory:');
 const confirmation = json.prepare("SELECT CASE WHEN json_type(?1, '$.inviteeConfirmationEnabled') IS NULL THEN json_set(?1, '$.inviteeConfirmationEnabled', json('true')) ELSE ?1 END AS templates_json");
 const invitation = json.prepare("SELECT CASE WHEN json_type(?1, '$.invitationManageLinkEnabled') IS NULL THEN json_set(?1, '$.invitationManageLinkEnabled', json('true')) ELSE ?1 END AS templates_json");
 export const rowUpgrades = {
+  // Only adds a table: before it, Dial was connected to no tool that keeps deals.
+  'core/0117_sales_connection.sql': (_table, row) => row,
   // Only adds a table: Dial fills it again from the blocked addresses that travel beside it.
   'core/0116_letter_stops.sql': (_table, row) => row,
   // Only adds a table: before it, no desk payment could be written down.

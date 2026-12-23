@@ -1,5 +1,6 @@
 export { opportunityBookings } from "./opportunities";
 export { nativeHostBooking } from "./delegation";
+export { bookingChanges } from "./changes";
 export { BookingsRepository } from "./repository";
 export { CalendarDeletionProbesRepository } from "./deletion-probes";
 export { bookingOperatorRoutes } from "./routes";
