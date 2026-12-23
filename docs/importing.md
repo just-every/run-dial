@@ -129,7 +129,7 @@ future, at either scheduler, with the new capture and lists one difference for e
 | --- | --- |
 | Unchanged | Nothing |
 | Moved at source | Shows both times in your zone. Calendly reschedules by canceling the old event and booking a new one; that new event is listed here, not imported as a second booking. Someone who moved twice is listed once, at the time that stands. Keep the Dial time, reschedule in Bookings (the ordinary reschedule emails the invitee), or have an agent follow the move without an email. |
-| Canceled at source | **Release this time** cancels the Dial booking, frees its time and buffers and records you and the reason in history without emailing the invitee, because Calendly already told them. Or cancel in Bookings, which sends one ordinary cancellation email, or keep it. |
+| Canceled at source | **Release this time** cancels the Dial booking, frees its time and buffers and records you and the reason in history without emailing the invitee, because Calendly already told them. Or cancel in Bookings, which sends one ordinary cancellation email, or keep it. Keep it when you moved the booking in Dial first and then canceled only its old time at Calendly: releasing it would cancel the new time. |
 | Invitee changed | Keep the Dial booking, or change it in Bookings |
 | No longer in the capture | Keep it, or cancel it in Bookings |
 

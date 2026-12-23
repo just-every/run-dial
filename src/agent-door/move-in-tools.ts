@@ -128,14 +128,14 @@ export function moveInTools(services: AppServices): ToolDefinition[] {
     }),
     nativeTool({
       name: "dial.move_in.settle", title: "Settle a difference with the old scheduler", scope, readOnly: false,
-      description: "Settle one open difference from dial.move_in.status. follow takes the new time of a booking the old scheduler moved. release frees a booking the old scheduler cancelled. keep leaves the Dial booking as it is. None writes to the invitee, because the old scheduler already told them.",
+      description: "Settle one open difference from dial.move_in.status. follow takes the new time of a booking the old scheduler moved. release cancels a booking in Dial that the old scheduler cancelled, and frees its time. keep leaves the Dial booking as it is: use it when the booking was first moved in Dial, so that startAt differs from originalStartAt, and only its old time was then cancelled there. None writes to the invitee, because the old scheduler already told them.",
       input: z.object({ bookingId: z.string().length(26), action: z.enum(["follow", "release", "keep"]) }).strict(),
       outputSchema: objectOutput, classes: ["live", "sensitive"], clauses: [...clauses, "BOOK-010"], classify: () => [live("Dial bookings"), sensitive()],
       target: args => ({ kind: "booking", id: String(args.bookingId) }),
       summary: async args => {
         const difference = await open(args.bookingId);
         return { target: { id: args.bookingId, name: resourceText(difference.name) }, items: [`${args.action}: ${difference.kind} at the old scheduler`,
-          `Dial holds ${difference.startAt}`, ...(difference.sourceStartAt ? [`The old scheduler holds ${difference.sourceStartAt}`] : []), "No message to the invitee"] };
+          `Dial holds ${difference.startAt}`, ...(difference.startAt === difference.originalStartAt ? [] : [`It was moved from ${difference.originalStartAt}; ${args.action === "release" ? "release cancels the new time" : "the new time is the one Dial holds"}`]), ...(difference.sourceStartAt ? [`The old scheduler holds ${difference.sourceStartAt}`] : []), "No message to the invitee"] };
       },
       async run(args, ctx) {
         const difference = await open(args.bookingId), { kind, sourceStartAt, sourceEndAt } = difference;
