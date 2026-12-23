@@ -109,7 +109,9 @@ Before you switch, **Settings → If you had already switched** runs your old
 scheduler's own past bookings through Dial's rules and shows every case beside
 what the old service did. Open **Choose what to compare** and choose the files, or
 leave them out to use the moves already saved. Without dates it looks at the last
-full month; at most 92 days.
+full month; at most 92 days. With several people it looks at one person's bookings
+at a time, by that person's hours and event types: your agent asks for each and
+gives you a link to each page.
 
 It shows which bookings Dial would have offered at the same time, which it would
 have refused and why, where two visits met, times Dial would have sold while the
