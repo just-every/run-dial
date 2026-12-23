@@ -903,7 +903,7 @@
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "c93f180bb33d68f54ca1d2bf17cd4ea1bde2443541b2141d3e932076ba2ea546",
+      "sha256": "6e6e3d458fa2a134f40d5ede58fef12399dfcb338b840c2e62cbd42a6c864cde",
       "executable": false
     },
     "base-copies.json": {
@@ -1031,7 +1031,7 @@
       "executable": false
     },
     "docs/updating.md": {
-      "sha256": "bd5adee0b1570b9ab333f6936ff640163f0d968a6acdefdd82138ac11a55bc3d",
+      "sha256": "80f067fad0f81d58ee1bc042eb74778edd4d30626445516fe909d1082607b539",
       "executable": false
     },
     "docs/WEBHOOKS.md": {

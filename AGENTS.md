@@ -60,8 +60,11 @@ Use Node 22.20.0 and pnpm 10.12.4. Read `BASELINE.md` and `CONTRACT.md`
 before editing. Preserve published clause and extension IDs and record
 behavior changes by ID in `RELEASE.json`.
 
-Before you update a deployed Dial, back up its database, with an owner’s sign-in
-or [without one](docs/backups.md#save-the-hosted-database-without-a-sign-in).
+To take an update, start with [Updating](docs/updating.md#coming-from-an-older-version)
+of the version you are going to. It says per version what to settle and to ask
+the owner first, and how to go back. When a release needs such a step, add its
+row there. Before you update a deployed Dial, back up its database, with an
+owner’s sign-in or [without one](docs/backups.md#save-the-hosted-database-without-a-sign-in).
 
 For first-run content, add a `company` object to the private answers file.
 Use the company name, time zone, introduction, hosts, bookable services
