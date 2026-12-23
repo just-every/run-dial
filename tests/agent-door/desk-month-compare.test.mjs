@@ -12,6 +12,9 @@ contract(["DATA-003", "AGENT-001"], "a business whose desk makes the bookings is
     const november = { fromDate: "2026-11-01", throughDate: "2026-11-30" };
     const stop = await r.privateTool("dial.clients.stop", { email: "stopped@example.invalid", idempotency_key: randomUUID() }, "dial:stop");
     assert.ok(!errorCode(stop), JSON.stringify(stop.result));
+    // The client of "came" said stop to the company's letters. That never closes the diary to them.
+    const letters = await r.privateTool("dial.stops.take", { stops: [{ email: "came@example.invalid", at: "2026-01-05", said_to: "Platter, the stop link in a letter" }], idempotency_key: randomUUID() }, "stops:write");
+    assert.ok(!errorCode(letters), JSON.stringify(letters.result));
     const reply = await r.privateTool("dial.move_in.compare", { ...november, files: deskFiles() }, "dial:move-in");
     assert.ok(!errorCode(reply), JSON.stringify(reply.result));
     const form = new FormData();
