@@ -99,6 +99,12 @@ contract(["BOOK-004", "BOOK-011", "PAY-008", "AGENT-001"],"an evening's visits b
     assert.deepEqual(drawer.deskMoney.map(entry => [entry.client, entry.amount, Boolean(entry.takenBackAt)]).sort(), [["Bo", "15.00", false], ["Bo", "20.50", false], ["Bo", "20.50", true]]);
     assert.equal((await ok("bookings.read", { id: bo.id }, "dial:read")).deskMoney.length, 3);
     assert.equal(await elsewhere(), before, "no payment, revenue, mail, webhook or history came of it");
+    // Gus had only paid a deposit before the move. The rest is still owed, until the desk takes it.
+    await r.db.prepare("UPDATE booking_answers SET value_json=? WHERE id=?").bind(JSON.stringify("30.00 EUR through stripe, reference synthetic"), gus.occurrenceId).run();
+    const gusIn = async () => (await evening()).others.find(visit => visit.client === "Gus");
+    assert.deepEqual([(await gusIn()).reason, (await gusIn()).paidBeforeMove], ["part_paid_before_move", "30.00 EUR through stripe, reference synthetic"]);
+    await ok("desk_money.record", { id: gus.id, amount: "50", currency: "EUR", paidOn: date, method: "cash" }, "dial:desk-money");
+    assert.equal((await gusIn()).reason, "desk_payment");
     // The owner's own list says whose visit each one is.
     const post = async (path, body) => assert.equal((await r.api(path, { method: "POST", headers: { "X-Dial-Copy-Report": "1" }, body: JSON.stringify(body) })).status, 200, path);
     await post(`/api/app/event-types/${first}/copy-report`, { url: `${r.origin}/book/orla/first` });

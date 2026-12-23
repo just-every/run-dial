@@ -919,7 +919,8 @@ question and Dial answers with the bills, ready for the tool that sends them.
    on another evening names the same bill and never a second one.
 4. Read `others`. Each visit that is not a bill is there with its reason: `cancelled`,
    `no_show`, `not_marked`, `not_yet`, `dial_payment`, `credit_used` (a package,
-   membership, gift certificate or coupon paid), `paid_before_move`, `desk_payment`,
+   membership, gift certificate or coupon paid), `paid_before_move`,
+   `part_paid_before_move` (a deposit at the old service), `desk_payment`,
    `part_paid_at_desk`, `no_event_type`, `no_price` or `free`. Write a bill for
    `no_event_type` yourself: that visit moved in without the event type a price
    belongs to. Whether to charge a missed or late-cancelled visit, or the rest of a
