@@ -33,6 +33,12 @@ contract(["BOOK-004", "BOOK-011", "PAY-008", "AGENT-001"],"an evening's visits b
     };
     const ada = await book(first, 0, "Ada Lane"), bo = await book(review, 0, "Bo"), cy = await book(first, 60, "Cy"), ed = await book(other, 120, "Ed"), flo = await book(review, 120, "Flo");
     await book(review, 60, "Di");
+    // Two visits as a move leaves them: one paid at the old booking service, one whose event type did not come along.
+    const gus = await book(first, 240, "Gus"), hal = await book(first, 300, "Hal");
+    await r.db.prepare("UPDATE bookings SET imported=1 WHERE id IN (?,?)").bind(gus.id, hal.id).run();
+    await r.db.prepare("UPDATE bookings SET event_type_id=NULL WHERE id=?").bind(hal.id).run();
+    await r.db.prepare("INSERT INTO booking_answers (id,booking_id,question_key,question_label,question_kind,value_json,created_at) VALUES (?,?,'imported_payment','Paid before the move','textarea',?,?)")
+      .bind(gus.occurrenceId, gus.id, JSON.stringify("80 EUR through stripe, reference synthetic"), new Date().toISOString()).run();
     await ok("bookings.cancel", { ...flo, reason: "Cannot come", notify: false }, "dial:cancel");
     // Ada moves half an hour on the same day. The bill's reference must not move with it.
     await ok("bookings.reschedule", { ...ada, startAt: at(180), inviteeTimezone: zone, notify: false }, "dial:reschedule");
@@ -47,7 +53,7 @@ contract(["BOOK-004", "BOOK-011", "PAY-008", "AGENT-001"],"an evening's visits b
     date = dateOf(new Date(noon - 3 * dayMs));
     const due = new Date(Date.parse(date) + 14 * dayMs).toISOString().slice(0, 10);
     const mark = (visit, status) => ok("bookings.attendance", { ...visit, status, previousMarkedAt: null }, "dial:attendance");
-    await mark({ id: ada.id, occurrenceId: (await ok("bookings.read", { id: ada.id }, "dial:read")).occurrence.id }, "attended"); await mark(bo, "attended"); await mark(cy, "no_show"); await mark(ed, "attended");
+    await mark({ id: ada.id, occurrenceId: (await ok("bookings.read", { id: ada.id }, "dial:read")).occurrence.id }, "attended"); await mark(bo, "attended"); await mark(cy, "no_show"); await mark(ed, "attended"); await mark(gus, "attended"); await mark(hal, "attended");
     const answer = await evening();
     const reference = `dial-visit-${ada.id}`;
     assert.deepEqual(answer.bills.find(bill => bill.reference === reference), {
@@ -57,7 +63,8 @@ contract(["BOOK-004", "BOOK-011", "PAY-008", "AGENT-001"],"an evening's visits b
     });
     assert.deepEqual(answer.bills.map(bill => [bill.customer.name, bill.total]).sort(), [["Ada Lane", "80.00"], ["Bo", "35.50"]]);
     assert.match(answer.bills.find(bill => bill.customer.name === "Bo").lines[0].description, /with Declan Roche/u);
-    assert.deepEqual(answer.others.map(visit => [visit.client, visit.reason]).sort(), [["Cy", "no_show"], ["Di", "not_marked"], ["Ed", "no_price"], ["Flo", "cancelled"]]);
+    assert.deepEqual(answer.others.map(visit => [visit.client, visit.reason]).sort(), [["Cy", "no_show"], ["Di", "not_marked"], ["Ed", "no_price"], ["Flo", "cancelled"], ["Gus", "paid_before_move"], ["Hal", "no_event_type"]]);
+    assert.match(answer.others.find(visit => visit.client === "Gus").paidBeforeMove, /^80 EUR/u);
     assert.ok(answer.others.find(visit => visit.client === "Flo").cancelledAt);
     assert.equal(answer.more, false);
     assert.deepEqual((await evening()).bills, answer.bills, "a repeat says the same");

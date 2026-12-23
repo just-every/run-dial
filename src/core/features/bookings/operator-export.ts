@@ -24,7 +24,7 @@ export type BookingExportRow = {
 };
 
 /** A read-only reporting projection, never a hydrated record or the install archive.
- * Deliberately omit capabilities, every other answer,delivery payloads, links and provider credentials.
+ * Deliberately omit capabilities, every other answer, delivery payloads, links and provider credentials.
  * Display pagination is ignored: every row matching the shared predicate is selected.
  */
 export async function bookingExportRows(db: D1Database, filters: OperatorBookingFilters, now: string) {

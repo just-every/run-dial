@@ -87,7 +87,7 @@ const told = (action: Action, booking: BookingRecord, before: BookingRecord | un
     inviteeHasEarlierConfirmation: Boolean(before && holdsManageLink(before)), contactStopped: false, mailProblem,
     next: mailProblem
       ? `Dial queued the ${noticeKinds[action]} email, but its mail connection reports ${mailProblem}. Read this deliveryId in dial.delivery.list with the booking id. If it failed, follow its next step and tell the host that the invitee has not heard.`
-      : `Dial emails the invitee ${says}, so do not send your own message about this. ${gaps} The ${noticeKinds[action]} email is queued, not delivered. Before you say that they were told, check this deliveryId in dial.delivery.list with the booking id.` };
+      : `Dial emails the invitee ${says}, so do not send your own message about this. ${gaps} The ${noticeKinds[action]} email is queued, not delivered. Before you say that they were told, check this deliveryId in dial.delivery.list with the booking id, or in deliveries of dial.bookings.list to check several bookings in one call.` };
 };
 
 export function bookingActions(services: AppServices, mail?: AgentMail): ToolDefinition[] {
@@ -261,7 +261,7 @@ export function bookingActions(services: AppServices, mail?: AgentMail): ToolDef
         if (planned.kind !== "ready") throw await bookingRefused(planned, event, args.startAt, ctx);
         const { draft } = planned, { visit } = draft, source = Object.entries(cleanAttribution(args.attribution));
         return { target, ...await outgoing(ctx, draft, await toldOfNew(args)), items: [
-          `${args.alreadyTookPlace ? "Write down a visit that already took place, " : "Book "}${visit.inviteeName} with ${visit.hostName}:${visitTime(visit)}, ${args.durationMinutes ?? event.durationMinutes} minutes`,
+          `${args.alreadyTookPlace ? "Write down a visit that already took place, " : "Book "}${visit.inviteeName} with ${visit.hostName}: ${visitTime(visit)}, ${args.durationMinutes ?? event.durationMinutes} minutes`,
           `Place: ${visit.locationLabel}${visit.locationValue ? `, ${visit.locationValue}` : ""}`,
           ...(args.belowNotice ? [`Inside the event's ${event.minimumNoticeMinutes}-minute notice if need be`] : []),
           ...draft.answers.map(({ label, value }) => `${label}: ${Array.isArray(value) ? value.join(", ") : value}`),

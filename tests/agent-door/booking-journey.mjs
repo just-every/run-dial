@@ -53,6 +53,11 @@ export async function bookingJourney({request, origin, cookie, tool}) {
   assert.ok(!deliveries.some(row => row.kind === 'reminder' && row.state === 'pending'));
   const filter = {eventTypeId: event.id};
   const campaign = {...filter, utm_campaign: attribution.utm_campaign};
+  // One read of a day answers for everyone what became of their mail, with no call per booking.
+  const [listed] = (await read('dial.bookings.list', filter)).bookings;
+  const states = rows => rows.filter(row => row.kind === 'mail_send').map(row => [row.id, row.recipientRole, row.noticeKind, row.state]).sort();
+  assert.ok(states(listed.deliveries).some(([, role, notice]) => role === 'invitee' && notice === 'confirmation'));
+  assert.deepEqual(states(listed.deliveries), states(deliveries));
   const report = await read('dial.reports.scheduling', filter);
   const filtered = await read('dial.reports.scheduling', campaign);
   assert.equal(filtered.utm_campaign, attribution.utm_campaign);

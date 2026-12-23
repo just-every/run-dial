@@ -215,8 +215,10 @@ cannot repair expired consent, a blocked rule or a transferred target.
    is waiting, not that it arrived. Do not send a message of your own about the
    booking as well. Write to the visitor about it yourself only when `next` says
    so. When they asked something else too, answer that alone, from `reply`.
-   Check `deliveryId` in `dial.delivery.list` before saying they were told. When
-   `mailProblem` is set, tell the host that the visitor may not hear.
+   Check `deliveryId` in `dial.delivery.list` before saying they were told. For
+   several bookings, call `dial.bookings.list` once with their dates: `deliveries`
+   on each booking says whether its confirmation and reminders were accepted.
+   When `mailProblem` is set, tell the host that the visitor may not hear.
    With a connected calendar, an enabled webhook or
    an enabled workflow it answers `calendar_write_required`, `webhook_required`
    or `workflow_required`. Offer the agreed start with
@@ -824,8 +826,10 @@ bookings are still theirs. Publish their events again and remake shared pages.
 ## Move a host in from another scheduler
 
 Moving in has its own scope, `dial:move-in`. A scope for reading or booking does
-not cover it. With several people, `person` says whose calendar the files are.
-Only the first person's can be moved in. The files, the losses and the cutover order are in
+not cover it. With several people, `person` says whose calendar the files fill, and
+`choices.people` gives single old event types to somebody else when one calendar was
+shared. Read `fills` back to the owner before the move. `dial.move_in.compare` looks at
+the first person's visits only. The files, the losses and the cutover order are in
 [Moving in](../../docs/importing.md).
 
 Asked what would have happened if the company had already switched, call
@@ -869,8 +873,10 @@ question and Dial answers with the bills, ready for the tool that sends them.
    approves the bill there. The reference is the booking's, so asking again
    on another evening names the same bill and never a second one.
 4. Read `others`. Each visit that is not a bill is there with its reason: `cancelled`,
-   `no_show`, `not_marked`, `not_yet`, `dial_payment`, `desk_payment`,
-   `part_paid_at_desk`, `no_price` or `free`. Whether to charge a missed or
+   `no_show`, `not_marked`, `not_yet`, `dial_payment`, `paid_before_move`,
+   `desk_payment`, `part_paid_at_desk`, `no_event_type`, `no_price` or `free`.
+   Write a bill for `no_event_type` yourself: that visit moved in without the event
+   type a price belongs to. Whether to charge a missed or
    late-cancelled visit, or the rest of a part-paid one, is the owner's decision.
 
 This read writes nothing and does not know what was billed, or what was paid on a

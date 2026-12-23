@@ -11,8 +11,8 @@ export const hostException = z.boolean().optional().describe("true when the host
 type Action = "reschedule" | "cancel";
 type Call = { hostException?: boolean };
 const kinds = {
-  reschedule: ["dial.booking.move_past_limit", "Agents may move a client’s booking, or give it to another person here, after the client’s own time to change it has ended, when the agent says that you decided so. Dial emails the client and their guests the new time and any reason the agent gives, unless the agent says somebody else tells them."],
-  cancel: ["dial.booking.cancel_past_limit", "Agents may cancel a client’s booking after the client’s own time to cancel it has ended, when the agent says that you decided so. Dial emails the client and their guests that it is cancelled and any reason the agent gives, unless the agent says somebody else tells them."],
+  reschedule: ["dial.booking.move_past_limit", "Agents may move a client’s booking, or give it to another person here, after the client’s own time to change it has ended, when the agent says that you decided so. Dial emails the client and their guests about it, and the client’s mail can carry any reason the agent gives, unless the agent says somebody else tells them."],
+  cancel: ["dial.booking.cancel_past_limit", "Agents may cancel a client’s booking after the client’s own time to cancel it has ended, when the agent says that you decided so. Dial emails the client and their guests about it, and the client’s mail can carry any reason the agent gives, unless the agent says somebody else tells them."],
 } as const;
 
 const closed = (booking: BookingRecord, action: Action) =>

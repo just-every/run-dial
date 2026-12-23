@@ -39,7 +39,7 @@ Dial stays small on purpose. It does not offer:
 
 - Multiple workspaces, or roles and permissions. Other people who take bookings get no sign-in or connected calendar of their own.
 - Weights or priorities in sharing out bookings, or meetings that need several hosts at once.
-- Group events, classes, waitlists or resource capacity.
+- Waitlists, class passes or resource capacity. One start can hold several people: your agent sets how many, up to 1,000, on a free event with one length, one location and no connected calendar. There is no screen for it yet, and the booking page does not show how many places are left.
 - Extra guests on a booking.
 - Bookings that wait for your approval before they are confirmed.
 - Packages, coupons and payment reconciliation. Paid bookings through your own Stripe account, with deposits, refunds, cancellation or no-show fees, sales tax, receipts and invoices, are included.
