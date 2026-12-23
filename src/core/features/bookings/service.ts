@@ -12,7 +12,8 @@ import { requestEmail } from "./reschedule-request-mail";
 import { bookingRedirect, cleanAttribution, type BookingAttribution } from "./link-context";
 import { resolveEventDuration } from "../../shared/event-duration";
 import type { FieldIssue } from "../../shared/field-issues";
-import { phoneReading } from "../../shared/phone";
+import { normalizePhoneNumber, phoneReading } from "../../shared/phone";
+import type { BookingMessage } from "./messages";
 import { intervalDuration } from "./duration";
 import { belowNoticeNote, createOperatorBooking, recoverOperatorBooking, type OperatorBookingCreateResult } from "./operator-creation";
 import type { OperatorCreationPayload } from "./operator-creation-receipts";
@@ -387,19 +388,29 @@ export class BookingsService {
     return createOperatorBooking({ repository: this.repository, availability: this.availability, runtime: this.runtime, confirmationEmails: (email) => this.confirmationEmails(email) }, input, delegation);
   }
 
-  async listForOperator(filters: Parameters<BookingsRepository["listForOperator"]>[0]) {
-    return this.repository.listForOperator(filters, nowIso());
+  /** The booking a request named by its message already made, so that the message is not booked twice. */
+  madeFromMessage(message: BookingMessage) { return this.repository.madeFromMessage(message); }
+
+  /** A search that reads as a phone number also finds the number, however the customer wrote it. */
+  private async searched<T extends { query?: string }>(filters: T): Promise<T & { phone?: string }> {
+    if (!filters.query) return filters;
+    const profile = await this.profiles.getProfile();
+    return { ...filters, phone: profile && normalizePhoneNumber(filters.query, phoneReading(profile)) };
   }
 
-  exportForOperator(filters: Parameters<BookingsRepository["exportForOperator"]>[0]) {
-    return this.repository.exportForOperator(filters, nowIso());
+  async listForOperator(filters: Parameters<BookingsRepository["listForOperator"]>[0]) {
+    return this.repository.listForOperator(await this.searched(filters), nowIso());
+  }
+
+  async exportForOperator(filters: Parameters<BookingsRepository["exportForOperator"]>[0]) {
+    return this.repository.exportForOperator(await this.searched(filters), nowIso());
   }
 
   async listForOperatorWithCount(filters: Parameters<BookingsRepository["listForOperator"]>[0]) {
-    const now = nowIso();
+    const now = nowIso(), wanted = await this.searched(filters);
     const [bookings, totalCount] = await Promise.all([
-      this.repository.listForOperator(filters, now),
-      this.repository.countForOperator(filters, now),
+      this.repository.listForOperator(wanted, now),
+      this.repository.countForOperator(wanted, now),
     ]);
     return { bookings, totalCount };
   }

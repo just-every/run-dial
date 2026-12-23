@@ -1,5 +1,6 @@
 import { nativeHostBooking } from "./delegation";
 import { personOfBooking, type PersonFilter } from "../../shared/people-sql";
+import { messageSearchSql } from "./messages";
 import type { BookingRecord } from "./types";
 import { bookingPaymentStateSql, type BookingPaymentState } from "./payment-state-filter";
 import { foldBookingSearch } from "./search/case-fold.mjs";
@@ -19,7 +20,10 @@ export type OperatorBookingFilters = {
   limit?: number;
   offset?: number;
   deliveryFailed?: boolean;
+  /** Part of a name or email address, or the whole reference of a message. */
   query?: string;
+  /** The same search read as a phone number, in its stored form. */
+  phone?: string;
   /** A drill-through from the scheduling report: exactly the bookings one figure counts. */
   ids?: string[];
 };
@@ -43,9 +47,11 @@ export function operatorBookingWhere(filters: OperatorBookingFilters, now: strin
   if (filters.deliveryFailed === false) clauses.push("NOT EXISTS (SELECT 1 FROM delivery_outbox d WHERE d.booking_id = b.id AND d.state = 'failed' AND d.last_error_code IS NOT 'reschedule_requested')");
   if (filters.ids) { clauses.push("b.id IN (SELECT value FROM json_each(?))"); values.push(JSON.stringify(filters.ids)); }
   if (filters.query) {
-    clauses.push("(instr(CAST(b.invitee_name_folded AS BLOB), CAST(? AS BLOB)) > 0 OR instr(CAST(b.invitee_email_folded AS BLOB), CAST(? AS BLOB)) > 0)");
     const folded = foldBookingSearch(filters.query);
-    values.push(folded, folded);
+    clauses.push(`(instr(CAST(b.invitee_name_folded AS BLOB), CAST(? AS BLOB)) > 0 OR instr(CAST(b.invitee_email_folded AS BLOB), CAST(? AS BLOB)) > 0
+      OR ${messageSearchSql}${filters.phone ? ` OR (b.location_type='invitee_phone' AND b.location_value=?)
+      OR EXISTS (SELECT 1 FROM booking_answers a WHERE a.booking_id=b.id AND a.question_kind='phone' AND a.value_json=json_quote(?))` : ""})`);
+    values.push(folded, folded, filters.query, filters.query, filters.query, ...(filters.phone ? [filters.phone, filters.phone] : []));
   }
   return { clause: clauses.join(" AND "), values };
 }

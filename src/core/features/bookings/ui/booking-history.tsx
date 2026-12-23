@@ -36,6 +36,8 @@ export function BookingHistory({ booking }: { booking: BookingRecord }) {
         {entry.previousStartAt ? <p>Previous start: <time dateTime={entry.previousStartAt}>{startTime(entry.previousStartAt, booking.hostTimezone)}</time></p> : null}
         {entry.newStartAt ? <p>New start: <time dateTime={entry.newStartAt}>{startTime(entry.newStartAt, booking.hostTimezone)}</time></p> : null}
         {entry.reason ? <p>{entry.reason}</p> : null}
+        {entry.message ? <p>From message: {entry.message.link
+          ? <a className="underline" href={entry.message.link} target="_blank" rel="noopener noreferrer">{entry.message.reference}</a> : entry.message.reference}</p> : null}
       </li>;
     })}</ol> : <p className="mt-2 text-sm text-muted">No history recorded.</p>}
   </section>;

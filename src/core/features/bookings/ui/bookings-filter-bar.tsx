@@ -36,7 +36,7 @@ export function BookingsFilterBar({
     <div className="grid min-w-0 grid-cols-1 gap-3 min-[380px]:grid-cols-[2fr_3fr] sm:grid-cols-2 xl:grid-cols-4">
       <label className={`${fieldLabel} max-sm:col-span-full`}>
         Search invitee name or email
-        <Input type="search" autoComplete="off" maxLength={160} value={filters.query ?? ""} onChange={(event) => onChange({ query: event.currentTarget.value || undefined })} placeholder="Name or email" />
+        <Input type="search" autoComplete="off" maxLength={160} value={filters.query ?? ""} onChange={(event) => onChange({ query: event.currentTarget.value || undefined })} placeholder="Name, email or phone" />
       </label>
       <label className={fieldLabel}>
         Start time

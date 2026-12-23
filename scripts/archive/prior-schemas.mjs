@@ -12,6 +12,8 @@ const json = new DatabaseSync(':memory:');
 const confirmation = json.prepare("SELECT CASE WHEN json_type(?1, '$.inviteeConfirmationEnabled') IS NULL THEN json_set(?1, '$.inviteeConfirmationEnabled', json('true')) ELSE ?1 END AS templates_json");
 const invitation = json.prepare("SELECT CASE WHEN json_type(?1, '$.invitationManageLinkEnabled') IS NULL THEN json_set(?1, '$.invitationManageLinkEnabled', json('true')) ELSE ?1 END AS templates_json");
 export const rowUpgrades = {
+  // Nobody named the message behind an older booking or change.
+  'core/0113_booking_messages.sql': (table, row) => table === 'booking_history' ? { ...row, message_json: null } : row,
   // Nobody had recorded an address for an added person; NULL sends them no mail.
   'core/0112_person_notice_email.sql': (table, row) => table === 'api_hosts' ? { ...row, notice_email: null } : row,
   // An older profile never stated a country; NULL leaves phone numbers to its time zone.

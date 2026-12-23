@@ -1,11 +1,13 @@
+import type { BookingMessage } from "./messages";
 import { personOfEvent, transferredEvent } from "../../shared/people-sql";
 import type { BookingRecord } from "./types";
 
 // Only the signed door supplies this argument. Never take it from an HTTP body.
 // The operation links native system history to the door's agent, sponsor and approvals.
 // The invitee and hosts are told as for an operator's own change, unless the call chose `silent`.
+// `message` names the request this came from. The history keeps it for the owner; no mail carries it.
 // A booking moved in without its event type has none to name.
-export type BookingDelegation = { operationId: string; eventId: string | null; operatorId: string; silent?: boolean };
+export type BookingDelegation = { operationId: string; eventId: string | null; operatorId: string; silent?: boolean; message?: BookingMessage };
 export function historyActor(operatorId: string, delegation?: BookingDelegation) {
   return delegation ? ["system", "agent:" + delegation.operationId] : ["operator", operatorId];
 }
