@@ -58,9 +58,16 @@ Leave `email` empty for a client who never gave one; never make one up. The prev
 names that booking and its time as not held by Dial, and the others still arrive. To
 have Dial hold the time, ask the client for an address, or write one that you receive
 yourself, such as `you+client@` at your own domain: their mail then comes to you.
-Two more columns are optional: `buffer_before` and `buffer_after`, the whole
-minutes kept free around that booking. Without them a new booking can start the
-moment a moved-in one ends.
+Four more columns are optional:
+
+- `buffer_before` and `buffer_after`, the whole minutes kept free around that
+  booking. Without them a new booking can start the moment a moved-in one ends.
+- `paid`, what the client had already paid for it, such as `40.00 USD`. Dial keeps it
+  on the booking as "Paid before the move", so nobody bills it again. For a visit
+  paid with an old package or gift certificate, write the full price of the visit.
+- `no_show`, `true` when the client did not come and `false` when they came, on a past
+  booking whose status is `confirmed`. Leave it empty when the old records do not say.
+
 Do not place API credentials in any file.
 
 Alternatively, `bookings.ics` contains a VCALENDAR with VERSION:2.0 and
@@ -79,6 +86,7 @@ PRODID, then one VEVENT per booking. Required properties are:
 | STATUS | CONFIRMED or CANCELLED |
 | X-DIAL-ANSWERS | Optional JSON answers array, with calendar text escaping |
 | X-DIAL-BUFFER-BEFORE, X-DIAL-BUFFER-AFTER | Optional whole minutes kept free around the booking |
+| X-DIAL-PAID, X-DIAL-NO-SHOW | Optional, as `paid` and `no_show` in CSV |
 
 Calendar text supports folded lines and escaped newlines, commas, semicolons
 and backslashes. Recurrence must be expanded into individual bookings first.
@@ -113,9 +121,12 @@ Save these from Acuity's API with the owner's user ID and API key. All are reads
   `buffer_before` and `buffer_after`. Set the same buffers on the draft event types.
 - An appointment handed to another person keeps its Acuity ID. In the next catch-up
   write it as `cancelled` in the first person's files and as a booking in the other's.
-- The templates have no place for a phone number, for what was paid in Acuity or for
-  who came. Write a phone number you need as one of the `answers`. Keep Acuity open
-  for the rest until its last appointment has passed.
+- `amountPaid` goes in `paid` with the currency, such as `40.00 USD`. When
+  `certificate` names a package, write the full `price` instead.
+- Acuity marks a client who did not come as `canceled` with `noShow` true. Write that
+  appointment as `confirmed` with `no_show` `true`, not as `cancelled`.
+- The templates have no place for a phone number. Write one you need as one of the
+  `answers`.
 - Prices, deposits, intake questions, limits and notice are not in the templates.
   Set them on each draft before publishing.
 
