@@ -25,7 +25,13 @@ export async function recordFacts(db:D1Database,jobId:string,facts:CaptureFacts,
   db.prepare('INSERT OR IGNORE INTO move_in_captures(job_id,mode,source_handle,captured_at,as_of,recorded_at) VALUES(?,?,?,?,?,?)').bind(jobId,facts.mode==='catch-up'?'catch_up':'first',facts.handle,facts.capturedAt,facts.asOf,now),
   ...facts.links.map(item=>db.prepare(`INSERT INTO move_in_source_links(event_type_id,source_url,job_id,updated_at) SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM event_types WHERE id=?) ${link}`).bind(item.eventTypeId,item.url,jobId,now,item.eventTypeId)),
   // An erased booking has left; its difference is never recreated from the plan.
-  ...facts.differences.map(item=>db.prepare('INSERT OR IGNORE INTO move_in_differences(job_id,booking_id,kind,source_start_at,source_end_at) SELECT ?,?,?,?,? WHERE EXISTS(SELECT 1 FROM bookings WHERE id=?)').bind(jobId,item.bookingId,item.kind,item.sourceStartAt,item.sourceEndAt,item.bookingId)),
+  // The same difference the operator kept at the catch-up before stays kept: asked again, a wrong answer would cancel the booking.
+  ...facts.differences.map(item=>db.prepare(`WITH item(job_id,booking_id,kind,start_at,end_at) AS (VALUES(?,?,?,?,?)),
+    prior AS (SELECT d.* FROM move_in_differences d JOIN move_in_captures c ON c.job_id=d.job_id JOIN item ON d.booking_id=item.booking_id AND d.job_id<>item.job_id ORDER BY c.recorded_at DESC,c.rowid DESC LIMIT 1)
+    INSERT OR IGNORE INTO move_in_differences(job_id,booking_id,kind,source_start_at,source_end_at,decision,decided_at)
+    SELECT item.job_id,item.booking_id,item.kind,item.start_at,item.end_at,prior.decision,prior.decided_at FROM item
+    LEFT JOIN prior ON prior.decision='kept' AND prior.kind=item.kind AND prior.source_start_at IS item.start_at AND prior.source_end_at IS item.end_at
+    WHERE EXISTS(SELECT 1 FROM bookings WHERE id=item.booking_id)`).bind(jobId,item.bookingId,item.kind,item.sourceStartAt,item.sourceEndAt)),
  ]);
 }
 

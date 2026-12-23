@@ -157,7 +157,8 @@ future, at either scheduler, with the new capture and lists one difference for e
 | Invitee changed | Keep the Dial booking, or change it in Bookings |
 | No longer in the capture | Keep it, or cancel it in Bookings |
 
-Nothing changes until you decide. Decisions are possible once the catch-up is
+A difference you kept stays kept at the next catch-up, unless it has changed at
+the source. Nothing changes until you decide. Decisions are possible once the catch-up is
 applied, and the list stays in the saved job, the downloaded report (version 2)
 and a whole-install archive. Erasing a person removes their rows.
 
