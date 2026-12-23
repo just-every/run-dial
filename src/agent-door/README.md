@@ -368,6 +368,34 @@ No, yes to this one only, or a lasting yes. A lasting yes covers one kind:
 
 `tests/agent-door/first-yes.test.mjs` follows this at the built Worker.
 
+#### Go back to 0.5.26
+
+Restore the signed 0.5.26 build on the same store. There is no migration between the
+two. What 0.5.27 closes is open again there, so stay only as long as you must. Do
+steps 1 and 2 on 0.5.27.
+
+1. Stop agent work. Settle or reject waiting requests.
+2. Make a backup.
+3. Restore signed 0.5.26 and list the tools again.
+
+On 0.5.26 bookings, payments and their mail go on, also a payment that was open when
+you went back. Backup and erasure work. A package or gift that ended because its money
+went back stays ended. These differ:
+
+- "Email me a code" is gone. A client's own redemption code works as before.
+- A package paid from a bank account does not become active, and a refund at Stripe
+  does not end one.
+- A payment whose time can no longer be booked is not refunded. Refund it in Stripe.
+- Automatic refunds take no account of earlier moves. Look at them by hand.
+- Removing a person leaves their webhooks on. Delete these by hand.
+
+To come back, settle waiting requests, restore 0.5.27 and list the tools again. A
+webhook added on 0.5.26 says that Dial does not know who added it, and those of people
+removed there are still on. Look at payments without a booking in Stripe: 0.5.27 does
+not refund those of the time between. For a package paid from a bank account or refunded
+in that time, have Stripe send `checkout.session.async_payment_succeeded` or
+`charge.refunded` again.
+
 #### Go back to 0.5.25
 
 Restore the signed 0.5.25 build on the same store and keep migrations 0116 and 0117.

@@ -1,5 +1,59 @@
 # Changelog
 
+## 0.5.27 — 2026-12-23
+
+- **Update today.** This version only mends: it closes faults in payments for appointments, in who can use a package or gift, and in what people who left still receive. Smaller mends are listed below. There is no migration and nothing new to grant, with one exception: a tool that runs polls with an API key now sees who takes part only if the key may also read bookings (`bookings:read`).
+- **Look once, after the update:**
+  - in Stripe: payments without a booking, packages paid by bank debit that never became active, and refunded packages still in use;
+  - in Settings: each webhook marked “Dial does not know who added this”, and again whenever somebody leaves.
+- **Before you remove a person,** add any webhook that a tool still needs again under somebody who stays.
+- **What honest clients notice:** who used only an email address to spend a package, membership or gift now needs its code, or one sent by mail. A price or deposit that changed before the client confirmed on the booking page is shown and asked again. A client who moves a paid visit is offered the lengths that cost no more than the price agreed for it, and a free cancellation window that has closed stays closed after a move.
+
+What to do with what you find:
+
+- **A payment without a booking:** refund it in Stripe. Dial does so by itself only for payments that arrive after the update.
+- **A package paid by bank debit that never became active:** have Stripe send its event `checkout.session.async_payment_succeeded` again. The package is then active.
+- **A refunded package or gift still in use:** have Stripe send its event `charge.refunded` again. The credit then ends, and visits already booked stay.
+- When Stripe no longer offers the event, Dial has no button for either. Refund the buyer or issue a coupon in the first case, and cancel what is booked with the credit in the second.
+- **A webhook of unknown author:** delete it unless you recognise the address.
+
+What is mended:
+
+- **Payments.** A declined card keeps the time, so the next card can pay for it. A payment whose time can no longer be booked is refunded in full, and the client and the owners are told by mail. Disconnecting Stripe first closes the payments still open and frees their times. A payment that Stripe gives no answer for no longer holds up reminders, mail or calendar work. A refund repeated under the same key with another amount is refused. Stripe’s fee is recorded whichever of its events arrives first.
+- **Packages and gifts.** One paid from a bank account becomes active when that payment settles. One whose whole price went back to the buyer ends. A part returned leaves it usable, and you see either beside the credit.
+- **People who left.** A webhook ends with the access of the person who added it, and Settings names who added each one. Somebody who gets a handle that was used before starts without a mail address: give `noticeEmail` again.
+- **Agents.** A request to put up an event type also states the deposit, fees, packages, your own mail words and the page after booking, and ends when any of what it states changes. A booking’s history names the connected tool that changed it.
+- **Calendar and mail.** Calendar notices from Microsoft always find room. A client’s name and the reason of a change stay on one line of a mail.
+
+This was tested with invented businesses and stand-ins for Stripe, mail and calendars, not with real accounts. The review behind these mends did not cover the whole tool: the public booking pages were looked at only where a client pays.
+
+Before updating, settle every request that waits for a yes, because one to put up an event type can end with the update. Then list the tools again: none is new, but descriptions and answers changed. If you set up your Stripe webhook with an old version, compare its events with the list under **Settings → Stripe payments → Set up Stripe for this installation**.
+
+Limits:
+
+- Dial catches up nothing that Stripe reported before the update.
+- Credit bought with an address you can no longer reach needs its own code: Dial mails one only to that address, at most once in ten minutes.
+- Dial asks Stripe for a missing fee for one hour, ten payments a minute. Look up a later one in Stripe.
+- Dial’s page asks again when a price changes. A tool that books without naming the price it showed is not asked.
+- Names saved before the update stay as they are. The text of a place and of an answer is mailed as it was typed.
+- The limits of 0.5.26 stand.
+
+Known faults:
+
+- A late fee covers a late cancellation, not a late move. If late moves matter to you, set a cut-off for them on the event type.
+- A move that a connected tool makes does not count as the client’s own, so the free cancellation window then follows the new time. This was not tried.
+- A membership refunded in Stripe goes on until its subscription there ends. End that too.
+- An open dispute is not shown beside the package it is about. The credit ends only when the dispute is lost.
+- The list of Stripe events in Settings lacks `invoice.payment_failed`. A membership whose renewal failed is then not marked, and ends with its period.
+- Lowering a colleague’s role leaves their webhooks on. Delete those that should end.
+- Money written down at the desk is kept with the currency and decimals as typed. Read the note once more.
+- A request that waits for your yes shows the site of a meeting link, not its full address, and not your cut-offs for changes. Changing these does not end the request.
+- In such a request, long words and words over several lines stand first. Read it to the end.
+- When calendar notices cannot be renewed a day ahead, Dial already reports the calendar as unhealthy. Check it in Settings.
+- The known faults of 0.5.26 stand.
+
+To undo, restore signed 0.5.26 on the same store. No migration has to be kept or removed. What this version closes is open again there, so come back soon. A package that ended stays ended. Removing a person there leaves their webhooks on, so delete these by hand. A payment without a booking is not refunded there, nor after you come forward again. The [full steps](src/agent-door/README.md#go-back-to-0526) are in the agent guide.
+
 ## 0.5.26 — 2026-12-23
 
 Dial works together with the other tools of a company: the deals hear of each call by themselves, and a person who said stop anywhere gets no more letters.
