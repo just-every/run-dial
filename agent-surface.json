@@ -755,6 +755,18 @@
       ]
     },
     {
+      "name": "dial.outside.list",
+      "scope": "events:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "BOOK-010",
+        "REQUEST-003"
+      ]
+    },
+    {
       "name": "dial.bookings.link_opportunity",
       "scope": "dial:link",
       "readOnly": false,
@@ -4289,6 +4301,21 @@
       "expect": [
         {
           "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "outside",
+      "tool": "dial.outside.list",
+      "args": {
+        "since": "2026-01-01T00:00:00.000Z"
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
         }
       ]
     },

@@ -62,6 +62,7 @@ Tools that prepare queued work, administer providers or require a native human a
 | `dial.availability.capacity` | `dial:availability` | read | standard, sensitive | `AVAIL-001`, `AVAIL-004`, `AVAIL-009`, `AVAIL-010`, `EVENT-011`, `AGENT-001` |
 | `dial.bookings.outcomes` | `dial:outcomes` | read | sensitive | `BOOK-004`, `BOOK-011`, `REPORT-001` |
 | `dial.bookings.changes` | `dial:read` | read | sensitive | `BOOK-010`, `AGENT-001` |
+| `dial.outside.list` | `events:read` | read | standard | `BOOK-010`, `REQUEST-003` |
 | `dial.bookings.link_opportunity` | `dial:link` | write | standard, sensitive | `REPORT-001`, `AGENT-001` |
 | `dial.bookings.to_bill` | `dial:read` | read | sensitive | `BOOK-004`, `BOOK-011` |
 | `dial.bookings.create` | `dial:book` | write | live, sensitive, external | `BOOK-001`, `BOOK-002`, `BOOK-012`, `AGENT-001` |

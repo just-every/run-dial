@@ -518,7 +518,7 @@ Gap: Role refusals carried by `OPER-001`.
 
 BOOK-010 is done: History.
 
-Evidence: `tests/booking-wire.test.mjs`, `src/core/features/bookings/service.ts`, `tests/agent-door/booking-carry.test.mjs`, `tests/agent-door/message-to-booking.test.mjs`
+Evidence: `tests/booking-wire.test.mjs`, `src/core/features/bookings/service.ts`, `tests/agent-door/booking-carry.test.mjs`, `tests/agent-door/outside.test.mjs`, `tests/agent-door/message-to-booking.test.mjs`
 
 Gap: None.
 

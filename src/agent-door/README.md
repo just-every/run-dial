@@ -31,6 +31,18 @@ carries no booking changes. Read those with `dial.bookings.changes`, described
 in [Carry bookings to a CRM or other system](#carry-bookings-to-a-crm-or-other-system).
 Subscriptions and webhook delivery remain unavailable.
 
+`dial.outside.list` shares the `events:read` scope. It is the read a company's
+starter makes every few minutes to know when to wake the agent: what people
+outside did since a time, by ids and times alone. `waits` is true for a first
+booking by somebody who never booked here, one that needs a yes, and an
+alternative-time request. A returning person's booking, and a booking the
+person moved or cancelled, are listed with `waits` false because Dial has
+already confirmed them. A package or gift certificate that Stripe confirmed is
+listed as `paid`, and waits when its buyer never booked here. What the company,
+its agents and its own staff did, and moved-in bookings, stay out. `open` names
+the read that shows the rest, under its own scope. The shape is the same in
+every Run Edit Run tool.
+
 On `/agents`, follow older approvals and reviews independently. For each of
 `/agents/api/approvals` and `/agents/api/reviews`, follow its own `Link` header
 with `rel="next"` even after an empty page. Stop when that link is absent.
