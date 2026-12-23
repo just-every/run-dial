@@ -130,7 +130,7 @@ export class MoneyService {
   async refund(bookingId: string, operatorId: string, input: { amountCents: number; reason: string; idempotencyKey: string }) {
     const facts = await this.facts(bookingId);
     if (!facts) return { kind: "not_found" as const };
-    const replayed = await this.movements.byKey(`${input.idempotencyKey}:0`);
+    const replayed = await this.movements.ofRefund(input.idempotencyKey);
     if (!replayed) {
       const live = await this.live();
       if ("refusal" in live) return { kind: "refused" as const, reason: live.refusal };
@@ -138,7 +138,7 @@ export class MoneyService {
       const parts = input.amountCents <= summary.refundableCents ? allocateRefund(summary.charges, input.amountCents) : undefined;
       if (!parts?.length) return { kind: "exceeds_refundable" as const, refundableCents: summary.refundableCents };
       await this.movements.insert(parts.map((part, index): NewMovement => ({ bookingId, kind: "refund", amountCents: part.amountCents, taxCents: part.taxCents, actorType: "operator", actorId: operatorId, reason: input.reason, accountId: live.accountId, sourceRef: part.ref, idempotencyKey: `${input.idempotencyKey}:${index}` })));
-    } else if (replayed.bookingId !== bookingId) return { kind: "key_reused" as const };
+    } else if (replayed.bookingId !== bookingId || replayed.amountCents !== input.amountCents) return { kind: "key_reused" as const };
     await this.settle(bookingId);
     return { kind: "done" as const };
   }

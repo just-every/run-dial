@@ -94,7 +94,7 @@ export const paymentRoutes = new Hono<AppEnvironment>()
     if (result.kind === "not_found") return apiError(context, 404, "booking_not_found", "The booking does not exist.");
     if (result.kind === "refused") return apiError(context, 409, "payments_unavailable", moneyRefusalMessages[result.reason], [result.reason]);
     if (result.kind === "exceeds_refundable") return apiError(context, 400, "refund_exceeds_paid", `At most ${(result.refundableCents / 100).toFixed(2)} USD can still be refunded.`, ["amountCents"]);
-    if (result.kind === "key_reused") return apiError(context, 409, "idempotency_key_reused", "Start a new refund.");
+    if (result.kind === "key_reused") return apiError(context, 409, "idempotency_key_reused", "This request already made another refund. Reload the booking to see it, then start a new one.");
     return context.json({ money: (await context.get("services").bookings.getForOperator(id))?.money ?? null });
   })
   .post("/api/app/bookings/:id/no-show-fee", validate("param", bookingSchema), async context => {

@@ -37,6 +37,7 @@ async function approvedSavedCardFee(h,setup){
   const refund={amountCents:700,reason:'Courtesy refund for the missed consultation',idempotencyKey:randomUUID()};
   await data(`/api/app/bookings/${bookingId}/refunds`,refund);
   await data(`/api/app/bookings/${bookingId}/refunds`,refund);
+  assert.equal((await data(`/api/app/bookings/${bookingId}/refunds`,{...refund,amountCents:800},409)).error.code,'idempotency_key_reused','a replay never reports another amount as refunded');
   snap=await state();money=(await data(`/api/app/bookings/${bookingId}/money`)).money;
   const refunds=money.movements.filter(row=>row.kind==='refund');assert.equal(refunds.length,1,'same-key refund replay creates one movement');
   const returned=refunds[0],providerRefund=providerObject(snap,returned.processorRef);
