@@ -12,6 +12,7 @@ export const visits = [
   { id: "cancelled", start: "2026-11-10T10:00", made: "2026-10-20T12:00", status: "cancelled", dial: /^Offered at the same time$/, better: null, note: /does not say when it was cancelled/ },
   { id: "couple-1", start: "2026-11-11T10:00", made: "2026-10-20T12:00", dial: /^Offered at the same time$/, better: null },
   { id: "couple-2", start: "2026-11-11T10:30", made: "2026-10-20T12:05", dial: /^Refused: another visit is booked then/, better: null, note: /does not say whether the two visits belonged together/ },
+  { id: "stopped", start: "2026-11-12T10:00", made: "2026-10-20T12:00", dial: /^Refused: Dial may not write to this client$/, better: "old", note: /blocked in Dial today/ },
 ];
 export const mail = "3 confirmations when booked, 4 reminders (1 day and 1 hour before), 0 notices of a change or cancellation, for the 3 bookings offered. 1 cancelled booking without a cancellation time: later mail not known. Which visits were moved is not known from these files, so mail about that is not counted";
 const closed = "2026-11-09";
