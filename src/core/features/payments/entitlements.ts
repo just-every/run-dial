@@ -7,6 +7,7 @@ import type { RuntimeEnvironment } from "../../shared/runtime-env";
 import type { StripeEvent } from "./approval-state";
 import type { StripeApi } from "./stripe-api";
 import { issueCoupon, couponInput } from "./coupons";
+import { isMailedCode, mailCreditCode } from "./credit-code";
 import { catalogWithSales, changeProduct, removeProduct, type ProductChange } from "./product-catalog";
 export { couponInput };
 import { entitlementSummary, reservedCredit, type Entitlement } from "./entitlement-repository";
@@ -50,9 +51,12 @@ export class Entitlements {
  }
  /** What Stripe has confirmed about one purchase, for the buyer who comes back from Checkout with its session. */
  async purchased(eventId:string,session:string) {const row=await this.db.prepare("SELECT e.*,p.name FROM payment_entitlements e JOIN payment_products p ON p.id=e.product_id WHERE e.checkout_session_id=? AND e.event_type_id=? AND e.state<>'erased'").bind(session,eventId).first<Entitlement>();return row?entitlementSummary(row):undefined;}
+ async mailCode(event:{id:string;title:string},email:string,business:string) {await mailCreditCode(this.db,this.runtime.SESSION_SECRET,business,event,foldEmail(email),await this.clock());}
+ /** A credit is shown and spent with its own code, or with the code mailed to the address it belongs to. An address alone opens nothing. */
  async resolve(eventId:string,email:string,code:string|undefined,priceCents:number) {
-  const now=(await this.clock()).toISOString();
-  const hash=code?await hashToken(code,this.runtime.SESSION_SECRET):null;
+  if(!code)return {kind:"refused" as const,reason:"credit_code_required",balance:0};
+  const clock=await this.clock(),now=clock.toISOString();
+  const hash=await isMailedCode(code,eventId,foldEmail(email),this.runtime.SESSION_SECRET,clock)?null:await hashToken(code,this.runtime.SESSION_SECRET);
   const rows=(await this.db.prepare(`SELECT e.*,p.name,e.balance-${reservedCredit} AS available_balance FROM payment_entitlements e JOIN payment_products p ON p.id=e.product_id WHERE e.event_type_id=? AND (? IS NOT NULL AND e.code_hash=? OR ? IS NULL AND e.purchaser_email_folded=?) AND NOT EXISTS(SELECT 1 FROM person_erasure_locks l WHERE l.email=e.purchaser_email_folded) ORDER BY e.expires_at,e.id`).bind("",eventId,hash,hash,hash,foldEmail(email)).all<Entitlement>()).results;
   const needed=(row:Entitlement)=>row.kind==='gift'&&!row.is_coupon?priceCents:1;
   const reasonFor=(row:Entitlement)=>row.state!=="active"?row.state==='past_due'?"membership_unpaid":"credit_not_active":row.expires_at<=now||(row.kind==='membership'&&(!row.period_end||row.period_end<=now||!row.period_start||row.period_start>now))?"credit_expired":(row.available_balance??0)<needed(row)?"credit_balance_insufficient":undefined;

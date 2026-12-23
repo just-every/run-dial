@@ -1,6 +1,6 @@
 import { clickIdsSchema } from "../analytics";
 import { attributionSchema } from "../bookings";
-import { billingAddressSchema } from "../payments";
+import { billingAddressSchema, creditRefusal } from "../payments";
 import { Hono, type Context } from "hono";
 import { z } from "zod";
 import type { AppEnvironment } from "../../app/context";
@@ -205,7 +205,7 @@ function confirmationResult(context: Context<AppEnvironment>, result: Awaited<Re
   if (result.kind === "payment_required") return context.json({ paymentRequired: true, payment: result.payment }, 202);
   if (result.kind === "payments_unavailable") return paymentsUnavailable(context, result.reason);
   if (result.kind === "replayed") return context.json(result.booking);
-  if (result.kind === "entitlement_refused") return apiError(context,409,result.reason,`${result.reason==="credit_remainder_below_minimum"?"Stripe requires a remaining payment of at least $0.50. Use another credit or remove it. ":""}This appointment credit cannot be used. Remaining balance: ${result.balance}.${result.expiresAt?` Expired: ${result.expiresAt}.`:""}`,[String(result.balance),...(result.expiresAt?[result.expiresAt]:[])]);
+  if (result.kind === "entitlement_refused") return apiError(context,409,result.reason,creditRefusal(result),[String(result.balance),...(result.expiresAt?[result.expiresAt]:[])]);
   if (result.kind === "invalid_answers") return fieldIssuesError(context, "invalid_answers", result.issues);
   if (result.kind === "card_consent_required") return apiError(context, 400, "card_consent_required", "Agree to the saved card and the stated fees to book this event.", ["cardConsent"]);
   if (result.kind === "billing_address_required") return apiError(context, 400, "billing_address_required", "Enter the billing address that sales tax is calculated for.", ["billingAddress"]);

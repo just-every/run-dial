@@ -33,3 +33,8 @@ export const creditSales = `SELECT e.id,e.event_type_id AS eventTypeId,e.kind,p.
   COALESCE((SELECT MIN(v.created_at) FROM payment_entitlement_events v WHERE v.entitlement_id=e.id),e.created_at) AS paidAt,e.checkout_session_id AS checkoutRef
  FROM payment_entitlements e JOIN payment_products p ON p.id=e.product_id WHERE e.is_coupon=0 AND e.kind<>'membership' AND (e.state='active' OR EXISTS(SELECT 1 FROM payment_entitlement_events v WHERE v.entitlement_id=e.id))`;
 export function entitlementSummary(row:Entitlement) { return {id:row.id,kind:row.is_coupon?"coupon" as const:row.kind,name:row.name,eventTypeId:row.event_type_id,balance:row.available_balance??row.balance,unit:row.is_coupon?"uses":row.kind==="gift"?"USD cents":"sessions",state:row.state,expiresAt:row.expires_at,periodEnd:row.period_end}; }
+/** What a client reads when a credit cannot be used. */
+export function creditRefusal(result:{reason:string;balance:number;expiresAt?:string}) {
+ if(result.reason==="credit_code_required"||result.reason==="credit_not_found")return "Enter your redemption code, or have a code sent to the email address the credit belongs to. A code from an email works for one hour and only with that address.";
+ return `${result.reason==="credit_remainder_below_minimum"?"Stripe requires a remaining payment of at least $0.50. Use another credit or remove it. ":""}This appointment credit cannot be used. Remaining balance: ${result.balance}.${result.expiresAt?` Expired: ${result.expiresAt}.`:""}`;
+}

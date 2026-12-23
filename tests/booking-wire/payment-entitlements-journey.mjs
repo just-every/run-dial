@@ -38,8 +38,20 @@ export async function paymentEntitlements({data,call,webhook,stripeEvent,future}
  await webhook(stripeEvent('checkout.session.completed',paid));
  await webhook(stripeEvent('checkout.session.completed',paid));
  assert.equal((await data('/api/app/payments/entitlements')).find(row=>row.id===stored.id).balance,3,'duplicate signed completion activates exactly three sessions');
+ // An address alone shows and spends nothing. The code goes to the address on record, and every address gets the same answer.
+ const mailedCode=async()=>{
+  assert.deepEqual(await data(`${root}/credit/code`,{email},202),{accepted:true});
+  return JSON.parse((await rows()).delivery_outbox.filter(row=>row.idempotency_key.startsWith('credit-code:')).at(-1).payload_json).text.split('Code: ')[1];
+ };
+ assert.equal((await data(`${root}/confirm`,await selection(points[1],{}),409)).error.code,'credit_code_required');
+ assert.equal((await data(`${root}/credit`,{email,durationMinutes:30},409)).error.code,'credit_code_required');
+ const byMail=await mailedCode();
+ assert.deepEqual(await data(`${root}/credit/code`,{email:'nobody-here@example.test'},202),{accepted:true});
+ const codeMail=(await rows()).delivery_outbox.filter(row=>row.idempotency_key.startsWith('credit-code:'));
+ assert.deepEqual(codeMail.map(row=>JSON.parse(row.payload_json).to),[email]);
+ assert.equal((await data(`${root}/credit`,{email:'nobody-here@example.test',code:byMail,durationMinutes:30},409)).error.code,'credit_not_found','a mailed code works for its own address only');
  const bookings=[];
- for(let i=0;i<3;i++)bookings.push(await data(`${root}/confirm`,await selection(points[i],i===1?{}:{code:purchase.code}),201));
+ for(let i=0;i<3;i++)bookings.push(await data(`${root}/confirm`,await selection(points[i],{code:i===1?byMail:purchase.code}),201));
  const fourth=await data(`${root}/confirm`,await selection(points[3]),409);
  assert.deepEqual([fourth.error.code,fourth.error.details],['credit_balance_insufficient',['0']]);
  const manage=booking=>new URL(booking.manageUrl).pathname.split('/').at(-1);
@@ -63,7 +75,7 @@ export async function paymentEntitlements({data,call,webhook,stripeEvent,future}
  const memberRow=(await rows()).payment_entitlements.find(row=>row.id===memberPurchase.entitlement.id);
  const memberPaid=await data('/__fixtures/payments/pay',{sessionId:memberRow.checkout_session_id});assert.equal(memberPaid.mode,'subscription');
  await webhook(stripeEvent('checkout.session.completed',memberPaid));
- await data(`${root}/confirm`,await selection((await slots())[0],{}),201);
+ await data(`${root}/confirm`,await selection((await slots())[0],{code:await mailedCode()}),201);
  assert.equal((await data('/api/app/payments/entitlements')).find(row=>row.id===memberRow.id).balance,3);
  const clock=Date.UTC(2027,1,1),start=Math.floor(clock/1000),end=Date.UTC(2027,2,1)/1000;
  await data('/__fixtures/payments/control',{name:'entitlement-clock',value:clock});

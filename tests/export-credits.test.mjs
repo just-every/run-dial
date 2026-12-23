@@ -11,7 +11,15 @@ async function credits(db) {
     bundle: true, write: false, platform: 'node', format: 'esm', external: ['cloudflare:workers'] });
   const { Entitlements, issueCoupon } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString('base64')}`);
   const runtime = { SESSION_SECRET: 'synthetic-test-owner-held-salt' }, clock = async () => new Date('2026-10-08T15:00:00.000Z'), binding = sqliteBinding(db);
-  return { ledger: new Entitlements(binding, runtime, async () => ({ refusal: 'not_connected' }), clock), issue: input => issueCoupon(binding, runtime, clock, 'event_types-1', input) };
+  const ledger = new Entitlements(binding, runtime, async () => ({ refusal: 'not_connected' }), clock);
+  /** The code Dial mails to the address on record, taken out of the outbox as the client reads it. */
+  const mailed = async email => {
+    await ledger.mailCode({ id: 'event_types-1', title: 'Coaching' }, email, 'Synthetic host');
+    const { payload_json: mail } = db.prepare("DELETE FROM delivery_outbox WHERE idempotency_key LIKE 'credit-code:%' RETURNING payload_json").get();
+    assert.equal(JSON.parse(mail).to, email);
+    return JSON.parse(mail).text.split('Code: ')[1];
+  };
+  return { ledger, mailed, issue: input => issueCoupon(binding, runtime, clock, 'event_types-1', input) };
 }
 const coupon = { name: 'Two visits left from before', email: 'rowan@example.test', amountCents: 9500, sessions: 2, validityDays: 90, idempotencyKey: '00000000-0000-4000-8000-000000000001' };
 
@@ -25,10 +33,10 @@ contract('PAY-004', 'a backup carries every package, coupon and used visit, and 
     const destination = testPlatform(target.db);
     await restoreArchive(destination, archive);
     for (const table of ['payment_products', 'payment_redemptions']) assert.deepEqual(target.db.prepare(`SELECT * FROM ${table} ORDER BY id`).all(), source.db.prepare(`SELECT * FROM ${table} ORDER BY id`).all(), table);
-    const { ledger, issue } = await credits(target.db);
-    const bought = await ledger.resolve('event_types-1', 'invitee@example.test', undefined, 5000);
+    const { ledger, issue, mailed } = await credits(target.db);
+    const bought = await ledger.resolve('event_types-1', 'invitee@example.test', await mailed('invitee@example.test'), 5000);
     assert.equal(bought.kind, 'available'); assert.equal(bought.entitlement.balance, 2, 'the visits left are the visits left');
-    const carried = await ledger.resolve('event_types-1', coupon.email, undefined, 9500);
+    const carried = await ledger.resolve('event_types-1', coupon.email, await mailed(coupon.email), 9500);
     assert.equal(carried.kind, 'available'); assert.equal(carried.dueNowCents, 0); assert.equal(carried.entitlement.balance, 2);
     assert.deepEqual((await ledger.resolve('event_types-1', coupon.email, issued.code, 9500)).reason, 'credit_not_found', 'an old code opens nothing after a restore');
     await issue(coupon);
