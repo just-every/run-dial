@@ -365,6 +365,34 @@ No, yes to this one only, or a lasting yes. A lasting yes covers one kind:
 
 `tests/agent-door/first-yes.test.mjs` follows this at the built Worker.
 
+#### Go back to 0.5.25
+
+Restore the signed 0.5.25 build on the same store and keep migrations 0116 and 0117.
+Do not redeploy from a 0.5.25 source checkout: its migration step refuses the newer
+store. Do steps 1 to 5 on 0.5.26.
+
+1. Stop agent work. Settle or reject waiting requests.
+2. Answer customer erasure requests: 0.5.25 refuses them on this store
+   (`erasure_census_incomplete`).
+3. Read `dial.stops.read` until `more` is false and keep the answer. 0.5.25 does not
+   know these stops and writes letters to these people again.
+4. Turn off workflow messages, and send no polls on 0.5.25. Or have the owner put the
+   people who must hear nothing at all under **Settings → Blocked addresses**. That
+   holds on 0.5.25 too, and also refuses their bookings and ends their appointment mail.
+5. Make a backup. 0.5.25 refuses to make one of this store, and does not restore one
+   that 0.5.26 made.
+6. Restore signed 0.5.25 and list the tools again.
+
+On 0.5.25 bookings and their mail go on, and blocked addresses hold as before. With
+the company's managed mail the relay still refuses letters to everyone it was told
+about. The tool that keeps the deals hears nothing, and its card is not in Settings.
+`dial.stops.read` and `dial.stops.take` are not there.
+
+To come back, settle waiting requests and restore 0.5.26. The stops hold again. An
+address blocked on 0.5.25 is then a stop too. One taken off the block list there gets
+no letters until the owner lifts its stop in Settings as well. The tool that keeps the
+deals is told everything it missed, in order.
+
 #### Go back to 0.5.24
 
 Restore the signed 0.5.24 build on the same store and keep migration 0115. Do not

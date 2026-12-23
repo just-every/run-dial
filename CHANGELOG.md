@@ -1,5 +1,52 @@
 # Changelog
 
+## 0.5.26 — 2026-12-23
+
+Dial works together with the other tools of a company: the deals hear of each call by themselves, and a person who said stop anywhere gets no more letters.
+
+- **Calls on the deal.** An owner connects Orbit once, under **Settings → The tool that keeps your deals**. Dial then tells it about each booking, move, cancellation and attendance mark, once and in order. When Orbit is away, for a day or longer, Dial keeps its place and then tells everything it missed. A booking never waits for it.
+- **Without a connection** nothing changes and nobody is told anything.
+- **One stop for the whole company.** A stop said to another tool holds back Dial’s workflow messages, poll invitations and reminders, and the second nudge to pick a new time, also when they were already queued. The person can still book, and Dial still sends the mail about their own appointments and payments.
+- **Agents carry stops.** `dial.stops.read` lists who said stop, since a mark. `dial.stops.take` records up to 1000 stops said elsewhere, with their day and place. Neither can lift one.
+- **With the company’s managed mail** nobody has to carry stops: Dial tells the mail service about its own and asks it before each letter.
+- **You see it.** Settings lists each stop with its day and place, a held-back letter says why it did not go, and only an owner or admin can lift a stop.
+
+Connecting Orbit needs an Orbit newer than 0.4.61, which was not released yet when this version was made. Until yours is new enough, Dial says that it is too old and keeps no connection.
+
+This was tested with invented businesses and stand-ins for Orbit, mail and the mail service, not with real accounts. The ways in from other booking services were not tried with a real export yet, so compare with the old service first.
+
+Before updating, settle every request that waits for a yes. Apply 0116 and 0117, the only new migrations beside those of 0.5.25. Then list the tools again: there are two new ones, and descriptions, instructions and answers changed.
+
+Two permissions are new: `stops:read` and `stops:write`. No agent has them until you grant them, and no grant you gave before gains them.
+
+What you still do by hand:
+
+- Grant the two permissions to the agent that carries stops.
+- Connect Orbit in Settings, and connect it again after a restore. A backup leaves the connection out.
+- Lift a stop under **Settings → Blocked addresses** when a person says yes again.
+- Look at the connection in Settings when it names a problem.
+- Erase a person in Orbit as well. Dial cannot do it there.
+
+Limits:
+
+- No tool tells an agent whether Orbit is connected. It has to ask you.
+- A call appears on the deal within about two minutes, not at once.
+- A blocked domain names nobody, so other tools do not hear of it.
+- Dial does not tell the mail service about a teammate’s stop while they are on the team.
+- Pipedrive cannot be connected yet.
+- The limits of 0.5.25 stand.
+
+Known faults that can lose a record:
+
+- With the company’s managed mail, the mail service can refuse a reminder, and a booking, move or cancellation that you or an agent made, once the person said stop to any tool. They then do not hear of it. Look at the failed deliveries and tell them another way.
+- A booking change that Orbit refuses as unreadable is counted in Settings and not sent again. Write it on the deal by hand.
+- Orbit keeps a call aside when it does not know the address. Look there for calls without a deal.
+- Lifting a stop in Dial does not lift it at the mail service, which goes on refusing letters.
+
+No fault is known in the new parts that can lose money. The known faults of 0.5.25 stand.
+
+To undo, restore signed 0.5.25 on the same store and keep 0116 and 0117. First, on 0.5.26, stop agent work, settle waiting requests, answer erasure requests, keep a copy of the stops and make a backup. 0.5.25 does not know the stops and writes letters to these people again, so turn off workflow messages and send no polls there. It tells Orbit nothing. After you come forward again, the stops hold and Orbit is told everything it missed. The [full steps](src/agent-door/README.md#go-back-to-0525) are in the agent guide.
+
 ## 0.5.25 — 2026-12-23
 
 A practice can turn the visits that took place into bills without typing them, and one that leaves another booking service can bring its coming appointments along.
@@ -29,7 +76,7 @@ Mended:
 - The report said “Revenue” for online payments only, so a week paid at the desk read $0.00. It now says “Paid online”.
 - The advice for people who asked not to be contacted also stopped the mail about their own bookings.
 
-This was tested with invented businesses and stand-ins for Stripe, mail and the old schedulers, not with real accounts. Imports of real calendars stay on hold.
+This was tested with invented businesses and stand-ins for Stripe, mail and the old schedulers, not with real accounts. The ways in from other booking services were not tried with a real export, so compare with the old service first.
 
 Before updating, settle every request that waits for a yes. Apply 0115, the only new migration beside those of 0.5.24. Then list the tools again: there are five new ones, and descriptions, arguments and answers changed.
 
@@ -103,7 +150,7 @@ Mended:
 - A message reference used again with another client’s address returned the first client’s booking. It is now refused with `message_used`.
 - Repeating a request for a cancelled booking did not say that it is cancelled, or how to book again.
 
-This was tested with invented practices and stand-ins for mail, not with a real mail provider or a real scheduler account. Imports of real calendars stay on hold.
+This was tested with invented practices and stand-ins for mail, not with a real mail provider or a real scheduler account. The ways in from other booking services were not tried with a real export, so compare with the old service first.
 
 Before updating, settle every request that waits for a yes. A closure, hours, publish, booking or cancellation that was waiting is refused when the yes comes after the update, and the agent must ask again. Apply 0111 to 0114, the only new migrations beside those of 0.5.23. Then list the tools again.
 
@@ -142,7 +189,7 @@ To undo, turn mail off, then restore signed 0.5.23 on the same store and keep 01
 
 One Dial can now hold several people, each with their own page address, time zone, hours, time off, event types and bookings, and a shared page can give each booking to one of those who is free. An agent can set this up, and can move a Calendly account in, keeping the booked times and naming the ones Dial cannot hold. The mail for an agent’s booking, move or cancellation names the person booked, in that person’s time zone, with their place and link, once per change. Dial sends a moved-in booking nothing on its own: not when it is moved in, not when it follows a new time set in Calendly, and not by a reminder rule. No time is sold twice across people, moved-in bookings and the shared page. A move leaves out a time a customer is paying for, has been offered or has asked for in Dial, and says why. A paid time is now booked even if the day filled while the customer was paying. Erasing a customer also removes who their bookings were with.
 
-Moving in was tested with one invented clinic, not a real account, and imports of real calendars stay on hold. Keep the old scheduler open until its last moved-in booking has passed, because its change and cancel links and reminders stay with it. The mail was tested with stand-ins, not with a real mail provider.
+Moving in was tested with one invented clinic, not with a real export, so compare with the old scheduler first. Keep the old scheduler open until its last moved-in booking has passed, because its change and cancel links and reminders stay with it. The mail was tested with stand-ins, not with a real mail provider.
 
 Before updating, check which agents hold `dial:write`. It now also lets them add and remove people and shared pages, counted under the `live` and `external` classes of company policy. Moving in needs a new grant, `dial:move-in`. Apply 0110, the only new migration beside those of 0.5.22. Then list the tools again: there are twelve new tools, and many now take `person`. With one person nothing changes. With several, a call that needs a person and names none is refused with `person_required`. To move in, preview, prepare and apply, then follow the order in `dial.move_in.status`. Move in before publishing paid event types. A yes to apply can come days later, so capture Calendly again before publishing.
 

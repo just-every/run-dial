@@ -60,7 +60,7 @@ Erasure cannot recall a payload the receiver already accepted. Manage that recei
 
 ## Tell the tool that keeps your deals
 
-An owner connects Orbit once, and each call then shows on its deal by itself. Nobody copies it.
+An owner connects Orbit once, and each call then shows on its deal by itself. Nobody copies it. This needs an Orbit newer than 0.4.61. Dial refuses an older one as too old and keeps nothing.
 
 1. In Orbit, open **Settings › Capture › Website and app events**. Connect a source, choose **Calls, offers and payments from another tool**, and copy the connection. It is one text: an address, a `#` and a private secret.
 2. In Dial, open **Settings → The tool that keeps your deals**, paste it and choose **Connect**. Dial checks it before keeping it. Tick **Also tell it about the last 30 days** to include recent calls.
