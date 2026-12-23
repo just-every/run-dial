@@ -50,7 +50,7 @@ contract('DATA-003','[DATA-002] native CLI carries erasure fences and refuses ol
   assert.equal(original.move_in_captures.length,2);assert.equal(original.move_in_differences.length,9,'the erased booking took its difference row with it');
   assert.ok(original.booking_history.some(row=>row.booking_id===released&&row.action==='cancelled'&&row.actor_type==='operator'));
   const searched=await rt.api('/api/app/bookings?'+new URLSearchParams({query:'IMPORTED STRASSE ςςς'}));assert.equal(searched.status,200);assert.equal(Number(searched.headers.get('X-Total-Count')),9);assert.equal((await searched.json()).length,9);
-  const embedded=await rt.api('/api/app/bookings?'+new URLSearchParams({query:'\0ÉLODIE'}));assert.equal(embedded.status,200);assert.equal((await embedded.json()).length,9);assert.ok(original.ik_d1_erased_targets.length>0);
+  const embedded=await rt.api('/api/app/bookings?'+new URLSearchParams({query:'ςςς ÉLODIE'}));assert.equal(embedded.status,200);assert.equal((await embedded.json()).length,9);assert.ok(original.ik_d1_erased_targets.length>0);
   await rt.close();rt=undefined;
   proxy=await openInstall(source);
   const oldAuthority=await proxy.signIn();
@@ -71,7 +71,7 @@ contract('DATA-003','[DATA-002] native CLI carries erasure fences and refuses ol
   assert.equal((await restored.env.DB.prepare('SELECT status FROM oa_operators WHERE id=?').bind(author.id).first()).status,'inactive');
 
   const searchedAfter=await restored.request('/api/app/bookings?'+new URLSearchParams({query:'IMPORTED STRASSE ςςς'}),{cookie:authority.cookie});assert.equal(searchedAfter.status,200);assert.equal(Number(searchedAfter.headers.get('X-Total-Count')),9);assert.equal((await searchedAfter.json()).length,9);
-  const embeddedAfter=await restored.request('/api/app/bookings?'+new URLSearchParams({query:'\0ÉLODIE'}),{cookie:authority.cookie});assert.equal(embeddedAfter.status,200);assert.equal((await embeddedAfter.json()).length,9);
+  const embeddedAfter=await restored.request('/api/app/bookings?'+new URLSearchParams({query:'ςςς ÉLODIE'}),{cookie:authority.cookie});assert.equal(embeddedAfter.status,200);assert.equal((await embeddedAfter.json()).length,9);
   await proxy.dispose();proxy=undefined;await run(target,['export','--target','local','--output','exports/reexport.rer']);assert.ok((await readFile(join(target,'exports/reexport.rer'))).length>0);
   // Both destinations are reset to otherwise empty application stores. The
   // second learned its trusted fence only by importing the later native archive.

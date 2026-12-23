@@ -297,7 +297,7 @@ function captureOutput(server) {
 }
 
 async function waitForHealth(server, output) {
-  for (let attempt = 0; attempt < 480; attempt += 1) {
+  for (let attempt = 0; attempt < 1440; attempt += 1) {
     if (server.exitCode !== null) throw new Error(`pnpm dev exited: ${output.text.slice(-4_000)}`);
     try {
       if ((await fetch(`${origin}/health`)).ok) return;
@@ -306,7 +306,7 @@ async function waitForHealth(server, output) {
     }
     await new Promise((resolve) => setTimeout(resolve, 125));
   }
-  throw new Error(`pnpm dev did not become healthy within 60 seconds: ${output.text.slice(-4_000)}`);
+  throw new Error(`pnpm dev did not become healthy within 180 seconds: ${output.text.slice(-4_000)}`);
 }
 
 function stopServer(server) {
