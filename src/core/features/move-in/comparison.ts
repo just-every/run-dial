@@ -11,7 +11,7 @@ export type Better='old'|'new'|'same'|null;
 type Reason=SlotExclusion|'event_type'|'length'|'email';
 type Mail={what:'Confirmation'|'Change of time'|'Reminder'|'Cancellation';at:string};
 export type ComparedCase={at:string;title:string;old:string;new:string;better:Better;note?:string;mail:Mail[]};
-type Judged=ComparedCase&{raw:Booking;start:string;end:string;occupiedStart:string;occupiedEnd:string;stands:boolean;verdict:'offered'|'refused'|'unknown';reasons:Reason[];clash:boolean;noShow:boolean|null};
+type Judged=ComparedCase&{raw:Booking;start:string;end:string;occupiedStart:string;occupiedEnd:string;stands:boolean;verdict:'offered'|'refused'|'unknown';/** Refused to a client, though the business could have entered it. */byHand:boolean;reasons:Reason[];clash:boolean;noShow:boolean|null};
 export type History={data:SourceData;/** Bookings the source marks as pending, team or otherwise not one confirmed visit. */unjudged:Set<string>;/** When each booking was read from the source. */seenAt:Map<string,string>;capturedAt:string|null;erased:number;saved:boolean};
 export type Period={from:string;to:string;fromDate:string;throughDate:string};
 
@@ -59,6 +59,7 @@ export function compareHistory(history:History,rules:Map<string,EventRules>,zone
   const marks=people.map(person=>field(person,'no_show')!==undefined?Boolean(field(person,'no_show')):field(person,'absent')!==undefined?field(person,'absent')===true:null);
   const seen=history.seenAt.get(raw.uri),noShow=!stands||!marks.length||marks.includes(null)||!seen||seen<end?null:marks.includes(true);
   const reasons:Reason[]=[],doubts:string[]=[],notes:string[]=[];
+  let byHand=false;
   const own={constraints:rule?.input.constraints,starting:rule?.starting};
   if(history.unjudged.has(raw.uri))doubts.push('The old record is not one confirmed visit with this host.');
   else if(!rule||rule.missing){reasons.push('event_type');notes.push(rule?.missing??'Its event type is not in the files.');}
@@ -67,17 +68,20 @@ export function compareHistory(history:History,rules:Map<string,EventRules>,zone
    if(people.some(person=>!isInviteeEmail(person.email.trim()))){reasons.push('email');notes.push('The old record has no email address for this client, and nobody can be booked in Dial without one, at the desk either.');}
    const madeAt=createdAt??start,at=new Date(start),parts=zonedParts(at,zone),input=rule.input,from=movedFrom.get(raw.uri);
    const claims=held.filter(item=>item.uri!==from&&item.madeAt<=madeAt&&(item.stands||item.releasedAt!==null&&item.releasedAt>madeAt));
-   const evaluation=evaluateSlot({...input,internalClaims:claims.map(item=>item.claim),constraints:{...input.constraints,durationMinutes:minutes,...(createdAt?{}:{enforceMinimumNotice:false,enforceHorizon:false})}},hostDateForInstant(start,zone),parts.hour*60+parts.minute,at,new Date(end),new Date(madeAt));
-   reasons.push(...evaluation.exclusions);
+   const refusals=(limits:object)=>[...reasons,...evaluateSlot({...input,internalClaims:claims.map(item=>item.claim),constraints:{...input.constraints,durationMinutes:minutes,...limits}},hostDateForInstant(start,zone),parts.hour*60+parts.minute,at,new Date(end),new Date(madeAt)).exclusions];
+   // What the business enters itself, a walk-in among it, needs neither the notice nor the booking window.
+   const entered=refusals({enforceMinimumNotice:false,enforceHorizon:false});
+   reasons.splice(0,reasons.length,...(createdAt?refusals({}):entered));byHand=reasons.length>0&&!entered.length;
    const {beforeBufferMinutes:before,afterBufferMinutes:after}=input.constraints,occupied=(value:string,shift:number)=>new Date(Date.parse(value)+shift*60000).toISOString();
    const placed={startAt:occupied(start,-before),endAt:occupied(end,after)},blockers=claims.filter(({claim})=>meets(placed.startAt,placed.endAt,claim.startAt,claim.endAt));
    if(blockers.length&&blockers.every(item=>!item.certain)&&reasons.every(reason=>reason==='dial_booking'||reason==='buffer')){reasons.length=0;doubts.push('It meets another visit that cannot be judged.');}
    if(!rule.hoursKnown)doubts.push('The hours of this event type are not known.');
    if(!createdAt)doubts.push('The old record does not say when it was booked.');
-   if(!reasons.length)held.push({uri:raw.uri,madeAt,stands,releasedAt:released,certain:!doubts.length,claim:{eventTypeId:input.constraints.eventTypeId,hostDate:hostDateForInstant(start,zone),...placed,bookingStartAt:start,bookingEndAt:end}});
+   if(!reasons.length||byHand)held.push({uri:raw.uri,madeAt,stands,releasedAt:released,certain:!doubts.length&&!byHand,claim:{eventTypeId:input.constraints.eventTypeId,hostDate:hostDateForInstant(start,zone),...placed,bookingStartAt:start,bookingEndAt:end}});
    const setting=own.starting?'Dial’s starting setting, because the files do not hold the old one':'the setting in Dial now';
-   if(reasons.includes('minimum_notice'))notes.push(`Booked ${madeAt<start?`${span(minutesBetween(madeAt,start))} ahead`:'after it began'}; Dial asks for ${span(input.constraints.minimumNoticeMinutes)} (${setting}).`);
-   if(reasons.includes('horizon')&&madeAt<start)notes.push(`Booked ${span(Math.floor(minutesBetween(madeAt,start)/1440)*1440)} ahead, beyond how far Dial opens its calendar (${setting}).`);
+   if(reasons.includes('minimum_notice'))notes.push(madeAt<start?`Booked ${span(minutesBetween(madeAt,start))} ahead; Dial asks clients for ${span(input.constraints.minimumNoticeMinutes)} (${setting}).`:'Written down after it began, as for a walk-in. Dial can write down such a visit too.');
+   if(reasons.includes('horizon')&&madeAt<start)notes.push(`Booked ${span(Math.floor(minutesBetween(madeAt,start)/1440)*1440)} ahead, beyond how far Dial opens its calendar to clients (${setting}).`);
+   if(byHand&&madeAt<start)notes.push('The old record does not say whether the client or the business booked it.');
    if(reasons.includes('start_increment'))notes.push(`Dial offers a start every ${input.constraints.slotIncrementMinutes} minutes (${setting}).`);
    if(reasons.includes('length'))notes.push(`It lasted ${span(minutes)}.`);
   }
@@ -90,10 +94,10 @@ export function compareHistory(history:History,rules:Map<string,EventRules>,zone
    for(const offset of reminderOffsets){const at=new Date(Date.parse(start)-offset*60000).toISOString();if(at>madeAt&&(stands||released!==null&&released>at))mail.push({what:'Reminder',at});}
    if(!stands&&released&&!moved.has(raw.uri))mail.push({what:'Cancellation',at:released});
   }
-  return {raw,start,end,occupiedStart,occupiedEnd,stands,verdict,reasons,clash,noShow,at:start,title:rule?.title??'Booking',
+  return {raw,start,end,occupiedStart,occupiedEnd,stands,verdict,byHand,reasons,clash,noShow,at:start,title:rule?.title??'Booking',
    old:!stands?`Booked, then ${moved.has(raw.uri)?'moved to another time':'cancelled'}`:noShow?'Booked, and marked as a no-show':clash?'Booked at the same time as another visit':'Booked, and it stands in the old record',
-   new:verdict==='offered'?'Offered at the same time':verdict==='unknown'?'Not known':`Refused: ${[...new Set(reasons)].map(label).join('; ')}`,
-   better:verdict==='refused'?!stands||noShow?null:clash&&onlyClash?'new':'old':verdict==='offered'&&stands&&!clash?'same':null,
+   new:verdict==='offered'?'Offered at the same time':verdict==='unknown'?'Not known':`Refused${byHand?' on the booking page':''}: ${[...new Set(reasons)].map(label).join('; ')}${byHand?'. You could still have entered it yourself':''}`,
+   better:verdict==='refused'?!stands||noShow||byHand?null:clash&&onlyClash?'new':'old':verdict==='offered'&&stands&&!clash?'same':null,
    ...(notes.length||doubts.length?{note:[...notes,...doubts].join(' ')}:{}),mail};
  };
  const inPeriod=(item:{start:string})=>item.start>=period.from&&item.start<period.to;
@@ -128,7 +132,7 @@ export function compareHistory(history:History,rules:Map<string,EventRules>,zone
   }
  }
 
- const offered=cases.filter(item=>item.verdict==='offered'),refused=cases.filter(item=>item.verdict==='refused'),unknown=cases.filter(item=>item.verdict==='unknown'),lost=refused.filter(item=>item.better==='old');
+ const offered=cases.filter(item=>item.verdict==='offered'),refused=cases.filter(item=>item.verdict==='refused'),unknown=cases.filter(item=>item.verdict==='unknown'),lost=refused.filter(item=>item.better==='old'),byHand=refused.filter(item=>item.byHand);
  const pairs=(list:Judged[])=>list.reduce((n,item,index)=>n+list.slice(index+1).filter(other=>meets(item.start,item.end,other.start,other.end)).length,0);
  const met=pairs(visits),metHere=pairs(visits.filter(item=>item.verdict==='offered'));
  const mails=offered.flatMap(item=>item.mail),mailed=(...what:Mail['what'][])=>mails.filter(item=>what.includes(item.what)).length;
@@ -139,7 +143,7 @@ export function compareHistory(history:History,rules:Map<string,EventRules>,zone
  const measures:Array<{label:string;old:string|null;new:string|null;better:Better}>=!cases.length?[]:[
   {label:'Bookings looked at',old:String(cases.length),new:null,better:null},
   {label:'Offered at the same time',old:String(cases.length),new:`${offered.length}${unknown.length?`, and ${unknown.length} not known`:''}`,better:lost.length?'old':unknown.length||refused.length?null:'same'},
-  {label:'Refused, and why',old:null,new:`${refused.length}${why.length?`: ${why.join(', ')}`:''}. Busy in another calendar: not known`,better:lost.length?'old':null},
+  {label:'Refused, and why',old:null,new:`${refused.length}${why.length?`: ${why.join(', ')}`:''}.${byHand.length?` You could still have entered ${byHand.length} of them yourself.`:''} Busy in another calendar: not known`,better:lost.length?'old':null},
   {label:'Times two visits met',old:String(met),new:String(metHere),better:unknown.length?null:met===metHere?'same':met>metHere?'new':'old'},
   {label:'Times sold while the business was taken',old:String(oldSold),new:bookable.length?String(sold.length):null,better:!bookable.length?null:sold.length>oldSold?'old':sold.length<oldSold?'new':'same'},
   {label:'Mail to clients',old:null,new:`${count(mailed('Confirmation'),'confirmation')} when booked, ${count(mailed('Reminder'),'reminder')} (${reminders} before), ${count(mailed('Change of time','Cancellation'),'notice')} of a change or cancellation`,better:null},
@@ -149,8 +153,8 @@ export function compareHistory(history:History,rules:Map<string,EventRules>,zone
 
  // The worst first, with each kind of trouble represented before any is repeated.
  const spread=(list:Judged[])=>{const first=new Set<number>(),head:Judged[]=[],tail:Judged[]=[];for(const item of list){const group=groupOf(item);(first.has(group)?tail:head).push(item);first.add(group);}return [...head,...tail];};
- const tiers:ComparedCase[][]=[spread(lost),sold,refused.filter(item=>item.better==='new'),spread(refused.filter(item=>item.better===null)),unknown];
- const kept=[5,4,1,1,1],examples=new Set<ComparedCase>(tiers.flatMap((tier,index)=>tier.slice(0,kept[index])));
+ const tiers:ComparedCase[][]=[spread(lost),sold,spread(byHand),refused.filter(item=>item.better==='new'),spread(refused.filter(item=>item.better===null&&!item.byHand)),unknown];
+ const kept=[4,4,1,1,1,1],examples=new Set<ComparedCase>(tiers.flatMap((tier,index)=>tier.slice(0,kept[index])));
  for(const item of tiers.flat())if(examples.size<12)examples.add(item);
  const more=tiers.flat().length-examples.size;
  if(!examples.size)for(const item of offered.slice(0,3))examples.add(item);
@@ -172,7 +176,7 @@ export function compareHistory(history:History,rules:Map<string,EventRules>,zone
  const forWhom=extra.who?` for ${extra.who}`:'';
  const headline=!cases.length
   ?`The old service’s records hold no bookings${forWhom} between ${range}, so there is nothing to compare: that can be a quiet period or missing records${run?`, which run ${run}`:''}.`
-  :`On ${starting?'its starting settings where you set none':'its settings today'}, Dial would have offered ${offered.length} of the ${count(cases.length,'booking')} the old service took${forWhom} between ${range} at the same time and refused ${refused.length}${lost.length?` (${count(lost.length,'visit')} that stood in the old record)`:''}${unknown.length?`, with ${unknown.length} not known`:''}${sold.length?`; it would also have sold ${count(sold.length,'time')} the old service kept`:''}${met?`; the old service let two visits meet ${count(met,'time')}, Dial ${metHere}`:''}.`;
+  :`On ${starting?'its starting settings where you set none':'its settings today'}, Dial would have offered ${offered.length} of the ${count(cases.length,'booking')} the old service took${forWhom} between ${range} at the same time and refused ${refused.length}${lost.length?` (${count(lost.length,'visit')} that stood in the old record)`:''}${byHand.length?`, ${byHand.length} of them only on its booking page: you could have entered ${byHand.length===1?'that one':'those'} yourself`:''}${unknown.length?`, with ${unknown.length} not known`:''}${sold.length?`; it would also have sold ${count(sold.length,'time')} the old service kept`:''}${met?`; the old service let two visits meet ${count(met,'time')}, Dial ${metHere}`:''}.`;
  return {
   hostZone:zone,
   answer:{basis:'replay' as const,period:{from:period.from,to:period.to},ran_at:extra.ranAt,cases:cases.length,headline,measures,examples:[...examples].map(shown),not_compared:notCompared,url:extra.url},

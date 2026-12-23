@@ -121,9 +121,13 @@ now, or as a move would bring it in, with Dial's starting notice, window, limit
 and start step until you set your own.
 
 A booking is judged at the moment it was made, against the visits Dial would have
-held by then. Records that cannot be judged are counted as not known. The files do
-not hold appointments in other calendars, blocked time, earlier opening hours, the
-old service's messages or anyone who left without booking, and the page says so.
+held by then. The notice and the booking window hold for clients on your booking
+page. You can book inside them yourself, and your agent can write down a walk-in, so
+a visit refused only for those says that you could still have entered it.
+
+Records that cannot be judged are counted as not known. The files do not hold
+appointments in other calendars, blocked time, earlier opening hours, the old
+service's messages or anyone who left without booking, and the page says so.
 Nothing is saved, changed or sent. A Calendly capture needs `--since` for this.
 
 ## Catch up from a newer capture

@@ -5,6 +5,9 @@ const at = local => `${local}:00.000Z`;
 export const visits = [
   { id: "plain", start: "2026-11-02T10:00", made: "2026-10-20T12:00", dial: /^Offered at the same time$/, better: "same" },
   { id: "no-email", start: "2026-11-03T10:00", made: "2026-10-20T12:00", email: "", dial: /^Refused: the client has no email address$/, better: "old", note: /at the desk either/ },
+  { id: "walk-in", start: "2026-11-04T10:00", made: "2026-11-04T10:05", dial: /^Refused on the booking page: .*minimum notice\. You could still have entered it yourself$/, better: null, note: /Written down after it began/ },
+  { id: "by-phone", start: "2026-11-05T10:00", made: "2026-11-05T09:20", dial: /^Refused on the booking page: .*entered it yourself$/, better: null, note: /40 minutes ahead.*does not say whether the client or the business/ },
+  { id: "late-start", start: "2026-11-06T16:30", made: "2026-11-06T16:00", dial: /^Refused: outside .*minimum notice$/, better: "old" },
 ];
 const weekdays = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
 const csv = rows => `${rows.map(row => row.join(",")).join("\n")}\n`;

@@ -43,7 +43,7 @@ export const month = [
 /** The same table added up. */
 export const totals = {
   cases: 21, offered: "10, and 1 not known", met: ["1", "0"], sold: ["1", "6"], noShows: "1", cancellations: "3, 1 of them moved to another time",
-  refused: "10: 3 on a kind of event type a move does not bring, 1 of a length Dial does not offer, 2 outside the hours, 1 at too short notice, 1 too far ahead, 1 at the time of another visit, 1 off the start step. Busy in another calendar: not known",
+  refused: "10: 3 on a kind of event type a move does not bring, 1 of a length Dial does not offer, 2 outside the hours, 1 at too short notice, 1 too far ahead, 1 at the time of another visit, 1 off the start step. You could still have entered 2 of them yourself. Busy in another calendar: not known",
   mail: "9 confirmations when booked, 14 reminders (1 day and 1 hour before), 2 notices of a change or cancellation",
 };
 
