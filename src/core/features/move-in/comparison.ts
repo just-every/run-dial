@@ -136,7 +136,7 @@ export function compareHistory(history:History,rules:Map<string,EventRules>,zone
   }
  }
 
- const offered=cases.filter(item=>item.verdict==='offered'),refused=cases.filter(item=>item.verdict==='refused'),unknown=cases.filter(item=>item.verdict==='unknown'),lost=refused.filter(item=>item.better==='old'),byHand=refused.filter(item=>item.byHand);
+ const offered=cases.filter(item=>item.verdict==='offered'),refused=cases.filter(item=>item.verdict==='refused'),unknown=cases.filter(item=>item.verdict==='unknown'),lost=refused.filter(item=>item.better==='old'),stood=refused.filter(item=>item.stands).length,byHand=refused.filter(item=>item.byHand);
  const pairs=(list:Judged[])=>list.reduce((n,item,index)=>n+list.slice(index+1).filter(other=>meets(item.start,item.end,other.start,other.end)).length,0);
  const met=pairs(visits),metHere=pairs(visits.filter(item=>item.verdict==='offered'));
  const mails=offered.flatMap(item=>item.mail),mailed=(...what:Mail['what'][])=>mails.filter(item=>what.includes(item.what)).length;
@@ -180,7 +180,7 @@ export function compareHistory(history:History,rules:Map<string,EventRules>,zone
  const forWhom=extra.who?` for ${extra.who}`:'';
  const headline=!cases.length
   ?`The old service’s records hold no bookings${forWhom} between ${range}, so there is nothing to compare: that can be a quiet period or missing records${run?`, which run ${run}`:''}.`
-  :`On ${starting?'its starting settings where you set none':'its settings today'}, Dial would have offered ${offered.length} of the ${count(cases.length,'booking')} the old service took${forWhom} between ${range} at the same time and refused ${refused.length}${lost.length?` (${count(lost.length,'visit')} that stood in the old record)`:''}${byHand.length?`, ${byHand.length} of them only on its booking page: you could have entered ${byHand.length===1?'that one':'those'} yourself`:''}${unknown.length?`, with ${unknown.length} not known`:''}${open.length?`; it would also have left ${count(open.length,'time')} open that the old service kept`:''}${met?`; the old service let two visits meet ${count(met,'time')}, Dial ${metHere}`:''}.`;
+  :`On ${starting?'its starting settings where you set none':'its settings today'}, Dial would have offered ${offered.length} of the ${count(cases.length,'booking')} the old service took${forWhom} between ${range} at the same time and refused ${refused.length}${stood?` (${count(stood,'visit')} that stood in the old record)`:''}${byHand.length?`, ${byHand.length} of them only on its booking page: you could have entered ${byHand.length===1?'that one':'those'} yourself`:''}${unknown.length?`, with ${unknown.length} not known`:''}${open.length?`; it would also have left ${count(open.length,'time')} open that the old service kept`:''}${met?`; the old service let two visits meet ${count(met,'time')}, Dial ${metHere}`:''}.`;
  return {
   hostZone:zone,
   answer:{basis:'replay' as const,period:{from:period.from,to:period.to},ran_at:extra.ranAt,cases:cases.length,headline,measures,examples:[...examples].map(shown),not_compared:notCompared,url:extra.url},
