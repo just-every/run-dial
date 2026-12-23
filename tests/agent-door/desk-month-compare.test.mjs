@@ -24,6 +24,7 @@ contract(["DATA-003", "AGENT-001"], "a business whose desk makes the bookings is
     assert.equal(answer.cases, visits.length);
     assert.equal(measure("Mail to clients").new, mail);
     assert.deepEqual(measure("Times two visits met"), { label: "Times two visits met", old: "1", new: "0", better: null });
+    assert.match(answer.not_compared.join(" "), /Not looked at: prices, deposits, packages, receipts, text messages/);
     assert.match(measure("No-shows recorded").old, /^1 among the 2 of \d+ visits whose record says$/);
     for (const visit of visits) {
       const shown = all.find(item => item.at === `${visit.start}:00.000Z`);
