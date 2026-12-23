@@ -2,7 +2,7 @@ import { useContext } from "react";
 import { SiteVariantContext, SiteDeploymentContext } from "./context";
 import { Link } from "@tanstack/react-router";
 import { SiteBrand } from "./SiteBrand";
-import { contractPath, creditUrl, sourceUrl } from "./links";
+import { contractPath, creditUrl, familyUrl, sourceUrl } from "./links";
 
 /**
  * The quiet footer: the small wordmark with the deployment's description as its tagline, the owner when the deployment names
@@ -25,6 +25,7 @@ export function SiteFooter() {
           <a href={sourceUrl}>Source</a>
           {!site && <Link to="/signin" reloadDocument>Sign in</Link>}
         </nav>
+        {site ? <a className="site-credit" href={familyUrl}>Part of JustEvery</a> : null}
         {showPoweredBy ? <a className="site-credit" href={creditUrl}>Powered by Dial · <span>runeditrun.com</span></a> : null}
       </div>
     </div>

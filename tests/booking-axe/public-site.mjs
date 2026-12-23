@@ -26,6 +26,7 @@ export async function publicSiteJourney(browser, origin, scans, errors, widths =
       await assertNoStorage(page, "the Lobby after an attempted scroll and a reload");
       for (const path of docsPaths) {
         await page.goto(origin + path); await page.locator(".docs-prose").waitFor();
+        assert.equal(await page.locator(".site-footer").getByText("Part of JustEvery").count(), 0, "only the product site names the other tools");
         await audit(`docs${path.slice(5).replaceAll("/", "-") || "-home"}`);
       }
       await page.mouse.wheel(0, 1200);

@@ -903,7 +903,7 @@
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "775ca4cfd57daff6dd22416eecab486f9c77642980e70af55217742aae600bf3",
+      "sha256": "c93f180bb33d68f54ca1d2bf17cd4ea1bde2443541b2141d3e932076ba2ea546",
       "executable": false
     },
     "base-copies.json": {
@@ -943,7 +943,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "72b914c50d25d97192322f1e35ee1cad346d086b8f71d4fe4787ab2c36ea8ef5",
+      "sha256": "c2220dee9c53865c6a801034b1b1152e86542a21888800f673e6e3faabe57ed0",
       "executable": false
     },
     "CLAUDE.md": {
@@ -987,7 +987,7 @@
       "executable": false
     },
     "docs/backups.md": {
-      "sha256": "a2f9cad4059bbdb10a02f0935a90a16aaa940974bef93e299d5d9dae748d35fd",
+      "sha256": "ad7b7e4ad7dd7267f05ca7b285797010bc2123dde1533c9af471a758b5564f2c",
       "executable": false
     },
     "docs/booking-page.md": {
@@ -1031,7 +1031,7 @@
       "executable": false
     },
     "docs/updating.md": {
-      "sha256": "f457c48c7be64140e5d4bcfd9f22bea0621cb9e6fb9d5d7f3b3815e875971b98",
+      "sha256": "bd5adee0b1570b9ab333f6936ff640163f0d968a6acdefdd82138ac11a55bc3d",
       "executable": false
     },
     "docs/WEBHOOKS.md": {
@@ -4671,7 +4671,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "7d39ce5180922b6b5703960a1d8c9ff4888403713024a123353e2eecaef8a617",
+      "sha256": "599a312f720677aa3a2b4a4c223aede6e76b43d6f0cd8f1c07166e62401f085f",
       "executable": false
     },
     "operations/operations.mjs": {
@@ -8407,7 +8407,7 @@
       "executable": false
     },
     "src/core/features/public-site/chrome/links.ts": {
-      "sha256": "a886113926a39a6b90d885fb2cd2fdaba71f0a801287d3015eb85156a21424f4",
+      "sha256": "f7ebb0ee5b9fc57df82985ede6278d80da533d5879c53b24a2941a0f8919d900",
       "executable": false
     },
     "src/core/features/public-site/chrome/site.css": {
@@ -8419,7 +8419,7 @@
       "executable": false
     },
     "src/core/features/public-site/chrome/SiteFooter.tsx": {
-      "sha256": "21fe5581a4d571751d546e5cde3f075de0453f16748a43d1c80e674b054559ca",
+      "sha256": "d19bed99ad119c38c2eec461dc37ab45e4a75d6fb7d7516935a90f301049fdfd",
       "executable": false
     },
     "src/core/features/public-site/chrome/SiteFrame.tsx": {
@@ -10275,7 +10275,7 @@
       "executable": false
     },
     "tests/booking-axe/public-site.mjs": {
-      "sha256": "7dd1cfa8722753ac23ceb8133ef24ebf4e8484de98556f9be59332b6fc63fca7",
+      "sha256": "a22069c755da783b3bbe492abe8f108e043d6e186f4d0c7838236da32b478126",
       "executable": false
     },
     "tests/booking-axe/remembered-client.mjs": {

@@ -268,9 +268,10 @@ interrupted, leave the destination unpublished, preserve the archive, and
 recover there only after inspection or use another clean destination.
 Hosted export uses the same schema proof, exhaustive exclusions, canonicalization,
 asset scans and salt continuity through the published Base authenticated HTTP
-handler/client. Local installs use package-mode `rer export` / `rer import`;
-`rer export` is local-only and refuses a hosted origin, per
-[Base’s hosted-data rule](https://github.com/runeditrun/base/blob/main/export/RUN-LOCALLY.md#if-hosted-deployment-stops).
+handler/client. Local installs use package-mode `rer export` / `rer import`.
+`rer export --target remote` runs the helper below and needs `--origin` and
+`--session-file`. Without an owner's session, see
+[Save the hosted database](docs/backups.md#save-the-hosted-database-without-a-sign-in).
 From a stopped local checkout of the exact deployed revision with dependencies
 installed, call Dial’s existing helper to download authoritative D1 records and
 actual R2 file bytes, using absolute session and output paths:

@@ -44,6 +44,82 @@ In rare cases a request that was cut off mid-write can keep hosted exports from 
 
 The archive captures durable D1 records and all FILES bytes and metadata. Queue messages and coordinator alarms are execution state, not transferable authority: pending deliveries are made historical and provider checks must be re-established after restore. Privately retain the original `SESSION_SECRET`, configuration and exact source revision separately. The hosted archive imports with the ordinary local command below.
 
+## Save the hosted database without a sign-in
+
+The download above comes first: it holds the files too, leaves live keys out and restores into Dial. When no owner is there to sign in, an agent that may use the Cloudflare account Dial runs in can save the database before an update. The commands below name it as `rer deploy` does for the `production` environment: `dial-production-db`. Another environment has its own name in that place, such as `dial-staging-db`. If yours differs, `npx wrangler d1 list` shows it.
+
+1. Note the quick way back first. This prints a bookmark: a restore point inside the same database, which Cloudflare keeps for a limited time. It is not a copy to keep.
+
+   ```bash
+   npx wrangler d1 time-travel info \
+     dial-production-db
+   ```
+
+   Going back to it with `npx wrangler d1 time-travel restore` replaces everything written since.
+
+2. Pick a quiet moment: Dial answers nothing while the export runs. Then save the copy under the day's date.
+
+   ```bash
+   mkdir -p exports
+   npx wrangler d1 export \
+     dial-production-db --remote \
+     --output exports/2026-12-23.sql
+   chmod 600 exports/2026-12-23.sql
+   ```
+
+Keep the file and the download link that Wrangler may show private. This file holds more than the archive: names, emails and answers, and also saved letters with clients' private links, and sign-in records.
+
+It does not hold:
+
+- The files in the `dial-production-files` bucket: the hosts' photos, and the logo and fonts of your booking page.
+- The secrets: `SESSION_SECRET`, `SETUP_TOKEN`, the mail key and the client secrets of connected services. Without the same `SESSION_SECRET` the saved connections cannot be read.
+
+### Put that file back
+
+`rer import` does not read this file. Try it once on your computer, in an empty SQLite file. Node, which Dial needs anyway, can do that:
+
+```bash
+node -e '
+const { DatabaseSync } =
+  require("node:sqlite");
+const { readFileSync } =
+  require("node:fs");
+const db = new DatabaseSync(
+  "exports/rehearsal.sqlite",
+  { enableForeignKeyConstraints: false });
+db.exec(readFileSync(
+  "exports/2026-12-23.sql", "utf8"));
+console.log("bookings", db.prepare(
+  "SELECT count(*) AS n FROM bookings"
+).get().n, "broken links", db.prepare(
+  "PRAGMA foreign_key_check"
+).all().length);'
+```
+
+It should name the bookings you expect and 0 broken links. Delete `exports/rehearsal.sqlite` before you try again.
+
+A D1 database checks links while it loads, and the file names some tables before they exist. So sort it first, tables, then rows, then the rest, and load it into a new, **empty** database, never over one in use:
+
+```bash
+awk '
+/^CREATE (UNIQUE )?(INDEX|TRIGGER)/ {
+  rest = 1 }
+{ part = /^INSERT INTO "/ ? 2 : 1
+  if (rest) part = 3
+  print > ("exports/part-" part) }
+' exports/2026-12-23.sql
+cat exports/part-1 exports/part-2 \
+  exports/part-3 > exports/sorted.sql
+npx wrangler d1 create dial-restored
+npx wrangler d1 execute dial-restored \
+  --remote --file exports/sorted.sql
+```
+
+Do not use `--local` in the last command: Wrangler splits the file itself there and stops at Dial's triggers with `statement too long`.
+
+> [!NOTE]
+> Tried with an invented, filled local database: the rehearsal and the sorted file each gave back every row. The export and the load have not been run against a deployed Dial yet, on managed hosting or on your own Cloudflare account.
+
 ## What the archive contains
 
 Everything durable:
