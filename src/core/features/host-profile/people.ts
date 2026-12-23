@@ -83,12 +83,13 @@ export class PeopleRepository {
     return row ? record(row) : undefined;
   }
 
-  /** Add a person, or bring back the one who had this address with everything still theirs. */
+  /** Add a person, or bring back the one who had this address with everything still theirs except where they were
+   * mailed: the handle may now be somebody else's. */
   async add(input: ProfileInput) {
     const now = nowIso();
     const row = await this.db.prepare(`INSERT INTO api_hosts (id,handle,name,title,biography,timezone,focus_areas_json,social_proof_json,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)
       ON CONFLICT(handle) WHERE handle IS NOT NULL DO UPDATE SET name=excluded.name,title=excluded.title,biography=excluded.biography,timezone=excluded.timezone,
-        focus_areas_json=excluded.focus_areas_json,social_proof_json=excluded.social_proof_json,removed_at=NULL,updated_at=excluded.updated_at
+        focus_areas_json=excluded.focus_areas_json,social_proof_json=excluded.social_proof_json,notice_email=NULL,removed_at=NULL,updated_at=excluded.updated_at
       WHERE api_hosts.removed_at IS NOT NULL RETURNING id`)
       .bind(createId(), input.handle, ...content(input), now, now).first<{ id: string }>();
     return row ? this.get(row.id) : undefined;

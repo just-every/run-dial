@@ -820,7 +820,7 @@ The scopes stay `dial:read` and `dial:write`. With one person nothing changes an
 5. `dial.people.remove` is refused with `person_has_bookings` and lists what is
    ahead. Give each to someone else (below) or cancel it: a new time alone keeps
    the person. The same handle in `dial.people.add` brings the person back with
-   their events unpublished.
+   their events unpublished and no notice address: give `noticeEmail` again.
 
 **Tell the person.** The first person hears about bookings as an operator. For an
 added person, save `noticeEmail` with `dial.people.add` or `dial.profile.save`: Dial
@@ -893,8 +893,9 @@ person's page and opens them at `/book/<first person>/<their event>`. A customer
 can book one, mail about their bookings names the first person, and their
 bookings block the first person's times. Disabling their events is not enough.
 
-To come back, restore 0.5.23 and add each person with the same handle. Their past
-bookings are still theirs. Publish their events again and remake shared pages.
+To come back, restore 0.5.23 and add each person with the same handle and their
+`noticeEmail`. Their past bookings are still theirs. Publish their events again
+and remake shared pages.
 
 ## Move a host in from another scheduler
 

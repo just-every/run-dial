@@ -126,5 +126,8 @@ contract(["TEAM-001", "AGENT-001", "NOTIFY-001"], "an agent runs a second person
     assert.doesNotMatch(await (await r.request(`${r.origin}/`)).text(), /waiting for its owner/);
     await write("event.disable", { id: ines });
     assert.deepEqual([await open(), await front()], [[], []], "nobody is named who cannot be booked");
+    // The handle can go to somebody new, who is not mailed at the address of the one who left.
+    const back = await write("people.add", { ...person("joss", "Joss Baker") });
+    assert.deepEqual([back.id, back.name, back.noticeEmail], [second.id, "Joss Baker", null]);
   } finally { await r.close(); }
 });
