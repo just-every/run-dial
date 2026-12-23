@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { contract } from "../contract.mjs";
 import { errorCode } from "../../modules/agent-door/conformance/protocol.mjs";
-import { eventInput } from "./native-owner.mjs";
+import { sourceUri } from "../move-in/clinic/company.mjs";
+import { eventInput, profile } from "./native-owner.mjs";
 import { sourceCalendar } from "./move-in-fixture.mjs";
 import { reportRuntime } from "./report-runtime.mjs";
 
@@ -41,9 +42,8 @@ contract(["TEAM-001", "DATA-003", "AGENT-001"], "moved-in bookings, a second per
     const list = [booking(1, 0), booking(2, 1)];
     await moveIn(files(list));
     await tomas();
-    // With two people a move-in call must say whose it is, and only the first person's calendar can take one.
+    // With two people a move-in call must say whose it is.
     assert.equal(errorCode(await call("move_in.preview", { files: files(list) })), "person_required");
-    assert.equal(errorCode(await call("move_in.preview", { files: files(list), person: "tomas" })), "move_in_first_person_only");
 
     await write("delivery.check", {});
     // The first person's handle came with the move.
@@ -88,6 +88,61 @@ contract(["TEAM-001", "DATA-003", "AGENT-001"], "moved-in bookings, a second per
     const { nonce } = await (await visit(`${manage}/reschedule/selection`, later)).json();
     const stray = await visit("book/clinic/visit/confirm", { ...later, nonce, name: "Eve", email: "eve@example.invalid", answers: {} });
     assert.equal(stray.status, 404, await stray.text());
+  } finally { await r.close(); }
+});
+
+contract(["TEAM-001", "DATA-003", "AGENT-001"], "one saved calendar that two people shared fills both of their calendars, and a later catch-up remembers whose each visit is", async () => {
+  const { r, call, ok, write, moveIn, tomas, publicEvent } = await dial();
+  try {
+    await write("profile.save", { ...profile, handle: "ana", name: "Ana Lind", timezone: zone });
+    const { id: tomasId } = await tomas();
+    const { booking, files } = sourceCalendar(), type = key => sourceUri.type(key);
+    // Ana's visit and one of Tomas's stand at the same hour. Only the posture check comes along as an event type.
+    const list = [booking(1, 0), booking(2, 0, { type: "intro", time: "12:00" }), booking(3, 0, { type: "review" })];
+    const shared = { person: "ana", choices: { people: [{ sourceId: type("posture"), person: "tomas" }, { sourceId: type("intro"), person: tomasId }] } };
+    for (const [people, words] of [[[{ sourceId: type("posture"), person: "nobody" }], /Nobody who takes bookings here/], [[{ sourceId: "https://example.invalid/none", person: "tomas" }], /do not hold/]]) {
+      const refused = await call("move_in.preview", { files: files(list), person: "ana", choices: { people } });
+      assert.equal(errorCode(refused), "move_in_refused");
+      assert.match(JSON.stringify(refused.result), words);
+    }
+    const seen = await ok("move_in.preview", { files: files(list), ...shared });
+    assert.deepEqual(seen.fills.map(({ person, ...own }) => [person.handle, own]), [["ana", { bookings: 1, eventTypes: 0 }], ["tomas", { bookings: 2, eventTypes: 1 }]]);
+    const saved = await moveIn(files(list), shared);
+    const names = async person => (await ok("bookings.list", { person })).bookings.map(item => item.inviteeName).sort();
+    assert.deepEqual([await names("ana"), await names("tomas")], [["Synthetic Visitor 3"], ["Synthetic Visitor 1", "Synthetic Visitor 2"]]);
+    const { eventTypes: [draft] } = await ok("move_in.status", {});
+    assert.match(draft.dialLink, /\/book\/tomas\//);
+    assert.deepEqual((await ok("event.list", { person: "tomas" })).map(item => item.id), [draft.id]);
+
+    // Looking back replays the first person's rules only, and says how many visits of others it left out.
+    const december = { fromDate: "2026-12-01", throughDate: "2026-12-20" }, compared = await ok("move_in.compare", { person: "ana", ...december });
+    assert.equal(compared.cases, 0);
+    assert.match(compared.not_compared.join(" "), /2 old bookings of other people here/);
+    assert.equal(errorCode(await call("move_in.compare", { person: "tomas", ...december })), "compare_first_person_only");
+
+    // Each time is taken for the one who has it, and free for the other.
+    await write("delivery.check", {});
+    const events = { ana: await publicEvent("ana-visit", "ana"), tomas: await publicEvent("tomas-visit", "tomas") };
+    const noon = (await ok("bookings.list", { person: "tomas" })).bookings.find(item => item.inviteeName === "Synthetic Visitor 2").occurrence.startAt;
+    const book = (eventTypeId, startAt, name) => call("bookings.create", { eventTypeId, startAt, inviteeTimezone: zone, name, email: `${name.toLowerCase()}@example.invalid`, answers: {}, idempotency_key: randomUUID() });
+    assert.ok(errorCode(await book(events.tomas, noon, "Ada")), "a moved-in time of the second person is not sold again");
+    assert.ok(!errorCode(await book(events.ana, noon, "Bo")), "it is free on the first person's calendar");
+
+    // The next capture names only whose files these are. The type that never became one of Dial's still goes to Tomas.
+    list.push(booking(4, 1), booking(5, 1, { type: "intro", time: "12:00" }), booking(6, 1, { type: "review" }));
+    const moved = await call("move_in.preview", { files: files(list), person: "ana", choices: { people: [{ sourceId: type("posture"), person: "ana" }] } });
+    assert.match(JSON.stringify(moved.result), /already in Dial with another person/);
+    const later = await moveIn(files(list), { person: "ana" });
+    assert.deepEqual(later.fills.map(({ person, bookings }) => [person.handle, bookings]), [["ana", 1], ["tomas", 2]]);
+    assert.deepEqual(await names("tomas"), [1, 2, 4, 5].map(n => `Synthetic Visitor ${n}`));
+
+    // Both moves come back out, for both people, and what Dial took itself stays.
+    for (const { jobId, fingerprint } of [later, saved]) {
+      let step;
+      for (let n = 0; n < 20 && step?.state !== "undone"; n++) step = await write("move_in.undo", { jobId, fingerprint });
+      assert.deepEqual([step.state, step.kept], ["undone", []]);
+    }
+    assert.deepEqual([await names("ana"), await names("tomas")], [["Bo"], []]);
   } finally { await r.close(); }
 });
 

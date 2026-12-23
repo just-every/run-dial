@@ -10,8 +10,8 @@ import { personOfBooking, personOfEvent } from '../../shared/people-sql';
 import { assertCustodyColumns, includeCustodyTable } from './custody-tables';
 const groups:Record<string,Record<string,string>>={
  profile:{host_profiles:'id',profile_focus_areas:'profile_id',social_proof_entries:'profile_id'},
- event:{event_types:'id',ext_custom_field_values:'event_type_id',event_questions:'event_type_id',recurring_availability_windows:'event_type_id',availability_date_overrides:'event_type_id',availability_date_override_windows:'override_id IN (SELECT id FROM availability_date_overrides WHERE event_type_id',event_schedule_bindings:'event_type_id',booking_limit_policies:'scope',event_booking_policies:'event_type_id',event_correspondence:'event_type_id',booking_approval_requests:'event_type_id',booking_approval_tokens:'request_id IN (SELECT id FROM booking_approval_requests WHERE event_type_id',booking_links:'event_type_id',booking_link_tokens:'link_id IN (SELECT id FROM booking_links WHERE event_type_id'},
- booking:{bookings:'id',ext_custom_field_values:'booking_id',booking_occurrences:'booking_id',booking_answers:'booking_id',booking_manage_tokens:'booking_id',booking_history:'booking_id',booking_attendance:'booking_id',booking_calendar_conflicts:'booking_id',booking_presentation:'booking_id',booking_correspondence:'booking_id',booking_reschedule_requests:'booking_id',booking_request_history:'booking_id',booking_guests:'booking_id',booking_desk_money:'booking_id',booking_links:'consumed_booking_id',booking_link_tokens:'link_id IN (SELECT id FROM booking_links WHERE consumed_booking_id'},
+ event:{event_types:'id',api_event_hosts:'event_type_id',ext_custom_field_values:'event_type_id',event_questions:'event_type_id',recurring_availability_windows:'event_type_id',availability_date_overrides:'event_type_id',availability_date_override_windows:'override_id IN (SELECT id FROM availability_date_overrides WHERE event_type_id',event_schedule_bindings:'event_type_id',booking_limit_policies:'scope',event_booking_policies:'event_type_id',event_correspondence:'event_type_id',booking_approval_requests:'event_type_id',booking_approval_tokens:'request_id IN (SELECT id FROM booking_approval_requests WHERE event_type_id',booking_links:'event_type_id',booking_link_tokens:'link_id IN (SELECT id FROM booking_links WHERE event_type_id'},
+ booking:{bookings:'id',ext_custom_field_values:'booking_id',booking_occurrences:'booking_id',booking_answers:'booking_id',booking_manage_tokens:'booking_id',booking_history:'booking_id',booking_attendance:'booking_id',booking_calendar_conflicts:'booking_id',booking_presentation:'booking_id',booking_correspondence:'booking_id',booking_reschedule_requests:'booking_id',booking_request_history:'booking_id',booking_guests:'booking_id',booking_desk_money:'booking_id',booking_people:'booking_id',booking_links:'consumed_booking_id',booking_link_tokens:'link_id IN (SELECT id FROM booking_links WHERE consumed_booking_id'},
 };
 const parentTables:Record<string,{table:string;foreign:string}>={availability_date_override_windows:{table:'availability_date_overrides',foreign:'override_id'},booking_link_tokens:{table:'booking_links',foreign:'link_id'},booking_approval_tokens:{table:'booking_approval_requests',foreign:'request_id'}};
 function scope(kind:string,table:string){const key=groups[kind]?.[table];if(!key)throw new Error('Unsupported import native table.');return key.includes(' IN ')?`${key}=?)`:`${key}=?`;}
@@ -30,11 +30,14 @@ function sourceRows(table:string,rows:Row[]){
  return rows;
 }
 function value(row:TargetRow){return row.value as unknown as NativeValue;}
-/** True while no booking or live hold (approval, payment, offered time) in Dial overlaps a moved-in booking's time on the calendar it goes to. */
-export function timeFree(booking:Row,occurrence:Row):D1Sql{
- const calendar={eventId:booking.event_type_id as string|null},from=String(occurrence.occupied_start_at),to=String(occurrence.occupied_end_at);
+/** The added person a planned booking goes to, or null for the first person. */
+export const plannedPerson=(tables:NativeValue['tables'])=>(tables.booking_people?.[0]?.host_id??null) as string|null;
+const takesBookings=(person:string):D1Sql=>({sql:'EXISTS(SELECT 1 FROM api_hosts WHERE id=? AND handle IS NOT NULL AND removed_at IS NULL)',params:[person]});
+/** True while no booking or live hold (approval, payment, offered time) in Dial overlaps a moved-in booking's time on the calendar of the person it goes to. */
+export function timeFree(occurrence:Row,personId:string|null):D1Sql{
+ const calendar={personId},from=String(occurrence.occupied_start_at),to=String(occurrence.occupied_end_at);
  const holds=[approvalHoldPredicate(calendar,from,to),paymentHoldPredicate(calendar,from,to),offeredHoldPredicate(calendar,from,to)];
- return {sql:`NOT EXISTS(SELECT 1 FROM booking_occurrences o JOIN bookings b ON b.id=o.booking_id WHERE o.is_current=1 AND o.blocks_time=1 AND b.state IN ('confirmed','rescheduled') AND o.start_at<? AND o.end_at>? AND ${personOfBooking('b.id')} IS ${personOfEvent('?')}) AND ${conjunction(holds.map(hold=>hold.sql))}`,params:[occurrence.end_at,occurrence.start_at,booking.event_type_id,...holds.flatMap(hold=>hold.params)]};
+ return {sql:`NOT EXISTS(SELECT 1 FROM booking_occurrences o JOIN bookings b ON b.id=o.booking_id WHERE o.is_current=1 AND o.blocks_time=1 AND b.state IN ('confirmed','rescheduled') AND o.start_at<? AND o.end_at>? AND ${personOfBooking('b.id')} IS ?) AND ${conjunction(holds.map(hold=>hold.sql))}`,params:[occurrence.end_at,occurrence.start_at,personId,...holds.flatMap(hold=>hold.params)]};
 }
 // Migration 0042 gives historical bookings a calendar obligation of 1. Recover
 // the old representation only when its COMPLETE value matches retained custody;
@@ -117,6 +120,8 @@ export const importTargets:D1TargetAdapter={
   for(const table of Object.keys(groups[row.targetKind]??{})){
    const records=value(row).tables[table]??[];if(!records.length)continue;
    assertCustodyColumns(table,records);
+   // The store names the person itself when the booking has their event type; only one without it is written here.
+   if(table==='booking_people'){statements.push(...records.map(record=>({sql:'INSERT OR IGNORE INTO booking_people(booking_id,host_id) VALUES(?,?)',params:[record.booking_id,record.host_id]})));continue;}
    const keys=Object.keys(records[0]);
    if(keys.some(key=>!/^\w+$/u.test(key))||records.some(record=>Object.keys(record).length!==keys.length||keys.some(key=>!(key in record))))throw new Error('Invalid native columns.');
    // A source entity can own hundreds of windows. Bound SQL expansion by
@@ -125,11 +130,13 @@ export const importTargets:D1TargetAdapter={
   }
   if(row.targetKind==='booking'){
    const booking=value(row).tables.bookings[0],occurrence=value(row).tables.booking_occurrences[0];
-   const free=timeFree(booking,occurrence);
-   // Fail the complete atomic kit batch if another native confirmation won after preview.
-   statements.unshift({sql:`INSERT INTO move_in_guard(ok) SELECT CASE WHEN ${free.sql} AND (? IS NULL OR EXISTS(SELECT 1 FROM event_types WHERE id=?)) THEN 1 ELSE 0 END`,params:[...free.params??[],booking.event_type_id,booking.event_type_id]});
+   const person=plannedPerson(value(row).tables),free=timeFree(occurrence,person),here=person===null?{sql:'1',params:[]}:takesBookings(person);
+   // Fail the complete atomic kit batch if another native confirmation won after preview, or its event type or person changed.
+   statements.unshift({sql:`INSERT INTO move_in_guard(ok) SELECT CASE WHEN ${free.sql} AND ${here.sql} AND (? IS NULL OR EXISTS(SELECT 1 FROM event_types WHERE id=?) AND ${personOfEvent('?')} IS ?) THEN 1 ELSE 0 END`,params:[...free.params??[],...here.params??[],booking.event_type_id,booking.event_type_id,booking.event_type_id,person]});
    statements.push({sql:'DELETE FROM move_in_guard'});
   }
+  const host=row.targetKind==='event'?value(row).tables.api_event_hosts?.[0]?.host_id:undefined;
+  if(host){const here=takesBookings(String(host));statements.unshift({sql:`INSERT INTO move_in_guard(ok) SELECT CASE WHEN ${here.sql} THEN 1 ELSE 0 END`,params:here.params});statements.push({sql:'DELETE FROM move_in_guard'});}
   statements.push({sql:'INSERT INTO move_in_targets(kind,id,revision) VALUES(?,?,?)',params:[row.targetKind,row.targetId,row.revision]});return statements;
  },
  remove(_destination,kind,id){return [{sql:`DELETE FROM ${Object.keys(groups[kind])[0]} WHERE id=?`,params:[id]},{sql:'DELETE FROM move_in_targets WHERE kind=? AND id=?',params:[kind,id]}];},

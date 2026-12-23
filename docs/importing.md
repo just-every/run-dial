@@ -231,9 +231,20 @@ order. `dial.move_in.settle` follows, releases or keeps one difference, and
 files; use Settings for more.
 
 Your part is the Calendly account: the access token for the capture, stopping
-new bookings there, and closing it. A move fills the calendar of the first person in
-this Dial; it cannot yet fill another person's. With several people, `preview`
-and `prepare` need `person` naming the first person. Calendly's responses have no
+new bookings there, and closing it.
+
+**Several people.** Add everyone first. `person` then says whose calendar the files
+fill. When several people shared one old calendar, `choices.people` gives single event
+types to somebody else, with all their bookings:
+`[{"sourceId": "<from the preview>", "person": "tomas"}]`. The answer's `fills` counts
+what each person gets; check it against what you know before you say yes. An event type
+that has moved in keeps its person, and later catch-ups remember the rest. An added
+person's hours come along only when their time zone in Dial is the old schedule's zone.
+Dial takes one old account. People who each had an account of their own cannot all be
+moved in: enter the other person's visits with `dial.bookings.create`, or close those
+times on each of their event types. Settings, Move in fills the first person's calendar.
+
+Calendly's responses have no
 list of people who asked not to be contacted. Give that list to your agent, and
 say who only declined news or offers: Dial sends none by itself, and stopping a
 person also ends their booking mail, reminders and new bookings.

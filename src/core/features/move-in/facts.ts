@@ -1,5 +1,6 @@
 import type { ImportPlan } from '../../../../modules/import-kit/src/d1/index.ts';
 import { stableId } from './model';
+import type { PlannedOwners } from './owners';
 import type { SourceDifference } from './differences';
 
 /** What a capture's plan records natively once applied: the capture itself, old
@@ -14,6 +15,8 @@ export function captureFacts(plan:ImportPlan):CaptureFacts{
  const links=metadata.links??plan.entries.filter(e=>e.source.kind==='event'&&e.effects.length&&!e.erased).flatMap(e=>{const url=schedulingUrl((e.source.payload as {raw?:{event?:unknown}}).raw?.event);return url?[{eventTypeId:stableId(e.source.sourceId),url}]:[];});
  return {mode:metadata.mode??'first',capture:metadata.capture??null,handle:user?.slug??'',capturedAt:metadata.capturedAt??null,asOf:metadata.asOf??'',links,differences:metadata.differences??[]};
 }
+/** Whose each old event type is in this plan. */
+export const plannedOwners=(plan:ImportPlan)=>(plan.entries.find(e=>e.source.kind==='metadata')?.source.payload as {raw?:{owners?:PlannedOwners}}|undefined)?.raw?.owners??{};
 export function schedulingUrl(event:unknown){const url=(event as {scheduling_url?:unknown}|undefined)?.scheduling_url;return typeof url==='string'&&/^https:\/\/[^\s]+$/u.test(url)&&url.length<=512?url:null;}
 
 /** Idempotent: apply and every resume may record again. `refresh` lets a newer

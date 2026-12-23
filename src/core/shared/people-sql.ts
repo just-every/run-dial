@@ -24,6 +24,6 @@ export type PersonFilter = string | null | undefined;
 export type PersonRef = { id: string; handle: string; name: string };
 export type Owned = { person?: PersonRef } | null | undefined;
 /** A booking or hold competes only with the calendar of the person it is for. */
-export type CalendarOf = { eventId: string | null } | { bookingId: string };
-export const calendarOf = (of: CalendarOf) => "eventId" in of
-  ? { sql: personOfEvent("?"), param: of.eventId } : { sql: personOfBooking("?"), param: of.bookingId };
+export type CalendarOf = { eventId: string | null } | { bookingId: string } | { personId: string | null };
+export const calendarOf = (of: CalendarOf) => "personId" in of ? { sql: "?", param: of.personId }
+  : "eventId" in of ? { sql: personOfEvent("?"), param: of.eventId } : { sql: personOfBooking("?"), param: of.bookingId };

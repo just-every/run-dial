@@ -13,6 +13,8 @@ const additiveColumns:Record<string,string[]>={
  booking_reschedule_requests:['id','booking_id','occurrence_id','state','message','release_time','actor_id','archive_historical','created_at','updated_at','expires_at','reminder_at','reminded_at'],
  booking_request_history:['id','booking_id','occurrence_id','action','actor_type','actor_id','reason','created_at'],
  booking_desk_money:['id','booking_id','amount_cents','currency','paid_on','method','operator_id','recorded_by','recorded_at','taken_back_at','taken_back_by'],
+ booking_people:['booking_id','host_id'],
+ api_event_hosts:['event_type_id','host_id'],
  booking_links:['id','event_type_id','kind','overrides_json','expires_at','consumed_at','consumed_booking_id','revoked_at','created_at','updated_at'],
  booking_link_tokens:['id','link_id','token_hash','created_at','updated_at'],
 };

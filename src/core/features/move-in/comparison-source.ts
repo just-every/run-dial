@@ -3,7 +3,8 @@ import type { D1ImportContext, ImportPlan } from '../../../../modules/import-kit
 import { datePlus, firstInstantOfHostDate, hostDateForInstant } from '../availability';
 import { EventTypesRepository } from '../event-types';
 import { hostDateSchema } from '../../shared/scheduling';
-import { captureFacts } from './facts';
+import { captureFacts, plannedOwners } from './facts';
+import type { PlannedOwners } from './owners';
 import { mapEvent } from './map-events';
 import { stableId, type Accounting, type Choices } from './model';
 import { readSavedFiles, type SavedFile, type SourceData } from './source';
@@ -49,15 +50,15 @@ async function captured(plan:ImportPlan):Promise<{data:SourceData;unjudged:strin
 }
 
 /** Every capture this owner has saved and not taken back, read as one history: a newer one adds to and corrects an older one. */
-export async function savedHistory(db:D1Database,context:D1ImportContext):Promise<History&{choices:Choices}|undefined>{
+export async function savedHistory(db:D1Database,context:D1ImportContext):Promise<History&{choices:Choices;owners:PlannedOwners}|undefined>{
  const jobs=(await db.prepare("SELECT id FROM ik_jobs WHERE principal_id=? AND destination=? AND namespace=? AND state NOT IN ('undone','undoing','rolled_back','rolling_back') ORDER BY rowid").bind(context.authorization.principalId,context.destination,context.namespace).all<{id:string}>()).results;
  if(!jobs.length)return undefined;
  const user:SourceData['user']=[],seenAt=new Map<string,string>(),unjudged=new Set<string>(),events=new Map<string,SourceData['event_types'][number]>(),schedules=new Map<string,SourceData['schedules'][number]>(),hours=new Map<string,SourceData['event_availability'][number]>(),bookings=new Map<string,SourceData['scheduled_events'][number]>(),invitees=new Map<string,SourceData['invitees'][number]>();
- let capturedAt:string|null=null,choices:Choices={},erased=0,zone:string|undefined;
+ let capturedAt:string|null=null,choices:Choices={},owners:PlannedOwners={},erased=0,zone:string|undefined;
  for(const {id} of jobs){
   const {plan}=await stored(id,context),facts=captureFacts(plan),{data,unjudged:odd}=await captured(plan),seen=facts.capturedAt??facts.asOf;
   const metadata=plan.entries.find(entry=>entry.source.kind==='metadata')?.source.payload as {raw?:Raw&{zone?:string}}|undefined;
-  zone??=metadata?.raw?.zone;choices={...choices,...metadata?.raw?.choices};erased+=plan.entries.filter(entry=>entry.erased).length;capturedAt=seen||capturedAt;
+  zone??=metadata?.raw?.zone;choices={...choices,...metadata?.raw?.choices};owners={...owners,...plannedOwners(plan)};erased+=plan.entries.filter(entry=>entry.erased).length;capturedAt=seen||capturedAt;
   if(!user.length)user.push(...data.user);
   for(const row of data.event_types)events.set(row.uri,row);for(const row of data.schedules)schedules.set(row.uri,row);for(const row of data.event_availability)hours.set(row.event_type,row);
   for(const row of data.scheduled_events)if(row.created_at||!bookings.has(row.uri)){bookings.set(row.uri,row);if(seen)seenAt.set(row.uri,seen);}
@@ -72,7 +73,7 @@ export async function savedHistory(db:D1Database,context:D1ImportContext):Promis
   }
  }
  if(!user.length)user.push({uri:'https://schedule.invalid/user',name:'',slug:'',timezone:zone??'UTC'});
- return {choices:{...choices,zone:choices.zone??zone},capturedAt,erased,saved:true,seenAt,unjudged,
+ return {choices:{...choices,zone:choices.zone??zone},owners,capturedAt,erased,saved:true,seenAt,unjudged,
   data:{user,event_types:[...events.values()],schedules:[...schedules.values()],event_availability:[...hours.values()],scheduled_events:[...bookings.values()],invitees:[...invitees.values()]}};
 }
 
@@ -83,7 +84,7 @@ export async function comparedRules(db:D1Database,data:SourceData,choices:Choice
  const first=datePlus(period.fromDate,-2),days=Math.round((Date.parse(period.throughDate)-Date.parse(period.fromDate))/dayMs)+5,asOf=new Date(Date.parse(period.from)-2*dayMs).toISOString();
  for(const raw of data.event_types){
   // Mapped as of the period, so that a day closed in it is still closed.
-  const mapped=mapEvent(raw,data,choices,{profile:null,slugs:[],busy:[],existing:new Set(),events:new Map()},zone,asOf),tables=mapped.value?.tables,row=tables?.event_types[0],here=await repository.get(mapped.id);
+  const mapped=mapEvent(raw,data,choices,{slugs:[],existing:new Set()},zone,asOf),tables=mapped.value?.tables,row=tables?.event_types[0],here=await repository.get(mapped.id);
   const base={title:here?.title??raw.name??'Booking',hoursKnown:false,starting:!here};
   const mappedOverrides=(tables?.availability_date_overrides??[]).map(override=>({hostDate:String(override.host_date),mode:override.mode as 'open'|'closed',
    windows:tables!.availability_date_override_windows.filter(window=>window.override_id===override.id).map(window=>({startMinute:Number(window.start_minute),endMinute:Number(window.end_minute)}))}));

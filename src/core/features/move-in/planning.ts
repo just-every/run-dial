@@ -6,6 +6,7 @@ import { readFileSource } from '../../../../modules/import-kit/src/readers/index
 import { stableId, json, canonicalZone, safeText, type Choices, type NativeValue, type Snapshot, type Accounting } from './model';
 import { mapEvent } from './map-events';
 import { mapBooking } from './map-bookings';
+import { ownersOf, type Owner, type PlannedOwners } from './owners';
 import { identityOf } from './catch-up';
 import { sourceDifferences, type ImportedBooking } from './differences';
 import { captureFacts, schedulingUrl } from './facts';
@@ -13,7 +14,7 @@ import type { Difference } from './difference-report';
 /** A catch-up leaves every record it shares with an applied import out of its plan:
  * the import kit keeps one saved copy per source record, so those records are never
  * duplicated, overwritten or saved again, and their erasure never depends on a second copy. */
-export type CatchUp={known:Set<string>;imported:ImportedBooking[]};
+export type CatchUp={known:Set<string>;imported:ImportedBooking[];/** Whose each old event type was in the earlier moves. */owners:PlannedOwners};
 /** The capture's identity: its file names and digests, as the upload review binds them. */
 export const captureIdentity=(artifacts:Array<{name:string;sha256:string;size:number}>)=>sha256(canonicalJson(artifacts.map(a=>({name:a.name,sha256:a.sha256,size:a.size})).sort((a,b)=>a.name.localeCompare(b.name))));
 export async function planMoveIn(files:SavedFile[],choices:Choices,asOf:string,snapshot:Snapshot,context:D1ImportContext,secret:string,nonces:string[],catchUp?:CatchUp){
@@ -43,7 +44,7 @@ export async function planMoveIn(files:SavedFile[],choices:Choices,asOf:string,s
   else if(choices.zone&&zone!==snapshot.profile.timezone)throw new Error('Change your saved host timezone in Profile before adopting that schedule zone.');
   record('profile',user.uri,user,[{kind:'profile',sourceId:user.uri,name:user.name,outcome:profile?'imported':'skipped',reason:profileReason}],profile);
  }
- const events=new Map<string,NativeValue>();
+ const events=new Map<string,NativeValue>(),ownerOf=ownersOf(data,choices,snapshot,catchUp?.owners),zoneOf=({person}:Owner)=>canonicalZone(person?.timezone)??zone;
  for(const raw of data.event_types){
   const payload={event:raw,schedules:data.event_availability.filter(s=>s.event_type===raw.uri)};
   if(known('event',raw.uri)){
@@ -52,7 +53,7 @@ export async function planMoveIn(files:SavedFile[],choices:Choices,asOf:string,s
    const current=snapshot.events.get(stableId(raw.uri));if(current)events.set(raw.uri,{tables:{event_types:[current]}});
    continue;
   }
-  const mapped=mapEvent(raw,data,choices,snapshot,zone,asOf);record('event',raw.uri,payload,mapped.accounting,mapped.value);if(mapped.value)events.set(raw.uri,mapped.value);
+  const owner=ownerOf(raw.uri),mapped=mapEvent(raw,data,choices,snapshot,zoneOf(owner),asOf,owner.person);record('event',raw.uri,payload,mapped.accounting,mapped.value);if(mapped.value)events.set(raw.uri,mapped.value);
  }
  if(nonces.length!==data.scheduled_events.length)throw new Error('Upload booking entropy does not match the source.');
  const {differences,rescheduleTargets}=catchUp?sourceDifferences(data,catchUp.imported,asOf):{differences:[],rescheduleTargets:new Set<string>()};
@@ -67,8 +68,8 @@ export async function planMoveIn(files:SavedFile[],choices:Choices,asOf:string,s
    continue;
   }
   const token=await deriveOpaqueToken(nonces[index],secret,'dial.move-in.manage.v1');const tokenHash=await hashToken(token,secret);
-  const mapped=mapBooking(raw,data,events,snapshot,zone,asOf,tokenHash,context.authorization.principalId);
-  if(mapped.accounting.bookingOutcome==='overlapping'&&snapshot.busy.every(b=>b.hold||leaving.has(b.id)||b.start>=new Date(raw.end_time).toISOString()||b.end<=new Date(raw.start_time).toISOString())){
+  const owner=ownerOf(raw.event_type),mapped=mapBooking(raw,data,events,snapshot,zoneOf(owner),asOf,tokenHash,context.authorization.principalId,owner);
+  if(mapped.accounting.bookingOutcome==='overlapping'&&snapshot.busy.every(b=>b.hold||(b.person??null)!==(owner.person?.id??null)||leaving.has(b.id)||b.start>=new Date(raw.end_time).toISOString()||b.end<=new Date(raw.start_time).toISOString())){
    // The time is only held, or somebody new took one that is waiting to be settled. Saving this record would keep
    // every later catch-up from bringing it, so note the time under its own name, without the person.
    const waiting=`${raw.uri}#waiting-${sha256(`${capture}:${asOf}`).slice(0,16)}`,{uri,event_type,name,status,start_time,end_time,event_memberships,invitees_counter}=raw;
@@ -80,7 +81,9 @@ export async function planMoveIn(files:SavedFile[],choices:Choices,asOf:string,s
  const links=data.event_types.flatMap(raw=>{const url=schedulingUrl(raw);return url?[{eventTypeId:stableId(raw.uri),url}]:[];});
  // A catch-up of bytes another import already saved is a new review: its metadata is its own source record.
  const metadataId=sha256(canonicalJson(catchUp?['catch-up',capture,asOf]:bundle.artifacts.map(a=>({name:a.name,sha256:a.sha256}))));
- record('metadata',metadataId,{asOf,zone,choices,mode:catchUp?'catch-up':'first',capture,capturedAt,sourceUser:{name:user.name,timezone:user.timezone,slug:user.slug},alreadyHere,links,differences},[]);
+ // Whose each old event type is, by id, so that the saved plan can say it whatever a handle means later.
+ const owners:PlannedOwners=Object.fromEntries([...new Set([...data.event_types.map(type=>type.uri),...data.scheduled_events.map(event=>event.event_type)])].map(uri=>[uri,ownerOf(uri).person?.id??null]));
+ record('metadata',metadataId,{asOf,zone,choices,...(Object.values(owners).some(Boolean)?{owners}:{}),mode:catchUp?'catch-up':'first',capture,capturedAt,sourceUser:{name:user.name,timezone:user.timezone,slug:user.slug},alreadyHere,links,differences},[]);
  if(catchUp){
   // The plan keeps an extract of only the records this catch-up reviews, plus the hash-only manifest.
   const name='catch-up-records.json',bytes=new TextEncoder().encode(canonicalJson({capturedAt,records:pending.map(item=>({kind:item.kind,sourceId:item.sourceId,raw:(item.input as {raw:unknown}).raw}))}));

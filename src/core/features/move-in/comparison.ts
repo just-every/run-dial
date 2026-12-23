@@ -30,7 +30,7 @@ const groupOf=(item:{reasons:Reason[]})=>groups.findIndex(([,reasons])=>reasons.
 
 /** Run an old scheduler's own bookings, in the order they were made, through the rules that decide a booking in Dial.
  * Pure: it is given everything it reads, and holds nothing. */
-export function compareHistory(history:History,rules:Map<string,EventRules>,zone:string,period:Period,extra:{ownBookings:number;otherLimits:boolean;url:string;ranAt:string}){
+export function compareHistory(history:History,rules:Map<string,EventRules>,zone:string,period:Period,extra:{ownBookings:number;/** Old bookings of somebody else than the first person. */others:number;otherLimits:boolean;url:string;ranAt:string}){
  const {data}=history,day=(value:string)=>new Intl.DateTimeFormat('en-US',{timeZone:zone,dateStyle:'medium'}).format(new Date(value));
  const inviteesOf=new Map<string,SourceData['invitees']>();
  for(const invitee of data.invitees)inviteesOf.set(invitee.event,[...inviteesOf.get(invitee.event)??[],invitee]);
@@ -158,7 +158,7 @@ export function compareHistory(history:History,rules:Map<string,EventRules>,zone
  const range=`${day(period.from)} and ${day(new Date(Date.parse(period.to)-1).toISOString())}`,run=starts.length?`from ${day(starts[0])} to ${day(starts.at(-1)!)}`:null;
  const late=history.capturedAt!==null&&history.capturedAt<period.to,gap=!starts.length||starts[0].slice(0,10)>period.from.slice(0,10);
  const hoursMissing=new Set(cases.filter(item=>{const rule=rules.get(item.raw.event_type);return rule&&!rule.missing&&!rule.hoursKnown;}).map(item=>item.raw.event_type)).size;
- const left=[unreadable?`${count(unreadable,'old record')} without a usable time`:'',history.erased?`${count(history.erased,'erased record')}`:'',hoursMissing?`the hours of ${count(hoursMissing,'event type')}, so what would have been refused for hours there`:'',extra.ownBookings?`${count(extra.ownBookings,'booking')} Dial took itself in this period`:'',extra.otherLimits?'the weekly, monthly, minute and per-client limits set in Dial':''].filter(Boolean);
+ const left=[unreadable?`${count(unreadable,'old record')} without a usable time`:'',history.erased?`${count(history.erased,'erased record')}`:'',hoursMissing?`the hours of ${count(hoursMissing,'event type')}, so what would have been refused for hours there`:'',extra.ownBookings?`${count(extra.ownBookings,'booking')} Dial took itself in this period`:'',extra.others?`${count(extra.others,'old booking')} of other people here`:'',extra.otherLimits?'the weekly, monthly, minute and per-client limits set in Dial':''].filter(Boolean);
  const notCompared=[
   `${more?`The examples are not all: ${count(more,'more case')} refused, sold over or not known ${more===1?'is':'are'} on the page. `:''}The records hold bookings ${run??'for no date'}${history.capturedAt?`, as the old service gave them on ${day(history.capturedAt)}`:''}.${gap?' An earlier day without bookings may only be missing from them.':''}${late?' Anything booked, cancelled or missed after that day is not in them.':''}${early?` ${count(early,'visit was','visits were')} saved before the day came, so how they ended is not known.`:''}${history.saved?'':' These files are not saved in Dial: choose them again on the page to see every case.'}`,
   ...(left.length?[`Left out: ${left.join('; ')}.`]:[]),

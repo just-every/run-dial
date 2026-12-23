@@ -11,19 +11,17 @@ import { personInput, type Whose } from "./whose";
 const scope = "dial:move-in", clauses = ["DATA-003", "AGENT-001"];
 const review = z.object({
   files: z.array(z.object({ name: z.string().max(200), text: z.string().max(524_288) }).strict()).min(1).max(601),
-  choices: moveInChoices.omit({ locations: true }).extend({ locations: z.array(moveInLocation.extend({ sourceId: z.string().max(2000) }).strict()).max(100).optional() }).strict().default({}),
+  choices: moveInChoices.omit({ locations: true, person: true, people: true }).extend({ locations: z.array(moveInLocation.extend({ sourceId: z.string().max(2000) }).strict()).max(100).optional(),
+    people: z.array(z.object({ sourceId: z.string().max(2000), person: z.string().trim().min(1).max(80) }).strict()).max(100).optional()
+      .describe("For a saved calendar shared by several people: whose each old event type is, by its sourceId and an id or handle from dial.people.list. Its bookings go with it. Types not listed go to person.") }).strict().default({}),
   person: personInput,
 }).strict();
 const comparison = review.partial({ files: true }).extend({ fromDate: hostDateSchema.optional(), throughDate: hostDateSchema.optional() }).strict();
-/** A moved-in calendar becomes the first person's: that is whose hours, zone and clashes the plan is checked against. */
-const intoCalendar = async ({ whose, named }: Whose) => {
-  if (whose) throw new ToolRefusal("move_in_first_person_only", `Dial can move a saved schedule in only for the first person, not yet for ${whose.name}.`, {
-    next: "Add their event types with dial.event.create and close the times already taken on every one of their event types with dial.event.save_date_override. Their old scheduler keeps serving those bookings until they pass.",
-  });
-  return named ? { person: named } : {};
-};
-const chosen = ({ choices: { locations, ...choices } }: Pick<z.output<typeof review>, "choices">) => ({ ...choices,
+const chosen = ({ choices: { locations, people, ...choices } }: Pick<z.output<typeof review>, "choices">, { whose }: Whose) => ({ ...choices,
+  // Everything goes to the first person unless somebody else is named: their hours, zone and clashes are what the plan is checked against.
+  ...(whose ? { person: whose.id } : {}), ...(people ? { people: Object.fromEntries(people.map(({ sourceId, person }) => [sourceId, person])) } : {}),
   ...(locations ? { locations: Object.fromEntries(locations.map(({ sourceId, ...place }) => [sourceId, place])) } : {}) });
+const into = ({ named }: Whose) => named ? { person: named } : {};
 const saved = z.object({ jobId: z.string().min(1).max(100), fingerprint: z.string().regex(/^[a-f0-9]{64}$/) }).strict();
 const sensitive = (measure = 1) => ({ class: "sensitive" as const, facts: { measure, kind: "booking and customer records" } });
 /** Batches one apply call writes. A calendar of 27 records then takes two calls of about 430 of D1's 1,000 queries a request. */
@@ -60,17 +58,19 @@ export function moveInTools(services: AppServices): ToolDefinition[] {
   return [
     nativeTool({
       name: "dial.move_in.preview", title: "Look at a saved schedule before moving it in", scope, readOnly: true,
-      description: "Read one person's saved scheduling files and say what would arrive, without writing anything. Pass every file as {name, text}: for Calendly manifest.json with all response files, else the CSV and calendar templates (docs: Moving in). The schedule moves into the first person's calendar; it cannot yet move into another person's. With several people, person must name the first person, and the answer names them. Read notHeld (future bookings Dial would not hold: keep those times free), arrivingChanged, eventTypes (what each old link becomes, and settings to redo) and notInTheFiles. A newer capture of the same account previews as a catch-up with differences. Up to 1 MiB in one call; larger captures go through Settings, Move in.",
+      description: "Read one person's saved scheduling files and say what would arrive, without writing anything. Pass every file as {name, text}: for Calendly manifest.json with all response files, else the CSV and calendar templates (docs: Moving in). With several people, person says whose calendar the files fill. If the saved calendar was shared, choices.people gives single event types and their bookings to somebody else; ask who does which when the files do not say. fills then counts what each person gets. Add everyone first with dial.people.add. Read notHeld (future bookings Dial would not hold: keep those times free), arrivingChanged, eventTypes (what each old link becomes, and settings to redo) and notInTheFiles. A newer capture of the same account previews as a catch-up with differences. Up to 1 MiB in one call; larger captures go through Settings, Move in.",
       input: review, outputSchema: objectOutput, classes: ["sensitive"], clauses, classify: () => [sensitive()],
-      run: async (args, ctx) => ({ result: { ...await intoCalendar(ctx), ...await answered(moveIn.agentPreview(upload(args), chosen(args), new Date(ctx.now()).toISOString(), agent(ctx)), recheck) } }),
+      run: async (args, ctx) => ({ result: { ...into(ctx), ...await answered(moveIn.agentPreview(upload(args), chosen(args, ctx),new Date(ctx.now()).toISOString(), agent(ctx)), recheck) } }),
     }),
     nativeTool({
       name: "dial.move_in.compare", title: "See what Dial would have done with the old scheduler's past bookings", scope, readOnly: true,
       description: "Answers \"What would have happened last month if we had already switched?\" Runs the old scheduler's own past bookings (Calendly, Cal.com, SavvyCal or the templates) through Dial's rules: which it would have offered at the same time, which it would have refused and why, where visits met, and times it would have sold while the business was taken. Uses the saved moves; pass files, as for dial.move_in.preview, to compare records not saved here. Without dates it looks at the last full calendar month in the host's zone; at most 92 days. Tell the owner the headline, the worst examples, where the old service did better and what not_compared leaves open: null means unknown, never fine. The owner sees every case at url. Changes nothing and reaches nobody.",
       input: comparison, outputSchema: objectOutput, classes: ["sensitive"], clauses, classify: () => [sensitive()],
       async run(args, ctx) {
-        await intoCalendar(ctx);
-        const given = args.files ? { files: upload({ files: args.files }), choices: chosen(args) } : undefined;
+        if (ctx.whose) throw new ToolRefusal("compare_first_person_only", `Dial compares only the first person's old bookings with its rules, not yet those of ${ctx.whose.name}.`, {
+          next: "Name the first person to compare theirs; the answer counts the old bookings of other people it left out.",
+        });
+        const given = args.files ? { files: upload({ files: args.files }), choices: chosen(args, ctx) } : undefined;
         const { answer } = await answered(moveIn.compare({ fromDate: args.fromDate, throughDate: args.throughDate }, new Date(ctx.now()), agent(ctx), given),
           "Check the dates and files, and compare again. Nothing was saved or changed.");
         const { examples, ...rest } = answer;
@@ -83,12 +83,11 @@ export function moveInTools(services: AppServices): ToolDefinition[] {
       input: review, outputSchema: objectOutput, classes: ["standard", "sensitive"], clauses, classify: () => [...standard(), sensitive()],
       summary: (args, { named }) => ({ target: { name: "Saved schedule" }, items: [`Save a plan from ${args.files.length} files${named ? ` for the calendar of ${named.name}` : ""}`, "Nothing in the schedule changes yet"] }),
       async run(args, ctx) {
-        const into = await intoCalendar(ctx);
         const { job: { id, state }, ...report } = await answered((async () => {
-          const { job: { id } } = await moveIn.prepare(upload(args), chosen(args), new Date(ctx.now()).toISOString(), agent(ctx));
+          const { job: { id } } = await moveIn.prepare(upload(args), chosen(args, ctx),new Date(ctx.now()).toISOString(), agent(ctx));
           return moveIn.agentRead(id, agent(ctx));
         })(), recheck);
-        return { result: { ...into, jobId: id, ...report, state,
+        return { result: { ...into(ctx), jobId: id, ...report, state,
           next: "Show the report's notHeld, arrivingChanged and eventTypes to whoever answers for this calendar, then call dial.move_in.apply with jobId and fingerprint." } };
       },
     }),
@@ -99,9 +98,9 @@ export function moveInTools(services: AppServices): ToolDefinition[] {
       // The first step is the decision, and its approval names the whole plan. Later steps finish that same plan.
       classify: async (args, ctx) => (await job(args, ctx)).job.checkpoint ? standard() : [live("Dial bookings"), sensitive()],
       summary: async (args, ctx) => {
-        const { bookings: count, eventTypes, notHeld, host, capturedAt, job: current } = await job(args, ctx);
+        const { bookings: count, eventTypes, notHeld, host, fills = [], capturedAt, job: current } = await job(args, ctx);
         return { target: { id: args.jobId, name: resourceText(host.sourceName) }, items: [
-          `Hold ${count.arriving} future bookings silently`, ...(capturedAt ? [`As the old scheduler held them on ${capturedAt}; later changes there need a new capture`] : []),`Add ${eventTypes.filter(type => type.arrives === "draft").length} event types as drafts`,
+          `Hold ${count.arriving} future bookings silently`, ...fills.map(({ person, bookings, eventTypes: types }) => `For ${resourceText(person.name)}: ${bookings} of those bookings, ${types} event types`),...(capturedAt ? [`As the old scheduler held them on ${capturedAt}; later changes there need a new capture`] : []),`Add ${eventTypes.filter(type => type.arrives === "draft").length} event types as drafts`,
           `${notHeld.length} future bookings are not held by Dial`, `${current.checkpoint} of ${current.total} records already in; this covers the rest`] };
       },
       async run(args, ctx) {

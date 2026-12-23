@@ -1,7 +1,8 @@
 import type { SourceData } from './source';
 import { REMOVED_CREDENTIAL } from '../../../../modules/import-kit/src/provenance/credentials.ts';
 import { stableId, safeText, canonicalZone, hostDate, type NativeValue, type Snapshot, type Accounting } from './model';
-export function mapBooking(raw:SourceData['scheduled_events'][number],data:SourceData,events:Map<string,NativeValue>,snapshot:Snapshot,zone:string,asOf:string,tokenHash:string,operatorId:string){
+import type { Owner } from './owners';
+export function mapBooking(raw:SourceData['scheduled_events'][number],data:SourceData,events:Map<string,NativeValue>,snapshot:Snapshot,zone:string,asOf:string,tokenHash:string,operatorId:string,{person,left}:Owner={person:null}){
  const id=stableId(raw.uri),invitees=data.invitees.filter(i=>i.event===raw.uri&&i.status==='active'),invitee=invitees[0];
  const accounting:Accounting={kind:'bookings',sourceId:raw.uri,name:invitee?.name??raw.name??'Booking',...(Number.isFinite(Date.parse(raw.start_time))?{startAt:raw.start_time}:{}),outcome:'imported',bookingOutcome:'toImport',reason:'Confirmed; imported silently.'};
  function skip(reason:string,reject=false,bookingOutcome:Accounting['bookingOutcome']='invalid'){return {id,value:undefined,accounting:{...accounting,outcome:reject?'rejected' as const:'skipped' as const,reason,bookingOutcome}};}
@@ -10,6 +11,7 @@ export function mapBooking(raw:SourceData['scheduled_events'][number],data:Sourc
  if(Date.parse(raw.start_time)<=Date.parse(asOf))return skip('Already past at import time.',false,'past');
  if(invitees.length!==1||raw.invitees_counter.active!==1)return skip('Several invitees or missing invitee. Dial does not hold this time: close it in Dial before publishing.',false,'severalInvitees');
  if(!invitee.email.trim())return skip('The saved data has no email address for this person, and Dial books only with one. Dial does not hold this time: ask them for an address, or close it in Dial before publishing.',true);
+ if(left)return skip('The person this event type belongs to in Dial takes no bookings any more. Dial does not hold this time: bring them back or give the client to someone else.',true);
  // Somebody is booked whether or not their event type came along, so the time is held either way.
  const event=events.get(raw.event_type)?.tables.event_types[0],notes:string[]=[];
  if(!event)notes.push('Its event type is not in Dial, so Dial holds the time and the person without one.');
@@ -27,7 +29,7 @@ export function mapBooking(raw:SourceData['scheduled_events'][number],data:Sourc
  const after=typeof member?.buffered_end_time==='string'?new Date(member.buffered_end_time).toISOString():end;
  if(before>start||after<end)throw new Error('Invalid source occupied interval.');
  // Only the appointments themselves can clash. Clear-up time that runs into a neighbour is the source's own arrangement.
- const others=snapshot.busy.filter(b=>b.id!==id);
+ const others=snapshot.busy.filter(b=>b.id!==id&&(b.person??null)===(person?.id??null));
  if(others.some(b=>!b.hold&&b.start<end&&b.end>start))return skip('Overlapping confirmed Dial or earlier imported booking.',true,'overlapping');
  // A hold keeps the whole interval, as it does against every other booking. It can lapse, so the caller keeps this record open.
  const hold=others.find(b=>b.hold&&b.occupiedStart<after&&b.occupiedEnd>before)?.hold;
@@ -45,13 +47,13 @@ export function mapBooking(raw:SourceData['scheduled_events'][number],data:Sourc
  const locationType=!location?'custom':loc.type==='physical'?'in_person':loc.type==='inbound_call'?'phone':loc.type==='google_conference'?'google_meet':/^https:\/\//u.test(location)?'fixed_link':'custom';
  const locationLabel=locationType==='in_person'?'In person':locationType==='phone'?'Call the host':locationType==='google_meet'?'Google Meet':locationType==='fixed_link'?(passcode?'Meeting link (the passcode is in your first confirmation)':'Existing meeting link'):!location?'Not in the saved data':loc.type==='outbound_call'?'The host calls this number':'As agreed in the source';
  const occurrence=stableId(`${raw.uri}:occurrence`),created=new Date(raw.created_at).toISOString();
- const tables:NativeValue['tables']={bookings:[{id,event_type_id:event?.id??null,event_slug:event?.slug??'moved-in',event_title:safeText(raw.name??event?.title??'Booking',120,'Booking title'),duration_minutes:duration,location_type:locationType,location_label:locationLabel,location_value:location,invitee_name:invitee.name,invitee_email:invitee.email,host_timezone:zone,invitee_timezone:inviteeZone,state:'confirmed',ical_uid:`dial-${id}@dial`,calendar_state:'succeeded',meeting_state:'not_required',meeting_url:typeof loc.join_url==='string'?loc.join_url:null,current_occurrence_id:occurrence,created_at:created,updated_at:asOf,cancelled_at:null,cancelled_reason:null,calendar_provider_event_id:null,calendar_provider_updated_at:null,imported:1}],booking_occurrences:[{id:occurrence,booking_id:id,sequence:0,start_at:start,end_at:end,occupied_start_at:before,occupied_end_at:after,host_date:hostDate(start,zone),state:'current',is_current:1,replaced_by_occurrence_id:null,created_at:created,closed_at:null}],booking_answers:[],booking_manage_tokens:[{id:stableId(`${raw.uri}:manage`),booking_id:id,token_hash:tokenHash,expires_at:new Date(Date.parse(start)+90*86400000).toISOString(),rotated_at:null,invalidated_at:null,created_at:asOf,updated_at:asOf}],booking_history:[],booking_attendance:[],booking_calendar_conflicts:[]};
+ const tables:NativeValue['tables']={bookings:[{id,event_type_id:event?.id??null,event_slug:event?.slug??'moved-in',event_title:safeText(raw.name??event?.title??'Booking',120,'Booking title'),duration_minutes:duration,location_type:locationType,location_label:locationLabel,location_value:location,invitee_name:invitee.name,invitee_email:invitee.email,host_timezone:zone,invitee_timezone:inviteeZone,state:'confirmed',ical_uid:`dial-${id}@dial`,calendar_state:'succeeded',meeting_state:'not_required',meeting_url:typeof loc.join_url==='string'?loc.join_url:null,current_occurrence_id:occurrence,created_at:created,updated_at:asOf,cancelled_at:null,cancelled_reason:null,calendar_provider_event_id:null,calendar_provider_updated_at:null,imported:1}],booking_occurrences:[{id:occurrence,booking_id:id,sequence:0,start_at:start,end_at:end,occupied_start_at:before,occupied_end_at:after,host_date:hostDate(start,zone),state:'current',is_current:1,replaced_by_occurrence_id:null,created_at:created,closed_at:null}],booking_answers:[],booking_manage_tokens:[{id:stableId(`${raw.uri}:manage`),booking_id:id,token_hash:tokenHash,expires_at:new Date(Date.parse(start)+90*86400000).toISOString(),rotated_at:null,invalidated_at:null,created_at:asOf,updated_at:asOf}],booking_history:[],booking_attendance:[],booking_calendar_conflicts:[],...(person?{booking_people:[{booking_id:id,host_id:person.id}]}:{})};
  for(const [i,a]of invitee.questions_and_answers.entries()){safeText(a.question,240,'Answer label');safeText(a.answer,4000,'Answer');tables.booking_answers.push({id:stableId(`${raw.uri}:answer:${i}`),booking_id:id,question_key:`imported_${i}`,question_label:a.question,question_kind:'textarea',value_json:JSON.stringify(a.answer),created_at:created});}
  if(paid)tables.booking_answers.push({id:stableId(`${raw.uri}:payment`),booking_id:id,question_key:'imported_payment',question_label:'Paid before the move',question_kind:'textarea',value_json:JSON.stringify(safeText(paid,4000,'Payment')),created_at:created});
  // The reviewed snapshot time is immutable across apply/resume. It is not the
  // server's apply wall-clock time; the original provider creation stays above.
  tables.booking_history.push({id:stableId(`${raw.uri}:created`),booking_id:id,occurrence_id:occurrence,action:'created',actor_type:'operator',actor_id:operatorId,previous_start_at:null,new_start_at:start,reason:'Imported from saved source at the reviewed snapshot as-of time; application wall-clock time is not recorded.',created_at:asOf});
- snapshot.busy.push({id,start,end,occupiedStart:before,occupiedEnd:after});
+ snapshot.busy.push({id,start,end,occupiedStart:before,occupiedEnd:after,person:person?.id??null});
  return {id,accounting:notes.length?{...accounting,outcome:'changed' as const,reason:`Confirmed; imported silently. ${notes.join(' ')}`}:accounting,value:{tables} as NativeValue};
  }catch(error){return skip(error instanceof Error?error.message:'Invalid booking.',true);}
 }
