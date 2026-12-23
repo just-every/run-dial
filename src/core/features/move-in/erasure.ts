@@ -7,8 +7,8 @@ import { ErasureError, toD1Sql } from '../../../modules/erasure/index.mjs';
 import { importContext } from './service';
 import { importPersonValues, personInvitees } from './person-values';
 import { stableId } from './model';
-import { waitsFor } from './not-held';
-import { recordErasedInvitees } from './erased-invitees';
+import { ownName, waitsFor } from './not-held';
+import { recordErasedInvitees, recordErasedVisit } from './erased-invitees';
 
 /** Personal deletion, custody changes and the real restore checkpoint commit together. */
 export async function eraseImportedBooking(db: D1Database, id: string, session: SessionRecord, secret: string) {
@@ -27,10 +27,12 @@ export async function eraseImportedBooking(db: D1Database, id: string, session: 
  * live native booking. The stable booking identity is the importer's identity. */
 export async function erasePersonSourceCustody(db: D1Database, email: string, sources: string[], values: string[], session: SessionRecord) {
   const context = { ...importContext(db, session), originalErasurePolicy: 'withdraw-all-job-artifacts' as const };
-  for (const sourceId of sources) {
-    const fence = await erasurePortability(db);
-    await retireD1ImportCustody({ target: { kind: 'booking', id: stableId(sourceId) }, values,
-      related: { source: source => source.sourceId === sourceId && personInvitees(source, email).length > 0 } }, [], context, (await fence.redactionStatements()).map(toD1Sql));
+  // Several captures can hold copies of one visit Dial could not take, the first of them without the person's address.
+  for (const visit of new Set(sources.map(ownName))) {
+    const names = sources.filter(name => ownName(name) === visit), id = stableId(visit), fence = await erasurePortability(db);
+    await retireD1ImportCustody({ target: { kind: 'booking', id: stableId(names[0]) }, values,
+      related: { source: source => waitsFor(source) === id || names.includes(source.sourceId) && personInvitees(source, email).length > 0 } },
+      recordErasedVisit(context.destination, visit), context, (await fence.redactionStatements()).map(toD1Sql));
   }
 }
 

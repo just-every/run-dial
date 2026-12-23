@@ -14,7 +14,7 @@ import { readSavedFiles, type SavedFile } from './source';
 import { reviewedApplication } from './application';
 import { issueUploadIdentity, verifyUploadIdentity } from './upload-identity.mjs';
 import { uploadGeneration, fenceUploadGeneration } from './upload-generation';
-import { guardErasedInvitees, fenceErasedInvitees } from './erased-invitees';
+import { guardErasedInvitees, guardErasedPlan, fenceErasedInvitees } from './erased-invitees';
 import { reserveSourceContext } from './source-claims';
 import { canonicalZone, type Choices, type Host, type NativeValue, type Row, type Snapshot } from './model';
 import { captureMode } from './catch-up';
@@ -84,7 +84,7 @@ export class MoveInService{
   }
   const catchUp=mode.mode==='catch-up'?{known:mode.known,account:mode.account,imported:await importedBookings(this.db,mode.account),owners}:undefined;
   const {plan}=await planMoveIn(files,choices,asOf,await this.snapshot(),context,this.secret,upload.nonces,catchUp);
-  await guardErasedSources(plan,this.db);await reserveSourceContext(plan,context);
+  await guardErasedSources(plan,this.db);await guardErasedPlan(plan,this.db);await reserveSourceContext(plan,context);
   return {plan,report:reportFromPlan(plan,'preview',await describeDifferences(this.db,captureFacts(plan).differences)),uploadIdentity:upload.identity,generation};
  }
  async apply(files:SavedFile[],choices:Choices,asOf:string,fingerprint:string,acknowledged:boolean,session:MoveInActor,uploadIdentity?:string){

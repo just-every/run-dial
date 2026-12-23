@@ -6,6 +6,7 @@ import { hostDateSchema } from '../../shared/scheduling';
 import { captureFacts, plannedOwners } from './facts';
 import type { PlannedOwners } from './owners';
 import { mapEvent } from './map-events';
+import { ownName } from './not-held';
 import { stableId, type Accounting, type Choices } from './model';
 import { readSavedFiles, type SavedFile, type SourceData } from './source';
 import type { EventRules, History, Period } from './comparison';
@@ -44,7 +45,7 @@ async function captured(plan:ImportPlan):Promise<{data:SourceData;unjudged:strin
   if(source.kind==='booking'){
    // A time still to be settled is saved without the person or the day it was booked.
    data.scheduled_events.push({location:{},event_guests:[],event_memberships:[],created_at:'',...raw.event} as unknown as SourceData['scheduled_events'][number]);
-   data.invitees.push(...raw.invitees??[]);if(accounting.some(item=>item.name==='$booking'))unjudged.push(source.sourceId);
+   data.invitees.push(...raw.invitees??[]);if(accounting.some(item=>item.name==='$booking'))unjudged.push(ownName(source.sourceId));
   }
  }
  return {data,unjudged};

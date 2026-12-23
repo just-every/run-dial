@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { brotliDecompressSync, inflateRawSync } from "node:zlib";
 import { contract } from "../contract.mjs";
 import { errorCode } from "../../modules/agent-door/conformance/protocol.mjs";
 import { reportRuntime } from "./report-runtime.mjs";
@@ -36,13 +37,30 @@ contract(["DATA-003", "AGENT-001"], "a later capture in the CSV templates catche
     await moveIn(saved("ines", "Ines", [gone, cy, answered, eve]));
     assert.deepEqual([await names(), await waiting()], [["Cy", "Dot", "Eve"], []]);
 
-    // Erasing Eve reaches every capture that named them.
-    const kept = async () => { const { results } = await r.db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '\\_cf%' ESCAPE '\\'").all(), rows = [];
-      for (const { name } of results) if (JSON.stringify((await r.db.prepare(`SELECT * FROM "${name}"`).all()).results).includes("eve@example.invalid")) rows.push(name);
+    // Erasing Eve reaches every capture that named them. Saved plans are compressed, so they are read open.
+    const plan = text => { try { const { data, compression } = JSON.parse(text); return String((compression === "brotli" ? brotliDecompressSync : inflateRawSync)(Buffer.from(data, "base64"))); } catch { return ""; } };
+    const kept = async (who = "Eve") => { const { results } = await r.db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '\\_cf%' ESCAPE '\\'").all(), rows = [];
+      for (const { name } of results) {
+        const all = (await r.db.prepare(`SELECT * FROM "${name}"`).all()).results, jobs = Object.values(Object.groupBy(all, row => row.job_id ?? ""));
+        if ([JSON.stringify(all), ...all.map(row => plan(row.plan_json)), ...jobs.map(parts => plan(parts.map(row => row.body).join("")))].some(text => text.includes(`"${who}"`) || text.includes(`${who.toLowerCase()}@example.invalid`))) rows.push(name);
+      }
       return rows; };
     assert.ok((await kept()).length > 1);
     const { id } = (await ok("bookings.list")).bookings.find(item => item.inviteeName === "Eve");
     assert.equal((await r.api(`/api/app/bookings/${id}`, { method: "DELETE" })).status, 202);
     assert.deepEqual(await kept(), []);
+
+    // Fay and Gil only ever stood in copies, beside Cy, the first of them without Fay's address. Fay asks to be erased.
+    // No later capture brings Fay or Eve back, held or not.
+    const fay = { id: "a6", on: cy.on, who: "Fay" }, gil = { id: "a7", on: cy.on, who: "Gil" };
+    await moveIn(saved("ines", "Ines", [gone, cy, answered, { ...fay, email: "" }, gil]));
+    await moveIn(saved("ines", "Ines", [gone, cy, answered, gil, fay]));
+    assert.ok((await kept("Fay")).length);
+    const post = async (path, body) => { const response = await r.api(path, { method: "POST", body: JSON.stringify(body) }), text = await response.text(); assert.equal(response.status, 200, text); return JSON.parse(text); };
+    const { confirmation, expiresAt } = await post("/api/app/privacy/preview", { email: "fay@example.invalid" });
+    assert.equal((await post("/api/app/privacy/erase", { email: "fay@example.invalid", confirmation, expiresAt })).localComplete, true);
+    assert.deepEqual(await kept("Fay"), []);
+    await moveIn(saved("ines", "Ines", [cy, answered, gil, fay, { ...eve, on: cy.on }]));
+    assert.deepEqual([await kept("Fay"), await kept("Eve"), await waiting(), await names()], [[], [], [gil.on], ["Cy", "Dot"]]);
   } finally { await r.close(); }
 });

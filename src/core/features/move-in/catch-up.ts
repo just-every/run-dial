@@ -29,5 +29,7 @@ export async function captureMode(db:D1Database,data:SourceData,person:string|nu
  }
  if(!finished)throw new Error('Source records are already saved in an import that has not finished. Finish or undo it before catching up. Nothing was saved.');
  const moved=await db.prepare("SELECT c.source_handle AS account FROM ik_d1_plan_index i JOIN ik_jobs j ON j.id=i.job_id JOIN move_in_captures c ON c.job_id=j.id WHERE i.source_identity=? AND j.destination=? AND j.namespace=? AND j.state='completed' ORDER BY c.recorded_at,c.rowid LIMIT 1").bind(profile,destination,namespace).first<{account:string}>();
- return {mode:'catch-up',known:new Set(rows.map(row=>row.identity)),account:moved?.account||slug};
+ // An erased visit is left out like one that is here, also when Dial could never take it. The rest of the capture still comes in.
+ const erased=(await db.prepare('SELECT identity FROM ik_d1_erased_sources WHERE destination=? AND identity IN (SELECT value FROM json_each(?))').bind(destination,JSON.stringify(candidates)).all<{identity:string}>()).results;
+ return {mode:'catch-up',known:new Set([...rows,...erased].map(row=>row.identity)),account:moved?.account||slug};
 }
