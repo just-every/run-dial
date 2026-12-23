@@ -12,12 +12,14 @@ const time=(value:string,zone:string)=>new Intl.DateTimeFormat('en',{timeZone:zo
 export function OldSchedulerCard({className=''}:{className?:string}){
  // Folded, the form is one keyboard stop on a long page instead of ten.
  const hydrated=useHydrated(),[open,setOpen]=useState(false),[from,setFrom]=useState(''),[through,setThrough]=useState(''),[files,setFiles]=useState<File[]>([]),[answer,setAnswer]=useState<Answer>(),[busy,setBusy]=useState(false),[error,setError]=useState('');
- async function compare(dates:{from:string;through:string},chosen:File[]){
+ // A link names one of several people here; without a name the answer is the first person's.
+ const [person,setPerson]=useState('');
+ async function compare(dates:{from:string;through:string},chosen:File[],whose=person){
   setBusy(true);setError('');setAnswer(undefined);
   try{
    const body=new FormData();chosen.forEach(file=>body.append('files',file));
-   body.set('options',JSON.stringify({choices:{},asOf:new Date().toISOString(),...(dates.from?{fromDate:dates.from}:{}),...(dates.through?{throughDate:dates.through}:{})}));
-   const response=await (chosen.length?workspaceFetch('/api/app/move-in/compare',{method:'POST',body}):workspaceFetch(`/api/app/move-in/comparison?${new URLSearchParams(dates)}`));
+   body.set('options',JSON.stringify({choices:whose?{person:whose}:{},asOf:new Date().toISOString(),...(dates.from?{fromDate:dates.from}:{}),...(dates.through?{throughDate:dates.through}:{})}));
+   const response=await (chosen.length?workspaceFetch('/api/app/move-in/compare',{method:'POST',body}):workspaceFetch(`/api/app/move-in/comparison?${new URLSearchParams({...dates,...(whose?{person:whose}:{})})}`));
    const result=await response.json() as Answer&{error?:{message?:string}};
    if(!response.ok)throw new Error(result.error?.message??'The comparison could not be made.');
    setAnswer(result);
@@ -26,8 +28,8 @@ export function OldSchedulerCard({className=''}:{className?:string}){
  // A link to this card names its period and opens on the answer.
  useEffect(()=>{
   if(window.location.hash!=='#old-scheduler')return;
-  const query=new URLSearchParams(window.location.search),dates={from:query.get('from')??'',through:query.get('through')??''};
-  setFrom(dates.from);setThrough(dates.through);setOpen(true);void compare(dates,[]);
+  const query=new URLSearchParams(window.location.search),dates={from:query.get('from')??'',through:query.get('through')??''},whose=query.get('person')??'';
+  setFrom(dates.from);setThrough(dates.through);setPerson(whose);setOpen(true);void compare(dates,[],whose);
  },[]);
  return <Card id="old-scheduler" className={`min-w-0 space-y-4 p-5 sm:p-6 ${className}`}>
   <div><h2 className="text-xl font-bold">If you had already switched</h2><p className="mt-2 text-sm leading-6 text-soft">See what Dial would have done with your old scheduler’s own past bookings. It uses the imports saved above, or files you choose here. Nothing is saved, changed or sent.</p></div>

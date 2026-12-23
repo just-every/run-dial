@@ -899,13 +899,13 @@ Moving in has its own scope, `dial:move-in`. A scope for reading or booking does
 not cover it. With several people, `person` says whose calendar the files fill. People
 who each had an account of their own move in one after the other; when one calendar was
 shared, `choices.people` gives single old event types to somebody else. Read `fills`
-back to the owner before the move. `dial.move_in.compare` looks at the first person's
-visits only. The files, the losses and the cutover order are in
+back to the owner before the move. The files, the losses and the cutover order are in
 [Moving in](../../docs/importing.md).
 
 Asked what would have happened if the company had already switched, call
 `dial.move_in.compare`. It reads past bookings from the saved moves, or from
-`files`, and changes nothing. Its answer has the shape `rer-switch-preview/1`:
+`files`, and changes nothing. It looks at one `person` at a time, the first when you
+name nobody, so with several people ask once for each. Its answer has the shape `rer-switch-preview/1`:
 `basis`, `period`, `ran_at`, `cases`, `headline`, `measures`, `examples`,
 `not_compared` and `url`. `better` and any side that is null are unknown: say so.
 A Calendly capture holds past bookings only when it was made with `--since`.

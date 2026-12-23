@@ -10,7 +10,8 @@ import { stableId, type Accounting, type Choices } from './model';
 import { readSavedFiles, type SavedFile, type SourceData } from './source';
 import type { EventRules, History, Period } from './comparison';
 
-export type ComparedRange={fromDate?:string;throughDate?:string};
+/** `person` is the id or handle of whose bookings to compare; without it they are the first person's. */
+export type ComparedRange={fromDate?:string;throughDate?:string;person?:string};
 const maxDays=92,dayMs=86400000;
 
 /** Whole host days, by default the last full calendar month. The end never passes the present: only what is over compares. */
@@ -49,18 +50,19 @@ async function captured(plan:ImportPlan):Promise<{data:SourceData;unjudged:strin
  return {data,unjudged};
 }
 
-/** Every capture this owner has saved and not taken back, read as one history: a newer one adds to and corrects an older one. */
-export async function savedHistory(db:D1Database,context:D1ImportContext):Promise<History&{choices:Choices;owners:PlannedOwners}|undefined>{
+/** Every capture this owner has saved and not taken back, read as one history: a newer one adds to and corrects an older one.
+ * `person` is the added person it is read for, null for the first person: their own account's captures say when it was last seen. */
+export async function savedHistory(db:D1Database,context:D1ImportContext,person:string|null):Promise<History&{choices:Choices;owners:PlannedOwners}|undefined>{
  const jobs=(await db.prepare("SELECT id FROM ik_jobs WHERE principal_id=? AND destination=? AND namespace=? AND state NOT IN ('undone','undoing','rolled_back','rolling_back') ORDER BY rowid").bind(context.authorization.principalId,context.destination,context.namespace).all<{id:string}>()).results;
  if(!jobs.length)return undefined;
  const user:SourceData['user']=[],seenAt=new Map<string,string>(),unjudged=new Set<string>(),events=new Map<string,SourceData['event_types'][number]>(),schedules=new Map<string,SourceData['schedules'][number]>(),hours=new Map<string,SourceData['event_availability'][number]>(),bookings=new Map<string,SourceData['scheduled_events'][number]>(),invitees=new Map<string,SourceData['invitees'][number]>();
- let capturedAt:string|null=null,choices:Choices={},owners:PlannedOwners={},erased=0,zone:string|undefined;
+ let capturedAt:string|null=null,lastSeen:string|null=null,choices:Choices={},owners:PlannedOwners={},erased=0,zone:string|undefined;
  for(const {id} of jobs){
   const {plan}=await stored(id,context),facts=captureFacts(plan),{data,unjudged:odd}=await captured(plan),seen=facts.capturedAt??facts.asOf;
   const metadata=plan.entries.find(entry=>entry.source.kind==='metadata')?.source.payload as {raw?:Raw&{zone?:string}}|undefined;
-  // The comparison is the first person's, so another person's own account gives neither its zone nor its hours.
-  if(!facts.person)zone??=metadata?.raw?.zone;choices={...choices,...metadata?.raw?.choices,...(facts.person?{zone:choices.zone}:{})};owners={...owners,...plannedOwners(plan)};erased+=plan.entries.filter(entry=>entry.erased).length;capturedAt=seen||capturedAt;
-  if(!user.length&&!facts.person)user.push(...data.user);
+  // The zone chosen for a move is the first person's. Everybody else's is on their own profile.
+  if(!facts.person)zone??=metadata?.raw?.zone;choices={...choices,...metadata?.raw?.choices,...(facts.person?{zone:choices.zone}:{})};owners={...owners,...plannedOwners(plan)};erased+=plan.entries.filter(entry=>entry.erased).length;lastSeen=seen||lastSeen;if(facts.person===person)capturedAt=seen||capturedAt;
+  for(const account of data.user)if(!user.some(item=>item.uri===account.uri))user[facts.person?'push':'unshift'](account);
   for(const row of data.event_types)events.set(row.uri,row);for(const row of data.schedules)schedules.set(row.uri,row);for(const row of data.event_availability)hours.set(row.event_type,row);
   for(const row of data.scheduled_events)if(row.created_at||!bookings.has(row.uri)){bookings.set(row.uri,row);if(seen)seenAt.set(row.uri,seen);}
   for(const row of data.invitees)invitees.set(row.uri,row);for(const uri of odd)unjudged.add(uri);
@@ -74,7 +76,7 @@ export async function savedHistory(db:D1Database,context:D1ImportContext):Promis
   }
  }
  if(!user.length)user.push({uri:'https://schedule.invalid/user',name:'',slug:'',timezone:zone??'UTC'});
- return {choices:{...choices,zone:choices.zone??zone},owners,capturedAt,erased,saved:true,seenAt,unjudged,
+ return {choices:{...choices,zone:choices.zone??zone},owners,capturedAt:capturedAt??lastSeen,erased,saved:true,seenAt,unjudged,
   data:{user,event_types:[...events.values()],schedules:[...schedules.values()],event_availability:[...hours.values()],scheduled_events:[...bookings.values()],invitees:[...invitees.values()]}};
 }
 

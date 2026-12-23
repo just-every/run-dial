@@ -35,7 +35,7 @@ export const moveInRoutes=new Hono<AppEnvironment>()
   if(action==='preview'){const {report,uploadIdentity}=await service.preview(files,parsed.choices,parsed.asOf,session,parsed.uploadIdentity);return c.json({report,uploadIdentity});}
   return c.json(await service.apply(files,parsed.choices,parsed.asOf,parsed.fingerprint??'',parsed.acknowledged??false,session,parsed.uploadIdentity));
  })
- .get('/api/app/move-in/comparison',async c=>{const {answer,...rest}=await c.get('services').moveIn.compare({fromDate:c.req.query('from')||undefined,throughDate:c.req.query('through')||undefined},new Date(),c.get('session'));return c.json({...answer,...rest});})
+ .get('/api/app/move-in/comparison',async c=>{const {answer,...rest}=await c.get('services').moveIn.compare({fromDate:c.req.query('from')||undefined,throughDate:c.req.query('through')||undefined,person:c.req.query('person')||undefined},new Date(),c.get('session'));return c.json({...answer,...rest});})
  .get('/api/app/move-in/switch-over',async c=>{await c.get('services').moveIn.backfill(c.get('session'));return c.json(await c.get('services').switchOver.read());})
  .get('/api/app/move-in/switch-over/links.csv',async c=>{
   await c.get('services').moveIn.backfill(c.get('session'));
