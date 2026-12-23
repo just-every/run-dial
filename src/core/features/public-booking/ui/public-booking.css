@@ -33,7 +33,7 @@
 .pb-session-host p, .pb-session-body p { margin: 4px 0 0; color: var(--muted); font-size: 14px; line-height: 1.5; }
 
 .pb-session-body { padding: 0 24px 20px; }
-.pb-session-note { margin: 0; padding: 10px 12px; color: var(--muted); font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.pb-session-note { margin: 0; padding: 8px 12px; color: var(--muted); font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
 .pb-session-note strong { color: var(--ink); }
 .pb-session-body > * { margin: 0; padding: 20px 0; border-bottom: 1px solid var(--line-soft); }
 .pb-session-body > :last-child { border: 0; }
