@@ -1,6 +1,6 @@
 import type { SourceData } from './source';
 import { stableId, safeText, canonicalZone, hostDate, type NativeValue, type Snapshot, type Accounting } from './model';
-export function mapBooking(raw:SourceData['scheduled_events'][number],data:SourceData,events:Map<string,NativeValue>,snapshot:Snapshot,zone:string,asOf:string,tokenHash:string,operatorId:string){
+export function mapBooking(raw:SourceData['scheduled_events'][number],data:SourceData,events:Map<string,NativeValue>,snapshot:Snapshot,zone:string,asOf:string,tokenHash:string,operatorId:string,person?:string){
  const id=stableId(raw.uri),invitees=data.invitees.filter(i=>i.event===raw.uri&&i.status==='active'),invitee=invitees[0];
  const accounting:Accounting={kind:'bookings',sourceId:raw.uri,name:invitee?.name??raw.name??'Booking',...(Number.isFinite(Date.parse(raw.start_time))?{startAt:raw.start_time}:{}),outcome:'imported',bookingOutcome:'toImport',reason:'Confirmed; imported silently.'};
  function skip(reason:string,reject=false,bookingOutcome:Accounting['bookingOutcome']='invalid'){return {id,value:undefined,accounting:{...accounting,outcome:reject?'rejected' as const:'skipped' as const,reason,bookingOutcome}};}
@@ -10,6 +10,8 @@ export function mapBooking(raw:SourceData['scheduled_events'][number],data:Sourc
  if(invitees.length!==1||raw.invitees_counter.active!==1)return skip('Several invitees or missing invitee. Dial does not hold this time: close it in Dial before publishing.',false,'severalInvitees');
  // Somebody is booked whether or not their event type came along, so the time is held either way.
  const event=events.get(raw.event_type)?.tables.event_types[0],notes:string[]=[];
+ // A held time belongs to the first person unless its event type says whose it is.
+ if(!event&&person)return skip('Its event type is not in Dial, so Dial cannot tell whose time this is and does not hold it. Close the time in Dial before publishing.',false,'skippedEvent');
  if(!event)notes.push('Its event type is not in Dial, so Dial holds the time and the person without one.');
  if(raw.event_guests.length)notes.push(`${raw.event_guests.length} added guest${raw.event_guests.length===1?'':'s'} stayed with the source; Dial does not write to them.`);
  // A catch-up can find an event the owner has since opened for requests only; Dial holds no booking on one.

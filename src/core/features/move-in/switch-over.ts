@@ -3,8 +3,7 @@ import type { HostProfileService } from '../host-profile';
 import { bookingUrl, validHostProfile } from '../host-setup';
 import { readinessFix } from '../event-types';
 import { hostDate } from './model';
-import { describeDifferences } from './difference-report';
-import type { SourceDifference } from './differences';
+import { latestCatchUps, storedDifferences } from './difference-report';
 
 type Row='eventTypes'|'bookings'|'differences'|'providers';
 
@@ -30,8 +29,8 @@ export class SwitchOverService{
   const future=bookings?.future??0,lastEndAt=bookings?.lastEndAt??null;
   // The day after the last imported booking ends, in the host's zone.
   const closableOn=future&&lastEndAt?hostDate(new Date(Date.parse(`${hostDate(lastEndAt,zone)}T12:00:00Z`)+86_400_000).toISOString(),'UTC'):null;
-  const latest=await this.db.prepare("SELECT job_id AS jobId,captured_at AS capturedAt,as_of AS asOf FROM move_in_captures WHERE mode='catch_up' ORDER BY recorded_at DESC,rowid DESC LIMIT 1").first<{jobId:string;capturedAt:string|null;asOf:string}>();
-  const differences=latest?await describeDifferences(this.db,(await this.db.prepare('SELECT booking_id AS bookingId,kind,source_start_at AS sourceStartAt,source_end_at AS sourceEndAt,decision FROM move_in_differences WHERE job_id=? ORDER BY rowid').bind(latest.jobId).all<SourceDifference&{decision:'kept'|'released'|null}>()).results):[];
+  const catchUps=await latestCatchUps(this.db),latest=catchUps[0];
+  const differences=(await Promise.all(catchUps.map(({jobId})=>storedDifferences(this.db,jobId)))).flat();
   const calendar=providers?.calendar.kind==='healthy',mail=providers?.mail.kind==='healthy';
   const rows={
    eventTypes:eventTypes.every(event=>event.status==='published'),

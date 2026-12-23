@@ -195,10 +195,13 @@ order. `dial.move_in.settle` follows, releases or keeps one difference, and
 files; use Settings for more.
 
 Your part is the Calendly account: the access token for the capture, turning its
-event types off, and closing it. A move fills the calendar of the first person in
-this Dial; it cannot yet fill another person's. With several people, `preview`
-and `prepare` need `person` naming the first person. Calendly's responses have no
-list of people who asked not to be contacted. Give that list to your agent.
+event types off, and closing it. Calendly's responses have no list of people who
+asked not to be contacted. Give that list to your agent.
+
+With several people, each calendar moves in on its own. Add the person first,
+then `preview` and `prepare` that person's files with `person`. A later capture of
+the same account catches up that calendar only. Settings → Move in fills the first
+person's calendar.
 
 ## Erasure, archives and limits
 

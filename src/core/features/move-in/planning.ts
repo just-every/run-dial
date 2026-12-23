@@ -67,7 +67,7 @@ export async function planMoveIn(files:SavedFile[],choices:Choices,asOf:string,s
    continue;
   }
   const token=await deriveOpaqueToken(nonces[index],secret,'dial.move-in.manage.v1');const tokenHash=await hashToken(token,secret);
-  const mapped=mapBooking(raw,data,events,snapshot,zone,asOf,tokenHash,context.authorization.principalId);
+  const mapped=mapBooking(raw,data,events,snapshot,zone,asOf,tokenHash,context.authorization.principalId,choices.person);
   if(mapped.accounting.bookingOutcome==='overlapping'&&snapshot.busy.every(b=>b.hold||leaving.has(b.id)||b.start>=new Date(raw.end_time).toISOString()||b.end<=new Date(raw.start_time).toISOString())){
    // The time is only held, or somebody new took one that is waiting to be settled. Saving this record would keep
    // every later catch-up from bringing it, so note the time under its own name, without the person.

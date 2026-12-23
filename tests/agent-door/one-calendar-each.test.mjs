@@ -41,9 +41,9 @@ contract(["TEAM-001", "DATA-003", "AGENT-001"], "moved-in bookings, a second per
     const list = [booking(1, 0), booking(2, 1)];
     await moveIn(files(list));
     await tomas();
-    // With two people a move-in call must say whose it is, and only the first person's calendar can take one.
+    // With two people a move-in call must say whose it is, and files saved for one calendar never fill the other.
     assert.equal(errorCode(await call("move_in.preview", { files: files(list) })), "person_required");
-    assert.equal(errorCode(await call("move_in.preview", { files: files(list), person: "tomas" })), "move_in_first_person_only");
+    assert.equal(errorCode(await call("move_in.preview", { files: files(list), person: "tomas" })), "move_in_refused");
 
     await write("delivery.check", {});
     // The first person's handle came with the move.

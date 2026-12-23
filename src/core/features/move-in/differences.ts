@@ -1,5 +1,6 @@
 import type { SourceData } from './source';
 import { stableId } from './model';
+import { personOfBooking } from '../../shared/people-sql';
 import type { differenceKinds } from './report-schema';
 
 export type DifferenceKind=typeof differenceKinds[number];
@@ -8,12 +9,13 @@ export type ImportedBooking={id:string;state:string;startAt:string;originalStart
 /** Opaque Dial booking ids and source instants only: no personal data in the plan. */
 export type SourceDifference={bookingId:string;kind:DifferenceKind;sourceStartAt:string|null;sourceEndAt:string|null};
 
-export async function importedBookings(db:D1Database):Promise<ImportedBooking[]>{
+/** One person's imported bookings: a capture of somebody else's calendar says nothing about them. */
+export async function importedBookings(db:D1Database,person:string|null):Promise<ImportedBooking[]>{
  return (await db.prepare(`SELECT b.id,b.state,b.invitee_email AS inviteeEmail,current.start_at AS startAt,original.start_at AS originalStartAt,original.end_at AS originalEndAt
   FROM move_in_targets t JOIN bookings b ON b.id=t.id
   JOIN booking_occurrences current ON current.id=b.current_occurrence_id
   JOIN booking_occurrences original ON original.booking_id=b.id AND original.sequence=0
-  WHERE t.kind='booking' ORDER BY current.start_at,b.id`).all<ImportedBooking>()).results;
+  WHERE t.kind='booking' AND ${personOfBooking('b.id')} IS ? ORDER BY current.start_at,b.id`).bind(person).all<ImportedBooking>()).results;
 }
 
 const iso=(value:string)=>new Date(value).toISOString();

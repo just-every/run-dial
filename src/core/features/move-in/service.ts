@@ -4,7 +4,7 @@ import { stored } from '../../../../modules/import-kit/src/d1/jobs.ts';
 import type { SessionRecord } from '../operators';
 import { liveOffer } from '../booking-links';
 import { activeHoldStates } from '../payments';
-import { personOfEvent } from '../../shared/people-sql';
+import { personOfBooking, personOfEvent } from '../../shared/people-sql';
 import { importTargets, timeFree } from './targets';
 import { planMoveIn, reportFromPlan, captureIdentity } from './planning';
 import { readSavedFiles, type SavedFile } from './source';
@@ -17,7 +17,7 @@ import type { Choices, NativeValue, Row, Snapshot } from './model';
 import { captureMode } from './catch-up';
 import { importedBookings, type SourceDifference } from './differences';
 import { captureFacts, recordFacts, forgetFacts } from './facts';
-import { describeDifferences, storedDifferences } from './difference-report';
+import { describeDifferences, latestCatchUps, storedDifferences } from './difference-report';
 import { agentReport } from './agent-report';
 /** An owner or admin in the app, or a company agent working for a workspace owner. */
 export type MoveInActor=Pick<SessionRecord,'id'|'sessionId'>|{id:string;agent:true};
@@ -31,19 +31,21 @@ export function importContext(db:D1Database,session:MoveInActor):D1ImportContext
 }
 export class MoveInService{
  constructor(private readonly db:D1Database,private readonly secret:string){}
- async snapshot():Promise<Snapshot>{
-  const profile=await this.db.prepare("SELECT * FROM host_profiles WHERE singleton_key='default'").first<Row>();
+ /** The calendar a move fills: its person's profile, what already takes their time, and every event type here. */
+ async snapshot(person:string|null):Promise<Snapshot>{
+  const profile=await (person?this.db.prepare('SELECT id,handle,name,timezone FROM api_hosts WHERE id=? AND handle IS NOT NULL AND removed_at IS NULL').bind(person):this.db.prepare("SELECT * FROM host_profiles WHERE singleton_key='default'")).first<Row>();
+  if(person&&!profile)throw new Error('This person takes no bookings here. Choose somebody who does.');
   const slugs=(await this.db.prepare('SELECT slug FROM event_types').all<{slug:string}>()).results.map(r=>r.slug);
-  const busy=(await this.db.prepare("SELECT b.id,o.start_at AS start,o.end_at AS end,o.occupied_start_at AS occupiedStart,o.occupied_end_at AS occupiedEnd FROM bookings b JOIN booking_occurrences o ON o.id=b.current_occurrence_id WHERE b.state IN ('confirmed','rescheduled') AND o.is_current=1 AND o.blocks_time=1 AND NOT EXISTS (SELECT 1 FROM booking_people WHERE booking_id=b.id)").all<Snapshot['busy'][number]>()).results;
-  // Times somebody is paying for, has been offered or has asked for on the first person's calendar are taken while that lasts.
-  busy.push(...(await this.db.prepare(`SELECT h.id,h.start_at AS start,h.end_at AS end,h.occupied_start_at AS occupiedStart,h.occupied_end_at AS occupiedEnd,'paying' AS hold FROM payment_holds h WHERE h.state IN ${activeHoldStates} AND ${personOfEvent('h.event_type_id')} IS NULL
-   UNION ALL SELECT l.id,json_extract(s.value,'$.startAt'),json_extract(s.value,'$.endAt'),json_extract(s.value,'$.occupiedStartAt'),json_extract(s.value,'$.occupiedEndAt'),'offered' FROM booking_links l JOIN booking_link_tokens t ON t.link_id=l.id, json_each(l.offered_slots_json) s WHERE ${liveOffer} AND ${personOfEvent('l.event_type_id')} IS NULL
-   UNION ALL SELECT a.id,a.start_at,a.end_at,a.occupied_start_at,a.occupied_end_at,'requested' FROM booking_approval_requests a WHERE a.state='pending' AND a.expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now') AND ${personOfEvent('a.event_type_id')} IS NULL`).all<Snapshot['busy'][number]>()).results);
+  const busy=(await this.db.prepare(`SELECT b.id,o.start_at AS start,o.end_at AS end,o.occupied_start_at AS occupiedStart,o.occupied_end_at AS occupiedEnd FROM bookings b JOIN booking_occurrences o ON o.id=b.current_occurrence_id WHERE b.state IN ('confirmed','rescheduled') AND o.is_current=1 AND o.blocks_time=1 AND ${personOfBooking('b.id')} IS ?`).bind(person).all<Snapshot['busy'][number]>()).results;
+  // Times somebody is paying for, has been offered or has asked for on this person's calendar are taken while that lasts.
+  busy.push(...(await this.db.prepare(`SELECT h.id,h.start_at AS start,h.end_at AS end,h.occupied_start_at AS occupiedStart,h.occupied_end_at AS occupiedEnd,'paying' AS hold FROM payment_holds h WHERE h.state IN ${activeHoldStates} AND ${personOfEvent('h.event_type_id')} IS ?1
+   UNION ALL SELECT l.id,json_extract(s.value,'$.startAt'),json_extract(s.value,'$.endAt'),json_extract(s.value,'$.occupiedStartAt'),json_extract(s.value,'$.occupiedEndAt'),'offered' FROM booking_links l JOIN booking_link_tokens t ON t.link_id=l.id, json_each(l.offered_slots_json) s WHERE ${liveOffer} AND ${personOfEvent('l.event_type_id')} IS ?1
+   UNION ALL SELECT a.id,a.start_at,a.end_at,a.occupied_start_at,a.occupied_end_at,'requested' FROM booking_approval_requests a WHERE a.state='pending' AND a.expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now') AND ${personOfEvent('a.event_type_id')} IS ?1`).bind(person).all<Snapshot['busy'][number]>()).results);
   const existing=new Set((await this.db.prepare('SELECT id FROM move_in_targets').all<{id:string}>()).results.map(r=>r.id));
   const events=new Map((await this.db.prepare('SELECT * FROM event_types').all<Row>()).results.map(row=>[String(row.id),row]));return {profile,slugs,busy,existing,events};
  }
  async preview(files:SavedFile[],choices:Choices,asOf:string,session:MoveInActor,uploadIdentity?:string,applying=false){
-  const source=await readSavedFiles(files),context=importContext(this.db,session);
+  const source=await readSavedFiles(files),context=importContext(this.db,session),person=choices.person??null;
   await guardErasedInvitees(context.destination,source.data.invitees.map(invitee=>invitee.uri),this.db);
   const previous=(await this.db.prepare("SELECT id,operation_key FROM ik_jobs WHERE principal_id=? AND destination='dial' ORDER BY rowid DESC").bind(session.id).all<{id:string;operation_key:string}>()).results;
   const identity=(artifacts:typeof source.bundle.artifacts)=>canonicalJson(artifacts.map(a=>({name:a.name,sha256:a.sha256,size:a.size})).sort((a,b)=>a.name.localeCompare(b.name)));
@@ -55,6 +57,7 @@ export class MoveInService{
     if(undo.dispositions.some(item=>item.disposition==='retained'))throw new Error(`This import retained edited records or their required parents during undo. Reimport is blocked to preserve them. Open saved import ${job.id} to review retained conflicts; no new source copy was saved.`);
     continue;
    }
+   if(captureFacts(plan).person!==person)throw new Error("These files are already saved for another person's calendar. Undo that import first, or choose that person.");
    existing=plan;operationKey=row.operation_key;break;
   }
   if(applying&&!uploadIdentity)throw new Error('Review an uploaded source before applying.');
@@ -62,9 +65,9 @@ export class MoveInService{
   const binding={owner:session.id,session:uploadSession(session),source:sha256(identity(source.bundle.artifacts)),asOf,generation,bookingCount:source.data.scheduled_events.length};
   const upload=uploadIdentity?await verifyUploadIdentity(uploadIdentity,this.secret,binding):await issueUploadIdentity(this.secret,{...binding,asOf:existing?reportFromPlan(existing).asOf:asOf});
   if(existing){const report=reportFromPlan(existing,'already here');report.items=report.items.map(item=>({...item,reason:`Already here. ${item.reason}`}));return {plan:existing,report,uploadIdentity:upload.identity,generation,operationKey};}
-  const mode=await captureMode(this.db,source.data);
-  const catchUp=mode.mode==='catch-up'?{known:mode.known,imported:await importedBookings(this.db)}:undefined;
-  const {plan}=await planMoveIn(files,choices,asOf,await this.snapshot(),context,this.secret,upload.nonces,catchUp);
+  const mode=await captureMode(this.db,source.data,person);
+  const catchUp=mode.mode==='catch-up'?{known:mode.known,imported:await importedBookings(this.db,person)}:undefined;
+  const {plan}=await planMoveIn(files,choices,asOf,await this.snapshot(person),context,this.secret,upload.nonces,catchUp);
   await guardErasedSources(plan,this.db);await reserveSourceContext(plan,context);
   return {plan,report:reportFromPlan(plan,'preview',await describeDifferences(this.db,captureFacts(plan).differences)),uploadIdentity:upload.identity,generation};
  }
@@ -132,20 +135,21 @@ export class MoveInService{
   return described&&!described.resolved?{...described,sourceEndAt:row.sourceEndAt}:undefined;
  }
  async openDifferences(){
-  const latest=await this.db.prepare("SELECT job_id AS id FROM move_in_captures WHERE mode='catch_up' ORDER BY recorded_at DESC,rowid DESC LIMIT 1").first<{id:string}>();
-  return latest?(await storedDifferences(this.db,latest.id)).filter(item=>!item.resolved):[];
+  const open=[];for(const {jobId} of await latestCatchUps(this.db))open.push(...(await storedDifferences(this.db,jobId)).filter(item=>!item.resolved));
+  return open;
  }
  /** Every saved move with the fingerprint that names its reviewed plan. */
  async agentJobs(session:MoveInActor){return (await this.db.prepare("SELECT j.id AS jobId,j.fingerprint,j.state,j.checkpoint AS done,j.total,COALESCE(c.mode,'first') AS mode FROM ik_jobs j LEFT JOIN move_in_captures c ON c.job_id=j.id WHERE j.principal_id=? AND j.destination='dial' ORDER BY j.rowid DESC LIMIT 30").bind(session.id).all()).results;}
  /** What the applied captures hold that Dial does not: old links without a page here, and future times nobody may book. */
  async leftAtSource(session:MoveInActor,now:string){
   const jobs=(await this.db.prepare("SELECT id FROM ik_jobs WHERE principal_id=? AND destination='dial' AND state='completed' ORDER BY rowid DESC LIMIT 10").bind(session.id).all<{id:string}>()).results;
-  const existing=new Set((await this.db.prepare('SELECT id FROM event_types').all<{id:string}>()).results.map(row=>row.id)),links=new Set<string>();
+  const existing=new Set((await this.db.prepare('SELECT id FROM event_types').all<{id:string}>()).results.map(row=>row.id)),links=new Set<string>(),accounts=new Set<string>();
   // Newest capture first, and nothing a later one brought in after all.
   const seen=new Set((await this.db.prepare("SELECT id FROM move_in_targets WHERE kind='booking'").all<{id:string}>()).results.map(row=>row.id)),notHeld:Array<ReturnType<typeof agentReport>['notHeld'][number]&{capturedAt:string|null}>=[];
-  for(const [index,{id}] of jobs.entries()){
+  for(const {id} of jobs){
    const {plan}=await stored(id,importContext(this.db,session)),report=agentReport(plan,reportFromPlan(plan));
-   if(!index)for(const link of captureFacts(plan).links)if(!existing.has(link.eventTypeId))links.add(link.url);
+   const facts=captureFacts(plan),newest=!accounts.has(facts.person??'');accounts.add(facts.person??'');
+   if(newest)for(const link of facts.links)if(!existing.has(link.eventTypeId))links.add(link.url);
    for(const item of report.notHeld){
     if(item.bookingId){if(seen.has(item.bookingId))continue;seen.add(item.bookingId);}
     if(!item.keepFreeUntil||item.keepFreeUntil>now)notHeld.push({...item,capturedAt:report.capturedAt});

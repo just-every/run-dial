@@ -779,8 +779,8 @@ bookings are still theirs. Publish their events again and remake shared pages.
 ## Move a host in from another scheduler
 
 Moving in has its own scope, `dial:move-in`. A scope for reading or booking does
-not cover it. With several people, `person` says whose calendar the files are.
-Only the first person's can be moved in. The files, the losses and the cutover order are in
+not cover it. With several people, `person` says whose calendar the files are: move
+each person's calendar in on its own. The files, the losses and the cutover order are in
 [Moving in](../../docs/importing.md).
 
 1. Call `dial.move_in.preview` with every saved file. It writes nothing. Compare

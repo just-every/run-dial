@@ -59,6 +59,7 @@ export function mapEvent(raw:SourceData['event_types'][number],data:SourceData,c
  }
  if(tables.availability_date_overrides.length>manifest.limits.maxAvailabilityOverridesPerEventType)throw new Error(`Availability exceeds ${manifest.limits.maxAvailabilityOverridesPerEventType} date overrides.`);
  if(tables.recurring_availability_windows.length>1000||tables.availability_date_override_windows.length>1000)throw new Error('Availability exceeds 1000 windows.');
+ if(choices.person)tables.api_event_hosts=[{event_type_id:id,host_id:choices.person}];
  snapshot.slugs.push(slug);
  return {id,accounting,value:{tables} as NativeValue};
  }catch(error){accounting.length=0;add('eventTypes',raw.name??raw.uri,'rejected',error instanceof Error?error.message:'Invalid event.');skipChildren('Parent event is rejected.');return {id,accounting};}
