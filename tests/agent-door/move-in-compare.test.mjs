@@ -40,7 +40,9 @@ contract(["DATA-003", "AGENT-001"], "an owner's agent sees what Dial would have 
       assert.equal(measure("Mail to clients").old, null);
       assert.ok(answer.measures.length <= 8 && answer.examples.length <= 12 && answer.not_compared.length <= 6);
       // The worst are there: a real visit refused, and time sold while the business was with somebody else.
-      assert.ok(answer.examples.some(item => item.better === "old" && item.new.includes("minimum notice") && item.note.includes("40 minutes ahead") && item.note.includes(starting ? "starting setting" : "in Dial now")));
+      assert.ok(answer.examples.some(item => item.better === "old" && item.new.startsWith("Refused: ")));
+      // Nobody can tell who booked it, and the desk could have entered it in Dial too.
+      assert.ok(answer.examples.some(item => item.better === null && item.new.includes("minimum notice") && item.new.endsWith("entered it yourself") && item.note.includes("40 minutes ahead") && item.note.includes(starting ? "starting setting" : "in Dial now")));
       assert.ok(answer.examples.some(item => item.new === "Would have been sold" && item.old.includes("Group workshop")));
       assert.ok(!/Visitor|visitor-|Private words|@/.test(JSON.stringify(answer)), "no client is named or quoted");
     };
