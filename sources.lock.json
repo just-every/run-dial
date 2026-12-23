@@ -951,7 +951,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "9cac6c4415f9c529c73cb489edadab389065c868208373286bfc6bf15da1d235",
+      "sha256": "741e54a676e8b7bd9a51cb9a8a74c58576bd4d355bd9a1d978b3543c68d20e2a",
       "executable": false
     },
     "DEMO.md": {
@@ -999,7 +999,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "39fd751a4e08f92368425b4bd1c551eeca0d1030dce248115a34e59cd3914edc",
+      "sha256": "e33d3e83b86f6a6f2f628e9b32d249d371b88c98123c6473538b1f1abf529245",
       "executable": false
     },
     "docs/getting-started.md": {
@@ -9730,6 +9730,14 @@
       "sha256": "71a2bbe516e05556d8a956ba4953e38bc60a113e7340f56470e174ef3597a01c",
       "executable": false
     },
+    "tests/agent-door/practice-week/owner.mjs": {
+      "sha256": "69090efdb5a83da338f34172c29ace1dc58e693c285988fe904225cbbe0af80e",
+      "executable": false
+    },
+    "tests/agent-door/practice-week/run.mjs": {
+      "sha256": "19a233a0fa5a63407d9bb6572bd0db42ef958129cc4ff183470f529e8746b8fc",
+      "executable": false
+    },
     "tests/agent-door/provider-edge.mjs": {
       "sha256": "e4f13821b68480028559334a996b0131e34c85fbc033ec22cb3fda762dad094f",
       "executable": false
@@ -10110,8 +10118,20 @@
       "sha256": "1151402581fdb5cc25b280f2e8cd2331699c7f4498e5068904725d508911557a",
       "executable": false
     },
+    "tests/booking-wire-approvals.test.mjs": {
+      "sha256": "f9b7e472628f7964354266cc664a351e023e2e060a2f600950bdb4dad2fde275",
+      "executable": false
+    },
+    "tests/booking-wire-changes.test.mjs": {
+      "sha256": "fd05a5deec83cb97a20545b0a01a43fd3e6d0600629431f7f33591a99860aa8d",
+      "executable": false
+    },
+    "tests/booking-wire-signals.test.mjs": {
+      "sha256": "df445166573a5cab7aec28f5df24528ca10562618a115eb86d522cb35a3d089b",
+      "executable": false
+    },
     "tests/booking-wire.test.mjs": {
-      "sha256": "4a10ccf15fb06d3a02bf5bf9d6328f70c07d337a090f1e2d23b647c62b7ebd35",
+      "sha256": "12a8cd51639048948cd8517fd75110ba83f1cdaec4cb86debca0934e39e86ebd",
       "executable": false
     },
     "tests/booking-wire/accounting-wire.ts": {
@@ -10416,6 +10436,10 @@
     },
     "tests/booking-wire/webhook-wire.ts": {
       "sha256": "96290dd086be1ce5cb1748388ececc01477d6cbc85e9b389771639104c0b5142",
+      "executable": false
+    },
+    "tests/booking-wire/wire-journey.mjs": {
+      "sha256": "2015df515eed61f2baebf34ccbfe5cf54316e0299482d5ecf359831dfaa6b50f",
       "executable": false
     },
     "tests/booking-wire/worker.ts": {
