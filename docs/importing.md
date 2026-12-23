@@ -209,7 +209,9 @@ Your part is the Calendly account: the access token for the capture, stopping
 new bookings there, and closing it. A move fills the calendar of the first person in
 this Dial; it cannot yet fill another person's. With several people, `preview`
 and `prepare` need `person` naming the first person. Calendly's responses have no
-list of people who asked not to be contacted. Give that list to your agent.
+list of people who asked not to be contacted. Give that list to your agent, and
+say who only declined news or offers: Dial sends none by itself, and stopping a
+person also ends their booking mail, reminders and new bookings.
 
 ## Erasure, archives and limits
 
