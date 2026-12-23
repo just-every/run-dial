@@ -81,8 +81,8 @@ export function buildSchedulingReport(facts: BookingFact[], context: ReportConte
   figures.set("lead_time", [{ key: "average_hours", label: "Average lead time", value: leads.length ? Math.round(leads.reduce((sum, value) => sum + value, 0) / leads.length * 10) / 10 : null, unit: "hours" }, { key: "median_hours", label: "Median lead time", value: median === null ? null : Math.round(median * 10) / 10, unit: "hours" }]);
   figures.set("source", [{ key: "untagged", label: "Arrived with no UTM or source", value: untagged, unit: "bookings" }]);
   figures.set("revenue", [
-    { key: "revenue", label: "Revenue", value: money.revenue, unit: "usd_cents" }, { key: "fees", label: "Fees", value: money.fees, unit: "usd_cents" },
-    { key: "refunds", label: "Refunds", value: money.refunds, unit: "usd_cents" }, { key: "net", label: "Net", value: money.revenue + money.fees - money.refunds, unit: "usd_cents" }]);
+    { key: "revenue", label: "Paid online", value: money.revenue, unit: "usd_cents" }, { key: "fees", label: "Fees", value: money.fees, unit: "usd_cents" },
+    { key: "refunds", label: "Refunds", value: money.refunds, unit: "usd_cents" }, { key: "net", label: "Net online", value: money.revenue + money.fees - money.refunds, unit: "usd_cents" }]);
   const group = (title: string, name: string, order?: (rows: ReportRow[]) => ReportRow[]) => {
     const list = [...(rows.get(name) ?? new Map()).entries()].map(([bucket, value]): ReportRow => ({ label: value.label, count: value.count, bucket }));
     return list.length ? [{ title, rows: order ? order(list) : list.sort((a, b) => b.count - a.count || a.label.localeCompare(b.label)) }] : [];
