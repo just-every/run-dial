@@ -1,4 +1,5 @@
 import { createId } from "../../shared/ids";
+import { movedAfterWindow } from "./late-move";
 export type Entitlement = {id:string;product_id:string;event_type_id:string;kind:"package"|"membership"|"gift";is_coupon:number;name?:string;available_balance?:number;sessions:number;balance:number;amount_cents:number;purchaser_email_folded:string;code_hash:string;purchase_key:string;checkout_session_id:string|null;account_id:string;subscription_id:string|null;state:string;expires_at:string;period_start:string|null;period_end:string|null;last_event_at:number};
 export type Redemption = {id:string;units:number;at:string;freeWindowHours:number|null;discountCents?:number};
 // A payment hold reserves credit before Checkout opens. Its own conversion excludes that reservation.
@@ -13,9 +14,10 @@ export function redeemStatements(db:D1Database,bookingId:string,redemption:Redem
   db.prepare("UPDATE payment_entitlements SET balance=balance-?,updated_at=? WHERE id=? AND changes()=1 AND EXISTS(SELECT 1 FROM payment_redemptions WHERE booking_id=? AND entitlement_id=? AND created_at=?)").bind(redemption.units,now,redemption.id,bookingId,redemption.id,now),
  ];
 }
-/** Only a winning eligible cancellation credits an un-restored redemption. Renewals never regain an old period's unit. */
+/** Only a winning eligible cancellation credits an un-restored redemption. Renewals never regain an old period's unit.
+ * A client's own move does not reopen a free window that had closed. */
 export function restoreEntitlementStatements(db:D1Database,bookingId:string,now:string,host:boolean) {
- const eligible=`EXISTS(SELECT 1 FROM bookings b JOIN booking_occurrences o ON o.id=b.current_occurrence_id WHERE b.id=r.booking_id AND b.state='cancelled' AND b.cancelled_at=? AND (?=1 OR (r.free_window_hours IS NOT NULL AND (julianday(o.start_at)-julianday(?))*24>=r.free_window_hours)))`;
+ const eligible=`EXISTS(SELECT 1 FROM bookings b JOIN booking_occurrences o ON o.id=b.current_occurrence_id WHERE b.id=r.booking_id AND b.state='cancelled' AND b.cancelled_at=? AND (?=1 OR (r.free_window_hours IS NOT NULL AND (julianday(o.start_at)-julianday(?))*24>=r.free_window_hours AND NOT ${movedAfterWindow("r.booking_id","r.free_window_hours")})))`;
  const period="(e.kind<>'membership' OR r.created_at>=e.period_start)";
  return [
   db.prepare(`UPDATE payment_entitlements AS e SET balance=balance+COALESCE((SELECT sum(r.units) FROM payment_redemptions r WHERE r.entitlement_id=e.id AND r.booking_id=? AND r.restored_at IS NULL AND ${period} AND ${eligible}),0),updated_at=? WHERE EXISTS(SELECT 1 FROM payment_redemptions r WHERE r.entitlement_id=e.id AND r.booking_id=? AND r.restored_at IS NULL)`)

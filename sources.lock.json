@@ -951,7 +951,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "ac12612d6d55d395f7d67bff3fda9f045802c90e740dbbaca827a8f4ba22d899",
+      "sha256": "49e03ce4419c4c33433ad597ebfc5e8f541a7da6b396dac2a3bb521446b94532",
       "executable": false
     },
     "DEMO.md": {
@@ -6555,7 +6555,7 @@
       "executable": false
     },
     "src/core/features/bookings/money-presentation.ts": {
-      "sha256": "8bd2a1ded945927cdaa09c2c46fd4aed7ea071783234d115127297993ec10b2a",
+      "sha256": "bfe9a02b72f54fe08b8aec889b03f36d053d93039c07e4ce8168561b33a2a128",
       "executable": false
     },
     "src/core/features/bookings/operator-booking-hydration.ts": {
@@ -7871,7 +7871,7 @@
       "executable": false
     },
     "src/core/features/payments/entitlement-repository.ts": {
-      "sha256": "309e4d41a8150d16e8ecca9167ecf1a97437df86a34b6e28e2d1e00f513ca2ec",
+      "sha256": "d83191c06aa1af0355ea340e98a8e53f877b1240411b594a11f24caab36342e3",
       "executable": false
     },
     "src/core/features/payments/entitlement-routes.ts": {
@@ -7902,16 +7902,20 @@
       "sha256": "bb0c95445b3fbae14c08e8f3a70b39bd6ac536b40b4a9f93719acfe897e0de2f",
       "executable": false
     },
+    "src/core/features/payments/late-move.ts": {
+      "sha256": "cd9c39a2df5b62f97eb15615402f7e7e1c082a3a8a29bb8a85b83ab1571481c1",
+      "executable": false
+    },
     "src/core/features/payments/ledger.ts": {
       "sha256": "2f2d56c97ed0e8bb6da05b6a35e3bc23e891d2f52726e61c743ee648ac06c9f4",
       "executable": false
     },
     "src/core/features/payments/money-repository.ts": {
-      "sha256": "401a050e664439b5d5a0139b0edff7b9c4ddb6b790158501a3eca6d902d6b527",
+      "sha256": "7630f9c164dd92a27d76c1b89b84f2ea06ab71ff84c40f2cf1c68d840bd30449",
       "executable": false
     },
     "src/core/features/payments/money-service.ts": {
-      "sha256": "ecbf80aae44d0506b34441acb4841290964e339abd7f3cb5e09a3caf67112d3a",
+      "sha256": "1c19b6e298158260b285ad9aed53ffb51266decc380170979357546fe091b2a2",
       "executable": false
     },
     "src/core/features/payments/movements-repository.ts": {
@@ -9263,7 +9267,7 @@
       "executable": false
     },
     "src/core/shared/payment-terms.ts": {
-      "sha256": "ff24b55799d56c40832a9ce407132825fec84d61cd76bd77df6f0391a2e2b1e0",
+      "sha256": "7986648394a6bd5b1e85db17167503437509b6ba3948f5ca478e3b504bd7fb86",
       "executable": false
     },
     "src/core/shared/people-sql.ts": {
@@ -10555,7 +10559,7 @@
       "executable": false
     },
     "tests/booking-wire/payment-terms-journey.mjs": {
-      "sha256": "6c810182aaeffc0b9b8dcc4fefa5a02ce2fc2051da8fd254e5633a6ae097e283",
+      "sha256": "6d0b46826510110b7f2826568f50cb07b137f042ab00755ff48a26e9bc97a415",
       "executable": false
     },
     "tests/booking-wire/poll-journey.mjs": {

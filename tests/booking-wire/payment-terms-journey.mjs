@@ -292,6 +292,19 @@ assert.equal(snap.bookings.find(row => row.id === bookingJ.id).state, "cancelled
 assert.deepEqual(movementsOf(snap, bookingJ.id), [["refund", "succeeded", 2500, "policy", null]], "an expired host request refunds the deposit once");
 checks.push("a booking cancelled by the host's Google Calendar deletion, and one cancelled by an expired host reschedule request, each refund the $25 deposit in full once with no fee, and replays refund nothing more");
 
+// A client's own move after the free window closed keeps what was paid: the later start opens no new free window and adds no fee.
+const heldM = await hold("coaching", await slot("coaching", day(0), 3600000), "synthetic-dial-person+mika@example.test", "synthetic-dial-person+Mika Moved", true);
+const { manage: manageM, booking: bookingM } = await complete(heldM);
+const laterM = await slot("coaching", day(20)), chargesBeforeM = calls(await state(), "/v1/payment_intents").length;
+const moveM = await data(`/api/public/manage/${manageM}/reschedule/selection`, { startAt: laterM, inviteeTimezone: "UTC", durationMinutes: 60 }, 201);
+const movedM = (await data(`/api/public/manage/${manageM}/reschedule`, { nonce: moveM.nonce, startAt: laterM, inviteeTimezone: "UTC", durationMinutes: 60 })).payment;
+assert.deepEqual([movedM.cancellation, movedM.freeWindowEndsAt], [{ outcome: "none", amountCents: 0 }, null]);
+assert.ok(movedM.policy.some(line => line.includes("moved this booking after its free cancellation window")), "the manage page says so before the client cancels");
+await call(`/api/public/manage/${manageM}/cancel`, {});
+snap = await state();
+assert.deepEqual([movementsOf(snap, bookingM.id), calls(snap, "/v1/payment_intents").length], [[], chargesBeforeM], "nothing is refunded and no fee is charged");
+checks.push("a booking its client moved after the free window closed keeps its deposit on a later cancellation, charges no fee, and says so on the manage page");
+
 // Cancelling voids an open invoice at Stripe; an invoice Stripe marked paid before the void is recorded and refunded once.
 const invoiced = async (name, email, offset) => {
   const booking = await data("/api/app/bookings", { eventTypeId: coaching.id, startAt: await slot("coaching", day(offset)), inviteeTimezone: "UTC", name, email, answers: {} }, 201);
