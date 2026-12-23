@@ -41,11 +41,15 @@ export class Entitlements {
   if(!row||row.product_id!==productId||row.purchaser_email_folded!==emailFold||row.account_id!==live.accountId||row.state==='erased')return {kind:"refused" as const,reason:"purchase_unavailable"};
   const params:Record<string,string>={mode:product.kind==="membership"?"subscription":"payment",customer_email:emailFold,success_url:new URL(returnPath,this.runtime.APP_URL).toString()+"?purchase={CHECKOUT_SESSION_ID}",cancel_url:this.runtime.APP_URL,"line_items[0][quantity]":"1","line_items[0][price_data][currency]":"usd","line_items[0][price_data][unit_amount]":String(product.amount_cents),"line_items[0][price_data][product_data][name]":product.name,"metadata[dial_entitlement_id]":row.id};
   if(product.kind==="membership"){params["line_items[0][price_data][recurring][interval]"]="month";params["subscription_data[metadata][dial_entitlement_id]"]=row.id;}
+  // Stripe mails the receipt. A subscription takes no address here; its invoices follow the owner's Stripe settings.
+  else params["payment_intent_data[receipt_email]"]=emailFold;
   const session=await live.api.createCheckoutSession(live.accountId,params,`dial-entitlement-${row.id}`);
   if(!session.url&&row.state==='pending')throw Error("purchase_checkout_unavailable");
   await this.db.prepare("UPDATE payment_entitlements SET checkout_session_id=?,updated_at=? WHERE id=? AND state='pending'").bind(session.id,now,row.id).run();
   return {kind:"checkout" as const,code,checkoutUrl:session.url,entitlement:entitlementSummary(row)};
  }
+ /** What Stripe has confirmed about one purchase, for the buyer who comes back from Checkout with its session. */
+ async purchased(eventId:string,session:string) {const row=await this.db.prepare("SELECT e.*,p.name FROM payment_entitlements e JOIN payment_products p ON p.id=e.product_id WHERE e.checkout_session_id=? AND e.event_type_id=? AND e.state<>'erased'").bind(session,eventId).first<Entitlement>();return row?entitlementSummary(row):undefined;}
  async resolve(eventId:string,email:string,code:string|undefined,priceCents:number) {
   const now=(await this.clock()).toISOString();
   const hash=code?await hashToken(code,this.runtime.SESSION_SECRET):null;
