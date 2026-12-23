@@ -116,7 +116,7 @@ export function moveInTools(services: AppServices): ToolDefinition[] {
         const result = await answered(step, "Check dial.move_in.status. If a time was taken since the review, undo this job, then preview and prepare again.");
         const { state, checkpoint: done, total } = result.job;
         return { result: { jobId: args.jobId, state, done, total, next: state === "completed"
-          ? `${capturedAt ? `This is the old scheduler as captured on ${capturedAt}. Before publishing, capture it again and apply the catch-up. ` : ""}Read dial.move_in.status, and compare dial.bookings.list with your own count. Then record everyone who asked not to be contacted with dial.clients.stop.`
+          ? `${capturedAt ? `This is the old scheduler as captured on ${capturedAt}. Before publishing, capture it again and apply the catch-up. ` : ""}Read dial.move_in.status, and compare dial.bookings.list with your own count. Then record everyone who wants nothing at all from the host with dial.clients.stop. Leave out people who only declined news or offers: Dial sends none by itself, and a stop also ends their booking mail, reminders and new bookings.`
           : "Call dial.move_in.apply again with the same jobId and fingerprint and a fresh idempotency_key." } };
       },
     }),
