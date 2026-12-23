@@ -5,7 +5,8 @@ const at = local => `${local}:00.000Z`;
 export const visits = [
   { id: "plain", start: "2026-11-02T10:00", made: "2026-10-20T12:00", dial: /^Offered at the same time$/, better: "same" },
   { id: "no-email", start: "2026-11-03T10:00", made: "2026-10-20T12:00", email: "", dial: /^Refused: the client has no email address$/, better: "old", note: /at the desk either/ },
-  { id: "walk-in", start: "2026-11-04T10:00", made: "2026-11-04T10:05", dial: /^Refused on the booking page: .*minimum notice\. You could still have entered it yourself$/, better: null, note: /Written down after it began/ },
+  { id: "walk-in", start: "2026-11-04T10:00", made: "2026-11-04T10:05", dial: /^Refused on the booking page: .*minimum notice\. You could still have entered it yourself$/, better: null, note: /Written down after it began.*Dial can write down such a visit too/ },
+  { id: "walk-in-at-ten-past", start: "2026-11-15T10:10", made: "2026-11-15T10:15", dial: /^Refused: not aligned/, better: "old", note: /as for a walk-in\. Dial offers a start every 15 minutes/ },
   { id: "by-phone", start: "2026-11-05T10:00", made: "2026-11-05T09:20", dial: /^Refused on the booking page: .*entered it yourself$/, better: null, note: /40 minutes ahead.*does not say whether the client or the business/ },
   { id: "late-start", start: "2026-11-06T16:30", made: "2026-11-06T16:00", dial: /^Refused: outside .*minimum notice$/, better: "old" },
   { id: "closed-since", start: "2026-11-09T10:00", made: "2026-10-20T12:00", dial: /^Not known$/, better: null, note: /nothing here says since when/ },
