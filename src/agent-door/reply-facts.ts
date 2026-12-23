@@ -35,10 +35,14 @@ export function replyFacts(booking: BookingRecord, event?: EventTypeRecord) {
   };
 }
 
-/** The customer's own time limit has passed. Say which and when, so that the answer to them is true. */
-export function changeClosed(booking: BookingRecord, action: "reschedule" | "cancel") {
+/** The customer's own time limit has passed. Say which and when, so that the answer to them is true, and how the host's
+ * own exception is made: with the owner's yes, or in Dial where company policy lets no call wait for one. */
+export function changeClosed(booking: BookingRecord, action: "reschedule" | "cancel", exception: "ask" | "in_dial") {
   const policy = booking.changePolicy!, timezone = zoneOf(booking), doing = action === "reschedule" ? "move" : "cancel";
-  const next = `The booking stands. Tell the customer that, and leave any exception to the host, who can ${doing} it in Dial.`;
+  const inDial = `the host can ${doing} it in Dial, on the booking's page`;
+  const next = exception === "ask"
+    ? `The booking stands. If the customer asked, tell them that and leave any exception to the host. If the host decided this themselves, repeat the call with hostException true and Dial asks the owner first, or ${inDial}.`
+    : `The booking stands. Company policy lets this agent write to customers without asking, so this call did not wait for the owner's yes, which an exception needs. Instead ${inDial}.`;
   if (action === "reschedule" && policy.rescheduleReason === "reschedule_limit")
     return new ToolRefusal("policy_blocked", `The customer has used every move this event allows (${policy.effectivePolicy.maxInviteeReschedules}).`, { next });
   const closedAt = action === "reschedule" ? policy.rescheduleCutoffAt : policy.cancellationCutoffAt;

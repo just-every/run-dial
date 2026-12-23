@@ -271,6 +271,9 @@ When a mail, a chat or a call asks for the booking or change:
   service with its description, the place, what Dial charged and the last time to
   move or cancel. A price paid elsewhere is only in the description. A change
   after that time refuses with `policy_blocked` and says when it ended.
+- The limit is for clients. When the host decides a late change, because somebody
+  is ill, pass `hostException: true` to move or cancel. It waits for the owner's
+  yes, also with `notify: false`. Without that yes nothing changes.
 - Writing in is not a yes to reminders or marketing. Dial's own notices and stops
   apply as for any booking.
 
@@ -326,13 +329,18 @@ No, yes to this one only, or a lasting yes. A lasting yes covers one kind:
 | `dial.booking.confirm` | Book a client into a free published event type. Dial emails the confirmation, a private link and the reminders. |
 | `dial.booking.move` | Move a booking or give it to another person here. Dial emails the client and their guests the new time and the reason. |
 | `dial.booking.cancel` | Cancel a booking. Dial emails the client and their guests that it is cancelled and the reason. |
+| `dial.booking.move_past_limit` | Move a booking after the client's own time to change it has ended, or give it to another person here, on the host's decision. |
+| `dial.booking.cancel_past_limit` | Cancel a booking after the client's own time to cancel it has ended, on the host's decision. |
 
+- The last two are asked although no client hears of it. A company policy rule that
+  lets `external` go does not answer them. Such a call refuses, and the host makes
+  the change in Dial.
 - The owner takes a lasting yes back on `/agents`. The next call waits again. Stop
   and Pause end agents' work whether or not a yes stands.
 - A company policy rule that names `external` and says `autonomous` or `review`
   is the yes already. A rule for `*` alone, or a rule with an approver, is not:
   `*` keeps the first ask and an approver decides each time as before.
-- Nothing is asked when no client hears: with `notify: false`, for a person who
+- For the other kinds nothing is asked when no client hears: with `notify: false`, for a person who
   asked for no mail, and for a message that already made its booking.
 - What a client books, moves or cancels on the page is their own act and needs
   no yes.

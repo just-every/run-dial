@@ -8,8 +8,9 @@ import type { BookingRecord } from "./types";
 // `message` names the request this came from. The history keeps it for the owner; no mail carries it.
 // A booking moved in without its event type has none to name.
 // `standing` is the owner's lasting yes this change runs on. Taking it back, or a Stop, first refuses the write and its mail.
+// `pastClientLimit`: the owner said yes to this change although the client's own time to make it has ended.
 export type BookingDelegation = { operationId: string; eventId: string | null; operatorId: string; silent?: boolean; message?: BookingMessage;
-  standing?: { sql: string; values: readonly string[] } };
+  pastClientLimit?: true; standing?: { sql: string; values: readonly string[] } };
 export function historyActor(operatorId: string, delegation?: BookingDelegation) {
   return delegation ? ["system", "agent:" + delegation.operationId] : ["operator", operatorId];
 }
