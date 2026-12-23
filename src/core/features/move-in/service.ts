@@ -154,7 +154,7 @@ export class MoveInService{
   const {job,report}=await this.read(id,session),{plan}=await stored(id,importContext(this.db,session));
   return {job,...await this.named(plan,report)};
  }
- async list(session:MoveInActor){return (await this.db.prepare("SELECT j.id,j.state,j.checkpoint,j.total,COALESCE(c.mode,'first') AS mode FROM ik_jobs j LEFT JOIN move_in_captures c ON c.job_id=j.id WHERE j.principal_id=? AND j.destination='dial' ORDER BY j.rowid DESC LIMIT 30").bind(session.id).all()).results;}
+ async list(session:MoveInActor){return (await this.db.prepare("SELECT j.id,j.state,j.checkpoint,j.total,COALESCE(c.mode,'first') AS mode FROM ik_jobs j LEFT JOIN move_in_captures c ON c.job_id=j.id WHERE j.principal_id=? AND j.destination='dial' ORDER BY j.rowid DESC").bind(session.id).all()).results;}
  /** Imports applied before this version recorded no native capture facts; derive them once from the operator's own retained plans. */
  async backfill(session:MoveInActor){
   const context=importContext(this.db,session);
@@ -176,10 +176,10 @@ export class MoveInService{
   return (await Promise.all((await latestCatchUps(this.db)).map(({jobId})=>storedDifferences(this.db,jobId)))).flat().filter(item=>!item.resolved);
  }
  /** Every saved move with the fingerprint that names its reviewed plan. */
- async agentJobs(session:MoveInActor){return (await this.db.prepare("SELECT j.id AS jobId,j.fingerprint,j.state,j.checkpoint AS done,j.total,COALESCE(c.mode,'first') AS mode FROM ik_jobs j LEFT JOIN move_in_captures c ON c.job_id=j.id WHERE j.principal_id=? AND j.destination='dial' ORDER BY j.rowid DESC LIMIT 30").bind(session.id).all()).results;}
+ async agentJobs(session:MoveInActor){return (await this.db.prepare("SELECT j.id AS jobId,j.fingerprint,j.state,j.checkpoint AS done,j.total,COALESCE(c.mode,'first') AS mode FROM ik_jobs j LEFT JOIN move_in_captures c ON c.job_id=j.id WHERE j.principal_id=? AND j.destination='dial' ORDER BY j.rowid DESC").bind(session.id).all()).results;}
  /** What the applied captures hold that Dial does not: old links without a page here, and future times nobody may book. */
  async leftAtSource(session:MoveInActor,now:string){
-  const jobs=(await this.db.prepare("SELECT id FROM ik_jobs WHERE principal_id=? AND destination='dial' AND state='completed' ORDER BY rowid DESC LIMIT 10").bind(session.id).all<{id:string}>()).results;
+  const jobs=(await this.db.prepare("SELECT id FROM ik_jobs WHERE principal_id=? AND destination='dial' AND state='completed' ORDER BY rowid DESC").bind(session.id).all<{id:string}>()).results;
   const existing=new Set((await this.db.prepare('SELECT id FROM event_types').all<{id:string}>()).results.map(row=>row.id)),links=new Set<string>(),accounts=new Set<string>();
   // Newest capture first, and nothing a later one brought in after all.
   const seen=new Set((await this.db.prepare("SELECT id FROM move_in_targets WHERE kind='booking'").all<{id:string}>()).results.map(row=>row.id)),notHeld:Array<ReturnType<typeof agentReport>['notHeld'][number]&{capturedAt:string|null}>=[];
