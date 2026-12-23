@@ -82,11 +82,11 @@ export async function planMoveIn(files:SavedFile[],choices:Choices,asOf:string,s
  const metadataId=sha256(canonicalJson(catchUp?['catch-up',capture,asOf]:bundle.artifacts.map(a=>({name:a.name,sha256:a.sha256}))));
  record('metadata',metadataId,{asOf,zone,choices,mode:catchUp?'catch-up':'first',capture,capturedAt,sourceUser:{name:user.name,timezone:user.timezone,slug:user.slug},alreadyHere,links,differences},[]);
  if(catchUp){
-  // The plan keeps an extract of only the records this catch-up reviews, plus the hash-only manifest.
+  // The plan keeps an extract of only the records this catch-up reviews, plus the file that names the capture and no
+  // visitor: Calendly's hash-only manifest or the templates' source.json. A single-file capture has neither.
   const name='catch-up-records.json',bytes=new TextEncoder().encode(canonicalJson({capturedAt,records:pending.map(item=>({kind:item.kind,sourceId:item.sourceId,raw:(item.input as {raw:unknown}).raw}))}));
   const extract=await readFileSource({paginationCursorPolicy:'page-token-v1',namespace,name,bytes,format:'json',parse:value=>({kind:'page',sourceId:name,payload:value})},{...importLimits,maxRecordBytes:importLimits.maxBytes});
-  const manifest=bundle.artifacts.find(a=>a.name==='manifest.json');if(!manifest)throw new Error('Select manifest.json together with all response files.');
-  bundle.artifacts=[...extract.artifacts,manifest];
+  bundle.artifacts=[...extract.artifacts,...bundle.artifacts.filter(a=>a.name==='manifest.json'||a.name==='source.json')];
   bundle.records=pending.map(item=>({namespace,kind:item.kind,sourceId:item.sourceId,payload:item.input,payloadHash:sha256(canonicalJson(item.input)),artifactHash:extract.artifacts[0].sha256,location:{artifact:name}}));
  }
  const plan=await planD1Import(bundle,{version:'1',map:source=>({effects:effects.has(source.sourceId)?[effects.get(source.sourceId)!]:[],unmapped:(source.payload as {accounting:Accounting[]}).accounting.filter(a=>a.outcome!=='imported').map(a=>({field:a.kind,reason:a.reason}))})},context);
