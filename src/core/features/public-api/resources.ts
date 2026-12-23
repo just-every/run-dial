@@ -134,7 +134,7 @@ export const resourceRoutes=new Hono<ApiEnvironment>()
  .post("/api/v1/webhook-subscriptions",validate("json",webhookInput),async c=>{
   const credential=c.get("apiCredential"),body=c.req.valid("json");
   return idempotent(c,body,async()=>{
-    try{const created=await c.get("services").webhooks.subscriptions.create({...body,scope:credential.teamId?"team":credential.hostId?"host":"workspace",scopeId:credential.teamId??credential.hostId??null});
+    try{const created=await c.get("services").webhooks.subscriptions.create({...body,scope:credential.teamId?"team":credential.hostId?"host":"workspace",scopeId:credential.teamId??credential.hostId??null},credential.operatorId);
       return created?{status:201,body:created,replayBody:{id:created.id,secretShown:false}}:{status:422,body:fail("invalid_webhook_scope")};
     }catch{return {status:422,body:fail("endpoint_not_public_https")};}
   });

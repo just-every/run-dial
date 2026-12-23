@@ -951,7 +951,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "94920b1fec58df8b73ee4debae4bf7a75cc0d2910dc878c23b436592a99bd2a2",
+      "sha256": "98af7b7713c58fd791dcb56aae599a0785b2ff58e98eb950def6a06df59d5d35",
       "executable": false
     },
     "DEMO.md": {
@@ -1035,7 +1035,7 @@
       "executable": false
     },
     "docs/WEBHOOKS.md": {
-      "sha256": "627279fafa59e22d27df34b115e373e70133757b60da11e8a487d93d94cd1bd7",
+      "sha256": "65822a5bc3a9ddafcd37ca5e8065235074a01f400eb4c229b61efcc86ff4de6c",
       "executable": false
     },
     "edition.json": {
@@ -6163,7 +6163,7 @@
       "executable": false
     },
     "src/core/features/api-credentials/authority.ts": {
-      "sha256": "dded73b3d2a5eec60cb44b5f5d246cd8db87a04b359e47c4d59fbb765893d98c",
+      "sha256": "64bdb253020a1f20216f6349f2a2971d577a6763ac2e168db01e33d8bfa374a7",
       "executable": false
     },
     "src/core/features/api-credentials/browser-extension.ts": {
@@ -6183,7 +6183,7 @@
       "executable": false
     },
     "src/core/features/api-credentials/index.ts": {
-      "sha256": "b0ce0238eabf31146229cfcc5c6827c5a335a757303cb7510d571d982d2d1ce6",
+      "sha256": "cd93eaefda06c38af8215e4cb2fab8f4467e46ef6d20ae96a31db0594422af1d",
       "executable": false
     },
     "src/core/features/api-credentials/oauth.ts": {
@@ -7107,7 +7107,7 @@
       "executable": false
     },
     "src/core/features/erasure/operator.ts": {
-      "sha256": "c738a16e9483559cafb0ecb4cd5b58fdd67c1ed4a3fbdccdc267297486e7f4b2",
+      "sha256": "d422cad0fcb6372a1254b31476dcd20c6332de3d0097d1995ddfd296b3bd2aee",
       "executable": false
     },
     "src/core/features/erasure/pending-payments.ts": {
@@ -8159,7 +8159,7 @@
       "executable": false
     },
     "src/core/features/public-api/resources.ts": {
-      "sha256": "b633b269f118d614ae43e41051d3fc40bdf5e7355b31b6ab585f2b19760cfd61",
+      "sha256": "b6591c0aeef94a44d26f527e7fe172123db946bc76e4a54c6ce751881b70d29e",
       "executable": false
     },
     "src/core/features/public-api/routes.ts": {
@@ -8855,15 +8855,15 @@
       "executable": false
     },
     "src/core/features/webhooks/routes.ts": {
-      "sha256": "26ceaee6ca23beb662260afb5d852dc2ae098a0a5fd6db2b3f588a5d6de46210",
+      "sha256": "65a9998e051863ca02b6909eb09048b9813698b9450e83d809db9d3e28042f98",
       "executable": false
     },
     "src/core/features/webhooks/subscriptions.ts": {
-      "sha256": "a286e9a1449c6bcb7a6ba928a1c72bc699377c883408c13f37960eb056973926",
+      "sha256": "7e2089514e5216847177247505b51ba252f629cbed4d7e513fc8f9bf264c44cf",
       "executable": false
     },
     "src/core/features/webhooks/ui/settings-card.tsx": {
-      "sha256": "e8adba90cdcf790879948599a403f443e3eba3d4fb8a5427741ed7b1bd4dbad7",
+      "sha256": "454614854b5a67d60e86d03bcc4b783e28942ab64dd32bc9ba34c953f6c91675",
       "executable": false
     },
     "src/core/features/workflows/duplicate.ts": {
@@ -9348,6 +9348,10 @@
     },
     "src/core/shared/validation.ts": {
       "sha256": "5182ad6e4b041ea6d27a5a28a38339589622b24ffe28d7be52f2b38fe17c242a",
+      "executable": false
+    },
+    "src/core/shared/webhook-authors-sql.ts": {
+      "sha256": "409abaa38af5c642ca9b92c3d46e156a865ab3600280ba6fdbaebb701c369136",
       "executable": false
     },
     "src/core/shared/without.ts": {
@@ -11839,7 +11843,7 @@
       "executable": false
     },
     "tests/public-api/consent.mjs": {
-      "sha256": "9de276c90dde67dd4f8d8439e26fc16f0c5a2b164d9ace8ad3a3f69b0990e202",
+      "sha256": "5c817cf4c1ec7ca0ea4ad465236a5512a59767597dde975ca2ec59d5e96deb5e",
       "executable": false
     },
     "tests/public-api/journey.mjs": {
