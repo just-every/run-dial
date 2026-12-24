@@ -11271,7 +11271,7 @@
       "executable": false
     },
     "tests/move-in-portability.test.mjs": {
-      "sha256": "b2c15c472084fe969029c83db52f5802dfa6a3adcff5d8faabe186762825ed8f",
+      "sha256": "295a72255fae5e98629d66315efe0223ee50357180470af07fef36ffbe3c79f4",
       "executable": false
     },
     "tests/move-in-runtime.test.mjs": {
@@ -12007,7 +12007,7 @@
       "executable": false
     },
     "tests/runtime.test.mjs": {
-      "sha256": "187c6a45be21eecb08f43a1d9989770bf91849f9873d02346ec4d2d16b8ccb3b",
+      "sha256": "847f1f8c9a77b6142078a2a071b258beaa4fb0577770164651ae398271212f1b",
       "executable": false
     },
     "tests/scheduling-report.test.mjs": {
