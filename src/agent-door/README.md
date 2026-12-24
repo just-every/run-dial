@@ -1124,9 +1124,50 @@ question and Dial answers with the bills, ready for the tool that sends them.
    `no_event_type` yourself: that visit moved in without the event type a price
    belongs to. Whether to charge a missed or late-cancelled visit, or the rest of a
    part-paid one, is the owner's decision.
+5. Read `balance` where a visit has one. A reason alone never says that a visit is
+   settled, not even `paid_before_move`.
 
 This read writes nothing and does not know what was billed, or what was paid on a
 bill. Ask the tool that holds the bills. Everyone's visits are in the answer.
+
+### Settled, part paid or unknown
+
+Every attended visit with money from the old booking service or the desk has a
+`balance`. It weighs that money against the price and currency you gave, and nothing
+else.
+
+| `state` | What it means | What to do |
+| --- | --- | --- |
+| `settled` | At least the price came in, in its currency. `remaining` is `0.00` | Nothing, once `needsPerson` is empty |
+| `part_paid` | Less than the price came in. `remaining` is what is open on that price | Ask the owner whether to charge it |
+| `unknown` | It cannot be weighed. `remaining` is null | Ask the owner what `needsPerson` says |
+
+- `received` lists what came in, `from` the `old_service` or the `desk`, one line for
+  each currency. An amount of null means that the old record states none Dial can read.
+- `needsPerson` is a list of questions for the owner. It is there for a missing price,
+  another currency, an amount that is missing or not in whole cents, a payment of
+  nothing, more money than the price, the open rest, and tax when you said `taxable`.
+- Dial converts no currency and guesses no price, tax or amount. Do not do it either.
+- `reference` is the one a bill of this read would have. Use it on a bill you write for
+  the rest, and look for it first in the tool that holds the bills. Then a repeat never
+  asks the client a second time.
+- When the desk takes the rest, write it down with `dial.desk_money.record`. The next
+  read counts it. A visit that was `unknown` turns `settled` only when readable money in
+  the price's currency covers the whole price. Until then every read says `unknown`
+  again, also after the owner decided. Keep their answer where you keep the bills.
+- `dial_payment` and `credit_used` have no `balance`: Dial itself holds that payment.
+  Money from before the move is still quoted there and on missed, cancelled and
+  unmarked visits.
+
+`movedIn` names the bills for visits from an old service whose records state no payment.
+Dial reads none from a Cal.com or SavvyCal capture, leaves out a Calendly payment that did
+not succeed, and knows from the templates only what was written in `paid`. Have the owner
+look at the old service before you pass those bills on.
+
+Dial knows the old records as they were when they were saved. It does not see a refund
+or a payment made at the old service since. It also makes no invoice of its own for a
+visit with money from before the move, whatever the balance: that bill is written
+elsewhere.
 
 ## Write down money taken at the desk
 

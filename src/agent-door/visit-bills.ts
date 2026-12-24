@@ -13,6 +13,7 @@ import { nativeTool, objectOutput } from "./native-tool";
 import { refusal } from "./refusals";
 import { deskEntry } from "./resource-bookings";
 import { resourceText } from "./resource-definition";
+import { visitBalance } from "./visit-balance";
 
 const cents = (amount: string) => Math.round(Number(amount) * 100);
 const input = z.object({
@@ -60,7 +61,11 @@ function unbilled(booking: BookingRecord, now: number, credited: Set<string>) {
   return booking.eventTypeId || paidBefore(booking) ? null : "no_event_type";
 }
 
-/** What the old service or the desk already took. A bill for the whole price would then ask for money the client has paid. */
+/** These did not take place, or Dial itself holds what was paid. Money from elsewhere is then quoted and not weighed. */
+const unweighed = new Set(["cancelled", "not_yet", "not_marked", "no_show", "dial_payment", "credit_used"]);
+
+/** Which money keeps a visit out of the bills. A bill for the whole price would ask for it again. The reason never says
+ * that a visit is settled: `visitBalance` does. */
 function paidReason(earlier: string | undefined, desk: DeskMoney[], currency: string, price: number | undefined) {
   const [, amount, unit] = /^(\d+(?:\.\d+)?) ([A-Z]{3}) /u.exec(earlier ?? "") ?? [], before = unit === currency ? cents(amount) : 0;
   // Without a price, or in words or a currency that cannot be weighed against it, the owner judges.
@@ -74,7 +79,7 @@ function paidReason(earlier: string | undefined, desk: DeskMoney[], currency: st
 export function visitBillTool(services: AppServices): ToolDefinition {
   return nativeTool({
     name: "dial.bookings.to_bill", title: "Read visits ready to bill", scope: "dial:read", readOnly: true,
-    description: "Turn the visits marked attended between two days into bills, one for each, ready for another system. Mark who came with dial.bookings.attendance first. Each entry of bills has exactly the fields nectar.bills.propose takes: pass it on unchanged and add only an idempotency_key. Its reference comes from the booking and stays the same after a move or a repeat, so a visit is billed once however often you ask. others lists every other visit of those days with the reason it has no bill: not_marked still needs its outcome, no_price needs a price from you, dial_payment already has money in Dial, credit_used was paid with a package, membership, gift certificate or coupon, paid_before_move was paid through the old booking service and paidBeforeMove says how much, part_paid_before_move was paid there only in part, such as a deposit, so write the bill for the rest yourself, no_event_type moved in without one so write that bill yourself, desk_payment was written down as paid in full at the desk, part_paid_at_desk was paid there for less or in another currency, so ask the owner what is still owed, no_show and cancelled are yours to judge by the company's own rule. A client without an email address gets a bill without billing_email, and byHand names those that somebody must hand over. Covers everyone who takes bookings here. Dial bills nobody, sends nothing and keeps no price.",
+    description: "Turn the visits marked attended between two days into bills, one for each, ready for another system. Mark who came with dial.bookings.attendance first. Each entry of bills has exactly the fields nectar.bills.propose takes: pass it on unchanged and add only an idempotency_key. Its reference comes from the booking and stays the same after a move or a repeat, so a visit is billed once however often you ask. others lists every other visit of those days with the reason it has no bill: not_marked still needs its outcome, no_price needs a price from you, dial_payment already has money in Dial, credit_used was paid with a package, membership, gift certificate or coupon, paid_before_move and part_paid_before_move had money taken by the old booking service, which paidBeforeMove quotes, desk_payment and part_paid_at_desk had money written down at the desk, no_event_type moved in without one so write that bill yourself, no_show and cancelled are yours to judge by the company's own rule. No reason says that a visit is settled, not even paid_before_move: read balance, which stands on every attended visit with money from the old service or the desk. Its received lists what came in, state is settled, part_paid or unknown, remaining is what is open on the price you gave, or null when that cannot be known, and needsPerson lists what to ask the owner before anything is charged. Only settled with an empty needsPerson is finished. Give a bill you write for the rest the balance's own reference, so that a repeat names the same bill. Never convert a currency or guess a price, a tax or a missing amount. movedIn names bills for visits from an old service whose records state no payment: ask whether they were paid there before you pass those on. A client without an email address gets a bill without billing_email, and byHand names those that somebody must hand over. Covers everyone who takes bookings here. Dial bills nobody, sends nothing and keeps no price.",
     input, outputSchema: objectOutput, classes: ["sensitive"], clauses: ["BOOK-004", "BOOK-011"], untrusted: true,
     classify: args => bookingReadClass(args.limit),
     async run({ fromDate, throughDate, prices, currency, taxable, dueInDays, limit, offset }, ctx) {
@@ -89,14 +94,16 @@ export function visitBillTool(services: AppServices): ToolDefinition {
         const earlier = paidBefore(booking);
         const reason = unbilled(booking, ctx.now(), credited) ?? paidReason(earlier && String(earlier.value), paid, currency, price && cents(price.amount));
         const date = day(booking.occurrence.startAt, booking.hostTimezone), host = booking.person?.name ?? profile.name;
-        const what = resourceText(booking.eventTitle), name = resourceText(booking.inviteeName);
+        const what = resourceText(booking.eventTitle), name = resourceText(booking.inviteeName), id = `dial-visit-${booking.id}`;
+        const weighed = (earlier || paid.length) && reason && !unweighed.has(reason);
         if (reason) return { other: { bookingId: booking.id, eventTypeId: booking.eventTypeId, visit: what, with: host, date, client: name, reason,
           ...(booking.cancelledAt ? { cancelledAt: booking.cancelledAt, startAt: booking.occurrence.startAt } : {}),
-          ...(earlier ? { paidBeforeMove: resourceText(String(earlier.value)) } : {}), ...(paid.length ? { deskMoney: paid.map(deskEntry) } : {}) } };
-        const amount = (cents(price!.amount) / 100).toFixed(2), due = later(date, dueInDays), id = `dial-visit-${booking.id}`;
+          ...(earlier ? { paidBeforeMove: resourceText(String(earlier.value)) } : {}), ...(paid.length ? { deskMoney: paid.map(deskEntry) } : {}),
+          ...(weighed ? { balance: visitBalance({ reference: id, earlier: earlier && String(earlier.value), desk: paid, price: price && cents(price.amount), currency, taxable }) } : {}) } };
+        const amount = (cents(price!.amount) / 100).toFixed(2), due = later(date, dueInDays);
         const known = await services.clients.records.profile(booking.inviteeEmail);
         const byHand = noAddress(booking.inviteeEmail) ? { reference: id, client: booking.inviteeEmail, name, phone: (await phonesOf(ctx.db, [known?.email ?? booking.inviteeEmail])).values().next().value ?? null } : undefined;
-        return { byHand, bill: {
+        return { byHand, movedIn: booking.imported ? { reference: id, client: name } : undefined, bill: {
           reference: id, source: { agreement: id, revision: 1, title: `${what}, ${name}, ${words(date)}`.slice(0, 200) },
           customer: { external_id: await clientId(known?.email ?? booking.inviteeEmail), name, ...(byHand ? {} : { billing_email: booking.inviteeEmail }) }, currency,
           lines: [{ description: `${what}, ${booking.durationMinutes} minutes, with ${host}, ${words(date)}`.slice(0, 200), amount, taxable }],
@@ -107,6 +114,8 @@ export function visitBillTool(services: AppServices): ToolDefinition {
       return { result: { bills: read.flatMap(row => row.bill ? [row.bill] : []), others: read.flatMap(row => row.other ? [row.other] : []),
         ...(read.some(row => row.byHand) ? { byHand: { bills: read.flatMap(row => row.byHand ? [row.byHand] : []),
           next: "These clients have no email address, so their bills carry no billing_email and no system can mail them. Never fill in an address. Have the desk print the bill or hand it over, or ask how they want it at this telephone number." } } : {}),
+        ...(read.some(row => row.movedIn) ? { movedIn: { bills: read.flatMap(row => row.movedIn ? [row.movedIn] : []),
+          next: "These visits came from an old booking service and its saved records state no payment. That does not prove that nothing was paid there. Ask the owner to look before you pass these bills on." } } : {}),
         hostTimezone: profile.timezone, totalCount, limit, offset, more,
         ...(taxable ? { tax: "The totals state no tax. Before you send a bill, add the tax the company told you, or say that it comes on top." } : {}) } };
     },
