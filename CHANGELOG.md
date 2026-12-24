@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.5.31 — 2026-12-24
+
+A visit you invoiced in Dial no longer comes back to your agent as a fresh bill. Moving the visit keeps its **Visit reference**. The desk and the agent can use it to find the same bill.
+
+- **An invoice already exists.** Your agent sees its amount, currency, tax, confirmed refunds and what to check next. An issued invoice may still be unpaid. Even a failed attempt, a void or a refund stays out of new bills. Check what happened in Stripe with the owner.
+- **The desk checks again when you submit.** An old form cannot issue a full invoice for a visit with a desk receipt, an upfront payment, a deposit, a redeemed credit or a booking brought in from another service. Check the original balance or credit. A desk receipt leaves a Stripe invoice or balance link open.
+- **A reply went missing.** Look in Stripe first. A repeat returns the issued invoice without mailing it again. Only the original draft can resume, less than 23 hours after it started, if its details still match and the visit is still eligible. Leave an older or incomplete attempt for manual review.
+
+**Before updating**, pause desk invoices and agent handovers, settle waiting requests and back up. No migration or new permission is needed. List the tools again after updating.
+
+**Before billing resumes**, [reconcile earlier bills](src/agent-door/README.md#reconcile-earlier-bills). Older versions could hand over even a paid invoice as a new bill. Compare Dial, Stripe, desk receipts and outside bills with the owner. Resolve duplicates and any overpayment first. This update sends nothing and corrects no old bill.
+
+**Before each new bill**, look up the reference in every system you use for billing. Dial cannot see what another system sent or collected. A visit with no payment in an old export can still appear in `bills` under its usual reference. Hold every one named in `movedIn`, including a bill handed over in person, until the owner checks the old service and its processor.
+
+Tried locally with invented visits, imports and simulated Stripe responses. No live payment, delivery or outside billing system was tested. The import limits of 0.5.30 still apply.
+
+To undo, [restore 0.5.30 on the same store](src/agent-door/README.md#go-back-to-0530). Its agent can offer invoiced visits again and its desk can issue a second bill. Keep billing paused until someone checks each visit.
+
 ## 0.5.30 — 2026-12-24
 
 After a move from another calendar, an agent can see which visits may already have been paid, and what is still open, before anybody is billed a second time.

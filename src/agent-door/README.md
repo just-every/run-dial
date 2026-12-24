@@ -390,6 +390,25 @@ No, yes to this one only, or a lasting yes. A lasting yes covers one kind:
 
 `tests/agent-door/first-yes.test.mjs` follows this at the built Worker.
 
+#### Go back to 0.5.30
+
+1. Pause agent work and desk invoicing. Settle or reject waiting approvals.
+   [Reconcile earlier bills](#reconcile-earlier-bills) and have the owner check
+   every interrupted draft in Stripe. Keep the results with the bills.
+2. Back up. Restore signed 0.5.30 on the same store and list the tools again.
+   There is no migration between these versions. Keep the current records,
+   including payments taken since the update.
+3. Warn the desk and agent before they resume. **0.5.30 can hand over a visit
+   that Dial already invoiced, even after payment.** It can also offer a full
+   invoice after a desk payment or a credit, or for a moved-in visit with no
+   recorded payment. It lacks the new safeguards on draft retries. Never retry
+   an interrupted attempt there. Check every booking’s movements, desk receipts,
+   credits, imports and outside bills by reference with the owner first.
+
+To return, settle waiting approvals, back up, restore 0.5.31 and list the tools
+again. Repeat the comparison for the intervening days before billing. For more
+than one version use [Updating](../../docs/updating.md#go-back-over-several-versions).
+
 #### Go back to 0.5.29
 
 To go back over several versions at once, and for the commands that restore an older
@@ -1155,6 +1174,29 @@ question and Dial answers with the bills, ready for the tool that sends them.
    visits and any remainder. If the event type stayed behind in the move, get
    the agreed price from the owner before writing a bill.
 
+### Reconcile earlier bills
+
+When moving to 0.5.31, pause proposals and desk invoices. Before billing again,
+check visits billed or passed on under earlier versions. The update leaves all
+existing bills and payments as they were.
+
+1. Run `dial.bookings.to_bill` again with the original prices and dates. Read
+   every page and include the new dates of visits that moved. Compare both
+   `bills` and `others` against the earlier handovers. Check the booking record
+   directly for anything missing from those dates.
+2. Look up `dial-visit-<booking ID>` in every system that holds drafts or bills.
+   Use the same reference at the desk and on every retry. Also check client,
+   dates and amount where older manual bills lack a reference. Compare the
+   original invoice, payments and refunds in Stripe with Dial, desk receipts
+   and the old service. Check the currency and tax before comparing amounts.
+3. For a possible duplicate, hold both requests for payment. Ask the owner to
+   decide which bill stands, withdraw the extra request in the system that
+   issued it and reconcile any money collected twice. Record the decision there.
+   A refund, a void or missing evidence never authorizes a fresh bill.
+4. Repeat the outside lookup before **each** new proposal or desk invoice.
+   If a draft or bill exists, follow up on that one. If the check is inconclusive,
+   leave it for manual review. Dial cannot reserve a reference in another tool.
+
 ### When Dial has an invoice record
 
 An attended visit with an invoice appears under `others` with `reason` set to
@@ -1180,9 +1222,12 @@ and move no money.
 
 If a desk submission lost its response, check Stripe first. Repeating the
 submission returns an issued invoice without sending it again. An interrupted
-draft can finish only with the original customer and invoice identities, within
-23 hours and while the price and eligibility still match. Older or incomplete
-records stay on hold for the owner.
+draft can finish only when it is **less than 23 hours old**, Dial recorded the
+original customer and draft, and the account, currency, price and eligibility
+still match. A new desk receipt stops even this retry. At 23 hours or later, or
+if details are missing, leave the attempt for manual review. Have the owner
+locate the original in Stripe and check whether it can still take payment.
+Never start a replacement to get past a refusal.
 
 ### Settled, part paid or unknown
 
