@@ -1015,7 +1015,7 @@
       "executable": false
     },
     "docs/importing.md": {
-      "sha256": "7246cd6dade6c5781b18b59892995a67d39ece87643074cacb80b74e3f4dc65e",
+      "sha256": "53c84bfd0eb347dbdf5ba3fb17c8a39eb5680bd5605c54596118beb3acdcdd5d",
       "executable": false
     },
     "docs/install.md": {
@@ -1023,7 +1023,7 @@
       "executable": false
     },
     "docs/overview.md": {
-      "sha256": "a6d46ca4173974c6b5279dbab9f0b00a1e47506f1740ca824b1d903688b8cf7b",
+      "sha256": "d55c8c9239310ad100f2e138b6ab8770db446e1ac37391da241ce69d4c6b8a41",
       "executable": false
     },
     "docs/site.json": {
@@ -5719,7 +5719,7 @@
       "executable": false
     },
     "src/agent-door/payment-money-tools.ts": {
-      "sha256": "3763809cb0f1dc4c4e1c519e4f68d22af8e8848cfd4ff5dd7d3b35153fd6b6da",
+      "sha256": "35531ec59555b385d3f018f78425bb5d1eb23154c389dd6f9dacb8a229539162",
       "executable": false
     },
     "src/agent-door/payment-tools.ts": {
@@ -5739,7 +5739,7 @@
       "executable": false
     },
     "src/agent-door/README.md": {
-      "sha256": "cb2c166e4002ec5ecbf9003a453c3d6f47608696b125167d1c1dcc36e0630bdf",
+      "sha256": "96252f50ed7cdd25dcd28f146c2a099340734e62cd47205d03aecaaff3a89a97",
       "executable": false
     },
     "src/agent-door/refusals.ts": {
@@ -5811,7 +5811,7 @@
       "executable": false
     },
     "src/agent-door/visit-bills.ts": {
-      "sha256": "5fe572c214739413174edac708c23b5a41ea31f12aca1b0e75d0d6df08db8112",
+      "sha256": "3fee744338fbe1f88221d929376ed9f24445f4c9418b4482efc5ab634164fe5c",
       "executable": false
     },
     "src/agent-door/whose.ts": {
@@ -6707,7 +6707,7 @@
       "executable": false
     },
     "src/core/features/bookings/ui/booking-money.tsx": {
-      "sha256": "a97491d1ade477cae85aa8667e4fe0b0f1b427d136a893d0404ff8bb987486dd",
+      "sha256": "60dfb8fefdc985225b8336188b3aa5480b13e95a495c50fb33f3207c17d43bfc",
       "executable": false
     },
     "src/core/features/bookings/ui/booking-record.tsx": {
@@ -7959,7 +7959,7 @@
       "executable": false
     },
     "src/core/features/payments/invoices.ts": {
-      "sha256": "5edbac5a3a4bce677b2133eb595f0c2889a7bca9566cf2bb96ff5d55b933b2dc",
+      "sha256": "adf7438f6e619cbb4899138e4ce1e8bb6f5b9ee3299992ce68af856d5d1faa01",
       "executable": false
     },
     "src/core/features/payments/late-move.ts": {
@@ -7971,7 +7971,7 @@
       "executable": false
     },
     "src/core/features/payments/money-repository.ts": {
-      "sha256": "d7e8c491e9cbf0972671a2e25916b9f37dd781e924fd9fd572e3c1d0c6cde822",
+      "sha256": "42152fbb974d7d030c5f263611389ecec6003577441b68e4c15860aee2e2ebb7",
       "executable": false
     },
     "src/core/features/payments/money-service.ts": {
@@ -8003,7 +8003,7 @@
       "executable": false
     },
     "src/core/features/payments/reconciliation.ts": {
-      "sha256": "1da4889b9feac6391a75051d2625a75d872472a483bc92dc95a3130767b8d90c",
+      "sha256": "a7af7f21413eee0bc2b6f31bf6300ebf86a9175c7fe109ff73f79f71b7637534",
       "executable": false
     },
     "src/core/features/payments/repository.ts": {
@@ -8011,11 +8011,11 @@
       "executable": false
     },
     "src/core/features/payments/routes.ts": {
-      "sha256": "1c8bb74014f005a117df5945352ee332b2b2a647663d001750cb4d812d751b20",
+      "sha256": "1d09b3bedc6f2267e4f274f098fb6dd8a1bd4d46073c2479544ffe6191869fa3",
       "executable": false
     },
     "src/core/features/payments/service.ts": {
-      "sha256": "2234f5657fac7d8bfc61245b6211f6d330088f1b3fcf536c7df897caa8154121",
+      "sha256": "20ea9c0bacfbab49738149aaa2b07750921c9884751914396e0f6fd60b116136",
       "executable": false
     },
     "src/core/features/payments/stripe-api.ts": {
@@ -8092,6 +8092,10 @@
     },
     "src/core/features/payments/unbooked-payment.ts": {
       "sha256": "a10ffe5e86eba2f9db0d552d7a92a91e4275e562945142ac9ef323646c26e528",
+      "executable": false
+    },
+    "src/core/features/payments/visit-billing.ts": {
+      "sha256": "2e20eac6fa073ad96a9289480de1cc74b710d0d46693ef82c1f51ebf95bfc6cd",
       "executable": false
     },
     "src/core/features/payments/webhook-signature.ts": {
@@ -9267,7 +9271,7 @@
       "executable": false
     },
     "src/core/shared/desk-money.ts": {
-      "sha256": "d7f42148e285f0e0f171e0658e88d852179b63aecbde85e63faff818a0fecdac",
+      "sha256": "283aeeedb3ffe14218bacd7c7a86a2464b6ca513a8f89ae8be8e02cdf47924bd",
       "executable": false
     },
     "src/core/shared/drawing/Burst.tsx": {
@@ -9859,7 +9863,7 @@
       "executable": false
     },
     "tests/agent-door/clients-without-address.test.mjs": {
-      "sha256": "ef877f771cf9bcd96e1ca17cf0c139261d468cf92a8b4c67102753a67b343965",
+      "sha256": "e092bf19526078bb93308b129a51a7fe2044dae0be516a838e7af44e9ba45ba0",
       "executable": false
     },
     "tests/agent-door/clinic-week/desk.mjs": {
@@ -9934,6 +9938,10 @@
       "sha256": "811b4c3892d04434c899a88b084b58132ff38568e8751d83df4aec534b34162e",
       "executable": false
     },
+    "tests/agent-door/invoiced-visits.test.mjs": {
+      "sha256": "76deb4337db9ffc921aa9b8ffee63d6a3b52e595510c1308fcbd981b023bf937",
+      "executable": false
+    },
     "tests/agent-door/local-phone.test.mjs": {
       "sha256": "765bc542b33bedb4cbfd7af35dd233bc62bd46666bde9cda66e22c659cd3d5fe",
       "executable": false
@@ -9951,7 +9959,7 @@
       "executable": false
     },
     "tests/agent-door/money-week.mjs": {
-      "sha256": "be49d1641786198a36ecfab04913f6afa44c655c834c7ec45d84f93c7b109dc9",
+      "sha256": "5bf599a1479646cc5fd32094cc013557c4974a011213192de713c9c10ccdc4bb",
       "executable": false
     },
     "tests/agent-door/money-week.test.mjs": {
@@ -9971,7 +9979,7 @@
       "executable": false
     },
     "tests/agent-door/moved-balance.test.mjs": {
-      "sha256": "9e46a3d5a6fc5bf6ffa38c83b861462e4400308eb300ea2f5758f22c4dcd016d",
+      "sha256": "899287fec8787a4cd42280e4b68bd3b03dcf92e8c4e91bfbb4191c846e801e7a",
       "executable": false
     },
     "tests/agent-door/native-calendar.mjs": {
@@ -10087,7 +10095,7 @@
       "executable": false
     },
     "tests/agent-door/visits-to-bill.test.mjs": {
-      "sha256": "70f92054dc8ac411ff8196deb8d90ea2c322f70d965d52dbca6653ac06997b00",
+      "sha256": "93a026d5fe86147cb2b98ac3dd61a394837f3a34b317aefa454577304785bb83",
       "executable": false
     },
     "tests/agent-door/week-of-calls/clock.c": {
