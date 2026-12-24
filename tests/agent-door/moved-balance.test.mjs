@@ -116,6 +116,16 @@ contract(["BOOK-011", "PAY-008", "DATA-003", "AGENT-001"], "after a move an atte
     assert.deepEqual(brief(later, "Typeless"), ["paid_before_move", "unknown", null, 1]);
     assert.deepEqual(await read(), later);
 
+    // Price a real imported event. Neither a missing payment nor a recorded one authorizes a full invoice.
+    await ok("payments.price_set", { id: mine.eventTypeId, price: { amountCents: 8000, durationPrices: [] } }, "write");
+    for (const [name, reason] of [["Silent", "check_old_service"], ["Zero", "check_old_service"], ["Deposit", "paid_before_move"], ["Whole", "paid_before_move"]]) {
+      const { id } = visits[name];
+      assert.equal((await ok("payments.booking_money", { id })).invoiceOffer, null);
+      const result = await r.api(`/api/app/bookings/${id}/invoice`, { method: "POST", body: "{}" });
+      assert.equal(result.status, 409);
+      assert.deepEqual((await result.json()).error.details, [reason]);
+    }
+
     const written = await r.db.prepare("SELECT (SELECT count(*) FROM delivery_outbox) AS mail,(SELECT count(*) FROM payment_movements) AS movements,(SELECT count(*) FROM booking_payments) AS payments").first();
     assert.deepEqual([written, mails, r.calls], [{ mail: 0, movements: 0, payments: 0 }, [], []], "nobody was billed, charged or written to");
   } finally { await r.close(); }

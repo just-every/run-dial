@@ -72,7 +72,7 @@ export class PaymentsService {
     this.money = new MoneyService(db, this.repository, this.terms, movements, runtime, transport);
     this.entitlements = new Entitlements(db,runtime,()=>this.money.live(),clock);
     this.processorErasure = new ProcessorErasure(db, () => this.money.live(),processorRequests);
-    this.invoices = new InvoiceService(db, this.repository, this.terms, movements, this.money);
+    this.invoices = new InvoiceService(db, this.repository, this.terms, movements, this.money, this.entitlements);
   }
 
   setConversion(convert: PaidConversion) { this.convert = convert; }

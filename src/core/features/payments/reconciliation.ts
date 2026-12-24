@@ -9,6 +9,10 @@ const ref = (value: unknown): string | undefined => typeof value === "string" ? 
 export class Reconciliation {
   constructor(private readonly db: D1Database, private readonly stripe?: StripeApi) {}
   facts(bookingId: string) { return this.db.prepare(`SELECT ${columns} FROM payment_processor_facts WHERE booking_id=? ORDER BY created_at,id`).bind(bookingId).all<ProcessorFact>().then(r => r.results); }
+  factsForBookings(bookingIds: string[]) {
+    return this.db.prepare(`SELECT ${columns} FROM payment_processor_facts WHERE booking_id IN (SELECT value FROM json_each(?)) ORDER BY created_at, id`)
+      .bind(JSON.stringify(bookingIds)).all<ProcessorFact>().then(r => r.results);
+  }
   async receive(event: StripeEvent) {
     if (!["charge.succeeded", "charge.refunded", "charge.dispute.created", "charge.dispute.closed", "balance.available", "payout.paid"].includes(event.type)) return undefined;
     const connection = await this.db.prepare("SELECT account_id FROM payment_connections WHERE singleton_key='default'").first<{account_id: string}>();

@@ -1136,36 +1136,59 @@ question and Dial answers with the bills, ready for the tool that sends them.
    A kind that several people offer is one event type for each of them. Add
    `durationMinutes` where a longer visit costs more.
 3. Hold back the bills that `movedIn` names until the
-   [old service was looked at](#a-moved-in-visit-without-a-payment-on-record). Pass
-   each other entry of `bills` unchanged, with an `idempotency_key` of your own, to
-   `nectar.bills.propose` in Nectar, or to the like of it elsewhere. A person
-   approves the bill there. The reference is the booking's, so asking again
-   on another evening names the same bill and never a second one.
-4. Read `others`. Each visit that is not a bill is there with its reason: `cancelled`,
-   `no_show`, `not_marked`, `not_yet`, `dial_payment`, `credit_used` (a package,
-   membership, gift certificate or coupon paid), `paid_before_move`,
-   `part_paid_before_move` (a deposit at the old service), `desk_payment`,
-   `part_paid_at_desk`, `no_event_type`, `no_price` or `free`. Write a bill for
-   `no_event_type` yourself, once its `needsPerson` is answered and with its
-   `reference`: that visit moved in without the event type a price belongs to.
-   Whether to charge a missed or late-cancelled visit, or the rest of a part-paid
-   one, is the owner's decision.
-5. Read `balance` where a visit has one. A reason alone never says that a visit is
-   settled, not even `paid_before_move`.
+   [old service was looked at](#a-moved-in-visit-without-a-payment-on-record).
+   For every bill, look up its `reference` in the system that holds the bills.
+   A repeat or a move keeps the same reference. If a bill exists, use it.
+   Otherwise pass the entry of `bills` unchanged, with an `idempotency_key` of your
+   own, to `nectar.bills.propose` in Nectar or the equivalent elsewhere. A person
+   approves the bill there.
+4. Read `others`. Each withheld visit has a reason. Check `invoice` first, even
+   when the reason is `cancelled`, `no_show`, `not_marked` or `not_yet`. For
+   `dial_payment`, check the original payment and any deposit balance in
+   `dial.payments.booking_money`. A desk note leaves that balance open in Dial.
+   `credit_used` records a package, membership, gift certificate or coupon.
+   `no_price` needs a price and `free` needs no bill.
+5. Read `balance` where present. This includes `paid_before_move`,
+   `part_paid_before_move`, `desk_payment`, `part_paid_at_desk` and `no_event_type`
+   on attended visits without a Dial invoice or payment. A reason alone never
+   establishes settlement. The owner decides about missed or late-cancelled
+   visits and any remainder. If the event type stayed behind in the move, get
+   the agreed price from the owner before writing a bill.
 
-This read writes nothing and does not know what was billed, or what was paid on a
-bill. Ask the tool that holds the bills. Everyone's visits are in the answer.
+### When Dial has an invoice record
 
-**It does not see an invoice that Dial itself issued.** Such a visit is still among
-`bills`, also after the invoice was paid. Where the company sends invoices from Dial,
-read `dial.payments.booking_money` for each bill first, and pass on none whose
-`movements` hold an `invoice` that is `pending` or `succeeded`.
+An attended visit with an invoice appears under `others` with `reason` set to
+`dial_invoice`. **Do not propose another bill.** Read `invoice.next` and use
+`invoice.reference` to check for a bill already passed to another system, including
+on earlier versions of Dial. The reference belongs to the booking and survives
+a change of time. Dial cannot see what the other system sent or collected.
+
+| Invoice state | What to check |
+| --- | --- |
+| `issued` | Dial has the issued invoice and its payment link. Payment is unconfirmed. Check the existing invoice in Stripe for any remaining amount. |
+| `paid` | Stripe confirmed payment of the invoice. A different price today does not create a new debt. |
+| `part_refunded`, `refunded` | Check why some or all of the payment went back. Ask the owner whether anything is due. |
+| `voided` | Check the cancellation with the owner. Leave the void invoice closed. |
+| `pending`, `failed`, `unknown` | Dial cannot confirm issuance, withdrawal or the refund history. Compare the original booking and Stripe records with the owner before taking payment. |
+
+`invoice.amount` includes `invoice.tax`. Both and any confirmed `invoice.refunded`
+use the invoice's currency. A null refund means Dial cannot attribute it safely.
+Keep desk receipts and amounts from the old service separate. Neither settles a
+Stripe invoice in Dial. For the movements and invoice number, read
+`dial.payments.booking_money`. This read and `dial.bookings.to_bill` send nothing
+and move no money.
+
+If a desk submission lost its response, check Stripe first. Repeating the
+submission returns an issued invoice without sending it again. An interrupted
+draft can finish only with the original customer and invoice identities, within
+23 hours and while the price and eligibility still match. Older or incomplete
+records stay on hold for the owner.
 
 ### Settled, part paid or unknown
 
-Every attended visit with money from the old booking service or the desk has a
-`balance`, and so has one that moved in without an event type. It weighs that money
-against the price and currency you gave, and nothing else.
+For attended visits without a Dial invoice, payment or credit, `balance` compares
+the old service and desk amounts with the price and currency you gave. A visit
+that moved in without an event type also has a `balance`.
 
 An earlier payment proves one thing: the old service had recorded that amount when its
 records were saved. It does not prove that this was the whole price, that it was meant
@@ -1216,11 +1239,12 @@ templates only what was written in `paid`. `movedIn` names the bills for such vi
    it would count in the day's drawer.
 
 Dial knows the old records as they were when they were saved. It does not see a refund
-or a payment made at the old service since. It also makes no invoice of its own for a
-visit with a payment on record from before the move, whatever the balance: that bill is
-written elsewhere. For a moved-in visit without one, or a visit paid at the desk, the
-booking page still offers the owner an invoice when its event type has a price in Dial.
-Tell the owner to check in the same way before pressing it.
+or a payment made at the old service since. The booking page withholds the
+full-price invoice for every moved-in visit and for any visit with an active desk
+receipt, even for a partial payment or another currency. `dial.payments.booking_money`
+gives the same decision in `invoiceOffer` and explains a hold in `invoiceNote`.
+If the owner confirms a remainder, check the reference before writing a bill
+elsewhere. Take back a desk entry only to correct a mistake.
 
 ## Write down money taken at the desk
 

@@ -33,6 +33,14 @@ If nothing suits them, they can send you a request with other dates and times in
 
 Read [Your booking page](booking-page.md) for every setting, and [Calendar and email](calendar-and-email.md) for what Dial sends and reads.
 
+### Before you invoice a visit
+
+Open the booking and read **Payments**. If Dial already has an invoice, check that invoice in Stripe. An open invoice may still take payment. A refund or a void leaves you to decide whether anything is due. If Dial could not confirm what happened, check Stripe before asking the client to pay. For a deposit, check the existing balance.
+
+Dial withholds **Issue invoice** for a [moved-in booking](importing.md) or a visit with money recorded at the desk. Check the old service and your receipts, including any refunds. Compare amounts in the same currency. A desk entry leaves any Stripe invoice or balance open.
+
+If you bill elsewhere, look up the **Visit reference** in that system first, including for bills prepared on an earlier version. Use the reference shown in Payments or supplied by your agent. It stays the same after a move. Use the existing bill if there is one. Hand an agreed bill to a client without email.
+
 ## What Dial does not do
 
 Dial stays small on purpose. It does not offer:

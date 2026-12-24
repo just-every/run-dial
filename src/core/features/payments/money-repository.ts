@@ -46,6 +46,12 @@ export class MoneyRepository {
     return this.db.prepare(`SELECT ${snapshotColumns} FROM booking_payment_terms WHERE booking_id=?`).bind(bookingId).first<TermsSnapshot>().then(row => row ?? undefined);
   }
 
+  async snapshots(bookingIds: string[]) {
+    const rows = await this.db.prepare(`SELECT booking_id AS bookingId, ${snapshotColumns} FROM booking_payment_terms WHERE booking_id IN (SELECT value FROM json_each(?))`)
+      .bind(JSON.stringify(bookingIds)).all<TermsSnapshot & { bookingId: string }>();
+    return new Map(rows.results.map(row => [row.bookingId, row]));
+  }
+
   movedLate(bookingId: string) {
     return this.db.prepare(`SELECT 1 FROM booking_payment_terms t WHERE t.booking_id=? AND ${movedAfterWindow("t.booking_id", "t.free_window_hours")}`).bind(bookingId).first().then(Boolean);
   }

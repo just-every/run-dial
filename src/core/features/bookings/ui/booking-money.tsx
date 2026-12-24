@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, errorMessage } from "../../../api/client";
 import { Badge, Button, Input, noticeClassName } from "../../../app/ui/primitives";
 import { currencyCode, formatStripeAmount, moneyIn, typedAmount, type Currency } from "../../../shared/currency";
+import { visitReference } from "../../../shared/desk-money";
 import type { BookingMoney as Money } from "../../payments";
 import { startTime } from "./operator-time";
 import { useOperators } from "./use-operators";
@@ -15,6 +16,7 @@ const field = "grid gap-2 text-sm font-[650] text-ink";
  * Stripe reference, and the host's refund and no-show fee actions. */
 export function BookingMoney({ bookingId, timezone, noShow, onChanged }: { bookingId: string; timezone: string; noShow: boolean; onChanged(notice: string): Promise<void> }) {
   const [money, setMoney] = useState<Money | null>(), [offer, setOffer] = useState<Offer | null>(null), [error, setError] = useState(""), [working, setWorking] = useState(false);
+  const [invoiceNote, setInvoiceNote] = useState("");
   const [address, setAddress] = useState({ line1: "", city: "", state: "", postalCode: "" }), [invoicing, setInvoicing] = useState(false);
   const [amount, setAmount] = useState(""), [reason, setReason] = useState(""), [refunding, setRefunding] = useState(false);
   const key = useRef(crypto.randomUUID());
@@ -23,8 +25,8 @@ export function BookingMoney({ bookingId, timezone, noShow, onChanged }: { booki
     try {
       const response = await api.api.app.bookings[":id"].money.$get({ param: { id: bookingId } });
       if (!response.ok) throw new Error(await errorMessage(response));
-      const body = await response.json() as { money: Money | null; invoiceOffer: Offer | null };
-      setMoney(body.money); setOffer(body.invoiceOffer);
+      const body = await response.json() as { money: Money | null; invoiceOffer: Offer | null; invoiceNote?: string };
+      setMoney(body.money); setOffer(body.invoiceOffer); setInvoiceNote(body.invoiceNote ?? "");
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Payments could not be loaded. Refresh to try again."); }
   }, [bookingId]);
   useEffect(() => { void load(); }, [load]);
@@ -33,10 +35,16 @@ export function BookingMoney({ bookingId, timezone, noShow, onChanged }: { booki
     setWorking(true); setError("");
     try {
       const response = await run();
-      if (!response.ok) { setError(await errorMessage(response)); return; }
-      setMoney((await response.json() as { money: Money | null }).money); setOffer(null); setInvoicing(false);
+      if (!response.ok) {
+        setError(await errorMessage(response));
+        if (invoicing) { setInvoicing(false); setOffer(null); await load(); }
+        return;
+      }
+      const result = await response.json() as { money: Money | null; reused?: boolean };
+      setMoney(result.money); setOffer(null); setInvoicing(false);
+      if (invoicing || invoiceNote) await load();
       key.current = crypto.randomUUID(); setRefunding(false); setAmount(""); setReason("");
-      await onChanged(done);
+      await onChanged(result.reused ? "This booking already has an invoice. No new invoice was sent." : done);
     } catch { setError("The result could not be received. Refresh before retrying; a retried refund with the same request is never repeated."); }
     finally { setWorking(false); }
   }
@@ -47,18 +55,23 @@ export function BookingMoney({ bookingId, timezone, noShow, onChanged }: { booki
     event.preventDefault();
     const billingAddress = offer?.taxRequired ? { line1: address.line1.trim(), city: address.city.trim(), state: address.state.trim().toUpperCase(), postalCode: address.postalCode.trim(), country: "US" as const } : undefined;
     if (billingAddress && (!billingAddress.line1 || !billingAddress.city || !/^[A-Z]{2}$/.test(billingAddress.state) || !/^\d{5}(-\d{4})?$/.test(billingAddress.postalCode))) { setError("Enter the invitee's billing address: street, city, two-letter state and ZIP code."); return; }
-    void act(() => api.api.app.bookings[":id"].invoice.$post({ param: { id: bookingId }, json: { ...(offer ? { currency: offer.currency } : {}), ...(billingAddress ? { billingAddress } : {}) } }), "Invoice issued and emailed to the invitee.");
+    void act(() => api.api.app.bookings[":id"].invoice.$post({ param: { id: bookingId }, json: { ...(offer ? { currency: offer.currency } : {}), ...(billingAddress ? { billingAddress } : {}) } }), "Invoice issued and queued for email to the invitee.");
   };
   const invoiceForm = offer ? <form className="mt-4 grid gap-4 sm:grid-cols-2" onSubmit={issue} aria-label="Issue invoice">
-    <p className="text-sm leading-6 text-soft sm:col-span-2">Invoice this unpaid booking for {shown(offer.priceCents)}{offer.taxRequired ? " plus sales tax at the invitee's billing address" : ""}. Stripe hosts the invoice and its payment page; Dial emails the link and marks it paid only when Stripe confirms.</p>
+    <p className="text-sm leading-6 text-soft sm:col-span-2">Invoice this booking for {shown(offer.priceCents)}{offer.taxRequired ? " plus sales tax at the invitee's billing address" : ""}. Stripe hosts the invoice and its payment page. Dial emails the link and marks it paid only when Stripe confirms.</p>
     {offer.taxRequired ? <>{(["line1", "city", "state", "postalCode"] as const).map(name => <label key={name} className={field}>{{ line1: "Street address", city: "City", state: "State", postalCode: "ZIP code" }[name]}<Input value={address[name]} maxLength={name === "state" ? 2 : 200} disabled={working} onChange={event => setAddress(current => ({ ...current, [name]: event.target.value }))} /></label>)}</> : null}
     <div className="flex flex-wrap gap-3 sm:col-span-2"><Button type="submit" disabled={working}>{working ? "Issuing…" : "Issue invoice"}</Button><Button variant="quiet" type="button" disabled={working} onClick={() => setInvoicing(false)}>Cancel</Button></div>
   </form> : null;
-  if (money === null) return offer ? <section className="mt-6 border-t border-line-soft pt-5" aria-label="Payments">
+  const note = offer || invoiceNote ? <>
+    {invoiceNote && invoiceNote !== error ? <p className="mt-2 text-sm leading-6 text-soft">{invoiceNote}</p> : null}
+    {offer ? <p className="mt-2 text-sm leading-6 text-soft">Check for payments or bills outside Dial before issuing an invoice.</p> : null}
+    <p className="mt-2 text-sm text-soft">Visit reference <code className="break-all">{visitReference(bookingId)}</code></p>
+  </> : null;
+  if (money === null) return note || error ? <section className="mt-6 border-t border-line-soft pt-5" aria-label="Payments">
     <h3 className="font-bold text-ink">Payments</h3>
-    <p className="mt-2 text-sm leading-6 text-soft">Nothing was paid when this booking was made.</p>
+    {note}
     {error ? <p role="alert" className={noticeClassName("error", "mt-4")}>{error}</p> : null}
-    {invoicing ? invoiceForm : <Button className="mt-4" variant="secondary" type="button" onClick={() => setInvoicing(true)}>Issue invoice</Button>}
+    {invoicing ? invoiceForm : offer ? <Button className="mt-4" variant="secondary" type="button" onClick={() => setInvoicing(true)}>Issue invoice</Button> : null}
   </section> : null;
   const { ledger, snapshot, consent, payment } = money;
   const noShowFee = snapshot?.noShowFeeCents ?? 0, charged = money.movements.some(movement => movement.kind === "no_show_fee");
@@ -71,6 +84,7 @@ export function BookingMoney({ bookingId, timezone, noShow, onChanged }: { booki
   };
   return <section className="mt-6 border-t border-line-soft pt-5" aria-label="Payments">
     <h3 className="font-bold text-ink">Payments</h3>
+    {note}
     <dl className="mt-4 grid gap-x-6 gap-y-4 sm:grid-cols-2">
       <Fact label="Price" value={shown(ledger.priceCents)} />
       {payment ? <Fact label={payment.kind === "deposit" ? "Deposit" : "Payment"} value={`${withTax(payment.amountCents, payment.taxCents)} · Stripe ${[payment.checkoutSessionId, payment.paymentIntentId].filter(Boolean).join(" · ")}`} /> : <Fact label="Payment" value="Nothing charged at booking" />}
@@ -87,7 +101,7 @@ export function BookingMoney({ bookingId, timezone, noShow, onChanged }: { booki
       <p>{actors[movement.actorType]}{movement.actorId ? ` ${operators.find(operator => operator.id === movement.actorId)?.email ?? movement.actorId}` : ""} · {startTime(movement.createdAt, timezone)}</p>
       <p>{movement.reason}{movement.failureCode ? ` · Stripe: ${movement.failureCode}` : ""}</p>
       {movement.processorRef ? <p>Stripe reference <code className="break-all">{movement.processorRef}</code></p> : null}
-      {movement.invoiceUrl ? <p>Invoice {movement.invoiceNumber ?? movement.invoiceId}: <a className="font-semibold underline underline-offset-4" href={movement.invoiceUrl}>Stripe-hosted invoice</a></p> : null}
+      {movement.invoiceUrl && movement.status !== "failed" ? <p>Invoice {movement.invoiceNumber ?? movement.invoiceId}: <a className="font-semibold underline underline-offset-4" href={movement.invoiceUrl}>Stripe-hosted invoice</a></p> : null}
     </li>)}</ol> : null}
     {error ? <p role="alert" className={noticeClassName("error", "mt-4")}>{error}</p> : null}
     <div className="mt-5 flex flex-wrap gap-3">

@@ -5,7 +5,8 @@ import { hostDateFilterBounds } from "../core/features/bookings/operator-date-fi
 import { phonesOf } from "../core/features/bookings/desk-client";
 import type { BookingRecord } from "../core/features/bookings/types";
 import { foldEmail } from "../core/features/erasure";
-import type { DeskMoney } from "../core/shared/desk-money";
+import type { VisitBilling, VisitInvoice } from "../core/features/payments/visit-billing";
+import { visitReference, type DeskMoney } from "../core/shared/desk-money";
 import { noAddress } from "../core/shared/no-address";
 import { hostDateSchema } from "../core/shared/scheduling";
 import { bookingReadClass, stateDigest } from "./booking-native-state";
@@ -47,22 +48,20 @@ const priceOf = (prices: Price[], { eventTypeId, durationMinutes }: BookingRecor
   return own.find(price => price.durationMinutes === durationMinutes) ?? own.find(price => price.durationMinutes === undefined);
 };
 
-/** What a move wrote down when the client had already paid the old booking service. */
-const paidBefore = ({ imported, answers }: BookingRecord) => imported ? answers.find(answer => answer.key === "imported_payment") : undefined;
-
 /** Why a visit gets no bill here, or null when it took place and nothing has paid for it. */
-function unbilled(booking: BookingRecord, now: number, credited: Set<string>) {
+function unbilled(booking: BookingRecord, now: number, billing: VisitBilling) {
   if (booking.state === "cancelled") return "cancelled";
   if (Date.parse(booking.occurrence.endAt) > now) return "not_yet";
   if (!booking.attendance) return "not_marked";
   if (booking.attendance.status === "no_show") return "no_show";
-  if (booking.payment) return "dial_payment";
-  if (credited.has(booking.id)) return "credit_used";
-  return booking.eventTypeId || paidBefore(booking) ? null : "no_event_type";
+  if (billing.reason === "dial_invoice") return "dial_invoice";
+  if (billing.reason === "paid_upfront") return "dial_payment";
+  if (billing.reason === "credit_used") return "credit_used";
+  return booking.eventTypeId || billing.earlier ? null : "no_event_type";
 }
 
-/** These did not take place, or Dial itself holds what was paid. Money from elsewhere is then quoted and not weighed. */
-const unweighed = new Set(["cancelled", "not_yet", "not_marked", "no_show", "dial_payment", "credit_used"]);
+/** Keep outside payments visible without treating them as settlement of Dial's invoice or deposit balance. */
+const unweighed = new Set(["cancelled", "not_yet", "not_marked", "no_show", "dial_invoice", "dial_payment", "credit_used"]);
 
 /** Which money keeps a visit out of the bills. A bill for the whole price would ask for it again. The reason never says
  * that a visit is settled: `visitBalance` does. */
@@ -76,10 +75,19 @@ function paidReason(earlier: string | undefined, desk: DeskMoney[], currency: st
   return earlier === undefined ? null : "part_paid_before_move";
 }
 
+/** The price the caller names is before tax. It cannot replace the amount on the existing invoice. */
+function invoiceForPrice(invoice: VisitInvoice, currency: string, price?: Price) {
+  if (invoice.currency !== currency) return { ...invoice, next: `${invoice.next} The invoice is in ${invoice.currency}. Do not compare it with a price in ${currency}.` };
+  if (price && cents(price.amount) !== cents(invoice.amount) - cents(invoice.tax)) {
+    return { ...invoice, next: `${invoice.next} The price you gave differs from the invoice before tax. Ask the owner to check the agreed price.` };
+  }
+  return invoice;
+}
+
 export function visitBillTool(services: AppServices): ToolDefinition {
   return nativeTool({
     name: "dial.bookings.to_bill", title: "Read visits ready to bill", scope: "dial:read", readOnly: true,
-    description: "Turn the visits marked attended between two days into bills, one for each, ready for another system. Mark who came with dial.bookings.attendance first. Each entry of bills has exactly the fields nectar.bills.propose takes: pass it on unchanged and add only an idempotency_key. Its reference comes from the booking and stays the same after a move or a repeat, so a visit is billed once however often you ask. others lists every other visit of those days with the reason it has no bill: not_marked still needs its outcome, no_price needs a price from you, dial_payment already has money in Dial, credit_used was paid with a package, membership, gift certificate or coupon, paid_before_move and part_paid_before_move had money taken by the old booking service, which paidBeforeMove quotes, desk_payment and part_paid_at_desk had money written down at the desk, no_event_type moved in without one so no price here fits it and you write that bill yourself, no_show and cancelled are yours to judge by the company's own rule. An earlier payment proves only what the old service had recorded when its records were saved, not that it was the whole price or was kept. So no reason says that a visit is settled, not even paid_before_move: read balance, which stands on every attended visit with money from the old service or the desk and on no_event_type. Its received lists what came in, state is settled, part_paid or unknown, remaining is what is open on the price you gave, or null when that cannot be known, and needsPerson lists what a person must settle before anything is charged. Only settled with an empty needsPerson is finished. Give a bill you write yourself the balance's own reference, so that a repeat names the same bill. Never convert a currency or guess a price, a tax or a missing amount. movedIn names bills for visits from an old service whose records state no payment: that proves nothing, so ask the owner to look there before you pass those on. A client without an email address gets a bill without billing_email, and byHand names those that somebody must hand over, also beside a balance that is not settled. An invoice that Dial itself issued is not seen here, not even a paid one: where the company uses those, read dial.payments.booking_money before you pass a bill on. Covers everyone who takes bookings here. Dial bills nobody, sends nothing and keeps no price.",
+    description: "Read visits marked attended between two days. Mark who came with dial.bookings.attendance first. Hold back every bill named in movedIn, including byHand, until the owner checks the old booking service. A missing payment record proves nothing. Look up the booking's stable reference first in the billing system, even after a move. Only for a new bill, pass the entry of bills unchanged to nectar.bills.propose with an idempotency_key. Dial cannot see bills sent elsewhere. A client without email has no billing_email. Have the desk hand over their bill using byHand. Never invent an address. others gives a reason for every withheld visit. dial_invoice means Dial already has an invoice record. Read invoice.state and invoice.next, use its reference to check for earlier bills, and never propose another. Issued does not mean paid. A refund, failed attempt or void does not establish a debt. dial_payment includes deposits. Check dial.payments.booking_money for the original payment and balance. credit_used means a credit was applied. For desk_payment, part_paid_at_desk, paid_before_move, part_paid_before_move and no_event_type, read balance. An earlier payment proves only what the old service recorded. received lists the money, state is settled, part_paid or unknown, remaining is the amount open on your price or null when unknown. Resolve needsPerson before charging. Only settled with an empty needsPerson is finished. Use balance.reference for any bill the owner agrees to write by hand. Never convert a currency or guess a price, tax or amount. no_price needs a price, not_marked needs attendance, and the owner decides about no_show or cancelled. Covers all hosts. Dial bills nobody, sends nothing and keeps no price.",
     input, outputSchema: objectOutput, classes: ["sensitive"], clauses: ["BOOK-004", "BOOK-011"], untrusted: true,
     classify: args => bookingReadClass(args.limit),
     async run({ fromDate, throughDate, prices, currency, taxable, dueInDays, limit, offset }, ctx) {
@@ -87,20 +95,22 @@ export function visitBillTool(services: AppServices): ToolDefinition {
       if (!profile) throw refusal("host_profile_required");
       const { bookings, totalCount } = await services.bookings.listForOperatorWithCount({ nativeHostOnly: true, limit, offset,
         ...hostDateFilterBounds(fromDate, throughDate, profile.timezone) });
-      const credited = await services.payments.entitlements.redeemed(bookings.map(booking => booking.id));
+      const visits = await services.payments.invoices.forVisits(bookings);
       const today = day(new Date(ctx.now()).toISOString(), profile.timezone);
       const read = await Promise.all(bookings.map(async booking => {
-        const price = priceOf(prices, booking), paid = booking.deskMoney?.filter(entry => !entry.takenBackAt) ?? [];
-        const earlier = paidBefore(booking);
-        const reason = unbilled(booking, ctx.now(), credited) ?? paidReason(earlier && String(earlier.value), paid, currency, price && cents(price.amount));
+        const price = priceOf(prices, booking), billing = visits.get(booking.id)!;
+        const { desk: paid, earlier, invoice } = billing;
+        const reason = unbilled(booking, ctx.now(), billing) ?? paidReason(earlier && String(earlier.value), paid, currency, price && cents(price.amount));
         const date = day(booking.occurrence.startAt, booking.hostTimezone), host = booking.person?.name ?? profile.name;
-        const what = resourceText(booking.eventTitle), name = resourceText(booking.inviteeName), id = `dial-visit-${booking.id}`;
+        const what = resourceText(booking.eventTitle), name = resourceText(booking.inviteeName), id = visitReference(booking.id);
         const unreachable = noAddress(booking.inviteeEmail), imported = Boolean(booking.imported);
         const handOver = async (client: string) => ({ reference: id, client: booking.inviteeEmail, name, phone: (await phonesOf(ctx.db, [client])).values().next().value ?? null });
         const balance = reason && !unweighed.has(reason) && (earlier || paid.length || reason === "no_event_type")
           ? visitBalance({ reference: id, imported, earlier: earlier && String(earlier.value), desk: paid, price: price && cents(price.amount), currency, taxable, unreachable }) : undefined;
         const client = async () => (await services.clients.records.profile(booking.inviteeEmail))?.email ?? booking.inviteeEmail;
         if (reason) return { other: { bookingId: booking.id, eventTypeId: booking.eventTypeId, visit: what, with: host, date, client: name, reason,
+          ...(invoice ? { invoice: invoiceForPrice(invoice, currency, price) } : {}),
+          ...(reason === "dial_payment" ? { next: billing.next } : {}),
           ...(booking.cancelledAt ? { cancelledAt: booking.cancelledAt, startAt: booking.occurrence.startAt } : {}),
           ...(earlier ? { paidBeforeMove: resourceText(String(earlier.value)) } : {}), ...(paid.length ? { deskMoney: paid.map(deskEntry) } : {}),
           ...(balance ? { balance } : {}), ...(unreachable && balance && balance.state !== "settled" ? { byHand: await handOver(await client()) } : {}) } };

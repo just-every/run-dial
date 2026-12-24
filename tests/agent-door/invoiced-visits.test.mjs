@@ -1,0 +1,217 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { contract } from "../contract.mjs";
+import { age, connectStripe, hold, moneyRuntime, pay, twoServices } from "./money-week.mjs";
+
+const reference = id => `dial-visit-${id}`;
+const path = id => `/api/app/bookings/${id}`;
+const day = offset => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+
+async function salon(r) {
+  await connectStripe(r);
+  const { cut, colour } = await twoServices(r);
+  const { slots } = await r.client(`/api/public/book/salon/cut/availability?week=${day(12)}&durationMinutes=60`);
+  const when = () => ({ startAt: slots.shift().startAt, inviteeTimezone: "Europe/Berlin" });
+  const book = async name => (await r.owner("/api/app/bookings", { eventTypeId: cut.id, ...when(), name, email: `${name.toLowerCase()}@example.invalid`, answers: {} })).id;
+  const move = id => r.owner(`${path(id)}/reschedule`, when());
+  const issue = (id, expected = 200) => r.owner(`${path(id)}/invoice`, { currency: "usd" }, "POST", expected);
+  const read = (more = {}) => r.agent("bookings.to_bill", { fromDate: day(-30), throughDate: day(25), currency: "USD", taxable: false, dueInDays: 7,
+    prices: [{ eventTypeId: cut.id, amount: "60" }, { eventTypeId: colour.id, amount: "120" }], ...more }, "read");
+  const attend = async id => {
+    await age(r, id);
+    const { occurrence } = await r.agent("bookings.read", { id }, "read");
+    await r.agent("bookings.attendance", { id, occurrenceId: occurrence.id, status: "attended", previousMarkedAt: null }, "attendance");
+  };
+  const receipt = async (id, amount, currency = "USD") => (await r.agent("desk_money.record", { id, amount, currency, method: "cash", paidOn: day(-1) }, "desk-money")).deskMoney.id;
+  const review = async id => {
+    const { invoiceOffer, invoiceNote } = await r.owner(`${path(id)}/money`);
+    const agent = await r.agent("payments.booking_money", { id }, "read");
+    assert.deepEqual([agent.invoiceOffer, agent.invoiceNote], [invoiceOffer, invoiceNote]);
+    return { invoiceOffer, invoiceNote };
+  };
+  const effects = async () => ({
+    ...await r.db.prepare(`SELECT (SELECT COUNT(*) FROM payment_movements) AS movements, (SELECT COUNT(*) FROM booking_payments) AS payments,
+      (SELECT COUNT(*) FROM delivery_outbox WHERE idempotency_key LIKE 'booking:%:invoice:%') AS invoicesMailed`).first(),
+    customers: r.stripe.calls("/v1/customers").length, invoices: r.stripe.calls("/v1/invoices").length, refunds: r.stripe.calls("/v1/refunds").length,
+  });
+  return { book, move, issue, read, attend, receipt, review, effects };
+}
+
+const other = (page, id) => page.others.find(row => row.bookingId === id);
+
+contract(["BOOK-004", "BOOK-011", "PAY-003", "PAY-005", "PAY-008"], "a Dial invoice stays with one visit through a move, payment, refund or void and never becomes a second bill", async () => {
+  const r = await moneyRuntime();
+  try {
+    const { book, move, issue, read, attend, receipt, review, effects } = await salon(r);
+    const open = await book("Open"), paid = await book("Paid"), cancelled = await book("Cancelled"), plain = await book("Plain");
+    const original = (await issue(open)).invoice;
+    const beforeMove = other(await read(), open);
+    assert.equal(beforeMove.reason, "not_yet");
+    assert.deepEqual([beforeMove.invoice.reference, beforeMove.invoice.state], [reference(open), "issued"]);
+    const moved = await move(open);
+    assert.equal(moved.state, "rescheduled");
+    const issued = (await issue(paid)).invoice;
+    await issue(cancelled);
+    await r.owner(`${path(cancelled)}/cancel`, { reason: "Closed for the day" });
+    for (const id of [open, paid, plain]) await attend(id);
+    const unsettled = await read();
+    assert.deepEqual(unsettled.bills.map(bill => [bill.reference, bill.source.agreement, bill.total]), [[reference(plain), reference(plain), "60.00"]]);
+    assert.deepEqual(other(unsettled, open).invoice, beforeMove.invoice);
+    assert.deepEqual([other(unsettled, cancelled).reason, other(unsettled, cancelled).invoice.state], ["cancelled", "voided"]);
+    assert.equal(other(unsettled, paid).reason, "dial_invoice");
+    assert.match(other(unsettled, paid).invoice.next, /unconfirmed.*Stripe/u);
+    assert.ok(!JSON.stringify(unsettled).includes(issued.url));
+    assert.equal(other(unsettled, paid).balance, undefined);
+    const payment = await r.stripe.payInvoice(issued.id);
+    assert.deepEqual(await read(), unsettled, "even a payment at Stripe needs its signed confirmation");
+    await r.stripeSays("invoice.paid", payment);
+    await r.stripeSays("invoice.paid", payment);
+    const check = async (state, refunded) => {
+      const page = await read(), row = other(page, paid);
+      assert.deepEqual(page.bills, unsettled.bills);
+      assert.deepEqual([row.invoice.state, row.invoice.reference, row.invoice.amount, row.invoice.currency, row.invoice.refunded],
+        [state, reference(paid), "60.00", "USD", refunded]);
+      assert.deepEqual(await review(paid), { invoiceOffer: null, invoiceNote: row.invoice.next });
+      assert.deepEqual(await read(), page);
+    };
+    await check("paid", "0.00");
+    const changed = await read({ prices: [{ eventTypeId: other(unsettled, paid).eventTypeId, amount: "80" }] });
+    assert.match(other(changed, paid).invoice.next, /agreed price/u);
+    assert.deepEqual(changed.bills.map(bill => bill.reference), [reference(plain)]);
+    const refund = amountCents => r.owner(`${path(paid)}/refunds`, { amountCents, reason: "Service adjustment", idempotencyKey: randomUUID() });
+    await refund(1500);
+    await check("part_refunded", "15.00");
+    // Reconciliation repeats the first refund and adds one made outside Dial. Only one of each counts.
+    const paymentIntent = payment.payment_intent;
+    const local = (await r.owner(`${path(paid)}/money`)).money.movements.find(row => row.kind === "refund");
+    const returned = (id, amount) => ({ id, amount, currency: "usd", status: "succeeded", payment_intent: paymentIntent });
+    await r.stripeSays("charge.refunded", { id: "ch_synthetic", object: "charge", payment_intent: paymentIntent, currency: "usd", amount_refunded: 2000,
+      refunds: { data: [returned(local.processorRef, 1500), returned("re_outside", 500)], has_more: false } });
+    await check("part_refunded", "20.00");
+    await refund(4000);
+    await check("refunded", "60.00");
+    await receipt(open, "30");
+    const before = await effects();
+    assert.equal(before.invoices, 3);
+    assert.equal(before.invoicesMailed, 3);
+    const replay = await issue(open);
+    assert.equal(replay.reused, true);
+    assert.deepEqual(replay.invoice, original);
+    assert.equal((await issue(paid)).invoice.id, issued.id);
+    assert.deepEqual((await issue(cancelled, 409)).error.details, ["dial_invoice"]);
+    const euro = await read({ currency: "EUR" }), stillOpen = other(euro, open);
+    assert.equal(stillOpen.invoice.state, "issued");
+    assert.match(stillOpen.invoice.next, /desk.*do not settle.*USD.*EUR/u);
+    assert.equal(stillOpen.deskMoney[0].amount, "30.00");
+    assert.equal(stillOpen.balance, undefined);
+    assert.deepEqual(euro.bills.map(bill => bill.reference), [reference(plain)]);
+    const pages = [];
+    for (let offset = 0; offset < euro.totalCount; offset += 2) pages.push(await read({ currency: "EUR", offset, limit: 2 }));
+    assert.deepEqual(pages.flatMap(page => page.bills), euro.bills);
+    assert.deepEqual(pages.flatMap(page => page.others), euro.others);
+    assert.deepEqual(await effects(), before, "replays and reads made no second invoice, mail or money movement");
+    assert.deepEqual(r.calls, []);
+  } finally { await r.close(); }
+});
+
+contract(["BOOK-011", "PAY-003", "PAY-005", "PAY-008"], "a desk receipt, silent import, deposit or incomplete old invoice blocks a full invoice even on direct submission", async () => {
+  const r = await moneyRuntime();
+  try {
+    const { book, move, issue, read, attend, receipt, review, effects } = await salon(r);
+    const cash = await book("Cash"), silent = await book("Silent"), lost = await book("Lost"), old = await book("Old");
+    const deposit = (await pay(r, await hold(r, "colour", "Deposit"))).id;
+    await r.db.prepare("UPDATE bookings SET imported=1 WHERE id=?").bind(silent).run();
+    // Older rows can lack a hosted URL, an invoice number, or a current idempotency key.
+    for (const [id, state] of [[lost, "pending"], [old, "succeeded"]]) {
+      await r.db.prepare(`INSERT INTO payment_movements(id,booking_id,kind,amount_cents,status,actor_type,reason,account_id,idempotency_key,created_at,updated_at)
+        VALUES (?1,?1,'invoice',6000,?2,'operator','Older Dial','acct_wirehost',?1,?3,?3)`).bind(id, state, new Date().toISOString()).run();
+    }
+    const offered = { invoiceOffer: { priceCents: 6000, currency: "usd", taxRequired: false }, invoiceNote: undefined };
+    const blocked = async (id, reason, message) => {
+      const current = await review(id);
+      assert.equal(current.invoiceOffer, null);
+      assert.match(current.invoiceNote, message);
+      const { error } = await issue(id, 409);
+      assert.deepEqual([error.code, error.details, error.message], ["invoice_not_available", [reason], current.invoiceNote]);
+    };
+    const before = await effects();
+    assert.deepEqual(await review(cash), offered);
+    const wrong = await receipt(cash, "20", "EUR");
+    await blocked(cash, "desk_payment", /desk receipts.*currency/u);
+    await r.agent("desk_money.take_back", { id: wrong }, "desk-money");
+    assert.deepEqual(await review(cash), offered);
+    await receipt(cash, "20");
+    await move(cash);
+    await blocked(cash, "desk_payment", /remainder/u);
+    await blocked(silent, "check_old_service", /no payment record.*before billing/u);
+    await blocked(lost, "dial_invoice", /cannot confirm/u);
+    await blocked(old, "dial_invoice", /confirmed payment/u);
+    await receipt(deposit, "90");
+    await blocked(deposit, "paid_upfront", /90.00 USD.*balance.*desk note/u);
+    for (const id of [cash, silent, lost, old, deposit]) await attend(id);
+    const part = await read();
+    assert.deepEqual(part.bills.map(b => b.reference), [reference(silent)]);
+    assert.deepEqual(part.movedIn.bills, [{ reference: reference(silent), name: "Silent" }]);
+    assert.equal(other(part, deposit).reason, "dial_payment");
+    assert.match(other(part, deposit).next, /90.00 USD.*desk note/u);
+    assert.equal(other(part, deposit).balance, undefined);
+    assert.deepEqual([other(part, lost).invoice.state, other(part, old).invoice.state], ["pending", "paid"]);
+    assert.deepEqual([other(part, cash).balance.state, other(part, cash).balance.remaining, other(part, cash).balance.reference], ["part_paid", "40.00", reference(cash)]);
+    await receipt(cash, "40");
+    await blocked(cash, "desk_payment", /desk receipts/u);
+    const full = await read();
+    assert.deepEqual([other(full, cash).balance.state, other(full, cash).balance.remaining], ["settled", "0.00"]);
+    assert.deepEqual(full.bills, part.bills);
+    assert.deepEqual(await effects(), before);
+    assert.deepEqual(r.calls, []);
+    // A refund that cannot be tied to the invoice leaves the amount unknown.
+    await r.db.prepare(`INSERT INTO payment_movements(id,booking_id,kind,amount_cents,status,actor_type,reason,account_id,idempotency_key,created_at,updated_at)
+      VALUES (?1,?2,'refund',100,'succeeded','operator','Older Dial','acct_wirehost',?1,?3,?3)`).bind(randomUUID(), old, new Date().toISOString()).run();
+    const unclear = other(await read(), old);
+    assert.deepEqual([unclear.invoice.state, unclear.invoice.refunded, unclear.balance], ["unknown", null, undefined]);
+    await blocked(old, "dial_invoice", /records do not agree/u);
+  } finally { await r.close(); }
+});
+
+contract(["PAY-005", "BOOK-004"], "an interrupted invoice can finish only its original draft, and a desk payment or old draft stops even that retry", async () => {
+  const r = await moneyRuntime();
+  try {
+    const { book, issue, read, attend, receipt, effects } = await salon(r);
+    const retry = await book("Retry"), older = await book("Older"), cash = await book("Cash");
+    r.stripe.loseInvoiceResponse(true);
+    for (const id of [retry, older, cash]) {
+      assert.equal((await issue(id, 503)).error.code, "invoice_failed");
+      await attend(id);
+    }
+    r.stripe.loseInvoiceResponse(false);
+    await r.db.prepare("UPDATE payment_movements SET created_at=? WHERE booking_id=?").bind(new Date(Date.now() - 86_400_000).toISOString(), older).run();
+    const original = await r.db.prepare("SELECT invoice_id FROM payment_movements WHERE booking_id=?").bind(retry).first("invoice_id");
+    assert.ok(original);
+    const before = await effects();
+    const interrupted = await read();
+    assert.deepEqual(interrupted.bills, []);
+    assert.deepEqual(interrupted.others.map(visit => visit.invoice.state), ["pending", "pending", "pending"]);
+    await receipt(cash, "25");
+    assert.deepEqual((await issue(cash, 409)).error.details, ["desk_payment"]);
+    assert.deepEqual((await issue(older, 409)).error.details, ["dial_invoice"]);
+    assert.deepEqual(await effects(), before);
+    assert.equal((await issue(retry)).invoice.id, original);
+    assert.equal((await issue(retry)).invoice.id, original);
+    const after = await read();
+    assert.deepEqual(after.bills, []);
+    assert.deepEqual([other(after, retry).invoice.state, other(after, retry).invoice.reference], ["issued", reference(retry)]);
+    assert.deepEqual(await effects(), { ...before, invoicesMailed: 1 }, "only the original invoice was mailed once");
+
+    // Two forms open at the same time. The losing request either sees the reservation or reads the issued invoice.
+    const same = await book("Same");
+    const attempts = await Promise.all([issue(same, [200, 409]), issue(same, [200, 409])]);
+    const winner = attempts.find(attempt => attempt.invoice);
+    assert.ok(winner);
+    for (const attempt of attempts) {
+      if (attempt.invoice) assert.equal(attempt.invoice.id, winner.invoice.id);
+      else assert.equal(attempt.error.code, "invoice_not_available");
+    }
+    assert.deepEqual(await effects(), { ...before, customers: before.customers + 1, invoices: before.invoices + 1, movements: before.movements + 1, invoicesMailed: 2 });
+    assert.deepEqual(r.calls, []);
+  } finally { await r.close(); }
+});

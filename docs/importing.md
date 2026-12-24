@@ -59,7 +59,7 @@ or skipped item. Download its JSON report, validated against
 | Meeting passcode (Zoom, Webex) | Not saved by the download or by Dial, in the field or in the join link; the booking keeps the link, which then asks for the passcode the person has in the source's confirmation |
 | Paid event type | Draft without a price, and the report says so: the files do not hold the amount. Connect Stripe and set the price and refund terms before publishing |
 | Payment already taken for a booking | Named in the report and kept on the booking as "Paid before the move" with its reference. Dial did not take it, so a refund is made at Stripe or PayPal, not in Dial. It can be a deposit, so the note alone does not say that nothing is owed. Dial never invoices such a visit: write the bill for any rest yourself |
-| No payment in the saved data | Nothing is noted. Dial reads none from a Cal.com or SavvyCal capture, so look there before you bill a moved-in visit |
+| No payment in the saved data | Dial withholds the invoice. Check the old service or its payment processor before billing elsewhere, even if the booking shows no payment. Cal.com and SavvyCal captures supply no payment evidence to Dial |
 | Added guests | Named in the report and left with the source; the booking arrives |
 | Missing place or invitee time zone | The booking arrives; the report says what to find |
 | Time before or after that runs into a neighbor | Both bookings arrive, as the source holds them |

@@ -84,6 +84,12 @@ contract(["BOOK-009", "BOOK-012", "NOTIFY-003", "CLIENT-001"], "a practice runs 
     const invoiceFor = async ({ id }) => (await ok("payments.booking_money", { id }, "dial:read")).invoiceOffer;
     assert.deepEqual([await invoiceFor(ana), await invoiceFor(written)], [{ priceCents: 6000, currency: "eur", taxRequired: false }, null]);
 
+    const byHand = await r.api(`/api/app/bookings/${written.id}/invoice`, { method: "POST", body: JSON.stringify({ currency: "eur" }) });
+    assert.equal(byHand.status, 409);
+    const { error } = await byHand.json();
+    assert.deepEqual(error.details, ["no_address"]);
+    assert.match(error.message, /no email address.*desk/u);
+
     // Gil paid in cash. Whoever has no address gets a bill by hand.
     const date = new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(new Date(at(0, -3)));
     await ok("desk_money.record", { id: written.id, amount: "60", currency: "EUR", paidOn: date, method: "cash" }, "dial:desk-money");

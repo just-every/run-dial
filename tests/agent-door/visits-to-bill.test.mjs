@@ -105,6 +105,14 @@ contract(["BOOK-004", "BOOK-011", "PAY-008", "AGENT-001"],"an evening's visits b
     assert.deepEqual([(await gusIn()).reason, (await gusIn()).paidBeforeMove], ["part_paid_before_move", "30.00 EUR through stripe, reference synthetic"]);
     await ok("desk_money.record", { id: gus.id, amount: "50", currency: "EUR", paidOn: date, method: "cash" }, "dial:desk-money");
     assert.equal((await gusIn()).reason, "desk_payment");
+    // A redeemed visit must not be offered again on the booking page when the host sets a price.
+    await ok("payments.price_set", { id: first, price: { amountCents: 8000, durationPrices: [] } });
+    const money = async id => (await (await r.api(`/api/app/bookings/${id}/money`)).json());
+    assert.equal((await money(ada.id)).invoiceOffer.priceCents, 8000);
+    assert.equal((await money(ivy.id)).invoiceOffer, null);
+    const refusedInvoice = await r.api(`/api/app/bookings/${ivy.id}/invoice`, { method: "POST", body: "{}" });
+    assert.equal(refusedInvoice.status, 409);
+    assert.deepEqual((await refusedInvoice.json()).error.details, ["credit_used"]);
     // The owner's own list says whose visit each one is.
     const post = async (path, body) => assert.equal((await r.api(path, { method: "POST", headers: { "X-Dial-Copy-Report": "1" }, body: JSON.stringify(body) })).status, 200, path);
     await post(`/api/app/event-types/${first}/copy-report`, { url: `${r.origin}/book/orla/first` });

@@ -1,3 +1,6 @@
+/** A visit keeps one reference across occurrences, desk notes and changes in how it is paid. */
+export const visitReference = (id: string) => `dial-visit-${id}`;
+
 export const deskMethods = ["cash", "card_reader", "bank_transfer", "other"] as const;
 export type DeskMethod = typeof deskMethods[number];
 /** Money somebody wrote down as paid at the desk for one visit. Dial moved none of it and cannot prove it. */
