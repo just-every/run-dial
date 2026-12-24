@@ -390,10 +390,30 @@ No, yes to this one only, or a lasting yes. A lasting yes covers one kind:
 
 `tests/agent-door/first-yes.test.mjs` follows this at the built Worker.
 
-#### Go back to 0.5.28
+#### Go back to 0.5.29
 
 To go back over several versions at once, and for the commands that restore an older
 build, use [one list for the whole way](../../docs/updating.md#go-back-over-several-versions).
+
+0.5.30 has no migration of its own and stores nothing new. Both versions run on the same
+store and read each other's backups.
+
+1. Stop agent work. Settle or reject waiting requests.
+2. Finish the check of every bill that `movedIn` names, and of every visit whose
+   `balance` is not settled. Keep the answers where you keep the bills.
+3. Make a backup, restore signed 0.5.29 and list the tools again.
+
+`dial.bookings.to_bill` then answers without `balance`, without `movedIn`, and without
+`byHand` in `others`. **This can cost a client money.** 0.5.29 hands over a moved-in visit
+as an ordinary bill and does not say that the old service may have been paid. It also
+calls a visit `paid_before_move` when the amount cannot be weighed against the price.
+Tell the desk and the agent to look at the old service before each bill for a moved-in
+visit. Bills, references and desk money stay as they are, and nobody is written to.
+
+To come back, settle waiting requests, restore 0.5.30 and list the tools again. Money
+written down at the desk in between is counted.
+
+#### Go back to 0.5.28
 
 Restore the signed 0.5.28 build on the same store and keep migrations 0119 and 0120. Do
 not redeploy from a 0.5.28 source checkout: its migration step refuses the newer store.

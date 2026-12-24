@@ -77,6 +77,7 @@ Three things hold whichever version you come from:
 - **Waiting requests** (any version): answer each one now.
 - **Currency** (0.5.28): once you take money in another currency than US dollars, you should not go back to an older version. Is that all right?
 - **Clients without an email address** (0.5.29): Dial can book them and tells them nothing. Who at the desk tells them?
+- **Visits from an old booking service** (0.5.30): who looks there, or at the Stripe or PayPal account behind it, whether a visit was already paid, before it is billed?
 - **Way back**: do the limits under [Go back over several versions](#go-back-over-several-versions) suit you?
 
 ### Before the update
@@ -109,6 +110,7 @@ List the agent's tools again: descriptions, arguments and answers changed in mos
 | 0.5.27 | none | A payment whose time is gone is refunded. A package needs its code, not only an email address. A refunded package ends. | Look once in Stripe for payments without a booking and refunded packages still in use, and in Settings for each webhook marked “Dial does not know who added this”. The changelog says what to do with each. |
 | [0.5.28](../CHANGELOG.md#0528--2026-12-23) | 0118 | Nothing. Every amount stays in US dollars. | To take another currency, the owner chooses it under **Settings → Stripe payments → Currency** and checks every price: the number stays, only the currency changes. Set money limits in the company policy again in it. |
 | 0.5.29 | 0119, 0120 | Nothing is written to anybody new. A stop of letters that is said again keeps the later day. | Turn off reminders for each client who asked for none. No export says who did. |
+| [0.5.30](../CHANGELOG.md#0530--2026-12-24) | none | Nothing is billed or sent. The read of visits to bill says what is still open and which bills need a look at the old service first. | If an agent already passed on bills for moved-in visits, read those days again with `dial.bookings.to_bill` and check each bill under `movedIn` at the old service. Where the company sends invoices from Dial, check each visit's payments before a bill goes out. |
 
 ### Which backup is a way back
 
@@ -117,7 +119,7 @@ List the agent's tools again: descriptions, arguments and answers changed in mos
 | On your computer: a copy of the whole checkout with `.wrangler/state` and `.dev.vars`, made while Dial was stopped | Everything, as it was then. Put it back and start the old version. |
 | An archive (`rer export`, or **Download backup**) made **before** the update | The records and files, into an empty Dial on your computer, with the version that made it or a later one. Not the live connections, sign-ins or clients' private links. Dial does not restore it into a hosted install. |
 | Hosted: a [saved database](backups.md#save-the-hosted-database-without-a-sign-in) from before the update | Every row, into a new, empty database. Not the files or the secrets. |
-| A backup made **after** the update | The newer version only. The older one does not read it. |
+| A backup made **after** the update | The newer version only. The older one does not read it. The one exception is 0.5.30 and 0.5.29: they have the same database and read each other's archives. |
 
 Each of these loses what was booked since it was made. To go back and keep that, leave the database as it is and follow the next section.
 
@@ -141,6 +143,7 @@ Then take every row above the version you go back to:
 
 | Going back to a version older than | Do first | What you lose there |
 | --- | --- | --- |
+| [0.5.30](../src/agent-door/README.md#go-back-to-0529) | Finish checking every bill under `movedIn` and every visit whose `balance` is not settled. | **Dial no longer warns that a moved-in visit may have been paid at the old service.** Tell the desk and the agent to look there before each such bill. |
 | [0.5.29](../src/agent-door/README.md#go-back-to-0528) | Erase whoever asked for it and has no address. Settle the visits to come on events open for requests only. With a connected calendar, wait until no calendar entry is queued. | A new booking needs an email address again, and Dial no longer says which clients hear nothing: tell the desk. Agreed times cannot be booked or moved. |
 | [0.5.28](../src/agent-door/README.md#go-back-to-0527) | **Money taken in another currency than US dollars: do not go back.** If you must, settle it and change the currency back to US dollars first. | Amounts in the other currency read as dollars and cannot be refunded or collected. |
 | [0.5.27](../src/agent-door/README.md#go-back-to-0526) | Nothing more. | What 0.5.27 closed is open again: a payment whose time is gone is not refunded, and a removed person's webhooks go on. |

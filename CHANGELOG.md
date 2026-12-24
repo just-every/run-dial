@@ -1,5 +1,43 @@
 # Changelog
 
+## 0.5.30 — 2026-12-24
+
+After a move from another calendar, an agent can see which visits may already have been paid, and what is still open, before anybody is billed a second time.
+
+- **What came in and what is open.** For each attended visit with money from the old booking service or the desk, `dial.bookings.to_bill` compares that money with the price you gave: settled, part paid or unknown. A deposit leaves the rest open, and money taken at the desk since is counted.
+- **Nothing is guessed.** Another currency, an amount that cannot be read, a payment of nothing or more money than the price becomes a question for you. Dial converts nothing.
+- **Moved-in visits without a payment on record.** Their bills are named under `movedIn`, because a silent record does not prove that nothing was paid. Your agent asks you to look at the old service first.
+- **One reference.** A bill you write yourself for the rest gets the reference that Dial would have used. A repeat, a later copy of the old calendar or a moved visit then names the same bill.
+- **Clients without an email address.** When something is still open, Dial names the client and their telephone number, so that the desk can hand the bill over.
+
+What an earlier payment proves: the old service had recorded that amount when its records were saved. It does not prove that this was the whole price, or that the money was not given back since. So `paid_before_move` alone no longer reads as settled.
+
+Before updating, settle every request that waits for a yes and make a backup. There is no migration, and no permission is new: `dial:read` still opens this read. Then list the tools again, because the description and the answer of `dial.bookings.to_bill` changed. Dial bills nobody, sends nothing and stores nothing new.
+
+What you still do by hand:
+
+- Look up each bill under `movedIn` at the old service, or at the Stripe or PayPal account behind it, before it goes out. Keep the answer where you keep the bills, because Dial has no place for it and names the same bill again.
+- If bills for moved-in visits went out before this version, read those days again and check them in the same way.
+- Decide whether to charge the rest of a part-paid visit, and write that bill yourself.
+- Print or hand over the bill of a client without an email address.
+
+Limits:
+
+- Dial reads no payment from a Cal.com or SavvyCal capture, and leaves out a Calendly payment that did not succeed. The templates know only what was written in `paid`.
+- Dial does not see a refund or a payment made at the old service after its records were saved.
+- An unknown visit stays unknown on every read, also after you decided, until readable money in the price’s currency covers the whole price.
+- Money that Dial itself holds, or a package, has no such comparison. Neither has a visit that was missed, cancelled or not yet marked.
+- Dial does not know what the billing tool did. That tool has to refuse a reference it already holds. This was not tried with a real one.
+- Tried with invented businesses and invented exports on a local installation. No real export, hosted installation, calendar account or Stripe account was used. The limits of 0.5.29 stand.
+
+Known faults that can lose money or a record:
+
+- **A visit that Dial itself invoiced is still handed over as a full bill**, also after the client paid the invoice. This is older than this version. Where you send invoices from Dial, have your agent read `dial.payments.booking_money` for each bill first, and pass on none with an invoice that is `pending` or `succeeded`.
+- **The booking page still offers an invoice** for a visit that was paid at the desk, and for a moved-in visit without a payment on record. This is older too. Check before you press it.
+- Those of 0.5.29 stand.
+
+To undo, restore signed 0.5.29 on the same store. Nothing is lost, and the two versions read each other’s backups. But 0.5.29 no longer warns that a moved-in visit may have been paid already, so finish those checks first and tell the desk. The [full steps](src/agent-door/README.md#go-back-to-0529) are in the agent guide.
+
 ## 0.5.29 — 2026-12-24
 
 A practice whose clients do not all have an email address can run its whole day in Dial, and a host can book a time that was agreed.
