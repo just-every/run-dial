@@ -692,7 +692,7 @@ Gap: Upfront, deposit, free saved-card and combined priced/deposit-plus-fee requ
 
 PAY-008 is done: Money taken at the desk.
 
-Evidence: `tests/agent-door/visits-to-bill.test.mjs`, `tests/agent-door/several-people-erasure.test.mjs`, `tests/export-base-adoption.test.mjs`, `src/agent-door/desk-money.ts`, `src/core/features/bookings/desk-money.ts`, `migrations/core/0115_desk_money.sql`, `ERASURE.md`
+Evidence: `tests/agent-door/visits-to-bill.test.mjs`, `tests/agent-door/moved-balance.test.mjs`, `tests/agent-door/several-people-erasure.test.mjs`, `tests/export-base-adoption.test.mjs`, `src/agent-door/desk-money.ts`, `src/agent-door/visit-balance.ts`, `src/core/features/bookings/desk-money.ts`, `migrations/core/0115_desk_money.sql`, `ERASURE.md`
 
 Gap: The booking page shows a record and has no form for one: an owner without an agent keeps desk money elsewhere.
 

@@ -1049,7 +1049,10 @@ but the mail.
    reminder, and from then on they hear of changes. `address_in_use` means that
    another client has that address: ask, then merge the two if they are one person.
 6. `dial.bookings.to_bill` lists such a visit under `byHand` beside its bill in
-   `bills`, which then names no address. Print it or hand it over.
+   `bills`, which then names no address. Print it or hand it over. If `movedIn` names
+   the same bill, ask the owner about the old service first. A visit in `others` with
+   something still open has a `byHand` of its own: a bill you write for it cannot be
+   mailed either.
 
 The public booking page still asks for an address, and the tool that keeps the deals
 hears nothing of these visits, because it knows people by address.
@@ -1112,7 +1115,9 @@ question and Dial answers with the bills, ready for the tool that sends them.
    to pay and one price per event type. Event type IDs come from `dial.event.list`.
    A kind that several people offer is one event type for each of them. Add
    `durationMinutes` where a longer visit costs more.
-3. Pass each entry of `bills` unchanged, with an `idempotency_key` of your own, to
+3. Hold back the bills that `movedIn` names until the
+   [old service was looked at](#a-moved-in-visit-without-a-payment-on-record). Pass
+   each other entry of `bills` unchanged, with an `idempotency_key` of your own, to
    `nectar.bills.propose` in Nectar, or to the like of it elsewhere. A person
    approves the bill there. The reference is the booking's, so asking again
    on another evening names the same bill and never a second one.
@@ -1121,35 +1126,48 @@ question and Dial answers with the bills, ready for the tool that sends them.
    membership, gift certificate or coupon paid), `paid_before_move`,
    `part_paid_before_move` (a deposit at the old service), `desk_payment`,
    `part_paid_at_desk`, `no_event_type`, `no_price` or `free`. Write a bill for
-   `no_event_type` yourself: that visit moved in without the event type a price
-   belongs to. Whether to charge a missed or late-cancelled visit, or the rest of a
-   part-paid one, is the owner's decision.
+   `no_event_type` yourself, once its `needsPerson` is answered and with its
+   `reference`: that visit moved in without the event type a price belongs to.
+   Whether to charge a missed or late-cancelled visit, or the rest of a part-paid
+   one, is the owner's decision.
 5. Read `balance` where a visit has one. A reason alone never says that a visit is
    settled, not even `paid_before_move`.
 
 This read writes nothing and does not know what was billed, or what was paid on a
 bill. Ask the tool that holds the bills. Everyone's visits are in the answer.
 
+**It does not see an invoice that Dial itself issued.** Such a visit is still among
+`bills`, also after the invoice was paid. Where the company sends invoices from Dial,
+read `dial.payments.booking_money` for each bill first, and pass on none whose
+`movements` hold an `invoice` that is `pending` or `succeeded`.
+
 ### Settled, part paid or unknown
 
 Every attended visit with money from the old booking service or the desk has a
-`balance`. It weighs that money against the price and currency you gave, and nothing
-else.
+`balance`, and so has one that moved in without an event type. It weighs that money
+against the price and currency you gave, and nothing else.
+
+An earlier payment proves one thing: the old service had recorded that amount when its
+records were saved. It does not prove that this was the whole price, that it was meant
+for this visit alone, or that it was not given back since.
 
 | `state` | What it means | What to do |
 | --- | --- | --- |
 | `settled` | At least the price came in, in its currency. `remaining` is `0.00` | Nothing, once `needsPerson` is empty |
-| `part_paid` | Less than the price came in. `remaining` is what is open on that price | Ask the owner whether to charge it |
+| `part_paid` | Less than the price came in, as far as Dial knows. `remaining` is what is open on that price | Ask the owner whether to charge it, and what else `needsPerson` says |
 | `unknown` | It cannot be weighed. `remaining` is null | Ask the owner what `needsPerson` says |
 
 - `received` lists what came in, `from` the `old_service` or the `desk`, one line for
   each currency. An amount of null means that the old record states none Dial can read.
-- `needsPerson` is a list of questions for the owner. It is there for a missing price,
-  another currency, an amount that is missing or not in whole cents, a payment of
-  nothing, more money than the price, the open rest, and tax when you said `taxable`.
+- `needsPerson` lists what a person has to settle before anything is charged. It speaks
+  up for a missing price, another currency, an amount that is missing or not in whole
+  cents, a payment of nothing, more money than the price, the open rest, a moved-in
+  visit without a payment on record, and tax when you said `taxable`. For a client
+  without an email address it says that the desk hands the bill over, and `byHand`
+  beside the balance has their reference and telephone number.
 - Dial converts no currency and guesses no price, tax or amount. Do not do it either.
-- `reference` is the one a bill of this read would have. Use it on a bill you write for
-  the rest, and look for it first in the tool that holds the bills. Then a repeat never
+- `reference` is the one a bill of this read would have. Use it on a bill you write
+  yourself, and look for it first in the tool that holds the bills. Then a repeat never
   asks the client a second time.
 - When the desk takes the rest, write it down with `dial.desk_money.record`. The next
   read counts it. A visit that was `unknown` turns `settled` only when readable money in
@@ -1159,15 +1177,30 @@ else.
   Money from before the move is still quoted there and on missed, cancelled and
   unmarked visits.
 
-`movedIn` names the bills for visits from an old service whose records state no payment.
-Dial reads none from a Cal.com or SavvyCal capture, leaves out a Calendly payment that did
-not succeed, and knows from the templates only what was written in `paid`. Have the owner
-look at the old service before you pass those bills on.
+### A moved-in visit without a payment on record
+
+No payment on record is no proof that nothing was paid. Dial reads none from a Cal.com or
+SavvyCal capture, leaves out a Calendly payment that did not succeed, and knows from the
+templates only what was written in `paid`. `movedIn` names the bills for such visits. A
+`balance` that is not settled says the same in `needsPerson`.
+
+1. Hold the bill back, also one that the desk would hand over.
+2. Ask the owner to look up the visit at the old service, or at the Stripe or PayPal
+   account behind it, by day and client.
+3. Nothing was paid there: pass the bill on unchanged.
+4. It was paid, in full or in part: do not pass the bill on. When the whole price came
+   in, no bill is due. When a part did, ask the owner whether to charge the rest, and
+   write that bill yourself with the same reference.
+5. Keep the answer where you keep the bills. Dial has no place for it, so the next read
+   names the same bill again. Never write money of the old service down as desk money:
+   it would count in the day's drawer.
 
 Dial knows the old records as they were when they were saved. It does not see a refund
 or a payment made at the old service since. It also makes no invoice of its own for a
-visit with money from before the move, whatever the balance: that bill is written
-elsewhere.
+visit with a payment on record from before the move, whatever the balance: that bill is
+written elsewhere. For a moved-in visit without one, or a visit paid at the desk, the
+booking page still offers the owner an invoice when its event type has a price in Dial.
+Tell the owner to check in the same way before pressing it.
 
 ## Write down money taken at the desk
 

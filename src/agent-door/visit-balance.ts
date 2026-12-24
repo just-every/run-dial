@@ -11,7 +11,7 @@ function earlierMoney(words: string) {
 
 /** What came in for a visit that took place, and what is open on the price the caller gave. Nothing is converted or
  * guessed: what cannot be weighed against that price leaves `remaining` null and a question for a person. */
-export function visitBalance({ reference, earlier, desk, price, currency, taxable }: { reference: string; earlier: string | undefined; desk: DeskMoney[]; price: number | undefined; currency: string; taxable: boolean }) {
+export function visitBalance({ reference, imported, earlier, desk, price, currency, taxable, unreachable }: { reference: string; imported: boolean; earlier: string | undefined; desk: DeskMoney[]; price: number | undefined; currency: string; taxable: boolean; unreachable: boolean }) {
   const old = earlier === undefined ? undefined : earlierMoney(earlier), deskTotals = new Map<string, number>();
   for (const entry of desk) deskTotals.set(entry.currency, (deskTotals.get(entry.currency) ?? 0) + entry.amountCents);
   const received = [
@@ -27,10 +27,12 @@ export function visitBalance({ reference, earlier, desk, price, currency, taxabl
   ];
   const settled = price !== undefined && known >= price, remaining = price === undefined || (!settled && doubts.length) ? null : Math.max(price - known, 0);
   const needsPerson = [
+    ...(imported && earlier === undefined && !settled ? ["This visit moved in, and its saved record states no payment. That does not prove that nothing was paid at the old booking service. Ask the owner to look there before a bill is written."] : []),
     ...(price === undefined ? ["No price was given for this visit. Ask the owner for it, and never take the amount received for the price."] : []),
     ...(settled ? known > price || foreign || old === null ? ["More came in than the price. It can be tax, a tip or another visit. Ask the owner, and give nothing back by yourself."] : [] : doubts),
     ...(remaining ? [`${text(remaining)} ${currency} is open on the price you gave. Ask the owner whether to charge it.`] : []),
     ...(taxable && remaining !== null ? ["The price states no tax. Ask the owner whether the money received covers the tax."] : []),
+    ...(unreachable && !settled ? ["This client has no email address, so no system can mail them a bill. If the owner wants one, have the desk hand it over."] : []),
   ];
   return { state: settled ? "settled" : remaining === null ? "unknown" : "part_paid", price: price === undefined ? null : text(price), currency, received,
     remaining: remaining === null ? null : text(remaining), needsPerson,
