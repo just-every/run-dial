@@ -65,6 +65,9 @@ Four more columns are optional:
 - `paid`, what the client had already paid for it, such as `40.00 USD`. Dial keeps it
   on the booking as "Paid before the move", so nobody bills it again. For a visit
   paid with an old package or gift certificate, write the full price of the visit.
+  For a deposit write the deposit, in the currency it was paid in: your agent then
+  sees what is still open on the price you name. Dial converts no currency. Empty and
+  `0.00` both arrive as nothing on record, and your agent is told to ask you.
 - `no_show`, `true` when the client did not come and `false` when they came, on a past
   booking whose status is `confirmed`. Leave it empty when the old records do not say.
 
