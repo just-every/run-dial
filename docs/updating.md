@@ -19,8 +19,8 @@ Whichever way you take an update, keep your own changes and every authored recor
 
 ## Update safely
 
-1. **Read the notes.** Open the changelog and `RELEASE.json`. Look for `breaking` changes and for new migrations since your version. Note anything that asks operators to sign in again.
-2. **Back up first.** On your computer, stop dev with `rer dev --stop` (or preview with `rer preview --stop`) and run `rer export --output exports/dial-before-update.rer` with a new filename, then check that the file exists. A migration cannot be undone by deploying the old code, so the archive is your way back. For a hosted install, use the authenticated hosted export in [Backups and export](backups.md) and rehearse an empty local restore. When no owner is there to sign in, an agent can [save the hosted database](backups.md#save-the-hosted-database-without-a-sign-in) instead. Use the same source revision for that restore rehearsal, before applying the update. Retain `.rer/deploy/production.json`, the exact source revision and original private settings separately; a deploy record is not a data backup.
+1. **Read the notes.** Several versions behind? Start with [Coming from an older version](#coming-from-an-older-version). Open the changelog and `RELEASE.json`. Look for `breaking` changes and for new migrations since your version. Note anything that asks operators to sign in again.
+2. **Back up first.** On your computer, stop dev with `rer dev --stop` (or preview with `rer preview --stop`) and run `rer export --output exports/dial-before-update.rer` with a new filename, then check that the file exists. If it stops with `archive-payment-entitlements-not-portable`, see [Before the update](#before-the-update). Deploying old code does not undo a migration, and what the old version can no longer do there is listed under [Go back over several versions](#go-back-over-several-versions). For a hosted install, use the authenticated hosted export in [Backups and export](backups.md) and rehearse an empty local restore. When no owner is there to sign in, an agent can [save the hosted database](backups.md#save-the-hosted-database-without-a-sign-in) instead. Use the same source revision for that restore rehearsal, before applying the update. Retain `.rer/deploy/production.json`, the exact source revision and original private settings separately; a deploy record is not a data backup.
 
    **From v0.1.0 without pnpm on PATH:** that version's `rer export` needs pnpm **10.12.4** for the entire export, even if `rer dev` fetched it earlier. From the old checkout, use this command instead of the plain export above. npm supplies the pinned pnpm on PATH for this command without a global installation:
 
@@ -57,6 +57,73 @@ Whichever way you take an update, keep your own changes and every authored recor
 If a migration was interrupted partway, Dial will not replay it by itself. It stops and asks you to review the state first. Restore from your archive into a fresh install if you cannot tell what happened. Also see [Backups and export](backups.md#restore-into-an-empty-install).
 
 If deploy stops with `owned-resource-replaced`, the live Worker is no longer the version Dial last deployed, for example after secrets were saved in the Cloudflare dashboard. Deploy never overwrites a version it cannot account for, so ask your agent to explain the refusal before you change anything in Cloudflare.
+
+## Coming from an older version
+
+`RELEASE.json` carries the instructions of the newest version only. When you are several versions behind, use this page: take every row that came in **after** the version you run, from top to bottom. `version` in your own `RELEASE.json` says which one that is. The changelog has the full text of each. If your version is older than 0.5.14, read the changelog sections up to there as well.
+
+Take all missing versions in one update and one deploy. Setup and deploy apply the missing migrations in order. The quick way back reaches only the version that was deployed just before.
+
+### Ask the owner first
+
+- **Blocked addresses** (0.5.21): after the update these people get no more mail from Dial, also no reminder of a visit they already booked. Who still has a visit to come, and who tells them?
+- **Agents' bookings** (0.5.22): agents' bookings, moves and cancellations were silent. May Dial now write to the client about them?
+- **Waiting requests** (0.5.22): answer each one now. A yes given after the update may be refused.
+- **Way back**: do the limits under [Go back over several versions](#go-back-over-several-versions) suit you?
+
+### Before the update
+
+| Came in | Do this on the version you run now |
+| --- | --- |
+| any | Settle every request that waits for a yes. After the update a yes can be refused (`approval_evidence_changed`). Nothing is done then, and the agent must ask again with a new `idempotency_key`. |
+| any | Back up. **Before 0.5.25**, once a package, membership, gift certificate or coupon was ever set up, `rer export` stops with `archive-payment-entitlements-not-portable`. Then, on your computer, stop Dial and copy the whole checkout, `.wrangler/state` and `.dev.vars` included, to a private place. For a hosted install, [save the hosted database](backups.md#save-the-hosted-database-without-a-sign-in). |
+| [0.5.21](../CHANGELOG.md#0521--2026-12-22) | Compare **Settings → Blocked addresses** with the bookings to come. From here Dial stops all its own mail to each exact address there, queued reminders and receipts too. Tell these people about their visits yourself, or remove the entry. A blocked domain still only refuses new bookings. |
+| [0.5.22](../CHANGELOG.md#0522--2026-12-22) | Read the company policy. An `external` rule, or a rule for `*`, decides whether agents' bookings, moves and cancellations write to clients. With neither, they stay silent and the agent must tell the client. |
+| [0.5.23](../CHANGELOG.md#0523--2026-12-22) | Check who holds `dial:write`: it now also adds and removes people and shared pages. |
+| [0.5.25](../CHANGELOG.md#0525--2026-12-23) | Check who holds `dial:read` (now also bills, desk money and package sales), `dial:book` (now also walk-ins) and `dial:move-in` (now any person's calendar). |
+
+### After the update
+
+List the agent's tools again: descriptions, arguments and answers changed in most versions.
+
+| Came in | Migrations | What is different by itself | What to do |
+| --- | --- | --- | --- |
+| [0.5.16](../CHANGELOG.md#0516--2026-12-21) to [0.5.19](../CHANGELOG.md#0519--2026-12-21) | none | Nothing. | To let an agent offer private times, grant `dial:offer`, `dial:offer-read`, `dial:offer-handoff` and `dial:offer-times`. |
+| [0.5.20](../CHANGELOG.md#0520--2026-12-21) | none | `dial:availability` also reads how full the days are. | Revoke the grant where that is not wanted. |
+| 0.5.21 | none | Mail to blocked addresses stops. Merging clients blocks all their addresses if one is blocked. | Look at failed deliveries (`recipient_stopped`). Grant `dial:link` and `dial:stop` if agents need them. |
+| 0.5.22 | 0108 | Agents' bookings, moves and cancellations write to clients where policy lets them. | A policy saved earlier keeps its wait, often one day (`P1D`). For 30 days write `P30D`. |
+| 0.5.23 | 0110 | With one person, nothing. There is no migration 0109. | Grant `dial:move-in` for moving in. |
+| [0.5.24](../CHANGELOG.md#0524--2026-12-23) | 0111 to 0114 | The first agent mail of each kind to a client waits for the owner's yes, also under a rule for `*`. A rule that names `external` and says `autonomous` or `review` is that yes already. Agents with `dial:write` close days without asking. | When several countries share your time zone, such as `Europe/Berlin`, set the business's country. Clients can then type a local phone number; without it they still need `+` and the country code. |
+| 0.5.25 | 0115 | `events:read` opens `dial.outside.list`. | Grant `dial:desk-money` to write down money taken at the desk. |
+| [0.5.26](../CHANGELOG.md#0526--2026-12-23) | 0116, 0117 | Workflow messages, poll invitations and second nudges stop for everybody who said stop, exact blocked addresses included. | Grant `stops:read` and `stops:write` to carry stops between the company's tools. Connect Orbit in Settings if you use it. |
+
+### Go back over several versions
+
+Tell the owner this **before** the update. The older version runs on the updated database. Bookings, clients, money, links and webhooks stay, also what was added since. Never undo a migration.
+
+- **Hosted:** run `rer deploy --put-back VERSION_ID` from the checkout that holds your deploy record. It restores the Worker that was deployed just before, and refuses when it cannot prove what it would restore. Write that version down before you update. Do not deploy from the old source: it refuses the newer database (`changed-or-uncertain-migration-history`).
+- **On your computer:** stop Dial, keep a copy of `.wrangler/state`, check out the old version, install and run `rer setup`. It keeps the newer database.
+
+Do this first, still on the newer version. The older one cannot do the first two on a newer database:
+
+1. Answer every customer erasure request (`erasure_census_incomplete` on the older one).
+2. Make a backup. The older one makes none and restores none from the newer one.
+3. Stop agent work and settle every waiting request. Do not answer one on the older version.
+4. Look through queued mail. The older version sends it.
+
+Then take every row above the version you go back to:
+
+| Going back to a version older than | Do first | What you lose there |
+| --- | --- | --- |
+| [0.5.26](../src/agent-door/README.md#go-back-to-0525) | Read `dial.stops.read` to its end and keep the answer. Turn workflow messages off and start no polls. | Stops from other tools are not known. Only blocked addresses hold. |
+| [0.5.25](../src/agent-door/README.md#go-back-to-0524) | Read `dial.desk_money.list` and keep the answer. Undo moves of other people's calendars that must be undone. | Desk money is not shown. |
+| [0.5.24](../src/agent-door/README.md#go-back-to-0523) | Only if you go back to 0.5.22 or 0.5.23: turn mail off first, and on again when the policy asks before `external`. | On those two, agents write to clients without a first yes under a rule for `*`. |
+| [0.5.23](../src/agent-door/README.md#go-back-to-0522) | Clear added people's bookings to come, then remove these people. With moved-in bookings, turn reminder rules off. | Shared pages answer 404. |
+| [0.5.22](../src/agent-door/README.md#go-back-to-0521) | Nothing more. | Agents' bookings, moves and cancellations are silent again: tell the client. The company policy is no longer renewed (`policy_stale`), so agents stop within minutes, until the [policy step](../src/agent-door/README.md#policy-step-for-a-release-older-than-0108) or the next policy sequence. |
+| 0.5.21 | Warn the owner. | **Blocked people get reminders and poll mail again.** |
+| [0.5.19](../src/agent-door/README.md#roll-back-with-the-store-intact) | Withdraw every open private offer that an agent made. | Agents cannot recover an offer. |
+
+To come forward again, settle waiting requests and update as before. What the newer version had recorded is there again.
 
 ## Keeping your settings
 
