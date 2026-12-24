@@ -50,7 +50,8 @@ export default async function prepare(context) {
  const offerProspect={name:"Synthetic Prospect",email:`prospect-${randomUUID()}@example.invalid`};
  const moveIn=await movedInByOwner(async(path,form)=>{const session={...headers};delete session['Content-Type'];const response=await request(new URL(path,origin).href,{method:'POST',headers:session,...(form?{body:form}:{})});assert.ok(response.ok,`Native move-in fixture HTTP ${response.status}`);return response.json();},index);
  const released=await db.prepare("SELECT booking_id AS id FROM move_in_differences WHERE kind='cancelled' AND decision IS NULL ORDER BY rowid DESC").first();
- const unreachable=await data('/api/app/bookings',{idempotencyKey:randomUUID(),eventTypeId:event.id,startAt:new Date(date.getTime()+1800000).toISOString(),inviteeTimezone:'UTC',name:'Casey Lane',email:'',answers:{},overrideNoticeAndHorizon:false});
+ // Each phase books somebody else: a second person of one name has to be told apart first.
+ const unreachable=await data('/api/app/bookings',{idempotencyKey:randomUUID(),eventTypeId:event.id,startAt:new Date(date.getTime()+1800000).toISOString(),inviteeTimezone:'UTC',name:`Casey Lane ${index+1}`,email:'',answers:{},overrideNoticeAndHorizon:false});
  const clientWithoutAddress={client:unreachable.inviteeEmail,given:`given-${randomUUID()}@example.invalid`};
  return {values:{clientWithoutAddress,moveIn:{...moveIn,cancelled:released.id},offerStarts,variableStarts,offerProspect,ended,slotDay:slotStart.slice(0,10),slotStart,moveStart,nativeEvent:event,link,poll,clientTarget,clientSource,agentSlug:'synthetic-dial-agent-'+randomUUID(),sharedSlugs:[1,2].map(()=>'synthetic-dial-shared-'+randomUUID())}};
 }

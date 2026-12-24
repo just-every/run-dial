@@ -59,6 +59,9 @@ contract('DATA-001', 'native restored branded templates cannot dispatch or refre
       assert.equal(response.status, 200);
       assert.deepEqual(await response.json(), { due: { attempted: 0, succeeded: 0 }, direct: Array(4).fill('not_due'), retries: Array(4).fill(null), unchanged: true, sent: 0, calendarCalls: 0 });
     }
+    // The archived client asked for no reminders. A restore keeps that, so a new reminder needs them turned on again.
+    const wanted = await db.prepare('UPDATE client_profiles SET reminders_off_at=NULL WHERE reminders_off_at IS NOT NULL RETURNING email').all();
+    assert.deepEqual(wanted.results, [{ email: 'invitee@example.test' }]);
     const response = await worker.dispatchFetch('https://archive.test/fresh');
     assert.equal(response.status, 200);
     assert.deepEqual(await response.json(), { results: ['succeeded', 'succeeded'], sent: 2, calendarCalls: 0, frozenExact: true, branded: true, currentActions: true, creationDuration: 30 });

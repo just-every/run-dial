@@ -10003,7 +10003,7 @@
       "executable": false
     },
     "tests/agent-door/phase-fixtures.mjs": {
-      "sha256": "3c95b8ffbae5109e7cdea86e3a61b54d97ac1279db237a411e72d16bdd323b62",
+      "sha256": "1f5af87c5544f20959d2d127a8f4977cd7530bd5e7f13602e4146f332357cd70",
       "executable": false
     },
     "tests/agent-door/poll-events.test.mjs": {
@@ -11195,7 +11195,7 @@
       "executable": false
     },
     "tests/mail-archive-integration.test.mjs": {
-      "sha256": "2b0ba37af7eb0a9007e4bb5be1d1aa7b67cfef5d1e6f192338fa1487030c3e96",
+      "sha256": "a831c5ba1922151e601b5903dcdb5da117645516ee0d7594f1b3c137ac06f8a3",
       "executable": false
     },
     "tests/mail-capture.ts": {
