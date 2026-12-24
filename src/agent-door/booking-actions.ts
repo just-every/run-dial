@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { ToolRefusal } from "../../modules/agent-door/errors.ts";
-import { bookingStarted, invalidDetails, refusal, unavailableTime } from "./refusals";
+import { bookingStarted, clientUnclear, invalidDetails, refusal, unavailableTime } from "./refusals";
+import { hearsNothing, noAddress } from "../core/shared/no-address";
+import { remindersOff } from "../core/shared/set-aside-mail";
 import type { PersonRef } from "../core/shared/people-sql";
 import type { ToolDefinition } from "../../modules/agent-door/types.ts";
 import type { AppServices } from "../core/app/services";
@@ -15,7 +17,7 @@ import { clientMailNames, type BookingMailDraft } from "../core/features/deliver
 import { firstAsk, outgoing, visitTime } from "./client-mail";
 import { alreadyMade, madeWords, requireSameClient } from "./message-booking";
 import { mailSays, noticeKinds, reasonLine, type Action } from "./mail-says";
-import { bookingReadClass, bookingRecipients, hostRecipients, stateDigest } from "./booking-native-state";
+import { bookingReadClass, bookingRecipients, bookingTarget, clientWithout, hostRecipients, stateDigest } from "./booking-native-state";
 import { external, live, nativeTool, objectOutput, required, type ToolContext } from "./native-tool";
 import { changeStanding, hostException, pastLimitItem, withinLimit } from "./host-exception";
 import { replyFacts } from "./reply-facts";
@@ -23,14 +25,15 @@ import { replyFacts } from "./reply-facts";
 const current = bookingId.extend({ occurrenceId: z.string().length(26) });
 const notify = z.boolean().optional().describe("Dial emails the invitee and hosts unless this is false. Pass false only when somebody else tells them. true refuses when company policy does not let Dial send.");
 const belowNotice = z.boolean().optional().describe("true books a start still to come although it is inside the event's minimum notice, on purpose, and the booking's history says so. Working hours, closures, clashes, limits and the booking horizon still hold.");
-const alreadyTookPlace = z.boolean().optional().describe("true writes down a visit that has already started or taken place and was never booked, such as a walk-in. Dial emails nobody and schedules nothing. Opening hours, start times, clashes and limits still hold, so give the start nearest to the real one that dial.event.get allows. It is not marked attended: do that with dial.bookings.attendance once it has ended.");
+const alreadyTookPlace = z.boolean().optional().describe("true writes down a visit that has already started or taken place and was never booked, such as a walk-in. Dial emails nobody and schedules nothing. Opening hours, start times and limits still hold, so give the start nearest to the real one that dial.event.get allows. When it stood beside another visit, add besideAnother. It is not marked attended: do that with dial.bookings.attendance once it has ended.");
+const besideAnother = z.boolean().optional().describe("true puts this visit beside another one of the same person on purpose, or writes down that it stood there. Dial shows both as a double place. Without it a taken time is refused, so give it only after that refusal and only when the desk means it. Time held for an offer or a payment, the connected calendar, opening hours and limits still hold for a visit to come.");
 const message = bookingMessageSchema.optional().describe("What this came from: as reference the id of the ticket, conversation or call note, with its tool's name in front, and its https link if that tool gives one. Use the conversation's id rather than one message's, because a mail sent twice has two ids. The owner sees it in the booking's history; the customer never does. One reference makes one booking, whoever reads it and however often. For each further visit the same conversation asks for, add # and a short name, such as #2.");
 const scoped = { hostId: z.never().optional(), teamId: z.never().optional(), refund: z.never().optional() };
 const telling = { ...scoped, notify, message, send: z.literal(false).optional() };
 const create = bookingCreate.extend({ ...telling, requestId: z.never().optional(), idempotencyKey: z.never().optional(),
   attribution: attributionSchema.optional(),
-  belowNotice, alreadyTookPlace, overrideNoticeAndHorizon: z.literal(false).default(false) });
-const move = current.extend({ ...telling, startAt: reschedule.shape.startAt, reason: reschedule.shape.reason, belowNotice, hostException,
+  belowNotice, alreadyTookPlace, besideAnother, overrideNoticeAndHorizon: z.literal(false).default(false) });
+const move = current.extend({ ...telling, startAt: reschedule.shape.startAt, reason: reschedule.shape.reason, belowNotice, besideAnother, hostException,
   toEventTypeId: z.string().length(26).optional().describe("Give the booking to another person: that person's event type, from dial.event.list. Pass the current startAt to keep the time. Leave out to keep the person."),
   inviteeTimezone: reschedule.shape.inviteeTimezone, durationMinutes: reschedule.shape.durationMinutes,
   overridePublishedAvailability: z.literal(false).default(false) });
@@ -47,13 +50,15 @@ const ownerStep = (decideAt: string) => `${ownerQuestion}. They answer the exter
 const receipt = (booking: BookingRecord, ctx: ToolContext, notices?: Record<string, unknown>, more?: Record<string, unknown>) => {
   const { id, state, occurrence, attendance } = booking;
   return { result: { id, state, occurrence: { id: occurrence.id, startAt: occurrence.startAt, endAt: occurrence.endAt },
-    attendance: attendance ? { status: attendance.status, markedAt: attendance.markedAt } : null, ...more, ...(notices ? { notices } : {}), preparedBy: ctx.actor } };
+    attendance: attendance ? { status: attendance.status, markedAt: attendance.markedAt } : null, ...clientWithout(booking.inviteeEmail),
+    ...(booking.beside ? { beside: booking.beside.map(({ id, startAt, endAt }) => ({ id, startAt, endAt })) } : {}), ...more, ...(notices ? { notices } : {}), preparedBy: ctx.actor } };
 };
 
 /** The invitee's own link does the whole change: calendar, notices and reminders. Only an accepted email proves they hold it. */
 const holdsManageLink = (booking: BookingRecord) => booking.deliveries.some(delivery => delivery.kind === "mail_send" &&
   delivery.recipientRole === "invitee" && delivery.noticeKind === "confirmation" && delivery.state === "succeeded" && !delivery.confirmationSuppressed);
 const changeInDial = (booking: BookingRecord, action: "reschedule" | "cancel", stopped: boolean) => {
+  if (noAddress(booking.inviteeEmail)) return `Have the host ${action} the booking in Dial, which updates any connected calendar, and tell the client yourself. ${hearsNothing}`;
   if (stopped) return `Do not write to the invitee. Dial's email to this address is stopped. Have the host ${action} the booking in Dial, which updates any connected calendar and sends the invitee nothing.`;
   const blocked = action === "reschedule" ? booking.changePolicy?.rescheduleReason : booking.changePolicy?.cancellationReason;
   return holdsManageLink(booking) && !blocked
@@ -61,6 +66,7 @@ const changeInDial = (booking: BookingRecord, action: "reschedule" | "cancel", s
     : `Have the host ${action} the booking in Dial, which updates any connected calendar and sends the notices.`;
 };
 const offerInstead = "Send the invitee the time to confirm: dial.booking_links.offer_times with the agreed start, then dial.booking_links.handoff. Add any attribution to that private link as query parameters, such as utm_source. Their confirmation books it with any calendar entry, notices and reminders. Check it with dial.booking_links.outcome.";
+const bookInDial = "Have the host book it in Dial under Create booking, which writes any calendar entry. This client has no email address, so no link can be sent to them: tell them the time yourself.";
 const obligations = {
   calendar: ["calendar_write_required", "Dial must also write this booking to the connected calendar, which this tool never does."],
   webhook: ["webhook_required", "An enabled webhook must also report this booking change, which this tool never does."],
@@ -77,12 +83,16 @@ const unsent = (action: Action, stopped = false, before?: BookingRecord, decideA
       : `Tell the invitee yourself. Dial sends no notice of this change${action === "move" ? " and no reminder for the new time" : ""}.`)
       + (decideAt ? ` Dial sent no mail because company policy has no answer for the external class. ${ownerStep(decideAt)}` : "") };
 };
+/** Nobody tells this client but the caller. The hosts' own mail still goes, unless the call asked for none. */
+const untold = (action: Action, silent: boolean, decideAt?: string) => ({ ...unsent(action, false, undefined, decideAt), hearsNothing,
+  next: `${hearsNothing} Tell the client ${action === "book" ? "the time" : action === "move" ? "the new time" : "that the visit is cancelled"} yourself, by telephone or in person, or ask the desk to.${silent ? "" : " The hosts get their own mail about it."}${decideAt ? ` Dial sent no mail to the hosts either, because company policy has no answer for the external class. ${ownerStep(decideAt)}` : ""}` });
 /** What the committed queue holds for the invitee. Queued mail is not delivered mail. */
 const told = (action: Action, booking: BookingRecord, before: BookingRecord | undefined, mailProblem: string | null, { says, gaps }: ReturnType<typeof mailSays>) => {
   const own = booking.deliveries.filter(delivery => delivery.occurrenceId === booking.occurrence.id && delivery.recipientRole === "invitee");
   const notice = own.find(delivery => delivery.kind === "mail_send" && delivery.noticeKind === noticeKinds[action]);
   if (!notice) return unsent(action, false, before);
-  return { sent: notice.state === "succeeded", queued: true, deliveryId: notice.id,
+  const askedForNone = own.some(delivery => delivery.kind === "reminder" && delivery.lastErrorCode === remindersOff);
+  return { sent: notice.state === "succeeded", queued: true, deliveryId: notice.id, ...(askedForNone ? { remindersOff: "This client asked for no reminders, so none is set." } : {}),
     remindersScheduled: own.some(delivery => delivery.kind === "reminder" && delivery.state === "pending"),
     inviteeHasEarlierConfirmation: Boolean(before && holdsManageLink(before)), contactStopped: false, mailProblem,
     next: mailProblem
@@ -160,13 +170,18 @@ export function bookingActions(services: AppServices, mail?: AgentMail): ToolDef
     return once.filter((_, index) => !stopped[index]);
   };
   /** The booking this conversation already made for this client. Naming it again books and sends nothing. */
-  const madeBefore = async ({ message, email }: Telling & { email: string }) => {
+  const madeBefore = async ({ message, email, name }: Telling & { email?: string; name: string }) => {
     const made = message && await services.bookings.madeFromMessage(message);
-    if (made) requireSameClient(made, email);
+    if (made) requireSameClient(made, email, name);
     return made;
   };
+  /** Where a new booking's client can be written to: nowhere without an address, unless they gave one since. */
+  const inviteeOf = async (email: string | undefined) => {
+    const now = email && (noAddress(email) ? (await services.clients.records.profile(email))?.email : email);
+    return now && !noAddress(now) ? [now] : [];
+  };
   /** The client and guests this call would write to. */
-  const toldOfNew = async (args: z.output<typeof create>) => isSilent(args) || await madeBefore(args) ? [] : reachable([args.email]);
+  const toldOfNew = async (args: z.output<typeof create>) => isSilent(args) || await madeBefore(args) ? [] : reachable(await inviteeOf(args.email));
   const toldOfChange = async (args: z.output<typeof current> & Telling, ctx: ToolContext) => isSilent(args) ? [] : reachable(await bookingRecipients(ctx, (await existing(args, ctx)).booking, true));
   const changeRecipients = async (args: z.output<typeof current> & Telling & { toEventTypeId?: string }, ctx: ToolContext) => {
     const { booking } = await existing(args, ctx), to = args.toEventTypeId ? await services.eventTypes.getEventType(args.toEventTypeId) : undefined;
@@ -191,8 +206,9 @@ export function bookingActions(services: AppServices, mail?: AgentMail): ToolDef
   const notices = async (action: Action, args: Telling, booking: BookingRecord, ctx: ToolContext, before?: BookingRecord) => {
     const stopped = await contactStopped(booking), people = await personNotices(args, booking, before);
     if (!isSilent(args)) mail?.queued();
-    if (args.alreadyTookPlace) return { ...unsent(action, stopped), ...people,
+    if (args.alreadyTookPlace) return { ...unsent(action, stopped), ...people, ...(noAddress(booking.inviteeEmail) ? { hearsNothing } : {}),
       next: "Nobody was emailed and no reminder is set, because the visit had already started. Once it has ended, mark it with dial.bookings.attendance: until then reports count it as unmarked." };
+    if (noAddress(booking.inviteeEmail)) return { ...untold(action, isSilent(args), chosenSilent(args) ? undefined : decideAt), ...people };
     if (isSilent(args) || stopped) return { ...unsent(action, stopped, before, chosenSilent(args) ? undefined : decideAt), ...people };
     const [health, names] = await Promise.all([services.delivery.mailHealth(), clientMailNames(ctx.db, { eventTypeId: booking.eventTypeId ?? null, bookingId: booking.id }, noticeKinds[action])]);
     return { ...told(action, booking, before, health.state === "unhealthy" ? health.reason ?? "unhealthy" : null, mailSays(action, names)), ...people };
@@ -210,16 +226,22 @@ export function bookingActions(services: AppServices, mail?: AgentMail): ToolDef
     return event;
   };
   const nameOf = async (of: { person?: PersonRef }) => (await services.hostProfile.getProfile(of))?.name ?? "the first person";
-  const telltale = (emailed: string[], reminders: boolean) => emailed.length
-    ? `Dial emails ${emailed.join(", ")}${reminders ? " and schedules their reminders" : ""}. No calendar write.` : "No mail or calendar write.";
-  const targetOf = (booking: BookingRecord) => ({ id: booking.id, name: booking.eventTitle, email: booking.inviteeEmail });
+  /** `client` is their address or reference, when it is known. */
+  const telltale = async (emailed: string[], reminders: boolean, client?: string) => {
+    const none = client === undefined || noAddress(client), off = reminders && !none && (await services.clients.records.profile(client))?.remindersOffAt;
+    return [emailed.length ? `Dial emails ${emailed.join(", ")}${reminders && !off && !none ? " and schedules their reminders" : ""}. No calendar write.` : "No mail or calendar write.",
+      ...(off ? ["This client asked for no reminders, so none is set."] : []), ...(none ? [hearsNothing] : [])].join(" ");
+  };
+  const targetOf = (booking: BookingRecord) => bookingTarget(booking, booking.eventTitle);
   const fromMessage = ({ message }: Telling) => message ? [`From message ${message.reference}`] : [];
-  const creation = (args: z.output<typeof create>, ctx: ToolContext) => ({ ...args, attribution: cleanAttribution(args.attribution), operatorId: ctx.person.id });
+  const creation = (args: z.output<typeof create>, ctx: ToolContext) => ({ ...args, email: args.email ?? "", attribution: cleanAttribution(args.attribution), operatorId: ctx.person.id });
+  const insteadFor = (email: string | undefined) => email && !noAddress(email) ? offerInstead : bookInDial;
   /** The same answers whether a booking is refused before the owner is asked or at its write. */
-  const bookingRefused = async (result: Exclude<OperatorBookingCreateResult, { booking: BookingRecord }>, event: EventTypeRecord, startAt: string, ctx: ToolContext) => {
-    if (result.kind === "calendar_unavailable" || result.kind === "slot_taken") await blockedBy(event.id, "created", offerInstead, ctx);
+  const bookingRefused = async (result: Exclude<OperatorBookingCreateResult, { booking: BookingRecord }>, event: EventTypeRecord, { startAt, email, alreadyTookPlace }: z.output<typeof create>, ctx: ToolContext) => {
+    if (result.kind === "calendar_unavailable" || result.kind === "slot_taken") await blockedBy(event.id, "created", insteadFor(email), ctx);
+    if (result.kind === "client_unclear") return clientUnclear(result.sameName);
     if (result.kind === "invalid_answers") return invalidDetails(result.issues, (await services.hostProfile.getProfile(event))?.phoneNumbers);
-    if (result.kind === "slot_invalid") return unavailableTime(result.exclusions, Date.parse(startAt) <= ctx.now());
+    if (result.kind === "slot_invalid") return unavailableTime(result.exclusions, Date.parse(startAt) <= ctx.now(), alreadyTookPlace);
     return refusal(result.kind);
   };
   /** The checks a move meets before its time is looked at. */
@@ -250,23 +272,24 @@ export function bookingActions(services: AppServices, mail?: AgentMail): ToolDef
       authorize: async (args, ctx) => { required(await nativeEvent(ctx.db, args.eventTypeId)); },
       // A new booking is about its time. Named by the event alone, a second client's request would read as replacing the first's.
       target: args => ({ kind: "event_time", id: `${String(args.eventTypeId)} ${String(args.startAt)}` }),
-      classify: async (args, ctx) => scheduling(await recipients(args, ctx, [args.email], [(await services.eventTypes.getEventType(args.eventTypeId))?.person]), "new"),
+      classify: async (args, ctx) => scheduling(await recipients(args, ctx, await inviteeOf(args.email), [(await services.eventTypes.getEventType(args.eventTypeId))?.person]), "new"),
       standing: firstAsk("book", toldOfNew),
       revisionType: "string", revision: async args => (await published(args.eventTypeId)).updatedAt,
       async summary(args, ctx) {
-        const event = await published(args.eventTypeId), target = { id: event.id, name: event.title, email: args.email }, made = await madeBefore(args);
+        const event = await published(args.eventTypeId), [email] = await inviteeOf(args.email), target = { id: event.id, name: event.title, ...(email ? { email } : {}) }, made = await madeBefore(args);
         if (made) return { target, items: [...fromMessage(args), madeWords(made)] };
-        await blockedBy(event.id, "created", offerInstead, ctx);
+        await blockedBy(event.id, "created", insteadFor(args.email), ctx);
         const planned = await services.bookings.draftCreation(creation(args, ctx), grant(ctx, event.id));
-        if (planned.kind !== "ready") throw await bookingRefused(planned, event, args.startAt, ctx);
+        if (planned.kind !== "ready") throw await bookingRefused(planned, event, args, ctx);
         const { draft } = planned, { visit } = draft, source = Object.entries(cleanAttribution(args.attribution));
         return { target, ...await outgoing(ctx, draft, await toldOfNew(args)), items: [
           `${args.alreadyTookPlace ? "Write down a visit that already took place, " : "Book "}${visit.inviteeName} with ${visit.hostName}: ${visitTime(visit)}, ${args.durationMinutes ?? event.durationMinutes} minutes`,
           `Place: ${visit.locationLabel}${visit.locationValue ? `, ${visit.locationValue}` : ""}`,
           ...(args.belowNotice ? [`Inside the event's ${event.minimumNoticeMinutes}-minute notice if need be`] : []),
+          ...(planned.beside ? ["Beside another visit at the same time, on purpose"] : []),
           ...draft.answers.map(({ label, value }) => `${label}: ${Array.isArray(value) ? value.join(", ") : value}`),
           ...fromMessage(args), ...(source.length ? [`Counted in reports under ${source.map(([key, value]) => `${key} ${value}`).join(", ")}`] : []),
-          telltale(await recipients(args, ctx, [args.email], [event.person]), true)] };
+          await telltale(await recipients(args, ctx, await inviteeOf(args.email), [event.person]), true, email)] };
       },
       async run(args, ctx) {
         const event = await published(args.eventTypeId);
@@ -275,7 +298,7 @@ export function bookingActions(services: AppServices, mail?: AgentMail): ToolDef
         if (!("booking" in result)) {
           // Ask only once the guarded write has refused, so a lost answer to this very call still replays its own booking.
           const made = await madeBefore(args);
-          if (!made) throw await bookingRefused(result, event, args.startAt, ctx);
+          if (!made) throw await bookingRefused(result, event, args, ctx);
           const { notices: nothing, more } = alreadyMade(made);
           return receipt(made, ctx, nothing, more);
         }
@@ -298,8 +321,8 @@ export function bookingActions(services: AppServices, mail?: AgentMail): ToolDef
         return { target: targetOf(booking), ...await outgoing(ctx, draft, await toldOfChange(args, ctx)), items: [
           args.startAt === booking.occurrence.startAt ? `Keep ${booking.inviteeName}'s time: ${visitTime(draft.visit)}` : `Move ${booking.inviteeName} from ${visitTime(before)} to ${visitTime(draft.visit)}`,
           ...(args.toEventTypeId ? [`Give it from ${await nameOf(booking)} to ${await nameOf(event)} (${event.title})`] : []),
-          ...pastLimitItem(booking, "reschedule"), ...(args.belowNotice ? ["Inside the event's minimum notice if need be"] : []), ...await reasonShown("move", args, draft, ctx), ...fromMessage(args),
-          telltale(await changeRecipients(args, ctx), true)] };
+          ...pastLimitItem(booking, "reschedule"), ...(args.belowNotice ? ["Inside the event's minimum notice if need be"] : []), ...(planned.beside ? ["Beside another visit at the same time, on purpose"] : []), ...await reasonShown("move", args, draft, ctx), ...fromMessage(args),
+          await telltale(await changeRecipients(args, ctx), true, booking.inviteeEmail)] };
       },
       async run(args, ctx) {
         const { delegated, event } = await moving(args, ctx, true);
@@ -324,7 +347,7 @@ export function bookingActions(services: AppServices, mail?: AgentMail): ToolDef
         const draft = required(await services.bookings.draftCancellation(booking, args.reason));
         return { target: targetOf(booking), ...await outgoing(ctx, draft, await toldOfChange(args, ctx)), items: [
           `Cancel ${booking.inviteeName}'s booking with ${draft.visit.hostName}: ${visitTime(draft.visit)}`, ...pastLimitItem(booking, "cancel"), ...await reasonShown("cancel", args, draft, ctx), ...fromMessage(args),
-          telltale(await changeRecipients(args, ctx), false)] };
+          await telltale(await changeRecipients(args, ctx), false, booking.inviteeEmail)] };
       },
       async run(args, ctx) {
         const delegated = await cancelling(args, ctx, true);

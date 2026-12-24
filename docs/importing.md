@@ -64,7 +64,8 @@ or skipped item. Download its JSON report, validated against
 | Time before or after that runs into a neighbor | Both bookings arrive, as the source holds them |
 | Several invitees (a class) | Not held; the report gives the time to close in Dial before you publish |
 | Past or canceled | Skipped and counted |
-| Overlapping confirmed booking | Rejected, named and timed in host zone |
+| Invitee without an email address | The booking arrives. Dial tells this client nothing, so the report names them: tell them of a change yourself |
+| Overlapping confirmed booking | Rejected, named and timed in host zone. If both visits stand, book this one in Dial beside the other on purpose |
 | Time a customer is paying for, has been offered or has asked for in Dial | Not held, with the reason; a later capture brings it in if the hold ends unused |
 
 Choose a location, zone or skipped event, then preview again. The first preview upload
@@ -121,9 +122,10 @@ now, or as a move would bring it in, with Dial's starting notice, window, limit
 and start step until you set your own.
 
 A booking is judged at the moment it was made, against the visits Dial would have
-held by then. The notice and the booking window hold for clients on your booking
-page. You can book inside them yourself, and your agent can write down a walk-in, so
-a visit refused only for those says that you could still have entered it.
+held by then. The notice, the booking window and the question for an email address
+hold for clients on your booking page. You can book inside and without them yourself,
+and write down a walk-in, so a visit refused only for those says that you could still
+have entered it.
 
 Records that cannot be judged are counted as not known. The files do not hold
 appointments in other calendars, blocked time, earlier opening hours, the old
@@ -161,7 +163,7 @@ future, at either scheduler, with the new capture and lists one difference for e
 | --- | --- |
 | Unchanged | Nothing |
 | Moved at source | Shows both times in your zone. Calendly reschedules by canceling the old event and booking a new one; that new event is listed here, not imported as a second booking. Someone who moved twice is listed once, at the time that stands. Keep the Dial time, reschedule in Bookings (the ordinary reschedule emails the invitee), or have an agent follow the move without an email. |
-| Canceled at source | **Release this time** cancels the Dial booking, frees its time and buffers and records you and the reason in history without emailing the invitee, because Calendly already told them. Or cancel in Bookings, which sends one ordinary cancellation email, or keep it. Keep it when you moved the booking in Dial first and then canceled only its old time at Calendly: releasing it would cancel the new time. |
+| Canceled at source | **Release this time** cancels the Dial booking, frees its time and buffers and records you and the reason in history without emailing the invitee, because Calendly already told whoever has an address there. Or cancel in Bookings, which sends one ordinary cancellation email, or keep it. Keep it when you moved the booking in Dial first and then canceled only its old time at Calendly: releasing it would cancel the new time. |
 | Invitee changed | Keep the Dial booking, or change it in Bookings |
 | No longer in the capture | Keep it, or cancel it in Bookings |
 

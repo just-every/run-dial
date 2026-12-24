@@ -12,6 +12,8 @@ const json = new DatabaseSync(':memory:');
 const confirmation = json.prepare("SELECT CASE WHEN json_type(?1, '$.inviteeConfirmationEnabled') IS NULL THEN json_set(?1, '$.inviteeConfirmationEnabled', json('true')) ELSE ?1 END AS templates_json");
 const invitation = json.prepare("SELECT CASE WHEN json_type(?1, '$.invitationManageLinkEnabled') IS NULL THEN json_set(?1, '$.invitationManageLinkEnabled', json('true')) ELSE ?1 END AS templates_json");
 export const rowUpgrades = {
+  // Every older client had an address, and none had asked for no reminders.
+  'core/0119_clients_without_address.sql': (table, row) => table === 'client_profiles' ? { ...row, reminders_off_at: null } : row,
   // Every amount before currencies was in US dollars.
   'core/0118_payment_currency.sql': (table, row) => ['payment_settings', 'booking_payment_terms', 'payment_products', 'payment_entitlements'].includes(table) ? { ...row, currency: 'usd' }
     : table === 'anonymized_audit' ? { ...row, currency: null } : row,

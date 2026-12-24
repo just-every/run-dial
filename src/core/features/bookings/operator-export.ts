@@ -1,3 +1,4 @@
+import { addressOf } from "../../shared/no-address";
 import { peopleSql, personOfBooking } from "../../shared/people-sql";
 import { operatorBookingWhere, operatorBookingOrder, type OperatorBookingFilters } from "./operator-filters";
 
@@ -7,7 +8,8 @@ export type BookingExportRow = {
   eventTitle: string;
   state: string;
   inviteeName: string;
-  inviteeEmail: string;
+  /** Empty for a client without an email address. */
+  inviteeEmail: string | null;
   hostTimezone: string;
   inviteeTimezone: string;
   startAt: string;
@@ -37,6 +39,7 @@ export async function bookingExportRows(db: D1Database, filters: OperatorBooking
       (SELECT json_extract(a.value_json,'$') FROM booking_answers a WHERE a.booking_id=b.id AND a.question_kind='phone' ORDER BY a.created_at,a.id LIMIT 1) AS inviteePhone,
       attended.status AS attendance, attended.note AS attendanceNote, b.cancelled_reason AS cancelledReason
     FROM bookings b JOIN booking_occurrences o ON ${clause} LEFT JOIN booking_attendance attended ON attended.booking_id=b.id
-    ORDER BY ${operatorBookingOrder(filters)}`).bind(...values).all<BookingExportRow>();
-  return result.results;
+    ORDER BY ${operatorBookingOrder(filters)}`).bind(...values).all<BookingExportRow & { inviteeEmail: string }>();
+  // A sheet that goes to another service names no address where there is none.
+  return result.results.map(row => ({ ...row, inviteeEmail: addressOf(row.inviteeEmail) }));
 }

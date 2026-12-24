@@ -16,7 +16,9 @@ import { normalizePhoneNumber, phoneReading } from "../../shared/phone";
 import type { BookingMessage } from "./messages";
 import { intervalDuration } from "./duration";
 import type { BookingMailDraft } from "../delivery";
-import { belowNoticeNote, createOperatorBooking, planOperatorBooking, recoverOperatorBooking, type OperatorBookingCreateResult } from "./operator-creation";
+import { noAddress } from "../../shared/no-address";
+import { deskPhone } from "./desk-client";
+import { belowNoticeNote, besideNote, createOperatorBooking, planOperatorBooking, recoverOperatorBooking, type OperatorBookingCreateResult } from "./operator-creation";
 import type { OperatorCreationPayload } from "./operator-creation-receipts";
 export type { OperatorBookingCreateResult } from "./operator-creation";
 import type { AvailabilityService } from "../availability";
@@ -49,7 +51,7 @@ const manageTokenLifetimeMs = 90 * 24 * 60 * 60 * 1000;
 /** Money statements of a cancellation commit only with the cancellation that won at `now`. */
 const cancelledAt = (bookingId: string, now: string) => ({ sql: "EXISTS (SELECT 1 FROM bookings WHERE id = ? AND state = 'cancelled' AND cancelled_at = ?)", params: [bookingId, now] });
 
-type OperatorMove = { id: string; operatorId: string; startAt: string; inviteeTimezone: string; reason?: string; overridePublishedAvailability: boolean; durationMinutes?: number; toEventTypeId?: string; belowNotice?: boolean };
+type OperatorMove = { id: string; operatorId: string; startAt: string; inviteeTimezone: string; reason?: string; overridePublishedAvailability: boolean; durationMinutes?: number; toEventTypeId?: string; belowNotice?: boolean; besideAnother?: boolean };
 /** Stands for the private link in a mail that is only shown. It opens nothing. */
 const draftToken = "draft";
 /** Whether a move must reach a calendar entry Dial made or has queued. A moved-in booking has none until Dial first changes it,
@@ -454,6 +456,7 @@ export class BookingsService {
   async requestReschedule(id: string, operatorId: string, input: RescheduleRequestInput) {
     const booking = await this.repository.getById(id), profile = await this.profiles.getProfile(booking);
     if (!booking || !profile) return { kind: "not_found" as const };
+    if (noAddress(booking.inviteeEmail)) return { kind: "no_address" as const };
     if (!booking.eventTypeId || booking.state === "cancelled" || booking.occurrence.startAt <= nowIso()) return { kind: "not_available" as const };
     const storedManageUrl = await this.repository.storedManageUrl(id);
     const token = storedManageUrl ? undefined : createOpaqueToken();
@@ -531,7 +534,7 @@ export class BookingsService {
     const plan = await this.planMove(input, delegation);
     if (plan.kind !== "ready") return plan;
     const { booking, selection, change } = plan, now = nowIso();
-    const note = [change.handover && `From ${change.handover.from} to ${selection.profile.name}.`, input.belowNotice && belowNoticeNote(selection.event, selection.slot.startAt, now)].filter(Boolean).join(" ");
+    const note = [change.handover && `From ${change.handover.from} to ${selection.profile.name}.`, input.belowNotice && belowNoticeNote(selection.event, selection.slot.startAt, now), selection.beside && besideNote()].filter(Boolean).join(" ");
     // An unsent capability has only a hash (for example after move-in). Issue its
     // first deliverable replacement together with the occurrence, never before it.
     const previousTokenId = delegation?.silent ? undefined : await this.repository.getActiveManageTokenId(booking.id);
@@ -545,6 +548,7 @@ export class BookingsService {
       operatorId: input.operatorId,
       reason: [note, input.reason?.trim()].filter(Boolean).join(" ") || undefined,
       handover: change.handover?.event,
+      besideAnother: input.besideAnother,
       selection: { startAt: selection.slot.startAt, endAt: selection.slot.endAt, inviteeTimezone: input.inviteeTimezone },
       hostDate: hostDateForInstant(selection.slot.startAt, selection.profile.timezone),
       hostTimezone: selection.profile.timezone,
@@ -564,7 +568,7 @@ export class BookingsService {
     if (!isIsoInstant(input.startAt) || !isCanonicalIanaTimeZone(input.inviteeTimezone)) return { kind: "invalid_timezone" as const };
     const booking = delegation?.booking ?? await this.repository.getById(input.id);
     if (!booking || !booking.eventTypeId) return { kind: "not_found" as const };
-    const selection = await this.availability.verifyOperatorSelection(input.toEventTypeId ?? booking.eventTypeId, input.startAt, { overrideNoticeAndHorizon: input.overridePublishedAvailability, belowNotice: input.belowNotice, overridePublishedAvailability: input.overridePublishedAvailability }, new Date(), booking.id, input.durationMinutes, booking.durationMinutes);
+    const selection = await this.availability.verifyOperatorSelection(input.toEventTypeId ?? booking.eventTypeId, input.startAt, { overrideNoticeAndHorizon: input.overridePublishedAvailability, belowNotice: input.belowNotice, besideAnother: input.besideAnother, overridePublishedAvailability: input.overridePublishedAvailability }, new Date(), booking.id, input.durationMinutes, booking.durationMinutes);
     if (selection.kind !== "valid") return selection;
     const from = input.toEventTypeId ? await this.profiles.getProfile(booking) : undefined;
     const handover = input.toEventTypeId ? placeAfterHandover(selection.event, booking) : undefined;
@@ -583,8 +587,9 @@ export class BookingsService {
     const visit = { eventTypeId: event.id, eventTitle: event.title, inviteeName: invitee.name, hostName: profile.name, inviteeTimezone, hostTimezone: profile.timezone,
       lockedTimezone: event.bookingPolicy?.lockedTimezone ?? null, startAt, endAt, locationType: event.locationType, locationLabel: event.locationLabel, locationValue: event.locationValue, meetingUrl: null };
     const answers = event.questions.flatMap(({ key, label }) => key && invitee.answers[key] !== undefined ? [{ key, label, value: invitee.answers[key] }] : []);
+    if (invitee.phone) answers.push({ key: deskPhone.key, label: deskPhone.label, value: invitee.phone });
     const emails = await this.confirmationEmails({ profile, event, invitee, startAt, endAt, inviteeTimezone, browserTimezone: null, manageToken: draftToken, bookingId: draftToken, calendarRequired });
-    return { kind: "ready" as const, draft: { emails, visit, answers, bookingId: null, manageUrl: this.draftManageUrl() } };
+    return { kind: "ready" as const, draft: { emails, visit, answers, bookingId: null, manageUrl: this.draftManageUrl() }, beside: plan.selection.beside };
   }
 
   async draftMove(input: OperatorMove, delegation: BookingDelegation & { booking: BookingRecord }) {
@@ -593,7 +598,7 @@ export class BookingsService {
     const { booking, selection: { profile, slot }, change } = plan, manageUrl = this.draftManageUrl(), to = change.handover?.event;
     const visit = { ...visitOf(booking, profile), ...slot, inviteeTimezone: input.inviteeTimezone, ...(to ? { eventTypeId: to.id, eventTitle: to.title, hostTimezone: profile.timezone,
       locationType: to.locationType, locationLabel: to.locationLabel, locationValue: to.locationValue } : {}) };
-    return { kind: "ready" as const, draft: { emails: await this.changeEmails(profile, booking, "booking_changed", input.reason, { ...change, manageUrl }), visit, answers: booking.answers, bookingId: booking.id, manageUrl } };
+    return { kind: "ready" as const, draft: { emails: await this.changeEmails(profile, booking, "booking_changed", input.reason, { ...change, manageUrl }), visit, answers: booking.answers, bookingId: booking.id, manageUrl }, beside: plan.selection.beside };
   }
 
   async draftCancellation(booking: BookingRecord, reason?: string): Promise<BookingMailDraft | undefined> {
@@ -869,6 +874,8 @@ export class BookingsService {
   /** An added person hears about their own booking in the hosts' words, once, at the address recorded for them.
    * An address that already gets this news as an operator, the invitee or a guest is not written to again. */
   private async withPerson(emails: BookingEmail[], person: PersonRef | undefined, mail: () => Pick<BookingEmail, "subject" | "text" | "html" | "mailTemplate" | "handedOver">): Promise<BookingEmail[]> {
+    // A client who gave no address is written to by nobody. Everybody else still hears.
+    emails = emails.filter(email => !noAddress(email.to));
     const to = person && (await this.profiles.people.mailbox(person.id))?.email;
     if (!person || !to || emails.some(email => email.to.trim().toLowerCase() === to.toLowerCase())) return emails;
     return [...emails, { to, personAccess: { id: person.id }, recipientRole: "operator", ...mail() }];
@@ -883,7 +890,7 @@ export class BookingsService {
     if (!changed && !inviteeManageUrl) throw new Error("Missing invitee manage capability for reschedule notification");
     const startAt = change.newStartAt ?? booking.occurrence.startAt;
     const endAt = change.newEndAt ?? booking.occurrence.endAt;
-    const untold = Boolean(normalizedReason) && change.actor === "an operator"
+    const untold = Boolean(normalizedReason) && change.actor === "an operator" && !noAddress(booking.inviteeEmail)
       && await this.repository.reasonUntold(booking.inviteeEmail, { eventTypeId: to?.id ?? booking.eventTypeId ?? null, bookingId: booking.id }, changed ? "cancellation" : "reschedule");
     const mailDetails = {
       lockedTimezone: booking.lockedTimezone, browserTimezone: booking.browserTimezone,

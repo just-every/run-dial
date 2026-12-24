@@ -10,7 +10,7 @@ import { linkOpportunity, opportunityBookings } from "../core/features/bookings/
 import { hostDateFilterBounds } from "../core/features/bookings/operator-date-filters";
 import { bookingApprovalTools } from "./booking-approvals";
 import { bookingCalendarTools } from "./booking-calendar";
-import { bookingReadClass,bookingResult } from "./booking-native-state";
+import { bookingReadClass,bookingResult,bookingTarget } from "./booking-native-state";
 import { bookingChangeList,bookingId,bookingList,bookingOpportunity } from "./booking-schemas";
 import { deliveryTools } from "./delivery-tools";
 import { deskMoneyTools } from "./desk-money";
@@ -93,7 +93,7 @@ export function bookingTools(services: AppServices, mail?: AgentMail): ToolDefin
       classify: () => [...standard(), ...bookingReadClass()],
       summary: async args => {
         const booking = required(await services.bookings.getForOperator(args.id));
-        return { target: { id: booking.id, name: resourceText(booking.eventTitle), email: booking.inviteeEmail },
+        return { target: bookingTarget(booking, resourceText(booking.eventTitle)),
           items: [args.opportunityId ? `Link to ${args.installationId}/${args.opportunityId}` : "Withdraw the current link", args.supersedes ? `Replaces ${args.supersedes}` : "First link"] };
       },
       async run(args, ctx) {

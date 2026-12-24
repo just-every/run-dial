@@ -34,7 +34,7 @@ const keyed = `availability.capacity availability.choose_event_hours availabilit
   move_in.apply move_in.settle move_in.undo payments.booking_money payments.price_get payments.price_set payments.terms_get payments.terms_set
   polls.close polls.grants polls.read polls.set_tally requests.read delivery.list`.split(/\s+/);
 const wholeDial = `accounting.csv accounting.reconciliation accounting.status bookings.to_bill calendar.disconnect calendar.grants calendar.health calendar.list calendar.select calendar.setup
-  clients.add_field clients.add_note clients.history clients.list clients.merge clients.stop custom_fields.create custom_fields.list custom_fields.read custom_fields.remove custom_fields.set
+  clients.add_field clients.add_note clients.history clients.list clients.merge clients.reminders clients.set_email clients.stop custom_fields.create custom_fields.list custom_fields.read custom_fields.remove custom_fields.set
   desk_money.list delivery.check delivery.health delivery.preferences_read delivery.preferences_update entitlements.list entitlements.product_define entitlements.products events.list
   move_in.status notices.status outside.list payments.settings_get payments.settings_set people.add people.list shared_pages.list shared_pages.remove shared_pages.save
   site_look.apply site_look.change site_look.clear site_look.read stops.read stops.take`.split(/\s+/);

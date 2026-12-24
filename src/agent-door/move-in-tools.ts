@@ -4,6 +4,7 @@ import type { ToolContext, ToolDefinition } from "../../modules/agent-door/types
 import type { AppServices } from "../core/app/services";
 import { moveInChoices, moveInLocation } from "../core/features/move-in";
 import { hostDateSchema } from "../core/shared/scheduling";
+import { clientWithout } from "./booking-native-state";
 import { live, nativeTool, objectOutput, required, standard } from "./native-tool";
 import { resourceText } from "./resource-definition";
 import { personInput, type Whose } from "./whose";
@@ -139,7 +140,7 @@ export function moveInTools(services: AppServices): ToolDefinition[] {
     }),
     nativeTool({
       name: "dial.move_in.settle", title: "Settle a difference with the old scheduler", scope, readOnly: false,
-      description: "Settle one open difference from dial.move_in.status. follow takes the new time of a booking the old scheduler moved. release cancels a booking in Dial that the old scheduler cancelled, and frees its time. keep leaves the Dial booking as it is: use it when the booking was first moved in Dial, so that startAt differs from originalStartAt, and only its old time was then cancelled there. None writes to the invitee, because the old scheduler already told them.",
+      description: "Settle one open difference from dial.move_in.status. follow takes the new time of a booking the old scheduler moved. release cancels a booking in Dial that the old scheduler cancelled, and frees its time. keep leaves the Dial booking as it is: use it when the booking was first moved in Dial, so that startAt differs from originalStartAt, and only its old time was then cancelled there. None writes to the invitee, because the old scheduler already told them. It cannot have told a client without an email address: then the answer carries hearsNothing, and somebody has to tell them.",
       input: z.object({ bookingId: z.string().length(26), action: z.enum(["follow", "release", "keep"]) }).strict(),
       outputSchema: objectOutput, classes: ["live", "sensitive"], clauses: [...clauses, "BOOK-010"], classify: () => [live("Dial bookings"), sensitive()],
       target: args => ({ kind: "booking", id: String(args.bookingId) }),
@@ -153,18 +154,18 @@ export function moveInTools(services: AppServices): ToolDefinition[] {
         const mismatch = (next: string) => new ToolRefusal("action_mismatch", `This booking is ${kind.replace("_", " ")} at the old scheduler, so ${args.action} does not fit.`, { next });
         if (args.action === "follow") {
           if (kind !== "moved" || !sourceStartAt || !sourceEndAt) throw mismatch(kind === "cancelled" ? "Use release or keep." : "Use keep, or have the host change the booking in Dial.");
-          if (!await bookings.followImported(args.bookingId, { startAt: sourceStartAt, endAt: sourceEndAt }, "Moved at the old scheduler, which already told the invitee; followed in Dial without an email.", ctx))
+          if (!await bookings.followImported(args.bookingId, { startAt: sourceStartAt, endAt: sourceEndAt }, "Moved at the old scheduler; followed in Dial without an email.", ctx))
             throw new ToolRefusal("slot_taken", "Dial cannot take the old scheduler's new time without a clash, or Dial has already written to this invitee about the booking.", {
               next: `Look for another booking at ${sourceStartAt} with dial.bookings.list. If that one is under openDifferences too, settle it first. Otherwise move it, or have the host agree a time with this invitee.`,
             });
         } else if (args.action === "release") {
           if (kind !== "cancelled") throw mismatch(kind === "moved" ? "Use follow or keep." : "Use keep, or have the host change the booking in Dial.");
           if (!await moveIn.releasable(args.bookingId)) throw mismatch("Read dial.move_in.status again.");
-          required(await bookings.releaseImported(args.bookingId, ctx.person.id, "Cancelled at the source scheduler, which already told the invitee; released in Dial without an email.", ctx));
+          required(await bookings.releaseImported(args.bookingId, ctx.person.id, "Cancelled at the source scheduler; released in Dial without an email.", ctx));
           await moveIn.released(args.bookingId);
         } else await moveIn.keep(args.bookingId);
         const booking = required(await bookings.getForOperator(args.bookingId));
-        return { result: { bookingId: booking.id, action: args.action, state: booking.state, startAt: booking.occurrence.startAt, endAt: booking.occurrence.endAt, sent: false } };
+        return { result: { bookingId: booking.id, action: args.action, state: booking.state, startAt: booking.occurrence.startAt, endAt: booking.occurrence.endAt, sent: false, ...clientWithout(booking.inviteeEmail) } };
       },
     }),
     nativeTool({

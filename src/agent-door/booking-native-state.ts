@@ -1,6 +1,7 @@
 import type { AppServices } from "../core/app/services";
 import type { BookingRecord } from "../core/features/bookings/types";
 import { currencyCode, type Currency } from "../core/shared/currency";
+import { addressOf, hearsNothing, noAddress } from "../core/shared/no-address";
 import { stableJson } from "../core/shared/stable-json";
 import { safeBooking } from "./resource-bookings";
 import { resourceText } from "./resource-definition";
@@ -11,6 +12,11 @@ export async function stateDigest(value: unknown): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(stableJson(value)));
   return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
 }
+
+/** A booking as an approval names it. Without an address the owner reads the name alone, and nobody is shown as written to. */
+export const bookingTarget = ({ id, inviteeEmail }: BookingRecord, name: string) => ({ id, name, ...(addressOf(inviteeEmail) ? { email: inviteeEmail } : {}) });
+/** How an agent names a client without an address in the next call, and what it must not assume. */
+export const clientWithout = (email: string) => noAddress(email) ? { client: email, hearsNothing } : {};
 
 export const bookingReadClass = (records = 1): ClassAndFacts[] => [{ class: "sensitive", facts: { measure: records, kind: "booking_records" } }];
 /** Money in its own currency: the shared policy counts a limit only for the currency the limit names. */
@@ -31,7 +37,7 @@ export async function bookingRecipients(ctx: ToolContext, booking: BookingRecord
     inviteeOnly ? Promise.resolve([]) : hostRecipients(ctx),
     ctx.db.prepare("SELECT email FROM booking_guests WHERE booking_id=? ORDER BY email").bind(booking.id).all<{ email: string }>(),
   ]);
-  return [booking.inviteeEmail, ...guests.results.map(guest => guest.email), ...hosts.filter(host => !host.bookingMailMuted).map(host => host.email)];
+  return [...noAddress(booking.inviteeEmail) ? [] : [booking.inviteeEmail], ...guests.results.map(guest => guest.email), ...hosts.filter(host => !host.bookingMailMuted).map(host => host.email)];
 }
 
 export function bookingResult(booking: BookingRecord) {

@@ -4,6 +4,7 @@ import { recordId } from "../../../app/record-id";
 import { useRecordRead } from "../../../app/use-record-read";
 import { WorkspaceLoadState } from "../../../app/ui/route-load-error";
 import { noticeClassName } from "../../../app/ui/primitives";
+import { noAddress } from "../../../shared/no-address";
 import type { BookingRecord } from "../types";
 import { BookingDetail } from "./booking-detail";
 
@@ -42,7 +43,7 @@ export function BookingRecordPage({ read, back, onIndexChanged, onErased }: { re
     if (reason === null) return;
     const response = await api.api.app.bookings[":id"].cancel.$post({ param: { id }, json: reason ? { reason } : {} });
     if (!response.ok) { setNotice(await errorMessage(response)); return; }
-    await changed("Booking cancelled and delivery updates queued.", true);
+    await changed(read.data && noAddress(read.data.inviteeEmail) ? "Booking cancelled. This client hears nothing from Dial, so tell them yourself." : "Booking cancelled and delivery updates queued.", true);
   }
   async function attendance(id: string, status: "attended" | "no_show", note: string) {
     const response = await api.api.app.bookings[":id"].attendance.$post({ param: { id }, json: { status, note } });

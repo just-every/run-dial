@@ -530,7 +530,7 @@ Gap: Role refusals carried by `OPER-001`.
 
 BOOK-012 is done: Operator-created booking.
 
-Evidence: `tests/operator-creation-recovery.test.mjs`, `tests/operator-temporal.test.mjs`
+Evidence: `tests/operator-creation-recovery.test.mjs`, `tests/operator-temporal.test.mjs`, `tests/agent-door/clients-without-address.test.mjs`
 
 Gap: Role refusals carried by `OPER-001`.
 

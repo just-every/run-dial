@@ -1,16 +1,19 @@
 import type { SourceData } from './source';
 import { stableId } from './model';
+import { noAddressSql } from '../../shared/no-address';
+import { sourceClient } from './source-client';
 import type { differenceKinds } from './report-schema';
 
 export type DifferenceKind=typeof differenceKinds[number];
 /** An imported booking as Dial holds it now, with the times it was imported at. */
-export type ImportedBooking={id:string;state:string;startAt:string;originalStartAt:string;originalEndAt:string;inviteeEmail:string};
+export type ImportedBooking={id:string;state:string;startAt:string;originalStartAt:string;originalEndAt:string;inviteeEmail:string;/** The reference they moved in under, when they have given an address since. */references:string};
 /** Opaque Dial booking ids and source instants only: no personal data in the plan. */
 export type SourceDifference={bookingId:string;kind:DifferenceKind;sourceStartAt:string|null;sourceEndAt:string|null};
 
 /** The bookings that came with one old account: a capture of another account says nothing about them. */
 export async function importedBookings(db:D1Database,account:string):Promise<ImportedBooking[]>{
- return (await db.prepare(`SELECT b.id,b.state,b.invitee_email AS inviteeEmail,current.start_at AS startAt,original.start_at AS originalStartAt,original.end_at AS originalEndAt
+ return (await db.prepare(`SELECT b.id,b.state,b.invitee_email AS inviteeEmail,current.start_at AS startAt,original.start_at AS originalStartAt,original.end_at AS originalEndAt,
+   (SELECT json_group_array(known.email) FROM client_aliases given JOIN client_aliases known ON known.client_id=given.client_id WHERE given.email=b.invitee_email_folded AND ${noAddressSql('known.email')}) AS "references"
   FROM move_in_targets t JOIN bookings b ON b.id=t.id
   JOIN booking_occurrences current ON current.id=b.current_occurrence_id
   JOIN booking_occurrences original ON original.booking_id=b.id AND original.sequence=0
@@ -52,7 +55,7 @@ export function sourceDifferences(data:SourceData,imported:ImportedBooking[],asO
   const active=data.invitees.filter(invitee=>invitee.event===raw.uri&&invitee.status==='active');
   if(raw.status!=='active'||!active.length){add('cancelled');continue;}
   if(iso(raw.start_time)!==iso(booking.originalStartAt)||iso(raw.end_time)!==iso(booking.originalEndAt)){add('moved',raw.start_time,raw.end_time);continue;}
-  add(active.length!==1||active[0].email.trim().toLowerCase()!==booking.inviteeEmail.trim().toLowerCase()?'invitee_changed':'unchanged');
+  add(active.length!==1||![booking.inviteeEmail.trim().toLowerCase(),...JSON.parse(booking.references) as string[]].includes(sourceClient(active[0],raw).toLowerCase())?'invitee_changed':'unchanged');
  }
  return {differences,rescheduleTargets};
 }

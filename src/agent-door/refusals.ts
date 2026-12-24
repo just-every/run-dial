@@ -1,5 +1,6 @@
 import { ToolRefusal } from "../../modules/agent-door/errors.ts";
 import { issueText, type FieldIssue } from "../core/shared/field-issues";
+import type { SameName } from "../core/features/bookings/desk-client";
 import type { PhoneReading } from "../core/shared/phone";
 import { resourceText } from "./resource-definition";
 
@@ -25,7 +26,7 @@ const answers = {
   revision_conflict: ["The booking has changed since it was read.", "Read dial.bookings.read again and check the current occurrence and attendance mark before making changes."],
   payment_required: ["This booking needs payment handling that this tool cannot perform.", "Leave the payment and booking change to an authorised person in Dial."],
   not_available: ["This booking cannot be changed through this tool in its current state.", "Check the occurrence and open requests with dial.bookings.read, then refer the change to the host."],
-  moved_in_booking: ["This booking moved in from another scheduler, which still owns the invitee's confirmation, change link and reminders.", "Have the invitee or host change it there with the original link. Then take a new capture, bring it in with dial.move_in.preview and settle the difference with dial.move_in.settle. If the old scheduler is closed, the host changes it in Dial, which emails the invitee."],
+  moved_in_booking: ["This booking moved in from another scheduler, which still owns the invitee's confirmation, change link and reminders.", "Have the invitee or host change it there with the original link. Then take a new capture, bring it in with dial.move_in.preview and settle the difference with dial.move_in.settle. If the old scheduler is closed, the host changes it in Dial, which emails the invitee if Dial has an address for them."],
   policy_blocked: ["The event's booking policy prevents this change.", "Check the change limits with dial.event.get_policy and leave any exception to the host."],
   invalid_timezone: ["The booking time or invitee time zone is invalid.", "Use a UTC startAt and a canonical IANA inviteeTimezone."],
   slot_invalid: ["The requested time does not meet the event's availability rules.", "Use dial.availability.diagnose to check the time and dial.availability.slots to find alternatives."],
@@ -41,6 +42,10 @@ const answers = {
   invalid_period: ["The report starts after its end date.", "Use a fromDate on or before throughDate in the host's time zone."],
   teammate_address: ["This address belongs to a teammate in this workspace.", "Check the address. A teammate manages their own notifications in Dial."],
   association_conflict: ["The booking already has a different current link, or cannot be linked.", "Read opportunityAssociation with dial.bookings.outcomes. To change or withdraw it, repeat with its id as supersedes and its installationId."],
+  unknown_client: ["Dial has no client with this reference. They may have been erased, and an erased client does not come back. Nothing was booked.", "Look for the client with dial.bookings.list and their name or telephone number. For somebody new, leave email out."],
+  no_address: ["This client has no email address, so Dial writes nothing to them already.", "If they want no contact at all, write that down with dial.clients.add_note, so that nobody rings them."],
+  client_has_address: ["This client already has an email address. Nothing was changed.", "Read it with dial.clients.history. When a client changes to another address, book the next visit with the new one and join the two with dial.clients.merge."],
+  address_in_use: ["Another client in Dial already has this address. Nothing was changed, because two people in one household may share one.", "Compare the two with dial.clients.history. If they are the same person, join them with dial.clients.merge. If not, leave this client without an address."],
   client_not_found: ["The client is unavailable to this host.", "Check the current client and any merged aliases with dial.clients.list."],
   client_identical: ["Both addresses identify the same client.", "Use dial.clients.list to verify that the source and target are distinct clients."],
   field_not_found: ["The custom field is unavailable for this record.", "Check the entity and field ID with dial.custom_fields.list."],
@@ -61,9 +66,20 @@ export function invalidDetails(issues: FieldIssue[], phone: PhoneReading | undef
     next: `Correct ${issues.map(issue => issue.field).join(", ")} and book again; nothing was booked. dial.event.get lists the questions, answers and locations.${howRead}` });
 }
 
-/** Which rules the time breaks. The minimum notice alone is one the desk may go below on purpose. */
-export function unavailableTime(reasons: string[], passed: boolean) {
+/** Others already have this name. Joining two people on a name would show one of them the other's history. */
+export function clientUnclear(sameName: SameName[]) {
+  return new ToolRefusal("client_unclear", "Another client already has this name, and without an email address Dial cannot tell whether this is the same person. Nothing was booked.", {
+    field: "email", sameName: sameName.map(({ client, name, phone, visits, lastVisit }) => ({ client, name: resourceText(name), phone, visits, lastVisit })),
+    next: "Compare the telephone number and last visit in sameName, and ask if you are not sure. If it is one of them, book again with their client value as email. If it is somebody new, book again with newClient true and their telephone number as phone." });
+}
+
+/** Which rules the time breaks. The minimum notice alone is one the desk may go below on purpose, and so is a time another visit has. */
+export function unavailableTime(reasons: string[], passed: boolean, tookPlace = false) {
   const [message, next] = answers.slot_invalid;
+  const taken = reasons.includes("dial_booking") && reasons.every(reason => ["dial_booking", "buffer", ...tookPlace ? ["calendar_busy"] : []].includes(reason));
+  if (taken && (tookPlace || !passed)) return new ToolRefusal("slot_invalid", "Another visit stands at this time. Nothing was changed.", { reasons, next: tookPlace
+    ? "Check with dial.bookings.list that this visit is not already written down. If both really took place, repeat the call with besideAnother true."
+    : "Find a free time with dial.availability.slots. Only when the desk wants two visits side by side on purpose, repeat the call with besideAnother true: Dial then shows both as a double place." });
   if (passed && reasons.includes("minimum_notice")) return new ToolRefusal("slot_invalid", "This time has already passed, so nobody can be booked into it.", { reasons,
     next: "Find a time still to come with dial.availability.slots. If the visit already took place, such as a walk-in, write it down with dial.bookings.create and alreadyTookPlace true." });
   return new ToolRefusal("slot_invalid", message, { reasons, next: reasons.length === 1 && reasons[0] === "minimum_notice"

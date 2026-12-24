@@ -7,6 +7,7 @@ import { createDatabase } from "../../platform/db/client";
 import { deliveryOutbox, operatorDeliveryPreferences, providerConnectionHealth, providerWebhookEvents } from "../../platform/db/provider-schema";
 import { operators } from "../../platform/db/schema";
 import { createId, nowIso } from "../../shared/ids";
+import { noAddress } from "../../shared/no-address";
 import { isPerson, peopleSql, personOfBooking } from "../../shared/people-sql";
 import { bookingLinkReadyMail, type BookingMailDetails } from "./booking-mails";
 import { approvalMail, type WaitingApproval } from "./approval-mails";
@@ -363,7 +364,7 @@ export class DeliveryRepository {
           hostTimezone: string; inviteeTimezone: string; lockedTimezone: string | null; browserTimezone: string | null; locationType: string; locationLabel: string; locationValue: string;
           manageUrl: string | null;
         }>();
-      const current = snapshot && snapshot.currentOccurrenceId === record.occurrenceId && snapshot.occurrenceIsCurrent === 1
+      const current = snapshot && !noAddress(snapshot.inviteeEmail) && snapshot.currentOccurrenceId === record.occurrenceId && snapshot.occurrenceIsCurrent === 1
         && (snapshot.state === "confirmed" || snapshot.state === "rescheduled");
       // This single read binds current-state and mail facts to one database snapshot.
       // If a reschedule or cancellation lands after it, the final write guards below

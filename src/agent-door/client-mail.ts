@@ -20,6 +20,8 @@ export function firstAsk<Args>(action: keyof typeof kinds, reached: (args: Args,
 /** The exact words that would go out, and to whom. Hosts read their own copy, so they are named beside it instead. */
 export async function outgoing(ctx: ToolContext, draft: BookingMailDraft, reached: string[]): Promise<Pick<ApprovalSummary, "text" | "recipients">> {
   if (!reached.length) return {};
+  // Only the guests of a client who has no address are written to. They get Dial's own short notice.
+  if (!draft.emails.some(email => email.recipientRole === "invitee" && !email.guest)) return { recipients: reached };
   const { client, guests } = await clientMailPreview(ctx.db, draft), written = ({ subject, text }: typeof client) => `Subject: ${subject}\n\n${text}`;
   const to = draft.emails.filter(email => email.recipientRole === "invitee" && reached.some(address => address.toLowerCase() === email.to.toLowerCase()));
   return { recipients: reached, text: [...(to.some(email => !email.guest) ? [written(client)] : []),

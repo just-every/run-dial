@@ -68,7 +68,7 @@ export function PersonErasureCard() {
 
   return <Card className="p-5 sm:p-6 xl:col-span-2">
     <SectionHeading icon="people" title="Erase personal data" />
-    <p className="mt-3 text-sm leading-6 text-soft">Preview an email’s bookings and availability requests, then permanently erase them and their personal data. Calendar cleanup is tracked separately.</p>
+    <p className="mt-3 text-sm leading-6 text-soft">Preview an email’s bookings and availability requests, then permanently erase them and their personal data. Calendar cleanup is tracked separately. For a client without an email address, enter the reference on their page under Clients.</p>
     {error ? <p id={errorId} role="alert" className={noticeClassName("error", "mt-3")}>{error}</p> : null}
     <form onSubmit={inspect} aria-busy={working} className="mt-5 grid gap-3 sm:grid-cols-[1fr_auto]">
       <label className="grid gap-2 text-sm font-[650]">Person’s email

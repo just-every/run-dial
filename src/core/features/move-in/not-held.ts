@@ -3,7 +3,7 @@ import { stableId } from './model';
 
 const mark='#waiting-';
 /** The name a capture saves a coming booking under when Dial cannot hold it. Saved under its own, no later capture could
- * bring it in once its client has an address or its time is free. */
+ * bring it in once its time is free. */
 export const waitingName=(sourceId:string,review:string)=>`${sourceId}${mark}${review.slice(0,16)}`;
 /** The booking's own name at the old service, whichever name a capture saved it under. */
 export const ownName=(sourceId:string)=>sourceId.split(mark)[0];

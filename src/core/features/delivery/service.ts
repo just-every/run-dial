@@ -18,6 +18,7 @@ import { formatMoney } from "../../shared/currency";
 import { escapeHtml, inviteeCalendarUrl, renderBrandedMail, validateMailUrl, type BrandedMailInput } from "./branded-layout";
 import { hashToken } from "../../platform/auth/tokens";
 import { isMessageRefusal } from "../../shared/mail-refusals";
+import { addressOf, noAddress } from "../../shared/no-address";
 import { RELAY_STOPS, type LetterStops } from "../public-abuse";
 import { isLetter } from "./letters";
 
@@ -265,7 +266,8 @@ export class ProviderDeliveryService {
       }
     }
     const message = toMailMessage(frozen ?? { ...payload, kind: answerKind(record, payload) }, providerKey);
-    if (!message) throw new ProviderFailure("invalid_delivery_payload", false);
+    // The store takes no mail for a client without an address. This is the last look before anything is sent.
+    if (!message || noAddress(message.to)) throw new ProviderFailure("invalid_delivery_payload", false);
     if (payload.messageKind === "workflow" && (typeof payload.workflowId !== "string" || typeof payload.workflowVersion !== "number"
       || typeof payload.workflowCreatorId !== "string"
       || !await this.repository.workflowMailAuthorized(payload.workflowId,payload.workflowVersion,payload.workflowCreatorId,record))) {
@@ -366,7 +368,7 @@ function calendarEventFrom(payload: Record<string, unknown>, record: DeliveryOut
     startAt,
     endAt,
     timeZone,
-    inviteeEmail,
+    inviteeEmail: addressOf(inviteeEmail) ?? undefined,
     requestGoogleMeet,
   };
 }

@@ -98,7 +98,7 @@ export class AvailabilityService {
    * BOOK-009 separately opts a reschedule out of published windows. Neither
    * path can bypass a busy interval, internal claim, buffer, or host-day cap.
    */
-  async verifyOperatorSelection(eventTypeId: string, startAt: string, options: { overrideNoticeAndHorizon: boolean; belowNotice?: boolean; overridePublishedAvailability?: boolean }, now = new Date(), excludedBookingId?: string, durationMinutes?: number, retainedDurationMinutes?: number, excludedLinkId?: string) {
+  async verifyOperatorSelection(eventTypeId: string, startAt: string, options: { overrideNoticeAndHorizon: boolean; belowNotice?: boolean; besideAnother?: boolean; overridePublishedAvailability?: boolean }, now = new Date(), excludedBookingId?: string, durationMinutes?: number, retainedDurationMinutes?: number, excludedLinkId?: string) {
     if (!hasSupportedInstantPrecision(startAt)) return { kind: "slot_invalid" as const, exclusions: ["start_increment" as const] };
     const event = await this.eventTypes.getEventType(eventTypeId), profile = await this.profiles.getProfile(event);
     if (!profile || !event) return { kind: "not_found" as const };
@@ -109,7 +109,9 @@ export class AvailabilityService {
     const loaded = await this.loadInput({ ...effectiveEvent, ...(excludedLinkId ? { bookingLink: {id:excludedLinkId,kind:"single_use" as const,expiresAt:new Date(now.getTime()+1).toISOString()} } : {}) }, profile.timezone, hostDate, 1, now, "fresh", options, excludedBookingId);
     if (!loaded) return { kind: "calendar_unavailable" as const };
     const slot = listAvailableSlots(loaded.input).find((candidate) => Date.parse(candidate.startAt) === Date.parse(startAt));
-    return slot ? { kind: "valid" as const, profile, event: effectiveEvent, slot, calendarRequired: loaded.calendarRequired }
+    // Whether the time really is taken, so that the record never calls a free time a double one.
+    const beside = Boolean(slot && options.besideAnother) && !listAvailableSlots({ ...loaded.input, constraints: { ...loaded.input.constraints, besideAnother: false } }).some(({ startAt }) => startAt === slot!.startAt);
+    return slot ? { kind: "valid" as const, profile, event: effectiveEvent, slot, calendarRequired: loaded.calendarRequired, beside }
       : { kind: "slot_invalid" as const, exclusions: diagnoseAvailability(loaded.input, startAt, now).exclusions };
   }
 

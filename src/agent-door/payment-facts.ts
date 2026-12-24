@@ -5,6 +5,7 @@ import type { BookingMoney } from "../core/features/payments/money-service";
 import { AccountingFailure } from "../core/features/payments/accounting-types";
 import { NoticeFailure } from "../core/features/workspace-notices/types";
 import { receiptOperators } from "../core/features/payments/receipts";
+import { noAddress } from "../core/shared/no-address";
 import { required, type ClassAndFacts } from "./native-tool";
 
 export const financial = (records: number): ClassAndFacts => ({ class: "sensitive", facts: { measure: records, kind: "financial" } });
@@ -56,7 +57,7 @@ export async function moneyRevision(services: AppServices, id: string) {
 
 export async function feeRecipients(services: AppServices, db: D1Database, id: string) {
   const booking = await paymentBooking(services, id);
-  return [...new Set([booking.inviteeEmail, ...(await receiptOperators(db)).map(operator => operator.email)])];
+  return [...new Set([...noAddress(booking.inviteeEmail) ? [] : [booking.inviteeEmail], ...(await receiptOperators(db)).map(operator => operator.email)])];
 }
 
 export async function paymentCommand<T>(command: () => Promise<T>): Promise<T> {

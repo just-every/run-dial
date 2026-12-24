@@ -1,5 +1,6 @@
 import { spanishConfirmationMail, type ConfirmationLanguage } from "../locales";
 import { calendarStatus } from "../../shared/booking-status";
+import { nameAndAddress } from "../../shared/no-address";
 import { inviteeCalendarUrl, renderBrandedMail, type BrandedMailAction, type BrandedMailFact, type BrandedMailInput } from "./branded-layout";
 import { mailJoinActions } from "./mail-action-url";
 import { bookingTimeFacts, previousBookingTimeFacts, timeFactsText } from "./booking-mail-times";
@@ -96,7 +97,7 @@ export function bookingConfirmationMail(input: BookingMailDetails & {
     ...(input.recipientRole === "operator" ? [{ label: "Calendar setup", value: calendarStatus(input.calendarState) }] : []),
     ...input.answers.map(({ label, value }) => ({ label, value })),
   ];
-  if (input.recipientRole === "operator") facts.push({ label: "Invitee", value: `${input.inviteeName} <${input.inviteeEmail}>` });
+  if (input.recipientRole === "operator") facts.push({ label: "Invitee", value: nameAndAddress(input.inviteeName, input.inviteeEmail) });
   const actions = joinAction(input);
   if (input.recipientRole === "invitee" && input.manageUrl) {
     actions.push({ label: "Manage booking", href: input.manageUrl });
@@ -108,7 +109,7 @@ export function bookingConfirmationMail(input: BookingMailDetails & {
   const summary = `${titleWithHost(input)}\n${timeFactsText(timeFacts)}\nDuration: ${input.durationMinutes} minutes${paymentText(input)}\nLocation: ${bookingLocationLabel(input)}: ${location}${input.recipientRole === "operator" ? `\nCalendar setup: ${calendarStatus(input.calendarState)}.` : ""}`;
   const text = input.recipientRole === "invitee"
     ? `${summary}${answerText}${joinText}\n\nManage this booking: ${input.manageUrl}\nAdd to calendar: ${input.manageUrl ? inviteeCalendarUrl(input.manageUrl) : ""}`
-    : `${summary}${answerText}\n\nInvitee: ${input.inviteeName} <${input.inviteeEmail}>${joinText}`;
+    : `${summary}${answerText}\n\nInvitee: ${nameAndAddress(input.inviteeName, input.inviteeEmail)}${joinText}`;
   // Keep the frame's plain values until delivery resolves the workspace brand.
   const confirmationLayout: BrandedMailInput = {
     businessName: input.hostName,
@@ -175,7 +176,7 @@ export function bookingReminderHtml(input: BookingMailDetails & {
       { label: `Time (${input.lockedTimezone ?? (input.recipientRole === "invitee" ? input.inviteeTimezone : input.hostTimezone)})`, value: input.timeRange },
       { label: "Duration", value: `${input.durationMinutes} minutes` },
       { label: bookingLocationLabel(input), value: input.location },
-      ...(input.recipientRole === "operator" ? [{ label: "Calendar setup", value: calendarStatus(input.calendarState) }, { label: "Invitee", value: `${input.inviteeName} <${input.inviteeEmail}>` }] : []),
+      ...(input.recipientRole === "operator" ? [{ label: "Calendar setup", value: calendarStatus(input.calendarState) }, { label: "Invitee", value: nameAndAddress(input.inviteeName, input.inviteeEmail) }] : []),
     ],
     actions,
   });
@@ -207,7 +208,7 @@ export function bookingChangeHtml(input: BookingMailDetails & {
   const whose = whoseReason(input);
   if (input.reason) facts.push({ label: whose ?? "Reason", value: input.reason });
   if (input.recipientRole === "operator") facts.push({ label: "Calendar state", value: calendarStatus(input.calendarState) });
-  if (input.recipientRole === "operator") facts.push({ label: "Invitee", value: `${input.inviteeName} <${input.inviteeEmail}>` });
+  if (input.recipientRole === "operator") facts.push({ label: "Invitee", value: nameAndAddress(input.inviteeName, input.inviteeEmail) });
   const actions = joinAction(input);
   if (input.recipientRole === "invitee" && input.manageUrl) {
     actions.push({ label: "Manage booking", href: input.manageUrl });
@@ -222,7 +223,7 @@ export function bookingChangeHtml(input: BookingMailDetails & {
     `${bookingLocationLabel(input)}: ${locationText(input)}`,
     ...changeLines(input),
     ...(bookingJoinUrl(input) ? [`Join session: ${bookingJoinUrl(input)}`] : []),
-    ...(input.recipientRole === "operator" ? [`Invitee: ${input.inviteeName} <${input.inviteeEmail}>`] : []),
+    ...(input.recipientRole === "operator" ? [`Invitee: ${nameAndAddress(input.inviteeName, input.inviteeEmail)}`] : []),
     ...(input.recipientRole === "invitee" && input.manageUrl ? [`Manage this booking: ${input.manageUrl}`, `Add to calendar: ${inviteeCalendarUrl(input.manageUrl)}`] : []),
   ].join("\n");
   const html = renderBrandedMail({
@@ -260,7 +261,7 @@ export function bookingCancellationMail(input: BookingMailDetails & {
     ...moneyFacts,
     ...(input.recipientRole === "operator" ? [{ label: "Calendar state", value: calendarStatus(input.calendarState) }] : []),
   ];
-  if (input.recipientRole === "operator") facts.push({ label: "Invitee", value: `${input.inviteeName} <${input.inviteeEmail}>` });
+  if (input.recipientRole === "operator") facts.push({ label: "Invitee", value: nameAndAddress(input.inviteeName, input.inviteeEmail) });
   const text = [
     `Booking cancelled by ${byWhom(input.actor)}.`,
     `Event: ${input.eventTitle}`,
@@ -271,7 +272,7 @@ export function bookingCancellationMail(input: BookingMailDetails & {
     ...moneyLines,
     ...reasonLines,
     ...(input.recipientRole === "operator" ? [`Calendar state: ${calendarStatus(input.calendarState)}.`] : []),
-    ...(input.recipientRole === "operator" ? [`Invitee: ${input.inviteeName} <${input.inviteeEmail}>`] : []),
+    ...(input.recipientRole === "operator" ? [`Invitee: ${nameAndAddress(input.inviteeName, input.inviteeEmail)}`] : []),
   ].join("\n");
   const html = renderBrandedMail({
     businessName: input.hostName,

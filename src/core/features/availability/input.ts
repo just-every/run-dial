@@ -7,8 +7,9 @@ import { datePlus, firstInstantOfHostDate } from "./timezone";
 import { endOfHostDate } from "./date-bounds";
 import { withoutIntervals } from "./intervals";
 
-/** `belowNotice` lifts the minimum notice alone, for a start still to come. */
-export type OperatorAvailabilityOptions = { overrideNoticeAndHorizon: boolean; belowNotice?: boolean; overridePublishedAvailability?: boolean; includeRecommendations?: boolean };
+/** `belowNotice` lifts the minimum notice alone, for a start still to come. `besideAnother` lets the visit stand beside
+ * another one of the same person on purpose. */
+export type OperatorAvailabilityOptions = { overrideNoticeAndHorizon: boolean; belowNotice?: boolean; besideAnother?: boolean; overridePublishedAvailability?: boolean; includeRecommendations?: boolean };
 /** The source that kept a read from completing. Nothing in its range may be offered. */
 export type UnreadableSource = { source: "calendar" | "event"; code: string };
 type LoadParameters = Parameters<typeof readAvailabilityInput>;
@@ -64,6 +65,7 @@ export async function readAvailabilityInput(
       hostDayBookingLimit: event.hostDayBookingLimit,
       eventTypeId: event.id,
       groupCapacity: event.groupCapacity,
+      besideAnother: operatorOverride.besideAnother,
       enforceMinimumNotice: !operatorOverride.overrideNoticeAndHorizon,
       enforceHorizon: !operatorOverride.overrideNoticeAndHorizon,
     },

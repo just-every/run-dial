@@ -2,6 +2,7 @@ import { attributionKeys } from "../core/features/bookings/link-context";
 import type { AppServices } from "../core/app/services";
 import type { BookingDelivery, BookingOccurrence, BookingRecord } from "../core/features/bookings/types";
 import type { DeskMoney } from "../core/shared/desk-money";
+import { addressOf, noAddress } from "../core/shared/no-address";
 import { wasSetAside } from "../core/shared/set-aside-mail";
 import { explainMailFailure } from "../core/shared/mail-refusals";
 import { customerTimes } from "./reply-facts";
@@ -32,7 +33,9 @@ export function safeBooking(booking: BookingRecord) {
     })),
     eventTitle: resourceText(booking.eventTitle), durationMinutes: booking.durationMinutes,
     locationType: booking.locationType, locationLabel: resourceText(booking.locationLabel),
-    inviteeName: resourceText(booking.inviteeName), inviteeEmail: booking.inviteeEmail,
+    inviteeName: resourceText(booking.inviteeName), inviteeEmail: addressOf(booking.inviteeEmail),
+    ...(noAddress(booking.inviteeEmail) ? { client: booking.inviteeEmail, hearsNothing: "No email address. Dial tells this client nothing, so somebody has to." } : {}),
+    ...(booking.beside ? { beside: booking.beside.map(({ inviteeName, ...other }) => ({ ...other, inviteeName: resourceText(inviteeName) })) } : {}),
     hostTimezone: booking.hostTimezone, inviteeTimezone: booking.inviteeTimezone,
     state: booking.state, imported: Boolean(booking.imported), calendarState: booking.calendarState, meetingState: booking.meetingState,
     createdAt: booking.createdAt, updatedAt: booking.updatedAt, cancelledAt: booking.cancelledAt,

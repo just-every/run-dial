@@ -1,6 +1,7 @@
 import branding from "../../../branding.json";
 import { formatMoney, type Currency } from "../../shared/currency";
 import { createId, nowIso } from "../../shared/ids";
+import { noAddress } from "../../shared/no-address";
 import { priceForDuration } from "./pricing";
 import type { MoneyRepository } from "./money-repository";
 import type { MoneyService } from "./money-service";
@@ -49,6 +50,8 @@ export class InvoiceService {
     if (existing?.status === "failed") return { kind: "failed" as const, reason: existing.failureCode ?? "invoice_failed" };
     if (booking.state === "cancelled") return { kind: "not_eligible" as const, reason: "booking_cancelled" };
     if (await this.payments.bookingPayment(bookingId)) return { kind: "not_eligible" as const, reason: "paid_upfront" };
+    // The invoice reaches its client by mail alone.
+    if (noAddress(booking.inviteeEmail)) return { kind: "not_eligible" as const, reason: "no_address" };
     const price = booking.eventTypeId ? await this.payments.eventPrice(booking.eventTypeId) : undefined;
     const priceCents = price && priceForDuration(price, booking.durationMinutes);
     if (!price || priceCents === undefined) return { kind: "not_eligible" as const, reason: "not_priced" };

@@ -1,4 +1,5 @@
-import { nativeHostBooking } from "../bookings";
+import { nativeHostBooking, phonesOf } from "../bookings";
+import { noAddress } from "../../shared/no-address";
 import { foldEmail } from "../erasure";
 import { ClientRecords } from "./records";
 import { clientParticipationSql } from "./participation";
@@ -20,11 +21,13 @@ export class ClientsRepository {
       FROM bookings b LEFT JOIN client_aliases a ON a.email=b.invitee_email_folded LEFT JOIN client_profiles c ON c.id=a.client_id
       ${nativeHostOnly ? "WHERE " + nativeHostBooking : ""} GROUP BY coalesce(c.email,b.invitee_email_folded))`;
     const rows = await this.db.prepare(`WITH ${clientParticipationSql}, ${names}
-      SELECT ${identity} AS email, count(DISTINCT p.booking_id) AS bookingCount, coalesce(n.primary_name,${identity}) AS name
+      SELECT ${identity} AS email, count(DISTINCT p.booking_id) AS bookingCount, coalesce(n.primary_name,${identity}) AS name, max(c.reminders_off_at) AS remindersOffAt
       ${from} LEFT JOIN client_names n ON n.email=${identity} GROUP BY ${identity} ORDER BY lower(name), email LIMIT ? OFFSET ?`)
-      .bind(limit, offset).all<{ email: string; bookingCount: number; name: string }>();
+      .bind(limit, offset).all<{ email: string; bookingCount: number; name: string; remindersOffAt: string | null }>();
+    // Two clients without an address may have the same name. Their telephone numbers tell them apart.
+    const phones = await phonesOf(this.db, rows.results.map(({ email }) => email).filter(noAddress));
     const total = await this.db.prepare(`WITH ${clientParticipationSql} SELECT count(DISTINCT ${identity}) AS n ${from}`).first<{ n: number }>();
-    return { clients: rows.results.map(({ email, bookingCount, name }) => ({ email, name, bookingCount })), totalCount: total?.n ?? 0 };
+    return { clients: rows.results.map(({ email, bookingCount, name, remindersOffAt }) => ({ email, name, bookingCount, ...(noAddress(email) ? { phone: phones.get(email) ?? null } : {}), ...(remindersOffAt ? { remindersOffAt } : {}) })), totalCount: total?.n ?? 0 };
   }
   async history(email: string, limit: number, offset: number, nativeHostOnly = false) {
     const folded = foldEmail(email);
@@ -37,6 +40,7 @@ export class ClientsRepository {
     const latest = await this.db.prepare(`SELECT invitee_name AS name FROM bookings b WHERE ${nativeHostOnly ? nativeHostBooking + " AND " : ""}
       invitee_email_folded IN(SELECT value FROM json_each(?)) ORDER BY created_at DESC,id DESC LIMIT 1`).bind(addresses).first<{ name: string }>();
     const clientEmail = (await this.records.profile(folded))?.email ?? folded;
-    return { email: clientEmail, name: latest?.name ?? (total?.n ? clientEmail : ""), ids: ids.results.map(row => row.id), totalCount: total?.n ?? 0 };
+    const phone = noAddress(clientEmail) ? { phone: (await phonesOf(this.db, [clientEmail])).get(clientEmail) ?? null } : {};
+    return { email: clientEmail, ...phone, name: latest?.name ?? (total?.n ? clientEmail : ""), ids: ids.results.map(row => row.id), totalCount: total?.n ?? 0 };
   }
 }

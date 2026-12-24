@@ -7,11 +7,13 @@ import type { BookingRecord } from "../types";
 import { localInput, resolveOperatorTime, startTime, timeRange } from "./operator-time";
 import { RescheduleRequestForm } from "./reschedule-request-form";
 import { CancelBookingForm } from "./cancel-booking-form";
+import { createRefusal } from "./create-refusal";
+import { noAddress } from "../../../shared/no-address";
 
 type Props = { booking: BookingRecord; onChanged(notice?: string): Promise<void>; onCancel(id: string): Promise<void>; renderActions(primary: ReactNode, advanced: ReactNode): ReactNode };
 
 export function BookingChanges({ booking, onChanged, onCancel, renderActions }: Props) {
-  const hydrated = useHydrated();
+  const hydrated = useHydrated(), unreachable = noAddress(booking.inviteeEmail);
   const conflictsOpener = useRef<HTMLButtonElement>(null);
   const cancelOpener = useRef<HTMLButtonElement>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
@@ -82,13 +84,13 @@ export function BookingChanges({ booking, onChanged, onCancel, renderActions }: 
         {booking.calendarConflicts.length ? <Button ref={conflictsOpener} type="button" variant="secondary" onClick={() => setConflictsOpen(true)}>Review calendar conflicts</Button> : null}
         {booking.state !== "cancelled" ? <>
           {!futureStart ? <Button variant="secondary" type="button" disabled={!booking.eventTypeId} onClick={() => { setRequesting(false); setCancelling(false); setEditing(current => !current); }}>Reschedule booking</Button> : null}
-          {hydrated && booking.eventTypeId && futureStart && (booking.rescheduleRequest?.archiveHistorical || booking.rescheduleRequest?.state !== "open") ? <Button variant="secondary" type="button" aria-expanded={requesting} onClick={() => { setEditing(false); setCancelling(false); setRequesting(current => !current); }}>Ask invitee to pick a new time</Button> : null}
+          {hydrated && booking.eventTypeId && futureStart && !unreachable && (booking.rescheduleRequest?.archiveHistorical || booking.rescheduleRequest?.state !== "open") ? <Button variant="secondary" type="button" aria-expanded={requesting} onClick={() => { setEditing(false); setCancelling(false); setRequesting(current => !current); }}>Ask invitee to pick a new time</Button> : null}
           <Button ref={cancelOpener} variant="danger" type="button" aria-expanded={cancelling} onClick={() => void cancel()}>Cancel booking</Button>
         </> : null}
       </>
     )}
     {cancelling && booking.state !== "cancelled" ? <CancelBookingForm booking={booking} onWorking={setWorking} onClose={() => setCancelling(false)} onCancelled={async notice => { setCancelling(false); await onChanged(notice); }} /> : null}
-    {editing && booking.state !== "cancelled" ? <RescheduleForm booking={booking} onWorking={setWorking} onChanged={async () => { setEditing(false); await onChanged("Reschedule saved. Calendar and notifications queued."); }} /> : null}
+    {editing && booking.state !== "cancelled" ? <RescheduleForm booking={booking} onWorking={setWorking} onChanged={async () => { setEditing(false); await onChanged(unreachable ? "Reschedule saved. This client hears nothing from Dial, so tell them the new time yourself." : "Reschedule saved. Calendar and notifications queued."); }} /> : null}
     {requesting && booking.state !== "cancelled" && (booking.rescheduleRequest?.archiveHistorical || booking.rescheduleRequest?.state !== "open") ? <RescheduleRequestForm booking={booking} onWorking={setWorking} onChanged={async () => { setRequesting(false); await onChanged("Reschedule request sent. Invitee email queued."); }} /> : null}
   </fieldset>;
 }
@@ -99,6 +101,8 @@ function RescheduleForm({ booking, onChanged, onWorking }: Pick<Props, "booking"
   const [choice, setChoice] = useState("");
   const [reason, setReason] = useState("");
   const [override, setOverride] = useState(false);
+  const [taken, setTaken] = useState(false);
+  const [beside, setBeside] = useState(false);
   const [working, setWorking] = useState(false);
   const [notice, setNotice] = useState("");
   const candidates = useMemo(() => resolveOperatorTime(startLocal, timezone), [startLocal, timezone]);
@@ -109,8 +113,8 @@ function RescheduleForm({ booking, onChanged, onWorking }: Pick<Props, "booking"
     if (!selected || selected === booking.occurrence.startAt) return;
     setWorking(true); onWorking(true); setNotice("");
     try {
-      const response = await api.api.app.bookings[":id"].reschedule.$post({ param: { id: booking.id }, json: { startAt: selected, inviteeTimezone: booking.inviteeTimezone, reason: reason || undefined, overridePublishedAvailability: override } });
-      if (!response.ok) { setNotice(await errorMessage(response)); return; }
+      const response = await api.api.app.bookings[":id"].reschedule.$post({ param: { id: booking.id }, json: { startAt: selected, inviteeTimezone: booking.inviteeTimezone, reason: reason || undefined, overridePublishedAvailability: override, ...(beside ? { besideAnother: true } : {}) } });
+      if (!response.ok) { const refusal = await createRefusal(response); setNotice(refusal.message); setTaken(refusal.taken); return; }
       await onChanged();
     } catch { setNotice("Reschedule could not be checked. Refresh the booking before trying again."); }
     finally { setWorking(false); onWorking(false); }
@@ -119,7 +123,7 @@ function RescheduleForm({ booking, onChanged, onWorking }: Pick<Props, "booking"
     <h3 className="font-semibold">Choose a new booking time</h3>
     <fieldset disabled={working} className="mt-4 grid gap-4 border-0 p-0 sm:grid-cols-2">
       <label className="grid gap-2 text-sm font-semibold">Time zone<Select aria-label="Time zone" value={timezone} onChange={(event) => { setNotice(""); setTimezone(event.target.value); setStartLocal(localInput(booking.occurrence.startAt, event.target.value)); setChoice(""); }}>{zones.map((zone) => <option key={zone}>{zone}</option>)}</Select></label>
-      <label className="grid gap-2 text-sm font-semibold">New start time<Input type="datetime-local" step={60} value={startLocal} onChange={(event) => { setNotice(""); setStartLocal(event.target.value); setChoice(""); }} required /></label>
+      <label className="grid gap-2 text-sm font-semibold">New start time<Input type="datetime-local" step={60} value={startLocal} onChange={(event) => { setNotice(""); setTaken(false); setBeside(false); setStartLocal(event.target.value); setChoice(""); }} required /></label>
       {candidates.length > 1 ? <label className="grid gap-2 text-sm font-semibold sm:col-span-2">Repeated time<Select aria-label="Repeated time" value={choice} onChange={(event) => { setNotice(""); setChoice(event.target.value); }} required><option value="">Choose the UTC offset</option>{candidates.map((entry) => <option value={entry.instant} key={entry.instant}>{entry.label}</option>)}</Select></label> : null}
       {candidates.length > 1 && !choice ? <p role="alert" className="text-sm text-[#755010] sm:col-span-2">This time occurs twice. Choose a UTC offset.</p> : null}
       {startLocal && candidates.length === 0 ? <p role="alert" className="text-sm text-[#a54038] sm:col-span-2">This time does not exist in {timezone}. Choose another time.</p> : null}
@@ -127,6 +131,7 @@ function RescheduleForm({ booking, onChanged, onWorking }: Pick<Props, "booking"
       <label className="grid gap-2 text-sm font-semibold sm:col-span-2">Reason (optional)<Input value={reason} maxLength={500} onChange={(event) => { setNotice(""); setReason(event.target.value); }} /></label>
       <p className="text-sm text-muted sm:col-span-2">The editing time zone does not change the invitee’s zone: {booking.inviteeTimezone}.</p>
       <label className="flex items-start gap-3 rounded-xl bg-[#fff4dd] p-3 text-sm text-[#755010] sm:col-span-2"><input type="checkbox" checked={override} onChange={(event) => { setNotice(""); setOverride(event.target.checked); }} />Override published availability, minimum notice and booking horizon. Calendar conflicts and buffers are always checked.</label>
+      {taken ? <label className="flex items-start gap-3 rounded-xl bg-[#fff4dd] p-3 text-sm text-[#755010] sm:col-span-2"><input type="checkbox" checked={beside} onChange={(event) => { setNotice(""); setBeside(event.target.checked); }} />Put it beside the other visit on purpose. Dial shows both as a double.</label> : null}
       {notice ? <p role="alert" className="text-sm text-[#a54038] sm:col-span-2">{notice}</p> : null}
       <Button type="submit" disabled={!selected || selected === booking.occurrence.startAt}>{working ? "Saving reschedule…" : "Confirm reschedule"}</Button>
     </fieldset>

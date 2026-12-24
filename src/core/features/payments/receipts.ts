@@ -1,6 +1,7 @@
 import { operatorRecipientAdmission, renderBrandedMail } from "../delivery/mail";
 import { formatMoney, type Currency } from "../../shared/currency";
 import { createId, nowIso } from "../../shared/ids";
+import { nameAndAddress, noAddress } from "../../shared/no-address";
 
 export type ReceiptKind = "payment" | "deposit" | "balance" | "invoice" | "late_cancel_fee" | "no_show_fee";
 export type ReceiptPayment = { ref: string; kind: ReceiptKind; amountCents: number; currency: Currency; taxCents: number; taxSummary: string | null; paidAt: string };
@@ -14,7 +15,7 @@ const instant = (value: string, timeZone: string) => new Intl.DateTimeFormat("en
  * reference, to the invitee and the booking's host recipients (NOTIFY-008) only. It is queued in the transaction
  * that records the payment, keyed by the payment reference, so a repeated signed event queues nothing more. */
 export function receiptStatements(db: D1Database, booking: ReceiptBooking, payment: ReceiptPayment, businessName: string, operators: Array<{ id: string; email: string; generation: number }>): D1PreparedStatement[] {
-  const recipients: Recipient[] = [{ to: booking.inviteeEmail, recipientRole: "invitee" }, ...operators.map(operator => ({ to: operator.email, recipientRole: "operator" as const, operatorAccess: { id: operator.id, generation: operator.generation } }))];
+  const recipients: Recipient[] = [...(noAddress(booking.inviteeEmail) ? [] : [{ to: booking.inviteeEmail, recipientRole: "invitee" as const }]), ...operators.map(operator => ({ to: operator.email, recipientRole: "operator" as const, operatorAccess: { id: operator.id, generation: operator.generation } }))];
   const now = nowIso(), paid = formatMoney(payment.amountCents, payment.currency);
   // Sales tax is the United States' own. Elsewhere Dial works out no tax, and saying "none" would read as a statement about VAT.
   const tax = payment.taxCents > 0 ? `${formatMoney(payment.taxCents, payment.currency)} included${payment.taxSummary ? ` (${payment.taxSummary})` : ""}` : payment.currency === "usd" ? "None" : undefined;
@@ -26,11 +27,11 @@ export function receiptStatements(db: D1Database, booking: ReceiptBooking, payme
       ...(tax ? [{ label: "Sales tax", value: tax }] : []),
       { label: "Stripe reference", value: payment.ref }, { label: "Paid", value: instant(payment.paidAt, zone) },
       { label: "Booking", value: `${booking.eventTitle} · ${instant(booking.startAt, zone)}` },
-      ...(recipient.recipientRole === "operator" ? [{ label: "Invitee", value: `${booking.inviteeName} <${booking.inviteeEmail}>` }] : []),
+      ...(recipient.recipientRole === "operator" ? [{ label: "Invitee", value: nameAndAddress(booking.inviteeName, booking.inviteeEmail) }] : []),
     ];
     const manageUrl = recipient.recipientRole === "invitee" ? booking.manageUrl : undefined;
     const text = [`Receipt from ${businessName}`, amount, ...(tax ? [`Sales tax: ${tax === "None" ? "none" : tax}`] : []), `Stripe reference: ${payment.ref}`, `Paid: ${instant(payment.paidAt, zone)}`, `Booking: ${booking.eventTitle} · ${instant(booking.startAt, zone)}`,
-      ...(recipient.recipientRole === "operator" ? [`Invitee: ${booking.inviteeName} <${booking.inviteeEmail}>`] : []), ...(manageUrl ? [`View your booking: ${manageUrl}`] : [])].join("\n");
+      ...(recipient.recipientRole === "operator" ? [`Invitee: ${nameAndAddress(booking.inviteeName, booking.inviteeEmail)}`] : []), ...(manageUrl ? [`View your booking: ${manageUrl}`] : [])].join("\n");
     const html = renderBrandedMail({ businessName, heading: "Receipt", intro: `${amount} to ${businessName}.`, facts, actions: manageUrl ? [{ label: "View your booking", href: manageUrl }] : [] });
     // The booking link rides in the body only: a receipt belongs to the booking, not to one of its times, so it is
     // not re-pointed at a later occurrence's capability the way change mails are.

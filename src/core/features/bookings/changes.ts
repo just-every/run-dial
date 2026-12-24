@@ -1,5 +1,6 @@
 import { encodeTime } from "ulid";
 import { nativeHostBooking } from "./delegation";
+import { addressOf, noAddress } from "../../shared/no-address";
 import type { PersonFilter } from "../../shared/people-sql";
 import { attributionKeys } from "./link-context";
 import { opportunityFields, type Association } from "./opportunities";
@@ -67,7 +68,7 @@ export async function bookingChanges(db: D1Database, after: string | undefined, 
           ...(row.personId ? { person: { id: row.personId, handle: row.personHandle!, name: row.personName! } } : {}),
           id: row.bookingId, eventTypeId: row.eventTypeId, eventTitle: row.eventTitle, imported: Boolean(row.imported),
           attribution: Object.fromEntries(attributionKeys.flatMap(key => typeof attribution[key] === "string" ? [[key, attribution[key]]] : [])),
-          invitee: { name: row.inviteeName, email: row.inviteeEmail, contactStopped: Boolean(row.contactStopped) },
+          invitee: { name: row.inviteeName, email: addressOf(row.inviteeEmail), ...(noAddress(row.inviteeEmail) ? { client: row.inviteeEmail } : {}), contactStopped: Boolean(row.contactStopped) },
           state: row.state, occurrence: { id: row.currentOccurrenceId, startAt: row.currentStartAt, endAt: row.currentEndAt },
           attendance: row.attendance ? { status: row.attendance, markedAt: row.markedAt } : null,
           opportunityAssociation: association,

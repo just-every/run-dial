@@ -65,14 +65,15 @@ export function compareHistory(history:History,rules:Map<string,EventRules>,zone
   else if(!rule||rule.missing){reasons.push('event_type');notes.push(rule?.missing??'Its event type is not in the files.');}
   else{
    if(resolveEventDuration(rule.durations,minutes)===undefined)reasons.push('length');
-   if(people.some(person=>!isInviteeEmail(person.email.trim()))){reasons.push('email');notes.push('The old record has no email address for this client, and nobody can be booked in Dial without one, at the desk either.');}
+   const unreachable=people.some(person=>!isInviteeEmail(person.email.trim()));
+   if(unreachable)notes.push('The old record has no email address for this client. Dial’s booking page asks for one. The desk or an agent books such a client without, and then has to tell them themselves: Dial writes them nothing.');
    if(people.some(person=>extra.stopped.has(person.email))){reasons.push('stopped');notes.push('Dial neither books this client nor writes to them, because their address is blocked in Dial today.');}
    const madeAt=createdAt??start,at=new Date(start),parts=zonedParts(at,zone),input=rule.input,from=movedFrom.get(raw.uri);
    const claims=held.filter(item=>item.uri!==from&&item.madeAt<=madeAt&&(item.stands||item.releasedAt!==null&&item.releasedAt>madeAt));
    const refusals=(limits:object)=>[...reasons,...evaluateSlot({...input,internalClaims:claims.map(item=>item.claim),constraints:{...input.constraints,durationMinutes:minutes,...limits}},hostDateForInstant(start,zone),parts.hour*60+parts.minute,at,new Date(end),new Date(madeAt)).exclusions];
    // What the business enters itself, a walk-in among it, needs neither the notice nor the booking window.
    const entered=refusals({enforceMinimumNotice:false,enforceHorizon:false});
-   reasons.splice(0,reasons.length,...(createdAt?refusals({}):entered));byHand=reasons.length>0&&!entered.length;
+   reasons.splice(0,reasons.length,...(unreachable?['email' as const]:[]),...(createdAt?refusals({}):entered));byHand=reasons.length>0&&!entered.length;
    if(entered.length&&entered.every(reason=>reason==='date_override')){reasons.length=0;doubts.push('That day is closed or has hours of its own, and nothing here says since when. A visit booked before you close a day stays in Dial; one tried afterwards is refused.');}
    const {beforeBufferMinutes:before,afterBufferMinutes:after}=input.constraints,occupied=(value:string,shift:number)=>new Date(Date.parse(value)+shift*60000).toISOString();
    const placed={startAt:occupied(start,-before),endAt:occupied(end,after)},blockers=claims.filter(({claim})=>meets(placed.startAt,placed.endAt,claim.startAt,claim.endAt));
@@ -89,7 +90,7 @@ export function compareHistory(history:History,rules:Map<string,EventRules>,zone
   }
   const verdict=reasons.length?'refused' as const:doubts.length?'unknown' as const:'offered' as const;
   const onlyClash=reasons.length>0&&reasons.every(reason=>reason==='dial_booking'||reason==='buffer');
-  if(clash&&onlyClash)notes.push('The old record does not say whether the two visits belonged together. Dial takes only one of them, either way.');
+  if(clash&&onlyClash)notes.push('The old record does not say whether the two visits belonged together. Dial’s booking page takes only one of them. You could put the second beside the first yourself, on purpose, and Dial would show both.');
   const label=(reason:Reason)=>reason==='event_type'?'this event type does not come across':reason==='length'?'the event type has no such length':reason==='email'?'the client has no email address':reason==='stopped'?'Dial may not write to this client':reason==='dial_booking'?'another visit is booked then':exclusionLabel(reason);
   const mail:Mail[]=[],endUnknown=verdict==='offered'&&!stands&&!released&&!moved.has(raw.uri);
   if(endUnknown)notes.push('The old record does not say when it was cancelled, so which mail came after the confirmation is not known.');
@@ -174,7 +175,7 @@ export function compareHistory(history:History,rules:Map<string,EventRules>,zone
   ...(left.length?[`Left out: ${left.join('; ')}.`]:[]),
   'Appointments in other calendars and time blocked by hand are not in the records, so what a busy calendar would have refused, and what Dial would have offered over it, is not known.',
   `${starting?'The files do not hold the old notice, booking window, daily limit or start step. Where you have not set them in Dial, its starting settings were used, so those refusals change when you set them. ':'The files do not hold the old notice, booking window, daily limit or start step, so refusals follow what is set in Dial today. '}Hours are the old ones as last saved, or yours in Dial, read in ${zone}; earlier hours are not in the records.`,
-  'What the old service mailed, and when, is not in the records. A visit without a no-show mark is not proof that the client came. Not looked at: prices, deposits, packages, receipts, text messages, and clients who asked for no reminders. Dial sends no texts, and has no setting that ends the reminders of one client and keeps their other mail.',
+  'What the old service mailed, and when, is not in the records. A visit without a no-show mark is not proof that the client came. Not looked at: prices, deposits, packages, receipts, text messages, and clients who asked for no reminders. Dial sends no texts. Reminders can be turned off for one client, who keeps their other mail: set that in Dial for each client who asked, because the files do not say.',
   'Clients who found no time and left are in no record, and a client Dial refused might have taken another time.',
  ];
  const forWhom=extra.who?` for ${extra.who}`:'';

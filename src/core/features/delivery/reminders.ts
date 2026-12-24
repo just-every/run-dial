@@ -1,4 +1,5 @@
 import { calendarStatus } from "../../shared/booking-status";
+import { nameAndAddress } from "../../shared/no-address";
 import { bookingJoinUrl, bookingLocationLabel, bookingReminderHtml, formatTimeRange } from "./booking-mails";
 import { inviteeCalendarUrl } from "./branded-layout";
 
@@ -22,7 +23,7 @@ export function reminderMessage(booking: ReminderBooking, payload: Record<string
     `Duration: ${booking.durationMinutes} minutes`,
     ...(!invitee ? [`Calendar setup: ${calendarStatus(booking.calendarState)}.`] : []),
     ...(joinUrl ? [`Join session: ${joinUrl}`] : []),
-    ...(!invitee ? [`Invitee: ${booking.inviteeName} <${booking.inviteeEmail}>`] : []),
+    ...(!invitee ? [`Invitee: ${nameAndAddress(booking.inviteeName, booking.inviteeEmail)}`] : []),
     ...(invitee && manageUrl ? [`Add to calendar: ${inviteeCalendarUrl(manageUrl)}`] : []),
   ].join("\n");
   return {

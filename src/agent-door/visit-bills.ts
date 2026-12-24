@@ -2,9 +2,11 @@ import { z } from "zod";
 import type { ToolDefinition } from "../../modules/agent-door/types.ts";
 import type { AppServices } from "../core/app/services";
 import { hostDateFilterBounds } from "../core/features/bookings/operator-date-filters";
+import { phonesOf } from "../core/features/bookings/desk-client";
 import type { BookingRecord } from "../core/features/bookings/types";
 import { foldEmail } from "../core/features/erasure";
 import type { DeskMoney } from "../core/shared/desk-money";
+import { noAddress } from "../core/shared/no-address";
 import { hostDateSchema } from "../core/shared/scheduling";
 import { bookingReadClass, stateDigest } from "./booking-native-state";
 import { nativeTool, objectOutput } from "./native-tool";
@@ -72,7 +74,7 @@ function paidReason(earlier: string | undefined, desk: DeskMoney[], currency: st
 export function visitBillTool(services: AppServices): ToolDefinition {
   return nativeTool({
     name: "dial.bookings.to_bill", title: "Read visits ready to bill", scope: "dial:read", readOnly: true,
-    description: "Turn the visits marked attended between two days into bills, one for each, ready for another system. Mark who came with dial.bookings.attendance first. Each entry of bills has exactly the fields nectar.bills.propose takes: pass it on unchanged and add only an idempotency_key. Its reference comes from the booking and stays the same after a move or a repeat, so a visit is billed once however often you ask. others lists every other visit of those days with the reason it has no bill: not_marked still needs its outcome, no_price needs a price from you, dial_payment already has money in Dial, credit_used was paid with a package, membership, gift certificate or coupon, paid_before_move was paid through the old booking service and paidBeforeMove says how much, part_paid_before_move was paid there only in part, such as a deposit, so write the bill for the rest yourself, no_event_type moved in without one so write that bill yourself, desk_payment was written down as paid in full at the desk, part_paid_at_desk was paid there for less or in another currency, so ask the owner what is still owed, no_show and cancelled are yours to judge by the company's own rule. Covers everyone who takes bookings here. Dial bills nobody, sends nothing and keeps no price.",
+    description: "Turn the visits marked attended between two days into bills, one for each, ready for another system. Mark who came with dial.bookings.attendance first. Each entry of bills has exactly the fields nectar.bills.propose takes: pass it on unchanged and add only an idempotency_key. Its reference comes from the booking and stays the same after a move or a repeat, so a visit is billed once however often you ask. others lists every other visit of those days with the reason it has no bill: not_marked still needs its outcome, no_price needs a price from you, dial_payment already has money in Dial, credit_used was paid with a package, membership, gift certificate or coupon, paid_before_move was paid through the old booking service and paidBeforeMove says how much, part_paid_before_move was paid there only in part, such as a deposit, so write the bill for the rest yourself, no_event_type moved in without one so write that bill yourself, desk_payment was written down as paid in full at the desk, part_paid_at_desk was paid there for less or in another currency, so ask the owner what is still owed, no_show and cancelled are yours to judge by the company's own rule. A client without an email address gets a bill without billing_email, and byHand names those that somebody must hand over. Covers everyone who takes bookings here. Dial bills nobody, sends nothing and keeps no price.",
     input, outputSchema: objectOutput, classes: ["sensitive"], clauses: ["BOOK-004", "BOOK-011"], untrusted: true,
     classify: args => bookingReadClass(args.limit),
     async run({ fromDate, throughDate, prices, currency, taxable, dueInDays, limit, offset }, ctx) {
@@ -93,15 +95,18 @@ export function visitBillTool(services: AppServices): ToolDefinition {
           ...(earlier ? { paidBeforeMove: resourceText(String(earlier.value)) } : {}), ...(paid.length ? { deskMoney: paid.map(deskEntry) } : {}) } };
         const amount = (cents(price!.amount) / 100).toFixed(2), due = later(date, dueInDays), id = `dial-visit-${booking.id}`;
         const known = await services.clients.records.profile(booking.inviteeEmail);
-        return { bill: {
+        const byHand = noAddress(booking.inviteeEmail) ? { reference: id, client: booking.inviteeEmail, name, phone: (await phonesOf(ctx.db, [known?.email ?? booking.inviteeEmail])).values().next().value ?? null } : undefined;
+        return { byHand, bill: {
           reference: id, source: { agreement: id, revision: 1, title: `${what}, ${name}, ${words(date)}`.slice(0, 200) },
-          customer: { external_id: await clientId(known?.email ?? booking.inviteeEmail), name, billing_email: booking.inviteeEmail }, currency,
+          customer: { external_id: await clientId(known?.email ?? booking.inviteeEmail), name, ...(byHand ? {} : { billing_email: booking.inviteeEmail }) }, currency,
           lines: [{ description: `${what}, ${booking.durationMinutes} minutes, with ${host}, ${words(date)}`.slice(0, 200), amount, taxable }],
           total: amount, due_date: due < today ? today : due,
         } };
       }));
       const more = offset + bookings.length < totalCount;
       return { result: { bills: read.flatMap(row => row.bill ? [row.bill] : []), others: read.flatMap(row => row.other ? [row.other] : []),
+        ...(read.some(row => row.byHand) ? { byHand: { bills: read.flatMap(row => row.byHand ? [row.byHand] : []),
+          next: "These clients have no email address, so their bills carry no billing_email and no system can mail them. Never fill in an address. Have the desk print the bill or hand it over, or ask how they want it at this telephone number." } } : {}),
         hostTimezone: profile.timezone, totalCount, limit, offset, more,
         ...(taxable ? { tax: "The totals state no tax. Before you send a bill, add the tax the company told you, or say that it comes on top." } : {}) } };
     },

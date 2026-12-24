@@ -24,7 +24,7 @@ export class AvailabilityRepository {
     const result = await this.binding
       .prepare(
         `SELECT occurrence.occupied_start_at AS startAt, occurrence.occupied_end_at AS endAt, occurrence.host_date AS hostDate,
-                occurrence.start_at AS bookingStartAt, occurrence.end_at AS bookingEndAt, booking.event_type_id AS eventTypeId
+                occurrence.start_at AS bookingStartAt, occurrence.end_at AS bookingEndAt, booking.event_type_id AS eventTypeId, 1 AS booked
          FROM booking_occurrences occurrence
          JOIN bookings booking ON booking.id = occurrence.booking_id
          WHERE occurrence.is_current = 1 AND occurrence.blocks_time = 1

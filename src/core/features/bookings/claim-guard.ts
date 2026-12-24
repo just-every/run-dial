@@ -7,7 +7,8 @@ import { paymentHoldPredicate } from "../payments";
 import type { BookingClaim } from "./types";
 
 type Admission = { sql: string; params: unknown[] };
-type GuardInput = Pick<BookingClaim, "offerHostRevision" | "event" | "hostTimezone" | "selection" | "invitee" | "occupiedStartAt" | "occupiedEndAt" | "hostDate">;
+type GuardInput = Pick<BookingClaim, "offerHostRevision" | "event" | "hostTimezone" | "selection" | "invitee" | "occupiedStartAt" | "occupiedEndAt" | "hostDate" | "besideAnother">;
+const free = { sql: "1", params: [] };
 
 /** The single atomic slot check (BOOK-002) shared by a free confirmation, a payment hold and a paid
  * conversion: no blocked address, an admitting capability, no overlapping booking or active payment hold,
@@ -16,14 +17,16 @@ type GuardInput = Pick<BookingClaim, "offerHostRevision" | "event" | "hostTimezo
  * made or moved in meanwhile would otherwise leave that payment with no booking. */
 export async function slotClaimGuard(binding: D1Database, input: GuardInput, admission: Admission, linkId?: string | null, exceptHoldId?: string, exceptApprovalId?: string) {
   const calendar = { eventId: input.event.id };
-  const holds = offeredHoldPredicate(calendar, input.occupiedStartAt, input.occupiedEndAt, linkId ?? undefined);
+  // A visit written down after it stood beside another one needs no free time, not even time held for somebody.
+  const over = Boolean(input.besideAnother) && Date.parse(input.selection.startAt) <= Date.now();
+  const holds = over ? free : offeredHoldPredicate(calendar, input.occupiedStartAt, input.occupiedEndAt, linkId ?? undefined);
   // An approval conversion passes both ids and keeps the checks: a refusal there refunds the payer.
   const paidHold = Boolean(exceptHoldId) && !exceptApprovalId;
   const dayCap = paidHold ? null : input.event.hostDayBookingLimit;
-  const limits = paidHold ? { sql: "1", params: [] } : await new BookingLimits(binding).predicate(input.event.id, input.hostTimezone, input.selection.startAt, input.selection.endAt, input.invitee.email, undefined);
-  const approval = approvalHoldPredicate(calendar,input.occupiedStartAt,input.occupiedEndAt,exceptApprovalId);
-  const paid = paymentHoldPredicate(calendar, input.occupiedStartAt, input.occupiedEndAt, exceptHoldId);
-  const ledger = slotLedgerPredicate({ eventId: input.event.id, startAt: input.selection.startAt, endAt: input.selection.endAt, occupiedStartAt: input.occupiedStartAt, occupiedEndAt: input.occupiedEndAt });
+  const limits = paidHold ? free : await new BookingLimits(binding).predicate(input.event.id, input.hostTimezone, input.selection.startAt, input.selection.endAt, input.invitee.email, undefined);
+  const approval = over ? free : approvalHoldPredicate(calendar,input.occupiedStartAt,input.occupiedEndAt,exceptApprovalId);
+  const paid = over ? free : paymentHoldPredicate(calendar, input.occupiedStartAt, input.occupiedEndAt, exceptHoldId);
+  const ledger = slotLedgerPredicate({ eventId: input.event.id, startAt: input.selection.startAt, endAt: input.selection.endAt, occupiedStartAt: input.occupiedStartAt, occupiedEndAt: input.occupiedEndAt, besideAnother: input.besideAnother });
   const group = groupClaimPredicate(input.event.id, input.event.groupCapacity);
   const bound = linkId ? {
     sql: `AND EXISTS (SELECT 1 FROM booking_link_tokens t JOIN booking_links link ON link.id=t.link_id

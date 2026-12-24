@@ -4,9 +4,10 @@ import type { AppEnvironment } from "../../app/context";
 import { forwardBookingRequest } from "../../app/booking-coordination";
 import { validate } from "../../shared/validation";
 import { apiError } from "../../shared/http";
+import { isNoAddressReference } from "../../shared/no-address";
 import { ErasureError } from "../../../modules/erasure/index.mjs";
 
-const email=z.object({email:z.string().trim().min(1).max(320).regex(/^[^\s@]+@[^\s@]+\.[^\s@]+$/u)}).strict();
+const email=z.object({email:z.string().trim().min(1).max(320).refine(value=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(value)||isNoAddressReference(value.toLowerCase()))}).strict();
 export const personErasureRoutes=new Hono<AppEnvironment>()
   .use("/api/app/privacy/*",async(c,next)=>{c.header("Cache-Control","no-store");await next();})
   .post("/api/app/privacy/preview",validate("json",email),async c=>{
