@@ -22,10 +22,10 @@ export function mapBooking(raw:SourceData['scheduled_events'][number],data:Sourc
  const event=events.get(raw.event_type)?.tables.event_types[0],notes:string[]=[];
  if(!event)notes.push('Its event type is not in Dial, so Dial holds the time and the person without one.');
  if(raw.event_guests.length)notes.push(`${raw.event_guests.length} added guest${raw.event_guests.length===1?'':'s'} stayed with the source; Dial does not write to them.`);
- // A catch-up can find an event the owner has since opened for requests only; Dial holds no booking on one.
+ // A catch-up can find an event the owner has since opened for requests only; nobody agreed this time with them, so it is not brought in.
  const email=sourceClient(invitee,raw),unreachable=noAddress(email),phone=unreachable||typeof invitee.phone==='string'?sourcePhone(invitee,raw):'';
  if(unreachable)notes.push(`The source has no email address for this person, so Dial tells them nothing${phone?'':', and it has no telephone number either'}: somebody has to tell them of any change.`);
- if(event?.request_only===1)return skip('This event type is open for requests only in Dial, which holds no bookings on it. Make it bookable and catch up again, or create this booking by hand.',true,'skippedEvent');
+ if(event?.request_only===1)return skip('This event type is open for requests only in Dial, so Dial brings no bookings in on it. Make it bookable and catch up again, or create this booking by hand.',true,'skippedEvent');
  try{
  const start=new Date(raw.start_time).toISOString(),end=new Date(raw.end_time).toISOString(),duration=(Date.parse(end)-Date.parse(start))/60000;
  if(!Number.isInteger(duration)||duration<5||duration>480)throw new Error('Booking duration must be 5–480 minutes.');

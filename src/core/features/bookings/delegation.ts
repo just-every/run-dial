@@ -9,8 +9,9 @@ import type { BookingRecord } from "./types";
 // A booking moved in without its event type has none to name.
 // `standing` is the owner's lasting yes this change runs on. Taking it back, or a Stop, first refuses the write and its mail.
 // `pastClientLimit`: the owner said yes to this change although the client's own time to make it has ended.
+// `agreed`: the host agreed this time with the client, which an event open for requests only is booked by.
 export type BookingDelegation = { operationId: string; eventId: string | null; operatorId: string; silent?: boolean; message?: BookingMessage;
-  pastClientLimit?: true; standing?: { sql: string; values: readonly string[] } };
+  pastClientLimit?: true; agreed?: boolean; standing?: { sql: string; values: readonly string[] } };
 export function historyActor(operatorId: string, delegation?: BookingDelegation) {
   return delegation ? ["system", "agent:" + delegation.operationId] : ["operator", operatorId];
 }
@@ -65,7 +66,7 @@ export function delegatedGuard(grant: BookingDelegation | undefined,
     `NOT ${eventWebhook}`,
   ];
   const params: (string | null)[] = [grant.eventId, grant.operatorId, `booking.${action}.v1`];
-  if (slot) clauses.push("e.status='published' AND e.request_only=0 AND e.approval_required=0",
+  if (slot) clauses.push(`e.status='published' ${grant.agreed ? "" : "AND e.request_only=0"} AND e.approval_required=0`,
     `NOT ${connectedCalendar}`,
     "NOT EXISTS (SELECT 1 FROM event_type_prices WHERE event_type_id=e.id)",
     "NOT EXISTS (SELECT 1 FROM event_type_payment_terms WHERE event_type_id=e.id AND (late_cancel_fee_cents>0 OR no_show_fee_cents>0))");

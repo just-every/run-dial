@@ -147,8 +147,8 @@ capture of the same Calendly account previews as a **catch-up**:
   overlap rejections and choices as a first import, stay drafts or arrive
   silently, and get new unsent manage capabilities. No mail, calendar event or
   reminder is created. A new booking on an event type you have opened for
-  requests only is rejected with that reason, because Dial holds no bookings on
-  one.
+  requests only is rejected with that reason: there Dial holds only times that
+  the host booked in it.
 - A catch-up has its own saved job, resume and undo; undo removes only what that
   catch-up added. It keeps an extract of only the records it reviewed, not the
   full pages, which repeat people already imported.

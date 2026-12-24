@@ -49,6 +49,7 @@ export const bookingOperatorRoutes = new Hono<AppEnvironment>()
     const result=await context.get("services").bookings.requestReschedule(context.req.valid("param").id,context.get("session").id,context.req.valid("json"));
     if(result.kind==="created") return context.json(result.booking);
     if(result.kind==="no_address") return apiError(context,409,"no_address","This client has no email address, so Dial cannot ask them for a new time. Ask them yourself, then move the booking.");
+    if(result.kind==="times_agreed_with_host") return apiError(context,409,"times_agreed_with_host","This event is open for requests only, so there are no times for the client to pick from. Agree a time with them, then move the booking.");
     return apiError(context,result.kind==="not_found"?404:409,result.kind,result.kind==="invalid_reminder"?"The reminder must be before expiry and, for a held time, before the original start.":"This booking cannot receive a new reschedule request. Check its state and existing request.");
   })
   .get("/api/app/bookings", validate("query", operatorListSchema), async (context) => {

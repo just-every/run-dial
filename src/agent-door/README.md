@@ -334,6 +334,28 @@ The built journeys in `tests/agent-door/scheduling-policy.test.mjs` and
 `tests/agent-door/customer-told.test.mjs` follows the mail.
 `tests/agent-door/message-to-booking.test.mjs` goes from a message to a booking.
 
+### Book a time the host agreed
+
+An event open for requests only offers no times. Its clients ask, and the host agrees
+a time with them.
+
+1. Read the request with `dial.requests.read`, and ask the host which time they agreed.
+   A window the client named is a wish, not an agreement.
+2. Call `dial.bookings.create` with that `startAt` and the `requestId`, under the
+   client's own email address. Dial books it, emails the confirmation and marks the
+   request handled. Any hour may be agreed. Without a request, for example after a
+   telephone call, pass `agreed: true` instead.
+3. To move such a visit, agree the new time first and pass `agreed: true` to
+   `dial.bookings.reschedule`. The client cannot pick another time there with their own
+   link: `reply.canMove` is false, and they ask the host.
+
+A clash, a limit and the notice still refuse. On an event that offers times, `agreed`
+changes nothing: outside its hours the host books in Dial. With a connected calendar the
+host books in Dial too (`calendar_write_required`), and no private link offers a time of
+such an event. In Dial, **Create agreed booking** on a request takes any hour, on every
+event. A busy calendar refuses and names the clash. One that cannot be read says so.
+`tests/agent-door/agreed-booking.test.mjs` follows both ways.
+
 ### The owner's first yes
 
 The first time an agent would email a client in the company's name, it waits for
@@ -367,6 +389,36 @@ No, yes to this one only, or a lasting yes. A lasting yes covers one kind:
   next call will wait (`needed`) or not (`standing`, `not_needed`).
 
 `tests/agent-door/first-yes.test.mjs` follows this at the built Worker.
+
+#### Go back to 0.5.28
+
+To go back over several versions at once, and for the commands that restore an older
+build, use [one list for the whole way](../../docs/updating.md#go-back-over-several-versions).
+
+Restore the signed 0.5.28 build on the same store and keep migrations 0119 and 0120. Do
+not redeploy from a 0.5.28 source checkout: its migration step refuses the newer store.
+Do steps 1 to 5 on 0.5.29.
+
+1. Stop agent work. Settle or reject waiting requests.
+2. Erase whoever asked for it and has no address. 0.5.28 cannot erase, open or annotate
+   a client by reference.
+3. Settle every visit to come on an event that is open for requests only. 0.5.28 lists
+   and cancels these. It cannot move them or book another, and calls that "Calendar
+   availability is temporarily unavailable".
+4. With a connected calendar, let `dial.delivery.list` show no waiting calendar entry.
+   0.5.28 would name a client's reference as a guest, which a calendar can refuse.
+5. Make a backup. 0.5.28 makes none of this store, and restores none that 0.5.29 made.
+6. Restore signed 0.5.28 and list the tools again.
+
+Visits without an address stay. 0.5.28 lists, moves and cancels them and shows the
+reference where an address would stand. It no longer says that these clients hear
+nothing, so tell the desk. The store itself drops mail to a reference and sets aside
+reminders to whoever wants none, whichever version queues them, also after a retry by
+hand. Doubles stay in both diaries without the word "Double". A stop that was said again
+later keeps its later day.
+
+To come back, settle waiting requests and restore 0.5.29. Nothing has to be mended:
+clients without an address, reminders that are off and agreed visits are as they were.
 
 #### Go back to 0.5.27
 
@@ -436,9 +488,6 @@ in that time, have Stripe send `checkout.session.async_payment_succeeded` or
 `charge.refunded` again.
 
 #### Go back to 0.5.25
-
-To go back over several versions at once, and for the commands that restore an older
-build, use [one list for the whole way](../../docs/updating.md#go-back-over-several-versions).
 
 Restore the signed 0.5.25 build on the same store and keep migrations 0116 and 0117.
 Do not redeploy from a 0.5.25 source checkout: its migration step refuses the newer
@@ -1012,25 +1061,8 @@ those already queued, and `wanted: true` brings back every one whose time is sti
 come. Confirmations, moves and cancellations still go, and so do letters. It
 is not a stop: for somebody who wants no more letters use
 [`dial.stops.take`](#carry-stops-between-the-companys-tools), and for no contact at
-all `dial.clients.stop`. The host's own reminders are not touched.
-
-#### Go back to 0.5.26
-
-Restore the signed 0.5.26 build on the same store and keep migration 0119. Do not
-redeploy from a 0.5.26 source checkout, whose migration step refuses the newer store.
-First, on the newer version:
-
-1. Erase whoever asked for it and has no address. 0.5.26 cannot erase, open or
-   annotate a client by reference.
-2. With a connected calendar, let `dial.delivery.list` show no waiting calendar entry.
-   0.5.26 would name the reference as a guest, which a calendar can refuse.
-
-Visits without an address stay. 0.5.26 lists, moves and cancels them and shows the
-reference where an address would stand. It no longer says that these clients hear
-nothing, so tell the desk. The store itself drops mail to a reference and sets aside
-reminders to whoever wants none, whichever version queues them, also after a retry by
-hand. Doubles stay in both diaries without the word "Double". Going forward again
-needs nothing.
+all `dial.clients.stop`. The host's own reminders are not touched. What an older version
+makes of both is under [Go back to 0.5.28](#go-back-to-0528).
 
 ## Move a host in from another scheduler
 

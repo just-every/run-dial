@@ -166,6 +166,11 @@ export class BookingsRepository {
     return row?.browserTimezone ?? null;
   }
 
+  /** Whether this request still waits for an answer, and is this client's for this event. */
+  async requestOpenFor(requestId: string, eventId: string, email: string) {
+    return Boolean(await this.binding.prepare("SELECT 1 FROM availability_requests WHERE id=? AND state='submitted' AND event_type_id=? AND lower(invitee_email)=lower(?)").bind(requestId, eventId, email.trim()).first());
+  }
+
   operatorCreationReceipt(keyHash: string) { return readOperatorCreation(this.binding, keyHash); }
   operatorCreationErased(keyHash: string, operatorId: string) { return isErasedOperatorCreation(this.binding, keyHash, operatorId); }
 
@@ -210,7 +215,8 @@ export class BookingsRepository {
         "INSERT INTO booking_history (id, booking_id, occurrence_id, action, actor_type, actor_id, new_start_at, created_at, reason, message_json) SELECT ?, ?, ?, 'created', ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM bookings WHERE id = ?)",
       ).bind(createId(), input.bookingId, input.occurrenceId, ...historyActor(operatorId, input.delegation), input.selection.startAt, input.now, input.assignedBecause ?? null, messageValue(input.delegation?.message), input.bookingId),
       ...(input.requestId ? [this.binding.prepare("UPDATE availability_requests SET state = 'handled', booking_id = ?, handled_at = ?, state_changed_by_operator_id = ?, updated_at = ? WHERE id = ? AND state = 'submitted' AND EXISTS (SELECT 1 FROM bookings WHERE id = ?)").bind(input.bookingId, input.now, operatorId, input.now, input.requestId, input.bookingId)] : []),
-      ...(input.requestId && requestForAcknowledgement ? [linkedBookingAcknowledgement(this.binding, input.requestId, input.bookingId, input.hostName, requestForAcknowledgement.eventTitle, input.now)] : []),
+      // An agent's owner is shown the confirmation before it goes, or the call sends nothing: no second letter beside it.
+      ...(input.requestId && requestForAcknowledgement && !input.delegation ? [linkedBookingAcknowledgement(this.binding, input.requestId, input.bookingId, input.hostName, requestForAcknowledgement.eventTitle, input.now)] : []),
       ...(input.delegation?.silent ? [] : outboxStatements(this.binding, input.bookingId, input.occurrenceId, input.calendarPayload, input.emails, input.now)),
       ...(input.creationIdentity ? [operatorCreationStatement(this.binding, input.creationIdentity, operatorId, input.bookingId, input.now)] : []),
     ];
@@ -429,7 +435,8 @@ export class BookingsRepository {
       this.binding.prepare(
         `INSERT INTO booking_occurrences (id, booking_id, sequence, start_at, end_at, occupied_start_at, occupied_end_at, host_date, state, is_current, created_at)
          SELECT ?, ?, ?, ?, ?, ?, ?, ?, 'current', 0, ?
-         WHERE EXISTS (SELECT 1 FROM booking_nonces WHERE id = ? AND nonce_hash = ? AND consumed_at IS NULL AND expires_at > ? AND booking_id = ?)
+         WHERE EXISTS (SELECT 1 FROM booking_nonces WHERE id = ? AND nonce_hash = ? AND consumed_at IS NULL AND expires_at > ? AND booking_id = ?
+             AND NOT EXISTS (SELECT 1 FROM event_types e WHERE e.id = booking_nonces.event_type_id AND e.request_only = 1))
            AND EXISTS (SELECT 1 FROM bookings WHERE id = ? AND state IN ('confirmed', 'rescheduled') AND current_occurrence_id = ?)
            AND ${group.sql} AND ${ledger.sql} AND NOT EXISTS (SELECT 1 FROM event_types et WHERE et.id = ? AND et.host_day_booking_limit IS NOT NULL AND (SELECT count(*) FROM booking_occurrences o JOIN bookings b ON b.id = o.booking_id WHERE o.is_current = 1 AND o.blocks_time = 1 AND b.state IN ('confirmed', 'rescheduled') AND b.id <> ? AND o.host_date = ? AND ${personOfBooking("b.id")} IS ${personOfEvent("et.id")}) >= et.host_day_booking_limit) AND ${holds.sql} AND ${limits.sql} AND ${paid.sql} AND ${approvalHold.sql} AND ${policy.sql}`,
       ).bind(occurrenceId, input.booking.id, nextSequence, input.selection.startAt, input.selection.endAt, input.occupiedStartAt, input.occupiedEndAt, input.hostDate, input.now, input.nonceId, input.nonceHash, input.now, input.booking.id, input.booking.id, input.booking.occurrence.id, ...group.params, ...ledger.params, input.booking.eventTypeId, input.booking.id, input.hostDate, ...holds.params, ...limits.params, ...paid.params, ...approvalHold.params, ...policy.params),

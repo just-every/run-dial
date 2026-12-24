@@ -48,10 +48,12 @@ export async function slotClaimGuard(binding: D1Database, input: GuardInput, adm
   };
 }
 
-/** A public confirmation is admitted by its unconsumed, unexpired selection nonce and any still-valid link. */
+/** A public confirmation is admitted by its unconsumed, unexpired selection nonce and any still-valid link, while its
+ * event takes bookings: one open for requests only is booked by its host alone. */
 export function nonceAdmission(nonceId: string, nonceHash: string, now: string): Admission {
   return {
     sql: `EXISTS (SELECT 1 FROM booking_nonces n WHERE n.id = ? AND n.nonce_hash = ? AND n.consumed_at IS NULL AND n.expires_at > ?
+      AND NOT EXISTS (SELECT 1 FROM event_types e WHERE e.id=n.event_type_id AND e.request_only=1)
       AND (n.link_id IS NULL OR EXISTS (SELECT 1 FROM booking_links l JOIN booking_link_tokens t ON t.link_id=l.id WHERE l.id=n.link_id AND l.event_type_id=n.event_type_id AND l.consumed_at IS NULL AND l.revoked_at IS NULL AND l.expires_at>n.created_at AND l.expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now'))))`,
     params: [nonceId, nonceHash, now],
   };

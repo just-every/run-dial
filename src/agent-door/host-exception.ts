@@ -15,8 +15,9 @@ const kinds = {
   cancel: ["dial.booking.cancel_past_limit", "Agents may cancel a client’s booking after the client’s own time to cancel it has ended, when the agent says that you decided so. Dial emails the client and their guests about it, and the client’s mail can carry any reason the agent gives, unless the agent says somebody else tells them."],
 } as const;
 
+/** An event open for requests only gives a client no times to move to. That is no limit that ended: its moves are agreed. */
 const closed = (booking: BookingRecord, action: Action) =>
-  Boolean(action === "reschedule" ? booking.changePolicy?.rescheduleReason : booking.changePolicy?.cancellationReason);
+  Boolean(action === "reschedule" ? booking.changePolicy?.rescheduleReason && booking.changePolicy.rescheduleReason !== "times_agreed_with_host" : booking.changePolicy?.cancellationReason);
 
 /** The owner's first yes for a change: one for mail to clients, and one of its own for a change past the limit. */
 export function changeStanding<Args extends Call>(action: Action, reached: (args: Args, ctx: ToolContext) => Promise<string[]>, read: (args: Args, ctx: ToolContext) => Promise<BookingRecord>) {

@@ -8,8 +8,9 @@ import { endOfHostDate } from "./date-bounds";
 import { withoutIntervals } from "./intervals";
 
 /** `belowNotice` lifts the minimum notice alone, for a start still to come. `besideAnother` lets the visit stand beside
- * another one of the same person on purpose. */
-export type OperatorAvailabilityOptions = { overrideNoticeAndHorizon: boolean; belowNotice?: boolean; besideAnother?: boolean; overridePublishedAvailability?: boolean; includeRecommendations?: boolean };
+ * another one of the same person on purpose. `agreed` is a time the host agreed with the client, the only kind that an
+ * event open for requests only is booked at: it offers no hours, so any hour may be agreed. */
+export type OperatorAvailabilityOptions = { overrideNoticeAndHorizon: boolean; belowNotice?: boolean; besideAnother?: boolean; agreed?: boolean; overridePublishedAvailability?: boolean; includeRecommendations?: boolean };
 /** The source that kept a read from completing. Nothing in its range may be offered. */
 export type UnreadableSource = { source: "calendar" | "event"; code: string };
 type LoadParameters = Parameters<typeof readAvailabilityInput>;
@@ -27,7 +28,8 @@ export async function readAvailabilityInput(
   now: Date, freshness: "cached" | "fresh", operatorOverride: OperatorAvailabilityOptions,
   excludedBookingId?: string,
 ) {
-  if (event.requestOnly) return unreadable("event", "request_only");
+  if (event.requestOnly && !operatorOverride.agreed) return unreadable("event", "request_only");
+  const anyHour = operatorOverride.overridePublishedAvailability || event.requestOnly;
   const groupIssue = event.groupCapacity == null ? undefined : await dependencies.repository.groupConfigurationIssue(event);
   if (groupIssue) return unreadable("event", groupIssue);
   const rangeStart = firstInstantOfHostDate(firstDate, hostTimeZone);
@@ -50,11 +52,11 @@ export async function readAvailabilityInput(
   const input: SlotEngineInput = {
     additionalExclusions: limitExclusions,
     hostTimeZone,
-    recurringWindows: operatorOverride.overridePublishedAvailability ? allDayWindows : event.availability,
-    overrides: operatorOverride.overridePublishedAvailability ? [] : overrides,
+    recurringWindows: anyHour ? allDayWindows : event.availability,
+    overrides: anyHour ? [] : overrides,
     constraints: {
       durationMinutes: event.durationMinutes,
-      slotIncrementMinutes: operatorOverride.overridePublishedAvailability ? 1 : event.slotIncrementMinutes,
+      slotIncrementMinutes: anyHour ? 1 : event.slotIncrementMinutes,
       minimumNoticeMinutes: operatorOverride.belowNotice ? 0 : event.minimumNoticeMinutes,
       bookingHorizonDays: event.bookingHorizonDays,
       bookingHorizonMode: event.bookingHorizonMode,

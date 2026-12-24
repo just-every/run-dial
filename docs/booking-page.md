@@ -62,7 +62,7 @@ Availability belongs to each event type. Open **Availability**, choose an event 
 
 A time is offered only if it fits your saved schedule, respects your scheduling rules, and clashes with no existing Dial booking. When a calendar is connected, Dial also checks its busy times; if that check fails, no times are offered.
 
-**Timezones and daylight saving.** Clients see times in their own timezone, which starts as their browser's and which they can change. Each time shows its UTC offset. A time skipped when clocks jump forward is never offered, a time repeated when clocks go back is shown twice with different offsets, and a booking keeps its exact moment through any clock change.
+**Timezones and daylight saving.** Clients see times in their own timezone, which starts as their browser's and which they can change. A time skipped when clocks jump forward is never offered, a time repeated when clocks go back is shown twice with different offsets, and a booking keeps its exact moment through any clock change.
 
 **Suggested times.** Each day lists up to five first, each with its reason. Times inside 09:00 to 17:00 for both of you come first, then those with the most free time around them. The rest appear under **Other times**.
 
@@ -70,7 +70,7 @@ A time is offered only if it fits your saved schedule, respects your scheduling 
 
 1. **Choose a day and time.**
 2. **Details.** The client sees **Confirm this time** with your questions and who receives their answers, then chooses **Confirm booking**.
-3. **Confirmed.** A receipt shows the time in both timezones, the location, **Add to calendar** and **Manage booking**.
+3. **Confirmed.** A receipt shows the time with its timezone, the location, **Add to calendar** and **Manage booking**.
 
 Dial rechecks your saved schedule and existing Dial bookings at confirmation, plus live busy times when a calendar is connected. If a detail cannot be accepted, Dial names the field and says what to enter, with an example for a phone number. If the time was taken, the client chooses again; if a connected calendar cannot be checked, confirmation stops.
 
@@ -80,11 +80,11 @@ Dial rechecks your saved schedule and existing Dial bookings at confirmation, pl
 
 Switch alternative requests on with **Enable alternative requests** on the event type's page; the same button turns them off. With them on, clients see **None of these work?** under the times. They pick up to ten future dates and twenty time windows, add their details and an optional note, review, and send. A request never holds a time or makes a booking, and the client gets an acknowledgment email.
 
-Open **Requests** to see them as Submitted, Handled or Closed. **Create agreed booking** turns one into a booking, and **Mark handled** or **Close request** emails the client once.
+Open **Requests** to see them as Submitted, Handled or Closed. **Create agreed booking** turns one into a booking at the time you agreed, whatever your weekly windows say. A clash with another booking or a busy calendar still refuses, and so does your minimum notice until you override it. **Mark handled** or **Close request** emails the client once.
 
 Under **Alternative request email** in the event type's email settings, choose who is emailed about each new request: **Every host** (everyone with access, the default), **Selected people**, or **No email**. Every request still appears in **Requests**, and the client still gets an acknowledgment. The choice applies to requests made after you save it.
 
-**Open requests** lets you start before your calendar is ready. On an unpublished event type it shows only the request form, with no times. It needs a saved profile, alternative requests turned on and a passing mail check.
+**Open requests** lets you start before your calendar is ready. On an unpublished event type it shows only the request form, with no times. Clients cannot book or move a visit there; you book the times you agree with them, from a request or under **Create booking**. It needs a saved profile, alternative requests turned on and a passing mail check.
 
 ## Embed it on your site
 

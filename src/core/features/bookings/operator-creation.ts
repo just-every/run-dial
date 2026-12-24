@@ -18,7 +18,7 @@ import { validateInvitee, type BookingEmail, type BookingRecord, type ValidatedI
 
 export type OperatorBookingCreateResult =
   | { kind: "created" | "replayed"; booking: BookingRecord }
-  | { kind: "not_found" | "invalid_timezone" | "calendar_unavailable" | "slot_taken" | "blocked" | "payload_mismatch" | "attempt_erased" | "invalid_duration" | "not_started" }
+  | { kind: "not_found" | "invalid_timezone" | "calendar_unavailable" | "slot_taken" | "blocked" | "payload_mismatch" | "attempt_erased" | "invalid_duration" | "not_started" | "request_not_eligible" }
   | { kind: "invalid_answers"; issues: FieldIssue[] }
   | { kind: "slot_invalid"; exclusions: SlotExclusion[] }
   | Exclude<DeskClient, { kind: "client" }>;
@@ -45,8 +45,11 @@ export async function planOperatorBooking(dependencies: Pick<CreationDependencie
   if (!isIsoInstant(input.startAt) || !hasSupportedInstantPrecision(input.startAt) || !isCanonicalIanaTimeZone(input.inviteeTimezone)) return { kind: "invalid_timezone" as const };
   const now = nowIso();
   if (input.alreadyTookPlace && input.startAt > now) return { kind: "not_started" as const };
+  if (delegation && input.requestId && !await dependencies.repository.requestOpenFor(input.requestId, input.eventTypeId, input.email)) return { kind: "request_not_eligible" as const };
   // Notice and horizon are about time to come. A visit that took place met neither, and every other rule still holds.
-  const selection = await dependencies.availability.verifyOperatorSelection(input.eventTypeId, input.startAt, { overrideNoticeAndHorizon: input.overrideNoticeAndHorizon || Boolean(input.alreadyTookPlace), belowNotice: input.belowNotice, besideAnother: input.besideAnother }, new Date(now),undefined, input.durationMinutes);
+  // At the desk the host's word is the agreement. A client who asked for another time did so because no published hour suited.
+  const selection = await dependencies.availability.verifyOperatorSelection(input.eventTypeId, input.startAt, { overrideNoticeAndHorizon: input.overrideNoticeAndHorizon || Boolean(input.alreadyTookPlace), belowNotice: input.belowNotice, besideAnother: input.besideAnother,
+    agreed: !delegation || delegation.agreed, overridePublishedAvailability: !delegation && Boolean(input.requestId) }, new Date(now),undefined, input.durationMinutes);
   if (selection.kind !== "valid") return selection;
   const client = await dependencies.repository.deskClient(input);
   if (client.kind !== "client") return client;
@@ -55,7 +58,7 @@ export async function planOperatorBooking(dependencies: Pick<CreationDependencie
   const wrongNumber = number && !normalizePhoneNumber(number, phone) ? [{ field: "phone", message: `Telephone number: ${phoneInstruction(phone)}` }] : [];
   const { event, issue } = resolveBookingLocation(selection.event, { ...input, locationInput: input.locationInput ?? placeOf(selection.event, input.locationId, reached) }, phone);
   if (!event || wrongNumber.length) return { kind: "invalid_answers" as const, issues: [...issue ? [issue] : [], ...wrongNumber, ...validateInvitee(selection.event, details, phone, true).issues ?? []] };
-  if (delegation && (delegation.eventId !== event.id || input.requestId || input.overrideNoticeAndHorizon ||
+  if (delegation && (delegation.eventId !== event.id || input.overrideNoticeAndHorizon ||
     event.status !== "published" || event.locationType === "google_meet" || selection.calendarRequired !== false)) return { kind: "calendar_unavailable" as const };
   const { invitee, issues } = validateInvitee(event, details, phone, true);
   if (!invitee) return { kind: "invalid_answers" as const, issues };

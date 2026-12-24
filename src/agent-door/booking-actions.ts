@@ -30,10 +30,12 @@ const besideAnother = z.boolean().optional().describe("true puts this visit besi
 const message = bookingMessageSchema.optional().describe("What this came from: as reference the id of the ticket, conversation or call note, with its tool's name in front, and its https link if that tool gives one. Use the conversation's id rather than one message's, because a mail sent twice has two ids. The owner sees it in the booking's history; the customer never does. One reference makes one booking, whoever reads it and however often. For each further visit the same conversation asks for, add # and a short name, such as #2.");
 const scoped = { hostId: z.never().optional(), teamId: z.never().optional(), refund: z.never().optional() };
 const telling = { ...scoped, notify, message, send: z.literal(false).optional() };
-const create = bookingCreate.extend({ ...telling, requestId: z.never().optional(), idempotencyKey: z.never().optional(),
+const agreed = z.boolean().optional().describe("true when the host and the client have agreed this time. An event open for requests only takes no other booking, and then any hour may be agreed. Every other event keeps its opening hours. A busy calendar, clashes, limits and notice still hold.");
+const create = bookingCreate.extend({ ...telling, idempotencyKey: z.never().optional(),
+  requestId: bookingCreate.shape.requestId.describe("The client's time request from dial.requests.list that this agreed time answers. Dial marks it handled, so that nobody answers it again. It says agreed by itself."),
   attribution: attributionSchema.optional(),
-  belowNotice, alreadyTookPlace, besideAnother, overrideNoticeAndHorizon: z.literal(false).default(false) });
-const move = current.extend({ ...telling, startAt: reschedule.shape.startAt, reason: reschedule.shape.reason, belowNotice, besideAnother, hostException,
+  agreed, belowNotice, alreadyTookPlace, besideAnother, overrideNoticeAndHorizon: z.literal(false).default(false) });
+const move = current.extend({ ...telling, startAt: reschedule.shape.startAt, reason: reschedule.shape.reason, agreed, belowNotice, besideAnother, hostException,
   toEventTypeId: z.string().length(26).optional().describe("Give the booking to another person: that person's event type, from dial.event.list. Pass the current startAt to keep the time. Leave out to keep the person."),
   inviteeTimezone: reschedule.shape.inviteeTimezone, durationMinutes: reschedule.shape.durationMinutes,
   overridePublishedAvailability: z.literal(false).default(false) });
@@ -67,6 +69,7 @@ const changeInDial = (booking: BookingRecord, action: "reschedule" | "cancel", s
 };
 const offerInstead = "Send the invitee the time to confirm: dial.booking_links.offer_times with the agreed start, then dial.booking_links.handoff. Add any attribution to that private link as query parameters, such as utm_source. Their confirmation books it with any calendar entry, notices and reminders. Check it with dial.booking_links.outcome.";
 const bookInDial = "Have the host book it in Dial under Create booking, which writes any calendar entry. This client has no email address, so no link can be sent to them: tell them the time yourself.";
+const bookAgreed = "Have the host book it in Dial under Create booking, or from the client's request with Create agreed booking. That writes any calendar entry and emails the client. No private link offers a time of an event that is open for requests only.";
 const obligations = {
   calendar: ["calendar_write_required", "Dial must also write this booking to the connected calendar, which this tool never does."],
   webhook: ["webhook_required", "An enabled webhook must also report this booking change, which this tool never does."],
@@ -106,9 +109,12 @@ export function bookingActions(services: AppServices, mail?: AgentMail): ToolDef
   const classes: ToolDefinition["classes"] = ["live", "sensitive", ...(decideAt ? [] : ["external" as const])];
   const chosenSilent = (args: Telling) => args.notify === false || args.send === false || args.alreadyTookPlace === true;
   const isSilent = (args: Telling) => chosenSilent(args) || decideAt !== undefined;
-  const published = async (id: string) => {
+  const isAgreed = (args: { agreed?: boolean; requestId?: string }) => args.agreed === true || args.requestId !== undefined;
+  const published = async (id: string, agreed: boolean) => {
     const event = required(await services.eventTypes.getEventType(id));
-    if (event.status !== "published" || event.requestOnly) throw refusal("event_unavailable");
+    if (event.status !== "published") throw refusal("event_unavailable");
+    if (event.requestOnly && !agreed) throw new ToolRefusal("event_unavailable", "This event is open for requests only, so no time of it can be booked that the host has not agreed.", {
+      next: "Ask the host. Once they and the client have agreed this time, repeat the call with agreed true, or for a new booking with the requestId it answers from dial.requests.list." });
     if (required(await services.bookings.approvalSettings(id)).required) throw new ToolRefusal("host_approval_required", "The host must approve bookings for this event.", {
       next: "Have the invitee request approval through the booking page or refer an existing booking to its host.",
     });
@@ -211,15 +217,15 @@ export function bookingActions(services: AppServices, mail?: AgentMail): ToolDef
     if (noAddress(booking.inviteeEmail)) return { ...untold(action, isSilent(args), chosenSilent(args) ? undefined : decideAt), ...people };
     if (isSilent(args) || stopped) return { ...unsent(action, stopped, before, chosenSilent(args) ? undefined : decideAt), ...people };
     const [health, names] = await Promise.all([services.delivery.mailHealth(), clientMailNames(ctx.db, { eventTypeId: booking.eventTypeId ?? null, bookingId: booking.id }, noticeKinds[action])]);
-    return { ...told(action, booking, before, health.state === "unhealthy" ? health.reason ?? "unhealthy" : null, mailSays(action, names)), ...people };
+    return { ...told(action, booking, before, health.state === "unhealthy" ? health.reason ?? "unhealthy" : null, mailSays(action, names, booking.changePolicy?.rescheduleReason === "times_agreed_with_host")), ...people };
   };
   /** The reason on a request, beside the mail the owner is asked about. */
   const reasonShown = async (action: Action, args: Telling & { reason?: string }, { visit, bookingId }: BookingMailDraft, ctx: ToolContext) =>
     reasonLine(args.reason, isSilent(args) || !args.reason ? undefined : await clientMailNames(ctx.db, { eventTypeId: visit.eventTypeId, bookingId }, noticeKinds[action]));
   /** The other person's event a booking is given to, after the checks a new booking there would meet. */
-  const receiving = async (id: string, booking: BookingRecord, ctx: ToolContext) => {
+  const receiving = async (id: string, booking: BookingRecord, agreed: boolean, ctx: ToolContext) => {
     required(await nativeEvent(ctx.db, id));
-    const event = await published(id);
+    const event = await published(id, agreed);
     if (event.person?.id === booking.person?.id) throw new ToolRefusal("same_person", "This event type belongs to the person who already has the booking. Nothing was changed.", {
       next: "To change only the time, leave toEventTypeId out. To change the person, name an event type of the other person from dial.event.list.",
     });
@@ -235,10 +241,10 @@ export function bookingActions(services: AppServices, mail?: AgentMail): ToolDef
   const targetOf = (booking: BookingRecord) => bookingTarget(booking, booking.eventTitle);
   const fromMessage = ({ message }: Telling) => message ? [`From message ${message.reference}`] : [];
   const creation = (args: z.output<typeof create>, ctx: ToolContext) => ({ ...args, email: args.email ?? "", attribution: cleanAttribution(args.attribution), operatorId: ctx.person.id });
-  const insteadFor = (email: string | undefined) => email && !noAddress(email) ? offerInstead : bookInDial;
+  const insteadFor = (email: string | undefined, event: EventTypeRecord) => !email || noAddress(email) ? bookInDial : event.requestOnly ? bookAgreed : offerInstead;
   /** The same answers whether a booking is refused before the owner is asked or at its write. */
   const bookingRefused = async (result: Exclude<OperatorBookingCreateResult, { booking: BookingRecord }>, event: EventTypeRecord, { startAt, email, alreadyTookPlace }: z.output<typeof create>, ctx: ToolContext) => {
-    if (result.kind === "calendar_unavailable" || result.kind === "slot_taken") await blockedBy(event.id, "created", insteadFor(email), ctx);
+    if (result.kind === "calendar_unavailable" || result.kind === "slot_taken") await blockedBy(event.id, "created", insteadFor(email, event), ctx);
     if (result.kind === "client_unclear") return clientUnclear(result.sameName);
     if (result.kind === "invalid_answers") return invalidDetails(result.issues, (await services.hostProfile.getProfile(event))?.phoneNumbers);
     if (result.kind === "slot_invalid") return unavailableTime(result.exclusions, Date.parse(startAt) <= ctx.now(), alreadyTookPlace);
@@ -247,8 +253,8 @@ export function bookingActions(services: AppServices, mail?: AgentMail): ToolDef
   /** The checks a move meets before its time is looked at. */
   const moving = async (args: z.output<typeof move>, ctx: ToolContext, carriedOut = false) => {
     const record = await change(args, ctx, "reschedule"), { booking } = record;
-    const event = args.toEventTypeId ? await receiving(args.toEventTypeId, booking, ctx) : await published(required(record.eventId));
-    const delegated = { ...record, ...withinLimit(booking, "reschedule", args, ctx, carriedOut) };
+    const event = args.toEventTypeId ? await receiving(args.toEventTypeId, booking, isAgreed(args), ctx) : await published(required(record.eventId), isAgreed(args));
+    const delegated = { ...record, agreed: isAgreed(args), ...withinLimit(booking, "reschedule", args, ctx, carriedOut) };
     if (args.inviteeTimezone !== booking.inviteeTimezone || args.durationMinutes !== undefined && args.durationMinutes !== booking.durationMinutes)
       throw new ToolRefusal("visitor_choice_changed", "The proposed move changes the invitee's duration or time zone.", {
         next: "Use the original durationMinutes and inviteeTimezone from dial.bookings.read.",
@@ -267,24 +273,26 @@ export function bookingActions(services: AppServices, mail?: AgentMail): ToolDef
   return [
     nativeTool({
       name: "dial.bookings.create", title: "Book a time and tell the invitee", scope: "dial:book", readOnly: false,
-      description: "Book an agreed slot on a published free event. Dial emails the invitee their confirmation with a private link to move or cancel, emails the hosts and schedules reminders, as when a host books. The link never appears here. Never send your own message about the booking as well: read notices in the answer, and tell the invitee yourself only when its next says so. That happens when you pass notify: false, or while company policy has no answer for the external class. If they also asked something else, answer that alone. reply holds the facts: their local time, the service with its description, and the last time to move or cancel. Supply the visitor's choices. When a message or call led to this, name it in message. In attribution, say where the call came from (source or utm_source and so on), or repeat the original booking's when you replace it, or reports count it as untagged. belowNotice books inside the event's minimum notice when the desk means to. alreadyTookPlace writes down a visit that was never booked, such as a walk-in, and emails nobody; there is no other override, and no approval bypass, payment or calendar write. When the booking is for a person who was added, notices.people says whether Dial emails them too or has no address for them. If the calendar must be written, offer the time with dial.booking_links.offer_times instead. Returns the booking and occurrence IDs, and in notices whether the mail was queued. If this waits for the owner's yes, that yes books it and sends the mail at once: ask the owner for nothing more.",
+      description: "Book an agreed slot on a published free event. Dial emails the invitee their confirmation with a private link to move or cancel, emails the hosts and schedules reminders, as when a host books. The link never appears here. Never send your own message about the booking as well: read notices in the answer, and tell the invitee yourself only when its next says so. That happens when you pass notify: false, or while company policy has no answer for the external class. If they also asked something else, answer that alone. reply holds the facts: their local time, the service with its description, and the last time to move or cancel. Supply the visitor's choices. When a message or call led to this, name it in message. In attribution, say where the call came from (source or utm_source and so on), or repeat the original booking's when you replace it, or reports count it as untagged. An event open for requests only is booked at a time the host agreed with the client: say so with agreed, or with the requestId it answers. belowNotice books inside the event's minimum notice when the desk means to. alreadyTookPlace writes down a visit that was never booked, such as a walk-in, and emails nobody; there is no other override, and no approval bypass, payment or calendar write. When the booking is for a person who was added, notices.people says whether Dial emails them too or has no address for them. If the calendar must be written, offer the time with dial.booking_links.offer_times instead. Returns the booking and occurrence IDs, and in notices whether the mail was queued. If this waits for the owner's yes, that yes books it and sends the mail at once: ask the owner for nothing more.",
       input: create, outputSchema: objectOutput, classes, clauses: ["BOOK-001", "BOOK-002", "BOOK-012", "AGENT-001"],
       authorize: async (args, ctx) => { required(await nativeEvent(ctx.db, args.eventTypeId)); },
       // A new booking is about its time. Named by the event alone, a second client's request would read as replacing the first's.
       target: args => ({ kind: "event_time", id: `${String(args.eventTypeId)} ${String(args.startAt)}` }),
       classify: async (args, ctx) => scheduling(await recipients(args, ctx, await inviteeOf(args.email), [(await services.eventTypes.getEventType(args.eventTypeId))?.person]), "new"),
       standing: firstAsk("book", toldOfNew),
-      revisionType: "string", revision: async args => (await published(args.eventTypeId)).updatedAt,
+      revisionType: "string", revision: async args => (await published(args.eventTypeId, isAgreed(args))).updatedAt,
       async summary(args, ctx) {
-        const event = await published(args.eventTypeId), [email] = await inviteeOf(args.email), target = { id: event.id, name: event.title, ...(email ? { email } : {}) }, made = await madeBefore(args);
+        const event = await published(args.eventTypeId, isAgreed(args)), [email] = await inviteeOf(args.email), target = { id: event.id, name: event.title, ...(email ? { email } : {}) }, made = await madeBefore(args);
         if (made) return { target, items: [...fromMessage(args), madeWords(made)] };
-        await blockedBy(event.id, "created", insteadFor(args.email), ctx);
-        const planned = await services.bookings.draftCreation(creation(args, ctx), grant(ctx, event.id));
+        await blockedBy(event.id, "created", insteadFor(args.email, event), ctx);
+        const planned = await services.bookings.draftCreation(creation(args, ctx), { ...grant(ctx, event.id), agreed: isAgreed(args) });
         if (planned.kind !== "ready") throw await bookingRefused(planned, event, args, ctx);
         const { draft } = planned, { visit } = draft, source = Object.entries(cleanAttribution(args.attribution));
         return { target, ...await outgoing(ctx, draft, await toldOfNew(args)), items: [
           `${args.alreadyTookPlace ? "Write down a visit that already took place, " : "Book "}${visit.inviteeName} with ${visit.hostName}: ${visitTime(visit)}, ${args.durationMinutes ?? event.durationMinutes} minutes`,
           `Place: ${visit.locationLabel}${visit.locationValue ? `, ${visit.locationValue}` : ""}`,
+          ...(event.requestOnly ? ["The event is open for requests only. The agent says that you and the client agreed this time"] : []),
+          ...(args.requestId ? ["The client's time request is marked handled"] : []),
           ...(args.belowNotice ? [`Inside the event's ${event.minimumNoticeMinutes}-minute notice if need be`] : []),
           ...(planned.beside ? ["Beside another visit at the same time, on purpose"] : []),
           ...draft.answers.map(({ label, value }) => `${label}: ${Array.isArray(value) ? value.join(", ") : value}`),
@@ -292,9 +300,9 @@ export function bookingActions(services: AppServices, mail?: AgentMail): ToolDef
           await telltale(await recipients(args, ctx, await inviteeOf(args.email), [event.person]), true, email)] };
       },
       async run(args, ctx) {
-        const event = await published(args.eventTypeId);
+        const event = await published(args.eventTypeId, isAgreed(args));
         const result = await services.bookings.createForOperator({ ...creation(args, ctx),
-          idempotencyKey: "agent:" + await stateDigest([ctx.agent.id, ctx.consent, ctx.idempotencyKey]) }, { ...grant(ctx, args.eventTypeId), silent: isSilent(args), message: args.message });
+          idempotencyKey: "agent:" + await stateDigest([ctx.agent.id, ctx.consent, ctx.idempotencyKey]) }, { ...grant(ctx, args.eventTypeId), agreed: isAgreed(args), silent: isSilent(args), message: args.message });
         if (!("booking" in result)) {
           // Ask only once the guarded write has refused, so a lost answer to this very call still replays its own booking.
           const made = await madeBefore(args);
@@ -321,7 +329,7 @@ export function bookingActions(services: AppServices, mail?: AgentMail): ToolDef
         return { target: targetOf(booking), ...await outgoing(ctx, draft, await toldOfChange(args, ctx)), items: [
           args.startAt === booking.occurrence.startAt ? `Keep ${booking.inviteeName}'s time: ${visitTime(draft.visit)}` : `Move ${booking.inviteeName} from ${visitTime(before)} to ${visitTime(draft.visit)}`,
           ...(args.toEventTypeId ? [`Give it from ${await nameOf(booking)} to ${await nameOf(event)} (${event.title})`] : []),
-          ...pastLimitItem(booking, "reschedule"), ...(args.belowNotice ? ["Inside the event's minimum notice if need be"] : []), ...(planned.beside ? ["Beside another visit at the same time, on purpose"] : []), ...await reasonShown("move", args, draft, ctx), ...fromMessage(args),
+          ...(event.requestOnly ? ["The event is open for requests only. The agent says that you and the client agreed this time"] : []), ...pastLimitItem(booking, "reschedule"), ...(args.belowNotice ? ["Inside the event's minimum notice if need be"] : []), ...(planned.beside ? ["Beside another visit at the same time, on purpose"] : []), ...await reasonShown("move", args, draft, ctx), ...fromMessage(args),
           await telltale(await changeRecipients(args, ctx), true, booking.inviteeEmail)] };
       },
       async run(args, ctx) {

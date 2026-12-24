@@ -720,6 +720,12 @@
       "name": "0119_clients_without_address.sql",
       "sha256": "c945f3cb89c30306df6da9433abef08ad52b9fd656b3dc9a0ca7c825d5c580df",
       "sql": "-- A client may have no email address. The booking then holds a reference of their own, no-email:<id>, where the address\n-- would stand. It is nobody's address: no mail or reminder to one is ever queued, whichever version writes it.\nCREATE TRIGGER no_address_no_mail BEFORE INSERT ON delivery_outbox\nWHEN NEW.kind IN ('mail_send', 'reminder')\n  AND substr(lower(trim(COALESCE(json_extract(NEW.payload_json, '$.wireMail.to'), json_extract(NEW.payload_json, '$.to'), ''))), 1, 9) = 'no-email:'\nBEGIN SELECT RAISE(IGNORE); END;\n\n-- When a client asked for no reminders. Confirmations, changes and cancellations still go: this is no stop of letters\n-- (letter_stops) and no blocked address (blocked_address_rules). A reminder queued while it is set is set aside.\nALTER TABLE client_profiles ADD COLUMN reminders_off_at TEXT;\nCREATE TRIGGER client_reminders_off AFTER INSERT ON delivery_outbox\nWHEN NEW.kind = 'reminder' AND NEW.state = 'pending' AND json_extract(NEW.payload_json, '$.recipientRole') = 'invitee'\n  AND EXISTS (SELECT 1 FROM bookings b JOIN client_aliases a ON a.email = b.invitee_email_folded\n    JOIN client_profiles c ON c.id = a.client_id WHERE b.id = NEW.booking_id AND c.reminders_off_at IS NOT NULL)\nBEGIN\n  UPDATE delivery_outbox SET state = 'failed', last_error_code = 'reminders_off' WHERE id = NEW.id;\nEND;\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0120_agreed_bookings.sql",
+      "sha256": "4629d363cb815239d1487ece8721e10c50e9c82d101e68052f5697e63633e095",
+      "sql": "-- A host books a time agreed with a client on an event that is open for requests only. These two triggers (0019) refused\n-- every booking there, the host's own too. A visitor is still refused, by the statements that claim a time for them.\nDROP TRIGGER request_only_booking_insert;\nDROP TRIGGER request_only_occurrence_insert;\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

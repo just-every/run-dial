@@ -458,6 +458,7 @@ export class BookingsService {
     if (!booking || !profile) return { kind: "not_found" as const };
     if (noAddress(booking.inviteeEmail)) return { kind: "no_address" as const };
     if (!booking.eventTypeId || booking.state === "cancelled" || booking.occurrence.startAt <= nowIso()) return { kind: "not_available" as const };
+    if (booking.changePolicy?.rescheduleReason === "times_agreed_with_host") return { kind: "times_agreed_with_host" as const };
     const storedManageUrl = await this.repository.storedManageUrl(id);
     const token = storedManageUrl ? undefined : createOpaqueToken();
     const manageUrl = storedManageUrl ?? new URL(`/manage/${token}`,this.runtime.APP_URL).toString();
@@ -568,7 +569,7 @@ export class BookingsService {
     if (!isIsoInstant(input.startAt) || !isCanonicalIanaTimeZone(input.inviteeTimezone)) return { kind: "invalid_timezone" as const };
     const booking = delegation?.booking ?? await this.repository.getById(input.id);
     if (!booking || !booking.eventTypeId) return { kind: "not_found" as const };
-    const selection = await this.availability.verifyOperatorSelection(input.toEventTypeId ?? booking.eventTypeId, input.startAt, { overrideNoticeAndHorizon: input.overridePublishedAvailability, belowNotice: input.belowNotice, besideAnother: input.besideAnother, overridePublishedAvailability: input.overridePublishedAvailability }, new Date(), booking.id, input.durationMinutes, booking.durationMinutes);
+    const selection = await this.availability.verifyOperatorSelection(input.toEventTypeId ?? booking.eventTypeId, input.startAt, { overrideNoticeAndHorizon: input.overridePublishedAvailability, belowNotice: input.belowNotice, besideAnother: input.besideAnother, agreed: !delegation || delegation.agreed, overridePublishedAvailability: input.overridePublishedAvailability }, new Date(), booking.id, input.durationMinutes, booking.durationMinutes);
     if (selection.kind !== "valid") return selection;
     const from = input.toEventTypeId ? await this.profiles.getProfile(booking) : undefined;
     const handover = input.toEventTypeId ? placeAfterHandover(selection.event, booking) : undefined;

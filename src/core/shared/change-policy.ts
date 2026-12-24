@@ -14,7 +14,7 @@ export const defaultInheritedChangePolicyWindows: Readonly<InheritedChangePolicy
   cancellationCutoffMinutes: 0,
 });
 
-export type ChangePolicyReason = "reschedule_cutoff" | "cancellation_cutoff" | "reschedule_limit";
+export type ChangePolicyReason = "reschedule_cutoff" | "cancellation_cutoff" | "reschedule_limit" | "times_agreed_with_host";
 export type ChangePolicyDecision = {
   rescheduleAllowed: boolean;
   cancellationAllowed: boolean;
@@ -36,6 +36,8 @@ export function evaluateChangePolicy(input: {
   now: Date | string;
   successfulInviteeReschedules: number;
   inherited: InheritedChangePolicyWindows;
+  /** The event is open for requests only, so it has no times that an invitee could move to. */
+  requestOnly?: boolean;
 }): ChangePolicyDecision {
   const policy = eventBookingPolicySchema.parse(input.policy ?? {});
   const inherited = inheritedChangePolicyWindowsSchema.parse(input.inherited);
@@ -52,7 +54,7 @@ export function evaluateChangePolicy(input: {
   const rescheduleCutoff = start - effectivePolicy.rescheduleCutoffMinutes * 60_000;
   const cancellationCutoff = start - effectivePolicy.cancellationCutoffMinutes * 60_000;
   const rescheduleReason = now >= rescheduleCutoff ? "reschedule_cutoff" :
-    policy.maxInviteeReschedules !== null && count >= policy.maxInviteeReschedules ? "reschedule_limit" : null;
+    policy.maxInviteeReschedules !== null && count >= policy.maxInviteeReschedules ? "reschedule_limit" : input.requestOnly ? "times_agreed_with_host" : null;
   const cancellationReason = now >= cancellationCutoff ? "cancellation_cutoff" : null;
   return {
     rescheduleAllowed: rescheduleReason === null,

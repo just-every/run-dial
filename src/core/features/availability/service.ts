@@ -94,11 +94,12 @@ export class AvailabilityService {
 
   /**
    * Operator-created bookings use a fresh provider read and the same
-   * buffer/conflict arithmetic. BOOK-012 may relax only notice and horizon;
-   * BOOK-009 separately opts a reschedule out of published windows. Neither
-   * path can bypass a busy interval, internal claim, buffer, or host-day cap.
+   * buffer/conflict arithmetic. BOOK-012 may relax notice and horizon, and
+   * published windows for a time agreed with the client; BOOK-009 separately
+   * opts a reschedule out of published windows. Neither path can bypass a busy
+   * interval, internal claim, buffer, or host-day cap.
    */
-  async verifyOperatorSelection(eventTypeId: string, startAt: string, options: { overrideNoticeAndHorizon: boolean; belowNotice?: boolean; besideAnother?: boolean; overridePublishedAvailability?: boolean }, now = new Date(), excludedBookingId?: string, durationMinutes?: number, retainedDurationMinutes?: number, excludedLinkId?: string) {
+  async verifyOperatorSelection(eventTypeId: string, startAt: string, options: Omit<OperatorAvailabilityOptions, "includeRecommendations">, now = new Date(), excludedBookingId?: string, durationMinutes?: number, retainedDurationMinutes?: number, excludedLinkId?: string) {
     if (!hasSupportedInstantPrecision(startAt)) return { kind: "slot_invalid" as const, exclusions: ["start_increment" as const] };
     const event = await this.eventTypes.getEventType(eventTypeId), profile = await this.profiles.getProfile(event);
     if (!profile || !event) return { kind: "not_found" as const };
@@ -121,7 +122,7 @@ export class AvailabilityService {
     if (!profile || !event) return { kind: "not_found" as const };
     const selectedDuration = resolveEventDuration(event, durationMinutes);
     if (selectedDuration === undefined) return { kind: "invalid_duration" as const };
-    const loaded = await this.loadInput({ ...event, durationMinutes: selectedDuration }, profile.timezone, hostDateForInstant(startAt, profile.timezone), 1, now, "fresh", options);
+    const loaded = await this.loadInput({ ...event, durationMinutes: selectedDuration }, profile.timezone, hostDateForInstant(startAt, profile.timezone), 1, now, "fresh", { ...options, agreed: true });
     return loaded ? { kind: "evaluated" as const, diagnosis: diagnoseAvailability(loaded.input, startAt, now) } : { kind: "calendar_unavailable" as const };
   }
 

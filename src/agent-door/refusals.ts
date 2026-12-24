@@ -36,6 +36,7 @@ const answers = {
   payload_mismatch: ["An earlier booking attempt used different details with this key.", "Check dial.bookings.list for the original booking before starting a separate request."],
   attempt_erased: ["The earlier booking attempt was erased.", "Do not recreate the erased booking or retry this attempt."],
   not_started: ["This time is still to come, so the visit has not taken place yet. Nothing was booked.", "Leave alreadyTookPlace out to book it, or correct startAt to when the visit started."],
+  request_not_eligible: ["This time request is not waiting for an answer, or it is another client's or another event's. Nothing was booked.", "Read it with dial.requests.read. Use the event and the email address it names, or leave requestId out."],
   not_ended: ["The booking has not ended yet.", "Wait until the occurrence ends and verify attendance before marking it."],
   desk_money_in_future: ["This day is still to come where the visit takes place, so nothing can have been paid on it yet. Nothing was written.", "Give the day the money was paid, today or earlier. The visit itself may be later."],
 

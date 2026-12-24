@@ -11,9 +11,10 @@ const wanted: Record<Action, readonly string[]> = { book: ["event name", "date a
 const listed = (words: string[]) => words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`;
 
 /** What the client's mail tells them, as the agent that caused it may repeat it. `names` is what the business's own saved
- * words contain, and undefined while Dial's built-in words go out. The private link is always added. */
-export function mailSays(action: Action, names: ReadonlySet<string> | undefined) {
-  if (!names) return { says: builtIn[action], gaps: "Dial's own wording gives no price or notice period, and the mail answers nothing else they asked: reply with that alone, from the facts in reply." };
+ * words contain, and undefined while Dial's built-in words go out. The private link is always added. `agreedTimes` is an
+ * event open for requests only, where that link moves nothing. */
+export function mailSays(action: Action, names: ReadonlySet<string> | undefined, agreedTimes = false) {
+  if (!names) return { says: action === "book" && agreedTimes ? "the service, time, place, their answers and a private link to cancel. For another time they ask the host" : builtIn[action], gaps: "Dial's own wording gives no price or notice period, and the mail answers nothing else they asked: reply with that alone, from the facts in reply." };
   const has = facts.filter(([name]) => names.has(name)).map(([, words]) => words), lacks = facts.filter(([name]) => wanted[action].includes(name) && !names.has(name)).map(([, words]) => words);
   return { says: `the ${noticeKinds[action]} in the business's own saved words, with ${listed([...has, "their private link"])}`,
     gaps: `${lacks.length ? `Those words leave out ${listed(lacks)}. ` : ""}If they ask for something the mail does not say, reply with that alone, from the facts in reply.` };
