@@ -22,8 +22,8 @@ export class InvoiceService {
 
   /** Whether the booking record offers an invoice, for how much before tax, and whether it needs a billing address. */
   async offer(bookingId: string) {
-    const booking = await this.db.prepare(`SELECT b.state, b.event_type_id AS eventTypeId, (unixepoch(o.end_at) - unixepoch(o.start_at)) / 60 AS durationMinutes FROM bookings b JOIN booking_occurrences o ON o.id = b.current_occurrence_id WHERE b.id = ?`).bind(bookingId).first<{ state: string; eventTypeId: string | null; durationMinutes: number }>();
-    if (!booking || booking.state === "cancelled" || await this.payments.bookingPayment(bookingId) || (await this.movements.forBooking(bookingId)).some(movement => movement.kind === "invoice")) return undefined;
+    const booking = await this.db.prepare(`SELECT b.state, b.event_type_id AS eventTypeId, b.invitee_email AS inviteeEmail, (unixepoch(o.end_at) - unixepoch(o.start_at)) / 60 AS durationMinutes FROM bookings b JOIN booking_occurrences o ON o.id = b.current_occurrence_id WHERE b.id = ?`).bind(bookingId).first<{ state: string; eventTypeId: string | null; inviteeEmail: string; durationMinutes: number }>();
+    if (!booking || booking.state === "cancelled" || noAddress(booking.inviteeEmail) || await this.payments.bookingPayment(bookingId) || (await this.movements.forBooking(bookingId)).some(movement => movement.kind === "invoice")) return undefined;
     const price = booking.eventTypeId ? await this.payments.eventPrice(booking.eventTypeId) : undefined;
     const priceCents = price && priceForDuration(price, booking.durationMinutes);
     return !price || priceCents === undefined || await this.agreedInOther(bookingId, price.currency) || await this.paidBeforeMove(bookingId) ? undefined : { priceCents, currency: price.currency, taxRequired: (await this.money.settings()).taxEnabled };

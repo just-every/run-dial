@@ -77,10 +77,19 @@ contract(["BOOK-009", "BOOK-012", "NOTIFY-003", "CLIENT-001"], "a practice runs 
     assert.deepEqual(written.beside.map(row => row.id), [ana.id]);
     for (const row of await list()) if (row.state !== "cancelled") await ok("bookings.attendance", { id: row.id, occurrenceId: row.occurrence.id, status: row.id === cora.id ? "no_show" : "attended", previousMarkedAt: null }, "dial:attendance");
 
+    // The practice takes euros. An invoice goes out by mail alone, so it is offered for Ana and not for Gil.
+    const { fingerprint } = await (await r.api("/api/app/payments/currency?to=EUR")).json();
+    assert.ok((await r.api("/api/app/payments/currency", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ currency: "EUR", fingerprint }) })).ok);
+    await ok("payments.price_set", { id: eventTypeId, price: { amountCents: 6000, durationPrices: [] } });
+    const invoiceFor = async ({ id }) => (await ok("payments.booking_money", { id }, "dial:read")).invoiceOffer;
+    assert.deepEqual([await invoiceFor(ana), await invoiceFor(written)], [{ priceCents: 6000, currency: "eur", taxRequired: false }, null]);
+
     // Gil paid in cash. Whoever has no address gets a bill by hand.
     const date = new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(new Date(at(0, -3)));
-    await ok("desk_money.record", { id: written.id, amount: "60", currency: "GBP", paidOn: date, method: "cash" }, "dial:desk-money");
-    const bills = () => ok("bookings.to_bill", { fromDate: date, throughDate: date, prices: [{ eventTypeId, amount: "60" }], currency: "GBP", taxable: false, dueInDays: 14 }, "dial:read");
+    await ok("desk_money.record", { id: written.id, amount: "60", currency: "EUR", paidOn: date, method: "cash" }, "dial:desk-money");
+    const drawer = await ok("desk_money.list", { fromDate: date, throughDate: date }, "dial:read"), noted = (await ok("bookings.read", { id: written.id }, "dial:read")).deskMoney;
+    assert.deepEqual([drawer.totals, noted.map(entry => [entry.amount, entry.currency])], [[{ currency: "EUR", method: "cash", payments: 1, amount: "60.00" }], [["60.00", "EUR"]]]);
+    const bills = () => ok("bookings.to_bill", { fromDate: date, throughDate: date, prices: [{ eventTypeId, amount: "60" }], currency: "EUR", taxable: false, dueInDays: 14 }, "dial:read");
     const evening = await bills(), reference = ({ id }) => `dial-visit-${id}`;
     assert.deepEqual(evening.bills.map(bill => [bill.reference, bill.total]).sort(), [ana, mary, other, second, beside].map(row => [reference(row), "60.00"]).sort());
     assert.deepEqual(evening.byHand.bills.map(bill => bill.reference).sort(), [mary, other, beside].map(reference).sort());

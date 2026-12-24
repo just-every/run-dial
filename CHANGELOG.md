@@ -1,5 +1,52 @@
 # Changelog
 
+## 0.5.29 — 2026-12-24
+
+A practice whose clients do not all have an email address can run its whole day in Dial, and a host can book a time that was agreed.
+
+- **Clients without an email address.** Give a name and, if you have one, a telephone number. You or your agent can book, move, cancel, mark, bill, find and erase them. Dial never makes up an address and never mails one. It says each time that this client hears nothing, so that somebody tells them. When they give an address later, their history stays with them.
+- **Two people with one name stay two.** Dial asks who is meant and shows each one’s number and last visit.
+- **No reminders for one client.** Turn them off on the client’s page. Confirmations, moves and cancellations still go. This is not the stop for letters, which keeps its own place.
+- **Two visits at one time, on purpose.** Dial still refuses a time that is taken. Once you say that both stand, it books the second beside the first and shows “Double” on both. A visit that already took place beside another can be written down too.
+- **Book the time you agreed.** On an event type that is open for requests only, you or your agent can book the hour you agreed with the client, and move it later.
+- **Moving in.** A coming visit without an email address now comes along from the old calendar.
+- **Coming from far behind.** One [page](docs/updating.md#coming-from-an-older-version) says what each version since 0.5.14 changed by itself, what only the owner can do, what going back costs, and which backup is a way back.
+
+Mended:
+
+- **Create agreed booking** always failed on an event type that is open for requests only, with “Calendar availability is temporarily unavailable”. A busy calendar now refuses and names the clash, and only a calendar that cannot be read says so.
+- Somebody who said stop again on a later day kept the first day, so a yes given to another tool in between could outlast the stop. Now the later day holds and is passed on.
+- The homepage and its pictures named a few things that Dial does not do, and left out that putting it online needs a Cloudflare account of your own.
+
+Before updating, settle every request that waits for a yes and make a backup. Apply 0119 and 0120. Then list the tools again: `dial.clients.set_email` and `dial.clients.reminders` are new, and descriptions, arguments and answers changed. No permission is new. Both tools need `dial:write`, and `dial:book` now also covers clients without an address, a second visit at one time and agreed times. Look at who holds these two before you update.
+
+What you still do by hand:
+
+- Tell clients without an address about every booking, move and cancellation. Dial tells them nothing.
+- Turn off reminders for each client who asked for none at the old service. No export says who did.
+- Print or hand over their bills. Dial issues no invoice without an address, because an invoice goes out by email.
+- With a connected calendar, book and move agreed visits in Dial yourself. An agent cannot.
+
+Moving in was never tried with a real export, for any of the ways in: Calendly, Cal.com, SavvyCal, and the templates for Acuity, Doodle and others. Each was tried with invented data written from the service’s public documentation. So [compare](docs/importing.md#see-what-would-have-happened) with the old service first, and keep it open until you have seen that everything came along.
+
+Limits:
+
+- The booking page still asks for an email address.
+- A moved-in client without an address and without a telephone number becomes one client for each visit. Merge them under **Clients**.
+- Moving in still leaves out a coming visit that overlaps another. The report names it, and you can book it beside the other.
+- Giving an address later sends nothing about visits already booked, and those get no reminder. The client’s number in your billing system changes with the address.
+- The connected tool that keeps your deals is not told about clients without an address.
+- A client cannot move an agreed visit with their own link. The page tells them to ask you.
+- Not tried: a hosted installation, a real calendar account and a real Stripe account. The limits of 0.5.28 stand, except for the three that this version lifts.
+
+Known faults that can lose money or a record:
+
+- No new one is known. Those of 0.5.28 about another currency and about an installation restored from a backup stand.
+- A client without an address whose visit Dial could not take over, because it overlapped another, stands only in the saved copy of the old calendar and cannot be found for erasure. Add an address there, capture again, and erase then.
+- A new client without an address whose booking still waits for your yes cannot be found for erasure either. Answer the request first, then erase.
+
+To undo, restore signed 0.5.28 on the same store and keep 0119 and 0120. Nothing is lost, but 0.5.28 cannot book a client without an address, does not say that they hear nothing, and cannot move an agreed visit. First erase whoever asked for it and has no address, and settle the agreed visits to come. The [full steps](src/agent-door/README.md#go-back-to-0528) are in the agent guide.
+
 ## 0.5.28 — 2026-12-23
 
 A business takes appointment money in its own currency, and an owner who comes from another calendar can trust what Dial says it would have done with last month’s visits.

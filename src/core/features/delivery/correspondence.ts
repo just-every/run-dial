@@ -4,12 +4,13 @@ import { formatTimeRange } from "./booking-mail-times";
 import { inviteeCalendarUrl, renderBrandedMail } from "./branded-layout";
 import type { BookingCorrespondence } from "./correspondence-repository";
 
-export function templatedCalendar<T extends { title: string; description: string; startAt: string; endAt: string; timeZone: string }>(event: T, data?: BookingCorrespondence): T {
+export function templatedCalendar<T extends { title: string; description: string; startAt: string; endAt: string; timeZone: string; inviteeEmail?: string }>(event: T, data?: BookingCorrespondence): T {
   if (!data) return event;
   const publicKeys = new Set(data.questions.filter(question => !question.private).map(question => question.key));
   const values = { ...data.values, "date and time": formatTimeRange(event.startAt, event.endAt, event.timeZone, true), answers: Object.fromEntries(Object.entries(data.values.answers).filter(([key]) => publicKeys.has(key))) };
   const rendered = data.configured ? renderCalendarCorrespondence(data.config, values, data.questions) : event;
-  if (!data.config.invitationManageLinkEnabled) return { ...event, ...rendered };
+  // The link mails the client their booking, so a client without an address gets none.
+  if (!data.config.invitationManageLinkEnabled || !event.inviteeEmail) return { ...event, ...rendered };
   if (!data.invitationManageUrl) throw new TypeError("Calendar correspondence requires an invitation manage URL.");
   return { ...event, ...rendered, description: appendInvitationManageLink(rendered.description, data.invitationManageUrl) };
 }

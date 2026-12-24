@@ -64,11 +64,19 @@ If deploy stops with `owned-resource-replaced`, the live Worker is no longer the
 
 Take all missing versions in one update and one deploy. Setup and deploy apply the missing migrations in order. The quick way back reaches only the version that was deployed just before.
 
+Three things hold whichever version you come from:
+
+- **Answer every waiting request before the update.** A yes given afterwards may be refused.
+- **After going back to a version before 0.5.22, agents stop** until the owner sends the company policy again. From 0.5.22 on they go on working.
+- **Only a backup made before the update is a way back.** The version that made it can read it, and an older one cannot read a newer one's. See [Which backup is a way back](#which-backup-is-a-way-back).
+
 ### Ask the owner first
 
 - **Blocked addresses** (0.5.21): after the update these people get no more mail from Dial, also no reminder of a visit they already booked. Who still has a visit to come, and who tells them?
 - **Agents' bookings** (0.5.22): agents' bookings, moves and cancellations were silent. May Dial now write to the client about them?
-- **Waiting requests** (0.5.22): answer each one now. A yes given after the update may be refused.
+- **Waiting requests** (any version): answer each one now.
+- **Currency** (0.5.28): once you take money in another currency than US dollars, you should not go back to an older version. Is that all right?
+- **Clients without an email address** (0.5.29): Dial can book them and tells them nothing. Who at the desk tells them?
 - **Way back**: do the limits under [Go back over several versions](#go-back-over-several-versions) suit you?
 
 ### Before the update
@@ -81,6 +89,8 @@ Take all missing versions in one update and one deploy. Setup and deploy apply t
 | [0.5.22](../CHANGELOG.md#0522--2026-12-22) | Read the company policy. An `external` rule, or a rule for `*`, decides whether agents' bookings, moves and cancellations write to clients. With neither, they stay silent and the agent must tell the client. |
 | [0.5.23](../CHANGELOG.md#0523--2026-12-22) | Check who holds `dial:write`: it now also adds and removes people and shared pages. |
 | [0.5.25](../CHANGELOG.md#0525--2026-12-23) | Check who holds `dial:read` (now also bills, desk money and package sales), `dial:book` (now also walk-ins) and `dial:move-in` (now any person's calendar). |
+| [0.5.27](../CHANGELOG.md#0527--2026-12-23) | A tool that runs polls with an API key sees who takes part only if the key may also read bookings (`bookings:read`). |
+| [0.5.29](../CHANGELOG.md#0529--2026-12-24) | Check who holds `dial:book` (now also clients without an address, a second visit at the same time on purpose, and agreed times on events open for requests only) and `dial:write` (now also turns off one client's reminders and gives a client an address). |
 
 ### After the update
 
@@ -96,6 +106,20 @@ List the agent's tools again: descriptions, arguments and answers changed in mos
 | [0.5.24](../CHANGELOG.md#0524--2026-12-23) | 0111 to 0114 | The first agent mail of each kind to a client waits for the owner's yes, also under a rule for `*`. A rule that names `external` and says `autonomous` or `review` is that yes already. Agents with `dial:write` close days without asking. | When several countries share your time zone, such as `Europe/Berlin`, set the business's country. Clients can then type a local phone number; without it they still need `+` and the country code. |
 | 0.5.25 | 0115 | `events:read` opens `dial.outside.list`. | Grant `dial:desk-money` to write down money taken at the desk. |
 | [0.5.26](../CHANGELOG.md#0526--2026-12-23) | 0116, 0117 | Workflow messages, poll invitations and second nudges stop for everybody who said stop, exact blocked addresses included. | Grant `stops:read` and `stops:write` to carry stops between the company's tools. Connect Orbit in Settings if you use it. |
+| 0.5.27 | none | A payment whose time is gone is refunded. A package needs its code, not only an email address. A refunded package ends. | Look once in Stripe for payments without a booking and refunded packages still in use, and in Settings for each webhook marked “Dial does not know who added this”. The changelog says what to do with each. |
+| [0.5.28](../CHANGELOG.md#0528--2026-12-23) | 0118 | Nothing. Every amount stays in US dollars. | To take another currency, the owner chooses it under **Settings → Stripe payments → Currency** and checks every price: the number stays, only the currency changes. Set money limits in the company policy again in it. |
+| 0.5.29 | 0119, 0120 | Nothing is written to anybody new. A stop of letters that is said again keeps the later day. | Turn off reminders for each client who asked for none. No export says who did. |
+
+### Which backup is a way back
+
+| You have | What it brings back |
+| --- | --- |
+| On your computer: a copy of the whole checkout with `.wrangler/state` and `.dev.vars`, made while Dial was stopped | Everything, as it was then. Put it back and start the old version. |
+| An archive (`rer export`, or **Download backup**) made **before** the update | The records and files, into an empty Dial on your computer, with the version that made it or a later one. Not the live connections, sign-ins or clients' private links. Dial does not restore it into a hosted install. |
+| Hosted: a [saved database](backups.md#save-the-hosted-database-without-a-sign-in) from before the update | Every row, into a new, empty database. Not the files or the secrets. |
+| A backup made **after** the update | The newer version only. The older one does not read it. |
+
+Each of these loses what was booked since it was made. To go back and keep that, leave the database as it is and follow the next section.
 
 ### Go back over several versions
 
@@ -104,17 +128,22 @@ Tell the owner this **before** the update. The older version runs on the updated
 - **Hosted:** run `rer deploy --put-back VERSION_ID` from the checkout that holds your deploy record. It restores the Worker that was deployed just before, and refuses when it cannot prove what it would restore. Write that version down before you update. Do not deploy from the old source: it refuses the newer database (`changed-or-uncertain-migration-history`).
 - **On your computer:** stop Dial, keep a copy of `.wrangler/state`, check out the old version, install and run `rer setup`. It keeps the newer database.
 
-Do this first, still on the newer version. The older one cannot do the first two on a newer database:
+Do this first, still on the newer version. Most older ones cannot do the first two on a newer database:
 
 1. Answer every customer erasure request (`erasure_census_incomplete` on the older one).
-2. Make a backup. The older one makes none and restores none from the newer one.
+2. Make a backup. The older one makes none and restores none from the newer one, so this one brings you forward again and not back.
 3. Stop agent work and settle every waiting request. Do not answer one on the older version.
 4. Look through queued mail. The older version sends it.
+
+After going back to a version before 0.5.22, agents are refused (`policy_stale`) until the owner sends the company policy again. How is in the 0.5.22 row.
 
 Then take every row above the version you go back to:
 
 | Going back to a version older than | Do first | What you lose there |
 | --- | --- | --- |
+| [0.5.29](../src/agent-door/README.md#go-back-to-0528) | Erase whoever asked for it and has no address. Settle the visits to come on events open for requests only. With a connected calendar, wait until no calendar entry is queued. | A new booking needs an email address again, and Dial no longer says which clients hear nothing: tell the desk. Agreed times cannot be booked or moved. |
+| [0.5.28](../src/agent-door/README.md#go-back-to-0527) | **Money taken in another currency than US dollars: do not go back.** If you must, settle it and change the currency back to US dollars first. | Amounts in the other currency read as dollars and cannot be refunded or collected. |
+| [0.5.27](../src/agent-door/README.md#go-back-to-0526) | Nothing more. | What 0.5.27 closed is open again: a payment whose time is gone is not refunded, and a removed person's webhooks go on. |
 | [0.5.26](../src/agent-door/README.md#go-back-to-0525) | Read `dial.stops.read` to its end and keep the answer. Turn workflow messages off and start no polls. | Stops from other tools are not known. Only blocked addresses hold. |
 | [0.5.25](../src/agent-door/README.md#go-back-to-0524) | Read `dial.desk_money.list` and keep the answer. Undo moves of other people's calendars that must be undone. | Desk money is not shown. |
 | [0.5.24](../src/agent-door/README.md#go-back-to-0523) | Only if you go back to 0.5.22 or 0.5.23: turn mail off first, and on again when the policy asks before `external`. | On those two, agents write to clients without a first yes under a rule for `*`. |
