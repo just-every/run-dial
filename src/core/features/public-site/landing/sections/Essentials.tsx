@@ -11,7 +11,7 @@ const essentials: Feature[] = [
 export function Essentials() {
   return <section className="column" id="essentials" aria-labelledby="essentials-title">
     <h2 id="essentials-title" className="stacked"><span>Everything</span> <span>a booking needs.</span></h2>
-    <p className="column-lede">The calendar event, the meeting link, the emails and the reminders come with every booking, so there is nothing to piece together.</p>
+    <p className="column-lede">Connect Google Calendar and email, and your bookings bring their own calendar event, emails and reminders, with a Meet link when you choose Meet.</p>
     <FeatureList items={essentials} />
   </section>;
 }

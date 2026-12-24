@@ -6,8 +6,8 @@ import { MiniDial } from "../../../../shared/drawing/MiniDial";
 // ones the recommendation ranking gives (availability/recommendations.ts): inside both working days first, then more
 // uninterrupted free time, then the earliest start.
 const days = [["Mon", "12"], ["Tue", "13"], ["Wed", "14"], ["Thu", "15"], ["Fri", "16"], ["Sat", "17"], ["Sun", "18"]];
-const suggested = [["9:30 AM", "Inside both working days"], ["11:00 AM", "Inside both working days"], ["8:00 AM", "More uninterrupted free time"], ["7:30 AM", "Earliest available time"]];
-const others = ["12:00 PM", "12:30 PM", "1:30 PM", "2:00 PM", "3:30 PM", "4:00 PM"];
+const suggested = [["9:30 AM", "Inside both working days"], ["11:00 AM", "Inside both working days"], ["7:30 AM", "More uninterrupted free time"], ["8:00 AM", "More uninterrupted free time"], ["12:00 PM", "More uninterrupted free time"]];
+const others = ["12:30 PM", "1:30 PM", "2:00 PM", "3:30 PM", "4:00 PM"];
 
 /** The invitees' section drawing: the day-first picker, the two timezones and the private link for changes. */
 export function PickerScene() {

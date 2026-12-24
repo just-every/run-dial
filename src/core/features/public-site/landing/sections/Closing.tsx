@@ -5,7 +5,7 @@ export function Closing() {
   return <section className="closing" aria-labelledby="closing-title">
     <div className="closing-copy">
       <h2 id="closing-title" className="stacked"><span>Give people</span> <span>a time that works.</span></h2>
-      <p>Open source, built for real calendars, and yours to run.</p>
+      <p>Free on your own computer. Put it online with your own Cloudflare account.</p>
     </div>
     <div className="actions closing-actions">
       <a className="pill pill--lg" href="/run">Run Dial</a>

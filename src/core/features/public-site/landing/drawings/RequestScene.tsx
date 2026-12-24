@@ -13,8 +13,8 @@ export function RequestScene() {
       <p className="picker-label">Preferred windows</p>
       <ul className="request-windows">
         <li><b>Mon, Oct 19</b>9:00 – 11:00 AM</li>
-        <li><b>Tue, Oct 20</b>2:00 – 4:00 PM</li>
-        <li><b>Wed, Oct 21</b>10:00 AM – 12:00 PM</li>
+        <li><b>Tue, Oct 20</b>9:00 – 11:00 AM</li>
+        <li><b>Wed, Oct 21</b>9:00 – 11:00 AM</li>
       </ul>
       <p className="request-note">“Mornings suit me best.”</p>
     </div>

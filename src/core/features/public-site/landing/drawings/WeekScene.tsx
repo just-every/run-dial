@@ -3,7 +3,7 @@ import { Icon, type IconName } from "../../../../shared/drawing/icons";
 
 // The host's week as Dial reads it: busy blocks with no titles (Dial keeps busy times only), and the one golden slot being
 // checked again at the moment the invitee confirms. Rows are half hours from 9:00; [day, first row, rows].
-const busy: [number, number, number][] = [[1, 1, 3], [1, 9, 2], [2, 3, 2], [2, 12, 4], [3, 0, 1], [3, 4, 3], [3, 13, 2], [4, 2, 4], [4, 14, 2], [5, 3, 1], [5, 7, 3], [5, 13, 2]];
+const busy: [number, number, number][] = [[1, 1, 3], [1, 9, 2], [2, 3, 2], [2, 12, 4], [3, 0, 1], [3, 4, 3], [3, 15, 1], [4, 2, 4], [4, 14, 2], [5, 3, 1], [5, 7, 3], [5, 13, 2]];
 const chosen: [number, number, number] = [3, 11, 1];
 const days = [["Mon", 12], ["Tue", 13], ["Wed", 14], ["Thu", 15], ["Fri", 16]] as const;
 const rules: [IconName, string][] = [["clock", "Weekly windows"], ["overrides", "Date overrides"], ["buffers", "Buffers"], ["notice", "Minimum notice"], ["limits", "Daily limit"], ["daylight", "Daylight saving"]];
