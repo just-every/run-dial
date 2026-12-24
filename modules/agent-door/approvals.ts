@@ -14,7 +14,7 @@ import { dropFinishedPayloads, payloadDropped } from './held-payload.ts'
 import { policyRefusal, policyState } from './policy-store.ts'
 import { savedTool } from './resource-tool.ts'
 import { BUSINESS_REQUEST_TOOL, businessRequest, type BusinessRequest } from './business-today.ts'
-import { EFFECT_CHANGED, isYes, kindWords, yesEffect, type StandingKind, type Yes } from './standing.ts'
+import { arrival, EFFECT_CHANGED, isYes, kindWords, yesEffect, type StandingKind, type Yes } from './standing.ts'
 
 export interface SavedApproval {
   businessAuthority?: BusinessAuthority
@@ -112,6 +112,7 @@ async function declined(rt: Runtime, saved: SavedApproval, person: Person, reaso
 }
 export async function approvalDoor(rt: Runtime, request: Request, person: Person, id?: string, action?: string): Promise<Response> {
   if (!id) return queueResponse(request, 'approvals', after => approvalQueue(rt, person, after))
+  const said = action === 'approve' ? await arrival(rt, id) : undefined
   const row = await rt.options.db.prepare('SELECT * FROM agent_door_approvals WHERE id=?').bind(id).first<ApprovalRecord>()
   if (!row) return error('not_found', 404)
   const saved: SavedApproval = JSON.parse(row.saved)
@@ -162,7 +163,7 @@ export async function approvalDoor(rt: Runtime, request: Request, person: Person
   const changed = await rt.options.db.prepare(`UPDATE agent_door_approvals SET state=?,approvals=${stored.sql},saved=${closed.sql},version=version+1 WHERE id=? AND version=? AND state=?`)
     .bind(nextState, stored.value, ...closed.values, id, row.version, 'pending').run()
   if (!changed.meta.changes) return error('approval_conflict', 409)
-  const final = complete ? await executeApproval(rt, id, saved, approvals, before) : { state: nextState, code: undefined }
+  const final = complete ? await executeApproval(rt, id, saved, approvals, before, said!) : { state: nextState, code: undefined }
   if (complete && final.state === 'pending') return error(final.code!, 409, { approval: approvalView(rt, (await rt.options.db.prepare('SELECT * FROM agent_door_approvals WHERE id=?').bind(id).first<ApprovalRecord>())!) })
   await appendEvents(rt, [{ type: 'approval.decided', uri: `${rt.options.origin}/agents/approvals/${id}`, actor: { kind: 'person', person: { id: person.id, name: person.name } }, data: { decision_id: saved.decision_id, classes: saved.classes, decision: 'approval', state: final.state, ...(saved.standing && action === 'approve' ? { yes } : {}), ...(final.code ? { code: final.code } : {}) } }], saved.decision_id)
   const current = (await rt.options.db.prepare('SELECT * FROM agent_door_approvals WHERE id=?').bind(id).first<ApprovalRecord>())!

@@ -79,6 +79,7 @@ Three things hold whichever version you come from:
 - **Clients without an email address** (0.5.29): Dial can book them and tells them nothing. Who at the desk tells them?
 - **Visits from an old booking service** (0.5.30): who looks there, or at the Stripe or PayPal account behind it, whether a visit was already paid, before it is billed?
 - **Earlier invoices** (0.5.31) — Who checks Stripe, the old service, desk receipts and outside bills for duplicates and settles any overpayment before billing resumes?
+- **Lasting yeses** (0.5.32): which of the kinds under **Goes out without asking you** on `/agents` should stand? One that was taken back on 0.5.24 to 0.5.31 may be there again.
 - **Way back**: do the limits under [Go back over several versions](#go-back-over-several-versions) suit you?
 
 ### Before the update
@@ -94,6 +95,7 @@ Three things hold whichever version you come from:
 | [0.5.27](../CHANGELOG.md#0527--2026-12-23) | A tool that runs polls with an API key sees who takes part only if the key may also read bookings (`bookings:read`). |
 | [0.5.29](../CHANGELOG.md#0529--2026-12-24) | Check who holds `dial:book` (now also clients without an address, a second visit at the same time on purpose, and agreed times on events open for requests only) and `dial:write` (now also turns off one client's reminders and gives a client an address). |
 | [0.5.31](../CHANGELOG.md#0531--2026-12-24) | Pause agent handovers and desk invoices. Keep the earlier handovers and original prices for comparison. Have the owner check interrupted invoices in Stripe before any retry. |
+| [0.5.32](../CHANGELOG.md#0532--2026-12-24) | Set **Sending outside the company** and **Running services** to **Ask first** and keep any stricter rule. Wait until every request answered with yes shows an outcome. If you already work this way, keep it until the check after the update. |
 
 ### After the update
 
@@ -114,6 +116,7 @@ List the agent's tools again: descriptions, arguments and answers changed in mos
 | 0.5.29 | 0119, 0120 | Nothing is written to anybody new. A stop of letters that is said again keeps the later day. | Turn off reminders for each client who asked for none. No export says who did. |
 | [0.5.30](../CHANGELOG.md#0530--2026-12-24) | none | Nothing is billed or sent. The read of visits to bill says what is still open and which bills need a look at the old service first. | If an agent already passed on bills for moved-in visits, read those days again with `dial.bookings.to_bill` and check each bill under `movedIn` at the old service. Where the company sends invoices from Dial, check each visit's payments before a bill goes out. |
 | [0.5.31](../CHANGELOG.md#0531--2026-12-24) | none | Dial invoices stay out of the agent’s bills. The desk withholds a new invoice after payment or credit and for imported visits. Nothing is sent or corrected by the update. | [Reconcile earlier bills](../src/agent-door/README.md#reconcile-earlier-bills) with the owner before billing resumes. Leave older or incomplete drafts for manual review. Look up the visit reference outside Dial before each bill, even after a move or retry. |
+| [0.5.32](../CHANGELOG.md#0532--2026-12-24) | none | A lasting yes that is taken back stays taken back. The update takes none back itself and changes no policy, booking or mail. | On `/agents`, take back whatever should not stand. Then decide the policy for both classes, and only then let agents go on. The list to check is in [the agent guide](../src/agent-door/README.md#after-a-lasting-yes-is-taken-back). |
 
 ### Which backup is a way back
 
@@ -122,7 +125,7 @@ List the agent's tools again: descriptions, arguments and answers changed in mos
 | On your computer: a copy of the whole checkout with `.wrangler/state` and `.dev.vars`, made while Dial was stopped | Everything, as it was then. Put it back and start the old version. |
 | An archive (`rer export`, or **Download backup**) made **before** the update | The records and files, into an empty Dial on your computer, with the version that made it or a later one. Not the live connections, sign-ins or clients' private links. Dial does not restore it into a hosted install. |
 | Hosted: a [saved database](backups.md#save-the-hosted-database-without-a-sign-in) from before the update | Every row, into a new, empty database. Not the files or the secrets. |
-| A backup made **after** the update | Use the newer version. Versions 0.5.29, 0.5.30 and 0.5.31 share the same database schema and can read each other’s archives. |
+| A backup made **after** the update | Use the newer version. Versions 0.5.29 to 0.5.32 share the same database schema and can read each other’s archives. |
 
 Each of these loses what was booked since it was made. To go back and keep that, leave the database as it is and follow the next section.
 
@@ -146,6 +149,7 @@ Then take every row above the version you go back to:
 
 | Going back to a version older than | Do first | What you lose there |
 | --- | --- | --- |
+| [0.5.32](../src/agent-door/README.md#go-back-to-0531) | Set **Sending outside the company** and **Running services** to **Ask first**, take back every lasting yes and wait until each yes shows an outcome. | **A lasting yes that you took back can return.** Stay on **Ask first** there and never answer with **Yes, to this and later ones**. |
 | [0.5.31](../src/agent-door/README.md#go-back-to-0530) | Stop billing and reconcile earlier bills and interrupted invoices with the owner. Back up and keep the same store. | **An invoiced visit can become a bill again.** Check each booking and outside reference by hand. The desk can offer a full invoice after a desk payment or credit or for a silent import. Do not retry drafts there. |
 | [0.5.30](../src/agent-door/README.md#go-back-to-0529) | Finish checking every bill under `movedIn` and every visit whose `balance` is not settled. | **Dial no longer warns that a moved-in visit may have been paid at the old service.** Tell the desk and the agent to look there before each such bill. |
 | [0.5.29](../src/agent-door/README.md#go-back-to-0528) | Erase whoever asked for it and has no address. Settle the visits to come on events open for requests only. With a connected calendar, wait until no calendar entry is queued. | A new booking needs an email address again, and Dial no longer says which clients hear nothing: tell the desk. Agreed times cannot be booked or moved. |

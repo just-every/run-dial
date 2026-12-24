@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.5.32 — 2026-12-24
+
+When you take back a lasting yes, it now stays taken back, also when an earlier yes was still on its way. The Agents page and the answers agents read now say that company policy can decide the next one.
+
+- **What went wrong.** Two requests of one kind each got **Yes, to this and later ones**. If you took the permission back while the earlier one was still running, it could return when that one finished. Agents could then book, move or cancel and email clients without asking. This affects 0.5.24 to 0.5.31.
+- **What happens now.** The action you already said yes to still goes ahead once. It brings no lasting yes back. A lasting yes that you give afterwards counts as before.
+- **What decides the next one.** It asks you again, unless company policy or a newer lasting yes decides it. A rule that names **Sending outside the company** and allows it lets the next one go without asking.
+- **Late changes without mail.** A move or cancellation after the client’s time limit that emails nobody is not held by **Sending outside the company**. Set **Running services** to **Ask first** as well to be asked about each one.
+
+**Before updating**, set both to **Ask first**, keep any stricter rule, and wait until every request you answered shows an outcome. Settle waiting requests and back up. There is no migration, setting or new permission.
+
+**Before agents go on**, look under **Goes out without asking you** on `/agents`. The update does not take back a permission that already returned. Take back what should not stand, check the visits agents booked, moved or cancelled, and only then change the policy. The [full list](src/agent-door/README.md#after-a-lasting-yes-is-taken-back) is in the agent guide.
+
+**Take back** cancels nothing. Visits stay as they are, and queued mail and reminders still go. Cancel an unwanted visit in Dial.
+
+To undo, [restore 0.5.31 on the same store](src/agent-door/README.md#go-back-to-0531). A permission you took back can return there, so keep both on **Ask first**.
+
 ## 0.5.31 — 2026-12-24
 
 A visit you invoiced in Dial no longer comes back to your agent as a fresh bill. Moving the visit keeps its **Visit reference**. The desk and the agent can use it to find the same bill.

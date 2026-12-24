@@ -42,7 +42,7 @@ export function agentDecision({ outcome, decision }: CallResult) {
 const held = (result: CallResult) => result.outcome === 'pending' ? { status: 'pending', approval: result.approval, ...(result.business_request ? { business_request: result.business_request } : {}) } : {}
 /** Which yes the owner gave, for clients that do not show an agent the receipt. */
 const yesText = {
-  once: 'The owner said yes to this one only. The next one of this kind waits for the owner again.',
+  once: 'The owner said yes to this one only. The next one of this kind waits for the owner again, unless company policy or a lasting yes decides it.',
   standing: 'This ran on the owner\'s lasting yes. Later ones of this kind go out without asking until the owner takes it back.',
 }
 export function toolResult(result: CallResult, answer: Said | null, version: string, clientCapabilities: unknown, tool?: ToolDefinition) {

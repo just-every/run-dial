@@ -273,7 +273,16 @@
       },
       "originFiles": [
         "modules/agent-door/answers.ts"
-      ]
+      ],
+      "adapted": {
+        "modules/agent-door/answers.ts": "8a5c7310c9b7404551e078050b19ea5224831b74"
+      },
+      "acknowledged": {
+        "modules/agent-door/answers.ts": {
+          "sha256": "fb5d1904a38560f8df8422667481e8f6c442b3a2c882d63bfd271cd2058fc446",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "modules/agent-door/approval-execution.ts",
@@ -287,7 +296,16 @@
       },
       "originFiles": [
         "modules/agent-door/approval-execution.ts"
-      ]
+      ],
+      "adapted": {
+        "modules/agent-door/approval-execution.ts": "8a5c7310c9b7404551e078050b19ea5224831b74"
+      },
+      "acknowledged": {
+        "modules/agent-door/approval-execution.ts": {
+          "sha256": "00ea98db6b0e3a1b5ca966bf639f3b441ba38189309965aabe26d79bbfd09d03",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "modules/agent-door/approval-stages.ts",
@@ -315,7 +333,16 @@
       },
       "originFiles": [
         "modules/agent-door/approvals.ts"
-      ]
+      ],
+      "adapted": {
+        "modules/agent-door/approvals.ts": "8a5c7310c9b7404551e078050b19ea5224831b74"
+      },
+      "acknowledged": {
+        "modules/agent-door/approvals.ts": {
+          "sha256": "f703682f7aacb72ab8533c4a5e11fc1d2186bc33b1bdf5bd905c1a82cf7b737f",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "modules/agent-door/arguments.ts",
@@ -860,7 +887,16 @@
       },
       "originFiles": [
         "modules/agent-door/page-words.ts"
-      ]
+      ],
+      "adapted": {
+        "modules/agent-door/page-words.ts": "8a5c7310c9b7404551e078050b19ea5224831b74"
+      },
+      "acknowledged": {
+        "modules/agent-door/page-words.ts": {
+          "sha256": "fb2931f9696f80aff4ac905883fbf0f4137dfe0cc4f9944ab930a5cfbea5ea18",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "modules/agent-door/pages.ts",
@@ -874,7 +910,16 @@
       },
       "originFiles": [
         "modules/agent-door/pages.ts"
-      ]
+      ],
+      "adapted": {
+        "modules/agent-door/pages.ts": "8a5c7310c9b7404551e078050b19ea5224831b74"
+      },
+      "acknowledged": {
+        "modules/agent-door/pages.ts": {
+          "sha256": "cd723f55a9ceadfce8c0380a7b13986b08873c1757daec2f438f3c8eb06e8ff6",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "modules/agent-door/pairing.ts",
@@ -1382,7 +1427,16 @@
       },
       "originFiles": [
         "modules/agent-door/wire.ts"
-      ]
+      ],
+      "adapted": {
+        "modules/agent-door/wire.ts": "8a5c7310c9b7404551e078050b19ea5224831b74"
+      },
+      "acknowledged": {
+        "modules/agent-door/wire.ts": {
+          "sha256": "420930095b7a47094c068cd41260f16e4252137dcc9802e83ec30ddf2b1a681f",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "modules/business-settings",
@@ -4601,7 +4655,16 @@
       },
       "originFiles": [
         "modules/agent-door/standing.ts"
-      ]
+      ],
+      "adapted": {
+        "modules/agent-door/standing.ts": "8a5c7310c9b7404551e078050b19ea5224831b74"
+      },
+      "acknowledged": {
+        "modules/agent-door/standing.ts": {
+          "sha256": "a1d56871db2c53e7ba507abe20dd89436f06da7c71635131763ef3bffb6a7035",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "modules/agent-door/business-today.ts",

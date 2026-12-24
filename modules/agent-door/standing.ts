@@ -110,27 +110,46 @@ export function standingGuard(rt: Runtime, row: StandingRow): StandingGuard {
     values: [row.id, row.owner, row.native_owner], standing: row.id }
 }
 
+/** When a yes reached the door, and how many lasting yeses of its kind had ended by then. Read before anything else about the
+ * answer. A take-back that storage saw after this came later, also where the clocks are equal or uneven. */
+export interface Arrival { at: string; ended: number }
+export async function arrival(rt: Runtime, approval: string): Promise<Arrival> {
+  const at = new Date(rt.now()).toISOString()
+  if (!offersStanding(rt)) return { at, ended: 0 }
+  try {
+    return { at, ended: await rt.options.db.prepare(`SELECT count(*) AS ended FROM agent_door_standing_approvals WHERE revoked_at IS NOT NULL
+      AND surface=(SELECT json_extract(saved,'$.standing.surface') FROM agent_door_approvals WHERE id=?)`).bind(approval).first<number>('ended') ?? 0 }
+  } catch (cause) {
+    // An app that declared kinds before it applied the table still answers every other request. Nothing was ever taken back there.
+    if (!/no such table: agent_door_standing_approvals/.test(String(cause))) throw cause
+    return { at, ended: 0 }
+  }
+}
+
 /** Written in the batch that starts the send this yes was given for, so a yes that sends nothing leaves nothing standing.
- * One approval grants at most once: a late duplicate cannot stand the kind again after it was taken back. A row that
- * no longer counts, because its giver is no longer the owner, ends first: it would hold the kind's one active place. */
-export async function grantStatements(rt: Runtime, state: PolicyState, execution: string, approval: string, kind: StandingKind, owner: string, person: Person) {
+ * A take-back answers every yes that arrived before it (`said`), also one whose send had not started then: that send goes,
+ * and nothing stands. A row that no longer counts, because its giver is no longer the owner, ends first: it would hold the
+ * kind's one active place. That end is no take-back, and `changes()` says whether it was this one that ended it. */
+export async function grantStatements(rt: Runtime, state: PolicyState, execution: string, approval: string, said: Arrival, kind: StandingKind, owner: string, person: Person) {
   const { business, installation } = place(rt, state), at = new Date(rt.now()).toISOString()
   const old = await unrevoked(rt, state, kind.surface)
   const ended = old && !await rowStands(rt, old, state) ? [rt.options.db.prepare(`UPDATE agent_door_standing_approvals SET revoked_at=?,revoked_by=?
     WHERE id=? AND revoked_at IS NULL AND EXISTS(SELECT 1 FROM agent_door_usage WHERE decision_id=?)`).bind(at, person.id, old.id, execution)] : []
+  const own = ended.length ? 'changes()' : '0'
   return [...ended, rt.options.db.prepare(`INSERT INTO agent_door_standing_approvals(id,business,installation,owner,native_owner,surface,rule,classes,granted_at,granted_by_approval)
     SELECT ?,?,?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM agent_door_usage WHERE decision_id=?)
       AND EXISTS(SELECT 1 FROM agent_door_approvals WHERE id=? AND state='executing' AND json_extract(saved,'$.withdrawn') IS NULL)
       AND NOT EXISTS(SELECT 1 FROM agent_door_standing_approvals WHERE business=? AND installation=? AND surface=? AND revoked_at IS NULL)
-      AND NOT EXISTS(SELECT 1 FROM agent_door_standing_approvals WHERE granted_by_approval=?)`)
+      AND NOT EXISTS(SELECT 1 FROM agent_door_standing_approvals WHERE business=? AND installation=? AND surface=? AND revoked_at>? AND NOT (id=? AND ${own}=1))
+      AND (SELECT count(*) FROM agent_door_standing_approvals WHERE surface=? AND revoked_at IS NOT NULL)<=?+${own}`)
     .bind(crypto.randomUUID(), business, installation, owner, person.id, kind.surface, kind.rule, JSON.stringify(kind.classes), at, approval,
-      execution, approval, business, installation, kind.surface, approval)]
+      execution, approval, business, installation, kind.surface, business, installation, kind.surface, said.at, old?.id ?? '', kind.surface, said.ended)]
 }
 
 /** A yes is given with the start of one send. Where that send then certainly did not go out, its lasting yes goes too:
- * the next one asks again. */
+ * the next one asks again. One already taken back stays on record: the take-back still answers what was said before it. */
 export const dropGrant = (rt: Runtime, approval: string) =>
-  rt.options.db.prepare('DELETE FROM agent_door_standing_approvals WHERE granted_by_approval=?').bind(approval)
+  rt.options.db.prepare('DELETE FROM agent_door_standing_approvals WHERE granted_by_approval=? AND revoked_at IS NULL').bind(approval)
 
 /** A yes the door could not even start is not used up: the request waits as before, unless a Stop or an erasure ended it. */
 export async function giveBack(rt: Runtime, id: string, approvals: ApprovalMark[]): Promise<boolean> {

@@ -19,7 +19,7 @@ import { savedTool } from './resource-tool.ts'
 import { nativeTarget } from './target.ts'
 import { narrowPrincipal, savedPrincipal } from './principal.ts'
 import { fixedRead, readResult } from './fixed-read.ts'
-import { activeStanding, callKind, dropGrant, EFFECT_CHANGED, giveBack, grantStatements, heldDigest, kindOf, NOT_USED_UP, ownerId, standingApplies, type Yes } from './standing.ts'
+import { activeStanding, type Arrival, callKind, dropGrant, EFFECT_CHANGED, giveBack, grantStatements, heldDigest, kindOf, NOT_USED_UP, ownerId, standingApplies, type Yes } from './standing.ts'
 
 /** Everyone who approved, still active and still entitled to the approval they gave. */
 async function currentApprovers(rt: Runtime, approvals: ApprovalMark[], sponsor: string) {
@@ -38,7 +38,7 @@ const named = (people: Person[]) => people.map(({ id, name }) => ({ id, name }))
 
 /** This person request executes once and has an audit separate from the held call. A first send whose yes could not be
  * carried out goes back to waiting, with the marks it had `before`. */
-export async function executeApproval(rt: Runtime, id: string, saved: SavedApproval, approvals: ApprovalMark[], before: ApprovalMark[]): Promise<{ state: string; code?: string }> {
+export async function executeApproval(rt: Runtime, id: string, saved: SavedApproval, approvals: ApprovalMark[], before: ApprovalMark[], said: Arrival): Promise<{ state: string; code?: string }> {
   const row = newAudit(rt, saved.principal, saved.tool, saved.door, null)
   const args = saved.args!
   row.decision_id = saved.decision_id
@@ -139,9 +139,12 @@ export async function executeApproval(rt: Runtime, id: string, saved: SavedAppro
         execution.revision = state.revision
         await checkApproval(rt, execution)
         await startExecution(rt, row, principal, classes, state, evidence, true, undefined, undefined,
-          yes === 'standing' ? await grantStatements(rt, state, row.id, id, kind!, owner!, people[0]!) : undefined)
+          yes === 'standing' ? await grantStatements(rt, state, row.id, id, said, kind!, owner!, people[0]!) : undefined)
         locked = false
-        given = first ? { yes, ...(yes === 'standing' ? { standing_approval: (await activeStanding(rt, state, first.surface))?.id } : {}) } : {}
+        given = {}
+        // The receipt says what the yes did: a lasting one that was taken back before this started covered this send alone.
+        const lasting = first && yes === 'standing' ? await activeStanding(rt, state, first.surface) : null
+        if (first) given = { yes: lasting ? 'standing' : 'once', ...(lasting ? { standing_approval: lasting.id } : {}) }
         const admitted = principal
         execution.runner = { id: row.id, audit: JSON.stringify(row), marks: JSON.stringify(approvals), async recheck() {
           const current = await narrowPrincipal(rt, admitted)
@@ -181,7 +184,7 @@ export async function executeApproval(rt: Runtime, id: string, saved: SavedAppro
     ...(saved.key === null ? [] : [rt.options.db.prepare(`UPDATE agent_door_calls SET state=?,outcome=${stored.sql},expires_at=coalesce(expires_at,?) WHERE agent=? AND key=? AND decision_id=?`)
       .bind(uncertain ? 'uncertain' : result.outcome, stored.value, rt.now() + REPLAY_WINDOW_MS, saved.principal.agent.id, saved.claimKey ?? saved.key, saved.decision_id)]),
     // Refused for certain, by the door or by the tool: a send that did not go out leaves no lasting yes behind.
-    ...(given?.yes === 'standing' && state === 'refused' ? [dropGrant(rt, id)] : []),
+    ...(given && approvals.at(-1)!.yes === 'standing' && state === 'refused' ? [dropGrant(rt, id)] : []),
   ])
   if (row.outcome === 'running') row.outcome = result.outcome
   outcomeRow(row, result); row.approval = { id, by }

@@ -249,14 +249,14 @@ const resting = 'Not in use now: agents are paused, or company policy decides th
 function standingList(items: Standing[]): string {
   const active = items.filter(item => !item.revoked_at)
   if (!active.length) return ''
-  return `<section aria-labelledby="standing-title"><h2 id="standing-title">Goes out without asking you</h2><p class="meta">You gave a lasting yes to these. Take one back and the next one asks you again.</p><ul class="stack">${active.map(item => `<li data-standing-id="${escape(item.id)}"><a class="row-title" href="/agents/standing/${segment(item.id)}">${escape(standingWords(item))}</a><p class="meta">Since ${time(item.granted_at)}${item.in_force ? '' : ` · ${resting}`}</p><div class="actions">${takeBack(item.id)}</div></li>`).join('')}</ul></section>`
+  return `<section aria-labelledby="standing-title"><h2 id="standing-title">Goes out without asking you</h2><p class="meta">You gave a lasting yes to these. Take one back and the next one asks you again, unless company policy decides it.</p><ul class="stack">${active.map(item => `<li data-standing-id="${escape(item.id)}"><a class="row-title" href="/agents/standing/${segment(item.id)}">${escape(standingWords(item))}</a><p class="meta">Since ${time(item.granted_at)}${item.in_force ? '' : ` · ${resting}`}</p><div class="actions">${takeBack(item.id)}</div></li>`).join('')}</ul></section>`
 }
 async function standingPage(rt: Runtime, request: Request, person: Person, id: string): Promise<Response> {
   const response = await standingDoor(rt, request, person, id)
   if (!response.ok) return shell(rt, 'Lasting yes', '<h1>Not found</h1><p>It does not exist, or it is not yours to see.</p><a href="/agents">Open Agents</a>', response.status)
   const { standing } = await response.json() as { standing: Standing }
   const state = standing.revoked_at ? 'taken-back' : standing.in_force ? 'in-force' : 'not-in-use'
-  const status = standing.revoked_at ? `Taken back ${time(standing.revoked_at)}. The next one of this kind asks you again.` : standing.in_force ? 'Agents do this without asking you.' : resting
+  const status = standing.revoked_at ? `Taken back ${time(standing.revoked_at)}. The next one of this kind asks you again, unless company policy or a newer lasting yes decides it.` : standing.in_force ? 'Agents do this without asking you.' : resting
   return shell(rt, 'Lasting yes', `<h1>Your lasting yes</h1><section aria-label="Lasting yes"><p class="state" data-standing-state="${state}"><strong>${status}</strong></p><p>${escape(standingWords(standing))}</p><p class="meta">You said yes ${time(standing.granted_at)} on <a href="/agents/approvals/${segment(standing.granted_by_approval)}">the first request</a>.</p>${standing.revoked_at ? '' : takeBack(id)}</section><p><a href="/agents">Open Agents</a></p>${zone}`)
 }
 

@@ -59,7 +59,7 @@ export const doorAnswers = {
   approval_effect_changed: { message: 'A yes to this request no longer does what its page said. Nothing ran and the request still waits.',
     next: 'Wait for the owner to read the request again. Do not start another action.' },
   standing_approval_withdrawn: { message: 'The owner took back the lasting yes this call ran on, or agents were stopped, before it was sent.',
-    next: 'Check the native record. If nothing was sent and it is still wanted, make the same call again with the same key: it then waits for the owner.' },
+    next: 'Check the native record. If nothing was sent and it is still wanted, make the same call again with the same key. Company policy or a newer lasting yes can decide it. Otherwise it waits for the owner.' },
   approval_expired: { message: 'This approval request is no longer available for a decision.',
     next: `Leave this request closed. ${reconcile}` },
   approval_evidence_changed: { message: 'The record, policy or approvers changed. This approval no longer applies.',

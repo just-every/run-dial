@@ -9,8 +9,10 @@ The CLI and the door are both `rer-v0.2.278`, Base commit
 `8a5c7310c9b7404551e078050b19ea5224831b74`. The copy record acknowledges
 Dial's native receipt admission, event visibility and unit fixture adaptations,
 its handling of approvals saved before migration 0108, the personal text that a
-decided approval withholds, and its words for a
-field declared only to refuse it. A refused call names each wrong argument and
+decided approval withholds, its words for a
+field declared only to refuse it, and the repair that keeps a lasting yes ended once it
+is taken back, with the words on its pages and in two agent answers for what decides
+the next call. A refused call names each wrong argument and
 what fits. A new write with an undeclared argument does not run. A read answers
 with `_notice` naming what it ignored. MCP negotiates `2026-07-28` and `2025-11-25`.
 `2025-03-26` refuses with HTTP 400 and JSON-RPC -32022.
@@ -374,8 +376,9 @@ No, yes to this one only, or a lasting yes. A lasting yes covers one kind:
 - The last two are asked although no client hears of it. A company policy rule that
   lets `external` go does not answer them. Such a call refuses, and the host makes
   the change in Dial.
-- The owner takes a lasting yes back on `/agents`. The next call waits again. Stop
-  and Pause end agents' work whether or not a yes stands.
+- The owner takes a lasting yes back on `/agents`. Company policy or a newer lasting yes
+  then decides the next call: see [After a lasting yes is taken back](#after-a-lasting-yes-is-taken-back).
+  Stop and Pause end agents' work whether or not a yes stands.
 - A company policy rule that names `external` and says `autonomous` or `review`
   is the yes already. A rule for `*` alone, or a rule with an approver, is not:
   `*` keeps the first ask and an approver decides each time as before.
@@ -386,9 +389,85 @@ No, yes to this one only, or a lasting yes. A lasting yes covers one kind:
 - A time that cannot be booked is refused before the owner is asked. The request
   holds no time. If the time goes while it waits, the yes books nothing.
 - `tools/list` says per kind in `_meta["com.runeditrun/standing"]` whether the
-  next call will wait (`needed`) or not (`standing`, `not_needed`).
+  next call will wait (`needed`, `each_time`) or not (`standing`, `not_needed`).
 
 `tests/agent-door/first-yes.test.mjs` follows this at the built Worker.
+
+#### After a lasting yes is taken back
+
+**Take back** ends that kind for every agent. It holds also when you pressed an earlier
+yes that was still on its way: that one action goes ahead, and the lasting yes does not
+return with it. What the next call does depends on the company policy in force and on
+any lasting yes you have given since:
+
+| Company policy | The next booking, move or cancellation that emails a client |
+| --- | --- |
+| A rule names **Sending outside the company** (`external`) and says **Allow** or **Allow, then review** | Goes ahead without asking you. |
+| It says **Ask first** | Asks whoever the rule names, each time. |
+| It says **Block** | Is refused, and nobody is asked. |
+| Only a rule for `*` allows it | Asks you, unless you have given a newer lasting yes. |
+
+**Running services** (`live`) governs every booking, move and cancellation as well,
+also one that emails nobody. When both apply, the stricter answer counts. A rule for one
+agent wins over a general one, so read those too.
+
+**Sending outside the company** alone does not hold a change that emails nobody. For a
+move or cancellation after the client's time limit, made with `notify: false`:
+
+- With **Running services** on **Ask first**, each one asks. On **Block**, each is refused.
+- With it on **Allow**, the change asks you, or goes ahead on a lasting yes for late
+  changes, even while **Sending outside the company** says **Ask first** or **Block**.
+  Where that one says **Allow**, the change is refused and the host makes it in Dial.
+
+To be asked about every booking, move and cancellation, set both to **Ask first**.
+
+**What a take-back does not undo.** Visits already booked, moved or cancelled stay so.
+Mail that is queued and the reminders of a booked visit still go. A request you already
+answered with yes is carried out. Changing the policy to **Ask first** recalls none of
+this, and Pause does not recall queued mail or reminders. To end a visit, cancel it in
+Dial: that drops its reminders and emails the client where Dial may write to them. Mail
+that has left cannot be called back.
+
+**Before agents go on**, the owner checks on `/agents` and in Dial:
+
+1. Every request answered with yes shows an outcome. Where the outcome is unknown, read
+   the booking and its mail first. Do not press again or repeat the call.
+2. **Goes out without asking you** lists only what should stand. Take back the rest.
+3. Company policy says what you want for both classes, for all agents and for single ones.
+4. No unwanted request is waiting. **Yes, to this and later ones** on it gives a new
+   lasting yes.
+5. The visits agents booked, moved or cancelled, and their mail and reminders, are right.
+
+**What an agent can do.** List the tools again and read `needed`, `each_time`,
+`standing`, `not_needed` or `policy` for each kind. That is the answer for a call that
+sends mail. For a late change that emails nobody, the answer to the call itself counts.
+After `standing_approval_withdrawn`, read the booking first. If nothing was done and it is
+still wanted, make the same call again with the same key and follow its answer. If it was
+done or sent, or you cannot tell, do not repeat it and tell the owner.
+Check visits with `dial.bookings.list` and mail with `dial.delivery.list`, and tell the
+owner what is wrong. An agent can ask to cancel or move a visit, under the same policy.
+It cannot answer a request, give or take back a lasting yes, change policy or recall mail.
+After a No it does not ask for the same thing again under a new `idempotency_key`.
+
+#### Go back to 0.5.31
+
+There is no migration between these versions, and both read each other's backups.
+**On 0.5.31 a lasting yes that you took back can return** when an earlier yes finishes
+after it. Its Agents page also says that the next one always asks, which company policy
+can change. Do steps 1 to 3 on 0.5.32.
+
+1. Stop agent work. Settle or reject waiting requests, and wait until every yes shows an
+   outcome.
+2. Set **Sending outside the company** and **Running services** to **Ask first**. Keep
+   stricter rules, and look for rules for single agents. Take back every lasting yes.
+3. Make a backup.
+4. Restore signed 0.5.31 on the same store and list the tools again.
+
+Stay on **Ask first** for as long as you run 0.5.31, and never answer with **Yes, to this
+and later ones** there. Bookings, queued mail and reminders stay as they are.
+
+To come back, settle waiting requests, restore 0.5.32 and list the tools again. Read
+**Goes out without asking you** before you change the policy.
 
 #### Go back to 0.5.30
 

@@ -164,13 +164,13 @@ export const approvalScope = {
 /** The two answers to a first send, what each covers and how it ends. */
 export const standingScope = {
   standing: 'Covers this one and later ones of this kind, from any of your agents, without asking. It ends when you take it back on Agents.',
-  once: 'Covers only this one. Nothing stands afterwards, and the next one of this kind asks you again.',
+  once: 'Covers only this one. The next one of this kind asks you again, unless company policy or a lasting yes decides it.',
   ticked: 'A yes to one you tick below covers only that one.',
   policy: 'Company policy decides each later one, so a yes here covers only this one.',
   each: 'Every one of this kind asks you, so a yes covers only this one.',
-  afterOnce: 'Nothing. Your yes covered this one only and is used up. The next one of this kind asks again.',
+  afterOnce: 'Nothing. Your yes covered this one only and is used up. The next one of this kind asks again, unless company policy or a lasting yes decides it.',
   afterStanding: 'Later ones of this kind go out without asking.',
-  afterTakenBack: 'Nothing. The lasting yes was taken back. The next one of this kind asks again.',
+  afterTakenBack: 'Nothing. The lasting yes was taken back. The next one of this kind asks again, unless company policy or a newer lasting yes decides it.',
 }
 export const standingOver: Record<string, string> = {
   policy_blocked: 'Company policy now blocks this action, so it cannot be approved. You can decline it.',
