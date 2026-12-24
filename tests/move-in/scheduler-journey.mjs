@@ -63,11 +63,14 @@ export async function bookingsWithoutEmail(){
    return {...file,bytes:Buffer.from([header,row,texted,''].join('\r\n'))};
   });
   const review=await result(await rt.upload('preview',files));assertReport(review.report);
-  assert.equal(review.report.bookingCounts.toImport,1);
-  const missed=review.report.items.find(item=>item.kind==='bookings'&&item.name==='Bea Example');
-  assert.equal(missed.outcome,'rejected');assert.equal(missed.startAt,'2027-01-05T16:00:00.000Z');assert.match(missed.reason,/no email address.*does not hold this time/u);
+  assert.equal(review.report.bookingCounts.toImport,2);
+  const texted=review.report.items.find(item=>item.kind==='bookings'&&item.name==='Bea Example');
+  assert.notEqual(texted.outcome,'rejected');assert.equal(texted.startAt,'2027-01-05T16:00:00.000Z');assert.match(texted.reason,/no email address.*Dial tells them nothing.*somebody has to tell them/u);
   await complete(rt,await result(await rt.upload('apply',files,{fingerprint:review.report.fingerprint,acknowledged:true})));
-  assert.deepEqual((await result(await rt.api('/api/app/bookings'))).map(booking=>booking.inviteeName),['Ada Example']);
+  const bookings=await result(await rt.api('/api/app/bookings')),bea=bookings.find(booking=>booking.inviteeName==='Bea Example');
+  assert.deepEqual(bookings.map(booking=>booking.inviteeName).sort(),['Ada Example','Bea Example']);
+  assert.equal(bea.occurrence.startAt,'2027-01-05T16:00:00.000Z');assert.match(bea.inviteeEmail,/^no-email:[0-9a-z]{26}$/u);
+  assert.ok(!JSON.stringify((await everyRow(rt.db)).delivery_outbox).includes('no-email:'),'no mail waits for her');
  }finally{await rt.close();}
 }
 
