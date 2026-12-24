@@ -1011,11 +1011,11 @@
       "executable": false
     },
     "docs/importing-templates.md": {
-      "sha256": "960add3cfed21f83de350b1ec4990e4f92f27533709ab31b6fc38e8739a69e66",
+      "sha256": "5e4ba8f7e43d210640a2070122b1d0a3d1f8a9545babd880890f4b1dbc136fbb",
       "executable": false
     },
     "docs/importing.md": {
-      "sha256": "11950cc872a3e27f2ecc48b1827683daf834b6014d22ce6a0e39b8fe88bb83c7",
+      "sha256": "380f6d1c92c7a0b7cc8d563a363d0076a8575c59857bb4f8116bab1792821b8a",
       "executable": false
     },
     "docs/install.md": {
@@ -5731,7 +5731,7 @@
       "executable": false
     },
     "src/agent-door/README.md": {
-      "sha256": "0d6265277fd782fa48b6693ae301b4703fe06d8425d231e38aaf0b1586019139",
+      "sha256": "bd97534bbe488444e25ca157b97d92fd7b9d52d99ef097c1fee98fad1c4c5979",
       "executable": false
     },
     "src/agent-door/refusals.ts": {
@@ -5798,8 +5798,12 @@
       "sha256": "9185d549ef1aa15bb6c3410c117cc33cafac33ebb20371edfab7bb0568dd2460",
       "executable": false
     },
+    "src/agent-door/visit-balance.ts": {
+      "sha256": "a79ca80c39376fc89d275cda5b24f58ac4a88bd2113aadbac8f4e5468439f1be",
+      "executable": false
+    },
     "src/agent-door/visit-bills.ts": {
-      "sha256": "4129665e38d3ef3dd9900a83f749411103b79d7b7018cd35eed5c97592c92bb9",
+      "sha256": "62683e0cdf348372a07e5eb9ff7327249ffa185adc8da220feba0d62221a5d64",
       "executable": false
     },
     "src/agent-door/whose.ts": {
@@ -9924,6 +9928,10 @@
     },
     "tests/agent-door/move-in-fixture.mjs": {
       "sha256": "099213b68201b0a8e6be0e5c4b01a069da9ae8c4a0dbc16031f49b43da2d41d2",
+      "executable": false
+    },
+    "tests/agent-door/moved-balance.test.mjs": {
+      "sha256": "96803cb622250d3c3ee0c66917282d1ad81c81522ff759e68aa0cdf2dd357f5a",
       "executable": false
     },
     "tests/agent-door/native-calendar.mjs": {
