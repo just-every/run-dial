@@ -47,6 +47,7 @@ export function safeBooking(booking: BookingRecord) {
     })),
     history: booking.history.map(entry => ({ ...entry, reason: entry.reason ? resourceText(entry.reason) : null })),
     deliveries: booking.deliveries.filter(delivery => !wasSetAside(delivery)).map(safeDelivery),
+    ...(booking.remindersRestSince ? { remindersRestSince: booking.remindersRestSince } : {}),
     attendance: booking.attendance ? { ...booking.attendance, note: resourceText(booking.attendance.note) } : null,
     ...(booking.rescheduleRequest ? { rescheduleRequest: {
       id: booking.rescheduleRequest.id, state: booking.rescheduleRequest.state,

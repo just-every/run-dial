@@ -467,6 +467,12 @@ export class BookingsService {
     return result === "created" ? { kind: "created" as const, booking: await this.repository.getById(id) } : { kind: result };
   }
 
+  /** For a visit that is off but not yet moved: nobody is reminded of its present time. The booking and its hour stay. */
+  async restReminders(id: string, occurrenceId: string, rest: boolean) {
+    await this.repository.restReminders(id, occurrenceId, rest, nowIso());
+    return this.getForOperator(id);
+  }
+
   async processRescheduleRequest(id: string, now = new Date()) {
     const booking = await this.repository.getById(id), profile = await this.profiles.getProfile(booking);
     const request = booking?.rescheduleRequest, stamp = now.toISOString();

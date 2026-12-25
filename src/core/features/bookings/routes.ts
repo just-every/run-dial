@@ -52,6 +52,11 @@ export const bookingOperatorRoutes = new Hono<AppEnvironment>()
     if(result.kind==="times_agreed_with_host") return apiError(context,409,"times_agreed_with_host","This event is open for requests only, so there are no times for the client to pick from. Agree a time with them, then move the booking.");
     return apiError(context,result.kind==="not_found"?404:409,result.kind,result.kind==="invalid_reminder"?"The reminder must be before expiry and, for a held time, before the original start.":"This booking cannot receive a new reschedule request. Check its state and existing request.");
   })
+  .post("/api/app/bookings/:id/reminders", validate("param", bookingIdSchema), validate("json", z.object({ occurrenceId: z.string().length(26), rest: z.boolean() }).strict()), async context => {
+    const { occurrenceId, rest } = context.req.valid("json");
+    const booking = await context.get("services").bookings.restReminders(context.req.valid("param").id, occurrenceId, rest);
+    return booking ? context.json(booking) : apiError(context, 404, "booking_not_found", "The booking does not exist.");
+  })
   .get("/api/app/bookings", validate("query", operatorListSchema), async (context) => {
     const services = context.get("services");
     const query = await resolveOperatorBookingQuery(services, context.req.valid("query"));

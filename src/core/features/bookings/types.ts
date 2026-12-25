@@ -105,6 +105,8 @@ export type BookingRecord = {
   answers: Array<{ key: string; label: string; kind: string; value: string | string[] }>;
   history: BookingHistoryEntry[];
   deliveries: BookingDelivery[];
+  /** Since when nobody is reminded of the present time, because the visit is off and has no new time yet. */
+  remindersRestSince?: string;
   attendance: BookingAttendance | null;
   calendarConflicts: BookingCalendarConflict[];
   /** PAY-008: money written down as paid at the desk, taken-back records included. Never part of `payment` or `money`. */

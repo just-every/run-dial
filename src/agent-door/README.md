@@ -1187,6 +1187,21 @@ is not a stop: for somebody who wants no more letters use
 all `dial.clients.stop`. The host's own reminders are not touched. What an older version
 makes of both is under [Go back to 0.5.28](#go-back-to-0528).
 
+## A visit that is off but has no new time yet
+
+The host is ill, the client knows, and the new time is still open. Call
+`dial.bookings.rest_reminders` (`dial:write`) with the visit's `id`, its
+`occurrenceId` and `rest: true`. Neither the client nor the hosts are then reminded of
+the old time. The booking stays, its hour stays taken, and nobody is written to about
+the rest. Confirmations, changes, a cancellation and what the host writes still go.
+
+`dial.bookings.read` and the booking's page show since when the reminders rest
+(`remindersRestSince`). Moving the visit ends it, and the new time is reminded as
+usual. If the visit takes place at its old time after all, call it with `rest: false`:
+reminders whose time is still to come go again. The host does the same under **More** on
+the booking's page. A request to pick a new time that keeps the old hour does not rest
+the reminders by itself, because the visit stands if nobody picks one.
+
 ## Move a host in from another scheduler
 
 Moving in has its own scope, `dial:move-in`. A scope for reading or booking does

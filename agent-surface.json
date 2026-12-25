@@ -839,6 +839,18 @@
       ]
     },
     {
+      "name": "dial.bookings.rest_reminders",
+      "scope": "dial:write",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "NOTIFY-003",
+        "AGENT-001"
+      ]
+    },
+    {
       "name": "dial.bookings.attendance",
       "scope": "dial:attendance",
       "readOnly": false,
@@ -4437,6 +4449,26 @@
         },
         {
           "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "rest_reminders",
+      "tool": "dial.bookings.rest_reminders",
+      "args": {
+        "id": {
+          "$from": "move",
+          "pointer": "/id"
+        },
+        "occurrenceId": {
+          "$from": "move",
+          "pointer": "/occurrence/id"
+        },
+        "rest": true
+      },
+      "expect": [
+        {
+          "class": "standard"
         }
       ]
     },

@@ -62,6 +62,12 @@ contract(["BOOK-009", "BOOK-012", "NOTIFY-003", "CLIENT-001"], "a practice runs 
     await ok("clients.reminders", { email: address("Cora"), wanted: false });
     const second = await book("Cora", at(7), { email: address("Cora") });
     for (const { id } of [cora, second]) assert.ok((await reminders(id)).every(row => row.state !== "pending"), "no reminder waits for her");
+    // What she wants and a visit at rest do not undo each other.
+    for (const [rest, wanted] of [[true, true], [false, false]]) {
+      const steps = [() => ok("bookings.rest_reminders", { ...second.target, rest }), () => ok("clients.reminders", { email: address("Cora"), wanted })];
+      for (const step of rest ? steps : steps.reverse()) await step();
+      assert.ok((await reminders(second.id)).every(row => row.state !== "pending"), "at rest or unwanted, nothing waits");
+    }
     assert.match(await refused("bookings.create", visit("Mary Lane", at(7), { email: other.client }), "dial:book"), /slot_/u);
     const beside = await book("Mary Lane", at(7), { email: other.client, besideAnother: true });
     assert.deepEqual(beside.beside.map(row => row.id), [second.id]);

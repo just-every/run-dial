@@ -30,7 +30,7 @@ export class RescheduleRequestsRepository {
     AND NOT EXISTS(SELECT 1 FROM booking_reschedule_requests WHERE booking_id=? AND state='open' AND archive_historical=0)`)
     .bind(id,input.message,input.releaseTime?1:0,operatorId,now,now,expiresAt,reminderAt,booking.id,booking.occurrence.id,now,booking.id),
    this.db.prepare("UPDATE booking_occurrences SET blocks_time=0 WHERE id=? AND EXISTS(SELECT 1 FROM booking_reschedule_requests WHERE id=? AND release_time=1)").bind(booking.occurrence.id,id),
-   this.db.prepare("UPDATE delivery_outbox SET state='failed',last_error_code='reschedule_requested',updated_at=? WHERE booking_id=? AND kind='reminder' AND state='pending' AND EXISTS(SELECT 1 FROM booking_reschedule_requests WHERE id=? AND release_time=1)").bind(now,booking.id,id),
+   this.db.prepare("UPDATE delivery_outbox SET state='failed',last_error_code='reschedule_requested',updated_at=? WHERE booking_id=? AND kind='reminder' AND (state='pending' OR (state='failed' AND last_error_code='reminders_resting')) AND EXISTS(SELECT 1 FROM booking_reschedule_requests WHERE id=? AND release_time=1)").bind(now,booking.id,id),
    this.db.prepare("INSERT INTO booking_request_history(id,booking_id,occurrence_id,action,actor_type,actor_id,reason,created_at) SELECT ?,booking_id,occurrence_id,'reschedule_requested','operator',actor_id,message,? FROM booking_reschedule_requests WHERE id=?").bind(createId(),now,id),
    ...(capability ? [
     this.db.prepare("UPDATE booking_manage_tokens SET rotated_at=?,updated_at=? WHERE booking_id=? AND rotated_at IS NULL AND invalidated_at IS NULL AND EXISTS(SELECT 1 FROM booking_reschedule_requests WHERE id=?)").bind(now,now,booking.id,id),

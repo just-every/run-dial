@@ -18,7 +18,7 @@ import { firstAsk, outgoing, visitTime } from "./client-mail";
 import { alreadyMade, madeWords, requireSameClient } from "./message-booking";
 import { mailSays, noticeKinds, reasonLine, type Action } from "./mail-says";
 import { bookingReadClass, bookingRecipients, bookingTarget, clientWithout, hostRecipients, stateDigest } from "./booking-native-state";
-import { external, live, nativeTool, objectOutput, required, type ToolContext } from "./native-tool";
+import { external, live, nativeTool, objectOutput, required, standard, type ToolContext } from "./native-tool";
 import { changeStanding, hostException, pastLimitItem, withinLimit } from "./host-exception";
 import { replyFacts } from "./reply-facts";
 
@@ -40,6 +40,7 @@ const move = current.extend({ ...telling, startAt: reschedule.shape.startAt, rea
   inviteeTimezone: reschedule.shape.inviteeTimezone, durationMinutes: reschedule.shape.durationMinutes,
   overridePublishedAvailability: z.literal(false).default(false) });
 const cancel = current.extend({ ...telling, reason: cancellation.shape.reason, hostException });
+const restReminders = current.extend({ rest: z.boolean().describe("true: nobody is reminded of the visit's present time. false: reminders whose time is still to come go again.") });
 const attendance = current.extend({ status: z.enum(["attended", "no_show"]), note: z.string().trim().max(4000).default(""),
   previousMarkedAt: z.string().datetime().nullable() });
 
@@ -365,6 +366,25 @@ export function bookingActions(services: AppServices, mail?: AgentMail): ToolDef
           throw refusal("not_available");
         }
         return receipt(booking, ctx, await notices("cancel", args, booking, ctx, delegated.booking), { reply: replyFacts(booking) });
+      },
+    }),
+    nativeTool({
+      ...write, name: "dial.bookings.rest_reminders", title: "Rest or wake one visit's reminders", scope: "dial:write",
+      description: "Hold back the reminders of one visit that is off but has no new time yet, for example when the host is ill and the client is still choosing. The booking stays, its hour stays taken, and nobody is written to now. Confirmations, changes, a cancellation and messages the host writes still go. The hosts get no reminder of it either. Moving the visit ends the rest by itself, so the new time is reminded. If the visit takes place at its old time after all, wake them with rest false. dial.bookings.read shows remindersRestSince while they rest. For a client who never wants reminders use dial.clients.reminders.",
+      input: restReminders, classes: ["standard"], clauses: ["NOTIFY-003", "AGENT-001"],
+      classify: () => standard(),
+      summary: async (args, ctx) => {
+        const { booking } = await existing(args, ctx);
+        return { target: targetOf(booking), items: args.rest
+          ? ["Remind nobody of this visit until it moves or the reminders are woken", booking.occurrence.startAt, "The booking and its hour stay. Nobody is written to now."]
+          : ["Remind of this visit again", booking.occurrence.startAt] };
+      },
+      async run(args, ctx) {
+        await existing(args, ctx);
+        const { id, occurrence, deliveries, remindersRestSince } = required(await services.bookings.restReminders(args.id, args.occurrenceId, args.rest));
+        const remindersScheduled = deliveries.some(delivery => delivery.kind === "reminder" && delivery.occurrenceId === occurrence.id && delivery.state === "pending");
+        return { result: { id, occurrenceId: occurrence.id, remindersRestSince: remindersRestSince ?? null, remindersScheduled,
+          ...(remindersRestSince || remindersScheduled ? {} : { next: "No reminder of this visit is left to send, so there is none to rest or wake. If the client must hear something, tell them yourself." }) } };
       },
     }),
     nativeTool({

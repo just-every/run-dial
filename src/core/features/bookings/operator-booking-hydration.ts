@@ -3,6 +3,7 @@ import { deskMoneyOf } from "./desk-money";
 import { requestColumns, normalizeRequest, type RescheduleRequest } from "./reschedule-requests";
 import { evaluateChangePolicy, defaultInheritedChangePolicyWindows } from "../../shared/change-policy";
 import { personOfBooking, type PersonRef } from "../../shared/people-sql";
+import { remindersResting } from "../../shared/set-aside-mail";
 import { without } from "../../shared/without";
 import type { EventBookingPolicy } from "../../shared/booking-policy";
 import type { BookingCalendarConflict, BookingDelivery, BookingHistoryEntry, BookingOccurrence, BookingRecord } from "./types";
@@ -46,7 +47,7 @@ export type OperatorBookingRow = {
 
 type AnswerRow = { key: string; label: string; kind: string; valueJson: string };
 type HistoryRow = BookingHistoryEntry;
-type DeliveryRow = NoticeMetadata & { id: string; kind: BookingDelivery["kind"]; occurrenceId: string | null; payloadJson: string; state: BookingDelivery["state"]; attempts: number; lastErrorCode: string | null; createdAt: string; succeededAt: string | null };
+type DeliveryRow = NoticeMetadata & { id: string; kind: BookingDelivery["kind"]; occurrenceId: string | null; payloadJson: string; state: BookingDelivery["state"]; attempts: number; lastErrorCode: string | null; createdAt: string; updatedAt: string; succeededAt: string | null };
 type AttendanceRow = { status: string; note: string; operatorId: string; markedAt: string };
 type CalendarConflictRow = BookingCalendarConflict;
 type BookingAnswerRow = AnswerRow & { bookingId: string };
@@ -91,7 +92,7 @@ export async function hydrateOperatorBookings(binding: D1Database, rows: Operato
     binding.prepare(`SELECT booking_id AS bookingId, question_key AS key, question_label AS label, question_kind AS kind, value_json AS valueJson FROM booking_answers WHERE booking_id ${idSet} ORDER BY created_at`).bind(bookingIdsJson).all<BookingAnswerRow>(),
     binding.prepare(`SELECT booking_id AS bookingId, id, occurrence_id AS occurrenceId, action, actor_type AS actorType, actor_id AS actorId, previous_start_at AS previousStartAt, new_start_at AS newStartAt, reason, created_at AS createdAt, message_json AS messageJson FROM booking_history WHERE booking_id ${idSet} UNION ALL SELECT booking_id AS bookingId,id,occurrence_id AS occurrenceId,action,actor_type AS actorType,actor_id AS actorId,NULL AS previousStartAt,NULL AS newStartAt,reason,created_at AS createdAt,NULL AS messageJson FROM booking_request_history WHERE booking_id ${idSet}
       UNION ALL ${paymentHistory(idSet)} ORDER BY createdAt`).bind(bookingIdsJson,bookingIdsJson,bookingIdsJson,bookingIdsJson).all<BookingHistoryRow>(),
-    binding.prepare(`SELECT ${noticeColumns}, booking_id AS bookingId, id, kind, occurrence_id AS occurrenceId, payload_json AS payloadJson, state, attempts, last_error_code AS lastErrorCode, created_at AS createdAt, succeeded_at AS succeededAt FROM delivery_outbox d WHERE booking_id ${idSet} ORDER BY created_at`).bind(bookingIdsJson).all<BookingDeliveryRow>(),
+    binding.prepare(`SELECT ${noticeColumns}, booking_id AS bookingId, id, kind, occurrence_id AS occurrenceId, payload_json AS payloadJson, state, attempts, last_error_code AS lastErrorCode, created_at AS createdAt, updated_at AS updatedAt, succeeded_at AS succeededAt FROM delivery_outbox d WHERE booking_id ${idSet} ORDER BY created_at`).bind(bookingIdsJson).all<BookingDeliveryRow>(),
     binding.prepare(`SELECT booking_id AS bookingId, status, note, marked_by_operator_id AS operatorId, marked_at AS markedAt FROM booking_attendance WHERE booking_id ${idSet}`).bind(bookingIdsJson).all<BookingAttendanceRow>(),
     binding.prepare(`SELECT booking_id AS bookingId, id, occurrence_id AS occurrenceId, provider_event_id AS providerEventId, provider_updated_at AS providerUpdatedAt, canonical_start_at AS canonicalStartAt, canonical_end_at AS canonicalEndAt, canonical_location AS canonicalLocation, external_start_at AS externalStartAt, external_end_at AS externalEndAt, external_location AS externalLocation, state, created_at AS createdAt FROM booking_calendar_conflicts WHERE booking_id ${idSet} ORDER BY created_at DESC`).bind(bookingIdsJson).all<BookingCalendarConflictRow>(),
     binding.prepare(`SELECT booking_id AS bookingId, locked_timezone AS lockedTimezone, browser_timezone AS browserTimezone FROM booking_presentation WHERE booking_id ${idSet}`).bind(bookingIdsJson).all<{ bookingId: string; lockedTimezone: string; browserTimezone: string | null }>(),
@@ -127,8 +128,11 @@ export async function hydrateOperatorBookings(binding: D1Database, rows: Operato
 }
 
 function toBookingRecord(row: OperatorBookingRow, data: BookingHydrationData): BookingRecord {
+  const [restSince] = row.state === "cancelled" ? [] : data.deliveries
+    .filter(delivery => delivery.occurrenceId === row.occurrenceId && delivery.lastErrorCode === remindersResting).map(delivery => delivery.updatedAt).sort();
   // Event edits preserve the creation snapshot; the current occurrence owns its verified duration.
   return {
+    ...(restSince ? { remindersRestSince: restSince } : {}),
     attribution: JSON.parse(row.attributionJson), postBookingRedirectUrl: row.postBookingRedirectUrl,
     imported: row.imported, id: row.id, eventTypeId: row.eventTypeId, eventSlug: row.eventSlug, eventTitle: row.eventTitle, durationMinutes: (Date.parse(row.occurrenceEndAt) - Date.parse(row.occurrenceStartAt)) / 60_000, locationType: row.locationType, locationLabel: row.locationLabel, locationValue: row.locationValue,
     inviteeName: row.inviteeName, inviteeEmail: row.inviteeEmail, hostTimezone: row.hostTimezone, inviteeTimezone: row.inviteeTimezone, state: row.state, icalUid: row.icalUid, calendarState: row.calendarState, meetingState: row.meetingState, meetingUrl: row.meetingUrl, calendarProviderEventId: row.calendarProviderEventId, calendarProviderUpdatedAt: row.calendarProviderUpdatedAt,

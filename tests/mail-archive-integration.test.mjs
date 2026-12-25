@@ -26,6 +26,7 @@ contract('DATA-001', 'native restored branded templates cannot dispatch or refre
       source.db.prepare('INSERT INTO delivery_outbox (id,kind,idempotency_key,booking_id,occurrence_id,payload_json,state,attempts,next_attempt_at,created_at,updated_at) VALUES (?,?,?,?,?,?,?,0,?,?,?)')
         .run(`historical-${kind}`, kind, `historical-${kind}`, original.booking_id, original.occurrence_id, JSON.stringify(payload), 'pending', original.next_attempt_at, original.created_at, original.updated_at);
     }
+    source.db.prepare("UPDATE delivery_outbox SET state='failed',last_error_code='reminders_resting' WHERE kind='reminder'").run();
     const archive = await createArchive(testPlatform(source.db));
     const compiled = await build({ entryPoints: [fileURLToPath(new URL('./archive/mail-worker.mjs', import.meta.url))], bundle: true, format: 'esm', platform: 'browser', external: ['cloudflare:workers'], write: false });
     worker = new Miniflare({ cf: false, resourcePersistencePath: state, workers: [{ config: {
@@ -51,6 +52,7 @@ contract('DATA-001', 'native restored branded templates cannot dispatch or refre
     };
     await restoreArchive(platform, archive);
     assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM booking_manage_tokens').first()).n, 0);
+    assert.deepEqual((await db.prepare("SELECT state,last_error_code AS code FROM delivery_outbox WHERE kind='reminder'").all()).results, [{ state: 'failed', code: 'reminders_resting' }], 'a visit at rest stays at rest');
     const payloads = (await db.prepare('SELECT payload_json FROM delivery_outbox').all()).results.map(row => JSON.parse(row.payload_json));
     assert.ok(payloads.every(row => row.archiveHistorical && row.mailTemplate && !row.wireMail && !row.html && !row.text && !row.manageUrl));
     for (const state of ['failed', 'pending', 'processing', 'succeeded']) {

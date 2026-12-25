@@ -7,7 +7,7 @@ import { hearsNothing, noAddress, shownAddress } from "../../../shared/no-addres
 import type { BookingRecord } from "../types";
 import { BookingChanges } from "./booking-changes";
 import { useBookingDeliveries } from "./delivery-actions";
-import { timeRange } from "./operator-time";
+import { startTime, timeRange } from "./operator-time";
 import { BookingHistory } from "./booking-history";
 import { calendarStatus, meetingStatus } from "../../../shared/booking-status";
 import { deskWords } from "../../../shared/desk-money";
@@ -45,6 +45,7 @@ export function BookingDetail({ booking, onChanged, onCancel, onAttendance, onEr
     <BookingMoney key={`${booking.id}:${booking.state}:${booking.attendance?.status ?? ""}`} bookingId={booking.id} timezone={booking.hostTimezone} noShow={booking.attendance?.status === "no_show"} onChanged={onChanged} />
     <ExtensionSlot id="booking.detail.sidebar.after.v1" entityId={booking.id} />
     <RescheduleRequestSummary booking={booking} />
+    {booking.remindersRestSince ? <p role="status" className={noticeClassName("warning", "mt-5")}>Reminders rest since {startTime(booking.remindersRestSince, booking.hostTimezone)}. Dial reminds nobody of this time. They start again when you move the booking or wake them.</p> : null}
     <BookingChanges key={booking.occurrence.id} booking={booking} onChanged={onChanged} onCancel={onCancel} renderActions={(primary, advanced) => <>
       <div className="flex flex-wrap gap-3">{primary}{canAttend && !booking.attendance ? <Button type="button" onClick={() => mark("attended")}>Mark attended</Button> : null}</div>
       <details className="dial-more"><summary>More</summary><div className="flex flex-wrap gap-3 pt-3">

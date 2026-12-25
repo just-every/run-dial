@@ -12,6 +12,8 @@ import { noAddress } from "../../../shared/no-address";
 
 type Props = { booking: BookingRecord; onChanged(notice?: string): Promise<void>; onCancel(id: string): Promise<void>; renderActions(primary: ReactNode, advanced: ReactNode): ReactNode };
 
+const reminderWaits = (booking: BookingRecord) => booking.deliveries.some(delivery => delivery.kind === "reminder" && delivery.state === "pending" && delivery.occurrenceId === booking.occurrence.id);
+
 export function BookingChanges({ booking, onChanged, onCancel, renderActions }: Props) {
   const hydrated = useHydrated(), unreachable = noAddress(booking.inviteeEmail);
   const conflictsOpener = useRef<HTMLButtonElement>(null);
@@ -59,6 +61,17 @@ export function BookingChanges({ booking, onChanged, onCancel, renderActions }: 
     catch { setNotice("Cancellation could not be checked. Refresh the booking before trying again."); }
     finally { setWorking(false); }
   }
+  async function restReminders(rest: boolean) {
+    setWorking(true); setNotice("");
+    try {
+      const response = await api.api.app.bookings[":id"].reminders.$post({ param: { id: booking.id }, json: { occurrenceId: booking.occurrence.id, rest } });
+      if (!response.ok) { setNotice(await errorMessage(response)); return; }
+      const after = await response.json() as BookingRecord;
+      await onChanged(after.remindersRestSince ? "Reminders rest. Moving this booking ends that by itself."
+        : reminderWaits(after) ? "Reminders go again." : "No reminder of this booking is left to send.");
+    } catch { setNotice("The change could not be checked. Refresh the booking before trying again."); }
+    finally { setWorking(false); }
+  }
   return <fieldset disabled={!hydrated || working} className="mt-6 grid gap-5 border-0 p-0">
     {booking.calendarConflicts.length ? <>{conflictsOpen ? <FocusDialog title="Calendar conflicts" onClose={() => setConflictsOpen(false)}><section aria-labelledby={`conflicts-${booking.id}`} className="grid gap-4 rounded-xl border border-[#e6d5ae] bg-[#fff8e9] p-4">
       <h3 id={`conflicts-${booking.id}`} className="font-semibold">Conflict details</h3>
@@ -85,6 +98,8 @@ export function BookingChanges({ booking, onChanged, onCancel, renderActions }: 
         {booking.state !== "cancelled" ? <>
           {!futureStart ? <Button variant="secondary" type="button" disabled={!booking.eventTypeId} onClick={() => { setRequesting(false); setCancelling(false); setEditing(current => !current); }}>Reschedule booking</Button> : null}
           {hydrated && booking.eventTypeId && futureStart && !unreachable && (booking.rescheduleRequest?.archiveHistorical || booking.rescheduleRequest?.state !== "open") ? <Button variant="secondary" type="button" aria-expanded={requesting} onClick={() => { setEditing(false); setCancelling(false); setRequesting(current => !current); }}>Ask invitee to pick a new time</Button> : null}
+          {booking.remindersRestSince ? <Button variant="secondary" type="button" onClick={() => void restReminders(false)}>Wake reminders</Button>
+            : reminderWaits(booking) ? <Button variant="secondary" type="button" onClick={() => void restReminders(true)}>Rest reminders</Button> : null}
           <Button ref={cancelOpener} variant="danger" type="button" aria-expanded={cancelling} onClick={() => void cancel()}>Cancel booking</Button>
         </> : null}
       </>

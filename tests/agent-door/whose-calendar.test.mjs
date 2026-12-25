@@ -27,7 +27,7 @@ const personal = () => ({
 // Every other tool names a record that has one owner, or concerns the whole Dial and reads or changes nobody's calendar.
 const keyed = `availability.capacity availability.choose_event_hours availability.diagnose availability.get_schedule availability.save_schedule availability.slots
   booking_links.grants booking_links.handoff booking_links.offer booking_links.offer_times booking_links.outcome booking_links.revoke
-  bookings.attendance bookings.calendar_deletion_status bookings.cancel bookings.create bookings.link_opportunity bookings.read bookings.reschedule desk_money.record desk_money.take_back
+  bookings.attendance bookings.calendar_deletion_status bookings.cancel bookings.create bookings.link_opportunity bookings.read bookings.reschedule bookings.rest_reminders desk_money.record desk_money.take_back
   event.delete event.delete_date_override event.disable event.duplicate event.get event.get_approval event.get_correspondence event.get_guests event.get_policy
   event.list_date_overrides event.open_requests event.preview event.publish event.readiness event.replace_availability event.save_approval
   event.save_correspondence event.save_date_override event.save_guests event.save_policy event.set_alternative_requests event.update event.update_details

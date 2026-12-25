@@ -21,6 +21,7 @@ import { PublicAbuseRepository, blockedAddressSql, blockedAddressValues } from "
 import { linkedBookingAcknowledgement } from "../availability-requests";
 import { restoreCalendarConflict, closeCalendarConflicts } from "./calendar-conflicts";
 import { cancellationOutboxStatements, outboxStatements } from "./write-commands";
+import { restReminders } from "./reminder-commands";
 import { readOperatorCreation, isErasedOperatorCreation, operatorCreationStatement, type OperatorCreationIdentity } from "./operator-creation-receipts";
 import { hydrateOperatorBooking, hydrateOperatorBookings, type OperatorBookingRow } from "./operator-booking-hydration";
 import { createId } from "../../shared/ids";
@@ -349,6 +350,8 @@ export class BookingsRepository {
     ]);
     return mark.meta.changes > 0;
   }
+
+  restReminders(id: string, occurrenceId: string, rest: boolean, now: string) { return restReminders(this.binding, id, occurrenceId, rest, now); }
 
   isBlocked(email: string) { return new PublicAbuseRepository(this.binding).isBlocked(email); }
   limitExclusions(eventId: string, zone: string, startAt: string, endAt: string, email: string, excludedBookingId?: string) {
