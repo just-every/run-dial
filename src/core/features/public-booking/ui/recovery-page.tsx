@@ -5,8 +5,8 @@ import { PublicFooter, PublicHeader, PublicTheme } from "./public-shell";
 
 export function PublicRecoveryPage({ kind = "unavailable" }: { kind?: "unavailable" | "booking" | "manage" | "not-found" }) {
   const copy = recoveryCopy[kind], { people, left } = useOpenPeople(kind !== "manage");
-  return <PublicTheme><PublicHeader /><main className="pb-recovery"><section><MiniDial state="off" className="mini-dial pb-recovery-mark" /><p className="pb-eyebrow">Dial</p><h1>{left ? `${left} no longer takes bookings here.` : copy.title}</h1>{people.length
-    ? <><p>You can still book here with:</p><OpenPeople people={people} /></>
+  return <PublicTheme><PublicHeader /><main className="pb-recovery"><section><MiniDial state="off" className="mini-dial pb-recovery-mark" /><p className="pb-eyebrow">Dial</p><h1>{left ? `${left} no longer takes bookings here.` : people.length ? "Choose who to book with." : copy.title}</h1>{people.length
+    ? <><p>{left ? "You can still book here with:" : "What you opened is no longer open for booking. You can book here with:"}</p><OpenPeople people={people} /></>
     : <><p>{copy.description}</p><Link className="pb-primary-link" to="/" reloadDocument>Return to the home page <span aria-hidden="true">→</span></Link></>}</section></main><PublicFooter /></PublicTheme>;
 }
 
