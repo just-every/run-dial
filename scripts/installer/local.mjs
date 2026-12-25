@@ -8,6 +8,9 @@ import { features } from './ui/seed.mjs';
 import { assertLegacyStateRecovered } from '../local/legacy-state.mjs';
 import { refuse } from '@runeditrun/rer/errors';
 
+// rer reads the deployed entry and the Cron Triggers from wrangler.toml, also before the first build and after an update.
+if (!process.env.DIAL_WRANGLER_CONFIG_PATH) await import('../render-wrangler.mjs');
+
 export const lifecycle = localInstaller({
  features, node: '22.20.0', tools: ['node', 'pnpm'], prepare, prepareData: prepare,
  secrets: { keepExisting: true, originKey: 'APP_URL', values: ({ origin }) => ({ ENVIRONMENT: 'development', APP_URL: origin, MAIL_PROVIDER: 'development', MAIL_FROM: 'noreply@localhost.test' }) },

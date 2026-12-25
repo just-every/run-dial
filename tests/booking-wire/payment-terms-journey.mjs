@@ -389,16 +389,18 @@ await probe("transient refund response recovers once", async () => {
 await data("/wire/control", { name: "stripe-refund-unavailable", value: 0 });
 await probe("lost invoice finalization response", async () => {
   const booking = await data("/api/app/bookings", { eventTypeId: coaching.id, startAt: await slot("coaching", day(23)), inviteeTimezone: "UTC", name: "synthetic-dial-person+4", email: "synthetic-dial-person+4@example.test", answers: {} }, 201);
-  await data("/wire/control", { name: "stripe-finalize-response-lost", value: 1 });
-  await call(`/api/app/bookings/${booking.id}/invoice`, {}, [409, 502, 503]);
-  await data("/wire/control", { name: "stripe-finalize-response-lost", value: 0 });
+  // Stripe's answer is lost, and Stripe cannot be read either.
+  const lose = async value => { for (const name of ["stripe-finalize-response-lost", "stripe-invoices-unreadable"]) await data("/wire/control", { name, value }); };
+  await lose(1);
+  await call(`/api/app/bookings/${booking.id}/invoice`, {}, 503);
+  await lose(0);
   const current = await state(), provider = current.wire_stripe_objects.map(row => JSON.parse(row.payload)).find(row => row.object === "invoice" && row.metadata?.dial_booking_id === booking.id);
   assert.equal(provider.status, "open", "finalization succeeded at Stripe despite the lost response");
   // The same fault with no payment yet must void the provider invoice, not merely its local movement.
   const unpaid = await data("/api/app/bookings", { eventTypeId: coaching.id, startAt: await slot("coaching", day(24)), inviteeTimezone: "UTC", name: "synthetic-dial-person+5", email: "synthetic-dial-person+5@example.test", answers: {} }, 201);
-  await data("/wire/control", { name: "stripe-finalize-response-lost", value: 1 });
+  await lose(1);
   await call(`/api/app/bookings/${unpaid.id}/invoice`, {}, 503);
-  await data("/wire/control", { name: "stripe-finalize-response-lost", value: 0 });
+  await lose(0);
   const remoteUnpaid = (await state()).wire_stripe_objects.map(row => JSON.parse(row.payload)).find(row => row.object === "invoice" && row.metadata?.dial_booking_id === unpaid.id);
   await call(`/api/app/bookings/${unpaid.id}/cancel`, {});
   assert.equal(JSON.parse((await state()).wire_stripe_objects.find(row => row.id === remoteUnpaid.id).payload).status, "void");
@@ -412,7 +414,7 @@ await probe("lost invoice finalization response", async () => {
   assert.deepEqual([after.ledger.paidCents, after.ledger.refundedCents], [10000, 10000], "the lost finalization response must not hide a payment after cancellation");
   assert.equal(after.movements.filter(row => row.kind === "refund").length, 1);
 });
-await data("/wire/control", { name: "stripe-finalize-response-lost", value: 0 });
+for (const name of ["stripe-finalize-response-lost", "stripe-invoices-unreadable"]) await data("/wire/control", { name, value: 0 });
 await cancellationProbes({ data, call, state, hold, complete, slot, day, webhook, stripeEvent, sessionOf, deliver, coaching });
 
 // Erasing a payer asks Stripe to detach the saved card, removes references and consent, and keeps amounts in the anonymized audit.

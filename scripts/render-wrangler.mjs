@@ -3,7 +3,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const source = resolve(root, "deploy/wrangler.template.toml");
+const source = resolve(root, "deploy/wrangler.toml.template");
 const configuredDestination = process.env.DIAL_WRANGLER_CONFIG_PATH ?? "wrangler.toml";
 const destination = resolve(root, configuredDestination);
 

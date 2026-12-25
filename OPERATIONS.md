@@ -70,10 +70,9 @@ schedule locally on its minute as the generic capability in
 `RER_SCHEDULED` line per run. Each run is the deployed scheduled pass: calendar
 and mail connection checks with their alerts, calendar sync, push-channel
 renewal, due reminders, and mail or calendar retries. Dial's Worker configuration
-is `deploy/wrangler.template.toml` (rendered to `wrangler.toml`), while the
-maintained CLI reads Cron Triggers only from root `wrangler.jsonc`, so that file
-declares the same `triggers.crons`; `scripts/render-wrangler.mjs` refuses to
-render, and with it build, setup and verify, when the two differ. Reminders and
+is `deploy/wrangler.toml.template`. Every `rer` command and every build render it
+to `wrangler.toml`, which Git ignores, and the maintained CLI reads the Cron
+Triggers and the deployed entry from there. Edit the template. Reminders and
 retries need bookings, and bookings need a checked destination calendar, so a
 local install without Google has nothing to remind; `node
 scripts/verify-lifecycle-journey.mjs` drives the whole lifecycle on this schedule

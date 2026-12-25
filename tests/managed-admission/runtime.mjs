@@ -22,7 +22,7 @@ export async function admissionRuntime({ managed = true, managementOrigin = 'htt
     ...(managed ? { RER_OWNER_CLAIM_ISSUER: managementOrigin, RER_OWNER_CLAIM_INSTALLATION_ID: 'dial-local-admission', RER_OWNER_CLAIM_APP_ORIGIN: origin,
       RER_OWNER_CLAIM_PUBLIC_KEYS: JSON.stringify({ current: keys.publicKey.export({ format: 'jwk' }) }) } : {}),
   };
-  const template = await readFile(join(root, 'deploy/wrangler.template.toml'), 'utf8');
+  const template = await readFile(join(root, 'deploy/wrangler.toml.template'), 'utf8');
   let source = template.replace('[vars]\nENVIRONMENT = "production"\n\n', '').replace(/^main = .+$/m, `main = ${JSON.stringify(join(root, 'tests/managed-admission/worker.ts'))}`)
     .replace(/^migrations_dir = .+$/m, `migrations_dir = ${JSON.stringify(join(root, 'migrations/core'))}`)
     .replace('[triggers]\ncrons = ["* * * * *"]', '');
