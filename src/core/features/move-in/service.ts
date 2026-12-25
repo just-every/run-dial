@@ -110,7 +110,7 @@ export class MoveInService{
   await recordFacts(this.db,id,captureFacts(plan));
  }return this.read(id,session);}
  /** Take back a finished import, or discard one that has not finished; the kit keeps the two apart. */
- async undo(id:string,session:MoveInActor){const context=importContext(this.db,session),{state}=await readD1ImportJob(id,context);
+ async undo(id:string,session:MoveInActor,maxBatches=1){const context={...importContext(this.db,session),maxBatches},{state}=await readD1ImportJob(id,context);
   // A catch-up stands on its first move: taken out before it, its bookings hold an event type back, and the account cannot move in again.
   if(!['undoing','undone','rolling_back','rolled_back'].includes(state)&&await this.db.prepare("SELECT 1 FROM move_in_captures c JOIN move_in_captures first ON first.source_handle=c.source_handle AND first.mode='first' JOIN ik_jobs j ON j.id=c.job_id WHERE first.job_id=? AND c.mode='catch_up' AND j.state NOT IN ('undone','rolled_back') LIMIT 1").bind(id).first())throw new Error('Undo every later catch-up of this old account first, the newest first. Nothing was changed.');
   const job=await (['completed','undoing','undone'].includes(state)?undoD1Import:rollbackD1Import)(id,context);if(job.state==='undone'||job.state==='rolled_back')await forgetFacts(this.db,id);return {...await this.read(id,session),undo:await readD1ImportUndoReport(job.id,importContext(this.db,session),{limit:1000})};}

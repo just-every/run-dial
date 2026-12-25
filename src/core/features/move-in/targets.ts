@@ -159,7 +159,9 @@ export const importTargets:D1TargetAdapter={
  },
  async preparePreservedUndo(db:D1Database,destination:string,effects:D1UndoEffect[]){
   const observations=[],dependencies:D1UndoDependency[]=[],guards:D1Sql[]=[];
-  for(const effect of effects){const {targetKind:kind,targetId:id}=effect.expected;const current=await this.read(db,destination,kind,id);observations.push({effectId:effect.provenance.id,current:current??null,entity:{table:Object.keys(groups[kind])[0],recordId:id}});guards.push(...this.matchesParts!(current??null,destination,kind,id));
+  // Read together: one read for each record and table would end a request long before a large move is out.
+  const held=new Map((await this.list(db,destination)).map(row=>[`${row.targetKind}:${row.targetId}`,row]));
+  for(const effect of effects){const {targetKind:kind,targetId:id}=effect.expected;const current=held.get(`${kind}:${id}`);observations.push({effectId:effect.provenance.id,current:current??null,entity:{table:Object.keys(groups[kind])[0],recordId:id}});guards.push(...this.matchesParts!(current??null,destination,kind,id));
    if(kind==='event'){
     const rows=(await db.prepare('SELECT id FROM bookings WHERE event_type_id=? ORDER BY id').bind(id).all<{id:string}>()).results;
     guards.push({sql:'(SELECT json_group_array(id) FROM (SELECT id FROM bookings WHERE event_type_id=? ORDER BY id))=?',params:[id,JSON.stringify(rows.map(r=>r.id))]});

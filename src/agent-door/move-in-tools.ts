@@ -27,6 +27,8 @@ const saved = z.object({ jobId: z.string().min(1).max(100), fingerprint: z.strin
 const sensitive = (measure = 1) => ({ class: "sensitive" as const, facts: { measure, kind: "booking and customer records" } });
 /** Batches one apply call writes. A calendar of 27 records then takes two calls of about 430 of D1's 1,000 queries a request. */
 const batches = 8;
+/** An undo reads every record that is still in for each batch: 150 bookings take about 650 of those queries a call. */
+const undoBatches = 2;
 const upload = (args: Pick<z.output<typeof review>, "files">) => args.files.map(file => ({ name: file.name, bytes: new TextEncoder().encode(file.text) }));
 const agent = (ctx: ToolContext) => ({ id: ctx.person.id, agent: true as const });
 
@@ -171,16 +173,20 @@ export function moveInTools(services: AppServices): ToolDefinition[] {
     }),
     nativeTool({
       name: "dial.move_in.undo", title: "Take a move back out", scope, readOnly: false,
-      description: "Remove what one saved move added, or discard a plan not yet applied. Records edited, published or booked since stay and are listed. Undo a catch-up before the first move. Nobody is told. Works in steps: while state is undoing, call again with a fresh idempotency_key.",
+      description: "Remove what one saved move added, or discard a plan not yet applied. Records edited, published or booked since stay and are listed. Undo a catch-up before the first move. Nobody is told. Works in steps: while state is undoing, call again with a fresh idempotency_key. Only the first step is a decision about every record it added.",
       input: saved, outputSchema: objectOutput, classes: ["standard", "destructive"], clauses,
-      classify: async (args, ctx) => (await job(args, ctx)).job.checkpoint ? [{ class: "destructive", facts: { measure: 1 } }] : standard(),
+      // As with apply, the first step is the decision about every record. Later steps finish that same undo.
+      classify: async (args, ctx) => {
+        const { checkpoint, state } = (await job(args, ctx)).job;
+        return checkpoint && !["undoing", "rolling_back"].includes(state) ? [{ class: "destructive", facts: { measure: 1 } }] : standard();
+      },
       summary: async (args, ctx) => {
         const current = await job(args, ctx);
         return { target: { id: args.jobId, name: resourceText(current.host.sourceName) }, items: [`Remove up to ${progress(current).done} moved-in records`, "Keep records changed since"] };
       },
       async run(args, ctx) {
         await job(args, ctx);
-        const result = await answered(moveIn.undo(args.jobId, agent(ctx)), "Check dial.move_in.status. Undo a newer catch-up first.");
+        const result = await answered(moveIn.undo(args.jobId, agent(ctx), undoBatches),"Check dial.move_in.status. Undo a newer catch-up first.");
         return { result: { jobId: args.jobId, state: result.job.state === "rolled_back" ? "undone" : result.job.state === "rolling_back" ? "undoing" : result.job.state, kept: (result.undo?.dispositions ?? []).filter(item => item.disposition === "retained").map(({ entity, reason }) => ({ entity, reason })) } };
       },
     }),
