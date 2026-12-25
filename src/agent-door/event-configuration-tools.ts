@@ -3,7 +3,7 @@ import { ToolRefusal } from "../../modules/agent-door/errors.ts";
 import type { ToolDefinition } from "../../modules/agent-door/types.ts";
 import type { AppServices } from "../core/app/services";
 import { eventBookingPolicySchema } from "../core/shared/booking-policy";
-import { correspondenceConfigSchema,correspondenceTemplateKeys,requestRoutingSchema,templateWords,type CorrespondenceTemplateKey } from "../core/shared/correspondence";
+import { correspondenceConfigSchema,correspondenceTemplateKeys,defaultCorrespondenceTemplates,requestRoutingSchema,templateWords,type CorrespondenceTemplateKey } from "../core/shared/correspondence";
 import { missingEvent } from "./refusals";
 import { nowIso } from "../core/shared/ids";
 import { eventIdInput,eventWrite } from "./event-tool-support";
@@ -47,7 +47,7 @@ export function eventConfigurationTools(services: AppServices): ToolDefinition[]
       clauses: ["NOTIFY-009", "REQUEST-004"], run: async args => ({ result: required(await services.correspondence.read(args.id)) }),
     }),
     eventWrite(services, {
-      name: "dial.event.save_correspondence", title: "Save event correspondence", description: "Save native correspondence after current-question and privacy validation. Request routing accepts only existing operators with access. A template may use only these words, in braces and spelled exactly like this. " + wordsByTemplate + " Each also takes {answer.KEY} for a current question key from dial.event.get, except that calendar templates take no private answer. A title or subject is one line. null keeps Dial's own text.",
+      name: "dial.event.save_correspondence", title: "Save event correspondence", description: "Save native correspondence after current-question and privacy validation. Request routing accepts only existing operators with access. A template may use only these words, in braces and spelled exactly like this. " + wordsByTemplate + " Each also takes {answer.KEY} for a current question key from dial.event.get, except that calendar templates take no private answer. A title or subject is one line. null keeps Dial's own text. What is saved goes into the next mail of visits already booked too. A body is the whole mail: Dial adds only the manage link, when it is left out, and Add to calendar. Once anything is saved here, none of this event's booking mails to the client states what was paid or refunded, or the refund rule; write the rule yourself for a paid event. The receipt is a mail of its own. Dial's own body to start from: " + JSON.stringify(defaultCorrespondenceTemplates().confirmationBody) + ".",
       input: eventIdInput.extend({ correspondence: correspondenceInput }).strict(), clauses: ["NOTIFY-009", "NOTIFY-008", "REQUEST-004", "CAL-003"],
       items: args => [`Correspondence: ${JSON.stringify(args.correspondence)}`],
       run: async args => {
