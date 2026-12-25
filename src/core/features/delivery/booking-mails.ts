@@ -1,4 +1,5 @@
 import { spanishConfirmationMail, type ConfirmationLanguage } from "../locales";
+import type { CancellationPlan } from "../payments";
 import { calendarStatus } from "../../shared/booking-status";
 import { nameAndAddress } from "../../shared/no-address";
 import { inviteeCalendarUrl, renderBrandedMail, type BrandedMailAction, type BrandedMailFact, type BrandedMailInput } from "./branded-layout";
@@ -44,7 +45,7 @@ const whoseReason = (input: { recipientRole?: string; actor: string; reasonUntol
 
 const recipientZone = (input: BookingMailDetails & { recipientRole?: "invitee" | "operator" }) => input.lockedTimezone ?? (input.recipientRole === "operator" ? input.hostTimezone : input.inviteeTimezone);
 const dueText = (input: BookingMailDetails & { recipientRole?: "invitee" | "operator" }) => input.payment?.balanceDueAt ? new Intl.DateTimeFormat("en-US", { timeZone: recipientZone(input), year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" }).format(new Date(input.payment.balanceDueAt)) : "";
-const paymentLine = (payment: NonNullable<BookingMailDetails["payment"]>) => payment.kind === "setup" ? `Card saved with Stripe for the stated fees · Stripe reference ${payment.reference}` : `${payment.amount} paid · Stripe reference ${payment.reference}`;
+const paymentLine = (payment: NonNullable<BookingMailDetails["payment"]>) => payment.kind === "setup" ? `Card saved with Stripe for the stated fees · Stripe reference ${payment.reference}` : `${payment.amount} paid${payment.reference ? ` · Stripe reference ${payment.reference}` : ""}`;
 const paymentLabel = (payment: NonNullable<BookingMailDetails["payment"]>) => payment.kind === "deposit" ? "Deposit" : payment.kind === "setup" ? "Card" : "Payment";
 const balanceLine = (input: BookingMailDetails & { recipientRole?: "invitee" | "operator" }) => input.payment?.balance ? `${input.payment.balance} due by ${dueText(input)}` : "";
 const paymentFacts = (input: BookingMailDetails & { recipientRole?: "invitee" | "operator" }): BrandedMailFact[] => input.payment ? [
@@ -73,7 +74,9 @@ export type BookingCancellationTemplate = {
   reason?: string;
   /** The client's own mail does not carry the reason: their address is stopped, or the business's saved words leave it out. */
   reasonUntold?: boolean;
-  /** PAY-003: the payment and what the cancellation did about it, decided when the cancellation was recorded. */
+  /** PAY-003: what the policy or the host decided. The sums are read when the letter is sent, because a refund can settle in between. */
+  outcome?: CancellationPlan["outcome"];
+  /** Dial 0.5.32 and earlier queued the sentences ready made. */
   payment?: { amount: string; reference: string; kind: "payment" | "deposit" | "setup"; notes: string[] };
 };
 

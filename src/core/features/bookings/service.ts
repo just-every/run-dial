@@ -44,7 +44,7 @@ import { bookingCancellationMail, bookingChangeHtml, bookingConfirmationMail, fo
 import { type BillingAddress, type CancellationPlan, type HostCancellation, type PaymentsService, type Quote } from "../payments";
 import { balanceTaxCents, cardConsentVersion, dueNowTaxCents } from "../../shared/payment-terms";
 import { beginPaidConfirmation, paidReplay, type PaymentStep } from "./paid-confirmation";
-import { cancellationNotes, paymentSummary, selectionPayment, type PaymentMailLines } from "./money-presentation";
+import { paymentSummary, selectionPayment, type PaymentMailLines } from "./money-presentation";
 
 const nonceLifetimeMs = 30 * 60 * 1000;
 const manageTokenLifetimeMs = 90 * 24 * 60 * 60 * 1000;
@@ -515,7 +515,7 @@ export class BookingsService {
     const plan = booking.state === "cancelled" ? undefined : await this.payments?.money.hostCancellationPlan(booking.id, input.now, input.by, cancelledAt(booking.id, input.now));
     if (plan && "kind" in plan) return plan;
     const link = await this.unsentLink(booking, input.now);
-    const emails = await this.changeEmails(profile, booking, "booking_cancelled", input.reason, { actor: input.mailActor, manageUrl: link?.manageUrl, money: await this.cancellationMoney(booking, plan) });
+    const emails = await this.changeEmails(profile, booking, "booking_cancelled", input.reason, { actor: input.mailActor, manageUrl: link?.manageUrl, outcome: plan?.outcome });
     const cancelled = await this.repository.cancel(booking, input.actor, input.reason, input.now, input.inviteeMailOnly ? emails.filter(email => email.recipientRole === "invitee") : emails, plan?.statements, undefined, link);
     if (cancelled?.state === "cancelled") await this.payments?.money.afterCancellation(booking.id);
     return cancelled ? { kind: "cancelled" as const, booking: cancelled } : { kind: "not_found" as const };
@@ -687,17 +687,6 @@ export class BookingsService {
     return hold?.state === "confirmed" && this.payments ? this.payments.manageToken(await this.payments.returnToken(nonce)) : this.managedTokenFromNonce(nonce);
   }
 
-  /** The money a cancellation mail states: the first payment and what the cancellation does about it. */
-  private async cancellationMoney(booking: BookingRecord, plan: CancellationPlan | undefined) {
-    const money = this.payments ? await this.payments.money.bookingMoney(booking.id, booking.payment) : undefined;
-    const notes = cancellationNotes(money, plan);
-    if (!money || !notes) return undefined;
-    // An invoiced booking (PAY-005) has no first payment: its line is what the invoice collected, by invoice number.
-    const invoice = money.movements.find(movement => movement.kind === "invoice");
-    if (!money.payment && !money.consent && invoice) return { amount: formatMoney(money.ledger.paidCents, money.ledger.currency), reference: invoice.invoiceNumber ?? invoice.invoiceId ?? "", kind: "payment" as const, notes };
-    return { amount: formatMoney(money.payment?.amountCents ?? 0, money.ledger.currency), reference: money.payment?.checkoutSessionId ?? "", kind: money.payment?.kind ?? "setup" as const, notes };
-  }
-
   async getCalendarFile(token: string) {
     const result = await this.repository.findManageToken(await hashToken(token, this.runtime.SESSION_SECRET), nowIso());
     if (!result) return { kind: "not_found" as const };
@@ -728,7 +717,7 @@ export class BookingsService {
     const now = nowIso();
     const plan = result.booking.state === "cancelled" ? undefined : await this.payments?.money.inviteeCancellationPlan(result.booking.id, result.booking.occurrence.startAt, now, cancelledAt(result.booking.id, now));
     const manageUrl = await this.repository.storedManageUrl(result.booking.id) ? undefined : new URL(`/manage/${token}`, this.runtime.APP_URL).toString();
-    const emails = await this.changeEmails(profile, result.booking, "booking_cancelled", reason, { ...changedBy(profile, tool), manageUrl, money: await this.cancellationMoney(result.booking, plan) });
+    const emails = await this.changeEmails(profile, result.booking, "booking_cancelled", reason, { ...changedBy(profile, tool), manageUrl, outcome: plan?.outcome });
     const booking = await this.repository.cancel(result.booking, tool ? { type: "system", id: toolActorId(tool), inviteeTerms: true } : { type: "invitee" }, reason?.trim() || undefined, now, tool ? emails : askedByInvitee(emails, now), plan?.statements);
     if (booking && booking.state !== "cancelled") return { kind: "policy_blocked" as const, reason: booking.changePolicy?.cancellationReason ?? "cancellation_cutoff" };
     if (booking && plan?.statements.length) await this.payments?.money.afterCancellation(booking.id);
@@ -888,7 +877,7 @@ export class BookingsService {
     return [...emails, { to, personAccess: { id: person.id }, recipientRole: "operator", ...mail() }];
   }
 
-  private async changeEmails(profile: ProfileRecord, before: BookingRecord, template: "booking_changed" | "booking_cancelled", reason?: string, change: { actor: string; hostActor?: string; newStartAt?: string; newEndAt?: string; newInviteeTimezone?: string; manageUrl?: string; calendarRequired?: boolean; money?: { amount: string; reference: string; kind: "payment" | "deposit" | "setup"; notes: string[] }; handover?: { from: string; event: EventTypeRecord } } = { actor: "the invitee" }): Promise<BookingEmail[]> {
+  private async changeEmails(profile: ProfileRecord, before: BookingRecord, template: "booking_changed" | "booking_cancelled", reason?: string, change: { actor: string; hostActor?: string; newStartAt?: string; newEndAt?: string; newInviteeTimezone?: string; manageUrl?: string; calendarRequired?: boolean; outcome?: CancellationPlan["outcome"]; handover?: { from: string; event: EventTypeRecord } } = { actor: "the invitee" }): Promise<BookingEmail[]> {
     const to = change.handover?.event;
     const booking = to ? { ...before, eventTitle: to.title, locationType: to.locationType, locationLabel: to.locationLabel, locationValue: to.locationValue, hostTimezone: profile.timezone, person: to.person } : before;
     const changed = template === "booking_cancelled";
@@ -921,10 +910,11 @@ export class BookingsService {
       reasonUntold: untold,
       inviteeName: booking.inviteeName,
       inviteeEmail: booking.inviteeEmail,
-      ...(change.money ? { payment: change.money } : booking.payment ? { payment: { amount: formatMoney(booking.payment.amountCents, booking.payment.currency), reference: booking.payment.checkoutSessionId, kind: booking.payment.kind } } : {}),
+      // A cancellation's money is written at the send, from what has settled by then.
+      ...(booking.payment && !changed ? { payment: { amount: formatMoney(booking.payment.amountCents, booking.payment.currency), reference: booking.payment.checkoutSessionId, kind: booking.payment.kind } } : {}),
     };
     if (changed) {
-      const template = { kind: "booking-cancellation" as const, hostName: profile.name, actor: change.actor, ...(normalizedReason ? { reason: normalizedReason } : {}), ...(untold ? { reasonUntold: true } : {}), ...(change.money ? { payment: change.money } : {}) };
+      const template = { kind: "booking-cancellation" as const, hostName: profile.name, actor: change.actor, ...(normalizedReason ? { reason: normalizedReason } : {}), ...(untold ? { reasonUntold: true } : {}), ...(change.outcome ? { outcome: change.outcome } : {}) };
       const inviteeMail = bookingCancellationMail({ ...mailDetails, calendarState: (change.calendarRequired ?? (booking.calendarState !== "not_required")) ? "pending" : "not_required", actor: template.actor, reason: template.reason, recipientRole: "invitee", inviteeName: booking.inviteeName, inviteeEmail: booking.inviteeEmail });
       const hostTemplate = { ...template, actor: change.hostActor ?? change.actor };
       const hostMail = () => {
@@ -943,7 +933,7 @@ export class BookingsService {
     const inviteeMail = bookingChangeHtml({ ...mailDetails, handover: forInvitee, recipientRole: "invitee", ...(inviteeManageUrl ? { manageUrl: inviteeManageUrl } : {}) });
     const hostMail = () => ({ subject, ...bookingChangeHtml({ ...mailDetails, actor: change.hostActor ?? change.actor, handover: handover("This"), recipientRole: "operator" }) });
     const told = await this.withPerson([
-      { to: booking.inviteeEmail, recipientRole: "invitee", messageKind: "reschedule", changeReason: normalizedReason, ...(forInvitee ? { personChanged: forInvitee.sentence } : {}), subject, text: inviteeMail.text, ...(inviteeManageUrl ? { manageUrl: inviteeManageUrl } : {}), html: inviteeMail.html },
+      { to: booking.inviteeEmail, recipientRole: "invitee", messageKind: "reschedule", changeReason: normalizedReason, ...(forInvitee ? { personChanged: forInvitee.sentence } : {}), subject, ...inviteeMail, ...(inviteeManageUrl ? { manageUrl: inviteeManageUrl } : {}) },
       ...(await this.repository.guests.list(booking.id)).map(to => guestNotice({ eventTitle: booking.eventTitle, startAt, endAt, location: booking.meetingUrl ?? booking.locationValue }, to, "reschedule")),
       ...(await this.repository.listOperatorRecipients()).map(({ email: to, id, generation }) => ({ to, operatorAccess: { id, generation }, recipientRole: "operator" as const, ...hostMail() })),
     ], booking.person, hostMail);

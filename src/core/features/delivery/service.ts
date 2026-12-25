@@ -14,7 +14,8 @@ import { discardRequestBody, providerCallbackMaxBytes, readLimitedBody } from ".
 import type { OperatorNotificationCommand } from "../../platform/operator-notification-boundary";
 import { isOperatorNotification } from "./operator-mail";
 import { bookingCancellationMail, type BookingCancellationTemplate } from "./booking-mails";
-import { formatMoney } from "../../shared/currency";
+import { cancellationMoney } from "../bookings/cancellation-money";
+import type { BookingMoney } from "../payments";
 import { escapeHtml, inviteeCalendarUrl, renderBrandedMail, validateMailUrl, type BrandedMailInput } from "./branded-layout";
 import { hashToken } from "../../platform/auth/tokens";
 import { isMessageRefusal } from "../../shared/mail-refusals";
@@ -42,6 +43,7 @@ export class ProviderDeliveryService {
     private readonly analytics?: AnalyticsDelivery,
     private readonly mailBrand?: MailBrandReader,
     private readonly letterStops?: LetterStops,
+    private readonly bookingMoney?: (bookingId: string) => Promise<BookingMoney | undefined>,
   ) {}
 
   async processDue(limit = 25, now = new Date()) {
@@ -228,12 +230,13 @@ export class ProviderDeliveryService {
       const template = bookingCancellationTemplate(payload.mailTemplate);
       if (!template || (payload.recipientRole !== "invitee" && payload.recipientRole !== "operator")) throw new ProviderFailure("invalid_delivery_payload", false);
       const snapshot = await this.repository.cancellationMailSnapshot(record);
-      if (!snapshot) throw new ProviderFailure("invalid_delivery_payload", false);
+      if (!snapshot || !record.bookingId) throw new ProviderFailure("invalid_delivery_payload", false);
+      const money = await this.bookingMoney?.(record.bookingId);
       payload = {
         ...payload,
         ...bookingCancellationMail({
           ...snapshot,
-          payment: template.payment ?? (snapshot.paymentAmountCents && snapshot.paymentCurrency && snapshot.paymentReference ? { amount: formatMoney(snapshot.paymentAmountCents, snapshot.paymentCurrency), reference: snapshot.paymentReference } : undefined),
+          payment: template.payment ?? (money && cancellationMoney(money, template.outcome)),
           hostName: template.hostName,
           calendarState: snapshot.calendarState,
           actor: template.actor,
@@ -409,7 +412,7 @@ function bookingCancellationTemplate(value: unknown): BookingCancellationTemplat
   const payment = isRecord(value.payment) && typeof value.payment.amount === "string" && typeof value.payment.reference === "string" && ["payment", "deposit", "setup"].includes(String(value.payment.kind)) && Array.isArray(value.payment.notes) && value.payment.notes.every(note => typeof note === "string")
     ? { amount: value.payment.amount, reference: value.payment.reference, kind: value.payment.kind as "payment" | "deposit" | "setup", notes: value.payment.notes as string[] } : undefined;
   if (value.payment !== undefined && !payment) return undefined;
-  return { kind: "booking-cancellation", hostName: value.hostName, actor: value.actor, ...(typeof value.reason === "string" ? { reason: value.reason } : {}), ...(value.reasonUntold === true ? { reasonUntold: true } : {}), ...(payment ? { payment } : {}) };
+  return { kind: "booking-cancellation", hostName: value.hostName, actor: value.actor, ...(typeof value.reason === "string" ? { reason: value.reason } : {}), ...(value.reasonUntold === true ? { reasonUntold: true } : {}), ...(isRecord(value.outcome) ? { outcome: value.outcome as BookingCancellationTemplate["outcome"] } : {}), ...(payment ? { payment } : {}) };
 }
 
 function refreshInviteeManageLinks(payload: Record<string, unknown>, manageUrl: string) {

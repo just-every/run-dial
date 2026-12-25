@@ -55,11 +55,10 @@ export async function cancellationProbes({ data, call, state, hold, complete, sl
       const notices = bookingMail(snap, booking.id).filter(mail => /^Booking cancelled:/.test(mail.subject) && recipient(mail).includes(email));
       assert.equal(notices.length, 1, `${name}: one invitee cancellation notice`);
       const text = textBody(notices[0]);
-      const knownCaptured = kind === "checkout" ? initial.amount_total : order === "event-first" ? captured : initial?.amount_total ?? 0;
-      if (knownCaptured) {
-        const shown = `$${(knownCaptured / 100).toFixed(2)} USD`;
-        assert.equal(text.split(shown).length - 1, 1, `${name}: cancellation mail states its refund amount once`);
-      } else assert.ok(text.includes("nothing was paid"), `${name}: no unobserved captured amount is claimed in mail`);
+      // The letter goes last here, so in every order it knows all that Stripe captured and gave back, and nothing else is mailed.
+      assert.equal(text.split(`$${(captured / 100).toFixed(2)} USD`).length - 1, 1, `${name}: cancellation mail states its refund amount once`);
+      assert.match(text, /refunded: /iu);
+      assert.equal(bookingMail(snap, booking.id).filter(mail => /^Refund:/.test(mail.subject)).length, 0, `${name}: the letter alone tells the refund`);
     } catch (error) { failures.push(`${name}: ${error.message}`); }
   }
   assert.deepEqual(failures, [], "all captured money is refunded once across cancellation orders");
