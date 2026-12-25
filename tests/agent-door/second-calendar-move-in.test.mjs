@@ -5,14 +5,20 @@ import { errorCode } from "../../modules/agent-door/conformance/protocol.mjs";
 import { reportRuntime } from "./report-runtime.mjs";
 import { day, saved, zone } from "./csv-calendar.mjs";
 
-contract(["TEAM-001", "DATA-003", "AGENT-001"], "each person's saved schedule moves into their own calendar, catches up on its own and comes back out alone", async () => {
+/** A Dial, and the steps an agent takes to move files in and out again. */
+async function dial() {
   const r = await reportRuntime({ async interceptMail() {} });
   r.release();
   const call = (tool, args = {}) => r.privateTool(`dial.${tool}`, args, tool.startsWith("move_in.") ? "dial:move-in" : /availability/.test(tool) ? "dial:availability" : /\.(add|save|publish|check|price_set)$/.test(tool) ? "dial:write" : "dial:read");
   const ok = async (tool, args) => { const answer = await call(tool, args); assert.ok(!errorCode(answer), `${tool} ${JSON.stringify(answer.result ?? answer.message)}`); return answer.result.structuredContent; };
   const write = (tool, args) => ok(tool, { ...args, idempotency_key: randomUUID() });
   const until = async (tool, state, job) => { let step; for (let n = 0; n < 20 && step?.state !== state; n++) step = await write(tool, { jobId: job.jobId, fingerprint: job.fingerprint }); assert.equal(step.state, state); return step; };
-  const moveIn = async (files, person) => { const job = await write("move_in.prepare", { files, person }); await until("move_in.apply", "completed", job); return job; };
+  const moveIn = async (files, person) => { const job = await write("move_in.prepare", { files, ...(person ? { person } : {}) }); await until("move_in.apply", "completed", job); return job; };
+  return { r, call, ok, write, until, moveIn };
+}
+
+contract(["TEAM-001", "DATA-003", "AGENT-001"], "each person's saved schedule moves into their own calendar, catches up on its own and comes back out alone", async () => {
+  const { r, call, ok, write, until, moveIn } = await dial();
   const people = async person => (await ok("bookings.list", { person })).bookings.filter(item => item.state !== "cancelled").map(item => item.inviteeName).sort();
   try {
     const both = day(0), ada = { id: "a1", on: both, who: "Ada" }, bea = { id: "a2", on: day(1), who: "Bea" }, cy = { id: "b1", on: both, who: "Cy" }, dee = { id: "b2", on: day(2), who: "Dee" };
@@ -62,5 +68,14 @@ contract(["TEAM-001", "DATA-003", "AGENT-001"], "each person's saved schedule mo
     assert.equal((await ok("payments.price_get", { id })).amountCents, 8000);
     assert.deepEqual(await people("ines"), []);
     assert.ok(tomas.id);
+  } finally { await r.close(); }
+});
+
+contract(["DATA-003", "AGENT-001"], "a full book of two hundred coming visits moves in to its last step", async () => {
+  const { r, ok, moveIn } = await dial();
+  try {
+    await moveIn(saved("ines", "Ines", Array.from({ length: 200 }, (_, n) => ({ id: `f${n}`, on: day(n), who: `client${n}` }))));
+    const [move] = (await ok("move_in.status", {})).jobs, { n: held } = await r.db.prepare("SELECT count(*) AS n FROM bookings").first();
+    assert.deepEqual([move.state, held], ["completed", 200]);
   } finally { await r.close(); }
 });
