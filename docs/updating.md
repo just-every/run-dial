@@ -80,6 +80,7 @@ Three things hold whichever version you come from:
 - **Visits from an old booking service** (0.5.30): who looks there, or at the Stripe or PayPal account behind it, whether a visit was already paid, before it is billed?
 - **Earlier invoices** (0.5.31) — Who checks Stripe, the old service, desk receipts and outside bills for duplicates and settles any overpayment before billing resumes?
 - **Lasting yeses** (0.5.32): which of the kinds under **Goes out without asking you** on `/agents` should stand? One that was taken back on 0.5.24 to 0.5.31 may be there again.
+- **Invoices without an answer** (0.5.33): who looks up, from its booking page, each invoice that Dial could not confirm, and settles the ones of cancelled visits in Stripe?
 - **Way back**: do the limits under [Go back over several versions](#go-back-over-several-versions) suit you?
 
 ### Before the update
@@ -96,6 +97,7 @@ Three things hold whichever version you come from:
 | [0.5.29](../CHANGELOG.md#0529--2026-12-24) | Check who holds `dial:book` (now also clients without an address, a second visit at the same time on purpose, and agreed times on events open for requests only) and `dial:write` (now also turns off one client's reminders and gives a client an address). |
 | [0.5.31](../CHANGELOG.md#0531--2026-12-24) | Pause agent handovers and desk invoices. Keep the earlier handovers and original prices for comparison. Have the owner check interrupted invoices in Stripe before any retry. |
 | [0.5.32](../CHANGELOG.md#0532--2026-12-24) | Set **Sending outside the company** and **Running services** to **Ask first** and keep any stricter rule. Wait until every request answered with yes shows an outcome. If you already work this way, keep it until the check after the update. |
+| [0.5.33](../CHANGELOG.md#0533--2026-12-25) | Do not press an invoice again that ended in an error, and note its booking. Finish a move or an undo that is under way, or leave it until after the update: an undo that stopped halfway goes on there. If you changed `deploy/wrangler.template.toml`, carry your changes over to `deploy/wrangler.toml.template`, its new name. |
 
 ### After the update
 
@@ -117,6 +119,7 @@ List the agent's tools again: descriptions, arguments and answers changed in mos
 | [0.5.30](../CHANGELOG.md#0530--2026-12-24) | none | Nothing is billed or sent. The read of visits to bill says what is still open and which bills need a look at the old service first. | If an agent already passed on bills for moved-in visits, read those days again with `dial.bookings.to_bill` and check each bill under `movedIn` at the old service. Where the company sends invoices from Dial, check each visit's payments before a bill goes out. |
 | [0.5.31](../CHANGELOG.md#0531--2026-12-24) | none | Dial invoices stay out of the agent’s bills. The desk withholds a new invoice after payment or credit and for imported visits. Nothing is sent or corrected by the update. | [Reconcile earlier bills](../src/agent-door/README.md#reconcile-earlier-bills) with the owner before billing resumes. Leave older or incomplete drafts for manual review. Look up the visit reference outside Dial before each bill, even after a move or retry. |
 | [0.5.32](../CHANGELOG.md#0532--2026-12-24) | none | A lasting yes that is taken back stays taken back. The update takes none back itself and changes no policy, booking or mail. | On `/agents`, take back whatever should not stand. Then decide the policy for both classes, and only then let agents go on. The list to check is in [the agent guide](../src/agent-door/README.md#after-a-lasting-yes-is-taken-back). |
+| [0.5.33](../CHANGELOG.md#0533--2026-12-25) | none | An invoice that Dial could not confirm is withdrawn at Stripe when its visit is cancelled, also when an earlier version already cancelled it. What the client paid on one is refunded. Clients get a mail when a refund went through. A business's own booking mails now carry what was paid and the refund rule. | Open each booking with an unconfirmed invoice and press **Look it up at Stripe and send it**. Read your own booking mail texts: take out sums or refund rules you wrote in yourself, because Dial adds them. Make a last capture of the old service and apply it, which also brings in payments made there since. |
 
 ### Which backup is a way back
 
@@ -125,7 +128,7 @@ List the agent's tools again: descriptions, arguments and answers changed in mos
 | On your computer: a copy of the whole checkout with `.wrangler/state` and `.dev.vars`, made while Dial was stopped | Everything, as it was then. Put it back and start the old version. |
 | An archive (`rer export`, or **Download backup**) made **before** the update | The records and files, into an empty Dial on your computer, with the version that made it or a later one. Not the live connections, sign-ins or clients' private links. Dial does not restore it into a hosted install. |
 | Hosted: a [saved database](backups.md#save-the-hosted-database-without-a-sign-in) from before the update | Every row, into a new, empty database. Not the files or the secrets. |
-| A backup made **after** the update | Use the newer version. Versions 0.5.29 to 0.5.32 share the same database schema and can read each other’s archives. |
+| A backup made **after** the update | Use the newer version. Versions 0.5.29 to 0.5.33 share the same database schema and can read each other’s archives. |
 
 Each of these loses what was booked since it was made. To go back and keep that, leave the database as it is and follow the next section.
 
@@ -149,6 +152,7 @@ Then take every row above the version you go back to:
 
 | Going back to a version older than | Do first | What you lose there |
 | --- | --- | --- |
+| [0.5.33](../src/agent-door/README.md#go-back-to-0532) | Look up or cancel every booking whose invoice Dial could not confirm. Finish every move and undo. Wake rested reminders. Wait until no mail is queued. | **An invoice whose answer from Stripe is lost can be called failed while the client can still pay it, also after a cancellation.** Do not press it a second time there, and check Stripe before you cancel. Taking out a large move stops halfway. |
 | [0.5.32](../src/agent-door/README.md#go-back-to-0531) | Set **Sending outside the company** and **Running services** to **Ask first**, take back every lasting yes and wait until each yes shows an outcome. | **A lasting yes that you took back can return.** Stay on **Ask first** there and never answer with **Yes, to this and later ones**. |
 | [0.5.31](../src/agent-door/README.md#go-back-to-0530) | Stop billing and reconcile earlier bills and interrupted invoices with the owner. Back up and keep the same store. | **An invoiced visit can become a bill again.** Check each booking and outside reference by hand. The desk can offer a full invoice after a desk payment or credit or for a silent import. Do not retry drafts there. |
 | [0.5.30](../src/agent-door/README.md#go-back-to-0529) | Finish checking every bill under `movedIn` and every visit whose `balance` is not settled. | **Dial no longer warns that a moved-in visit may have been paid at the old service.** Tell the desk and the agent to look there before each such bill. |

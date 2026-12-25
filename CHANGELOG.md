@@ -1,5 +1,44 @@
 # Changelog
 
+## 0.5.33 — 2026-12-25
+
+Moving from Calendly to Dial and back is safer for a company with several people, and what Dial says about money matches what Stripe holds.
+
+**Money**
+
+- **An invoice whose answer was lost is looked up at Stripe.** Dial used to call it failed while the client could still pay it, and a cancellation left it open. Now the booking page offers **Look it up at Stripe and send it**, a repeat makes no second invoice, and a cancellation withdraws what it finds. If the client paid first, Dial refunds it. While Stripe cannot be read, the invoice stays unconfirmed.
+- **The desk sends the price it shows.** When the price changed since the page was opened, nothing is sent and Dial shows the new one.
+- **Cancellation letters say what happened.** A refund is called done, and an invoice withdrawn, only once Stripe has confirmed it.
+- **A refund without a cancellation reaches the client by email.** Before, it was silent.
+- **Your own mail texts keep the payment lines.** Dial adds what was paid, the balance and the refund rule below your words.
+- **Paid at the old service after the move.** A later capture now writes that payment on the visit, so it is not billed again. A payment that names no amount says so.
+- **Money taken at the desk.** An agent is told when an open Dial invoice could still be paid too, and the list says whose visit each payment was for.
+
+**Moving in and back**
+
+- Colleagues whose old accounts share an event type or a visit can both move in. Later visits go to the person whose account they come from.
+- A move with about 200 visits or more no longer says that its last step was refused, and one yes takes a large move back out completely.
+- An undo leaves an event type that you gave a price, payment terms, a team or a workflow since the move, and names it. Catch-ups come out newest first.
+- The day to close the old scheduler also counts classes and other visits that Dial does not hold.
+- Answers to choice questions arrive in the client's words.
+
+**Clients and people**
+
+- When no new time is free, a client can write to the host from the booking page. The message goes to the person they will see, but no longer to somebody who has left.
+- A shared page works when the free person is in another time zone.
+- A client with an old booking link is told to ask for a new one, not to book again.
+- **Rest reminders** holds back the reminders of a visit that is off but has no new time yet. Moving the visit starts them again.
+
+**Before updating**, settle every request that waits for a yes, note each booking whose invoice ended in an error, and back up. There is no migration, setting or new permission. If you changed `deploy/wrangler.template.toml`, carry your changes over to its new name, `deploy/wrangler.toml.template`.
+
+**After updating**, list the agent's tools again: `dial.bookings.rest_reminders` is new, and descriptions and answers changed. Look up each unconfirmed invoice from its booking page. Dial by itself withdraws the ones of cancelled visits and refunds what was paid on them. Take sums and refund rules out of your own mail texts, because Dial now adds them.
+
+For people who work on the source: the approval booking tests no longer run behind wrangler's dev proxy, which could answer a POST with a 500 that Dial never saw.
+
+Tried locally with invented visits, invented exports and simulated Stripe answers. No real export, Stripe account, mailbox or hosted installation was used.
+
+To undo, [restore 0.5.32 on the same store](src/agent-door/README.md#go-back-to-0532). Look up unconfirmed invoices and finish every undo first, because 0.5.32 can do neither.
+
 ## 0.5.32 — 2026-12-24
 
 When you take back a lasting yes, it now stays taken back, also when an earlier yes was still on its way. The Agents page and the answers agents read now say that company policy can decide the next one.

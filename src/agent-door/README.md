@@ -449,6 +449,31 @@ owner what is wrong. An agent can ask to cancel or move a visit, under the same 
 It cannot answer a request, give or take back a lasting yes, change policy or recall mail.
 After a No it does not ask for the same thing again under a new `idempotency_key`.
 
+#### Go back to 0.5.32
+
+There is no migration between these versions, and both read each other's backups. Keep the
+same store. **0.5.32 does not look up an invoice whose answer from Stripe was lost.** It can
+call one failed that the client can still pay, and a cancellation there leaves it open. Do
+steps 1 to 4 on 0.5.33.
+
+1. Stop agent work and desk invoicing. Settle or reject waiting requests.
+2. On each booking page that offers it, press **Look it up at Stripe and send it**, or
+   cancel the visit in Dial. Look at Stripe for every invoice that Dial still calls
+   unconfirmed or being voided.
+3. Finish every move and every undo you started. 0.5.32 stops halfway through taking out a
+   move of about 50 records or more. Wake the reminders you rested, or move those visits:
+   0.5.32 keeps them held and cannot wake them.
+4. Wait until no mail is queued, then make a backup.
+5. Restore signed 0.5.32 on the same store and list the tools again.
+
+Do not press an invoice a second time on 0.5.32 after an error, and check Stripe before you
+cancel a visit with an invoice there. A cancellation letter can again call a refund or a
+withdrawn invoice done before Stripe says so. A later capture there does not bring in a
+payment made at the old service since the move.
+
+To come back, settle waiting requests, restore 0.5.33 and list the tools again. Look up each
+unconfirmed invoice from its booking page. An undo that stopped halfway goes on.
+
 #### Go back to 0.5.31
 
 There is no migration between these versions, and both read each other's backups.
