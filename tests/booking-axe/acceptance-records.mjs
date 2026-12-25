@@ -111,6 +111,7 @@ export async function bookingRecordDeliveryJourney(browser, owner, origin, booki
         await page.getByRole("button", { name: action, exact: true }).click();
         await page.getByRole("button", { name: back, exact: true }).waitFor();
         assert.equal(await page.getByText(/^Reminders rest since/).count(), resting);
+        await row(reminder.id).waitFor({ state: resting ? "detached" : "visible" });
         if (resting) { await auditor(page, width, scans)("OPER-004-reminders-rest"); await page.screenshot({ path: evidencePath(`OPER-004-${width}-reminders-rest.png`), fullPage: true, caret: "initial" }); }
       }
     } finally { await context.close(); }

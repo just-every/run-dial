@@ -16,7 +16,7 @@ import { BookingMoney } from "./booking-money";
 
 /** The booking record (OPER-004) as its own page: on the white column with no card, the invitee's name its one title (DW6). */
 export function BookingDetail({ booking, onChanged, onCancel, onAttendance, onErased }: { booking: BookingRecord; onChanged(notice?: string): Promise<void>; onCancel(id: string): Promise<void>; onAttendance(id: string, status: "attended" | "no_show", note: string): Promise<void>; onErased(notice: string, id: string): void }) {
-  const delivery = useBookingDeliveries({ bookingId: booking.id, onErased });
+  const delivery = useBookingDeliveries({ bookingId: booking.id, remindersRestSince: booking.remindersRestSince, onErased });
   const instant = useDocumentInstant();
   const [now, setNow] = useState(instant);
   const [note, setNote] = useState(booking.attendance?.note ?? "");

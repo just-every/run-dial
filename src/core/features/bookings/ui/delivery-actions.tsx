@@ -7,7 +7,7 @@ import { Icon } from "../../../shared/drawing/icons";
 type Cleanup = { completedAt: string | null; lastErrorCode: string | null };
 function retryNotice(state: string) { return state === "succeeded" ? "This retry has already completed." : state === "failed" ? "This retry also failed. Review the latest failed delivery below." : "Retry queued. Provider delivery will be checked again."; }
 
-export function useBookingDeliveries({ bookingId, onErased }: { bookingId: string; onErased: (notice: string, id: string) => void }) {
+export function useBookingDeliveries({ bookingId, remindersRestSince, onErased }: { bookingId: string; remindersRestSince?: string; onErased: (notice: string, id: string) => void }) {
   const [deliveries, setDeliveries] = useState<Delivery[]>();
   const [notice, setNotice] = useState("");
   const [working, setWorking] = useState(false);
@@ -19,7 +19,7 @@ export function useBookingDeliveries({ bookingId, onErased }: { bookingId: strin
       setDeliveries(await response.json()); setLoadError(""); return true;
     } catch { setLoadError("Delivery status could not be loaded. Refresh to try again."); return false; }
   }
-  useEffect(() => { void load(); }, [bookingId]);
+  useEffect(() => { void load(); }, [bookingId, remindersRestSince]);
   async function retry(deliveryId: string) {
     setWorking(true);
     try {
