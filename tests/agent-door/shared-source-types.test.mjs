@@ -47,11 +47,27 @@ contract(["TEAM-001", "DATA-002", "DATA-003", "AGENT-001"], "two people whose ol
     assert.deepEqual(keptFiles, ["catch-up-records.json", "manifest.json"], "a shared client, past or cancelled too, is saved once, with the move that brought them in");
     assert.ok((await ok("move_in.compare", { person: "soren" })).headline, "his own past is read from that extract");
 
+    // New visits of the team's own type go to whoever has them, also after somebody else's account moved in.
+    const nextIntro = visit("zoe", "intro", 7), nextBoth = visit("zoe", "review", 9);
+    list.push(nextIntro, nextBoth);
+    // The visit they share moves, and his files come first, before hers say so.
+    Object.assign(both, { cancelled: true, movedTo: "shared-moved" }); const moved = visit("zoe", "review", 10, { ref: "shared-moved", name: both.name, email: both.email });
+    list.push(moved); hisIntro.host = "zoe";
+    await moveIn("soren", list);
+    await moveIn("zoe", list);
+    assert.ok((await names("zoe")).includes(nextIntro.name));
+    assert.deepEqual(await names("soren"), [his, hisIntro, nextBoth].map(item => item.name).sort(), "a visit both have is held by the one whose files name it first");
+    assert.deepEqual(await notHeld(), [`soren Joint case review ${moved.day}`, `zoe Free intro call ${hisIntro.day}`, `zoe Joint case review ${nextBoth.day}`]);
+    const { openDifferences } = await ok("move_in.status", {});
+    assert.deepEqual(openDifferences.map(item => [item.name, item.kind]).sort(), [[hisIntro.name, "missing"], [both.name, "moved"]].sort());
+    await write("move_in.settle", { bookingId: openDifferences.find(item => item.kind === "moved").bookingId, action: "follow" });
+    assert.ok((await ok("bookings.list", { person: "zoe" })).bookings.some(item => item.inviteeName === both.name && item.occurrence.startAt.startsWith(moved.day)));
+
     // Erasing the client takes the time kept free for the colleague along, and nobody's next capture brings them back.
     const owner = async (path, body) => (await r.api(path, { method: "POST", body: JSON.stringify(body) })).json();
     const { confirmation, expiresAt } = await owner("/api/app/privacy/preview", { email: both.email });
     assert.ok((await owner("/api/app/privacy/erase", { email: both.email, confirmation, expiresAt })).completedAt);
-    assert.deepEqual(await notHeld(), []);
+    assert.deepEqual(await notHeld(), [`zoe Free intro call ${hisIntro.day}`, `zoe Joint case review ${nextBoth.day}`]);
     for (const { name } of (await r.db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'").all()).results)
       assert.ok(!JSON.stringify((await r.db.prepare(`SELECT * FROM "${name}"`).all()).results).includes(both.email), `${name} still holds the address`);
     for (const person of ["zoe", "soren"]) assert.ok(!JSON.stringify(await ok("move_in.preview", { files: files(person, list), person })).includes(both.name));

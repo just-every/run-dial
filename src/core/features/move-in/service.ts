@@ -61,8 +61,8 @@ export class MoveInService{
   const hosts=await this.hosts(),{person:given,...rest}=choices,person=given===undefined?null:personNamed(hosts,given)?.id??null;choices={...rest,...(person?{person}:{})};
   const previous=(await this.db.prepare("SELECT id,operation_key FROM ik_jobs WHERE principal_id=? AND destination='dial' ORDER BY rowid DESC").bind(session.id).all<{id:string;operation_key:string}>()).results;
   const identity=(artifacts:typeof source.bundle.artifacts)=>canonicalJson(artifacts.map(a=>({name:a.name,sha256:a.sha256,size:a.size})).sort((a,b)=>a.name.localeCompare(b.name)));
-  let existing:ImportPlan|undefined,operationKey:string|undefined,owners:PlannedOwners={};const finished:ReturnType<typeof captureFacts>[]=[];
-  for(const row of previous){await readD1ImportJob(row.id,context);const {job,plan}=await stored(row.id,context),facts=captureFacts(plan);if(job.state==='completed'){owners={...plannedOwners(plan),...owners};finished.push(facts);}if(identity(plan.source.artifacts)!==identity(source.bundle.artifacts)&&facts.capture!==captureIdentity(source.bundle.artifacts))continue;
+  let existing:ImportPlan|undefined,operationKey:string|undefined;const finished:Array<ReturnType<typeof captureFacts>&{owners:PlannedOwners}>=[];
+  for(const row of previous){await readD1ImportJob(row.id,context);const {job,plan}=await stored(row.id,context),facts=captureFacts(plan);if(job.state==='completed')finished.push({...facts,owners:plannedOwners(plan)});if(identity(plan.source.artifacts)!==identity(source.bundle.artifacts)&&facts.capture!==captureIdentity(source.bundle.artifacts))continue;
    if(plan.entries.some(e=>e.erased))throw new Error('This saved source contains erased personal data and cannot be replayed.');
    if(job.state==='undone'||job.state==='rolled_back'){
     const undo=await readD1ImportUndoReport(job.id,context,{limit:1000});
@@ -83,6 +83,8 @@ export class MoveInService{
    const before=finished.find(facts=>facts.handle===mode.account),whose=before&&before.person!==person?hosts.find(host=>before.person?host.id===before.person:host.first):undefined;
    if(whose)throw new Error(`This old account moved in for ${whose.name}. Catch it up for the same person; an agent can give single event types to somebody else. Nothing was saved.`);
   }
+  // Newest first. Only this account's own moves say whose its types are: every colleague's files name the shared ones.
+  const owners:PlannedOwners=mode.mode==='catch-up'?Object.assign({},...finished.filter(facts=>facts.handle===mode.account).reverse().map(facts=>facts.owners)):{};
   const catchUp=mode.mode==='catch-up'?{account:mode.account,imported:await importedBookings(this.db,mode.account),owners}:undefined;
   const {plan}=await planMoveIn(files,choices,asOf,await this.snapshot(),context,this.secret,upload.nonces,mode.known,catchUp);
   await guardErasedSources(plan,this.db);await guardErasedPlan(plan,this.db);await reserveSourceContext(plan,context);
