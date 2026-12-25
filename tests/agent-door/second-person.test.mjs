@@ -106,6 +106,13 @@ contract(["TEAM-001", "AGENT-001", "NOTIFY-001"], "an agent runs a second person
     await settle({ [address("Wim")]: [], [address("Bea")]:["Confirmed", "Now with Ines Varga"], [address("Cy")]: ["Confirmed", "Now with Ines Varga"], [address("Ada")]: ["Confirmed", "Booking cancelled"],
       [joss]: ["New booking", "New booking", "New booking", "New booking", "Now with Ines Varga", "Now with Ines Varga", "Booking cancelled"] });
     const words = name => mail.findLast(message => message.to === address(name)).text;
+    // What Gus writes from his booking's page reaches Joss, whom he will see, and the first person.
+    const wrote = await r.request(`${r.origin}/api/public${/\/manage\/[\w-]+/.exec(words("Gus"))[0]}/contact-host`, { method: "POST",
+      headers: { Origin: r.origin, "Content-Type": "application/json" }, body: JSON.stringify({ idempotencyKey: randomUUID(), message: "I am running ten minutes late." }) });
+    assert.equal(wrote.status, 200);
+    const told = () => mail.filter(({ subject, text }) => subject.startsWith("Message about") && text.includes("ten minutes late")).map(({ to }) => to);
+    for (let tries = 0; tries < 60 && told().length < 2; tries++) { await r.scheduled(); await delay(250); }
+    assert.deepEqual([told().length, told().includes(joss)], [2, true]);
     assert.match(words("Bea"), /now with Ines Varga instead of Joss Amin\. The time has not changed\./);
     assert.match(words("Cy"), /now with Ines Varga instead of Joss Amin\. The time has changed too\./);
 

@@ -1062,9 +1062,10 @@ The scopes stay `dial:read` and `dial:write`. With one person nothing changes an
 **Tell the person.** The first person hears about bookings as an operator. For an
 added person, save `noticeEmail` with `dial.people.add` or `dial.profile.save`: Dial
 then emails them their own bookings, changes, cancellations and reminders, in the
-hosts' words and under the same mail settings. `notices.people` in the answer to a
-booking, change or cancellation says whether that mail is queued, or that Dial has no
-address and you must tell them. An address that already gets the news as an operator,
+hosts' words and under the same mail settings, and what a client writes to them on
+the page of the booking. No tool shows such a message: ask the host to pass it on.
+`notices.people` in the answer to a booking, change or cancellation says whether that
+mail is queued, or that Dial has no address and you must tell them. An address that already gets the news as an operator,
 the invitee or a guest gets no second copy.
 
 **Give a booking to someone else.** `dial.bookings.reschedule` with `toEventTypeId`,

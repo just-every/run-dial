@@ -1,6 +1,7 @@
 import { operatorRecipientAdmission } from "../delivery/mail";
 import { createId } from "../../shared/ids";
 import { noAddress, shownAddress } from "../../shared/no-address";
+import { personOfBooking } from "../../shared/people-sql";
 import type { BookingRecord } from "./types";
 
 /** A direct message is separate from booking notices: it neither changes the occurrence nor creates reminders. */
@@ -11,10 +12,14 @@ export async function contactHost(binding: D1Database, booking: BookingRecord, k
     WHERE identity.singleton_key='default' AND account.status='active' AND projection.removed_at IS NULL
       AND projection.erased_at IS NULL AND projection.normalized_email=lower(trim(account.email))`)
     .first<{ id: string; email: string; generation: number }>();
-  const recipients = recipient ? [recipient] : [];
-  if (recipients.length === 0) throw new Error("No active host can receive the message.");
+  if (!recipient) throw new Error("No active host can receive the message.");
+  // An added person hears from their own client too, where they hear about the booking.
+  const person = await binding.prepare(`SELECT id,notice_email AS email FROM api_hosts WHERE id=${personOfBooking("?")} AND handle IS NOT NULL AND notice_email IS NOT NULL`)
+    .bind(booking.id).first<{ id: string; email: string }>();
+  const recipients = [{ id: recipient.id, email: recipient.email, access: { operatorAccess: { id: recipient.id, generation: recipient.generation } } },
+    ...(person && person.email.trim().toLowerCase() !== recipient.email.trim().toLowerCase() ? [{ ...person, access: { personAccess: { id: person.id } } }] : [])];
   await binding.batch(recipients.map(recipient => {
-    const email = { messageKind: "host_contact", to: recipient.email, recipientRole: "operator" as const, operatorAccess: { id: recipient.id, generation: recipient.generation },
+    const email = { messageKind: "host_contact", to: recipient.email, recipientRole: "operator" as const, ...recipient.access,
       ...(noAddress(booking.inviteeEmail) ? {} : { replyTo: booking.inviteeEmail }), subject: `Message about ${booking.eventTitle}`,
       text: `${booking.inviteeName} (${shownAddress(booking.inviteeEmail)}) contacted the host about ${booking.eventTitle}.\nBooking: ${booking.id}\n${message || "Please contact me about changing this booking."}` };
     const admission = operatorRecipientAdmission(email);
