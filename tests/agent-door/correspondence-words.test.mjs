@@ -83,6 +83,11 @@ contract("NOTIFY-009", "a refused message template says what is wrong with each 
     await r.adopt({ ...autonomousPolicy(), rules: [...autonomousPolicy().rules, { id: "live", class: "live", do: "approval", approver: ["sponsor"], wait: "P30D" }] });
     const early = await save({ confirmationSubject: "Booked: {event_name}" });
     assert.equal(errorCode(early), "invalid_template", JSON.stringify(early.result ?? early));
-    assert.ok((await save({ confirmationSubject: "Booked: {event name}" })).result._meta["com.runeditrun/approval"].id);
+    const { id: asked } = (await save({ calendarTitle: null, confirmationSubject: "Booked: {event name}", confirmationBody: "See you soon.\n{date and time}" })).result._meta["com.runeditrun/approval"];
+
+    // Whoever is asked reads the words as a client would, and what stays as it is.
+    const { approval: { summary } } = await (await r.api(`/agents/api/approvals/${asked}`)).json();
+    assert.deepEqual(summary.items, ["Each new booking mails the client a confirmation", "Calendar invitations have the client's link to move or cancel",
+      "Own confirmation subject: Booked: {event name}", "Own confirmation body: See you soon.\n{date and time}", "Everything else: Dial's own words"]);
   } finally { await r.close(); }
 });
