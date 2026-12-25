@@ -161,11 +161,16 @@ export const importTargets:D1TargetAdapter={
   const observations=[],dependencies:D1UndoDependency[]=[],guards:D1Sql[]=[];
   // Read together: one read for each record and table would end a request long before a large move is out.
   const held=new Map((await this.list(db,destination)).map(row=>[`${row.targetKind}:${row.targetId}`,row]));
+  // A price, payment terms, a team or a workflow stands beside the event type and would leave with it. No move brings any in.
+  const besides=`SELECT event_type_id AS id,'event_type_prices' AS source FROM event_type_prices UNION SELECT event_type_id,'event_type_payment_terms' FROM event_type_payment_terms UNION SELECT event_type_id,'team_event_types' FROM team_event_types UNION SELECT event_type_id,'workflow_rules' FROM workflow_rules WHERE removed_at IS NULL`;
+  const set=(await db.prepare(`${besides} ORDER BY id,source`).all<{id:string;source:string}>()).results;
+  guards.push({sql:`(SELECT json_group_array(id||source) FROM (${besides} ORDER BY id,source))=?`,params:[JSON.stringify(set.map(row=>row.id+row.source))]});
   for(const effect of effects){const {targetKind:kind,targetId:id}=effect.expected;const current=held.get(`${kind}:${id}`);observations.push({effectId:effect.provenance.id,current:current??null,entity:{table:Object.keys(groups[kind])[0],recordId:id}});guards.push(...this.matchesParts!(current??null,destination,kind,id));
    if(kind==='event'){
     const rows=(await db.prepare('SELECT id FROM bookings WHERE event_type_id=? ORDER BY id').bind(id).all<{id:string}>()).results;
     guards.push({sql:'(SELECT json_group_array(id) FROM (SELECT id FROM bookings WHERE event_type_id=? ORDER BY id))=?',params:[id,JSON.stringify(rows.map(r=>r.id))]});
     for(const booking of rows){const related=effects.find(e=>e.expected.targetKind==='booking'&&e.expected.targetId===booking.id);dependencies.push({requiredEffectId:effect.provenance.id,...(related?{dependentEffectId:related.provenance.id}:{}),cause:{table:'bookings',recordId:booking.id},evidence:json({reason:'Event has a booking.'})});}
+    for(const {source} of set.filter(row=>row.id===id))dependencies.push({requiredEffectId:effect.provenance.id,cause:{table:source,recordId:id},evidence:json({reason:'Somebody set this for the event since.'})});
    }
    if(kind==='profile'){
     const rows=(await db.prepare('SELECT id FROM event_types ORDER BY id').all<{id:string}>()).results;guards.push({sql:'(SELECT json_group_array(id) FROM (SELECT id FROM event_types ORDER BY id))=?',params:[JSON.stringify(rows.map(r=>r.id))]});

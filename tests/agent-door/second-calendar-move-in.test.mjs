@@ -8,15 +8,15 @@ import { day, saved, zone } from "./csv-calendar.mjs";
 contract(["TEAM-001", "DATA-003", "AGENT-001"], "each person's saved schedule moves into their own calendar, catches up on its own and comes back out alone", async () => {
   const r = await reportRuntime({ async interceptMail() {} });
   r.release();
-  const call = (tool, args = {}) => r.privateTool(`dial.${tool}`, args, tool.startsWith("move_in.") ? "dial:move-in" : /availability/.test(tool) ? "dial:availability" : /\.(add|save|publish|check)$/.test(tool) ? "dial:write" : "dial:read");
+  const call = (tool, args = {}) => r.privateTool(`dial.${tool}`, args, tool.startsWith("move_in.") ? "dial:move-in" : /availability/.test(tool) ? "dial:availability" : /\.(add|save|publish|check|price_set)$/.test(tool) ? "dial:write" : "dial:read");
   const ok = async (tool, args) => { const answer = await call(tool, args); assert.ok(!errorCode(answer), `${tool} ${JSON.stringify(answer.result ?? answer.message)}`); return answer.result.structuredContent; };
   const write = (tool, args) => ok(tool, { ...args, idempotency_key: randomUUID() });
-  const until = async (tool, state, job) => { let step; for (let n = 0; n < 20 && step?.state !== state; n++) step = await write(tool, { jobId: job.jobId, fingerprint: job.fingerprint }); assert.equal(step.state, state); };
+  const until = async (tool, state, job) => { let step; for (let n = 0; n < 20 && step?.state !== state; n++) step = await write(tool, { jobId: job.jobId, fingerprint: job.fingerprint }); assert.equal(step.state, state); return step; };
   const moveIn = async (files, person) => { const job = await write("move_in.prepare", { files, person }); await until("move_in.apply", "completed", job); return job; };
   const people = async person => (await ok("bookings.list", { person })).bookings.filter(item => item.state !== "cancelled").map(item => item.inviteeName).sort();
   try {
     const both = day(0), ada = { id: "a1", on: both, who: "Ada" }, bea = { id: "a2", on: day(1), who: "Bea" }, cy = { id: "b1", on: both, who: "Cy" }, dee = { id: "b2", on: day(2), who: "Dee" };
-    await moveIn(saved("ines", "Ines", [ada, bea]));
+    const first = await moveIn(saved("ines", "Ines", [ada, bea]));
     await write("people.add", { handle: "tomas", name: "Tomas Okoro", title: "Massage", biography: "Deep tissue.", timezone: zone, focusAreas: [], socialProof: [] });
     const [, tomas] = (await ok("people.list", {})).people;
 
@@ -55,6 +55,12 @@ contract(["TEAM-001", "DATA-003", "AGENT-001"], "each person's saved schedule mo
     assert.deepEqual(await people("tomas"), ["Cy", "Dee"], "no move is taken out from under a later one");
     await until("move_in.undo", "undone", hers);
     assert.deepEqual(await people("tomas"), ["Cy", "Dee"]);
+    // A price somebody set on her draft since is their work, and stands beside the event type.
+    const { id } = state.eventTypes.find(type => type.title === "Massage with Ines"), kept = async () => (await until("move_in.undo", "undone", first)).kept.map(item => item.entity);
+    await write("payments.price_set", { id, price: { amountCents: 8000, durationPrices: [] } });
+    assert.ok((await kept()).some(({ table, recordId }) => table === "event_types" && recordId === id), "a priced event type stays, and is listed");
+    assert.equal((await ok("payments.price_get", { id })).amountCents, 8000);
+    assert.deepEqual(await people("ines"), []);
     assert.ok(tomas.id);
   } finally { await r.close(); }
 });
