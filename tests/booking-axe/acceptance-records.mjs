@@ -105,6 +105,14 @@ export async function bookingRecordDeliveryJourney(browser, owner, origin, booki
       assert.ok(await row(reminder.id).getByText("Queued", { exact: true }).isVisible(), "OPER-004 keeps the state of each email separate");
       await audit("sent");
       await page.reload(); await row(retry.id).getByText("Sent", { exact: true }).waitFor();
+      // The visit is off and has no new time yet: the host rests its reminders here and wakes them again.
+      for (const [action, back, resting] of [["Rest reminders", "Wake reminders", 1], ["Wake reminders", "Rest reminders", 0]]) {
+        if (await page.locator("details.dial-more").first().getAttribute("open") === null) await page.locator("details.dial-more > summary").first().click();
+        await page.getByRole("button", { name: action, exact: true }).click();
+        await page.getByRole("button", { name: back, exact: true }).waitFor();
+        assert.equal(await page.getByText(/^Reminders rest since/).count(), resting);
+        if (resting) { await auditor(page, width, scans)("OPER-004-reminders-rest"); await page.screenshot({ path: evidencePath(`OPER-004-${width}-reminders-rest.png`), fullPage: true, caret: "initial" }); }
+      }
     } finally { await context.close(); }
   }
 }
