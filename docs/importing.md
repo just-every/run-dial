@@ -278,7 +278,9 @@ that has moved in keeps its person, and later catch-ups remember the rest. An ad
 person's hours come along only when their time zone in Dial is the old schedule's zone.
 People who each had an account of their own move in one after the other: preview,
 prepare and apply one account's files with its `person`, then prepare the next. The files must name accounts with
-different handles. A later capture of an account goes to the same person and touches no
+different handles. Their accounts can share a team event type or a visit with two
+hosts. Dial holds such a visit once, for the person whose files name it first, and
+lists it under `notHeld` for the other: close that time there. A later capture of an account goes to the same person and touches no
 other calendar. Settings, Move in fills the first person's calendar.
 
 Calendly's responses have no

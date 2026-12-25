@@ -4,6 +4,7 @@ import { datePlus, firstInstantOfHostDate, hostDateForInstant } from '../availab
 import { EventTypesRepository } from '../event-types';
 import { hostDateSchema } from '../../shared/scheduling';
 import { captureFacts, plannedOwners } from './facts';
+import { reviewedRecords } from './catch-up';
 import type { PlannedOwners } from './owners';
 import { mapEvent } from './map-events';
 import { ownName } from './not-held';
@@ -29,10 +30,11 @@ export function comparedPeriod({fromDate,throughDate}:ComparedRange,zone:string,
 }
 
 type Raw={event?:Record<string,unknown>&{uri?:string};schedules?:SourceData['event_availability'];invitees?:SourceData['invitees'];choices?:Choices;sourceUser?:{name:string;timezone:string;slug:string}};
-/** A first capture keeps its exact files; a catch-up, or one with somebody erased, keeps only its reviewed records. */
+/** A first capture keeps its exact files; a catch-up, one that shares records with another account, or one with somebody
+ * erased, keeps only its reviewed records. */
 async function captured(plan:ImportPlan):Promise<{data:SourceData;unjudged:string[]}>{
  const {artifacts}=plan.source,{mode}=captureFacts(plan);
- if(mode==='first'&&artifacts.length&&artifacts.every(item=>item.original?.status==='available')){
+ if(mode==='first'&&artifacts.length&&artifacts.every(item=>item.name!==reviewedRecords&&item.original?.status==='available')){
   const files:SavedFile[]=artifacts.map(item=>({name:item.name,bytes:Uint8Array.from(atob((item.original as {base64:string}).base64),char=>char.charCodeAt(0))}));
   const {data,losses}=await readSavedFiles(files);return {data,unjudged:losses.filter(loss=>loss.field==='$booking').map(loss=>loss.sourceId)};
  }

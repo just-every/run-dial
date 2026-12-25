@@ -22,6 +22,8 @@ export function mapBooking(raw:SourceData['scheduled_events'][number],data:Sourc
  const event=events.get(raw.event_type)?.tables.event_types[0],notes:string[]=[];
  if(!event)notes.push('Its event type is not in Dial, so Dial holds the time and the person without one.');
  if(raw.event_guests.length)notes.push(`${raw.event_guests.length} added guest${raw.event_guests.length===1?'':'s'} stayed with the source; Dial does not write to them.`);
+ const hosts=raw.event_memberships.some(m=>m.user===data.user[0].uri)?raw.event_memberships.filter(m=>m.user!==data.user[0].uri).map(m=>typeof m.user_name==='string'?m.user_name:'another host'):[];
+ if(hosts.length)notes.push(`The source has it with ${hosts.join(' and ')} too. Dial holds it once, on this calendar: close the time for ${hosts.length>1?'them':hosts[0]} too.`);
  // A catch-up can find an event the owner has since opened for requests only; nobody agreed this time with them, so it is not brought in.
  const email=sourceClient(invitee,raw),unreachable=noAddress(email),phone=unreachable||typeof invitee.phone==='string'?sourcePhone(invitee,raw):'';
  if(unreachable)notes.push(`The source has no email address for this person, so Dial tells them nothing${phone?'':', and it has no telephone number either'}: somebody has to tell them of any change.`);

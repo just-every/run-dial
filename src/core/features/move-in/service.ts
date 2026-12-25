@@ -48,7 +48,8 @@ export class MoveInService{
   const existing=new Set((await this.db.prepare('SELECT id FROM move_in_targets').all<{id:string}>()).results.map(r=>r.id));
   const events=new Map((await this.db.prepare('SELECT * FROM event_types').all<Row>()).results.map(row=>[String(row.id),row]));
   const owners=new Map((await this.db.prepare('SELECT x.event_type_id AS event,p.id FROM api_event_hosts x JOIN api_hosts p ON p.id=x.host_id AND p.handle IS NOT NULL').all<{event:string;id:string}>()).results.map(row=>[row.event,row.id]));
-  return {profile,slugs,busy,existing,events,owners,people:await this.hosts()};
+  const holders=new Map((await this.db.prepare(`SELECT b.id,b.state,${personOfBooking('b.id')} AS person FROM move_in_targets t JOIN bookings b ON b.id=t.id WHERE t.kind='booking'`).all<{id:string;state:string;person:string|null}>()).results.map(row=>[row.id,{person:row.person,cancelled:row.state==='cancelled'}]));
+  return {profile,slugs,busy,existing,events,owners,holders,people:await this.hosts()};
  }
  private async hosts():Promise<Host[]>{return (await this.people.list()).filter(person=>!person.removedAt);}
  /** The answer an agent acts on, with the names of the people its plan fills. */
@@ -82,8 +83,8 @@ export class MoveInService{
    const before=finished.find(facts=>facts.handle===mode.account),whose=before&&before.person!==person?hosts.find(host=>before.person?host.id===before.person:host.first):undefined;
    if(whose)throw new Error(`This old account moved in for ${whose.name}. Catch it up for the same person; an agent can give single event types to somebody else. Nothing was saved.`);
   }
-  const catchUp=mode.mode==='catch-up'?{known:mode.known,account:mode.account,imported:await importedBookings(this.db,mode.account),owners}:undefined;
-  const {plan}=await planMoveIn(files,choices,asOf,await this.snapshot(),context,this.secret,upload.nonces,catchUp);
+  const catchUp=mode.mode==='catch-up'?{account:mode.account,imported:await importedBookings(this.db,mode.account),owners}:undefined;
+  const {plan}=await planMoveIn(files,choices,asOf,await this.snapshot(),context,this.secret,upload.nonces,mode.known,catchUp);
   await guardErasedSources(plan,this.db);await guardErasedPlan(plan,this.db);await reserveSourceContext(plan,context);
   return {plan,report:reportFromPlan(plan,'preview',await describeDifferences(this.db,captureFacts(plan).differences)),uploadIdentity:upload.identity,generation};
  }
@@ -186,7 +187,9 @@ export class MoveInService{
   const jobs=(await this.db.prepare("SELECT id FROM ik_jobs WHERE principal_id=? AND destination='dial' AND state='completed' ORDER BY rowid DESC").bind(session.id).all<{id:string}>()).results;
   const existing=new Set((await this.db.prepare('SELECT id FROM event_types').all<{id:string}>()).results.map(row=>row.id)),links=new Set<string>(),accounts=new Set<string>();
   // Newest capture first, and nothing a later one brought in after all.
-  const seen=new Set((await this.db.prepare("SELECT id FROM move_in_targets WHERE kind='booking'").all<{id:string}>()).results.map(row=>row.id)),notHeld:Array<ReturnType<typeof agentReport>['notHeld'][number]&{capturedAt:string|null}>=[];
+  // A visit on one person's calendar is still to be kept free on the other's.
+  const first=(await this.people.list()).find(person=>person.first)?.id,on=(id:string,person:string|null|undefined)=>`${person&&person!==first?person:''}:${id}`;
+  const seen=new Set((await this.db.prepare(`SELECT t.id,${personOfBooking('t.id')} AS person FROM move_in_targets t WHERE t.kind='booking'`).all<{id:string;person:string|null}>()).results.map(row=>on(row.id,row.person))),notHeld:Array<ReturnType<typeof agentReport>['notHeld'][number]&{capturedAt:string|null}>=[];
   for(const {id} of jobs){
    const {plan}=await stored(id,importContext(this.db,session)),report=await this.named(plan,reportFromPlan(plan)),facts=captureFacts(plan);
    // The newest capture of each old account says which of its links are left, and which bookings still wait to be held.
@@ -194,7 +197,7 @@ export class MoveInService{
    if(!accounts.has(facts.handle))for(const link of facts.links)if(!existing.has(link.eventTypeId))links.add(link.url);
    accounts.add(facts.handle);
    for(const item of report.notHeld){
-    if(item.bookingId){if(seen.has(item.bookingId)||superseded.has(item.bookingId))continue;seen.add(item.bookingId);}
+    if(item.bookingId){const key=on(item.bookingId,item.person?.id);if(seen.has(key)||superseded.has(item.bookingId))continue;seen.add(key);}
     if(!item.keepFreeUntil||item.keepFreeUntil>now)notHeld.push({...item,capturedAt:report.capturedAt});
    }
   }

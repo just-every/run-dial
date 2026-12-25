@@ -9,5 +9,7 @@ export const waitingName=(sourceId:string,review:string)=>`${sourceId}${mark}${r
 export const ownName=(sourceId:string)=>sourceId.split(mark)[0];
 /** The ID in Dial of the booking such a record is about. */
 export const waitsFor=({kind,sourceId}:{kind:string;sourceId:string})=>kind==='booking'&&sourceId.includes(mark)?stableId(ownName(sourceId)):undefined;
+/** The booking in Dial that a colleague's calendar holds for the visit such a record is about, also after the visit moved. */
+export const heldAs=({kind,payload}:{kind:string;payload:unknown})=>kind==='booking'?(payload as {raw?:{booking?:string}}|null)?.raw?.booking:undefined;
 /** The bookings this capture could not hold and the next capture of the same account judges again. */
 export const waitingIn=(plan:ImportPlan)=>new Set(plan.entries.flatMap(({source})=>waitsFor(source)??[]));
