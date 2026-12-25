@@ -106,7 +106,9 @@ contract(["DATA-003", "AGENT-001"], "a move-in approved 29 days later runs once,
     await finish(later);
     const { openDifferences } = await ok("move_in.status", {});
     const asked = await call("move_in.settle", { bookingId: openDifferences[0].bookingId, action: openDifferences[0].kind === "moved" ? "follow" : "release", ...key() });
-    assert.ok(asked.result._meta["com.runeditrun/approval"], "a visit that changes waits for a yes");
+    const { approval: { summary } } = await (await r.api(`/agents/api/approvals/${asked.result._meta["com.runeditrun/approval"].id}`)).json();
+    // The owner reads the hour on the wall, not the one a computer keeps.
+    assert.ok(summary.items.some(line => /^Dial holds \w+day \d+ \w+ \d{4} at \d\d:\d\d \(Europe\/London\)$/.test(line)) && !/\d{4}-\d\d-\d\dT/.test(summary.items.join()), summary.items.join(" / "));
     await r.adopt(openPolicy());
     assert.deepEqual(openDifferences.map(item => item.kind).sort(), ["cancelled", "moved"]);
     for (const { bookingId, kind } of openDifferences) await ok("move_in.settle", { bookingId, action: kind === "moved" ? "follow" : "release", ...key() });
