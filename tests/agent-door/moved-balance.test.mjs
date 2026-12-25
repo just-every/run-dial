@@ -45,7 +45,7 @@ contract(["BOOK-011", "PAY-008", "DATA-003", "AGENT-001"], "after a move an atte
   try {
     await moveIn(templates({ Whole: "80.00 EUR", Deposit: "20.1 EUR", Pounds: "30.00 GBP", More: "95.50 EUR", Silent: "", Zero: "0.00 EUR", Missed: "30.00 EUR", Quiet: "30.00 EUR", Hush: "" }));
     await ok("people.add", { handle: "soren", name: "Soren", title: "Physio", biography: "Backs.", timezone: "Europe/Copenhagen", focusAreas: [], socialProof: [] }, "write");
-    await moveIn(calendly({ Number: { amount: 45.5, currency: "EUR" }, Lower: { amount: 45.5, currency: "eur" }, Null: { amount: null, currency: "EUR" }, Bare: {}, Nothing: { amount: 0, currency: "EUR" },
+    await moveIn(calendly({ Number: { amount: 45.5, currency: "EUR" }, Lower: { amount: 45.5, currency: "eur" }, Null: { amount: null, currency: "EUR" }, Bare: {}, Coinless: { amount: 45.5 }, Nothing: { amount: 0, currency: "EUR" },
       Thousandth: { amount: 79.999, currency: "EUR" }, Typeless: { amount: 80, currency: "EUR" }, Failed: { amount: 80, currency: "EUR", successful: false }, Untyped: null }), "soren");
 
     const visits = Object.fromEntries((await Promise.all(["ines", "soren"].map(person => ok("bookings.list", { person, limit: 50 })))).flatMap(page => page.bookings).map(visit => [visit.inviteeName, visit]));
@@ -63,7 +63,7 @@ contract(["BOOK-011", "PAY-008", "DATA-003", "AGENT-001"], "after a move an atte
     assert.deepEqual(Object.fromEntries(first.others.filter(visit => visit.balance).map(visit => [visit.client, brief(first, visit.client)])), {
       Whole: ["paid_before_move", "settled", "0.00", 0], More: ["paid_before_move", "settled", "0.00", 1],
       Deposit: ["part_paid_before_move", "part_paid", "59.90", 1], Number: ["part_paid_before_move", "part_paid", "34.50", 1], Lower: ["paid_before_move", "part_paid", "34.50", 1],
-      Pounds: ["paid_before_move", "unknown", null, 1], Null: ["paid_before_move", "unknown", null, 1], Bare: ["paid_before_move", "unknown", null, 1],
+      Pounds: ["paid_before_move", "unknown", null, 1], Null: ["paid_before_move", "unknown", null, 1], Bare: ["paid_before_move", "unknown", null, 1], Coinless: ["paid_before_move", "unknown", null, 1],
       Nothing: ["part_paid_before_move", "unknown", null, 1], Thousandth: ["paid_before_move", "unknown", null, 1], Typeless: ["paid_before_move", "unknown", null, 1],
       Quiet: ["part_paid_before_move", "part_paid", "50.00", 2], Untyped: ["no_event_type", "unknown", null, 3],
     });
@@ -73,6 +73,11 @@ contract(["BOOK-011", "PAY-008", "DATA-003", "AGENT-001"], "after a move an atte
     assert.deepEqual(of(first, "Null").balance.received, [{ from: "old_service", amount: null, currency: null }]);
     assert.deepEqual([of(first, "Typeless").balance.price, of(first, "Missed").reason, of(first, "Missed").balance], [null, "no_show", undefined]);
     assert.match(of(first, "Missed").paidBeforeMove, /^30\.00 EUR/u);
+    // What the old record leaves out is said to be missing, not written down as a sum.
+    for (const [name, says] of [["Bare", /amount/u], ["Null", /amount.*EUR/u], ["Coinless", /45\.5.*currency/u]]) {
+      const words = of(first, name).paidBeforeMove;
+      assert.match(words, says); assert.match(words, /through stripe, reference ch_synthetic/u); assert.doesNotMatch(words, /undefined|null/u);
+    }
 
     // An old record without a payment still makes a bill, unchanged, and the answer says what it does not prove.
     assert.deepEqual(first.bills.map(bill => [bill.customer.name, bill.total]).sort(), [["Failed", "80.00"], ["Hush", "80.00"], ["Silent", "80.00"], ["Zero", "80.00"]]);

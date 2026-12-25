@@ -8,6 +8,7 @@ import { noAddress } from '../../shared/no-address';
 import { onOneLine } from '../../shared/one-line';
 import { normalizePhoneNumber, phoneReading } from '../../shared/phone';
 import { sourceClient, sourcePhone } from './source-client';
+import { paymentAnswer, sourcePayment } from './payments';
 const country=(profile:Snapshot['profile'])=>typeof profile?.country==='string'?profile.country:null;
 export function mapBooking(raw:SourceData['scheduled_events'][number],data:SourceData,events:Map<string,NativeValue>,snapshot:Snapshot,zone:string,asOf:string,tokenHash:string,operatorId:string,{person,left}:Owner={person:null}){
  const id=stableId(raw.uri),invitees=data.invitees.filter(i=>i.event===raw.uri&&i.status==='active'),invitee=invitees[0];
@@ -51,8 +52,7 @@ export function mapBooking(raw:SourceData['scheduled_events'][number],data:Sourc
  if(!location)notes.push('The source has no place or link for it; find that before the day.');
  const passcode=(loc.data as {password?:unknown}|null|undefined)?.password===REMOVED_CREDENTIAL;
  if(passcode)notes.push('Its meeting has a passcode, which Dial does not save: the link asks for it. The person has it in the confirmation from the source.');
- const payment=invitee.payment as {successful?:unknown;amount?:unknown;currency?:unknown;provider?:unknown;external_id?:unknown}|null|undefined;
- const paid=payment?.successful===true?`${payment.amount} ${payment.currency} through ${payment.provider}, reference ${payment.external_id}`:'';
+ const paid=sourcePayment(invitee);
  if(paid)notes.push(`Already paid in the source: ${paid}. Dial did not take this money: a refund is made there, not in Dial.`);
  const locationType=!location?'custom':loc.type==='physical'?'in_person':loc.type==='inbound_call'?'phone':loc.type==='google_conference'?'google_meet':/^https:\/\//u.test(location)?'fixed_link':'custom';
  const locationLabel=locationType==='in_person'?'In person':locationType==='phone'?'Call the host':locationType==='google_meet'?'Google Meet':locationType==='fixed_link'?(passcode?'Meeting link (the passcode is in your first confirmation)':'Existing meeting link'):!location?'Not in the saved data':loc.type==='outbound_call'?'The host calls this number':'As agreed in the source';
@@ -60,7 +60,7 @@ export function mapBooking(raw:SourceData['scheduled_events'][number],data:Sourc
  const tables:NativeValue['tables']={bookings:[{id,event_type_id:event?.id??null,event_slug:event?.slug??'moved-in',event_title:safeText(raw.name??event?.title??'Booking',120,'Booking title'),duration_minutes:duration,location_type:locationType,location_label:locationLabel,location_value:location,invitee_name:onOneLine(invitee.name),invitee_email:unreachable?email:invitee.email,host_timezone:zone,invitee_timezone:inviteeZone,state:'confirmed',ical_uid:`dial-${id}@dial`,calendar_state:'succeeded',meeting_state:'not_required',meeting_url:typeof loc.join_url==='string'?loc.join_url:null,current_occurrence_id:occurrence,created_at:created,updated_at:asOf,cancelled_at:null,cancelled_reason:null,calendar_provider_event_id:null,calendar_provider_updated_at:null,imported:1}],booking_occurrences:[{id:occurrence,booking_id:id,sequence:0,start_at:start,end_at:end,occupied_start_at:before,occupied_end_at:after,host_date:hostDate(start,zone),state:'current',is_current:1,replaced_by_occurrence_id:null,created_at:created,closed_at:null}],booking_answers:[],booking_manage_tokens:[{id:stableId(`${raw.uri}:manage`),booking_id:id,token_hash:tokenHash,expires_at:new Date(Date.parse(start)+90*86400000).toISOString(),rotated_at:null,invalidated_at:null,created_at:asOf,updated_at:asOf}],booking_history:[],booking_attendance:[],booking_calendar_conflicts:[],...(person?{booking_people:[{booking_id:id,host_id:person.id}]}:{})};
  for(const [i,a]of invitee.questions_and_answers.entries()){safeText(a.question,240,'Answer label');safeText(a.answer,4000,'Answer');tables.booking_answers.push({id:stableId(`${raw.uri}:answer:${i}`),booking_id:id,question_key:`imported_${i}`,question_label:a.question,question_kind:'textarea',value_json:JSON.stringify(a.answer),created_at:created});}
  if(phone)tables.booking_answers.push({id:stableId(`${raw.uri}:phone`),booking_id:id,question_key:deskPhone.key,question_label:deskPhone.label,question_kind:deskPhone.kind,value_json:JSON.stringify(safeText(normalizePhoneNumber(phone,phoneReading({country:country(snapshot.profile),timezone:zone}))??phone,40,'Telephone number')),created_at:created});
- if(paid)tables.booking_answers.push({id:stableId(`${raw.uri}:payment`),booking_id:id,question_key:'imported_payment',question_label:'Paid before the move',question_kind:'textarea',value_json:JSON.stringify(safeText(paid,4000,'Payment')),created_at:created});
+ if(paid)tables.booking_answers.push(paymentAnswer(raw.uri,id,safeText(paid,4000,'Payment'),created));
  // The reviewed snapshot time is immutable across apply/resume. It is not the
  // server's apply wall-clock time; the original provider creation stays above.
  tables.booking_history.push({id:stableId(`${raw.uri}:created`),booking_id:id,occurrence_id:occurrence,action:'created',actor_type:'operator',actor_id:operatorId,previous_start_at:null,new_start_at:start,reason:'Imported from saved source at the reviewed snapshot as-of time; application wall-clock time is not recorded.',created_at:asOf});
