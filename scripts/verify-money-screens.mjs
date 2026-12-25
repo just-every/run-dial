@@ -204,10 +204,11 @@ try {
     await capture(width, "manage-host-cancelled", `/manage/${token}`, async page => { await page.getByText("This booking has been cancelled.").waitFor(); await page.getByText("$50.00 USD", { exact: false }).first().waitFor(); }, { session: false });
   }
   // The invitee's cancellation email as delivered, rendered from its own HTML.
-  const note = "The host cancelled and refunds $40.00 USD of the $90.00 USD paid. Reason: Half the session plan was delivered. No fee is charged.";
+  // The letter adds up both refunds, the earlier $10 and this $40, as the manage page does.
+  const note = /refunded: \$50\.00 USD of the \$100\.00 USD paid.*Reason: Half the session plan was delivered/iu;
   const delivered = (await json(await owner.request.get(origin + "/__fixtures/status"))).fixture_mail.map(row => JSON.parse(row.message_json)).filter(message => message.to === "avery.deposit@example.test" && /^Booking cancelled:/u.test(message.subject ?? ""));
   assert.equal(delivered.length, 1, "one cancellation email reaches the invitee");
-  assert.ok(delivered[0].text.includes(note), "the email states the amount refunded and the reason");
+  assert.match(delivered[0].text, note, "the email states the amount refunded and the reason");
   for (const width of widths) {
     const context = await browser.newContext({ viewport: { width, height: width === 1440 ? 1024 : 844 } });
     try {
