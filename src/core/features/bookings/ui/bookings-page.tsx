@@ -127,7 +127,7 @@ function BookingList({ booking }: { booking: BookingRead }): React.JSX.Element {
           <div className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 ${open ? "" : bookingColumns}`}>
             <strong className="min-w-0 wrap-anywhere text-base leading-snug">{row.inviteeName}</strong>
             <span className={`col-start-1 wrap-anywhere text-sm text-soft ${open ? "" : "xl:col-start-auto"}`}>{titleOf(row.eventTitle, whose(row))}{row.imported ? " · Imported" : ""}{row.beside ? " · Double" : ""}</span>
-            <span className={`col-span-2 text-sm text-muted ${open ? "" : "xl:col-span-1"}`}>{timeRange(row.occurrence.startAt, row.occurrence.endAt, row.hostTimezone)}</span>
+            <span className={`col-span-2 text-sm text-muted ${open ? "" : "xl:col-span-1"}`}>{timeRange(row.occurrence.startAt, row.occurrence.endAt, row.hostTimezone)}{hostTimezone && row.hostTimezone !== hostTimezone ? ` · ${row.hostTimezone}` : null}</span>
             <span className={`col-start-2 row-start-1 justify-self-end ${open ? "" : "xl:col-start-4"}`}>
               {row.state === "confirmed"
                 ? row.attendance?.status === "no_show" ? <Badge>No-show</Badge> : <Badge tone="success">{row.state}</Badge>
