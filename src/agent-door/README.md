@@ -1103,9 +1103,10 @@ only revoke or only record. The owner sees it with the approval request.
 A time is offered when at least one is free. The booking goes to the free person
 with the fewest bookings ahead, and `dial.bookings.read` gives the reason in the
 `created` history entry. Each person's event types must match in durations,
-questions and policy. `dial.shared_pages.list` says in `issues` why someone is not
-offered now, for example after their event type changed. Customers book on the page.
-To book for one, use one person's event type with `dial.bookings.create`. Two people
+policy and questions: the same `key`, wording and choices in the same order. Name
+the keys yourself, such as `q_reason_for_call`. `dial.shared_pages.list` says in
+`issues` why someone is not offered now, for example after their event type changed.
+Customers book on the page. To book for one, use one person's event type with `dial.bookings.create`. Two people
 can be booked at the same time, so give each their own meeting link. When someone
 leaves, the page goes on with whoever is left, even one person: keep it. A visitor of a
 page that has closed is shown everyone whose own page can still be booked.

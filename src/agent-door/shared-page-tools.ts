@@ -44,7 +44,7 @@ export function sharedPageTools({ sharedPages }: AppServices): ToolDefinition[] 
         });
         const wrong = members.map(({ event, profile, issues }) => ({ eventTypeId: event.id, handle: profile.handle, issues: issues.filter(issue => issue !== "not_published") })).filter(({ issues }) => issues.length);
         if (wrong.length) throw new ToolRefusal("events_do_not_match", "These event types cannot stand behind one page.", {
-          eventTypes: wrong, next: "Change them to the same durations, questions and policy with one fixed location and no price, approval, guests or group seats, then save again.",
+          eventTypes: wrong, next: "Change them to the same durations, questions and policy (each question with the same key, wording and choices, in the same order) with one fixed location and no price, approval, guests or group seats, then save again.",
         });
         const page = await sharedPages.pages.save(input, pageId).catch(error => {
           if (/person_handle_taken|teams\.handle/.test(String(error))) throw new ToolRefusal("handle_taken", "This address already belongs to a person or another shared page.", { next: "Choose a different handle or slug." });
