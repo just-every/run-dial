@@ -97,6 +97,7 @@ contract(["BOOK-004", "BOOK-011", "PAY-008", "AGENT-001"],"an evening's visits b
     const drawer = await ok("desk_money.list", { fromDate: date, throughDate: date }, "dial:read");
     assert.deepEqual(drawer.totals, [{ currency: "EUR", method: "card_reader", payments: 1, amount: "15.00" }, { currency: "EUR", method: "cash", payments: 1, amount: "20.50" }]);
     assert.deepEqual(drawer.deskMoney.map(entry => [entry.client, entry.amount, Boolean(entry.takenBackAt)]).sort(), [["Bo", "15.00", false], ["Bo", "20.50", false], ["Bo", "20.50", true]]);
+    assert.deepEqual([...new Set(drawer.deskMoney.map(entry => entry.person?.name))], ["Declan Roche"], "the list says whose visit was paid");
     assert.equal((await ok("bookings.read", { id: bo.id }, "dial:read")).deskMoney.length, 3);
     assert.equal(await elsewhere(), before, "no payment, revenue, mail, webhook or history came of it");
     // Gus had only paid a deposit before the move. The rest is still owed, until the desk takes it.

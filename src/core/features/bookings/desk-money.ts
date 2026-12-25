@@ -1,5 +1,6 @@
 import type { DeskMethod, DeskMoney } from "../../shared/desk-money";
 import { createId } from "../../shared/ids";
+import { isPerson, peopleSql, personOfBooking, type PersonRef } from "../../shared/people-sql";
 import { nativeHostBooking } from "./delegation";
 
 const columns = `m.id, m.amount_cents AS amountCents, m.currency, m.paid_on AS paidOn, m.method, m.operator_id AS operatorId,
@@ -37,13 +38,15 @@ export async function deskMoneyBetween(db: D1Database, from: string, through: st
   const where = `FROM booking_desk_money m JOIN bookings b ON b.id=m.booking_id JOIN booking_occurrences o ON o.id=b.current_occurrence_id
     WHERE m.paid_on BETWEEN ? AND ? AND ${nativeHostBooking}`;
   const [entries, count, totals] = await db.batch([
-    db.prepare(`SELECT m.booking_id AS bookingId, b.event_title AS visit, b.invitee_name AS client, o.start_at AS startAt, b.state, ${columns} ${where}
+    db.prepare(`SELECT m.booking_id AS bookingId, b.event_title AS visit, b.invitee_name AS client, o.start_at AS startAt, b.state,
+        (SELECT json_object('id', p.id, 'handle', p.handle, 'name', p.name) FROM ${peopleSql} p WHERE ${isPerson(personOfBooking("b.id"))}) AS person, ${columns} ${where}
       ORDER BY m.paid_on, m.recorded_at, m.id LIMIT ? OFFSET ?`).bind(from, through, limit, offset),
     db.prepare(`SELECT count(*) AS n ${where}`).bind(from, through),
     db.prepare(`SELECT m.currency, m.method, count(*) AS payments, sum(m.amount_cents) AS amountCents ${where} AND m.taken_back_at IS NULL
       GROUP BY m.currency, m.method ORDER BY m.currency, m.method`).bind(from, through),
   ]);
-  return { entries: entries.results as (DeskMoney & { bookingId: string; visit: string; client: string; startAt: string; state: string })[],
+  const found = entries.results as (DeskMoney & { bookingId: string; visit: string; client: string; startAt: string; state: string; person: string | null })[];
+  return { entries: found.map(({ person, ...entry }) => ({ ...entry, ...(person ? { person: JSON.parse(person) as PersonRef } : {}) })),
     totalCount: (count.results[0] as { n: number }).n,
     totals: totals.results as { currency: string; method: DeskMethod; payments: number; amountCents: number }[] };
 }

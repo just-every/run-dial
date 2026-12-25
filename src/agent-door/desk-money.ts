@@ -4,6 +4,7 @@ import type { ToolDefinition } from "../../modules/agent-door/types.ts";
 import type { AppServices } from "../core/app/services";
 import { nativeBooking } from "../core/features/bookings/delegation";
 import { deskMoneyBetween, deskMoneyEntry, recordDeskMoney, takeBackDeskMoney } from "../core/features/bookings/desk-money";
+import type { BookingMoney } from "../core/features/payments";
 import { currencyCode } from "../core/shared/currency";
 import { deskAmount, deskMethods, deskWords } from "../core/shared/desk-money";
 import { hostDateSchema } from "../core/shared/scheduling";
@@ -23,6 +24,16 @@ const record = bookingId.extend({
 });
 const writer = (ctx: ToolContext) => `agent:${ctx.operationId}`;
 const inCents = (amount: string) => Math.round(Number(amount) * 100);
+/** What the client can still pay through Dial for a visit that the desk has just taken money for. */
+const stillOpen = (money: BookingMoney | undefined) => {
+  if (!money) return [];
+  const shown = (amountCents: number) => deskAmount({ amountCents, currency: currencyCode(money.ledger.currency) }), balance = money.ledger.balanceDueCents;
+  const invoice = money.movements.find(movement => movement.kind === "invoice" && movement.status === "pending");
+  return [
+    ...(balance > 0 ? [`Dial still counts ${shown(balance)} as open on this visit and goes on asking the client for it.`] : []),
+    ...(invoice ? [`Dial's own invoice for this visit, ${shown(invoice.amountCents)}, ${invoice.invoiceUrl ? "can still be paid" : "is not confirmed by Stripe yet and may still be paid"}, so the client could pay twice.`] : []),
+  ];
+};
 const noMoney = "This is a note beside the visit. No money moves, no card is charged and nobody is written to.";
 
 export function deskMoneyTools(services: AppServices): ToolDefinition[] {
@@ -55,9 +66,9 @@ export function deskMoneyTools(services: AppServices): ToolDefinition[] {
             next: "Read deskMoney with dial.bookings.read. If the client really paid the same amount again that day, repeat with another true.",
           });
         }
-        const balance = booking.money?.ledger.balanceDueCents ?? 0;
+        const open = stillOpen(booking.money);
         return { result: { bookingId: id, deskMoney: deskEntry(await entryOf(written, ctx)), moved: "none",
-          ...(balance > 0 ? { next: `Dial still counts ${deskAmount({ amountCents: balance, currency: currencyCode(booking.money!.ledger.currency) })} as open on this visit and goes on asking the client for it. A note here does not settle that. Tell the owner, who can decide in Dial.` } : {}) } };
+          ...(open.length ? { next: `${open.join(" ")} A note here does not settle that. Tell the owner, who can decide in Dial.` } : {}) } };
       },
     }),
     nativeTool({
@@ -79,7 +90,7 @@ export function deskMoneyTools(services: AppServices): ToolDefinition[] {
     }),
     nativeTool({
       name: "dial.desk_money.list", title: "List money taken at the desk", scope: "dial:read", readOnly: true,
-      description: "Read what was written down as paid at the desk between two days, by the day it was paid and whenever the visit is, with totals for each currency and way of paying. Compare them with the drawer, the reader and the bank: Dial cannot see those. Totals cover all pages and leave out records taken back, which stay in the list. Covers everyone who takes bookings here. Card payments through Dial are not in it: read dial.accounting.reconciliation for those.",
+      description: "Read what was written down as paid at the desk between two days, by the day it was paid and whenever the visit is, with totals for each currency and way of paying. Compare them with the drawer, the reader and the bank: Dial cannot see those. Totals cover all pages and leave out records taken back, which stay in the list. Covers everyone who takes bookings here, and person says whose visit each payment was for. Card payments through Dial are not in it: read dial.accounting.reconciliation for those.",
       input: z.object({ fromDate: hostDateSchema, throughDate: hostDateSchema, limit: z.number().int().min(1).max(500).default(100), offset: z.number().int().min(0).default(0) }).strict()
         .refine(value => value.fromDate <= value.throughDate, { path: ["throughDate"], message: "The end must follow the start." }),
       outputSchema: objectOutput, classes: ["sensitive"], clauses: ["PAY-008"], untrusted: true,
@@ -87,7 +98,7 @@ export function deskMoneyTools(services: AppServices): ToolDefinition[] {
       async run({ fromDate, throughDate, limit, offset }, ctx) {
         const page = await deskMoneyBetween(ctx.db, fromDate, throughDate, limit, offset);
         return { result: { totals: page.totals.map(({ amountCents, ...total }) => ({ ...total, amount: (amountCents / 100).toFixed(2) })),
-          deskMoney: page.entries.map(entry => ({ ...deskEntry(entry), bookingId: entry.bookingId, visit: resourceText(entry.visit), client: resourceText(entry.client), startAt: entry.startAt, state: entry.state })),
+          deskMoney: page.entries.map(entry => ({ ...deskEntry(entry), bookingId: entry.bookingId, ...(entry.person ? { person: entry.person } : {}), visit: resourceText(entry.visit), client: resourceText(entry.client), startAt: entry.startAt, state: entry.state })),
           totalCount: page.totalCount, limit, offset, more: offset + page.entries.length < page.totalCount } };
       },
     }),
