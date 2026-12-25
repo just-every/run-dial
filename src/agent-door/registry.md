@@ -68,6 +68,7 @@ Tools that prepare queued work, administer providers or require a native human a
 | `dial.bookings.create` | `dial:book` | write | live, sensitive, external | `BOOK-001`, `BOOK-002`, `BOOK-012`, `AGENT-001` |
 | `dial.bookings.reschedule` | `dial:reschedule` | write | live, sensitive, external | `BOOK-001`, `BOOK-009`, `BOOK-010`, `AGENT-001` |
 | `dial.bookings.cancel` | `dial:cancel` | write | live, sensitive, external | `BOOK-008`, `BOOK-010`, `AGENT-001` |
+| `dial.bookings.rest_reminders` | `dial:write` | write | standard | `NOTIFY-003`, `AGENT-001` |
 | `dial.bookings.attendance` | `dial:attendance` | write | standard, sensitive | `BOOK-011`, `AGENT-001` |
 | `dial.desk_money.record` | `dial:desk-money` | write | standard, sensitive | `PAY-008`, `AGENT-001` |
 | `dial.desk_money.take_back` | `dial:desk-money` | write | standard, sensitive | `PAY-008`, `AGENT-001` |
