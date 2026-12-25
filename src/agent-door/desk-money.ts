@@ -5,6 +5,7 @@ import type { AppServices } from "../core/app/services";
 import { nativeBooking } from "../core/features/bookings/delegation";
 import { deskMoneyBetween, deskMoneyEntry, recordDeskMoney, takeBackDeskMoney } from "../core/features/bookings/desk-money";
 import type { BookingMoney } from "../core/features/payments";
+import { unanswered } from "../core/features/payments/movements-repository";
 import { currencyCode } from "../core/shared/currency";
 import { deskAmount, deskMethods, deskWords } from "../core/shared/desk-money";
 import { hostDateSchema } from "../core/shared/scheduling";
@@ -28,10 +29,11 @@ const inCents = (amount: string) => Math.round(Number(amount) * 100);
 const stillOpen = (money: BookingMoney | undefined) => {
   if (!money) return [];
   const shown = (amountCents: number) => deskAmount({ amountCents, currency: currencyCode(money.ledger.currency) }), balance = money.ledger.balanceDueCents;
-  const invoice = money.movements.find(movement => movement.kind === "invoice" && movement.status === "pending");
+  const invoice = money.movements.find(movement => movement.kind === "invoice" && movement.status === "pending" || unanswered(movement));
   return [
     ...(balance > 0 ? [`Dial still counts ${shown(balance)} as open on this visit and goes on asking the client for it.`] : []),
-    ...(invoice ? [`Dial's own invoice for this visit, ${shown(invoice.amountCents)}, ${invoice.invoiceUrl ? "can still be paid" : "is not confirmed by Stripe yet and may still be paid"}, so the client could pay twice.`] : []),
+    ...(invoice ? [unanswered(invoice) ? `Dial started an invoice of ${shown(invoice.amountCents)} for this visit and does not know whether Stripe holds it.`
+      : `Dial's own invoice for this visit, ${shown(invoice.amountCents)}, can still be paid, so the client could pay twice.`] : []),
   ];
 };
 const noMoney = "This is a note beside the visit. No money moves, no card is charged and nobody is written to.";

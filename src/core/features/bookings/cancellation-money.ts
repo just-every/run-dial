@@ -47,13 +47,14 @@ function outcomeNotes(money: BookingMoney, outcome: Outcome) {
     ...rest("Dial issues no automatic refund. The host can still refund it.", "Nothing is charged.")];
 }
 
-/** What could still be paid when the visit was cancelled. An invoice is void only once Stripe has said so. */
+/** What could still be paid when the visit was cancelled. An invoice is void only once Stripe has said so, and one the
+ * client never had a link to is not spoken of. */
 function openNotes({ snapshot, movements }: BookingMoney) {
-  const invoice = movements.find(movement => movement.kind === "invoice" && movement.status === "failed" && movement.failureCode?.startsWith("void"));
+  const invoice = movements.find(movement => movement.kind === "invoice" && movement.invoiceUrl && movement.status === "failed" && movement.failureCode?.startsWith("void"));
   const balancePaid = movements.some(movement => movement.kind === "balance" && movement.status === "succeeded");
   return [
     ...(invoice ? [invoice.failureCode === "voided" ? "The open invoice is void and can no longer be paid."
-      : "Dial is withdrawing the invoice for this visit, so please do not pay it. A payment that still arrives is refunded."] : []),
+      : "Please do not pay the invoice for this visit any more."] : []),
     ...(snapshot && snapshot.balanceCents > 0 && !balancePaid ? ["The balance is no longer due."] : []),
   ];
 }
