@@ -8,14 +8,14 @@ import type { RuntimeEnvironment } from "../../shared/runtime-env";
 import { stripeConfiguration } from "./config";
 import { allocateRefund, ledger, type Ledger } from "./ledger";
 import type { CardConsent, MoneyRepository } from "./money-repository";
-import type { Movement, MovementsRepository, NewMovement } from "./movements-repository";
+import { unanswered, type Movement, type MovementsRepository, type NewMovement } from "./movements-repository";
 import type { BookingPayment, PaymentsRepository } from "./repository";
 import { StripeApi, StripeApiError } from "./stripe-api";
 import type { TermsSnapshot } from "./terms";
 import { balanceTaxCents } from "../../shared/payment-terms";
 import { receiptAudience, receiptStatements, type ReceiptKind } from "./receipts";
 import { hostRefund, type HostCancellation, type HostRefundOutcome } from "./host-cancellation";
-import { voidAtStripe } from "./cancellation-voids";
+import { staleAfterMs, voidAtStripe } from "./cancellation-voids";
 import { withoutDelayedMethods } from "./checkout-params";
 
 export type MoneyRefusal = "payments_not_configured" | "stripe_not_connected" | "stripe_deauthorized";
@@ -25,7 +25,6 @@ export type CancellationPlan = { outcome: CancellationOutcome | HostRefundOutcom
 type Condition = { sql: string; params: unknown[] };
 type Live = { accountId: string; api: StripeApi };
 type BookingFacts = { id: string; state: string; startAt: string; endAt: string; eventTitle: string; durationMinutes: number; inviteeEmail: string; attendance: string | null };
-const staleAfterMs = 2 * 60 * 1000;
 const balanceCheckoutSeconds = 23 * 60 * 60;
 
 /** PAY-003: every money movement after a booking's first payment. A movement is written pending before Stripe is
@@ -57,16 +56,18 @@ export class MoneyService {
 
   private async cancellationFacts(bookingId: string, now: string, condition: Condition) {
     const [payment, snapshot, consent, movements] = await Promise.all([this.payments.bookingPayment(bookingId), this.money.snapshot(bookingId), this.money.consent(bookingId), this.movements.forBooking(bookingId)]);
-    const voids = [...new Set(movements.filter(movement => (movement.kind === "balance" || movement.kind === "invoice") && movement.status === "pending").map(movement => movement.kind as "balance" | "invoice"))];
+    const open = movements.filter(movement => ((movement.kind === "balance" || movement.kind === "invoice") && movement.status === "pending") || unanswered(movement));
+    // The client never had the link of an invoice whose answer was lost, so their mail does not speak of it.
+    const voids = [...new Set(open.filter(movement => !unanswered(movement)).map(movement => movement.kind as "balance" | "invoice"))];
     const accountId = payment?.accountId ?? consent?.accountId ?? movements.find(movement => movement.status === "succeeded")?.accountId;
-    return { payment, snapshot, consent, movements, accountId, voids, voidStatements: voids.length ? [this.movements.voidOpenStatement(bookingId, now, condition)] : [] };
+    return { payment, snapshot, consent, movements, accountId, voids, voidStatements: open.length ? [this.movements.voidOpenStatement(bookingId, now, condition)] : [] };
   }
 
   /** What an invitee's cancellation does to the money under the policy they were shown. The statements insert only
    * if `condition` holds, so they commit with the cancellation that won; any open balance or invoice is voided. */
   async inviteeCancellationPlan(bookingId: string, startAt: string, now: string, condition: Condition): Promise<CancellationPlan | undefined> {
     const { payment, snapshot, consent, movements, accountId, voids, voidStatements } = await this.cancellationFacts(bookingId, now, condition);
-    if (!snapshot) return voids.length ? { outcome: { kind: "none", reason: "no_policy" }, refundCents: 0, voids, statements: voidStatements } : undefined;
+    if (!snapshot) return voidStatements.length ? { outcome: { kind: "none", reason: "no_policy" }, refundCents: 0, voids, statements: voidStatements } : undefined;
     const outcome = cancellationOutcome(snapshot, startAt, now, await this.money.movedLate(bookingId)), summary = ledger(payment, snapshot, movements, false, await new Reconciliation(this.db).facts(bookingId));
     if (outcome.kind === "refund" && summary.refundableCents > 0 && accountId) {
       const parts = allocateRefund(summary.charges, summary.refundableCents) ?? [];
@@ -93,7 +94,12 @@ export class MoneyService {
     const [pending, voids] = await Promise.all([this.movements.pendingFor(bookingId), this.movements.voidsPending(bookingId)]);
     if (!pending.length && !voids.length) return;
     const live = await this.live();
-    await Promise.all([(async () => { for (const movement of pending) await this.execute(movement, live); })(), voidAtStripe(this.movements, voids, live)]);
+    await Promise.all([(async () => { for (const movement of pending) await this.execute(movement, live); })(), this.withdraw(voids, live)]);
+  }
+
+  /** Stripe can no longer collect these; what it collected first is refunded. */
+  private withdraw(voids: Movement[], live: Live | { refusal: MoneyRefusal }) {
+    return voidAtStripe(this.movements, voids, live, (movement, ref) => this.settleLatePayment(movement, ref));
   }
 
   /** D4: Stripe captured a balance or an invoice for a booking already cancelled, because it was paid before Dial's
@@ -102,14 +108,14 @@ export class MoneyService {
   private async settleLatePayment(movement: Movement, ref: string) {
     const refund = this.movements.insertStatement({ bookingId: movement.bookingId, kind: "refund", amountCents: movement.amountCents, taxCents: movement.taxCents, actorType: "policy", actorId: null, reason: "Paid after the booking was cancelled", accountId: movement.accountId, sourceRef: ref, idempotencyKey: `late-payment-refund:${movement.id}` },
       nowIso(), { sql: "EXISTS (SELECT 1 FROM payment_movements WHERE id = ? AND status = 'succeeded' AND processor_ref = ?)", params: [movement.id, ref] });
-    await this.db.batch([this.movements.succeedLateStatement(movement.id, ref), ...await this.receipt(movement, ref), refund]);
+    await this.db.batch([this.movements.paidStatement(movement.id, ref), ...await this.receipt(movement, ref), refund]);
     await this.settle(movement.bookingId);
   }
 
-  /** A signed balance or invoice payment settles its movement, or, for a cancelled booking, is refunded (D4). */
+  /** A balance or invoice payment that Stripe confirmed settles its movement, or, for a cancelled booking, is refunded (D4). */
   async settlePayment(movement: Movement, ref: string) {
     if ((await this.facts(movement.bookingId))?.state === "cancelled") return this.settleLatePayment(movement, ref);
-    await this.movements.succeed(movement.id, ref, await this.receipt(movement, ref));
+    await this.db.batch([this.movements.paidStatement(movement.id, ref), ...await this.receipt(movement, ref)]);
   }
 
   /** Carry out a booking's pending refunds and fees. */
@@ -127,7 +133,7 @@ export class MoneyService {
     const [stale, voids] = await Promise.all([this.movements.stalePending(before), this.movements.staleVoids(before)]);
     if (!stale.length && !voids.length) return;
     const live = await this.live();
-    await Promise.all([(async () => { for (const movement of stale) await this.execute(movement, live); })(), voidAtStripe(this.movements, voids, live)]);
+    await Promise.all([(async () => { for (const movement of stale) await this.execute(movement, live); })(), this.withdraw(voids, live)]);
   }
 
   async refund(bookingId: string, operatorId: string, input: { amountCents: number; reason: string; idempotencyKey: string }) {

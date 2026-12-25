@@ -25,7 +25,7 @@ export type SetupIntent = { id: string; status: string; customer: string | null;
 export type Refund = { id: string; status: string; amount: number; currency: string; payment_intent: string | null };
 /** PAY-005: a Stripe Tax calculation and an invoice, read only for their amounts, jurisdiction and hosted page. */
 export type TaxCalculation = { id: string; amount_total: number; tax_amount_exclusive: number; tax_breakdown: Array<{ amount: number; taxability_reason?: string; tax_rate_details?: { display_name?: string; percentage_decimal?: string; state?: string | null; country?: string } }> };
-export type Invoice = { id: string; number: string | null; status: string; total: number; currency: string; amount_due: number; hosted_invoice_url: string | null; payment_intent?: string | null; metadata?: Record<string, string> };
+export type Invoice = { id: string; number: string | null; status: string; total: number; currency: string; amount_due: number; amount_paid?: number; hosted_invoice_url: string | null; payment_intent?: string | null; metadata?: Record<string, string> };
 
 const apiOrigin = "https://api.stripe.com";
 const connectOrigin = "https://connect.stripe.com";
@@ -120,6 +120,29 @@ export class StripeApi {
 
   createInvoice(accountId: string, params: Record<string, string>, idempotencyKey: string) {
     return this.request<Invoice>(`${apiOrigin}/v1/invoices`, params, { account: accountId, idempotencyKey });
+  }
+
+  getInvoice(accountId: string, invoiceId: string) {
+    return this.request<Invoice>(`${apiOrigin}/v1/invoices/${encodeURIComponent(invoiceId)}`, undefined, { account: accountId });
+  }
+
+  /** Every invoice of one customer, or of one span of time. */
+  async listInvoices(accountId: string, filter: Record<string, string>) {
+    const invoices: Invoice[] = [];
+    for (let after: string | undefined; ;) {
+      const page = await this.request<{ data: Invoice[]; has_more: boolean }>(`${apiOrigin}/v1/invoices?${new URLSearchParams({ ...filter, limit: "100", ...(after ? { starting_after: after } : {}) })}`, undefined, { account: accountId });
+      if (!Array.isArray(page.data)) throw new StripeApiError(502, "invalid_invoice_list");
+      invoices.push(...page.data);
+      if (!page.has_more) return invoices;
+      const last = page.data.at(-1)?.id;
+      if (!last || last === after) throw new StripeApiError(502, "invalid_pagination");
+      after = last;
+    }
+  }
+
+  /** Stripe voids an invoice that was sent; one still being written is deleted. */
+  deleteDraftInvoice(accountId: string, invoiceId: string) {
+    return this.request<{ id: string }>(`${apiOrigin}/v1/invoices/${encodeURIComponent(invoiceId)}`, undefined, { account: accountId }, "DELETE");
   }
 
   createInvoiceItem(accountId: string, params: Record<string, string>, idempotencyKey: string) {

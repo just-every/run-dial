@@ -22,6 +22,13 @@ const columns = `id, booking_id AS bookingId, kind, amount_cents AS amountCents,
  * installation's, and what follows it, such as its refund, stays in that. */
 const bookingCurrency = `COALESCE((SELECT currency FROM booking_payment_terms WHERE booking_id=?), (SELECT currency FROM booking_payments WHERE booking_id=?), (SELECT currency FROM payment_movements WHERE booking_id=? ORDER BY created_at, id LIMIT 1), (SELECT currency FROM payment_settings WHERE singleton_key='default'), 'usd')`;
 
+/** How a cancellation closed a balance or an invoice. Any other failure of an invoice is a refusal by Stripe. */
+const voidCodes = ["void_pending", "voided", "void_refused"];
+const failedInvoice = `(kind='invoice' AND status='failed' AND COALESCE(failure_code, '') NOT IN (${voidCodes.map(code => `'${code}'`).join(", ")}))`;
+/** An invoice without an address to pay it at: its answer was lost, or Dial called it failed. */
+export const unanswered = (movement: Movement) => movement.kind === "invoice"
+  && (movement.status === "pending" ? !movement.invoiceUrl : movement.status === "failed" && !voidCodes.includes(movement.failureCode ?? ""));
+
 /** PAY-003 money movements: each row is written pending before Stripe is called and settles exactly once. */
 export class MovementsRepository {
   constructor(private readonly db: D1Database) {}
@@ -76,25 +83,29 @@ export class MovementsRepository {
   /** D4: cancelling closes the booking's open balance and invoice in the cancellation's own transaction. Each is then
    * voided at Stripe (`voided`), or Stripe refuses because it already took or closed the payment (`void_refused`). */
   voidOpenStatement(bookingId: string, now: string, condition: { sql: string; params: unknown[] }) {
-    return this.db.prepare(`UPDATE payment_movements SET status='failed', failure_code='void_pending', checkout_url=NULL, updated_at=? WHERE booking_id=? AND kind IN ('balance', 'invoice') AND status='pending' AND ${condition.sql}`).bind(now, bookingId, ...condition.params);
+    return this.db.prepare(`UPDATE payment_movements SET status='failed', failure_code='void_pending', checkout_url=NULL, updated_at=? WHERE booking_id=? AND ((kind IN ('balance', 'invoice') AND status='pending') OR ${failedInvoice}) AND ${condition.sql}`).bind(now, bookingId, ...condition.params);
   }
 
   voidsPending(bookingId: string) {
     return this.db.prepare(`SELECT ${columns} FROM payment_movements WHERE booking_id=? AND status='failed' AND failure_code='void_pending'`).bind(bookingId).all<Movement>().then(result => result.results);
   }
 
+  /** Also an invoice an earlier Dial called failed on a visit cancelled since: Stripe may still hold it open. */
   staleVoids(before: string) {
-    return this.db.prepare(`SELECT ${columns} FROM payment_movements WHERE status='failed' AND failure_code='void_pending' AND updated_at<=? ORDER BY updated_at LIMIT 50`).bind(before).all<Movement>().then(result => result.results);
+    return this.db.prepare(`SELECT ${columns} FROM payment_movements WHERE status='failed' AND updated_at<=?
+      AND (failure_code='void_pending' OR (${failedInvoice} AND booking_id IN (SELECT id FROM bookings WHERE state='cancelled'))) ORDER BY updated_at LIMIT 50`).bind(before).all<Movement>().then(result => result.results);
   }
 
   async markVoid(id: string, code: "voided" | "void_refused") {
-    await this.db.prepare("UPDATE payment_movements SET failure_code=?, updated_at=? WHERE id=? AND status='failed' AND failure_code='void_pending'").bind(code, nowIso(), id).run();
+    await this.db.prepare(`UPDATE payment_movements SET failure_code=?, updated_at=? WHERE id=? AND (${failedInvoice} OR (status='failed' AND failure_code='void_pending'))`).bind(code, nowIso(), id).run();
   }
 
-  /** A payment Stripe captured although its booking was cancelled settles its movement, open or voided. */
-  succeedLateStatement(id: string, processorRef: string) {
-    return this.db.prepare("UPDATE payment_movements SET status='succeeded', processor_ref=?, checkout_url=NULL, failure_code=NULL, updated_at=? WHERE id=? AND (status='pending' OR (status='failed' AND failure_code IN ('void_pending', 'voided', 'void_refused')))").bind(processorRef, nowIso(), id);
+  /** A payment Stripe took settles its balance or invoice whatever Dial had called it, open, failed or voided. */
+  paidStatement(id: string, processorRef: string) {
+    return this.db.prepare("UPDATE payment_movements SET status='succeeded', processor_ref=?, checkout_url=NULL, failure_code=NULL, updated_at=? WHERE id=? AND kind IN ('balance', 'invoice') AND status<>'succeeded'").bind(processorRef, nowIso(), id);
   }
+
+  customerOf(id: string) { return this.db.prepare("SELECT stripe_customer_id FROM payment_movements WHERE id=?").bind(id).first<string>("stripe_customer_id"); }
 
   /** Persist the remote identity before any finalization call can lose its response. */
   async attachCustomer(id: string, customerId: string) {
@@ -111,8 +122,10 @@ export class MovementsRepository {
     await this.db.prepare("UPDATE payment_movements SET processor_ref=?, updated_at=? WHERE id=? AND kind='refund' AND status='pending' AND (processor_ref IS NULL OR processor_ref=?)").bind(processorRef, nowIso(), id, processorRef).run();
   }
 
+  /** The invoice Stripe holds, also one that Dial had called failed. False when the visit was cancelled meanwhile. */
   async attachInvoice(id: string, invoice: { id: string; number: string | null; url: string }) {
-    await this.db.prepare("UPDATE payment_movements SET invoice_id=?, invoice_number=?, invoice_url=?, updated_at=? WHERE id=? AND status='pending' AND (invoice_id IS NULL OR invoice_id=?)").bind(invoice.id, invoice.number, invoice.url, nowIso(), id, invoice.id).run();
+    const result = await this.db.prepare(`UPDATE payment_movements SET status='pending', failure_code=NULL, invoice_id=?, invoice_number=?, invoice_url=?, updated_at=? WHERE id=? AND (status='pending' OR ${failedInvoice}) AND (invoice_id IS NULL OR invoice_id=?)`).bind(invoice.id, invoice.number, invoice.url, nowIso(), id, invoice.id).run();
+    return result.meta.changes > 0;
   }
 
   async fail(id: string, code: string) {

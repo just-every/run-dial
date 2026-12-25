@@ -14,7 +14,7 @@ async function salon(r) {
   const when = () => ({ startAt: slots.shift().startAt, inviteeTimezone: "Europe/Berlin" });
   const book = async name => (await r.owner("/api/app/bookings", { eventTypeId: cut.id, ...when(), name, email: `${name.toLowerCase()}@example.invalid`, answers: {} })).id;
   const move = id => r.owner(`${path(id)}/reschedule`, when());
-  const issue = (id, expected = 200) => r.owner(`${path(id)}/invoice`, { currency: "usd" }, "POST", expected);
+  const issue = (id, expected = 200, priceCents = 6000) => r.owner(`${path(id)}/invoice`, { currency: "usd", priceCents }, "POST", expected);
   const read = (more = {}) => r.agent("bookings.to_bill", { fromDate: day(-30), throughDate: day(25), currency: "USD", taxable: false, dueInDays: 7,
     prices: [{ eventTypeId: cut.id, amount: "60" }, { eventTypeId: colour.id, amount: "120" }], ...more }, "read");
   const attend = async id => {
@@ -173,34 +173,65 @@ contract(["BOOK-011", "PAY-003", "PAY-005", "PAY-008"], "a desk receipt, silent 
   } finally { await r.close(); }
 });
 
-contract(["PAY-005", "BOOK-004"], "an interrupted invoice can finish only its original draft, and a desk payment or old draft stops even that retry", async () => {
+contract(["PAY-003", "PAY-005", "BOOK-004"], "an invoice whose answer was lost is looked up at Stripe before anything is said, billed or withdrawn", async () => {
   const r = await moneyRuntime();
   try {
-    const { book, issue, read, attend, receipt, effects } = await salon(r);
-    const retry = await book("Retry"), older = await book("Older"), cash = await book("Cash");
-    r.stripe.loseInvoiceResponse(true);
-    for (const id of [retry, older, cash]) {
-      assert.equal((await issue(id, 503)).error.code, "invoice_failed");
-      await attend(id);
-    }
-    r.stripe.loseInvoiceResponse(false);
-    await r.db.prepare("UPDATE payment_movements SET created_at=? WHERE booking_id=?").bind(new Date(Date.now() - 86_400_000).toISOString(), older).run();
-    const original = await r.db.prepare("SELECT invoice_id FROM payment_movements WHERE booking_id=?").bind(retry).first("invoice_id");
-    assert.ok(original);
-    const before = await effects();
-    const interrupted = await read();
-    assert.deepEqual(interrupted.bills, []);
-    assert.deepEqual(interrupted.others.map(visit => visit.invoice.state), ["pending", "pending", "pending"]);
+    const { book, issue, read, attend, receipt, review, effects } = await salon(r);
+    const lost = "stripe-finalize-response-lost", unmade = "stripe-invoice-response-lost", silent = "stripe-invoices-unreadable";
+    const atStripe = id => r.stripe.invoiceOf(id).map(invoice => invoice.status);
+    // One lost answer is made good at once.
+    r.stripe.fault(lost, true);
+    const quick = await book("Quick");
+    assert.deepEqual([(await issue(quick)).invoice.id, (await effects()).invoicesMailed], [r.stripe.invoiceOf(quick)[0].id, 1]);
+    // The rest are lost while Stripe cannot be read either, so nothing is known of them.
+    r.stripe.fault(silent, true);
+    const [retry, older, cash, dearer, off, paid] = [await book("Retry"), await book("Older"), await book("Cash"), await book("Dearer"), await book("Off"), await book("Paid")];
+    for (const id of [retry, older, cash, dearer, off, paid]) assert.equal((await issue(id, 503)).error.code, "invoice_failed");
+    r.stripe.fault(lost, false);
+    r.stripe.fault(unmade, true);
+    const begun = await book("Begun"), dropped = await book("Dropped");
+    for (const id of [begun, dropped]) await issue(id, 503);
+    r.stripe.fault(unmade, false);
+    const live = [retry, older, cash, dearer, begun];
+    for (const id of live) await attend(id);
+    await r.db.prepare("UPDATE payment_movements SET created_at=?1, updated_at=?1 WHERE booking_id IN (?2, ?3)").bind(new Date(Date.now() - 86_400_000).toISOString(), older, begun).run();
+    // The visit changes after the first attempt, and Dial still cannot read Stripe.
+    await r.db.prepare("UPDATE bookings SET event_title='Cut and finish' WHERE id IN (?, ?)").bind(retry, begun).run();
+    const before = await effects(), states = async () => { const page = await read(); return live.map(id => other(page, id).invoice.state); };
+    assert.equal((await issue(retry, 503)).error.code, "invoice_failed");
+    assert.deepEqual([(await read()).bills, await states()], [[], live.map(() => "pending")]);
+    for (const id of [off, paid, dropped]) await r.owner(`${path(id)}/cancel`, { reason: "Closed for the day" });
+    assert.deepEqual([other(await read(), off).invoice.state, atStripe(off), atStripe(dropped)], ["voiding", ["open"], ["draft"]]);
+    await r.stripe.payInvoice(r.stripe.invoiceOf(paid)[0].id);
+    r.stripe.fault(silent, false);
+    // Stripe can be read again: a cancelled visit loses its invoice, or gets its money back.
+    await r.db.prepare("UPDATE payment_movements SET updated_at=? WHERE booking_id IN (?, ?, ?)").bind(new Date(Date.now() - 180_000).toISOString(), off, paid, dropped).run();
+    await r.scheduled();
+    assert.deepEqual([atStripe(off), atStripe(dropped), atStripe(paid)], [["void"], [], ["paid"]]);
+    const refunded = async () => (await r.owner(`${path(paid)}/money`)).money.ledger;
+    assert.deepEqual([(await refunded()).paidCents, (await refunded()).refundedCents, r.stripe.calls("/v1/refunds").length], [6000, 6000, 1]);
+    await r.stripeSays("invoice.paid", r.stripe.invoiceOf(paid)[0]);
+    assert.equal(r.stripe.calls("/v1/refunds").length, 1, "the signed event of a payment already given back repeats nothing");
+    // The others are taken over as Stripe holds them, whatever changed in between.
     await receipt(cash, "25");
     assert.deepEqual((await issue(cash, 409)).error.details, ["desk_payment"]);
-    assert.deepEqual((await issue(older, 409)).error.details, ["dial_invoice"]);
-    assert.deepEqual(await effects(), before);
-    assert.equal((await issue(retry)).invoice.id, original);
-    assert.equal((await issue(retry)).invoice.id, original);
-    const after = await read();
-    assert.deepEqual(after.bills, []);
-    assert.deepEqual([other(after, retry).invoice.state, other(after, retry).invoice.reference], ["issued", reference(retry)]);
-    assert.deepEqual(await effects(), { ...before, invoicesMailed: 1 }, "only the original invoice was mailed once");
+    await r.agent("payments.price_set", { id: other(await read(), dearer).eventTypeId, price: { amountCents: 8000, durationPrices: [] } });
+    assert.match((await issue(dearer, 409)).error.message, /60\.00.*80\.00/u);
+    await r.agent("payments.price_set", { id: other(await read(), dearer).eventTypeId, price: { amountCents: 6000, durationPrices: [] } });
+    for (const id of [retry, older, begun]) for (let again = 0; again < 2; again++) assert.equal((await issue(id)).invoice.id, r.stripe.invoiceOf(id)[0].id);
+    assert.deepEqual([(await read()).bills, await states()], [[], live.map(() => "issued")]);
+    assert.deepEqual(live.map(id => atStripe(id)), live.map(() => ["open"]));
+    assert.deepEqual(await effects(), { ...before, movements: before.movements + 1, invoicesMailed: before.invoicesMailed + 3, refunds: 1 }, "each was made once, and mailed once to those who still owe it");
+    // An earlier Dial called an open invoice failed. Its payment still counts.
+    await r.db.prepare("UPDATE payment_movements SET status='failed', failure_code='idempotency_error', invoice_url=NULL WHERE booking_id=?").bind(older).run();
+    assert.equal((await r.owner(`${path(older)}/money`)).invoiceLookup, true);
+    await r.stripeSays("invoice.paid", await r.stripe.payInvoice(r.stripe.invoiceOf(older)[0].id));
+    assert.match((await review(older)).invoiceNote, /confirmed payment/u);
+    // A price that changed after the form was opened bills nothing.
+    const stale = await book("Stale"), offer = (await review(stale)).invoiceOffer;
+    const { error } = await issue(stale, 409, offer.priceCents - 1000);
+    assert.deepEqual([error.details, /60\.00/u.test(error.message), atStripe(stale)], [["price_changed"], true, []]);
+    const made = await effects();
 
     // Two forms open at the same time. The losing request either sees the reservation or reads the issued invoice.
     const same = await book("Same");
@@ -211,7 +242,7 @@ contract(["PAY-005", "BOOK-004"], "an interrupted invoice can finish only its or
       if (attempt.invoice) assert.equal(attempt.invoice.id, winner.invoice.id);
       else assert.equal(attempt.error.code, "invoice_not_available");
     }
-    assert.deepEqual(await effects(), { ...before, customers: before.customers + 1, invoices: before.invoices + 1, movements: before.movements + 1, invoicesMailed: 2 });
+    assert.deepEqual(await effects(), { ...made, customers: made.customers + 1, invoices: made.invoices + 1, movements: made.movements + 1, invoicesMailed: made.invoicesMailed + 1 });
     assert.deepEqual(r.calls, []);
   } finally { await r.close(); }
 });

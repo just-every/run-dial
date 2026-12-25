@@ -21,7 +21,9 @@ async function stripeEdge() {
     answer: async request => send(request.url, { method: request.method, headers: request.headers, body: await request.text() }),
     pay: id => wire.payStripeSession(db, id),
     payInvoice: id => wire.payStripeInvoice(db, id),
-    loseInvoiceResponse: enabled => store.prepare("INSERT OR REPLACE INTO wire_controls(name,value) VALUES('stripe-finalize-response-lost',?)").run(Number(enabled)),
+    /** A fault at Stripe's edge that stays until it is switched off. */
+    fault: (name, on) => store.prepare("INSERT OR REPLACE INTO wire_controls(name,value) VALUES(?,?)").run(name, Number(on)),
+    invoiceOf: booking => store.prepare("SELECT payload FROM wire_stripe_objects WHERE type='invoices'").all().map(row => list(row.payload)).filter(row => row.metadata.dial_booking_id === booking),
     /** Stripe's own record of what it kept from a payment. */
     fee: (intent, fee, currency) => store.prepare("INSERT INTO wire_stripe_objects(id,type,payload) VALUES(?1,'balance_transactions',?2)")
       .run(`txn_${intent}`, JSON.stringify({ id: `txn_${intent}`, object: "balance_transaction", currency, fee, source: { id: `ch_${intent}`, payment_intent: intent } })),

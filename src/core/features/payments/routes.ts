@@ -90,11 +90,11 @@ export const paymentRoutes = new Hono<AppEnvironment>()
     if (result.kind === "changed") return apiError(context, 409, "currency_preview_changed", "Prices or open payments changed since you looked. Check the list again.", ["fingerprint"]);
     return context.json(await context.get("services").payments.settings());
   })
-  .post("/api/app/bookings/:id/invoice", validate("param", bookingSchema), validate("json", z.object({ billingAddress: billingAddressSchema.optional(), currency: z.string().max(3).optional() }).strict()), async context => {
-    const { id } = context.req.valid("param"), { billingAddress, currency } = context.req.valid("json");
+  .post("/api/app/bookings/:id/invoice", validate("param", bookingSchema), validate("json", z.object({ billingAddress: billingAddressSchema.optional(), currency: z.string().max(3).optional(), priceCents: z.number().int().positive().optional() }).strict()), async context => {
+    const { id } = context.req.valid("param"), { billingAddress, ...shown } = context.req.valid("json");
     const services = context.get("services"), booking = await services.bookings.getForOperator(id);
     if (!booking) return apiError(context, 404, "booking_not_found", "The booking does not exist.");
-    const result = await services.payments.invoices.issue(booking, context.get("session").id, billingAddress, currency);
+    const result = await services.payments.invoices.issue(booking, context.get("session").id, billingAddress, shown);
     if (result.kind === "issued") return context.json({ invoice: result.invoice, reused: result.reused, money: (await services.bookings.getForOperator(id))?.money ?? null });
     if (result.kind === "refused") return apiError(context, 409, "payments_unavailable", moneyRefusalMessages[result.reason], [result.reason]);
     if (result.kind === "address_required") return apiError(context, 400, "billing_address_required", "Enter the invitee's billing address: Stripe Tax calculates the invoice's sales tax from it.", ["billingAddress"]);

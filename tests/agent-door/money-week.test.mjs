@@ -73,7 +73,7 @@ contract(["PAY-001", "PAY-003", "AGENT-001"], "a business paid in euros has one 
       return (await owner("/api/app/bookings", { eventTypeId: cut.id, startAt: slots[0].startAt, inviteeTimezone: "Europe/Berlin", name, email: `${name.toLowerCase()}@example.invalid`, answers: {} })).id;
     };
     const ida = await booked("Ida", 17), jon = await booked("Jon", 24);
-    const { invoice } = await owner(`/api/app/bookings/${ida}/invoice`, { currency: "eur" });
+    const { invoice } = await owner(`/api/app/bookings/${ida}/invoice`, { currency: "eur", priceCents: 6500 });
     await r.stripeSays("invoice.paid", await stripe.payInvoice(invoice.id));
     const gina = await hold(r, "cut", "Gina"), back = await owner("/api/app/payments/currency?to=USD");
     assert.deepEqual(back.keeps.filter(entry => entry.kind === "checkout").map(({ amountCents, currency }) => [amountCents, currency]), [[6500, "eur"]]);

@@ -28,8 +28,9 @@ export async function cancellationProbes({ data, call, state, hold, complete, sl
     const refs = [...new Set([initial?.payment_intent, paid.payment_intent].filter(Boolean))];
     if (order === "event-first") await webhook(event);
     if (order === "during-cancel") {
-      const path = kind === "invoice" ? `/v1/invoices/${paid.id}/void` : "/v1/refunds";
-      await data("/__fixtures/payments/gate", { action: "arm", name, path });
+      // Dial looks at the invoice before it withdraws anything, and finds this one paid.
+      const [path, method] = kind === "invoice" ? [`/v1/invoices/${paid.id}`, "GET"] : ["/v1/refunds", "POST"];
+      await data("/__fixtures/payments/gate", { action: "arm", name, path, method });
       const cancelling = call(`/api/app/bookings/${booking.id}/cancel`, {});
       await data("/__fixtures/payments/gate", { action: "entered", name });
       try { await webhook(event); }

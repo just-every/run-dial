@@ -30,6 +30,9 @@ export async function stripeWire(db: D1Database, url: URL, method: string, init:
   const key = method === "POST" ? headers.get("idempotency-key") : null;
   if (key && !url.pathname.startsWith("/v1/checkout/sessions")) {
     const prior = await db.prepare("SELECT status, body FROM wire_stripe_replies WHERE idempotency_key=?").bind(key).first<{ status: number; body: string }>();
+    const [first] = (await db.prepare("SELECT body FROM wire_calls WHERE json_extract(headers,'$.idempotency')=? ORDER BY rowid LIMIT 1").bind(key).all<{ body: string }>()).results;
+    // Stripe refuses a key that comes back with other parameters.
+    if (prior && first.body !== JSON.stringify(Object.fromEntries(form))) return Response.json({ error: { type: "idempotency_error", message: "Synthetic Stripe idempotency_error" } }, { status: 400 });
     if (prior) return new Response(prior.body, { status: prior.status, headers: { "content-type": "application/json" } });
     // Transport faults happen outside Stripe's idempotent execution: a retry sees the original result.
     if (url.pathname === "/v1/refunds" && await control(db, "stripe-refund-unavailable")) return stripeError(503, "unavailable");
@@ -40,6 +43,7 @@ export async function stripeWire(db: D1Database, url: URL, method: string, init:
     const response = await stripeObjects(db, url, method, form);
     await db.prepare("INSERT INTO wire_stripe_replies(idempotency_key,status,body) VALUES(?,?,?)").bind(key, response.status, await response.clone().text()).run();
     if (/\/invoices\/[^/]+\/finalize$/.test(url.pathname) && response.ok && await control(db, "stripe-finalize-response-lost")) return stripeError(503, "unavailable");
+    if (url.pathname === "/v1/invoices" && response.ok && await control(db, "stripe-invoice-response-lost")) return stripeError(503, "unavailable");
     if(url.pathname==="/v1/setup_intents" && response.ok && await control(db,"stripe-setup-response-lost"))return stripeError(503,"unavailable");
     if (operation && response.ok && await control(db, `stripe-${operation}-response-lost`)) return stripeError(503, "unavailable");
     return response;
@@ -162,6 +166,19 @@ async function stripeObjects(db: D1Database, url: URL, method: string, form: URL
     const draft = { id: `in_wire${crypto.randomUUID().replaceAll("-", "").slice(0, 16)}`, object: "invoice", status: "draft", customer: form.get("customer"), total: 0, amount_due: 0, amount_paid: 0, currency: form.get("currency"), lines: [] as Array<{ amount: number; description: string | null }>, hosted_invoice_url: null, number: null, payment_intent: null, metadata: prefixed(form, "metadata") };
     await save(db, draft.id, "invoices", draft);
     return Response.json(draft);
+  }
+  const single = /^\/v1\/invoices\/([^/]+)$/.exec(url.pathname)?.[1];
+  if (method === "GET" && (single || url.pathname === "/v1/invoices")) {
+    if (await control(db, "stripe-invoices-unreadable")) return stripeError(503, "unavailable");
+    if (single) { const invoice = await object(db, single); return invoice?.type === "invoices" ? Response.json(invoice.payload) : stripeError(404, "resource_missing"); }
+    const customer = url.searchParams.get("customer"), rows = (await db.prepare("SELECT payload FROM wire_stripe_objects WHERE type='invoices'").all<{ payload: string }>()).results.map(row => JSON.parse(row.payload));
+    return Response.json({ object: "list", data: rows.filter(row => !customer || row.customer === customer), has_more: false });
+  }
+  if (method === "DELETE" && single) {
+    const invoice = await object(db, single);
+    if (invoice?.payload.status !== "draft") return stripeError(400, "invoice_not_editable");
+    await db.prepare("DELETE FROM wire_stripe_objects WHERE id=?").bind(single).run();
+    return Response.json({ id: single, object: "invoice", deleted: true });
   }
   if (url.pathname === "/v1/invoiceitems" && method === "POST") {
     const invoice = await object(db, form.get("invoice") ?? "");

@@ -1,28 +1,53 @@
+import { findInvoice, paidRef, refusedForGood } from "./invoice-lookup";
 import type { MoneyRefusal } from "./money-service";
 import type { Movement, MovementsRepository } from "./movements-repository";
-import { StripeApi, StripeApiError } from "./stripe-api";
+import type { StripeApi } from "./stripe-api";
 
-type Live = { accountId: string; api: StripeApi } | { refusal: MoneyRefusal };
+export const staleAfterMs = 2 * 60 * 1000;
+type Live = { accountId: string; api: StripeApi };
+/** Records a payment Stripe took for a cancelled booking and refunds it. */
+type SettlePaid = (movement: Movement, ref: string) => Promise<void>;
 
 /** D4: after a cancellation commits, its open invoice is voided and its open balance Checkout expired at Stripe, so
  * neither can be paid. One that never reached Stripe is simply closed. Without a live connection, or on a lost
- * response, the movement stays `void_pending` for the sweep; a payment Stripe took before the void is refunded on
- * its signed event. */
-export async function voidAtStripe(movements: MovementsRepository, pending: Movement[], live: Live) {
+ * response, the movement stays `void_pending` for the sweep. */
+export async function voidAtStripe(movements: MovementsRepository, pending: Movement[], live: Live | { refusal: MoneyRefusal }, settlePaid: SettlePaid) {
   await Promise.all(pending.map(async movement => {
-    const target = movement.kind === "invoice" ? movement.invoiceId : movement.checkoutSessionId;
-    if (!target) {
-      // No invoice identity is not proof that Stripe has no invoice (a creation response may have been lost).
-      if (movement.kind !== "invoice") await movements.markVoid(movement.id, "voided");
-      return;
-    }
+    if (movement.kind !== "invoice" && !movement.checkoutSessionId) return movements.markVoid(movement.id, "voided");
     if ("refusal" in live || live.accountId !== movement.accountId) return;
     try {
-      if (movement.kind === "invoice") await live.api.voidInvoice(movement.accountId, target, `dial-invoice-${movement.id}-void`);
-      else await live.api.expireCheckoutSession(movement.accountId, target);
+      if (movement.kind === "invoice") return await withdrawInvoice(movements, movement, live, settlePaid);
+      await live.api.expireCheckoutSession(movement.accountId, movement.checkoutSessionId!);
       await movements.markVoid(movement.id, "voided");
     } catch (error) {
-      if (error instanceof StripeApiError && error.status >= 400 && error.status < 500 && error.status !== 409 && error.status !== 429) await movements.markVoid(movement.id, "void_refused");
+      if (refusedForGood(error)) await movements.markVoid(movement.id, "void_refused");
     }
   }));
+}
+
+/** Stripe is asked first, because the answer that named the invoice may have been lost. A paid invoice is refunded and
+ * never voided. */
+async function withdrawInvoice(movements: MovementsRepository, movement: Movement, live: Live, settlePaid: SettlePaid) {
+  const find = async () => findInvoice(live.api, movement, await movements.customerOf(movement.id));
+  let invoice;
+  try { invoice = await find(); } catch { return; }
+  if (!invoice) {
+    // An invoice still on its way to Stripe is found by a later sweep.
+    if (Date.now() - Date.parse(movement.updatedAt) >= staleAfterMs) await movements.markVoid(movement.id, "voided");
+    return;
+  }
+  if (invoice.status === "draft") {
+    // Refused when it was sent meanwhile: the sweep then voids it.
+    try { await live.api.deleteDraftInvoice(movement.accountId, invoice.id); } catch { return; }
+  } else if (invoice.status !== "void" && invoice.status !== "paid") {
+    try { await live.api.voidInvoice(movement.accountId, invoice.id, `dial-invoice-${movement.id}-void`); }
+    catch (error) {
+      const now = await find();
+      if (now?.status !== "paid") throw error;
+      invoice = now;
+    }
+  }
+  const ref = paidRef(invoice, movement);
+  if (ref) await settlePaid(movement, ref);
+  else await movements.markVoid(movement.id, invoice.status === "paid" ? "void_refused" : "voided");
 }

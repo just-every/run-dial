@@ -9,12 +9,15 @@ import { visitBilling } from "./visit-billing";
 import { priceForDuration } from "./pricing";
 import type { MoneyRepository } from "./money-repository";
 import type { MoneyService } from "./money-service";
-import type { Movement, MovementsRepository } from "./movements-repository";
+import { staleAfterMs } from "./cancellation-voids";
+import { payable, refusedForGood } from "./invoice-lookup";
+import { recoverInvoice } from "./invoice-recovery";
+import { dueInDays, writeInvoice } from "./invoice-writing";
+import { unanswered, type Movement, type MovementsRepository } from "./movements-repository";
 import type { PaymentsRepository } from "./repository";
 import { StripeApiError, type StripeApi } from "./stripe-api";
 import { calculateTax, type BillingAddress } from "./tax";
 
-const dueInDays = 7;
 function byBooking<T extends { bookingId: string }>(rows: T[]) {
   const groups = new Map<string, T[]>();
   for (const row of rows) {
@@ -71,69 +74,85 @@ export class InvoiceService {
     const result = await this.check(booking);
     if (result.kind === "not_eligible") {
       const explain = result.reason !== "booking_cancelled" && result.reason !== "not_priced";
-      return { invoiceOffer: null, ...(explain ? { invoiceNote: result.message } : {}) };
+      const invoiceLookup = booking.state !== "cancelled" && booking.money?.movements.some(unanswered);
+      return { invoiceOffer: null, ...(explain ? { invoiceNote: result.message } : {}), ...(invoiceLookup ? { invoiceLookup } : {}) };
     }
     return { invoiceOffer: { priceCents: result.priceCents, currency: result.currency, taxRequired: (await this.money.settings()).taxEnabled } };
   }
 
-  /** Leave an hour inside Stripe's 24-hour idempotency window for a retry to finish. Only the recorded
-   * customer and draft can be retried. A missing identity or an older row needs review. */
-  private async draft(movement: Movement) {
-    if (movement.status !== "pending" || !movement.invoiceId || movement.invoiceNumber || movement.invoiceUrl
-      || movement.idempotencyKey !== `invoice:${movement.bookingId}`) return;
-    const age = Date.now() - Date.parse(movement.createdAt);
-    if (!(age >= 0 && age < 23 * 3_600_000)) return;
-    const customer = await this.db.prepare(`SELECT stripe_customer_id FROM payment_movements
-      WHERE id=? AND invoice_id=? AND status='pending' AND invoice_url IS NULL`).bind(movement.id, movement.invoiceId).first<string>("stripe_customer_id");
-    if (customer) return { customer, id: movement.invoiceId, movement };
-  }
-
-  /** The route loads the current operator record on every POST, even for a form left open before a desk payment. */
-  async issue(booking: BookingRecord, operatorId: string, address?: BillingAddress, shownCurrency?: string) {
+  /** The route loads the current operator record on every POST, even for a form left open before a desk payment. An
+   * invoice whose answer was lost is looked up at Stripe first: what Stripe holds is taken over, and only what it lacks
+   * is made, under the first attempt's own keys. */
+  async issue(booking: BookingRecord, operatorId: string, address?: BillingAddress, shown: { currency?: string; priceCents?: number } = {}) {
     const bookingId = booking.id;
     const existing = booking.money?.movements.find(movement => movement.kind === "invoice");
     if (existing?.invoiceId && existing.invoiceUrl && existing.status !== "failed") return { kind: "issued" as const, invoice: view(existing), reused: true };
-    const draft = existing && await this.draft(existing);
-    const result = await this.check(booking, draft?.movement.id);
+    const started = existing && booking.state !== "cancelled" && unanswered(existing) ? existing : undefined;
+    const found = started && await this.lookUp(started);
+    if (found && "refusal" in found) return { kind: "refused" as const, reason: found.refusal };
+    if (found?.kind === "unknown") return { kind: "failed" as const, reason: "invoice_unknown" };
+    if (found?.kind === "ready" && found.movement.status === "succeeded") return { kind: "issued" as const, invoice: view(found.movement), reused: true };
+    if (found?.kind === "voided") return unavailable("dial_invoice", "This invoice was voided at Stripe. Check the payment history with the owner.");
+    const result = await this.check(booking, started && (found?.kind === "ready" || resumable(started)) ? started.id : undefined);
     if (result.kind === "not_eligible") return result;
-    const { priceCents, currency: quotedCurrency } = result;
-    if (shownCurrency !== undefined && shownCurrency !== quotedCurrency) return unavailable("price_currency_changed", "The price is in another currency now. Reload this booking and check it before you send the invoice.");
+    const { priceCents, currency: quotedCurrency } = result, current = formatMoney(priceCents, quotedCurrency);
     const settings = await this.money.settings({ bookingId });
-    if (settings.taxEnabled && !address) return { kind: "address_required" as const };
+    const businessName = settings.businessName ?? settings.hostName ?? branding.name;
+    if (started && (started.currency !== quotedCurrency || started.amountCents - started.taxCents !== priceCents)) {
+      const first = formatMoney(started.amountCents, started.currency);
+      return unavailable("dial_invoice", found?.kind === "ready" ? `Stripe holds the first invoice, for ${first}, and the price is ${current} now. It was not emailed. Settle it in Stripe with the owner.`
+        : `The first invoice was started for ${first}, and the price is ${current} now. Check it in Stripe with the owner.`);
+    }
+    if (found?.kind === "ready") return this.send(booking, found.movement, businessName);
+    if (shown.currency !== undefined && shown.currency !== quotedCurrency) return unavailable("price_currency_changed", "The price is in another currency now. Reload this booking and check it before you send the invoice.");
+    if (!started && (shown.currency !== undefined || shown.priceCents !== undefined) && shown.priceCents !== priceCents) return unavailable("price_changed", `The price is ${current} now. Nothing was sent. Check the new price before you issue the invoice.`);
+    if (!started && settings.taxEnabled && !address) return { kind: "address_required" as const };
     const live = await this.service.live();
     if ("refusal" in live) return { kind: "refused" as const, reason: live.refusal };
-    if (draft && (draft.movement.accountId !== live.accountId || draft.movement.currency !== quotedCurrency
-      || draft.movement.amountCents - draft.movement.taxCents !== priceCents)) {
-      return unavailable("dial_invoice", "The original draft has different payment terms. Check it in Stripe with the owner.");
-    }
-    const movement = draft?.movement ?? await this.reserve(booking, operatorId, priceCents, quotedCurrency, live, settings.taxEnabled ? address : undefined);
+    const movement = started ?? await this.reserve(booking, operatorId, priceCents, quotedCurrency, live, settings.taxEnabled ? address : undefined);
     if (!movement) return unavailable("booking_changed", "The booking or its payments changed. Reload the booking and check for an existing invoice.");
-    const { currency, taxCents, taxSummary } = movement;
-    const businessName = settings.businessName ?? settings.hostName ?? branding.name;
-    let customerCreated = Boolean(draft);
+    let customerId = await this.movements.customerOf(movement.id);
     try {
-      const customer = draft ? { id: draft.customer } : await live.api.createCustomer(live.accountId, { email: booking.inviteeEmail, name: booking.inviteeName.slice(0, 200), "metadata[dial_booking_id]": bookingId,
-        ...(address ? { "address[line1]": address.line1, ...(address.line2 ? { "address[line2]": address.line2 } : {}), "address[city]": address.city, "address[state]": address.state, "address[postal_code]": address.postalCode, "address[country]": address.country } : {}) }, `dial-invoice-${movement.id}-customer`);
-      customerCreated = true;
-      if (!draft) await this.movements.attachCustomer(movement.id, customer.id);
-      const invoiceDraft = draft ?? await live.api.createInvoice(live.accountId, { customer: customer.id, currency, collection_method: "send_invoice", days_until_due: String(dueInDays), auto_advance: "false", description: `${booking.eventTitle} with ${businessName}`.slice(0, 500),
-        "metadata[dial_movement_id]": movement.id, "metadata[dial_booking_id]": bookingId }, `dial-invoice-${movement.id}-invoice`);
-      if (!draft) await this.movements.attachInvoiceDraft(movement.id, invoiceDraft.id);
-      await live.api.createInvoiceItem(live.accountId, { customer: customer.id, invoice: invoiceDraft.id, amount: String(movement.amountCents - taxCents), currency, description: `${booking.eventTitle} (${booking.durationMinutes} minutes)`.slice(0, 500) }, `dial-invoice-${movement.id}-item-0`);
-      if (taxCents > 0) await live.api.createInvoiceItem(live.accountId, { customer: customer.id, invoice: invoiceDraft.id, amount: String(taxCents), currency, description: `Sales tax${taxSummary ? ` (${taxSummary})` : ""}`.slice(0, 500) }, `dial-invoice-${movement.id}-item-1`);
-      const invoice = await live.api.finalizeInvoice(live.accountId, invoiceDraft.id, `dial-invoice-${movement.id}-finalize`);
-      if (invoice.id !== invoiceDraft.id || invoice.total !== movement.amountCents || invoice.currency !== currency || !invoice.hosted_invoice_url) { await this.movements.fail(movement.id, "invoice_amount_mismatch"); return { kind: "failed" as const, reason: "invoice_amount_mismatch" }; }
-      await this.movements.attachInvoice(movement.id, { id: invoice.id, number: invoice.number, url: invoice.hosted_invoice_url });
-      await this.db.batch([invoiceMail(this.db, booking, { id: invoice.id, number: invoice.number, url: invoice.hosted_invoice_url, amountCents: movement.amountCents, currency, taxCents, taxSummary }, businessName)]);
-      return { kind: "issued" as const, invoice: view((await this.movements.get(movement.id))!), reused: false };
+      if (!customerId) {
+        customerId = (await live.api.createCustomer(live.accountId, { email: booking.inviteeEmail, name: booking.inviteeName.slice(0, 200), "metadata[dial_booking_id]": bookingId,
+          ...(address ? { "address[line1]": address.line1, ...(address.line2 ? { "address[line2]": address.line2 } : {}), "address[city]": address.city, "address[state]": address.state, "address[postal_code]": address.postalCode, "address[country]": address.country } : {}) }, `dial-invoice-${movement.id}-customer`)).id;
+        await this.movements.attachCustomer(movement.id, customerId);
+      }
+      const invoice = await writeInvoice(live, this.movements, movement, customerId, found?.kind === "draft" ? found.invoice : undefined,
+        { invoice: `${booking.eventTitle} with ${businessName}`, visit: `${booking.eventTitle} (${booking.durationMinutes} minutes)` });
+      if (!payable(invoice, movement)) {
+        await live.api.voidInvoice(live.accountId, invoice.id, `dial-invoice-${movement.id}-void`);
+        await this.movements.fail(movement.id, "invoice_amount_mismatch");
+        return { kind: "failed" as const, reason: "invoice_amount_mismatch" };
+      }
+      if (!await this.movements.attachInvoice(movement.id, { id: invoice.id, number: invoice.number, url: invoice.hosted_invoice_url })) {
+        await this.service.afterCancellation(bookingId);
+        return unavailable("booking_changed", "The booking changed while its invoice was written. Reload the booking.");
+      }
+      return await this.send(booking, (await this.movements.get(movement.id))!, businessName);
     } catch (error) {
-      // A definite refusal is recorded; a lost response stays pending for review against the original invoice.
-      if (error instanceof StripeApiError && error.status >= 400 && error.status < 500 && error.status !== 409 && error.status !== 429) {
-        if (!customerCreated) await this.movements.customerRefused(movement.id);
+      // An answer that was lost may still have made the invoice. Only Stripe's refusal, with nothing made, is a failure.
+      const held = customerId ? await recoverInvoice(live.api, this.movements, this.service, movement) : { kind: "none" as const };
+      if (held.kind === "ready") return held.movement.status === "succeeded" ? { kind: "issued" as const, invoice: view(held.movement), reused: true } : this.send(booking, held.movement, businessName);
+      if (refusedForGood(error) && held.kind !== "unknown") {
+        if (!customerId) await this.movements.customerRefused(movement.id);
         await this.movements.fail(movement.id, error.code);
       }
       return { kind: "failed" as const, reason: error instanceof StripeApiError ? error.code : "stripe_unavailable" };
     }
+  }
+
+  private async lookUp(started: Movement) {
+    const live = await this.service.live();
+    if ("refusal" in live) return live;
+    return live.accountId === started.accountId ? recoverInvoice(live.api, this.movements, this.service, started) : { kind: "unknown" as const };
+  }
+
+  /** One mail for one invoice, however often it is asked for. */
+  private async send(booking: BookingRecord, movement: Movement, businessName: string) {
+    const invoice = view(movement);
+    await this.db.batch([invoiceMail(this.db, booking, invoice, businessName)]);
+    return { kind: "issued" as const, invoice, reused: false };
   }
 
   private async reserve(booking: BookingRecord, operatorId: string, priceCents: number, quotedCurrency: Currency, live: { accountId: string; api: StripeApi }, address?: BillingAddress) {
@@ -159,11 +178,20 @@ export class InvoiceService {
     if (event.type !== "invoice.paid") return { kind: "ignored" as const };
     const object = event.data.object;
     if (movement.status === "succeeded") return { kind: "processed" as const };
-    if (object.id !== movement.invoiceId || object.status !== "paid" || object.amount_paid !== movement.amountCents || object.currency !== movement.currency) return { kind: "rejected" as const };
+    // Without an invoice on record its answer was lost: the event names the movement itself.
+    if ((movement.invoiceId && object.id !== movement.invoiceId) || object.status !== "paid" || object.amount_paid !== movement.amountCents || object.currency !== movement.currency) return { kind: "rejected" as const };
     const ref = typeof object.payment_intent === "string" ? object.payment_intent : object.id as string;
+    if (typeof object.hosted_invoice_url === "string") await this.movements.attachInvoice(movement.id, { id: object.id as string, number: typeof object.number === "string" ? object.number : null, url: object.hosted_invoice_url });
     await this.service.settlePayment(movement, ref);
     return { kind: "processed" as const };
   }
+}
+
+/** An attempt that Stripe refused, or one of an older Dial under another key, is not taken up again. One without an
+ * invoice may still be on its way to Stripe for a moment. */
+function resumable(started: Movement) {
+  return started.status === "pending" && started.idempotencyKey === `invoice:${started.bookingId}`
+    && (Boolean(started.invoiceId) || Date.now() - Date.parse(started.updatedAt) >= staleAfterMs);
 }
 
 function view(movement: Movement): InvoiceView {

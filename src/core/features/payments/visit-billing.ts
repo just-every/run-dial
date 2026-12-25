@@ -7,7 +7,8 @@ import type { Movement } from "./movements-repository";
 
 const invoiceSteps = {
   issued: "Dial issued an invoice. Payment is unconfirmed. Check that invoice in Stripe for any amount still open.",
-  pending: "Dial started an invoice but cannot confirm it was issued. Check Stripe for the original before taking payment.",
+  pending: "Dial started an invoice but cannot confirm it was issued. Look it up at Stripe before taking payment: the client may be able to pay it.",
+  voiding: "The visit was cancelled and Dial is still withdrawing its invoice at Stripe. Check it there before acting.",
   paid: "Stripe confirmed payment of this invoice. Do not bill the visit again.",
   part_refunded: "Part of the invoice payment was refunded. Check the refund with the owner before deciding whether anything is due.",
   refunded: "The invoice payment was refunded. Ask the owner why before deciding whether anything is due.",
@@ -18,7 +19,7 @@ const invoiceSteps = {
 
 type Money = Pick<BookingMoney, "movements" | "ledger" | "reconciliation" | "snapshot">;
 function invoiceState(invoice: Movement, refundedCents: number) {
-  if (invoice.status === "failed") return invoice.failureCode === "voided" ? "voided" : "failed";
+  if (invoice.status === "failed") return invoice.failureCode === "voided" ? "voided" : invoice.failureCode === "void_pending" ? "voiding" : "failed";
   if (invoice.status === "pending") return invoice.invoiceId && invoice.invoiceUrl ? "issued" : "pending";
   return refundedCents === 0 ? "paid" : refundedCents < invoice.amountCents ? "part_refunded" : "refunded";
 }
