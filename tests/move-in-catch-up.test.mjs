@@ -86,7 +86,7 @@ contract('DATA-003', 'a newer capture of the same account catches up: repeats un
     const user = stranger.find(file => file.name === 'user-1.json'), parsed = JSON.parse(user.bytes);
     parsed.resource.uri = 'https://api.calendly.com/users/stranger'; parsed.resource.slug = 'stranger'; user.bytes = Buffer.from(JSON.stringify(parsed)); refreshManifest(stranger);
     const unchanged = await snapshot(), refused = await submit('preview', stranger, { asOf: later });
-    assert.equal(refused.status, 400); assert.match((await refused.json()).error.message, /different source account \(stranger\).*Nothing was saved/u);
+    assert.equal(refused.status, 400); assert.match((await refused.json()).error.message, /different source account \(stranger\).*an agent can move in somebody else's\. Nothing was saved/u);
     assert.deepEqual(await snapshot(), unchanged);
     // A new booking on an event the owner has since opened for requests only is rejected at review, not at apply.
     const target = (await rows("SELECT event_type_id AS id FROM bookings WHERE invitee_email='guest-6@example.test'"))[0].id;

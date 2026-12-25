@@ -27,7 +27,7 @@ export async function captureMode(db:D1Database,data:SourceData,person:string|nu
  // An erased visit is left out like one that is here, also when Dial could never take it. The rest of the capture still comes in.
  const erased=(await db.prepare('SELECT identity FROM ik_d1_erased_sources WHERE destination=? AND identity IN (SELECT value FROM json_each(?))').bind(destination,JSON.stringify(candidates)).all<{identity:string}>()).results,known=new Set([...rows,...erased].map(row=>row.identity));
  if(!rows.some(row=>row.identity===profile)){
-  if(!finished||await db.prepare(`SELECT 1 FROM move_in_targets t WHERE ${personOfTarget} IS ? LIMIT 1`).bind(person).first())throw new Error(`This capture is from a different source account (${slug}) than the saved import. Catch up only with a newer capture of the same account. Nothing was saved.`);
+  if(!finished||await db.prepare(`SELECT 1 FROM move_in_targets t WHERE ${personOfTarget} IS ? LIMIT 1`).bind(person).first())throw new Error(`This capture is from a different source account (${slug}) than the saved import. Catch up only with a newer capture of the same account.${person===null?" Settings fills the first person's calendar only; an agent can move in somebody else's.":""} Nothing was saved.`);
   // A catch-up finds its account's bookings by this handle, so two accounts cannot share one.
   if(await db.prepare('SELECT 1 FROM move_in_captures WHERE source_handle=? AND job_id IN (SELECT value FROM json_each(?)) LIMIT 1').bind(slug,JSON.stringify(live.map(job=>job.id))).first())throw new Error(`Another old account with the handle ${slug} has already moved in. Give each account a handle of its own in its files. Nothing was saved.`);
   return {mode:'first',known};
