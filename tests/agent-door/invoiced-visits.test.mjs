@@ -207,8 +207,8 @@ contract(["PAY-003", "PAY-005", "BOOK-004"], "an invoice whose answer was lost i
     assert.deepEqual([(await issue(quick)).invoice.id, (await effects()).invoicesMailed], [r.stripe.invoiceOf(quick)[0].id, 1]);
     // The rest are lost while Stripe cannot be read either, so nothing is known of them.
     r.stripe.fault(silent, true);
-    const [retry, older, cash, dearer, off, paid] = [await book("Retry"), await book("Older"), await book("Cash"), await book("Dearer"), await book("Off"), await book("Paid")];
-    for (const id of [retry, older, cash, dearer, off, paid]) assert.equal((await issue(id, 503)).error.code, "invoice_failed");
+    const [retry, older, cash, dearer, off, paid, refused] = [await book("Retry"), await book("Older"), await book("Cash"), await book("Dearer"), await book("Off"), await book("Paid"), await book("Refused")];
+    for (const id of [retry, older, cash, dearer, off, paid, refused]) assert.equal((await issue(id, 503)).error.code, "invoice_failed");
     r.stripe.fault(lost, false);
     r.stripe.fault(unmade, true);
     const begun = await book("Begun"), dropped = await book("Dropped");
@@ -222,18 +222,22 @@ contract(["PAY-003", "PAY-005", "BOOK-004"], "an invoice whose answer was lost i
     const before = await effects(), states = async () => { const page = await read(); return live.map(id => other(page, id).invoice.state); };
     assert.equal((await issue(retry, 503)).error.code, "invoice_failed");
     assert.deepEqual([(await read()).bills, await states()], [[], live.map(() => "pending")]);
-    for (const id of [off, paid, dropped]) await r.owner(`${path(id)}/cancel`, { reason: "Closed for the day" });
+    for (const id of [off, paid, refused, dropped]) await r.owner(`${path(id)}/cancel`, { reason: "Closed for the day" });
     assert.deepEqual([other(await read(), off).invoice.state, atStripe(off), atStripe(dropped)], ["voiding", ["open"], ["draft"]]);
-    await r.stripe.payInvoice(r.stripe.invoiceOf(paid)[0].id);
+    for (const id of [paid, refused]) await r.stripe.payInvoice(r.stripe.invoiceOf(id)[0].id);
+    // An earlier Dial let it rest when Stripe refused to void what was paid.
+    await r.db.prepare("UPDATE payment_movements SET failure_code='void_refused' WHERE booking_id=?").bind(refused).run();
     r.stripe.fault(silent, false);
     // Stripe can be read again: a cancelled visit loses its invoice, or gets its money back.
-    await r.db.prepare("UPDATE payment_movements SET updated_at=? WHERE booking_id IN (?, ?, ?)").bind(new Date(Date.now() - 180_000).toISOString(), off, paid, dropped).run();
+    await r.db.prepare("UPDATE payment_movements SET updated_at=? WHERE booking_id IN (?, ?, ?, ?)").bind(new Date(Date.now() - 180_000).toISOString(), off, paid, refused, dropped).run();
     await r.scheduled();
-    assert.deepEqual([atStripe(off), atStripe(dropped), atStripe(paid)], [["void"], [], ["paid"]]);
-    const refunded = async () => (await r.owner(`${path(paid)}/money`)).money.ledger;
-    assert.deepEqual([(await refunded()).paidCents, (await refunded()).refundedCents, r.stripe.calls("/v1/refunds").length], [6000, 6000, 1]);
-    await r.stripeSays("invoice.paid", r.stripe.invoiceOf(paid)[0]);
-    assert.equal(r.stripe.calls("/v1/refunds").length, 1, "the signed event of a payment already given back repeats nothing");
+    assert.deepEqual([off, dropped, paid, refused].map(atStripe), [["void"], [], ["paid"], ["paid"]]);
+    for (const id of [paid, refused]) {
+      await r.stripeSays("invoice.paid", r.stripe.invoiceOf(id)[0]);
+      const { paidCents, refundedCents } = (await r.owner(`${path(id)}/money`)).money.ledger;
+      assert.deepEqual([paidCents, refundedCents], [6000, 6000]);
+    }
+    assert.equal(r.stripe.calls("/v1/refunds").length, 2, "the signed event of a payment already given back repeats nothing");
     // The others are taken over as Stripe holds them, whatever changed in between.
     await receipt(cash, "25");
     assert.deepEqual((await issue(cash, 409)).error.details, ["desk_payment"]);
@@ -243,7 +247,7 @@ contract(["PAY-003", "PAY-005", "BOOK-004"], "an invoice whose answer was lost i
     for (const id of [retry, older, begun]) for (let again = 0; again < 2; again++) assert.equal((await issue(id)).invoice.id, r.stripe.invoiceOf(id)[0].id);
     assert.deepEqual([(await read()).bills, await states()], [[], live.map(() => "issued")]);
     assert.deepEqual(live.map(id => atStripe(id)), live.map(() => ["open"]));
-    assert.deepEqual(await effects(), { ...before, movements: before.movements + 1, invoicesMailed: before.invoicesMailed + 3, refunds: 1 }, "each was made once, and mailed once to those who still owe it");
+    assert.deepEqual(await effects(), { ...before, movements: before.movements + 2, invoicesMailed: before.invoicesMailed + 3, refunds: 2 }, "each was made once, and mailed once to those who still owe it");
     // An earlier Dial called an open invoice failed. Its payment still counts.
     await r.db.prepare("UPDATE payment_movements SET status='failed', failure_code='idempotency_error', invoice_url=NULL WHERE booking_id=?").bind(older).run();
     assert.equal((await r.owner(`${path(older)}/money`)).invoiceLookup, true);

@@ -23,7 +23,10 @@ const columns = `id, booking_id AS bookingId, kind, amount_cents AS amountCents,
 const bookingCurrency = `COALESCE((SELECT currency FROM booking_payment_terms WHERE booking_id=?), (SELECT currency FROM booking_payments WHERE booking_id=?), (SELECT currency FROM payment_movements WHERE booking_id=? ORDER BY created_at, id LIMIT 1), (SELECT currency FROM payment_settings WHERE singleton_key='default'), 'usd')`;
 
 /** How a cancellation closed a balance or an invoice. Any other failure of an invoice is a refusal by Stripe. */
-const voidCodes = ["void_pending", "voided", "void_refused"];
+const voidCodes = ["void_pending", "voided", "void_refused", "void_final"];
+/** An earlier Dial closed an invoice as `void_refused` without asking Stripe why, so the client may have paid it. This
+ * one looks, and closes it as `void_final` when Stripe really has nothing to void or give back. */
+const refusedUnread = "(kind='invoice' AND status='failed' AND failure_code='void_refused')";
 const failedInvoice = `(kind='invoice' AND status='failed' AND COALESCE(failure_code, '') NOT IN (${voidCodes.map(code => `'${code}'`).join(", ")}))`;
 /** An invoice without an address to pay it at: its answer was lost, or Dial called it failed. */
 export const unanswered = (movement: Movement) => movement.kind === "invoice"
@@ -81,7 +84,7 @@ export class MovementsRepository {
   }
 
   /** D4: cancelling closes the booking's open balance and invoice in the cancellation's own transaction. Each is then
-   * voided at Stripe (`voided`), or Stripe refuses because it already took or closed the payment (`void_refused`). */
+   * voided at Stripe (`voided`), or Stripe refuses because it already took or closed the payment (`void_refused`, for an invoice `void_final`). */
   voidOpenStatement(bookingId: string, now: string, condition: { sql: string; params: unknown[] }) {
     return this.db.prepare(`UPDATE payment_movements SET status='failed', failure_code='void_pending', checkout_url=NULL, updated_at=? WHERE booking_id=? AND ((kind IN ('balance', 'invoice') AND status='pending') OR ${failedInvoice}) AND ${condition.sql}`).bind(now, bookingId, ...condition.params);
   }
@@ -90,14 +93,14 @@ export class MovementsRepository {
     return this.db.prepare(`SELECT ${columns} FROM payment_movements WHERE booking_id=? AND status='failed' AND failure_code='void_pending'`).bind(bookingId).all<Movement>().then(result => result.results);
   }
 
-  /** Also an invoice an earlier Dial called failed on a visit cancelled since: Stripe may still hold it open. */
+  /** Also an invoice an earlier Dial called failed on a visit cancelled since: Stripe may still hold it open, or paid. */
   staleVoids(before: string) {
     return this.db.prepare(`SELECT ${columns} FROM payment_movements WHERE status='failed' AND updated_at<=?
-      AND (failure_code='void_pending' OR (${failedInvoice} AND booking_id IN (SELECT id FROM bookings WHERE state='cancelled'))) ORDER BY updated_at LIMIT 50`).bind(before).all<Movement>().then(result => result.results);
+      AND (failure_code='void_pending' OR ((${failedInvoice} OR ${refusedUnread}) AND booking_id IN (SELECT id FROM bookings WHERE state='cancelled'))) ORDER BY updated_at LIMIT 50`).bind(before).all<Movement>().then(result => result.results);
   }
 
-  async markVoid(id: string, code: "voided" | "void_refused") {
-    await this.db.prepare(`UPDATE payment_movements SET failure_code=?, updated_at=? WHERE id=? AND (${failedInvoice} OR (status='failed' AND failure_code='void_pending'))`).bind(code, nowIso(), id).run();
+  async markVoid(id: string, code: "voided" | "void_refused" | "void_final") {
+    await this.db.prepare(`UPDATE payment_movements SET failure_code=?, updated_at=? WHERE id=? AND (${failedInvoice} OR ${refusedUnread} OR (status='failed' AND failure_code='void_pending'))`).bind(code, nowIso(), id).run();
   }
 
   /** A payment Stripe took settles its balance or invoice whatever Dial had called it, open, failed or voided. */

@@ -20,7 +20,7 @@ export async function voidAtStripe(movements: MovementsRepository, pending: Move
       await live.api.expireCheckoutSession(movement.accountId, movement.checkoutSessionId!);
       await movements.markVoid(movement.id, "voided");
     } catch (error) {
-      if (refusedForGood(error)) await movements.markVoid(movement.id, "void_refused");
+      if (refusedForGood(error)) await movements.markVoid(movement.id, movement.kind === "invoice" ? "void_final" : "void_refused");
     }
   }));
 }
@@ -49,5 +49,5 @@ async function withdrawInvoice(movements: MovementsRepository, movement: Movemen
   }
   const ref = paidRef(invoice, movement);
   if (ref) await settlePaid(movement, ref);
-  else await movements.markVoid(movement.id, invoice.status === "paid" ? "void_refused" : "voided");
+  else await movements.markVoid(movement.id, invoice.status === "paid" ? "void_final" : "voided");
 }
