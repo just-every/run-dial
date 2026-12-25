@@ -41,6 +41,8 @@ export async function startLifecycleRuntime() {
       await new Promise(done => setTimeout(done, 125));
     }
     if (!(await fetch(`${origin}/wire/init`, { method: "POST" })).ok) throw new Error("wire provider state did not initialise");
+    // Every rer command renders the template to wrangler.toml before it reads the schedule there.
+    await import("../render-wrangler.mjs");
     const crons = await declaredCrons(root);
     if (crons.length === 0) throw new Error("The deployment template declares no Cron Triggers for rer dev to run");
     schedule = runScheduled({ crons, url: origin, signal: scheduler.signal, report: run => {
