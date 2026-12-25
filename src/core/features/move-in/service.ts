@@ -205,6 +205,10 @@ export class MoveInService{
   }
   return {oldLinksWithoutDialPage:[...links],notHeld};
  }
+ /** The coming visits the old scheduler alone knows: those Dial does not hold, and new times nobody settled yet. */
+ async aheadAtSource(notHeld:Array<{endAt:string|null}>,now:string){
+  return {notHeld:notHeld.length,ends:[...notHeld.map(item=>item.endAt),...(await this.openDifferences()).map(item=>item.sourceStartAt)].filter((end):end is string=>end!==null&&end>now)};
+ }
  /** Release applies only to an undecided "cancelled at source" difference of a booking still holding time. */
  async releasable(bookingId:string){
   return Boolean(await this.db.prepare("SELECT 1 FROM move_in_differences d JOIN bookings b ON b.id=d.booking_id WHERE d.booking_id=? AND d.kind='cancelled' AND d.decision IS NULL AND b.imported=1 AND b.state IN ('confirmed','rescheduled')").bind(bookingId).first());

@@ -72,5 +72,12 @@ contract(["TEAM-001", "DATA-002", "DATA-003", "AGENT-001"], "two people whose ol
       assert.ok(!JSON.stringify((await r.db.prepare(`SELECT * FROM "${name}"`).all()).results).includes(both.email), `${name} still holds the address`);
     for (const person of ["zoe", "soren"]) assert.ok(!JSON.stringify(await ok("move_in.preview", { files: files(person, list), person })).includes(both.name));
 
+    // A visit Dial does not hold still depends on the old account.
+    const late = visit("soren", "class", 30, { others: ["Ada Quist"] });
+    await moveIn("soren", [...list, late]);
+    const state = await ok("move_in.status", {});
+    assert.equal(state.notHeldAhead, 3);
+    assert.equal(state.bookings.closableOn, day(31));
+    assert.equal(state.jobs.find(job => job.jobId === sorens.jobId).fingerprint === sorens.fingerprint, false, "erasure rewrote the plan that named the shared visit");
   } finally { await r.close(); }
 });

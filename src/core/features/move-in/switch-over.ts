@@ -11,7 +11,8 @@ type Row='eventTypes'|'bookings'|'differences'|'providers';
  * scheduler: every row states what Dial holds and what still belongs to the source. */
 export class SwitchOverService{
  constructor(private readonly db:D1Database,private readonly events:EventTypesService,private readonly profiles:HostProfileService,private readonly publicOrigin:string){}
- async read(now=new Date()){
+ /** `ahead` are the coming visits the source alone knows: how many Dial does not hold, and when all of them end. */
+ async read(now=new Date(),ahead:{notHeld:number;ends:string[]}={notHeld:0,ends:[]}){
   const imported=new Set((await this.db.prepare("SELECT id FROM move_in_targets WHERE kind='event'").all<{id:string}>()).results.map(row=>row.id));
   const capture=await this.db.prepare('SELECT mode,captured_at AS capturedAt,as_of AS asOf FROM move_in_captures ORDER BY COALESCE(captured_at,as_of) DESC,rowid DESC LIMIT 1').first<{mode:string;capturedAt:string|null;asOf:string}>();
   // Nothing imported: no checklist, and no provider check on its behalf.
@@ -27,20 +28,21 @@ export class SwitchOverService{
   const bookings=await this.db.prepare(`SELECT count(CASE WHEN o.end_at>? THEN 1 END) AS future,max(o.end_at) AS lastEndAt
    FROM bookings b JOIN booking_occurrences o ON o.id=b.current_occurrence_id WHERE b.imported=1 AND b.state IN ('confirmed','rescheduled')`).bind(now.toISOString()).first<{future:number;lastEndAt:string|null}>();
   const future=bookings?.future??0,lastEndAt=bookings?.lastEndAt??null;
-  // The day after the last imported booking ends, in the host's zone.
-  const closableOn=future&&lastEndAt?hostDate(new Date(Date.parse(`${hostDate(lastEndAt,zone)}T12:00:00Z`)+86_400_000).toISOString(),'UTC'):null;
+  // The day after the last visit the source still serves ends, in the host's zone: an imported one, or one Dial does not hold.
+  const last=[...(future&&lastEndAt?[lastEndAt]:[]),...ahead.ends].sort().at(-1);
+  const closableOn=last?hostDate(new Date(Date.parse(`${hostDate(last,zone)}T12:00:00Z`)+86_400_000).toISOString(),'UTC'):null;
   const catchUps=await latestCatchUps(this.db),latest=catchUps[0];
   const differences=(await Promise.all(catchUps.map(({jobId})=>storedDifferences(this.db,jobId)))).flat();
   const calendar=providers?.calendar.kind==='healthy',mail=providers?.mail.kind==='healthy';
   const rows={
    eventTypes:eventTypes.every(event=>event.status==='published'),
-   bookings:future===0,
+   bookings:future===0&&!ahead.notHeld,
    differences:differences.every(item=>item.resolved),
    providers:calendar&&mail,
   } satisfies Record<Row,boolean>;
   return {
    imported:true as const,hostZone:zone,eventTypes,
-   bookings:{future,lastEndAt,closableOn},
+   bookings:{future,lastEndAt,closableOn},notHeldAhead:ahead.notHeld,
    differences:{latestCatchUp:latest?{capturedAt:latest.capturedAt,asOf:latest.asOf}:null,unresolved:differences.filter(item=>!item.resolved).length,total:differences.length},
    providers:{calendar:calendar?null:readinessFix('destination_calendar'),mail:mail?null:readinessFix('transactional_mail')},
    lastCapture:capture?{capturedAt:capture.capturedAt,asOf:capture.asOf,ageDays:Math.max(0,Math.floor((now.getTime()-Date.parse(capture.capturedAt??capture.asOf))/86_400_000))}:null,

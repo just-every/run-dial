@@ -181,8 +181,8 @@ checklist) reads from what Dial holds now:
 - each imported event type's old Calendly link beside its Dial link, with its
   status (draft, published, or blocked with the exact publication reason) and a
   downloadable list for your site, signatures and email templates;
-- the earliest day Calendly can be closed: the day after the last imported booking
-  ends, with how many are still ahead. Until then each invitee's confirmation,
+- the earliest day Calendly can be closed: the day after the last visit there ends,
+  also one Dial does not hold, with how many are still ahead. Until then each invitee's confirmation,
   manage link and reminders still belong to Calendly;
 - unresolved differences from the latest catch-up;
 - whether the Google destination calendar and the sending address that will own

@@ -123,17 +123,18 @@ export function moveInTools(services: AppServices): ToolDefinition[] {
       input: z.object({}).strict(), outputSchema: objectOutput, classes: ["sensitive"], clauses, classify: () => [sensitive()],
       async run(_args, ctx) {
         await moveIn.backfill(agent(ctx));
-        const now = new Date(ctx.now()), [jobs, state] = await Promise.all([moveIn.agentJobs(agent(ctx)), switchOver.read(now)]);
+        const now = new Date(ctx.now()), left = await moveIn.leftAtSource(agent(ctx), now.toISOString());
+        const [jobs, state] = await Promise.all([moveIn.agentJobs(agent(ctx)), switchOver.read(now, await moveIn.aheadAtSource(left.notHeld, now.toISOString()))]);
         if (!state.imported) return { result: { imported: false, jobs } };
         const [differences, setupFinished] = await Promise.all([moveIn.openDifferences(), hostSetup.completion()]), published = state.eventTypes.some(type => type.status === "published");
-        return { result: { ...state, jobs, openDifferences: differences, ...await moveIn.leftAtSource(agent(ctx), now.toISOString()),
+        return { result: { ...state, jobs, openDifferences: differences, ...left,
           order: [
             "Have the old account's owner stop new bookings there, so nobody books there and here at once. An old link does not forward to Dial, and turning an event type off closes its link in every mail already sent. Where links are out there, have the owner leave the type on without any available hours and with the Dial link in its description, then open the old link and see that it offers no time and shows the new link. Turn the rest off.",
             "Take a last capture after that. Preview, prepare and apply it as a catch-up, then settle each open difference. If notHeld names someone new in a time you just settled, prepare and apply the same files once more.",
             "Close every time left under notHeld on each event type, for example with dial.event.save_date_override. Dial does not know those people are coming. capturedAt says when each was seen: check that it still stands.",
             "Publish the Dial event types and replace every old link where it is printed or posted.",
             ...(setupFinished ? [] : ["Have the owner sign in to Dial and, on its first page, press Copy booking link and then Finish setup. Until then Dial keeps them on that page: they have no Bookings page and cannot move or cancel a moved-in booking themselves. No tool can do it for them."]),
-            `Keep the old account itself open${state.bookings.closableOn ? ` until ${state.bookings.closableOn}` : ""}: it alone sends reminders for moved-in bookings and serves their change links.`,
+            `Keep the old account itself open${state.bookings.closableOn ? ` until ${state.bookings.closableOn}` : ""}: it alone sends reminders for moved-in bookings and those Dial does not hold, and serves their change links.`,
           ],
           ...(published ? { warning: "Dial is taking bookings. If the old event types are still on, the same time can be sold twice." } : {}) } };
       },
