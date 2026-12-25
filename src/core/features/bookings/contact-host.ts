@@ -13,8 +13,8 @@ export async function contactHost(binding: D1Database, booking: BookingRecord, k
       AND projection.erased_at IS NULL AND projection.normalized_email=lower(trim(account.email))`)
     .first<{ id: string; email: string; generation: number }>();
   if (!recipient) throw new Error("No active host can receive the message.");
-  // An added person hears from their own client too, where they hear about the booking.
-  const person = await binding.prepare(`SELECT id,notice_email AS email FROM api_hosts WHERE id=${personOfBooking("?")} AND handle IS NOT NULL AND notice_email IS NOT NULL`)
+  // An added person hears from their own client too, where they hear about the booking, until they leave.
+  const person = await binding.prepare(`SELECT id,notice_email AS email FROM api_hosts WHERE id=${personOfBooking("?")} AND handle IS NOT NULL AND removed_at IS NULL AND notice_email IS NOT NULL`)
     .bind(booking.id).first<{ id: string; email: string }>();
   const recipients = [{ id: recipient.id, email: recipient.email, access: { operatorAccess: { id: recipient.id, generation: recipient.generation } } },
     ...(person && person.email.trim().toLowerCase() !== recipient.email.trim().toLowerCase() ? [{ ...person, access: { personAccess: { id: person.id } } }] : [])];

@@ -107,11 +107,14 @@ contract(["TEAM-001", "AGENT-001", "NOTIFY-001"], "an agent runs a second person
       [joss]: ["New booking", "New booking", "New booking", "New booking", "Now with Ines Varga", "Now with Ines Varga", "Booking cancelled"] });
     const words = name => mail.findLast(message => message.to === address(name)).text;
     // What Gus writes from his booking's page reaches Joss, whom he will see, and the first person.
-    const wrote = await r.request(`${r.origin}/api/public${/\/manage\/[\w-]+/.exec(words("Gus"))[0]}/contact-host`, { method: "POST",
-      headers: { Origin: r.origin, "Content-Type": "application/json" }, body: JSON.stringify({ idempotencyKey: randomUUID(), message: "I am running ten minutes late." }) });
-    assert.equal(wrote.status, 200);
     const told = () => mail.filter(({ subject, text }) => subject.startsWith("Message about") && /ten minutes late\.\n\nYour reply to this email goes to the client\.$/.test(text)).map(({ to }) => to);
-    for (let tries = 0; tries < 60 && told().length < 2; tries++) { await r.scheduled(); await delay(250); }
+    const wrote = async (name, letters) => {
+      const { status } = await r.request(`${r.origin}/api/public${/\/manage\/[\w-]+/.exec(mail.find(message => message.to === address(name)).text)[0]}/contact-host`, { method: "POST",
+        headers: { Origin: r.origin, "Content-Type": "application/json" }, body: JSON.stringify({ idempotencyKey: randomUUID(), message: "I am running ten minutes late." }) });
+      assert.equal(status, 200);
+      for (let tries = 0; tries < 60 && told().length < letters; tries++) { await r.scheduled(); await delay(250); }
+    };
+    await wrote("Gus", 2);
     assert.deepEqual([told().length, told().includes(joss)], [2, true]);
     assert.match(words("Bea"), /now with Ines Varga instead of Joss Amin\. The time has not changed\./);
     assert.match(words("Cy"), /now with Ines Varga instead of Joss Amin\. The time has changed too\./);
@@ -121,6 +124,9 @@ contract(["TEAM-001", "AGENT-001", "NOTIFY-001"], "an agent runs a second person
     await write("event.disable", { id: other });
     for (const [name, startAt] of [["Gus", at(54)], ["Eli", at(55)]]) await write("bookings.reschedule", give(await find(name, "joss"), startAt));
     await write("people.remove", { person: second.id });
+    // A client of an old visit is still heard, but not by the one who left.
+    await wrote("Ada", 3);
+    assert.deepEqual([told().length, told().filter(to => to === joss).length], [3, 1]);
     const front = async () => (await (await r.request(`${r.origin}/`)).text()).match(/href="\/book[^"]*"/g) ?? [];
     assert.deepEqual(await front(), ['href="/book/clinic/visit"', 'href="/book/ines"'], "the front page leads to what can be booked, and to nobody who left");
     const left = async handle => (await (await r.request(`${r.origin}/api/public/home/people?closed=${handle}`)).json()).left;
