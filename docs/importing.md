@@ -237,7 +237,15 @@ newer visits. Each writes to the clients who booked with it.
 
 You can go back for as long as the old account is open.
 
-1. Turn the event types off in Dial, and capture and settle once more.
+1. Stop new bookings in Dial, but leave the event types on. Take out every weekly
+   hour they use: **Your hours**, **Other hours**, and the hours of each event type
+   that has its own. Under **Dates that differ**, take out each single date you
+   opened. Switch alternative requests off too, or requests still come in. Then see
+   that each page offers no time. A client who has a visit in Dial can still open
+   their link, cancel and write to you, and still gets their reminders; only a new
+   time is not on offer. If you turn an event type off instead, a client who tries to
+   move their visit reads that their link is not valid. Now capture and settle once
+   more.
 2. A visit booked in Dial, or moved in Dial, stays in Dial until it is over: its
    client has Dial's mail, link and reminders. Close that time in the old scheduler
    without entering the client there, or two services will write to them. If you
