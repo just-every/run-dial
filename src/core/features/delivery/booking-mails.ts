@@ -29,6 +29,10 @@ export type BookingMailDetails = {
   payment?: { amount: string; reference: string; businessName?: string; kind?: "payment" | "deposit" | "setup"; tax?: string; balance?: string; balanceDueAt?: string; balanceUrl?: string; policy?: string[]; notes?: string[] };
 };
 
+/** The payment lines of one mail, apart from its words: a business's own words go out with the same lines. */
+export type MailMoney = { facts: BrandedMailFact[]; actions: BrandedMailAction[] };
+const withMoney = (facts: BrandedMailFact[], actions: BrandedMailAction[] = []): { money?: MailMoney } => facts.length ? { money: { facts, actions } } : {};
+
 /** A title that already says whom the visit is with is not told so again. A name inside another word, as Pat is in
  * "New patient visit", says nothing. */
 const titleWithHost = ({ eventTitle, hostName }: Pick<BookingMailDetails, "eventTitle" | "hostName">) => {
@@ -63,6 +67,7 @@ const paymentText = (input: BookingMailDetails & { recipientRole?: "invitee" | "
   ...(input.payment.balanceUrl && input.recipientRole === "invitee" ? [`\nPay the balance: ${input.payment.balanceUrl}`] : []),
   ...(input.payment.policy?.length ? [`\nCancellation policy: ${input.payment.policy.join(" ")}`] : []),
 ].join("") : "";
+const balanceAction = (payment: BookingMailDetails["payment"]): BrandedMailAction[] => payment?.balanceUrl ? [{ label: "Pay the balance", href: payment.balanceUrl }] : [];
 // A change keeps what was paid; a cancellation states what Dial did about the money under the booking's policy.
 const changeFacts = (input: BookingMailDetails & { recipientRole?: "invitee" | "operator" }): BrandedMailFact[] => input.payment ? [{ label: paymentLabel(input.payment), value: paymentLine(input.payment) }, ...(input.payment.balance ? [{ label: "Balance", value: balanceLine(input) }] : []), { label: "Refunds and fees", value: input.payment.notes?.join(" ") || "What was paid carries over to the new time." }] : [];
 const changeLines = (input: BookingMailDetails & { recipientRole?: "invitee" | "operator" }) => input.payment ? [`${paymentLabel(input.payment)}: ${paymentLine(input.payment)}`, ...(input.payment.balance ? [`Balance: ${balanceLine(input)}`] : []), input.payment.notes?.join(" ") || "What was paid carries over to the new time."] : [];
@@ -88,7 +93,7 @@ export function bookingConfirmationMail(input: BookingMailDetails & {
   answers: Array<{ label: string; value: string }>;
 }) {
   if (input.recipientRole === "invitee" && !input.manageUrl) throw new TypeError("Invitee confirmation requires its manage capability");
-  if (input.recipientRole === "invitee" && input.confirmationLanguage === "es") return spanishConfirmationMail({ ...input, manageUrl: input.manageUrl!, renderedLocation: locationText(input), joinUrl: bookingJoinUrl(input), paymentFacts: paymentFacts(input), paymentText: paymentText(input) });
+  if (input.recipientRole === "invitee" && input.confirmationLanguage === "es") return { ...spanishConfirmationMail({ ...input, manageUrl: input.manageUrl!, renderedLocation: locationText(input), joinUrl: bookingJoinUrl(input), paymentFacts: paymentFacts(input), paymentText: paymentText(input) }), ...withMoney(paymentFacts(input), balanceAction(input.payment)) };
   const location = locationText(input);
   const timeFacts = bookingTimeFacts(input);
   const facts: BrandedMailFact[] = [
@@ -106,7 +111,8 @@ export function bookingConfirmationMail(input: BookingMailDetails & {
     actions.push({ label: "Manage booking", href: input.manageUrl });
     actions.push({ label: "Add to calendar", href: inviteeCalendarUrl(input.manageUrl) });
   }
-  if (input.recipientRole === "invitee" && input.payment?.balanceUrl) actions.push({ label: "Pay the balance", href: input.payment.balanceUrl });
+  const payBalance = input.recipientRole === "invitee" ? balanceAction(input.payment) : [];
+  actions.push(...payBalance);
   const answerText = input.answers.length ? `\n\nAnswers:\n${input.answers.map(({ label, value }) => `${label}: ${value}`).join("\n")}` : "";
   const joinText = bookingJoinUrl(input) ? `\n\nJoin session: ${bookingJoinUrl(input)}` : "";
   const summary = `${titleWithHost(input)}\n${timeFactsText(timeFacts)}\nDuration: ${input.durationMinutes} minutes${paymentText(input)}\nLocation: ${bookingLocationLabel(input)}: ${location}${input.recipientRole === "operator" ? `\nCalendar setup: ${calendarStatus(input.calendarState)}.` : ""}`;
@@ -121,7 +127,7 @@ export function bookingConfirmationMail(input: BookingMailDetails & {
     facts,
     actions,
   };
-  return { text, html: renderBrandedMail(confirmationLayout), confirmationLayout };
+  return { text, html: renderBrandedMail(confirmationLayout), confirmationLayout, ...withMoney(paymentFacts(input), payBalance) };
 }
 
 export function bookingLinkReadyMail(input: BookingMailDetails & { manageUrl: string; meetingUrl: string }) {
@@ -236,7 +242,7 @@ export function bookingChangeHtml(input: BookingMailDetails & {
     facts,
     actions,
   });
-  return { text, html };
+  return { text, html, ...withMoney(changeFacts(input)) };
 }
 
 export function bookingCancellationMail(input: BookingMailDetails & {
@@ -284,7 +290,7 @@ export function bookingCancellationMail(input: BookingMailDetails & {
     paragraphs: reasonLines,
     facts,
   });
-  return { subject: `Booking cancelled: ${input.eventTitle}`, text, html };
+  return { subject: `Booking cancelled: ${input.eventTitle}`, text, html, ...withMoney(moneyFacts) };
 }
 
 export function bookingJoinUrl(input: Pick<BookingMailDetails, "locationType" | "locationValue" | "meetingUrl">) {

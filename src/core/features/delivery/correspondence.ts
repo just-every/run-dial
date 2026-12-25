@@ -1,4 +1,5 @@
 import { appendInvitationManageLink, defaultCorrespondenceTemplates, renderCalendarCorrespondence, renderMailCorrespondence } from "../../shared/correspondence";
+import type { MailMoney } from "./booking-mails";
 import type { MailBrand } from "./mail-brand";
 import { formatTimeRange } from "./booking-mail-times";
 import { inviteeCalendarUrl, renderBrandedMail } from "./branded-layout";
@@ -35,7 +36,10 @@ function templatedMail(payload: Record<string, unknown>, kind: "confirmation" | 
   const handover = kind === "reschedule" && typeof payload.personChanged === "string" ? payload.personChanged : undefined;
   const message = renderMailCorrespondence(handover ? handoverConfig(data) : data.config, kind, values, { questions: data.questions });
   if (handover) message.text = `${handover}\n\n${message.text}`;
-  const calendarUrl = inviteeCalendarUrl(manageUrl);
-  const text = `${message.text}${message.text.includes(manageUrl) ? "" : `\n\nManage this booking: ${manageUrl}`}\nAdd to calendar: ${calendarUrl}`;
-  return { ...payload, ...message, text, manageUrl, html: renderBrandedMail({ brand, businessName: data.values["host name"], heading: message.subject, paragraphs: [message.text], actions: [{ label: "Manage booking", href: manageUrl }, { label: "Add to calendar", href: calendarUrl }] }) };
+  const calendarUrl = inviteeCalendarUrl(manageUrl), money = payload.money as MailMoney | undefined;
+  // The words are the business's own. The sums, the refund rule and the private links are Dial's, and always go with them.
+  const paid = money ? `\n\n${[...money.facts.map(({ label, value }) => `${label}: ${value}`), ...money.actions.map(({ label, href }) => `${label}: ${href}`)].join("\n")}` : "";
+  const text = `${message.text}${paid}${message.text.includes(manageUrl) ? "" : `\n\nManage this booking: ${manageUrl}`}\nAdd to calendar: ${calendarUrl}`;
+  return { ...payload, ...message, text, manageUrl, html: renderBrandedMail({ brand, businessName: data.values["host name"], heading: message.subject, paragraphs: [message.text], facts: money?.facts,
+    actions: [{ label: "Manage booking", href: manageUrl }, { label: "Add to calendar", href: calendarUrl }, ...money?.actions ?? []] }) };
 }

@@ -190,6 +190,8 @@ export type BookingEmail = {
   subject: string;
   text: string;
   html?: string;
+  /** The payment lines in it, for a mail that goes out in a business's own words. */
+  money?: import("../delivery/mail").MailMoney;
   mailTemplate?: BookingCancellationTemplate;
   replyTo?: string;
   attachments?: MailAttachment[];
