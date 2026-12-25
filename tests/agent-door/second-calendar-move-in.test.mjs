@@ -47,6 +47,9 @@ contract(["TEAM-001", "DATA-003", "AGENT-001"], "each person's saved schedule mo
     const swapped = await call("move_in.preview", { files: saved("tomas", "Tomas", [cy]), person: "ines" });
     assert.equal(errorCode(swapped), "move_in_refused", "a catch-up stays with the person the account moved in for"); assert.match(JSON.stringify(swapped), /moved in for Tomas Okoro/);
 
+    const early = await call("move_in.undo", { jobId: his.jobId, fingerprint: his.fingerprint, idempotency_key: randomUUID() });
+    assert.equal(errorCode(early), "move_in_refused"); assert.match(JSON.stringify(early), /Undo every later catch-up of this old account first/);
+    assert.deepEqual(await people("tomas"), ["Cy", "Dee"], "a first move is not taken out from under its catch-up");
     await until("move_in.undo", "undone", (await ok("move_in.status", {})).jobs.find(job => job.mode === "catch_up" && job.jobId !== his.jobId && job.state === "completed"));
     assert.deepEqual(await people("tomas"), ["Cy", "Dee"]);
     assert.ok(tomas.id);
