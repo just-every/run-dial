@@ -40,7 +40,9 @@ export async function wireJourney(t, feature) {
     child.stdout.on("data", chunk => { log += chunk; }); child.stderr.on("data", chunk => { log += chunk; });
     child.on("error", reject); child.on("exit", code => code === 0 ? done(log) : reject(new Error(log)));
   });
-  const native = ["webhooks", "confirmation-locale", "google-duplicate-recovery"].includes(feature);
+  // `wrangler dev` puts a proxy in front of the Worker. A POST the proxy sends on a pooled connection as the Worker
+  // closes it, after five idle seconds, answers 500 without reaching Dial. The native runtime has no such proxy.
+  const native = ["webhooks", "confirmation-locale", "google-duplicate-recovery", "approval", "approval-meet", "approval-access"].includes(feature);
   if (!native) await run(["pnpm", "exec", "wrangler", "d1", "migrations", "apply", "dial-booking-wire-test", "--local", "--persist-to", state, "--config", config]);
   const microsoft = ["microsoft", "calendar-correspondence-microsoft"].includes(feature) ? ["--var", "CALENDAR_PROVIDER:microsoft", "--var", "MICROSOFT_OAUTH_CLIENT_ID:synthetic-dial-801-client", "--var", "MICROSOFT_OAUTH_CLIENT_SECRET:synthetic-dial-802-secret"] : [];
   if (native) {
