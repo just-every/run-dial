@@ -5175,7 +5175,7 @@
       "executable": false
     },
     "scripts/lifecycle/runtime.mjs": {
-      "sha256": "7b239e555323617ce2e4ae9cc849b1a04e69c769a6fdcdf54a0526c9bcf30100",
+      "sha256": "577d55566925f33c89abc3cdcf52a78c0b8aedd42885e72e8b9ebb39b21b2b91",
       "executable": false
     },
     "scripts/local/archive-input.mjs": {
