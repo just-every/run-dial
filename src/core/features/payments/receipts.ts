@@ -45,6 +45,23 @@ export function receiptStatements(db: D1Database, booking: ReceiptBooking, payme
   });
 }
 
+/** PAY-003: the client hears once that Stripe confirmed a refund. It runs right after the statement that settles the
+ * refund, so a repeated event queues nothing. A cancellation letter still waiting says it instead: its sums are read
+ * when it is sent. */
+export function refundMailStatements(db: D1Database, booking: ReceiptBooking, refund: { id: string; ref: string; amountCents: number; currency: Currency }, businessName: string): D1PreparedStatement[] {
+  if (noAddress(booking.inviteeEmail)) return [];
+  const now = nowIso(), amount = `${formatMoney(refund.amountCents, refund.currency)} refunded`, when = `${booking.eventTitle} · ${instant(booking.startAt, booking.inviteeTimezone)}`;
+  const intro = `${businessName} refunded ${formatMoney(refund.amountCents, refund.currency)} to the card or account you paid with. Your bank may take a few days to show it.`;
+  const text = [intro, `Stripe reference: ${refund.ref}`, `Booking: ${when}`, ...(booking.manageUrl ? [`View your booking: ${booking.manageUrl}`] : [])].join("\n");
+  const html = renderBrandedMail({ businessName, heading: "Refund", intro, facts: [{ label: "Refund", value: amount }, { label: "Stripe reference", value: refund.ref }, { label: "Booking", value: when }],
+    actions: booking.manageUrl ? [{ label: "View your booking", href: booking.manageUrl }] : [] });
+  const email = { messageKind: "receipt", to: booking.inviteeEmail, recipientRole: "invitee", subject: `Refund: ${formatMoney(refund.amountCents, refund.currency)} from ${businessName}`, text, html };
+  return [db.prepare(`INSERT INTO delivery_outbox (id, kind, idempotency_key, booking_id, occurrence_id, request_id, payload_json, state, attempts, next_attempt_at, created_at, updated_at)
+    SELECT ?, 'mail_send', ?, ?, NULL, NULL, ?, 'pending', 0, ?, ?, ? WHERE changes() = 1 AND NOT EXISTS (SELECT 1 FROM delivery_outbox WHERE booking_id = ? AND state = 'pending'
+      AND json_extract(payload_json, '$.messageKind') = 'cancellation' AND json_extract(payload_json, '$.recipientRole') = 'invitee' AND json_type(payload_json, '$.wireMail') IS NULL) ON CONFLICT(idempotency_key) DO NOTHING`)
+    .bind(createId(), `booking:${booking.id}:refund:${refund.id}:invitee`, booking.id, JSON.stringify(email), now, now, now, booking.id)];
+}
+
 /** The booking and recipients a later payment's receipt goes to, read when the payment settles. */
 export async function receiptAudience(db: D1Database, bookingId: string) {
   const booking = await db.prepare(`SELECT b.id, b.invitee_name AS inviteeName, b.invitee_email AS inviteeEmail, b.event_title AS eventTitle, o.start_at AS startAt, b.host_timezone AS hostTimezone, b.invitee_timezone AS inviteeTimezone

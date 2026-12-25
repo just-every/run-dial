@@ -13,7 +13,7 @@ import type { BookingPayment, PaymentsRepository } from "./repository";
 import { StripeApi, StripeApiError } from "./stripe-api";
 import type { TermsSnapshot } from "./terms";
 import { balanceTaxCents } from "../../shared/payment-terms";
-import { receiptAudience, receiptStatements, type ReceiptKind } from "./receipts";
+import { receiptAudience, receiptStatements, refundMailStatements, type ReceiptKind } from "./receipts";
 import { hostRefund, type HostCancellation, type HostRefundOutcome } from "./host-cancellation";
 import { staleAfterMs, voidAtStripe } from "./cancellation-voids";
 import { withoutDelayedMethods } from "./checkout-params";
@@ -174,7 +174,7 @@ export class MoneyService {
         if (!movement.sourceRef) { await this.movements.fail(movement.id, "refund_source_missing"); return; }
         const refund = movement.processorRef ? await live.api.getRefund(movement.accountId, movement.processorRef) : await live.api.createRefund(movement.accountId, { payment_intent: movement.sourceRef, amount: String(movement.amountCents), "metadata[dial_movement_id]": movement.id, "metadata[dial_booking_id]": movement.bookingId }, `dial-movement-${movement.id}`);
         if (refund.amount !== movement.amountCents || refund.currency !== movement.currency || refund.payment_intent !== movement.sourceRef) return;
-        if (refund.status === "succeeded") await this.movements.succeed(movement.id, refund.id);
+        if (refund.status === "succeeded") await this.movements.succeed(movement.id, refund.id, await this.receipt(movement, refund.id));
         else if (["pending", "requires_action"].includes(refund.status)) await this.movements.pendingRefund(movement.id, refund.id);
         else await this.movements.fail(movement.id, `refund_${refund.status}`.replace(/[^a-z0-9_]/gi, "").slice(0, 80));
         return;
@@ -205,17 +205,19 @@ export class MoneyService {
     if (typeof object.id !== "string" || (movement.processorRef && object.id !== movement.processorRef) || object.amount !== movement.amountCents || object.payment_intent !== movement.sourceRef || object.currency !== movement.currency) return { kind: "rejected" as const };
     if (movement.status !== "pending") return { kind: "processed" as const };
     await this.movements.pendingRefund(movement.id, object.id);
-    if (object.status === "succeeded") await this.movements.succeed(movement.id, object.id);
+    if (object.status === "succeeded") await this.movements.succeed(movement.id, object.id, await this.receipt(movement, object.id));
     else if (["failed", "canceled"].includes(String(object.status))) await this.movements.fail(movement.id, `refund_${object.status}`);
     return { kind: "processed" as const };
   }
 
-  /** PAY-005: a settled charge's receipt, queued in the same batch that settles it. Fees carry no added tax. */
+  /** PAY-005: a settled charge's receipt, or the mail about a settled refund, queued in the same batch that settles it.
+   * Fees carry no added tax. */
   async receipt(movement: Movement, ref: string) {
     const audience = await receiptAudience(this.db, movement.bookingId);
     if (!audience) return [];
-    const settings = await this.money.settings({ bookingId: movement.bookingId });
-    return receiptStatements(this.db, audience.booking, { ref, kind: movement.kind as ReceiptKind, amountCents: movement.amountCents, currency: movement.currency, taxCents: movement.taxCents, taxSummary: movement.taxSummary, paidAt: nowIso() }, settings.businessName ?? settings.hostName ?? "Dial", audience.operators);
+    const settings = await this.money.settings({ bookingId: movement.bookingId }), businessName = settings.businessName ?? settings.hostName ?? "Dial";
+    if (movement.kind === "refund") return refundMailStatements(this.db, audience.booking, { id: movement.id, ref, amountCents: movement.amountCents, currency: movement.currency }, businessName);
+    return receiptStatements(this.db, audience.booking, { ref, kind: movement.kind as ReceiptKind, amountCents: movement.amountCents, currency: movement.currency, taxCents: movement.taxCents, taxSummary: movement.taxSummary, paidAt: nowIso() }, businessName, audience.operators);
   }
 
   private facts(bookingId: string) {

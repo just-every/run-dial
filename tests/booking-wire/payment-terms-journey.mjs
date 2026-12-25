@@ -245,7 +245,7 @@ assert.equal((await data(`/api/public/payments/balance/${balanceF}`)).state, "ca
 assert.equal((await (await call(`/api/public/payments/balance/${balanceF}`, {}, 410)).json()).error.code, "balance_link_closed", "the balance link opens no new Checkout");
 assert.equal(await invoiceRefusal(bookingF.id), "booking_cancelled", "a cancelled booking cannot be invoiced");
 const mailF = await cancelMail(bookingF.id, "synthetic-dial-person+frank@example.test");
-assert.ok(mailF.includes("refunds everything paid, $25.00 USD") && mailF.includes("No fee is charged") && mailF.includes("The balance is no longer due"), "the cancellation mail states the full refund, no fee and the void");
+assert.ok(/refunded: \$25\.00 USD/iu.test(mailF) && mailF.includes("No fee is charged") && mailF.includes("The balance is no longer due"), "the cancellation mail states the full refund, no fee and the void");
 // Captures racing cancellation are exercised below while the Session is still open at Stripe.
 checks.push("an operator cancelling a paid deposit booking refunds the $25 deposit in full once with no fee, expires the open balance Checkout and refuses the balance link and an invoice; the mail states the refund, no fee and the void");
 
@@ -261,14 +261,14 @@ snap = await state();
 assert.deepEqual(movementsOf(snap, bookingG.id), [["refund", "succeeded", 1000, "operator", null]]);
 assert.equal(snap.payment_movements.find(row => row.booking_id === bookingG.id).reason, "Preparation was already done");
 const mailG = await cancelMail(bookingG.id, "synthetic-dial-person+gina@example.test");
-assert.ok(mailG.includes("refunds $10.00 USD of the $25.00 USD paid") && mailG.includes("Reason: Preparation was already done"), "the mail states the amount refunded and the reason");
+assert.ok(/refunded: \$10\.00 USD of the \$25\.00 USD paid/iu.test(mailG) && mailG.includes("Reason: Preparation was already done"), "the mail states the amount refunded and the reason");
 const heldH = await hold("coaching", await slot("coaching", day(15)), "synthetic-dial-person+hana@example.test", "synthetic-dial-person+Hana Norefund", true);
 const { booking: bookingH } = await complete(heldH);
 const refundsBeforeH = calls(await state(), "/v1/refunds").length;
 await call(`/api/app/bookings/${bookingH.id}/cancel`, { refund: { amountCents: 0, reason: "Invitee asked to keep it as credit" } });
 snap = await state();
 assert.deepEqual([movementsOf(snap, bookingH.id), calls(snap, "/v1/refunds").length], [[], refundsBeforeH], "no refund reaches Stripe");
-assert.ok((await cancelMail(bookingH.id, "synthetic-dial-person+hana@example.test")).includes("refunds nothing of the $25.00 USD paid. Reason: Invitee asked to keep it as credit"));
+assert.match(await cancelMail(bookingH.id, "synthetic-dial-person+hana@example.test"), /nothing is refunded of the \$25\.00 USD paid.*Reason: Invitee asked to keep it as credit/iu);
 checks.push("an operator refunding less ($10 of $25) or nothing must give a reason, cannot exceed what was paid, refunds once on a repeated cancel, and the invitee's mail states the amount and the reason");
 
 // The host's calendar deletion and an expired host reschedule request refund in full, once, by Dial's policy.
@@ -280,7 +280,7 @@ await data("/wire/delete", { id: eventI }); await data("/wire/delete", { id: eve
 snap = await state();
 assert.equal(snap.bookings.find(row => row.id === bookingI.id).state, "cancelled");
 assert.deepEqual(movementsOf(snap, bookingI.id), [["refund", "succeeded", 2500, "policy", null]], "a calendar deletion refunds the deposit once");
-assert.ok((await cancelMail(bookingI.id, "synthetic-dial-person+iris@example.test")).includes("refunds everything paid, $25.00 USD"));
+assert.match(await cancelMail(bookingI.id, "synthetic-dial-person+iris@example.test"), /refunded: \$25\.00 USD/iu);
 const heldJ = await hold("coaching", await slot("coaching", day(17)), "synthetic-dial-person+jules@example.test", "synthetic-dial-person+Jules Expiry", true);
 const { booking: bookingJ } = await complete(heldJ);
 await deliver();
@@ -359,7 +359,9 @@ await probe("pending refund and later failure", async () => {
   assert.ok(movement.processor_ref, "a pending refund retains its processor reference");
   assert.equal((await data(`/api/app/bookings/${booking.id}/money`)).money.ledger.refundedCents, 0);
   assert.equal((await data(`/api/public/manage/${manage}`)).payment.refundedCents, 0, "the receipt reports no refund before completion");
-  assert.ok((await cancelMail(booking.id, held.payload.email)).includes("refund request"), "cancellation mail distinguishes a request from a completed refund");
+  const asked = await cancelMail(booking.id, held.payload.email);
+  assert.match(asked, /refund request.*\$25\.00 USD.*not confirmed/iu, "cancellation mail distinguishes a request from a completed refund");
+  assert.doesNotMatch(asked, /refunded: /iu);
   const refund = JSON.parse(current.wire_stripe_objects.find(row => row.id === movement.processor_ref).payload);
   const failed = stripeEvent("refund.failed", { ...refund, status: "failed", failure_reason: "lost_or_stolen_card" });
   await webhook(stripeEvent("refund.failed", { ...refund, status: "failed" }, "acct_someoneelse"), 401);
@@ -367,6 +369,18 @@ await probe("pending refund and later failure", async () => {
   const after = (await data(`/api/app/bookings/${booking.id}/money`)).money;
   assert.deepEqual(after.movements.filter(row => row.kind === "refund").map(row => [row.status, row.failureCode]), [["failed", "refund_failed"]]);
   assert.equal(after.ledger.refundedCents, 0);
+  // A letter that could only say "requested" is followed by one mail when Stripe confirms, however often it says so.
+  const later = await complete(await hold("coaching", await slot("coaching", day(21)), "synthetic-dial-person+6@example.test", "synthetic-dial-person+6", true));
+  await call(`/api/app/bookings/${later.booking.id}/cancel`, {});
+  assert.match(await cancelMail(later.booking.id, "synthetic-dial-person+6@example.test"), /refund request/iu);
+  const wired = await state(), ref = wired.payment_movements.find(row => row.booking_id === later.booking.id && row.kind === "refund").processor_ref;
+  const confirmed = { ...JSON.parse(wired.wire_stripe_objects.find(row => row.id === ref).payload), status: "succeeded" };
+  await webhook(stripeEvent("refund.updated", confirmed)); await webhook(stripeEvent("refund.updated", confirmed));
+  await deliver(); await deliver();
+  const told = async id => bookingMail(await state(), id).filter(mail => /^Refund:/.test(mail.subject)).map(textBody);
+  const [mail, ...more] = await told(later.booking.id);
+  assert.ok(mail?.includes("$25.00 USD") && mail.includes(ref) && !more.length, "the confirmed refund is told once");
+  assert.deepEqual(await told(booking.id), [], "a failed refund is never told as done");
 });
 await data("/wire/control", { name: "stripe-refund-pending", value: 0 });
 await probe("transient refund response recovers once", async () => {
@@ -446,6 +460,7 @@ await call(`/api/public/manage/${manageE}/cancel`, {});
 snap = await state();
 assert.deepEqual(snap.payment_movements.filter(row => row.booking_id === bookingE.id).map(row => [row.kind, row.status, row.failure_code]), [["refund", "failed", "stripe_deauthorized"]]);
 assert.equal(calls(snap, "/v1/refunds").length, refundsBefore, "nothing reaches Stripe");
+assert.match(await cancelMail(bookingE.id, "synthetic-dial-person+erin@example.test"), /refund of \$25\.00 USD did not go through/iu);
 assert.equal(snap.payment_movements.filter(row => row.booking_id === bookingB.id && row.kind === "refund").length, 0, "a refused refund records nothing");
 checks.push("after Stripe deauthorizes Dial, a host refund is refused with payments_unavailable/stripe_deauthorized and records nothing; an invitee's free-window refund is recorded failed with that reason and never reaches Stripe");
 

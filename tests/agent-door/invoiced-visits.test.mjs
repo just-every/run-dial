@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { contract } from "../contract.mjs";
-import { age, connectStripe, hold, moneyRuntime, pay, twoServices } from "./money-week.mjs";
+import { age, connectStripe, hold, mailsTo, moneyRuntime, pay, twoServices } from "./money-week.mjs";
 
 const reference = id => `dial-visit-${id}`;
 const path = id => `/api/app/bookings/${id}`;
@@ -42,7 +42,7 @@ const other = (page, id) => page.others.find(row => row.bookingId === id);
 contract(["BOOK-004", "BOOK-011", "PAY-003", "PAY-005", "PAY-008"], "a Dial invoice stays with one visit through a move, payment, refund or void and never becomes a second bill", async () => {
   const r = await moneyRuntime();
   try {
-    const { book, move, issue, read, attend, receipt, review, effects } = await salon(r);
+    const { book, move, issue, read, attend, review, effects } = await salon(r);
     const open = await book("Open"), paid = await book("Paid"), cancelled = await book("Cancelled"), plain = await book("Plain");
     const original = (await issue(open)).invoice;
     const beforeMove = other(await read(), open);
@@ -90,10 +90,32 @@ contract(["BOOK-004", "BOOK-011", "PAY-003", "PAY-005", "PAY-008"], "a Dial invo
     await check("part_refunded", "20.00");
     await refund(4000);
     await check("refunded", "60.00");
-    await receipt(open, "30");
+    // The client hears of each refund Dial made, once. A cancelled visit's letter says what happened to its money itself.
+    const letters = async (name, subject, count) => {
+      const found = () => mailsTo(r, `${name}@example.invalid`).filter(mail => mail.startsWith(subject));
+      for (let tries = 0; tries < 20 && found().length < count; tries++) await r.scheduled();
+      assert.equal(found().length, count, `${subject} to ${name}`);
+      return found();
+    };
+    const [part, rest] = await letters("paid", "Refund:", 2);
+    assert.ok(part.includes("$15.00 USD") && part.includes(local.processorRef) && rest.includes("$40.00 USD"), part);
+    assert.match((await letters("cancelled", "Booking cancelled", 1))[0], /invoice is void/u);
+    const kept = await book("Kept"), whole = await book("Whole");
+    for (const id of [kept, whole]) await r.stripeSays("invoice.paid", await r.stripe.payInvoice((await issue(id)).invoice.id));
+    const [, token] = (await letters("kept", "Confirmed", 1))[0].match(/\/manage\/([\w-]+)/u);
+    await r.client(`/api/public/manage/${token}/cancel`, {});
+    await r.owner(`${path(whole)}/cancel`, { reason: "Closed for the day" });
+    const [keptLetter] = await letters("kept", "Booking cancelled", 1), [wholeLetter] = await letters("whole", "Booking cancelled", 1);
+    assert.doesNotMatch(keptLetter, /nothing (is charged|was paid)|Refunded/u);
+    assert.match(keptLetter, /\$60\.00 USD paid.*no automatic refund/su);
+    assert.match(wholeLetter, /Refunded: \$60\.00 USD/u);
+    assert.doesNotMatch(wholeLetter, /not confirmed/u);
+    await letters("whole", "Refund:", 0);
+    const noted = await r.agent("desk_money.record", { id: open, amount: "30", currency: "USD", method: "cash", paidOn: day(-1) }, "desk-money");
+    assert.match(noted.next ?? "", /invoice.*60\.00 USD.*can still be paid/u);
     const before = await effects();
-    assert.equal(before.invoices, 3);
-    assert.equal(before.invoicesMailed, 3);
+    assert.equal(before.invoices, 5);
+    assert.equal(before.invoicesMailed, 5);
     const replay = await issue(open);
     assert.equal(replay.reused, true);
     assert.deepEqual(replay.invoice, original);
