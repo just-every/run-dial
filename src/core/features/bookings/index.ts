@@ -2,6 +2,7 @@ export { opportunityBookings } from "./opportunities";
 export { nativeHostBooking } from "./delegation";
 export { deskPhone, phonesOf } from "./desk-client";
 export { bookingChanges } from "./changes";
+export { cancellationMoney } from "./cancellation-money";
 export { BookingsRepository } from "./repository";
 export { CalendarDeletionProbesRepository } from "./deletion-probes";
 export { bookingOperatorRoutes } from "./routes";

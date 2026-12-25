@@ -19,6 +19,7 @@ Moving from Calendly to Dial and back is safer for a company with several people
 - Colleagues whose old accounts share an event type or a visit can both move in. Later visits go to the person whose account they come from.
 - A move with about 200 visits or more no longer says that its last step was refused, and one yes takes a large move back out completely.
 - An undo leaves an event type that you gave a price, payment terms, a team or a workflow since the move, and names it. Catch-ups come out newest first.
+- To go back, the guide now takes out your bookable hours and leaves the event types on, so clients keep a link that works.
 - The day to close the old scheduler also counts classes and other visits that Dial does not hold.
 - Answers to choice questions arrive in the client's words.
 

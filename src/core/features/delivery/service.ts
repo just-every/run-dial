@@ -14,7 +14,7 @@ import { discardRequestBody, providerCallbackMaxBytes, readLimitedBody } from ".
 import type { OperatorNotificationCommand } from "../../platform/operator-notification-boundary";
 import { isOperatorNotification } from "./operator-mail";
 import { bookingCancellationMail, type BookingCancellationTemplate } from "./booking-mails";
-import { cancellationMoney } from "../bookings/cancellation-money";
+import { cancellationMoney } from "../bookings";
 import type { BookingMoney } from "../payments";
 import { escapeHtml, inviteeCalendarUrl, renderBrandedMail, validateMailUrl, type BrandedMailInput } from "./branded-layout";
 import { hashToken } from "../../platform/auth/tokens";
