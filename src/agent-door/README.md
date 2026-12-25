@@ -462,14 +462,16 @@ steps 1 to 4 on 0.5.33.
    unconfirmed or being voided.
 3. Finish every move and every undo you started. 0.5.32 stops halfway through taking out a
    move of about 50 records or more. Wake the reminders you rested, or move those visits:
-   0.5.32 keeps them held and cannot wake them.
+   0.5.32 keeps them held, cannot wake them and lists them as failed. Do not press
+   **Retry delivery** on one there, because that mails it to the client.
 4. Wait until no mail is queued, then make a backup.
 5. Restore signed 0.5.32 on the same store and list the tools again.
 
 Do not press an invoice a second time on 0.5.32 after an error, and check Stripe before you
 cancel a visit with an invoice there. A cancellation letter can again call a refund or a
 withdrawn invoice done before Stripe says so. A later capture there does not bring in a
-payment made at the old service since the move.
+payment made at the old service since the move. Do not undo a capture there that brought
+one in: 0.5.32 says that it is undone and leaves the payment on the visit.
 
 To come back, settle waiting requests, restore 0.5.33 and list the tools again. Look up each
 unconfirmed invoice from its booking page. An undo that stopped halfway goes on.
