@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { contract } from "../contract.mjs";
+import { autonomousPolicy } from "../../modules/agent-door/conformance/crypto.mjs";
 import { ERROR, errorCode } from "../../modules/agent-door/conformance/protocol.mjs";
 import { write } from "./capacity-fixture.mjs";
 import { eventInput, profile } from "./native-owner.mjs";
@@ -75,5 +76,13 @@ contract("NOTIFY-009", "a refused message template says what is wrong with each 
     const { slots } = await r.client(`/api/public/book/salon/free/availability?week=${ada.startAt.slice(0, 10)}`);
     await ok("bookings.create", write({ eventTypeId: free, startAt: slots.at(-1).startAt, inviteeTimezone: "UTC", name: "Cy", email: "cy@example.invalid", answers: {} }), "book");
     assert.doesNotMatch((await letter("cy@example.invalid", "See you soon, Cy.")).plain, /paid|refund|policy/iu);
+
+    // Words that cannot be saved are refused before anybody is asked for a yes to them.
+    await ok("delivery.check", write({}));
+    await ok("event.publish", write({ id }));
+    await r.adopt({ ...autonomousPolicy(), rules: [...autonomousPolicy().rules, { id: "live", class: "live", do: "approval", approver: ["sponsor"], wait: "P30D" }] });
+    const early = await save({ confirmationSubject: "Booked: {event_name}" });
+    assert.equal(errorCode(early), "invalid_template", JSON.stringify(early.result ?? early));
+    assert.ok((await save({ confirmationSubject: "Booked: {event name}" })).result._meta["com.runeditrun/approval"].id);
   } finally { await r.close(); }
 });
