@@ -32,6 +32,31 @@ export default { ...app, async fetch(request, env, context) {
 } };`,
 }));
 
+/** How many D1 queries the request before took. Cloudflare ends one at 1,000; the local rig does not. */
+export const countingBuild = () => wrappedBuild(app => ({
+  "entry.mjs": `import app from "${app}";
+export * from "${app}";
+let queries = 0;
+const plain = Symbol("statement");
+const counted = statement => new Proxy(statement, { get(target, key) {
+  if (key === plain) return target;
+  if (key === "bind") return (...values) => counted(target.bind(...values));
+  const own = target[key];
+  return typeof own === "function" ? (...args) => { queries++; return own.apply(target, args); } : own;
+} });
+const counting = db => new Proxy(db, { get(target, key) {
+  if (key === "prepare") return sql => counted(target.prepare(sql));
+  if (key === "batch") return statements => { queries += statements.length; return target.batch(statements.map(item => item[plain])); };
+  const own = target[key];
+  return typeof own === "function" ? own.bind(target) : own;
+} });
+export default { ...app, async fetch(request, env, context) {
+  if (new URL(request.url).pathname === "/__queries") return Response.json(queries);
+  queries = 0;
+  return app.fetch(request, { ...env, DB: counting(env.DB) }, context);
+} };`,
+}));
+
 /** One statement that a test can have land between the door's decision on the next call and that call's own write,
  * which is where another caller's change lands when two of them meet. */
 export const meetingBuild = () => wrappedBuild(app => ({

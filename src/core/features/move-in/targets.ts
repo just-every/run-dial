@@ -165,7 +165,9 @@ export const importTargets:D1TargetAdapter={
   const besides=`SELECT event_type_id AS id,'event_type_prices' AS source FROM event_type_prices UNION SELECT event_type_id,'event_type_payment_terms' FROM event_type_payment_terms UNION SELECT event_type_id,'team_event_types' FROM team_event_types UNION SELECT event_type_id,'workflow_rules' FROM workflow_rules WHERE removed_at IS NULL`;
   const set=(await db.prepare(`${besides} ORDER BY id,source`).all<{id:string;source:string}>()).results;
   guards.push({sql:`(SELECT json_group_array(id||source) FROM (${besides} ORDER BY id,source))=?`,params:[JSON.stringify(set.map(row=>row.id+row.source))]});
-  for(const effect of effects){const {targetKind:kind,targetId:id}=effect.expected;const current=held.get(`${kind}:${id}`);observations.push({effectId:effect.provenance.id,current:current??null,entity:{table:Object.keys(groups[kind])[0],recordId:id}});guards.push(...this.matchesParts!(current??null,destination,kind,id));
+  for(const effect of effects){const {targetKind:kind,targetId:id}=effect.expected;const current=held.get(`${kind}:${id}`);
+   // The parts hold the whole record in the same transaction. Without a guard of its own the kit would check it all once more, and 400 bookings pass D1's query limit.
+   const parts=this.matchesParts!(current??null,destination,kind,id);observations.push({effectId:effect.provenance.id,current:current??null,entity:{table:Object.keys(groups[kind])[0],recordId:id},guard:parts[0]});guards.push(...parts);
    if(kind==='event'){
     const rows=(await db.prepare('SELECT id FROM bookings WHERE event_type_id=? ORDER BY id').bind(id).all<{id:string}>()).results;
     guards.push({sql:'(SELECT json_group_array(id) FROM (SELECT id FROM bookings WHERE event_type_id=? ORDER BY id))=?',params:[id,JSON.stringify(rows.map(r=>r.id))]});

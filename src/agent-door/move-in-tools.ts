@@ -27,7 +27,7 @@ const saved = z.object({ jobId: z.string().min(1).max(100), fingerprint: z.strin
 const sensitive = (measure = 1) => ({ class: "sensitive" as const, facts: { measure, kind: "booking and customer records" } });
 /** Batches one apply call writes. A calendar of 27 records then takes two calls of about 430 of D1's 1,000 queries a request. */
 const batches = 8;
-/** An undo reads every record that is still in for each batch: 150 bookings take about 650 of those queries a call. */
+/** An undo checks every record that is still in for each batch: 60 bookings take about 360 of those queries a call, 500 about 840. */
 const undoBatches = 2;
 const upload = (args: Pick<z.output<typeof review>, "files">) => args.files.map(file => ({ name: file.name, bytes: new TextEncoder().encode(file.text) }));
 const agent = (ctx: ToolContext) => ({ id: ctx.person.id, agent: true as const });
