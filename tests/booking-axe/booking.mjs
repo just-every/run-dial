@@ -45,6 +45,12 @@ export async function bookingJourney(browser, origin, scans, errors, widths = [1
       await page.getByText("Checking current times…", { exact: true }).waitFor({ state: "hidden" });
       assert.equal(await page.getByLabel("View in timezone", { exact: true }).inputValue(), "Australia/Brisbane");
       assert.equal(await page.getByRole("button", { name: "Confirm reschedule", exact: true }).count(), 0, "no confirm before choosing an offered slot"); await audit("manage-error");
+      // A week with nothing free lets the client write to the host; a week with free times does not ask.
+      const contact = page.getByRole("region", { name: "Contact the host", exact: true }), times = "**/reschedule/availability?*";
+      assert.equal(await contact.count(), 0);
+      await page.route(times, async route => { const response = await route.fetch(); await route.fulfill({ response, json: { ...await response.json(), slots: [], rankedSlots: [], recommendations: [] } }); });
+      await page.getByRole("button", { name: "Next week", exact: true }).click(); await contact.waitFor(); await audit("manage-empty-week");
+      await page.unroute(times); await page.getByRole("button", { name: "Previous week", exact: true }).click(); await contact.waitFor({ state: "detached" });
       const endpoint = await (await page.request.get(`${origin}/api/public/manage/${token}/reschedule/availability?inviteeTimezone=Australia%2FBrisbane`)).json(); assert.ok(endpoint.slots.length);
       const actual = []; const days = page.locator(".pb-picker-day");
       for (let day = 0; day < await days.count(); day++) { await days.nth(day).click(); actual.push(...await page.locator(".pb-slot-button").evaluateAll(elements => elements.map(el => el.dataset.startAt))); }
