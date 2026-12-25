@@ -27,8 +27,8 @@ const saved = z.object({ jobId: z.string().min(1).max(100), fingerprint: z.strin
 const sensitive = (measure = 1) => ({ class: "sensitive" as const, facts: { measure, kind: "booking and customer records" } });
 /** Batches one apply call writes. A calendar of 27 records then takes two calls of about 430 of D1's 1,000 queries a request. */
 const batches = 8;
-/** An undo checks every record that is still in for each batch: 60 bookings take about 360 of those queries a call, 500 about 840. */
-const undoBatches = 2;
+/** An undo checks every record that is still in for each batch: with two, 60 bookings take about 360 of those queries a call and 400 about 890. */
+const undoBatches = (records: number) => records > 300 ? 1 : 2;
 const upload = (args: Pick<z.output<typeof review>, "files">) => args.files.map(file => ({ name: file.name, bytes: new TextEncoder().encode(file.text) }));
 const agent = (ctx: ToolContext) => ({ id: ctx.person.id, agent: true as const });
 
@@ -185,8 +185,8 @@ export function moveInTools(services: AppServices): ToolDefinition[] {
         return { target: { id: args.jobId, name: resourceText(current.host.sourceName) }, items: [`Remove up to ${progress(current).done} moved-in records`, "Keep records changed since"] };
       },
       async run(args, ctx) {
-        await job(args, ctx);
-        const result = await answered(moveIn.undo(args.jobId, agent(ctx), undoBatches),"Check dial.move_in.status. Undo a newer catch-up first.");
+        const { total } = progress(await job(args, ctx));
+        const result = await answered(moveIn.undo(args.jobId, agent(ctx), undoBatches(total)),"Check dial.move_in.status. Undo a newer catch-up first.");
         return { result: { jobId: args.jobId, state: result.job.state === "rolled_back" ? "undone" : result.job.state === "rolling_back" ? "undoing" : result.job.state, kept: (result.undo?.dispositions ?? []).filter(item => item.disposition === "retained").map(({ entity, reason }) => ({ entity, reason })) } };
       },
     }),

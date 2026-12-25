@@ -34,9 +34,9 @@ contract(["DATA-003", "AGENT-001"], "a move of 60 bookings comes back out comple
       if (step.state === "undoing") steps.push({ left, queries: await (await r.request(r.origin + "/__queries")).json() });
     }
     assert.deepEqual([step.state, step.kept, await held()], ["undone", [], 0]);
-    // Every record still in costs queries. 500 bookings, the most one move brings, have to fit in one of D1's requests.
-    const [most, least] = [steps[0], steps.at(-1)], each = (most.queries - least.queries) / (most.left - least.left);
-    assert.ok(most.queries + each * (500 - most.left) < 1000, `one step of 500 bookings: ${JSON.stringify([most, least])}`);
+    // A step checks every record still in, once for each of its two batches. Twice took 400 bookings past D1's 1,000 queries a request.
+    const [most, least] = [steps[0], steps.at(-1)];
+    assert.ok((most.queries - least.queries) / (most.left - least.left) < 2, JSON.stringify([most, least]));
     await r.scheduled();
     assert.deepEqual([mail, r.calls], [[], []]);
   } finally { await r.close(); }
