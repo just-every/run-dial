@@ -37,8 +37,8 @@ contract(["TEAM-001", "DATA-003", "AGENT-001"], "each person's saved schedule mo
     assert.ok((await free(bea.on)).includes(10), "her visit does not close his time");
 
     // Each account is caught up on its own. The other person's visits are neither missing nor forgotten.
-    await moveIn(saved("tomas", "Tomas", [cy, { ...dee, status: "cancelled" }]), "tomas");
-    await moveIn(saved("ines", "Ines", [ada, { ...bea, status: "cancelled" }]), "ines");
+    const older = await moveIn(saved("tomas", "Tomas", [cy, { ...dee, status: "cancelled" }]), "tomas");
+    const hers = await moveIn(saved("ines", "Ines", [ada, { ...bea, status: "cancelled" }]), "ines");
     const { openDifferences } = await ok("move_in.status", {});
     assert.deepEqual(openDifferences.map(item => [item.name, item.kind]).sort(), [["Bea", "cancelled"], ["Dee", "cancelled"]]);
 
@@ -47,10 +47,13 @@ contract(["TEAM-001", "DATA-003", "AGENT-001"], "each person's saved schedule mo
     const swapped = await call("move_in.preview", { files: saved("tomas", "Tomas", [cy]), person: "ines" });
     assert.equal(errorCode(swapped), "move_in_refused", "a catch-up stays with the person the account moved in for"); assert.match(JSON.stringify(swapped), /moved in for Tomas Okoro/);
 
-    const early = await call("move_in.undo", { jobId: his.jobId, fingerprint: his.fingerprint, idempotency_key: randomUUID() });
-    assert.equal(errorCode(early), "move_in_refused"); assert.match(JSON.stringify(early), /Undo every later catch-up of this old account first/);
-    assert.deepEqual(await people("tomas"), ["Cy", "Dee"], "a first move is not taken out from under its catch-up");
-    await until("move_in.undo", "undone", (await ok("move_in.status", {})).jobs.find(job => job.mode === "catch_up" && job.jobId !== his.jobId && job.state === "completed"));
+    await moveIn(saved("tomas", "Tomas", [cy]), "tomas");
+    for (const { jobId, fingerprint } of [his, older]) {
+      const early = await call("move_in.undo", { jobId, fingerprint, idempotency_key: randomUUID() });
+      assert.equal(errorCode(early), "move_in_refused"); assert.match(JSON.stringify(early), /Undo every later catch-up of this old account first/);
+    }
+    assert.deepEqual(await people("tomas"), ["Cy", "Dee"], "no move is taken out from under a later one");
+    await until("move_in.undo", "undone", hers);
     assert.deepEqual(await people("tomas"), ["Cy", "Dee"]);
     assert.ok(tomas.id);
   } finally { await r.close(); }

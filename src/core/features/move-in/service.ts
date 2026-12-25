@@ -111,8 +111,8 @@ export class MoveInService{
  }return this.read(id,session);}
  /** Take back a finished import, or discard one that has not finished; the kit keeps the two apart. */
  async undo(id:string,session:MoveInActor,maxBatches=1){const context={...importContext(this.db,session),maxBatches},{state}=await readD1ImportJob(id,context);
-  // A catch-up stands on its first move: taken out before it, its bookings hold an event type back, and the account cannot move in again.
-  if(!['undoing','undone','rolling_back','rolled_back'].includes(state)&&await this.db.prepare("SELECT 1 FROM move_in_captures c JOIN move_in_captures first ON first.source_handle=c.source_handle AND first.mode='first' JOIN ik_jobs j ON j.id=c.job_id WHERE first.job_id=? AND c.mode='catch_up' AND j.state NOT IN ('undone','rolled_back') LIMIT 1").bind(id).first())throw new Error('Undo every later catch-up of this old account first, the newest first. Nothing was changed.');
+  // A catch-up stands on every move of its account before it: with one of those taken out first, its bookings hold an event type back, and the account cannot move in again.
+  if(!['undoing','undone','rolling_back','rolled_back'].includes(state)&&await this.db.prepare("SELECT 1 FROM move_in_captures mine JOIN ik_jobs own ON own.id=mine.job_id JOIN move_in_captures c ON c.source_handle=mine.source_handle JOIN ik_jobs j ON j.id=c.job_id WHERE mine.job_id=? AND j.rowid>own.rowid AND j.state NOT IN ('undone','rolled_back') LIMIT 1").bind(id).first())throw new Error('Undo every later catch-up of this old account first, the newest first. Nothing was changed.');
   const job=await (['completed','undoing','undone'].includes(state)?undoD1Import:rollbackD1Import)(id,context);if(job.state==='undone'||job.state==='rolled_back')await forgetFacts(this.db,id);return {...await this.read(id,session),undo:await readD1ImportUndoReport(job.id,importContext(this.db,session),{limit:1000})};}
  /** Read a capture for an agent: the person's review, with the times to keep free and the old links. */
  async agentPreview(files:SavedFile[],choices:Choices,asOf:string,session:MoveInActor){
