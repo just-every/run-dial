@@ -1,4 +1,4 @@
-import { createD1ImportJob, readD1ImportJob, resumeD1Import, undoD1Import, rollbackD1Import, readD1ImportUndoReport, type D1ImportContext, type ImportPlan, canonicalJson, sha256, readD1PersistedImport } from '../../../../modules/import-kit/src/d1/index.ts';
+import { createD1ImportJob, readD1ImportJob, resumeD1Import, undoD1Import, rollbackD1Import, readD1ImportUndoReport, type D1ImportContext, type ImportPlan, canonicalJson, sha256 } from '../../../../modules/import-kit/src/d1/index.ts';
 import { guardErasedSources } from '../../../../modules/import-kit/src/d1/erasure-claims.ts';
 import { stored } from '../../../../modules/import-kit/src/d1/jobs.ts';
 import type { SessionRecord } from '../operators';
@@ -100,8 +100,9 @@ export class MoveInService{
   // An undo can finish over several resumes; its capture facts leave with it.
   if(result.job.state==='undone'||result.job.state==='rolled_back')await forgetFacts(this.db,id);
   if(result.job.state==='completed'){
-  const context=importContext(this.db,session),{plan}=await stored(id,context),persisted=await readD1PersistedImport(context);
-  for(const entry of plan.entries)for(const effect of entry.effects){const actual=persisted.rows.filter(row=>row.targetKind===effect.targetKind&&row.targetId===effect.targetId);if(actual.length!==1||canonicalJson(actual[0].value)!==canonicalJson(effect.value))throw new Error('Import reconciliation failed: native data differs from reviewed data.');}
+  // Compared by reading each saved record, which has no limit on how many several people bring in together.
+  const context=importContext(this.db,session),{plan}=await stored(id,context),rows=await importTargets.list(this.db,context.destination);
+  for(const entry of plan.entries)for(const effect of entry.effects){const actual=rows.filter(row=>row.targetKind===effect.targetKind&&row.targetId===effect.targetId);if(actual.length!==1||canonicalJson(actual[0].value)!==canonicalJson(effect.value))throw new Error('Import reconciliation failed: native data differs from reviewed data.');}
   // New event types exist only now, so their old scheduling links are recorded at completion.
   await recordFacts(this.db,id,captureFacts(plan));
  }return this.read(id,session);}
