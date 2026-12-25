@@ -3,6 +3,7 @@ import type { reportFromPlan } from './planning';
 import type { SourceData } from './source';
 import { stableId, type Accounting } from './model';
 import { plannedOwners, schedulingUrl } from './facts';
+import { paymentsIn } from './payments';
 import type { PersonRef } from '../../shared/people-sql';
 
 type Event=SourceData['scheduled_events'][number];
@@ -35,6 +36,8 @@ export function agentReport(plan:ImportPlan,report:ReturnType<typeof reportFromP
   host:{sourceName:report.sourceUser.name,sourceTimezone:report.sourceUser.timezone,dialTimezone:report.hostZone,note:report.items.find(item=>item.kind==='profile')?.reason??'Already here.'},
   ...(several?{fills}:{}),alreadyHere:report.alreadyHere,
   bookings:{read,arriving:toImport,notHeld:bookings.filter(({item})=>held(item!.bookingOutcome)).length,past,cancelled,movedAtSource},
+  // Every payment that applying writes, also on a visit whose difference is settled and so not listed below.
+  paymentsToWrite:paymentsIn(plan).length,
   // Each future booking of the source that Dial will not hold. The old scheduler still serves these people.
   notHeld:bookings.filter(({item})=>held(item!.bookingOutcome)).map(({raw,client,item})=>{
    const member=raw?.event_memberships?.[0];

@@ -100,9 +100,14 @@ contract(["DATA-003", "AGENT-001"], "a move-in approved 29 days later runs once,
     Object.assign(list[3], { cancelled: true, movedTo: "soren-held-4b" });
     list.push({ ...list[3], ref: "soren-held-4b", day: date(110), cancelled: false, movedTo: undefined });
     const later = await ok("move_in.prepare", { files: files(list), ...key() });
-    assert.equal(later.mode, "catch-up");
+    assert.deepEqual([later.mode, later.bookings.arriving], ["catch-up", 0]);
+    await r.adopt(approving());
+    // Nothing new to hold is nothing to decide. What it found is asked one by one.
     await finish(later);
     const { openDifferences } = await ok("move_in.status", {});
+    const asked = await call("move_in.settle", { bookingId: openDifferences[0].bookingId, action: openDifferences[0].kind === "moved" ? "follow" : "release", ...key() });
+    assert.ok(asked.result._meta["com.runeditrun/approval"], "a visit that changes waits for a yes");
+    await r.adopt(openPolicy());
     assert.deepEqual(openDifferences.map(item => item.kind).sort(), ["cancelled", "moved"]);
     for (const { bookingId, kind } of openDifferences) await ok("move_in.settle", { bookingId, action: kind === "moved" ? "follow" : "release", ...key() });
     assert.ok(!(await emails()).includes(list[1].email));

@@ -96,9 +96,13 @@ export function moveInTools(services: AppServices): ToolDefinition[] {
       description: "Bring a prepared plan into Dial. Event types arrive as drafts. Bookings hold their times silently: no email, reminder, calendar entry or manage link goes out, because the old scheduler still sends those. Works in steps: while state is applying, call again with a fresh idempotency_key. Only the first step is a decision about live bookings. A yes can come days after you asked, and the plan still holds what the old scheduler held when it was captured, so capture again and apply that catch-up before publishing. If somebody has booked one of its times in Dial meanwhile, the step is refused and says which. When completed, Dial has compared every stored record with the plan. Reversible with dial.move_in.undo.",
       input: saved, outputSchema: objectOutput, classes: ["live", "sensitive", "standard"], clauses,
       // The first step is the decision, and its approval names the whole plan. Later steps finish that same plan.
-      classify: async (args, ctx) => (await job(args, ctx)).job.checkpoint ? standard() : [live("Dial bookings"), sensitive()],
+      // A catch-up that brings no booking, no event type and no payment decides nothing: each difference it finds is asked by itself.
+      classify: async (args, ctx) => {
+        const { job: { checkpoint }, mode, bookings: count, eventTypes, paymentsToWrite } = await job(args, ctx);
+        return checkpoint || mode === "catch-up" && !count.arriving && !paymentsToWrite && !eventTypes.some(type => type.arrives === "draft") ? standard() : [live("Dial bookings"), sensitive()];
+      },
       summary: async (args, ctx) => {
-        const { bookings: count, eventTypes, notHeld, host, fills = [], capturedAt, differences, job: current } = await job(args, ctx), payments = differences.filter(item => item.payment).length;
+        const { bookings: count, eventTypes, notHeld, host, fills = [], capturedAt, paymentsToWrite: payments, job: current } = await job(args, ctx);
         return { target: { id: args.jobId, name: resourceText(host.sourceName) }, items: [
           `Hold ${count.arriving} future bookings silently`, ...fills.map(({ person, bookings, eventTypes: types }) => `For ${resourceText(person.name)}: ${bookings} of those bookings, ${types} event types`),...(capturedAt ? [`As the old scheduler held them on ${capturedAt}; later changes there need a new capture`] : []),`Add ${eventTypes.filter(type => type.arrives === "draft").length} event types as drafts`,
           ...(payments ? [`Write what the old scheduler now says was paid on ${payments} bookings already here`] : []), `${notHeld.length} future bookings are not held by Dial`, `${current.checkpoint} of ${current.total} records already in; this covers the rest`] };

@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { brotliDecompressSync, inflateRawSync } from "node:zlib";
 import { contract } from "../contract.mjs";
 import { errorCode } from "../../modules/agent-door/conformance/protocol.mjs";
+import { openPolicy } from "./open-policy.mjs";
 import { reportRuntime } from "./report-runtime.mjs";
 import { day, saved } from "./csv-calendar.mjs";
 
@@ -70,7 +71,14 @@ contract(["DATA-003", "AGENT-001"], "a later capture in the CSV templates catche
     assert.deepEqual([await kept("Fay"), await kept("Eve"), await waiting(), await names()], [[], [], [`Gil ${gil.on}`], ["Cy", "Dot"]]);
 
     // Cy pays at the old service. What a catch-up wrote about that goes with Cy too.
-    await moveIn(saved("ines", "Ines", [{ ...cy, paid: "12.34 GBP" }, answered]));
+    // It brings no booking in, and still writes on one, so under Ask first it waits for a yes that names it.
+    const { jobId, fingerprint } = await write("move_in.prepare", { files: saved("ines", "Ines", [{ ...cy, paid: "12.34 GBP" }, answered]) }), usual = openPolicy();
+    await r.adopt({ ...usual, rules: [...usual.rules, { id: "live", class: "live", do: "approval", approver: ["sponsor"], wait: "P30D" }] });
+    const asked = await r.privateTool("dial.move_in.apply", { jobId, fingerprint, idempotency_key: randomUUID() }, "dial:move-in"), { approval } = await (await r.api(`/agents/api/approvals/${asked.result._meta["com.runeditrun/approval"].id}`)).json();
+    assert.ok(approval.summary.items.includes("Write what the old scheduler now says was paid on 1 bookings already here"), approval.summary.items.join(" / "));
+    assert.ok(!(await kept("Cy")).includes("booking_answers"), "nothing is written before the yes");
+    assert.equal((await r.decide(asked)).body.approval.state, "executed");
+    await r.adopt(usual);
     assert.ok((await kept("Cy")).includes("booking_answers"));
     await erase("cy@example.invalid");
     assert.deepEqual(await kept("Cy"), []);
