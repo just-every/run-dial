@@ -39,7 +39,8 @@ export function mapEvent(raw:SourceData['event_types'][number],data:SourceData,c
  if(!q.enabled){add('questions',q.name,'skipped','Disabled in source.');continue;}
  const kind=questionKinds[q.type as keyof typeof questionKinds];if(!kind)throw new Error('Unsupported question type.');
  safeText(q.name,240,'Question');if(q.answer_choices.length>50)throw new Error('Question exceeds 50 options.');
- const options=q.answer_choices.map((label,i)=>({value:`option_${i}`,label:safeText(label,120,'Option')}));
+ // Mail, the booking page and exports show an answer as it is saved, so a choice is saved in its own words.
+ const words=q.answer_choices.map(label=>safeText(label,120,'Option')),options=words.map((label,i)=>({value:words.indexOf(label)===i?label:`option_${i}`,label}));
  const qid=stableId(`${raw.uri}:question:${q.position}`);tables.event_questions.push({id:qid,event_type_id:id,public_key:`q_${qid}`,position:tables.event_questions.length,kind,label:q.name,required:q.required?1:0,options_json:JSON.stringify(options),created_at:asOf,updated_at:asOf});
  add('questions',q.name,q.include_other?'changed':'imported',q.include_other?'Free other answer dropped; saved booking answers remain text.':'Order and required state retained.');
  }
