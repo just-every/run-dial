@@ -2,18 +2,20 @@ import type { SourceData } from './source';
 import { stableId } from './model';
 import { noAddressSql } from '../../shared/no-address';
 import { sourceClient } from './source-client';
+import { laterPayment, sourcePayment, type SeenPayment } from './payments';
 import type { differenceKinds } from './report-schema';
 
 export type DifferenceKind=typeof differenceKinds[number];
 /** An imported booking as Dial holds it now, with the times it was imported at. */
-export type ImportedBooking={id:string;state:string;startAt:string;originalStartAt:string;originalEndAt:string;inviteeEmail:string;/** The reference they moved in under, when they have given an address since. */references:string};
+export type ImportedBooking={id:string;state:string;startAt:string;originalStartAt:string;originalEndAt:string;inviteeEmail:string;/** The reference they moved in under, when they have given an address since. */references:string;/** What Dial has as paid before the move. */paid:string|null};
 /** Opaque Dial booking ids and source instants only: no personal data in the plan. */
 export type SourceDifference={bookingId:string;kind:DifferenceKind;sourceStartAt:string|null;sourceEndAt:string|null};
 
 /** The bookings that came with one old account: a capture of another account says nothing about them. */
 export async function importedBookings(db:D1Database,account:string):Promise<ImportedBooking[]>{
  return (await db.prepare(`SELECT b.id,b.state,b.invitee_email AS inviteeEmail,current.start_at AS startAt,original.start_at AS originalStartAt,original.end_at AS originalEndAt,
-   (SELECT json_group_array(known.email) FROM client_aliases given JOIN client_aliases known ON known.client_id=given.client_id WHERE given.email=b.invitee_email_folded AND ${noAddressSql('known.email')}) AS "references"
+   (SELECT json_group_array(known.email) FROM client_aliases given JOIN client_aliases known ON known.client_id=given.client_id WHERE given.email=b.invitee_email_folded AND ${noAddressSql('known.email')}) AS "references",
+   (SELECT json_extract(a.value_json,'$') FROM booking_answers a WHERE a.booking_id=b.id AND a.question_key='imported_payment') AS paid
   FROM move_in_targets t JOIN bookings b ON b.id=t.id
   JOIN booking_occurrences current ON current.id=b.current_occurrence_id
   JOIN booking_occurrences original ON original.booking_id=b.id AND original.sequence=0
@@ -31,7 +33,7 @@ export function sourceDifferences(data:SourceData,imported:ImportedBooking[],asO
  const byId=new Map(data.scheduled_events.map(event=>[stableId(event.uri),event]));
  const eventsByUri=new Map(data.scheduled_events.map(event=>[event.uri,event]));
  const inviteesByUri=new Map(data.invitees.map(invitee=>[invitee.uri,invitee]));
- const rescheduleTargets=new Set<string>(),differences:SourceDifference[]=[];
+ const rescheduleTargets=new Set<string>(),differences:SourceDifference[]=[],payments:Array<SeenPayment&{raw:SourceData['scheduled_events'][number]}>=[];
  /** Follow every reschedule to the event that still stands, since a person can move more than once. */
  const movedTo=(raw:SourceData['scheduled_events'][number])=>{
   const seen=new Set<string>();let event:typeof raw|undefined=raw;
@@ -47,7 +49,13 @@ export function sourceDifferences(data:SourceData,imported:ImportedBooking[],asO
   if(!['confirmed','rescheduled'].includes(booking.state))continue;
   const add=(kind:DifferenceKind,start:string|null=null,end:string|null=null)=>differences.push({bookingId:booking.id,kind,sourceStartAt:start&&iso(start),sourceEndAt:end&&iso(end)});
   const raw=byId.get(booking.id),ahead=(start:string)=>Date.parse(start)>Date.parse(asOf);
-  const moved=raw&&movedTo(raw);
+  const moved=raw&&movedTo(raw),known=[booking.inviteeEmail.trim().toLowerCase(),...JSON.parse(booking.references) as string[]];
+  // A visit that is over can still be billed, so its payment is read too. One that moved can leave it on the old event.
+  if(raw){
+   const payers=[moved,raw].flatMap(event=>{if(!event)return [];const all=data.invitees.filter(invitee=>invitee.event===event.uri),coming=all.filter(invitee=>invitee.status==='active'),people=coming.length?coming:all;return people.find(invitee=>known.includes(sourceClient(invitee,event).toLowerCase()))??(people.length===1?people:[]);});
+   const now=payers.length?laterPayment(booking.paid,payers.map(sourcePayment).find(Boolean)??''):undefined;
+   if(now!==undefined)payments.push({raw,bookingId:booking.id,was:booking.paid,now});
+  }
   // One person moved is one booking, even after Dial's own time for it has passed.
   if(moved&&(ahead(booking.startAt)||ahead(moved.start_time))){rescheduleTargets.add(moved.uri);add('moved',moved.start_time,moved.end_time);continue;}
   if(!ahead(booking.startAt))continue;
@@ -55,7 +63,7 @@ export function sourceDifferences(data:SourceData,imported:ImportedBooking[],asO
   const active=data.invitees.filter(invitee=>invitee.event===raw.uri&&invitee.status==='active');
   if(raw.status!=='active'||!active.length){add('cancelled');continue;}
   if(iso(raw.start_time)!==iso(booking.originalStartAt)||iso(raw.end_time)!==iso(booking.originalEndAt)){add('moved',raw.start_time,raw.end_time);continue;}
-  add(active.length!==1||![booking.inviteeEmail.trim().toLowerCase(),...JSON.parse(booking.references) as string[]].includes(sourceClient(active[0],raw).toLowerCase())?'invitee_changed':'unchanged');
+  add(active.length!==1||!known.includes(sourceClient(active[0],raw).toLowerCase())?'invitee_changed':'unchanged');
  }
- return {differences,rescheduleTargets};
+ return {differences,rescheduleTargets,payments};
 }

@@ -21,6 +21,7 @@ import { captureMode } from './catch-up';
 import { importedBookings, type SourceDifference } from './differences';
 import { captureFacts, plannedOwners, recordFacts, forgetFacts } from './facts';
 import { describeDifferences, latestCatchUps, storedDifferences } from './difference-report';
+import { paymentsIn, writePayments } from './payments';
 import { waitingIn } from './not-held';
 import { agentReport } from './agent-report';
 import { compareHistory, nothingToCompare } from './comparison';
@@ -88,7 +89,7 @@ export class MoveInService{
   const catchUp=mode.mode==='catch-up'?{account:mode.account,imported:await importedBookings(this.db,mode.account),owners}:undefined;
   const {plan}=await planMoveIn(files,choices,asOf,await this.snapshot(),context,this.secret,upload.nonces,mode.known,catchUp);
   await guardErasedSources(plan,this.db);await guardErasedPlan(plan,this.db);await reserveSourceContext(plan,context);
-  return {plan,report:reportFromPlan(plan,'preview',await describeDifferences(this.db,captureFacts(plan).differences)),uploadIdentity:upload.identity,generation};
+  return {plan,report:reportFromPlan(plan,'preview',await describeDifferences(this.db,captureFacts(plan).differences,paymentsIn(plan))),uploadIdentity:upload.identity,generation};
  }
  async apply(files:SavedFile[],choices:Choices,asOf:string,fingerprint:string,acknowledged:boolean,session:MoveInActor,uploadIdentity?:string){
   if(!acknowledged)throw new Error('Acknowledge losses, rejected overlaps and changed values before applying.');
@@ -98,23 +99,34 @@ export class MoveInService{
   const context=fenceErasedInvitees(fenceUploadGeneration(await reserveSourceContext(plan,operationKey?{...reviewed,operationKey}:reviewed),generation),plan);
   const job=await createD1ImportJob(plan,context);await recordFacts(this.db,job.id,captureFacts(plan));return this.read(job.id,session);
  }
- async read(id:string,session:MoveInActor){const context=importContext(this.db,session);const job=await readD1ImportJob(id,context);const {plan}=await stored(id,context);return {job,report:reportFromPlan(plan,job.state,await storedDifferences(this.db,id)),...(job.state==='undone'?{undo:await readD1ImportUndoReport(job.id,context,{limit:1000})}:{})};}
+ async read(id:string,session:MoveInActor){const context=importContext(this.db,session);const job=await readD1ImportJob(id,context);const {plan}=await stored(id,context);return {job,report:reportFromPlan(plan,job.state,await storedDifferences(this.db,id,job.state==='undone'||job.state==='rolled_back'?[]:paymentsIn(plan))),...(job.state==='undone'?{undo:await readD1ImportUndoReport(job.id,context,{limit:1000})}:{})};}
  async resume(id:string,session:MoveInActor,maxBatches=1){await resumeD1Import(id,{...importContext(this.db,session),maxBatches});const result=await this.read(id,session);
   // An undo can finish over several resumes; its capture facts leave with it.
-  if(result.job.state==='undone'||result.job.state==='rolled_back')await forgetFacts(this.db,id);
+  if(result.job.state==='undone'||result.job.state==='rolled_back')await this.forget(id,session);
   if(result.job.state==='completed'){
   // Compared by reading each saved record, which has no limit on how many several people bring in together.
   const context=importContext(this.db,session),{plan}=await stored(id,context),rows=await importTargets.list(this.db,context.destination);
   for(const entry of plan.entries)for(const effect of entry.effects){const actual=rows.filter(row=>row.targetKind===effect.targetKind&&row.targetId===effect.targetId);if(actual.length!==1||canonicalJson(actual[0].value)!==canonicalJson(effect.value))throw new Error('Import reconciliation failed: native data differs from reviewed data.');}
   // New event types exist only now, so their old scheduling links are recorded at completion.
   await recordFacts(this.db,id,captureFacts(plan));
+  if(!await this.caughtUpSince(id))await this.db.batch(writePayments(this.db,paymentsIn(plan)));
  }return this.read(id,session);}
+ /** Whether a later capture of the same old account is in Dial. It was read against this one. */
+ private async caughtUpSince(id:string){
+  return Boolean(await this.db.prepare("SELECT 1 FROM move_in_captures mine JOIN ik_jobs own ON own.id=mine.job_id JOIN move_in_captures c ON c.source_handle=mine.source_handle JOIN ik_jobs j ON j.id=c.job_id WHERE mine.job_id=? AND j.rowid>own.rowid AND j.state NOT IN ('undone','rolled_back') LIMIT 1").bind(id).first());
+ }
+ /** What a move wrote beside its records leaves with it, and each visit gets back the payment it had. Asked again, it changes nothing: a
+  * later move can have written the same payment. */
+ private async forget(id:string,session:MoveInActor){
+  if(!await this.db.prepare('SELECT 1 FROM move_in_captures WHERE job_id=?').bind(id).first())return;
+  const {plan}=await stored(id,importContext(this.db,session));await forgetFacts(this.db,id,writePayments(this.db,paymentsIn(plan),true));
+ }
  /** Take back a finished import, or discard one that has not finished; the kit keeps the two apart. */
  async undo(id:string,session:MoveInActor,maxBatches=1){const context={...importContext(this.db,session),maxBatches},{state}=await readD1ImportJob(id,context);
-  // A catch-up stands on every move of its account before it: with one of those taken out first, its bookings hold an event type back, and the account cannot move in again.
-  if(!['undoing','undone','rolling_back','rolled_back'].includes(state)&&await this.db.prepare("SELECT 1 FROM move_in_captures mine JOIN ik_jobs own ON own.id=mine.job_id JOIN move_in_captures c ON c.source_handle=mine.source_handle JOIN ik_jobs j ON j.id=c.job_id WHERE mine.job_id=? AND j.rowid>own.rowid AND j.state NOT IN ('undone','rolled_back') LIMIT 1").bind(id).first())throw new Error('Undo every later catch-up of this old account first, the newest first. Nothing was changed.');
-  const job=await (['completed','undoing','undone'].includes(state)?undoD1Import:rollbackD1Import)(id,context);if(job.state==='undone'||job.state==='rolled_back')await forgetFacts(this.db,id);return {...await this.read(id,session),undo:await readD1ImportUndoReport(job.id,importContext(this.db,session),{limit:1000})};}
- /** Read a capture for an agent: the person's review, with the times to keep free and the old links. */
+  // A catch-up stands on every move of its account before it: with one of those taken out first, its bookings hold an event type back, the
+  // account cannot move in again, and a payment it changed is not put back.
+  if(!['undoing','undone','rolling_back','rolled_back'].includes(state)&&await this.caughtUpSince(id))throw new Error('Undo every later catch-up of this old account first, the newest first. Nothing was changed.');
+  const job=await (['completed','undoing','undone'].includes(state)?undoD1Import:rollbackD1Import)(id,context);if(job.state==='undone'||job.state==='rolled_back')await this.forget(id,session);return {...await this.read(id,session),undo:await readD1ImportUndoReport(job.id,importContext(this.db,session),{limit:1000})};} /** Read a capture for an agent: the person's review, with the times to keep free and the old links. */
  async agentPreview(files:SavedFile[],choices:Choices,asOf:string,session:MoveInActor){
   const {plan,report}=await this.preview(files,choices,asOf,session);return this.named(plan,report);
  }

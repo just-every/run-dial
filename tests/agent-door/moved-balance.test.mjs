@@ -11,8 +11,7 @@ import { reportRuntime } from "./report-runtime.mjs";
 const quiet = ["Quiet", "Hush", "Untyped"], address = who => quiet.includes(who) ? "" : `${who.toLowerCase()}@example.invalid`;
 
 /** An old account in the CSV templates, with `paid` as an owner writes it. */
-const templates = paid => saved("ines", "Ines", Object.keys(paid).map((who, n) => ({ id: `a${n}`, on: day(n), who, email: address(who) }))).map(file => file.name !== "bookings.csv" ? file
-  : { ...file, text: file.text.split("\n").map((line, n) => !line ? line : `${line},${n ? Object.values(paid)[n - 1] : "paid"}`).join("\n") });
+const templates = paid => saved("ines", "Ines", Object.keys(paid).map((who, n) => ({ id: `a${n}`, on: day(n), who, email: address(who), paid: paid[who] })));
 
 /** A Calendly capture whose invitees carry these payment objects, which Calendly fills and nobody checks. */
 function calendly(payments) {
@@ -43,7 +42,8 @@ contract(["BOOK-011", "PAY-008", "DATA-003", "AGENT-001"], "after a move an atte
     assert.equal(step.state, "completed");
   };
   try {
-    await moveIn(templates({ Whole: "80.00 EUR", Deposit: "20.1 EUR", Pounds: "30.00 GBP", More: "95.50 EUR", Silent: "", Zero: "0.00 EUR", Missed: "30.00 EUR", Quiet: "30.00 EUR", Hush: "" }));
+    const old = { Whole: "80.00 EUR", Deposit: "20.1 EUR", Pounds: "30.00 GBP", More: "95.50 EUR", Silent: "", Zero: "0.00 EUR", Missed: "30.00 EUR", Quiet: "30.00 EUR", Hush: "" };
+    await moveIn(templates(old));
     await ok("people.add", { handle: "soren", name: "Soren", title: "Physio", biography: "Backs.", timezone: "Europe/Copenhagen", focusAreas: [], socialProof: [] }, "write");
     await moveIn(calendly({ Number: { amount: 45.5, currency: "EUR" }, Lower: { amount: 45.5, currency: "eur" }, Null: { amount: null, currency: "EUR" }, Bare: {}, Coinless: { amount: 45.5 }, Nothing: { amount: 0, currency: "EUR" },
       Thousandth: { amount: 79.999, currency: "EUR" }, Typeless: { amount: 80, currency: "EUR" }, Failed: { amount: 80, currency: "EUR", successful: false }, Untyped: null }), "soren");
@@ -121,9 +121,15 @@ contract(["BOOK-011", "PAY-008", "DATA-003", "AGENT-001"], "after a move an atte
     assert.deepEqual(brief(later, "Typeless"), ["paid_before_move", "unknown", null, 1]);
     assert.deepEqual(await read(), later);
 
+    // The old service shows a payment only in a later export, when the visit is already over. The visit is not billed any more.
+    await moveIn(templates({ ...old, Zero: "80.00 EUR" }), "ines");
+    const seen = await read();
+    assert.deepEqual(brief(seen, "Zero"), ["paid_before_move", "settled", "0.00", 0]);
+    assert.ok(!seen.bills.some(bill => bill.customer.name === "Zero"));
+
     // Price a real imported event. Neither a missing payment nor a recorded one authorizes a full invoice.
     await ok("payments.price_set", { id: mine.eventTypeId, price: { amountCents: 8000, durationPrices: [] } }, "write");
-    for (const [name, reason] of [["Silent", "check_old_service"], ["Zero", "check_old_service"], ["Deposit", "paid_before_move"], ["Whole", "paid_before_move"]]) {
+    for (const [name, reason] of [["Silent", "check_old_service"], ["Zero", "paid_before_move"], ["Deposit", "paid_before_move"], ["Whole", "paid_before_move"]]) {
       const { id } = visits[name];
       assert.equal((await ok("payments.booking_money", { id })).invoiceOffer, null);
       const result = await r.api(`/api/app/bookings/${id}/invoice`, { method: "POST", body: "{}" });

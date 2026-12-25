@@ -47,7 +47,7 @@ contract(["DATA-003", "AGENT-001"], "a later capture in the CSV templates catche
     const kept = async (who = "Eve") => { const { results } = await r.db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '\\_cf%' ESCAPE '\\'").all(), rows = [];
       for (const { name } of results) {
         const all = (await r.db.prepare(`SELECT * FROM "${name}"`).all()).results, jobs = Object.values(Object.groupBy(all, row => row.job_id ?? ""));
-        if ([JSON.stringify(all), ...all.map(row => plan(row.plan_json)), ...jobs.map(parts => plan(parts.map(row => row.body).join("")))].some(text => text.includes(`"${who}"`) || text.includes(`${who.toLowerCase()}@example.invalid`))) rows.push(name);
+        if ([JSON.stringify(all), ...all.map(row => plan(row.plan_json)), ...jobs.map(parts => plan(parts.map(row => row.body).join("")))].some(text => text.includes(`"${who}"`) || text.includes(`${who.toLowerCase()}@example.invalid`) || who === "Cy" && text.includes("12.34 GBP"))) rows.push(name);
       }
       return rows; };
     assert.ok((await kept()).length > 1);
@@ -62,10 +62,16 @@ contract(["DATA-003", "AGENT-001"], "a later capture in the CSV templates catche
     await moveIn(saved("ines", "Ines", [gone, cy, answered, gil, fay]));
     assert.ok((await kept("Fay")).length);
     const post = async (path, body) => { const response = await r.api(path, { method: "POST", body: JSON.stringify(body) }), text = await response.text(); assert.equal(response.status, 200, text); return JSON.parse(text); };
-    const { confirmation, expiresAt } = await post("/api/app/privacy/preview", { email: "fay@example.invalid" });
-    assert.equal((await post("/api/app/privacy/erase", { email: "fay@example.invalid", confirmation, expiresAt })).localComplete, true);
+    const erase = async email => { const { confirmation, expiresAt } = await post("/api/app/privacy/preview", { email }); assert.equal((await post("/api/app/privacy/erase", { email, confirmation, expiresAt })).localComplete, true); };
+    await erase("fay@example.invalid");
     assert.deepEqual(await kept("Fay"), []);
     await moveIn(saved("ines", "Ines", [cy, answered, gil, fay, { ...eve, on: cy.on }]));
     assert.deepEqual([await kept("Fay"), await kept("Eve"), await waiting(), await names()], [[], [], [gil.on], ["Cy", "Dot"]]);
+
+    // Cy pays at the old service. What a catch-up wrote about that goes with Cy too.
+    await moveIn(saved("ines", "Ines", [{ ...cy, paid: "12.34 GBP" }, answered]));
+    assert.ok((await kept("Cy")).includes("booking_answers"));
+    await erase("cy@example.invalid");
+    assert.deepEqual(await kept("Cy"), []);
   } finally { await r.close(); }
 });

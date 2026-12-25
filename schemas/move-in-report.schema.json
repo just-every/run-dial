@@ -548,7 +548,8 @@
                   "moved",
                   "cancelled",
                   "invitee_changed",
-                  "missing"
+                  "missing",
+                  "payment_changed"
                 ]
               },
               "startAt": {
@@ -581,7 +582,8 @@
                       "kept",
                       "released",
                       "cancelled",
-                      "rescheduled"
+                      "rescheduled",
+                      "recorded"
                     ]
                   },
                   {
@@ -591,6 +593,25 @@
               },
               "resolved": {
                 "type": "boolean"
+              },
+              "payment": {
+                "type": "object",
+                "properties": {
+                  "dial": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "source": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "dial",
+                  "source"
+                ],
+                "additionalProperties": false
               }
             },
             "required": [

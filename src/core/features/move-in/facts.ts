@@ -39,8 +39,9 @@ export async function recordFacts(db:D1Database,jobId:string,facts:CaptureFacts,
 }
 
 /** An undone capture leaves no differences or capture record behind; links stay while their event type does. */
-export async function forgetFacts(db:D1Database,jobId:string){
+export async function forgetFacts(db:D1Database,jobId:string,putBack:D1PreparedStatement[]){
  await db.batch([
+  ...putBack,
   db.prepare('DELETE FROM move_in_differences WHERE job_id=?').bind(jobId),
   db.prepare('DELETE FROM move_in_captures WHERE job_id=?').bind(jobId),
   db.prepare('DELETE FROM move_in_source_links WHERE job_id=? AND NOT EXISTS(SELECT 1 FROM event_types WHERE id=move_in_source_links.event_type_id)').bind(jobId),

@@ -61,7 +61,7 @@ export function moveInTools(services: AppServices): ToolDefinition[] {
   return [
     nativeTool({
       name: "dial.move_in.preview", title: "Look at a saved schedule before moving it in", scope, readOnly: true,
-      description: "Read one person's saved scheduling files and say what would arrive, without writing anything. Pass every file as {name, text}: for Calendly manifest.json with all response files, else the CSV and calendar templates (docs: Moving in). With several people, person says whose calendar the files fill; people who each had an account of their own move in one after the other. If one calendar was shared, choices.people gives single event types and their bookings to somebody else; ask who does which when the files do not say. fills then counts what each person gets. Add everyone first with dial.people.add. Read notHeld (future bookings Dial would not hold: keep those times free), arrivingChanged, eventTypes (what each old link becomes, and settings to redo) and notInTheFiles. A newer capture of the same account previews as a catch-up with differences. Up to 1 MiB in one call; larger captures go through Settings, Move in.",
+      description: "Read one person's saved scheduling files and say what would arrive, without writing anything. Pass every file as {name, text}: for Calendly manifest.json with all response files, else the CSV and calendar templates (docs: Moving in). With several people, person says whose calendar the files fill; people who each had an account of their own move in one after the other. If one calendar was shared, choices.people gives single event types and their bookings to somebody else; ask who does which when the files do not say. fills then counts what each person gets. Add everyone first with dial.people.add. Read notHeld (future bookings Dial would not hold: keep those times free), arrivingChanged, eventTypes (what each old link becomes, and settings to redo) and notInTheFiles. A newer capture of the same account previews as a catch-up with differences. One with payment needs no decision: apply writes payment.source on the booking as paid before the move, also when the old scheduler no longer shows it as paid. Up to 1 MiB in one call; larger captures go through Settings, Move in.",
       input: review, outputSchema: objectOutput, classes: ["sensitive"], clauses, classify: () => [sensitive()],
       run: async (args, ctx) => ({ result: { ...into(ctx), ...await answered(moveIn.agentPreview(upload(args), chosen(args, ctx),new Date(ctx.now()).toISOString(), agent(ctx)), recheck) } }),
     }),
@@ -98,10 +98,10 @@ export function moveInTools(services: AppServices): ToolDefinition[] {
       // The first step is the decision, and its approval names the whole plan. Later steps finish that same plan.
       classify: async (args, ctx) => (await job(args, ctx)).job.checkpoint ? standard() : [live("Dial bookings"), sensitive()],
       summary: async (args, ctx) => {
-        const { bookings: count, eventTypes, notHeld, host, fills = [], capturedAt, job: current } = await job(args, ctx);
+        const { bookings: count, eventTypes, notHeld, host, fills = [], capturedAt, differences, job: current } = await job(args, ctx), payments = differences.filter(item => item.payment).length;
         return { target: { id: args.jobId, name: resourceText(host.sourceName) }, items: [
           `Hold ${count.arriving} future bookings silently`, ...fills.map(({ person, bookings, eventTypes: types }) => `For ${resourceText(person.name)}: ${bookings} of those bookings, ${types} event types`),...(capturedAt ? [`As the old scheduler held them on ${capturedAt}; later changes there need a new capture`] : []),`Add ${eventTypes.filter(type => type.arrives === "draft").length} event types as drafts`,
-          `${notHeld.length} future bookings are not held by Dial`, `${current.checkpoint} of ${current.total} records already in; this covers the rest`] };
+          ...(payments ? [`Write what the old scheduler now says was paid on ${payments} bookings already here`] : []), `${notHeld.length} future bookings are not held by Dial`, `${current.checkpoint} of ${current.total} records already in; this covers the rest`] };
       },
       async run(args, ctx) {
         const { capturedAt } = await job(args, ctx);
@@ -173,7 +173,7 @@ export function moveInTools(services: AppServices): ToolDefinition[] {
     }),
     nativeTool({
       name: "dial.move_in.undo", title: "Take a move back out", scope, readOnly: false,
-      description: "Remove what one saved move added, or discard a plan not yet applied. Records edited, published or booked since stay and are listed. Undo a catch-up before the first move. Nobody is told. Works in steps: while state is undoing, call again with a fresh idempotency_key. Only the first step is a decision about every record it added.",
+      description: "Remove what one saved move added, or discard a plan not yet applied. Records edited, published or booked since stay and are listed. Undo the newest catch-up of an account first, and the first move last; each booking gets back the payment it had. Nobody is told. Works in steps: while state is undoing, call again with a fresh idempotency_key. Only the first step is a decision about every record it added.",
       input: saved, outputSchema: objectOutput, classes: ["standard", "destructive"], clauses,
       // As with apply, the first step is the decision about every record. Later steps finish that same undo.
       classify: async (args, ctx) => {

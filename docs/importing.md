@@ -142,7 +142,8 @@ capture of the same Calendly account previews as a **catch-up**:
 
 - Records already saved by an applied import are matched by their source identity
   and left exactly as Dial holds them, including anything you edited, published,
-  rescheduled or canceled in Dial. They are never imported twice or overwritten,
+  rescheduled or canceled in Dial. Only their record of a payment can change, as
+  described below. They are never imported twice or overwritten,
   and the catch-up does not save another copy of them.
 - New event types and new future single-invitee bookings get the same losses,
   overlap rejections and choices as a first import, stay drafts or arrive
@@ -151,7 +152,8 @@ capture of the same Calendly account previews as a **catch-up**:
   requests only is rejected with that reason: there Dial holds only times that
   the host booked in it.
 - A catch-up has its own saved job, resume and undo; undo removes only what that
-  catch-up added. It keeps an extract of only the records it reviewed, not the
+  catch-up added and puts back the payment records it changed. Undo the newest
+  catch-up of an account first. A catch-up keeps an extract of only the records it reviewed, not the
   full pages, which repeat people already imported.
 - A capture of a different Calendly account, a capture taken while another import
   is still applying, and records kept by a retained undo are refused with a plain
@@ -167,9 +169,10 @@ future, at either scheduler, with the new capture and lists one difference for e
 | Canceled at source | **Release this time** cancels the Dial booking, frees its time and buffers and records you and the reason in history without emailing the invitee, because Calendly already told whoever has an address there. Or cancel in Bookings, which sends one ordinary cancellation email, or keep it. Keep it when you moved the booking in Dial first and then canceled only its old time at Calendly: releasing it would cancel the new time. |
 | Invitee changed | Keep the Dial booking, or change it in Bookings |
 | No longer in the capture | Keep it, or cancel it in Bookings |
+| Payment changed | Applying the catch-up writes what the source now says as "Paid before the move", also for a visit that is over. A payment the source no longer shows stays on the booking with a note that it may have been refunded |
 
 A difference you kept stays kept at the next catch-up, unless it has changed at
-the source. Nothing changes until you decide. Decisions are possible once the catch-up is
+the source. Apart from a payment, nothing changes until you decide. Decisions are possible once the catch-up is
 applied, and the list stays in the saved job, the downloaded report (version 2)
 and a whole-install archive. Erasing a person removes their rows.
 

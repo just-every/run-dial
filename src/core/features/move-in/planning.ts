@@ -61,7 +61,9 @@ export async function planMoveIn(files:SavedFile[],choices:Choices,asOf:string,s
   const owner=ownerOf(raw.uri),mapped=mapEvent(raw,data,choices,snapshot,zoneOf(owner),asOf,owner.person);record('event',raw.uri,payload,mapped.accounting,mapped.value);if(mapped.value)events.set(raw.uri,mapped.value);
  }
  if(nonces.length!==data.scheduled_events.length)throw new Error('Upload booking entropy does not match the source.');
- const {differences,rescheduleTargets}=catchUp?sourceDifferences(data,catchUp.imported,asOf):{differences:[],rescheduleTargets:new Set<string>()};
+ const {differences,rescheduleTargets,payments}=catchUp?sourceDifferences(data,catchUp.imported,asOf):{differences:[],rescheduleTargets:new Set<string>(),payments:[]};
+ // Without its times: a comparison would take the time of a visit that moved for another booking there.
+ for(const {raw:{uri,event_type,status},was,now} of payments)record('booking',waitingName(uri,sha256(`${capture}:${asOf}`)),{event:{uri,event_type,status},payment:{was,now}},[]);
  // Times Dial still holds for people this capture says have moved or cancelled.
  const leaving=new Set(differences.filter(item=>item.kind==='moved'||item.kind==='cancelled').map(item=>item.bookingId));
  // Two people can hold one visit together, or one can hand it to the other. Dial keeps one booking for it, on one calendar, so
