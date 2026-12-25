@@ -127,6 +127,8 @@ contract(["TEAM-001", "AGENT-001", "NOTIFY-001"], "an agent runs a second person
     // A client of an old visit is still heard, but not by the one who left.
     await wrote("Ada", 3);
     assert.deepEqual([told().length, told().filter(to => to === joss).length], [3, 1]);
+    // Somebody whose own booking link is out of date is told to ask, not to book again.
+    for (const dead of ["/manage/", "/book/ines/visit/confirmed?token="]) assert.match(await (await r.request(`${r.origin}${dead}${"x".repeat(43)}`)).text(), /do not book again/);
     const front = async () => (await (await r.request(`${r.origin}/`)).text()).match(/href="\/book[^"]*"/g) ?? [];
     assert.deepEqual(await front(), ['href="/book/clinic/visit"', 'href="/book/ines"'], "the front page leads to what can be booked, and to nobody who left");
     const left = async handle => (await (await r.request(`${r.origin}/api/public/home/people?closed=${handle}`)).json()).left;
