@@ -32,8 +32,8 @@ const unavailable = (reason: string, message: string) => ({ kind: "not_eligible"
 export type InvoiceView = { id: string; number: string | null; url: string; amountCents: number; currency: Currency; taxCents: number; taxSummary: string | null; status: Movement["status"] };
 
 /** PAY-005 (D6): a host invoices a confirmed booking that was not paid upfront, for its duration's price plus sales
- * tax when Stripe Tax is on. Stripe hosts the invoice and its payment page; only Stripe's signed `invoice.paid`
- * marks it paid, and issuing again returns the same invoice. */
+ * tax when Stripe Tax is on. Stripe hosts the invoice and its payment page; only Stripe marks it paid, by its signed
+ * `invoice.paid` or in its answer when Dial looks the invoice up, and issuing again returns the same invoice. */
 export class InvoiceService {
   constructor(private readonly db: D1Database, private readonly payments: PaymentsRepository, private readonly money: MoneyRepository, private readonly movements: MovementsRepository, private readonly service: MoneyService, private readonly entitlements: Entitlements) {}
 

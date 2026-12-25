@@ -1292,7 +1292,9 @@ a change of time. Dial cannot see what the other system sent or collected.
 | `paid` | Stripe confirmed payment of the invoice. A different price today does not create a new debt. |
 | `part_refunded`, `refunded` | Check why some or all of the payment went back. Ask the owner whether anything is due. |
 | `voided` | Check the cancellation with the owner. Leave the void invoice closed. |
-| `pending`, `failed`, `unknown` | Dial cannot confirm issuance, withdrawal or the refund history. Compare the original booking and Stripe records with the owner before taking payment. |
+| `pending` | Dial has no answer from Stripe yet. The client may be able to pay the invoice. The desk can look it up from the booking page. |
+| `voiding` | The visit was cancelled and Dial is still withdrawing the invoice at Stripe. Check it there before acting. |
+| `failed`, `unknown` | Dial cannot confirm issuance, withdrawal or the refund history. Compare the original booking and Stripe records with the owner before taking payment. |
 
 `invoice.amount` includes `invoice.tax`. Both and any confirmed `invoice.refunded`
 use the invoice's currency. A null refund means Dial cannot attribute it safely.
@@ -1301,14 +1303,21 @@ Stripe invoice in Dial. For the movements and invoice number, read
 `dial.payments.booking_money`. This read and `dial.bookings.to_bill` send nothing
 and move no money.
 
-If a desk submission lost its response, check Stripe first. Repeating the
-submission returns an issued invoice without sending it again. An interrupted
-draft can finish only when it is **less than 23 hours old**, Dial recorded the
-original customer and draft, and the account, currency, price and eligibility
-still match. A new desk receipt stops even this retry. At 23 hours or later, or
-if details are missing, leave the attempt for manual review. Have the owner
-locate the original in Stripe and check whether it can still take payment.
-Never start a replacement to get past a refusal.
+When a desk submission lost its answer from Stripe, the booking page offers **Look it
+up at Stripe and send it**, and `dial.payments.booking_money` says `invoiceLookup: true`.
+Dial then asks Stripe before it does anything:
+
+- An invoice that is open there is recorded and emailed once. A paid one is recorded as
+  paid. Repeating the submission makes no second invoice.
+- A draft is finished, or what Stripe never received is made, only while the account,
+  currency, price and eligibility still match. A new desk receipt stops it.
+- When Stripe cannot be read, the invoice stays `pending` and nothing is billed.
+- When the price changed since, Dial names both prices and sends nothing. The owner
+  settles the first invoice in Stripe.
+
+A cancellation withdraws what Stripe holds, also when its answer was lost, and refunds
+an invoice that the client already paid. Never start a replacement in another tool to
+get past a refusal.
 
 ### Settled, part paid or unknown
 
