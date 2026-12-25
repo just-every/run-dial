@@ -37,7 +37,7 @@ contract(["TEAM-001", "DATA-002", "DATA-003", "AGENT-001"], "two people whose ol
     const review = await ok("move_in.preview", { files: files("soren", list), person: "soren" });
     assert.equal(review.mode, "first");
     assert.equal(review.bookings.arriving, 2, "his own visit and his own round robin call");
-    assert.deepEqual(review.notHeld.map(item => [item.title, item.person.handle, item.startAt.slice(0, 10)]), [["Joint case review", "soren", both.day]]);
+    assert.deepEqual(review.notHeld.map(item => [item.title, item.client, item.person.handle, item.startAt.slice(0, 10)]), [["Joint case review", null, "soren", both.day]], "the client stands with her booking, and the service is nobody's name");
     assert.match(review.notHeld[0].why, /once, on the calendar of Zoë Åkesson, and not on this one/u);
     const sorens = await moveIn("soren", list);
     assert.deepEqual(await names("zoe"), [hers, herIntro, both].map(item => item.name).sort());
@@ -77,6 +77,7 @@ contract(["TEAM-001", "DATA-002", "DATA-003", "AGENT-001"], "two people whose ol
     await moveIn("soren", [...list, late]);
     const state = await ok("move_in.status", {});
     assert.equal(state.notHeldAhead, 3);
+    assert.equal(state.notHeld.find(item => item.startAt.startsWith(late.day)).client, `${late.name}, Ada Quist`, "everybody in a group is named");
     assert.equal(state.bookings.closableOn, day(31));
     assert.equal(state.jobs.find(job => job.jobId === sorens.jobId).fingerprint === sorens.fingerprint, false, "erasure rewrote the plan that named the shared visit");
   } finally { await r.close(); }

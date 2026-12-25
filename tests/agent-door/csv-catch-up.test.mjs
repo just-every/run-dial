@@ -12,9 +12,10 @@ contract(["DATA-003", "AGENT-001"], "a later capture in the CSV templates catche
   const ok = async (tool, args = {}) => { const answer = await r.privateTool(`dial.${tool}`, args, tool.startsWith("move_in.") ? "dial:move-in" : "dial:read"); assert.ok(!errorCode(answer), `${tool} ${JSON.stringify(answer.result ?? answer.message)}`); return answer.result.structuredContent; };
   const write = (tool, args) => ok(tool, { ...args, idempotency_key: randomUUID() });
   const moveIn = async files => {
-    const { jobId, fingerprint } = await write("move_in.prepare", { files });
+    const { jobId, fingerprint, arrivingChanged } = await write("move_in.prepare", { files });
     let step; for (let n = 0; n < 20 && step?.state !== "completed"; n++) step = await write("move_in.apply", { jobId, fingerprint });
     assert.equal(step.state, "completed");
+    return arrivingChanged.map(item => item.client);
   };
   try {
     const ada = { id: "a1", on: day(0), who: "Ada" }, bea = { id: "a2", on: day(1), who: "Bea" }, cy = { id: "a3", on: day(2), who: "Cy" };
@@ -27,14 +28,14 @@ contract(["DATA-003", "AGENT-001"], "a later capture in the CSV templates catche
 
     // Dot gave no address and comes along without one. Eve stands beside Ada, and each capture says so again until it can bring them.
     const dot = { id: "a4", on: day(3), who: "Dot", email: "" }, eve = { id: "a5", on: ada.on, who: "Eve" }, names = async () => (await ok("bookings.list")).bookings.filter(item => item.state !== "cancelled").map(item => item.inviteeName).sort();
-    const waiting = async () => (await ok("move_in.status")).notHeld.map(item => item.startAt.slice(0, 10)).sort();
-    await moveIn(saved("ines", "Ines", [ada, cy, dot, eve]));
-    assert.deepEqual([await names(), await waiting()], [["Ada", "Cy", "Dot"], [eve.on]]);
+    const waiting = async () => (await ok("move_in.status")).notHeld.map(item => `${item.client} ${item.startAt.slice(0, 10)}`).sort();
+    assert.deepEqual(await moveIn(saved("ines", "Ines", [ada, cy, dot, eve])), ["Dot"]);
+    assert.deepEqual([await names(), await waiting()], [["Ada", "Cy", "Dot"], [`Eve ${eve.on}`]]);
     const dotted = (await ok("bookings.list", { query: "Dot" })).bookings[0];
     assert.equal(dotted.inviteeEmail, null);
     const answered = { ...dot, email: "dot@example.invalid" }, gone = { ...ada, status: "cancelled" };
     await moveIn(saved("ines", "Ines", [gone, cy, answered, eve]));
-    assert.deepEqual([await names(), await waiting()], [["Ada", "Cy", "Dot"], [eve.on]]);
+    assert.deepEqual([await names(), await waiting()], [["Ada", "Cy", "Dot"], [`Eve ${eve.on}`]]);
     const open = (await ok("move_in.status")).openDifferences, of = name => open.find(item => item.name === name);
     assert.deepEqual([open.length, of("Ada").kind, of("Dot").kind], [2, "cancelled", "invitee_changed"]);
     await write("move_in.settle", { bookingId: of("Ada").bookingId, action: "release" });
@@ -66,7 +67,7 @@ contract(["DATA-003", "AGENT-001"], "a later capture in the CSV templates catche
     await erase("fay@example.invalid");
     assert.deepEqual(await kept("Fay"), []);
     await moveIn(saved("ines", "Ines", [cy, answered, gil, fay, { ...eve, on: cy.on }]));
-    assert.deepEqual([await kept("Fay"), await kept("Eve"), await waiting(), await names()], [[], [], [gil.on], ["Cy", "Dot"]]);
+    assert.deepEqual([await kept("Fay"), await kept("Eve"), await waiting(), await names()], [[], [], [`Gil ${gil.on}`], ["Cy", "Dot"]]);
 
     // Cy pays at the old service. What a catch-up wrote about that goes with Cy too.
     await moveIn(saved("ines", "Ines", [{ ...cy, paid: "12.34 GBP" }, answered]));
