@@ -98,7 +98,10 @@ at the old scheduler, then follow the change in a catch-up.
 
 Undo removes unchanged imported records and retains edited, published,
 rescheduled, canceled, attended or noted records with reasons. Events with new
-native bookings and required parents stay. With the prior import still present,
+native bookings and required parents stay. An event type counts as edited once its
+notice, limits, questions or price were set here, and a booking once it followed a change
+at the old scheduler. So undo a move you are not sure about before you set up its
+drafts or settle a difference. With the prior import still present,
 identical saved data reports “already here” and creates no duplicates. After a
 full undo, the same source can be previewed and applied again as a new idempotent
 import. If undo retained an edited record or required parent, preview and apply
