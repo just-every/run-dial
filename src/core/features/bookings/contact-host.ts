@@ -21,7 +21,7 @@ export async function contactHost(binding: D1Database, booking: BookingRecord, k
   await binding.batch(recipients.map(recipient => {
     const email = { messageKind: "host_contact", to: recipient.email, recipientRole: "operator" as const, ...recipient.access,
       ...(noAddress(booking.inviteeEmail) ? {} : { replyTo: booking.inviteeEmail }), subject: `Message about ${booking.eventTitle}`,
-      text: `${booking.inviteeName} (${shownAddress(booking.inviteeEmail)}) contacted the host about ${booking.eventTitle}.\nBooking: ${booking.id}\n${message || "Please contact me about changing this booking."}` };
+      text: `${booking.inviteeName} (${shownAddress(booking.inviteeEmail)}) contacted the host about ${booking.eventTitle}.\nBooking: ${booking.id}\n${message || "Please contact me about changing this booking."}${noAddress(booking.inviteeEmail) ? "" : "\n\nYour reply to this email goes to the client."}` };
     const admission = operatorRecipientAdmission(email);
     return binding.prepare(`INSERT INTO delivery_outbox (id,kind,idempotency_key,booking_id,occurrence_id,request_id,payload_json,state,attempts,next_attempt_at,created_at,updated_at)
       SELECT ?,'mail_send',?,?,NULL,NULL,?,'pending',0,?,?,? WHERE ${admission.sql}
