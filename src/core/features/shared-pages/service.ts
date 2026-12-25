@@ -86,7 +86,8 @@ export class SharedPagesService {
     const holder = await this.holder(page, input.nonce), face = this.face(page);
     if (!holder || !face) return { kind: "not_found" as const };
     const result = await this.bookings.getPublicSelection({ ...input, ...at(holder.member) });
-    return result.kind === "found" ? { ...result, selection: { ...result.selection, event: { ...result.selection.event, ...pick(face.eventType) }, host: face.profile } } : result;
+    // The page names nobody yet, so the time stands in the page's zone, also when the person free then works in another.
+    return result.kind === "found" ? { ...result, selection: { ...result.selection, selection: { ...result.selection.selection, hostTimezone: face.profile.timezone }, event: { ...result.selection.event, ...pick(face.eventType) }, host: face.profile } } : result;
   }
 
   /** Ask each person in turn, fewest bookings first. The ordinary claim decides, so nobody is ever given one time twice. */

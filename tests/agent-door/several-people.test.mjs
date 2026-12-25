@@ -120,6 +120,10 @@ contract(["TEAM-001", "AGENT-001"], "an agent sets up two people in one Dial, an
     const shared = async () => (await did(await r.request(`${r.origin}/api/public/book/clinic/visit/availability?week=${mon}`))).slots.map(slot => slot.startAt);
     const either = [...new Set([...await starts(visitOf.rosa), ...await starts(visitOf.tomas)])].sort();
     assert.deepEqual(await shared(), either, "a time is offered when at least one of them is free");
+    // At six in the evening in New York only the one on the Pacific coast works. The details step opens in the page's own zone and names nobody.
+    const evening = { startAt: at(thu, 18, eastern), inviteeTimezone: eastern }, chosen = await did(await visit("book/clinic/visit/selection", evening));
+    const details = await did(await r.request(`${r.origin}/api/public/book/clinic/visit/selection?${new URLSearchParams({ nonce: chosen.nonce, ...evening })}`));
+    assert.deepEqual([details.selection.hostTimezone, details.host.handle], [details.host.timezone, "clinic"]);
     // Both are free at two in New York on Tuesday. Three people want it at once: two are seen, one by each, and one is told no.
     const both = at(tue, 14, eastern), rush = await Promise.all(["Mia", "Noa", "Oli"].map(name => book("clinic/visit", name, both, eastern)));
     assert.deepEqual(rush.map(response => response.status).sort(), [201, 201, 409]);
