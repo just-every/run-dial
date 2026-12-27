@@ -21,7 +21,7 @@ contract(["TEAM-001", "AGENT-001", "NOTIFY-001"], "an agent runs a second person
   } });
   r.release();
   const scopes = { "bookings.create": "dial:book", "bookings.reschedule": "dial:reschedule", "bookings.cancel": "dial:cancel" };
-  const call = (tool, args = {}) => r.privateTool(`dial.${tool}`, args, scopes[tool] ?? (/\.(save|add|remove|create|publish|update|disable|check)/.test(tool) ? "dial:write" : "dial:read"));
+  const call = (tool, args = {}) => r.privateTool(`dial.${tool}`, args, scopes[tool] ?? (/[._](save|set$|add|remove|create|publish|update|disable|check)/.test(tool) ? "dial:write" : "dial:read"));
   const ok = async (tool, args) => { const answer = await call(tool, args); assert.ok(!errorCode(answer), `${tool} ${JSON.stringify(answer.result ?? answer.message)}`); return answer.result.structuredContent; };
   const write = (tool, args) => ok(tool, { ...args, idempotency_key: randomUUID() });
   const refused = async (tool, args, code) => { const answer = await call(tool, { ...args, idempotency_key: randomUUID() }); assert.equal(errorCode(answer), code, `${tool} ${JSON.stringify(answer.result)}`); return answer.result._meta["com.runeditrun/error"]; };
@@ -59,6 +59,11 @@ contract(["TEAM-001", "AGENT-001", "NOTIFY-001"], "an agent runs a second person
     await refused("event.update_details", { id: other, details: Object.fromEntries(Object.entries({ ...event, slug: "visit" }).filter(([key]) => !["availability", "alternativeRequestsEnabled"].includes(key))) }, "slug_taken");
     await write("delivery.check", {});
     for (const id of [ines, other]) await write("event.publish", { id });
+    // Two people and no shared page yet: the front page carries the name the business gave for its receipts.
+    const title = async () => /<title>([^<]*)/.exec(await (await r.request(`${r.origin}/`)).text())?.[1];
+    assert.equal(await title(), "Dial");
+    await write("payments.settings_set", { taxEnabled: false, businessName: "Varga Physiotherapy" });
+    assert.equal(await title(), "Varga Physiotherapy");
     const shared = await write("shared_pages.save", { handle: "clinic", slug: "visit", name: "Clinic", title: "Clinic visit", description: "Whoever is free first.", eventTypeIds: [ines, other] });
 
     // Without an address the tool says that nobody told them. With one they hear once.

@@ -4,7 +4,7 @@ import { escapeHtml } from "../features/delivery";
 import { publicLookFrom, publicLookStatement } from "../features/site-look";
 import type { AppServices } from "./services";
 
-type Services = Pick<AppServices, "hostProfile" | "sharedPages">;
+type Services = Pick<AppServices, "hostProfile" | "sharedPages" | "payments">;
 type Open = Awaited<ReturnType<typeof openPages>>;
 
 /** What a visitor can book here now: the pages over several people first, then each person with a page of their own. */
@@ -23,14 +23,14 @@ export async function frontPage(request: Request, bindings: { DB: D1Database; AU
     [open, ready] = await Promise.all([openPages(services), claimed(db)]);
     return ready || open.links.length > 0;
   });
-  return lobby && open?.links.length ? bookable(lobby, await businessName(bindings.DB, open), open, ready) : lobby;
+  return lobby && open?.links.length ? bookable(lobby, await businessName(bindings.DB, open, services), open, ready) : lobby;
 }
 
-/** The name the business gave Dial: from its own site, its configuration or its shared page. A single person's page is theirs. */
-async function businessName(db: D1Database, { shared, people }: Open) {
+/** The name the business gave Dial: from its own site, its configuration, its shared page or, for several people, its receipts. A single person's page is theirs. */
+async function businessName(db: D1Database, { shared, people }: Open, services: Services) {
   const look = publicLookFrom(await publicLookStatement(db).all());
   const configured = identity.deployment === identity.product ? undefined : identity.deployment;
-  return (look.kind === "site" ? look.name : null) ?? configured ?? shared[0]?.name ?? (people.length === 1 ? people[0].name : identity.product);
+  return (look.kind === "site" ? look.name : null) ?? configured ?? shared[0]?.name ?? (people.length === 1 ? people[0].name : (await services.payments.settings()).businessName ?? identity.product);
 }
 
 function bookable(lobby: Response, business: string, { links }: Open, ready: boolean) {
