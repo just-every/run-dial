@@ -35,7 +35,7 @@ export async function bookingJourney(browser, origin, scans, errors, widths = [1
       await linkContrast(page.getByRole("link", { name: "Add to calendar", exact: true })); await linkContrast(page.getByRole("link", { name: "Manage booking", exact: true }));
       for (let i = 0; i < 2; i++) assert.equal((await page.request.post(origin + "/__fixtures/deliver", { data: {} })).status(), 200);
       await page.reload(); await page.getByRole("link", { name: "Join session", exact: true }).waitFor(); assert.equal(await pendingJoin.count(), 0, "BOOK-005 ready link replaces the disabled pending control"); await linkContrast(page.getByRole("link", { name: "Join session", exact: true })); await audit("receipt-ready");
-      await page.getByRole("link", { name: "Manage booking", exact: true }).click(); await page.locator("main[aria-busy=false]").waitFor(); await audit("manage");
+      await page.getByRole("link", { name: "Manage booking", exact: true }).click(); await page.locator("main[aria-busy=false]").waitFor(); await page.getByRole("link", { name: "Join session", exact: true }).waitFor(); await audit("manage");
       const token = new URL(page.url()).pathname.split("/").at(-1);
       const old = await (await page.request.get(`${origin}/api/public/manage/${token}`)).json(); assert.equal(old.inviteeTimezone, "Australia/Brisbane");
       await keyboardActivate(page, page.getByRole("button", { name: "Reschedule booking", exact: true })); await page.locator(".pb-slot-button").first().waitFor();

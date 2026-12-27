@@ -1,6 +1,7 @@
 import { EntitlementSummary } from "../../payments";
 import { completePendingAnalytics } from "./analytics";
 import { BookingChangeTerms } from "./booking-change-terms";
+import { BookingPlace, safeJoiningUrl } from "./booking-place";
 import { PaymentSummary } from "./pay-step";
 import { LockedBookingTime, LockedTimezoneNotice, useBrowserTimezone } from "./locked-timezone";
 import { HostAvatar } from "../../host-profile";
@@ -52,8 +53,7 @@ export function BookingConfirmationPage({ token, embedded = false }: { token: st
     {booking.payment ? <PaymentSummary payment={booking.payment} timezone={booking.lockedTimezone ?? booking.inviteeTimezone} open={!cancelled} /> : null}
     {booking.entitlement ? <EntitlementSummary credit={booking.entitlement} timezone={booking.lockedTimezone ?? booking.inviteeTimezone} /> : null}
     <BookingChangeTerms policy={booking.changePolicy?.effectivePolicy} />
-    {!cancelled && booking.location.state === "ready" ? <p>{booking.location.label}{booking.location.value && !joinUrl ? <>: {booking.location.value}</> : null}</p> : null}
-    {!cancelled && booking.location.state === "ready" && joinUrl ? <a className="pb-primary-link" href={joinUrl}>Join session</a> : null}
+    <BookingPlace booking={booking} />
     {!cancelled && isPending(booking) && !(booking.location.state === "ready" && joinUrl) ? <button className="pb-primary-link" disabled aria-disabled="true">Join session (pending)</button> : null}
     {(!cancelled && setupNotice) || refreshError ? <p className="pb-request-notice" role="status">{!cancelled ? setupNotice : null}{refreshError ? <> These are your last verified details. <button className="pb-quiet-button" onClick={() => void refreshReceipt()}>Reload receipt</button></> : null}</p> : null}
     <p className="pb-receipt-actions"><a className="pb-receipt-link" href={booking.icsUrl}>{cancelled ? "Download cancellation" : "Add to calendar"}</a> · <a className="pb-receipt-link" href={manage}>Manage booking</a></p>
@@ -61,8 +61,3 @@ export function BookingConfirmationPage({ token, embedded = false }: { token: st
 }
 
 function isPending(booking: Confirmation) { return booking.calendarState === "pending" || booking.meetingState === "pending"; }
-function safeJoiningUrl(value?: string) {
-  if (!value) return undefined;
-  try { const url = new URL(value); return ["https:", "http:"].includes(url.protocol) ? url.href : undefined; }
-  catch { return undefined; }
-}
