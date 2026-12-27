@@ -51,6 +51,7 @@ export async function bookingJourney(browser, origin, scans, errors, widths = [1
       await page.route(times, async route => { const response = await route.fetch(); await route.fulfill({ response, json: { ...await response.json(), slots: [], rankedSlots: [], recommendations: [] } }); });
       await page.getByRole("button", { name: "Next week", exact: true }).click(); await contact.waitFor(); await audit("manage-empty-week");
       await page.unroute(times); await page.getByRole("button", { name: "Previous week", exact: true }).click(); await contact.waitFor({ state: "detached" });
+      await page.getByRole("button", { name: "None of these times fit? Write to the host", exact: true }).click(); await contact.waitFor(); await audit("manage-no-time-fits");
       const endpoint = await (await page.request.get(`${origin}/api/public/manage/${token}/reschedule/availability?inviteeTimezone=Australia%2FBrisbane`)).json(); assert.ok(endpoint.slots.length);
       const actual = []; const days = page.locator(".pb-picker-day");
       for (let day = 0; day < await days.count(); day++) { await days.nth(day).click(); actual.push(...await page.locator(".pb-slot-button").evaluateAll(elements => elements.map(el => el.dataset.startAt))); }
