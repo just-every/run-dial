@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.5.35 — 2026-12-27
+
+**Save a second event type with the same name.** Dial suggests an address from the name. If that address is taken, stay on the form. Dial keeps your edits, opens **More options** and puts the cursor in **Slug**. Change just that part of the address, for example from `consultation` to `consultation-evening`, and press **Save changes**. You get a second draft. The first event type stays as it was.
+
+**Unsure whether an earlier save worked?** Check **Event types** in another tab before trying again. If the draft is there, open it and continue there.
+
+On the built local Worker, saving a new event type with the same slug as the first used to give 503. It now gives 409 (`event_slug_taken`), and correcting the slug saved the second draft without changing the first. Hosted D1 is unverified. This fix covers creation only. Booking is unchanged.
+
+The operator keyboard test now waits for focus to return to the **Hours** row when the sheet closes.
+
+**Before updating**, settle waiting requests and back up. Keep the [0.5.34 move and payment checks](#0534--2026-12-27). There is no migration, setting or new permission.
+
+To undo, [restore signed 0.5.34 on the same store](src/agent-door/README.md#go-back-to-0534).
+
 ## 0.5.34 — 2026-12-27
 
 Moving a full appointment book in says more and asks less. It was tried with a barber shop's book of 160 coming visits for three chairs, 67 of them without an email address.

@@ -449,6 +449,22 @@ owner what is wrong. An agent can ask to cancel or move a visit, under the same 
 It cannot answer a request, give or take back a lasting yes, change policy or recall mail.
 After a No it does not ask for the same thing again under a new `idempotency_key`.
 
+#### Go back to 0.5.34
+
+There is no migration. Both versions read each other's backups. Keep the same store.
+
+1. On 0.5.35, stop agent work and desk invoicing. Settle or reject every waiting request.
+2. Look up or cancel each booking with an unconfirmed invoice. Check Stripe for any
+   invoice still unconfirmed or being voided and for every cancelled visit that had one.
+3. Finish each move and undo. Wait for `completed` or `undone` and for queued mail to clear.
+4. Back up. Restore signed 0.5.34 on the same store and list the tools again.
+
+Both drafts stay. When creating another event type on 0.5.34, an address already in use
+can give a general error again. Check **Event types** before retrying. If the draft is
+missing, choose an unused **Slug** under **More options** and press **Save changes**.
+
+To come back, settle waiting requests, restore 0.5.35 and list the tools again.
+
 #### Go back to 0.5.33
 
 There is no migration between these versions, and both read each other's backups. Keep the

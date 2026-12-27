@@ -1,9 +1,9 @@
 {
-  "version": "0.5.34",
-  "previousVersion": "0.5.33",
+  "version": "0.5.35",
+  "previousVersion": "0.5.34",
   "rer": "0.2.278",
   "date": "2026-12-27",
-  "publicReleaseNotes": "Moving a full appointment book into Dial says more and asks less. What an agent reads about a move now names the client of each visit that stays behind or arrives changed. A copy of the old book that brings nothing in no longer waits for a yes, and one that would write a payment says on how many visits. Requests show visit times in the shop's own time and mail words as a client reads them, and mail words that cannot be saved are refused before anyone is asked.",
+  "publicReleaseNotes": "Two event types can have the same name, but each needs its own address. When you create the second one with an address already in use, Dial keeps your edits, opens More options and puts the cursor in Slug. Choose an unused slug and press Save changes to save the second draft. The first event type stays as it was.",
   "screenshots": [
     {
       "path": ".github/assets/screenshots/bookings-1600.webp",
@@ -14,12 +14,10 @@
     }
   ],
   "contractChanges": {
-    "AGENT-001": "A request to follow, release or keep a visit that changed at the old scheduler gives its times in the host's own time. A request to save an event's mail words lists each setting and text as a client would read it.",
-    "DATA-003": "An agent reads the client of each visit that Dial does not hold or that arrives changed. A catch-up that brings in no booking, no event type and no payment needs no approval of its own. One that writes a payment does, and its request counts every such visit, also one whose difference is settled.",
-    "NOTIFY-009": "Mail words that cannot be saved are refused before anyone is asked to approve them."
+    "EVENT-001": "On creation, POST /api/app/event-types returns 409 event_slug_taken for an occupied slug. The form keeps the edits and focuses Slug in More options. Saving with an unused slug creates a separate draft and leaves the first event type unchanged. Observed on the built local Worker only. Hosted D1 remains unverified."
   },
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Read docs/updating.md#coming-from-an-older-version for any intervening versions. Before updating, stop agent work and desk invoicing, settle waiting requests and back up. Look in Dial and in Stripe at every cancelled visit that had an invoice: the invoice must be void, or its payment refunded once. If the desk already gave that money back outside Stripe, tell the owner before the update that Dial refunds it at Stripe as well. If the last step of a move answers move_in_refused on 0.5.33, read dial.move_in.status. When it says completed, the whole move is in: do not undo it because of that answer. There is no migration, setting or new grant. Merge, run the checks, deploy, then list the tools again, because descriptions and answers changed. Under a policy of Ask first, a catch-up that brings in no booking, no event type and no payment now goes in without a request; each difference it finds is still asked by itself. To undo this update, stop agents and desk invoicing on 0.5.34, settle waiting requests, look up or cancel every booking with invoiceLookup, finish every move and undo, wait until no mail is queued, back up and restore signed 0.5.33 on the same store. See src/agent-door/README.md#go-back-to-0533."
+  "agentUpdateInstructions": "Read docs/updating.md#coming-from-an-older-version for every intervening version, including the move and invoice checks in 0.5.34. Stop agent work and desk invoicing, settle waiting requests and back up. If an earlier save gave an uncertain error, check Event types for the draft before retrying. Check each cancelled visit with an invoice in Dial and Stripe. The invoice must be void or its payment refunded once. Warn the owner that Dial refunds at Stripe even if the desk already gave the money back another way. If the last step of a move on 0.5.33 answered move_in_refused, read dial.move_in.status. When it says completed, the whole move is in. Do not undo it because of that answer. There is no migration, setting, new grant or booking change. Merge, run the checks, deploy and list the tools again. Under Ask first, a catch-up with no new booking, event type or payment needs no approval of its own. Each difference still needs an answer. To go back, stop agent work and desk invoicing on 0.5.35, settle waiting requests, look up or cancel each booking with invoiceLookup, finish every move and undo, wait until no mail is queued, back up and restore signed 0.5.34 on the same store. See src/agent-door/README.md#go-back-to-0534."
 }
