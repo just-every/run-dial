@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { contract } from "../contract.mjs";
+import { autonomousPolicy } from "../../modules/agent-door/conformance/crypto.mjs";
 import { errorCode } from "../../modules/agent-door/conformance/protocol.mjs";
 import { reportRuntime } from "./report-runtime.mjs";
 import { day, saved, zone } from "./csv-calendar.mjs";
@@ -71,11 +72,20 @@ contract(["TEAM-001", "DATA-003", "AGENT-001"], "each person's saved schedule mo
   } finally { await r.close(); }
 });
 
-contract(["DATA-003", "AGENT-001"], "a full book of two hundred coming visits moves in to its last step", async () => {
-  const { r, ok, moveIn } = await dial();
+contract(["DATA-003", "AGENT-001"], "a full book of two hundred coming visits moves in to its last step and comes back out in steps after one yes", async () => {
+  const { r, call, ok, write, moveIn } = await dial();
   try {
-    await moveIn(saved("ines", "Ines", Array.from({ length: 200 }, (_, n) => ({ id: `f${n}`, on: day(n), who: `client${n}` }))));
-    const [move] = (await ok("move_in.status", {})).jobs, { n: held } = await r.db.prepare("SELECT count(*) AS n FROM bookings").first();
-    assert.deepEqual([move.state, held], ["completed", 200]);
+    const job = await moveIn(saved("ines", "Ines", Array.from({ length: 200 }, (_, n) => ({ id: `f${n}`, on: day(n), who: `client${n}` }))));
+    const [move] = (await ok("move_in.status", {})).jobs, held = async () => (await r.db.prepare("SELECT count(*) AS n FROM bookings").first()).n;
+    assert.deepEqual([move.state, await held()], ["completed", 200]);
+    const allowed = autonomousPolicy(), undo = { jobId: job.jobId, fingerprint: job.fingerprint };
+    await r.adopt({ ...allowed, rules: [...allowed.rules, { id: "destructive", class: "destructive", do: "approval", approver: ["sponsor"], wait: "P30D" }] });
+    const asked = await call("move_in.undo", { ...undo, idempotency_key: randomUUID() });
+    assert.equal(await held(), 200, "nothing goes before the owner's yes");
+    assert.equal((await r.decide(asked)).body.approval.state, "executed");
+    const left = await held();
+    assert.ok(left < 200, "the first step already takes visits out");
+    assert.equal((await write("move_in.undo", undo)).state, "undoing");
+    assert.ok(await held() < left, "the next step asks nobody again");
   } finally { await r.close(); }
 });
