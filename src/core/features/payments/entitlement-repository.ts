@@ -37,7 +37,8 @@ export const creditSales = `SELECT e.id,e.event_type_id AS eventTypeId,e.kind,p.
 export function entitlementSummary(row:Entitlement) { return {id:row.id,kind:row.is_coupon?"coupon" as const:row.kind,name:row.name,eventTypeId:row.event_type_id,balance:row.available_balance??row.balance,unit:row.is_coupon?"uses":row.kind==="gift"?`${currencyCode(row.currency)} cents`:"sessions",currency:row.currency,state:row.state,expiresAt:row.expires_at,periodEnd:row.period_end}; }
 /** What a client reads when a credit cannot be used for a price in `currency`. */
 export function creditRefusal(result:{reason:string;balance:number;expiresAt?:string},currency:Currency) {
- if(result.reason==="credit_code_required"||result.reason==="credit_not_found")return "Enter your redemption code, or have a code sent to the email address the credit belongs to. A code from an email works for one hour and only with that address.";
+ if(result.reason==="credit_not_found")return "This code opens no credit here. Check it, or have a code sent to the email address the credit belongs to: that one works for one hour and only with that address. If the code comes from somewhere else, ask the host before you pay.";
+ if(result.reason==="credit_code_required")return "Enter your redemption code, or have a code sent to the email address the credit belongs to. A code from an email works for one hour and only with that address.";
  const why=result.reason==="credit_remainder_below_minimum"?`Stripe requires a remaining payment of at least ${minimumText(currency)}. Use another credit or remove it. `:result.reason==="credit_other_currency"?`This credit is in another currency than the price, which is in ${currencyCode(currency)}. `:"";
  return `${why}This appointment credit cannot be used. Remaining balance: ${result.balance}.${result.expiresAt?` Expired: ${result.expiresAt}.`:""}`;
 }
