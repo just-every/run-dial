@@ -42,7 +42,7 @@ export function DashboardPage() {
   const whose = useWhose(eventTypes);
   const published = eventTypes?.filter((eventType) => eventType.status === "published").length ?? 0;
   return <div className="grid gap-5">
-    <PageHeader title={profile ? `Welcome, ${profile.name.split(" ")[0]}.` : "Scheduling overview"} description={setup.state?.completedAt ? "Latest bookings and availability requests" : "Review live scheduling configuration and resolve the requirements that keep public booking unavailable."} art={<MiniDial size={56} />} actions={<Link to="/app/event-types/new" className={buttonClassName("primary", "workspace-action")}>New event type</Link>} />
+    <PageHeader title={profile ? "Welcome." : "Scheduling overview"} description={setup.state?.completedAt ? `Signed in as ${initial.operator.email}. Latest bookings and availability requests` : "Review live scheduling configuration and resolve the requirements that keep public booking unavailable."} art={<MiniDial size={56} />} actions={<Link to="/app/event-types/new" className={buttonClassName("primary", "workspace-action")}>New event type</Link>} />
     {profileError ? <WorkspaceLoadState error={profileError} /> : null}
     <div className="grid gap-5 xl:grid-cols-2">
       <OverviewActivity whose={whose} />
