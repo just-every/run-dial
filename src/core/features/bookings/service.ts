@@ -6,7 +6,6 @@ import type { ApprovalSettings } from "./approvals";
 import { guestNotice, normalizedGuests } from "./guests";
 import type { BookingLinksService } from "../booking-links";
 import { offeredLocations, resolveBookingLocation } from "../event-types";
-import { suppressesMail } from "../../platform/mail/development";
 import type { RescheduleRequestInput } from "./reschedule-requests";
 import { requestEmail } from "./reschedule-request-mail";
 import { bookingRedirect, cleanAttribution, type BookingAttribution } from "./link-context";
@@ -698,8 +697,7 @@ export class BookingsService {
     const access = await this.repository.findManageToken(await hashToken(token, this.runtime.SESSION_SECRET), nowIso());
     if (!access) return { kind: "not_found" as const };
     if (access.status !== "active") return { kind: "expired" as const };
-    if (this.runtime.MAIL_PROVIDER === "rer" && !suppressesMail(this.runtime)) return { kind: "contact_unavailable" as const };
-    await this.repository.contactHost(access.booking, idempotencyKey, message?.trim(), nowIso());
+    await this.repository.contactHost(access.booking, idempotencyKey, message?.trim(), nowIso(), this.runtime.MAIL_PROVIDER !== "rer");
     return { kind: "sent" as const };
   }
 

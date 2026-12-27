@@ -4,8 +4,9 @@ import { noAddress, shownAddress } from "../../shared/no-address";
 import { personOfBooking } from "../../shared/people-sql";
 import type { BookingRecord } from "./types";
 
-/** A direct message is separate from booking notices: it neither changes the occurrence nor creates reminders. */
-export async function contactHost(binding: D1Database, booking: BookingRecord, key: string, message: string | undefined, now: string) {
+/** A direct message is separate from booking notices: it neither changes the occurrence nor creates reminders.
+ *  Where the mail service sets no Reply-To (`replies` false), the letter gives the client's address to write to instead. */
+export async function contactHost(binding: D1Database, booking: BookingRecord, key: string, message: string | undefined, now: string, replies: boolean) {
   const recipient = await binding.prepare(`SELECT projection.id, account.email, projection.access_generation AS generation
     FROM operator_setup_identity identity JOIN oa_operators account ON account.id=identity.operator_id
     JOIN operators projection ON projection.id=account.id
@@ -18,10 +19,12 @@ export async function contactHost(binding: D1Database, booking: BookingRecord, k
     .bind(booking.id).first<{ id: string; email: string }>();
   const recipients = [{ id: recipient.id, email: recipient.email, access: { operatorAccess: { id: recipient.id, generation: recipient.generation } } },
     ...(person && person.email.trim().toLowerCase() !== recipient.email.trim().toLowerCase() ? [{ ...person, access: { personAccess: { id: person.id } } }] : [])];
+  const answer = noAddress(booking.inviteeEmail) ? "" : replies ? "\n\nYour reply to this email goes to the client."
+    : `\n\nA reply to this email does not reach the client. Write to ${booking.inviteeEmail}.`;
   await binding.batch(recipients.map(recipient => {
     const email = { messageKind: "host_contact", to: recipient.email, recipientRole: "operator" as const, ...recipient.access,
-      ...(noAddress(booking.inviteeEmail) ? {} : { replyTo: booking.inviteeEmail }), subject: `Message about ${booking.eventTitle}`,
-      text: `${booking.inviteeName} (${shownAddress(booking.inviteeEmail)}) contacted the host about ${booking.eventTitle}.\nBooking: ${booking.id}\n${message || "Please contact me about changing this booking."}${noAddress(booking.inviteeEmail) ? "" : "\n\nYour reply to this email goes to the client."}` };
+      ...(!replies || noAddress(booking.inviteeEmail) ? {} : { replyTo: booking.inviteeEmail }), subject: `Message about ${booking.eventTitle}`,
+      text: `${booking.inviteeName} (${shownAddress(booking.inviteeEmail)}) contacted the host about ${booking.eventTitle}.\nBooking: ${booking.id}\n${message || "Please contact me about changing this booking."}${answer}` };
     const admission = operatorRecipientAdmission(email);
     return binding.prepare(`INSERT INTO delivery_outbox (id,kind,idempotency_key,booking_id,occurrence_id,request_id,payload_json,state,attempts,next_attempt_at,created_at,updated_at)
       SELECT ?,'mail_send',?,?,NULL,NULL,?,'pending',0,?,?,? WHERE ${admission.sql}

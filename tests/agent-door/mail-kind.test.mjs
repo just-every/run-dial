@@ -47,7 +47,13 @@ contract("NOTIFY-005", "the managed mail service is told that mail answers its r
     const { nonce } = await post(page + "/selection", choice);
     const visitor = await post(page + "/confirm", { ...choice, nonce, answers: {}, name: "Vera", email: "vera@example.invalid" });
     assert.deepEqual(await kinds("vera@example.invalid", "Confirmed"), ["transactional"]);
-    await post(`/api/public/manage/${visitor.manageUrl.split("/").at(-1)}/cancel`, {});
+    const manage = `/api/public/manage/${visitor.manageUrl.split("/").at(-1)}`;
+    // This service sets no Reply-To, so what she writes to the host says where to answer her.
+    assert.deepEqual(await post(`${manage}/contact-host`, { idempotencyKey: "vera-asks-for-friday", message: "Is Friday possible?" }), { sent: true });
+    const wrote = () => sent.find(body => body.subject.startsWith("Message about"));
+    for (let wait = 0; wait < 80 && !wrote(); wait++) await new Promise(resolve => setTimeout(resolve, 250));
+    assert.match(wrote().text, /Is Friday possible\?\n\nA reply to this email does not reach the client\. Write to vera@example\.invalid\.$/);
+    await post(`${manage}/cancel`, {});
     assert.deepEqual(await kinds("vera@example.invalid", "Booking cancelled"), ["transactional"]);
 
     // An agent's booking is not something that its invitee did, and the host's copy answers nobody.

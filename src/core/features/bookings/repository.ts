@@ -306,8 +306,8 @@ export class BookingsRepository {
     return [...records.results, ...await activeHoldIntervals(this.binding, eventId, startAt, endAt),...await activeApprovalIntervals(this.binding,eventId,startAt,endAt)];
   }
 
-  async contactHost(booking: BookingRecord, key: string, message: string | undefined, now: string) {
-    return contactHost(this.binding, booking, key, message, now);
+  async contactHost(booking: BookingRecord, key: string, message: string | undefined, now: string, replies: boolean) {
+    return contactHost(this.binding, booking, key, message, now, replies);
   }
 
   async listOperatorRecipients() {

@@ -91,7 +91,6 @@ export const publicBookingRoutes = new Hono<AppEnvironment>()
     const body = context.req.valid("json");
     const result = await context.get("services").bookings.contactHost(context.req.valid("param").token, body.idempotencyKey, body.message);
     if (result.kind === "sent") return context.json({ sent: true });
-    if (result.kind === "contact_unavailable") return apiError(context, 503, "contact_host_unavailable", "Contact messages need a mail provider that supports replies. The current managed relay does not support Reply-To.");
     return result.kind === "expired" ? apiError(context, 410, "manage_token_expired", "This management link has expired.") : apiError(context, 404, "manage_token_not_found", "This management link is not valid.");
   })
   .get("/api/public/manage/:token/calendar.ics", validate("param", recoverySchema), async (context) => {
