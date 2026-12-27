@@ -33,6 +33,11 @@ const undoBatches = (records: number) => records > 300 ? 1 : 2;
 const upload = (args: Pick<z.output<typeof review>, "files">) => args.files.map(file => ({ name: file.name, bytes: new TextEncoder().encode(file.text) }));
 /** A time as the person who is asked for a yes reads it on their own wall. */
 const hereTime = (instant: string, timezone: string) => `${localTime(instant, timezone)} (${timezone})`;
+/** The visits that stay behind, by service and time: whoever is asked must know which ones before saying yes. The clients
+ * stand in the preview and the status, not in a request that is kept. */
+const leftOut = (visits: Array<{ title: string; startAt: string | null }>, timezone: string) => [
+  visits.length === 1 ? "1 future booking is not held by Dial" : `${visits.length} future bookings are not held by Dial${visits.length > 10 ? ". The first ten:" : ""}`,
+  ...visits.slice(0, 10).map(({ title, startAt }) => `Not held: ${resourceText(title)}${startAt ? `, ${hereTime(startAt, timezone)}` : ""}`)];
 const agent = (ctx: ToolContext) => ({ id: ctx.person.id, agent: true as const });
 
 export function moveInTools(services: AppServices): ToolDefinition[] {
@@ -108,7 +113,7 @@ export function moveInTools(services: AppServices): ToolDefinition[] {
         const { bookings: count, eventTypes, notHeld, host, fills = [], capturedAt, paymentsToWrite: payments, job: current } = await job(args, ctx);
         return { target: { id: args.jobId, name: resourceText(host.sourceName) }, items: [
           `Hold ${count.arriving} future bookings silently`, ...fills.map(({ person, bookings, eventTypes: types }) => `For ${resourceText(person.name)}: ${bookings} of those bookings, ${types} event types`),...(capturedAt ? [`As the old scheduler held them on ${hereTime(capturedAt, host.dialTimezone)}; later changes there need a new capture`] : []),`Add ${eventTypes.filter(type => type.arrives === "draft").length} event types as drafts`,
-          ...(payments ? [`Write what the old scheduler now says was paid on ${payments} bookings already here`] : []), `${notHeld.length} future bookings are not held by Dial`, `${current.checkpoint} of ${current.total} records already in; this covers the rest`] };
+          ...(payments ? [`Write what the old scheduler now says was paid on ${payments} bookings already here`] : []), ...leftOut(notHeld, host.dialTimezone), `${current.checkpoint} of ${current.total} records already in; this covers the rest`] };
       },
       async run(args, ctx) {
         const { capturedAt } = await job(args, ctx);

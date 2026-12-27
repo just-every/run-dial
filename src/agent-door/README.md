@@ -1290,8 +1290,8 @@ A Calendly capture holds past bookings only when it was made with `--since`.
 2. Call `dial.move_in.prepare` with the same files. It returns `jobId` and
    `fingerprint`. The schedule is unchanged.
 3. Call `dial.move_in.apply` until `state` is `completed`. A policy that holds
-   `live` work asks a person once, before the first step. The request names the saved plan and counts,
-   never the files. A catch-up that brings in no booking, no event type and no payment asks nobody.
+   `live` work asks a person once, before the first step. The request names the saved plan, the
+   counts, and by service and time each visit that Dial will not hold, never the files or a client. A catch-up that brings in no booking, no event type and no payment asks nobody.
    After `move_in_refused`, read `dial.move_in.status` before anything else. `completed` means that
    the whole move is in, also when a visit was changed since: do not undo it for that answer.
 4. Read `dial.move_in.status` and follow its `order`. Publish only after the old
