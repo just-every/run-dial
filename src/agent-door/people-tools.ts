@@ -25,7 +25,8 @@ const noticeText = (address: string | null | undefined) => address === undefined
 
 const publicText = (args: ProfileInput) => [
   `Publish profile at /book/${args.handle}`, `Name: ${args.name}`, `Title: ${args.title}`, `Biography: ${args.biography}`,
-  `Host timezone: ${args.timezone}`, ...(args.country === undefined ? [] : [args.country ? `Read local phone numbers as ${args.country} numbers` : "Read local phone numbers by the host timezone"]), `Focus areas: ${JSON.stringify(args.focusAreas)}`, `Social proof: ${JSON.stringify(args.socialProof)}`,
+  `Host timezone: ${args.timezone}`, ...(args.country === undefined ? [] : [args.country ? `Read local phone numbers as ${args.country} numbers` : "Read local phone numbers by the host timezone"]), `Focus areas: ${args.focusAreas.map(area => area.label).join(", ") || "none"}`,
+  ...(args.socialProof.length ? args.socialProof.map(item => `Quote: “${item.quote}”, ${item.attribution}`) : ["Quotes from clients: none"]),
 ];
 const publicProfile = () => [live("Dial public profile and booking timezone"), external(1, "public")];
 const handleTaken = () => new ToolRefusal("handle_taken", "Another person here already has this page address.", {
