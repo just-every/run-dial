@@ -3,6 +3,14 @@ import { button, field, get, mutation } from "./keyboard-controls.mjs";
 import { eventDraftJourney } from "./event-draft-journey.mjs";
 import { eventSheetHistory } from "./event-sheet-history.mjs";
 
+/** The event's fields stay visible under the open sheet; only focus back on the Hours row shows that it closed. */
+async function closeHours(page, keys, label) {
+  await keys.activate(button(page, "Close hours"), label);
+  const hoursRow = page.locator("[data-event-page]").getByRole("link", { name: /^Hours/ });
+  await page.waitForFunction(element => element === globalThis.document.activeElement, await hoursRow.elementHandle());
+  await keys.restored(hoursRow, label);
+}
+
 export async function eventKeyboardJourney(page, origin, width, keys, checks, errors) {
   await keys.navigate("Event types");
   await keys.activate(page.getByRole("link", { name: "New event type", exact: true }), "Create event type");
@@ -31,7 +39,7 @@ export async function eventKeyboardJourney(page, origin, width, keys, checks, er
   assert.equal(saved.availability.length, 1);
   const [hours, minutes] = start.split(":").map(Number);
   assert.equal(saved.availability[0].startMinute, hours * 60 + minutes, "a time pick persists through reload without a Save button");
-  await keys.activate(button(page, "Close hours"), "Return to event after hours edit");
+  await closeHours(page, keys, "Return to event after hours edit");
   await field(page, "Name").waitFor();
   await mutation(page, `/api/app/event-types/${event.id}/details`, async () => {
     await keys.type(field(page, "Name"), `Keyboard edited ${width}`, "Edit saved event name");
@@ -99,7 +107,7 @@ export async function eventKeyboardJourney(page, origin, width, keys, checks, er
   await openCardActions();
   await keys.activate(eventCard.getByRole("link", { name: "Availability", exact: true }), "Event card availability");
   await page.getByRole("radio", { name: "Its own hours", exact: true }).waitFor();
-  await keys.activate(button(page, "Close hours"), "Close event hours before opening your hours");
+  await closeHours(page, keys, "Close event hours before opening your hours");
   await field(page, "Name").waitFor();
   await keys.navigate("Hours");
   const ownEvents = page.locator("details").filter({ has: page.locator("summary", { hasText: /^Events with their own hours/ }) });
@@ -145,7 +153,7 @@ export async function eventKeyboardJourney(page, origin, width, keys, checks, er
   await mutation(page, `/api/app/event-types/${event.id}/availability-overrides/${date}`, () => keys.activate(button(page, "Remove date"), "Remove date override"), 204);
   assert.deepEqual(await get(page, origin, `/api/app/event-types/${event.id}/availability-overrides`), []);
   await keys.restored(addOverride, "Date override removal completion");
-  await keys.activate(button(page, "Close hours"), "Return to event");
+  await closeHours(page, keys, "Return to event");
   let dialogs = 0;
   const dialogProbe = async dialog => { dialogs++; await dialog.dismiss(); };
   page.on("dialog", dialogProbe);
