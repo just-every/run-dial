@@ -113,7 +113,7 @@ export function moveInTools(services: AppServices): ToolDefinition[] {
         const { bookings: count, eventTypes, notHeld, host, fills = [], capturedAt, paymentsToWrite: payments, job: current } = await job(args, ctx);
         return { target: { id: args.jobId, name: resourceText(host.sourceName) }, items: [
           `Hold ${count.arriving} future bookings silently`, ...fills.map(({ person, bookings, eventTypes: types }) => `For ${resourceText(person.name)}: ${bookings} of those bookings, ${types} event types`),...(capturedAt ? [`As the old scheduler held them on ${hereTime(capturedAt, host.dialTimezone)}; later changes there need a new capture`] : []),`Add ${eventTypes.filter(type => type.arrives === "draft").length} event types as drafts`,
-          ...(payments ? [`Write what the old scheduler now says was paid on ${payments} bookings already here`] : []), ...leftOut(notHeld, host.dialTimezone), `${current.checkpoint} of ${current.total} records already in; this covers the rest`] };
+          ...(payments ? [`Write what the old scheduler now says was paid on ${payments} bookings already here`] : []), ...leftOut(notHeld, host.dialTimezone), `${current.checkpoint} of ${current.total} records already in; this covers the rest`, "They arrive in steps: your yes starts the first, and your agent then goes on. Until it says that all are in, some are missing in Dial"] };
       },
       async run(args, ctx) {
         const { capturedAt } = await job(args, ctx);
