@@ -244,7 +244,10 @@ newer visits. Each writes to the clients who booked with it.
 
 ## Going back to the old scheduler
 
-You can go back for as long as the old account is open.
+You can go back for as long as the old account is open. First save what only Dial
+holds: **Download these bookings as CSV** under **Bookings**, the notes on your
+clients, and the answers of visits booked in Dial. The file has no client notes, no
+payments, and of the answers only the telephone number.
 
 1. Stop new bookings in Dial, but leave the event types on. Take out every weekly
    hour they use: **Your hours**, **Other hours**, and the hours of each event type
@@ -259,9 +262,15 @@ You can go back for as long as the old account is open.
    client has Dial's mail, link and reminders. Close that time in the old scheduler
    without entering the client there, or two services will write to them. If you
    entered or moved it there as well, turn its reminders off there.
-3. Undo the moves, the newest first. That takes out every moved-in visit still as
-   it came. The old scheduler has kept writing to those clients all along.
-4. Open booking in the old scheduler, and put its links back.
+3. If you issued coupons for old packages, put what is left on each back on its
+   package now, and tell those clients that the code is no longer the way to book. A
+   coupon cannot be taken back, so the hours stay out of Dial from here on.
+4. Open booking in the old scheduler, and put its links back. Between step 1 and this
+   one nobody can book online, so choose a quiet day.
+5. Undo the moves last, the newest first, once you are sure, or leave them in: with no
+   hours open they hold nothing up. Undoing takes out every moved-in visit still as it
+   came, those that are over too. The old scheduler has kept writing to those clients
+   all along.
 
 Keep Dial running until its last visit is over.
 
