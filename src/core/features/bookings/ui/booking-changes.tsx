@@ -136,6 +136,7 @@ function RescheduleForm({ booking, onChanged, onWorking }: Pick<Props, "booking"
   }
   return <form onSubmit={(event) => void submit(event)} className="rounded-xl border border-line bg-row p-4">
     <h3 className="font-semibold">Choose a new booking time</h3>
+    {booking.imported && !noAddress(booking.inviteeEmail) ? <p className="mt-2 text-sm text-[#755010]">This visit came from your old scheduler, and Dial has written nothing about it so far. Once you move it here, Dial emails the client and sends them reminders. If the old scheduler still reminds them too, turn that off there, or choose Rest reminders here afterwards.</p> : null}
     <fieldset disabled={working} className="mt-4 grid gap-4 border-0 p-0 sm:grid-cols-2">
       <label className="grid gap-2 text-sm font-semibold">Time zone<Select aria-label="Time zone" value={timezone} onChange={(event) => { setNotice(""); setTimezone(event.target.value); setStartLocal(localInput(booking.occurrence.startAt, event.target.value)); setChoice(""); }}>{zones.map((zone) => <option key={zone}>{zone}</option>)}</Select></label>
       <label className="grid gap-2 text-sm font-semibold">New start time<Input type="datetime-local" step={60} value={startLocal} onChange={(event) => { setNotice(""); setTaken(false); setBeside(false); setStartLocal(event.target.value); setChoice(""); }} required /></label>

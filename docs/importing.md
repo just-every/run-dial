@@ -154,6 +154,12 @@ capture of the same Calendly account previews as a **catch-up**:
   reminder is created. A new booking on an event type you have opened for
   requests only is rejected with that reason: there Dial holds only times that
   the host booked in it.
+- A visit that is moved while both run is moved in the old scheduler. Until the next
+  capture Dial still holds its old time and can sell the new one. Look in Dial first
+  that the new time is free, and close it there. The next catch-up shows the move, and
+  an agent follows it without an email. If you move the visit in Dial yourself, Dial
+  emails the client and reminds them from then on, beside the old scheduler: choose
+  **Rest reminders** on that booking, or turn them off in the old scheduler.
 - A catch-up has its own saved job, resume and undo; undo removes only what that
   catch-up added and puts back the payment records it changed. Undo the newest
   catch-up of an account first. A catch-up keeps an extract of only the records it reviewed, not the
