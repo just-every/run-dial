@@ -59,6 +59,7 @@ export async function paymentEntitlements({data,call,webhook,stripeEvent,future}
  const manage=booking=>new URL(booking.manageUrl).pathname.split('/').at(-1);
  const view=await data(`/api/public/manage/${manage(bookings[0])}`);
  assert.equal(view.entitlement.balance,0);assert.equal(view.entitlement.history.length,3);
+ assert.equal(view.entitlement.returnsOnCancel,true,'the client reads before cancelling that the session goes back');
  await data(`/api/public/manage/${manage(bookings[0])}/cancel`,{reason:'Eligible package cancellation'});
  await data(`/api/public/manage/${manage(bookings[0])}/cancel`,{reason:'Repeated cancellation'});
  assert.equal((await data('/api/app/payments/entitlements')).find(row=>row.id===stored.id).balance,1,'eligible cancellation restores one session only once');

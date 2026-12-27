@@ -16,11 +16,17 @@ export function redeemStatements(db:D1Database,bookingId:string,redemption:Redem
   db.prepare("UPDATE payment_entitlements SET balance=balance-?,updated_at=? WHERE id=? AND changes()=1 AND EXISTS(SELECT 1 FROM payment_redemptions WHERE booking_id=? AND entitlement_id=? AND created_at=?)").bind(redemption.units,now,redemption.id,bookingId,redemption.id,now),
  ];
 }
+/** The rule for giving a credit back when the client cancels, for the redemption `r`, its credit `e` and the occurrence `o`. One `?`: the time of cancelling. */
+const insideWindow=`r.free_window_hours IS NOT NULL AND (julianday(o.start_at)-julianday(?))*24>=r.free_window_hours AND NOT ${movedAfterWindow("r.booking_id","r.free_window_hours")}`;
+const period="(e.kind<>'membership' OR r.created_at>=e.period_start)";
+/** Whether the client's cancelling now would give back what the credit paid for this booking. */
+export async function creditReturnsNow(db:D1Database,bookingId:string,now:string) {
+ return Boolean(await db.prepare(`SELECT 1 FROM payment_redemptions r JOIN payment_entitlements e ON e.id=r.entitlement_id JOIN bookings b ON b.id=r.booking_id JOIN booking_occurrences o ON o.id=b.current_occurrence_id WHERE r.booking_id=? AND r.restored_at IS NULL AND ${period} AND ${insideWindow}`).bind(bookingId,now).first());
+}
 /** Only a winning eligible cancellation credits an un-restored redemption. Renewals never regain an old period's unit.
  * A client's own move does not reopen a free window that had closed. */
 export function restoreEntitlementStatements(db:D1Database,bookingId:string,now:string,host:boolean) {
- const eligible=`EXISTS(SELECT 1 FROM bookings b JOIN booking_occurrences o ON o.id=b.current_occurrence_id WHERE b.id=r.booking_id AND b.state='cancelled' AND b.cancelled_at=? AND (?=1 OR (r.free_window_hours IS NOT NULL AND (julianday(o.start_at)-julianday(?))*24>=r.free_window_hours AND NOT ${movedAfterWindow("r.booking_id","r.free_window_hours")})))`;
- const period="(e.kind<>'membership' OR r.created_at>=e.period_start)";
+ const eligible=`EXISTS(SELECT 1 FROM bookings b JOIN booking_occurrences o ON o.id=b.current_occurrence_id WHERE b.id=r.booking_id AND b.state='cancelled' AND b.cancelled_at=? AND (?=1 OR (${insideWindow})))`;
  return [
   db.prepare(`UPDATE payment_entitlements AS e SET balance=balance+COALESCE((SELECT sum(r.units) FROM payment_redemptions r WHERE r.entitlement_id=e.id AND r.booking_id=? AND r.restored_at IS NULL AND ${period} AND ${eligible}),0),updated_at=? WHERE EXISTS(SELECT 1 FROM payment_redemptions r WHERE r.entitlement_id=e.id AND r.booking_id=? AND r.restored_at IS NULL)`)
    .bind(bookingId,now,host?1:0,now,now,bookingId),

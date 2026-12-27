@@ -1,7 +1,7 @@
 import { formatMoney, type Currency } from "../../../shared/currency";
 
 export type AppointmentProduct = { id: string; kind: "package" | "membership" | "gift"; name: string; sessions: number; amountCents: number; currency: Currency; validityDays: number; sold?: number };
-export type AppointmentCredit = { id: string; kind: AppointmentProduct["kind"] | "coupon"; name?: string; eventTypeId?: string; balance: number; unit: string; currency: Currency; state: string; expiresAt: string; periodEnd?: string | null; history?: Array<{ bookingId: string; units: number; createdAt: string; discountCents?: number; restoredAt: string | null }> };
+export type AppointmentCredit = { id: string; kind: AppointmentProduct["kind"] | "coupon"; name?: string; eventTypeId?: string; balance: number; unit: string; currency: Currency; state: string; expiresAt: string; periodEnd?: string | null; returnsOnCancel?: boolean; history?: Array<{ bookingId: string; units: number; createdAt: string; discountCents?: number; restoredAt: string | null }> };
 export const creditLabel = (kind: AppointmentCredit["kind"]) => ({ package: "Package", membership: "Membership", gift: "Gift certificate", coupon: "Coupon" })[kind];
 export const creditAmount = (credit: Pick<AppointmentCredit, "kind" | "currency">, units: number) => credit.kind === "gift" ? formatMoney(units, credit.currency) : `${units} ${credit.kind === "coupon" ? units === 1 ? "use" : "uses" : units === 1 ? "session" : "sessions"}`;
 const date = (value: string, timezone: string) => new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: timezone }).format(new Date(value));
