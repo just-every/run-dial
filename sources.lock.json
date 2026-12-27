@@ -10383,7 +10383,7 @@
       "executable": false
     },
     "tests/booking-axe/keyboard-events.mjs": {
-      "sha256": "a8e7fe2a44c983f69cd9bc1d89af519194b93400f294e77240c536b144b83233",
+      "sha256": "c8965cb0a4ef76bf9541fa4bd7bf9f2796312ffa8760c097b02cd54737f000ff",
       "executable": false
     },
     "tests/booking-axe/keyboard-filters.mjs": {
