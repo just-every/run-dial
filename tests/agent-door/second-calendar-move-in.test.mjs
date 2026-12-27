@@ -31,7 +31,10 @@ contract(["TEAM-001", "DATA-003", "AGENT-001"], "each person's saved schedule mo
     const preview = await ok("move_in.preview", { files: hisFiles, person: "tomas" });
     assert.equal(preview.person.name, "Tomas Okoro");
     assert.deepEqual([preview.mode, preview.bookings.arriving, preview.notHeld.length], ["first", 2, 0], "Ada's visit at the same time is on the other calendar");
-    const his = await moveIn(hisFiles, "tomas");
+    // While one person's plan waits for its yes, the next one's files are told so and not taken for a wrong capture.
+    const his = await write("move_in.prepare", { files: hisFiles, person: "tomas" }), next = await call("move_in.preview", { files: saved("umar", "Umar", [cy]), person: "tomas" });
+    assert.equal(errorCode(next), "move_in_refused"); assert.match(JSON.stringify(next), /Another saved move has not finished.*one old account at a time/);
+    await until("move_in.apply", "completed", his);
     assert.deepEqual(await people("ines"), ["Ada", "Bea"]);
     assert.deepEqual(await people("tomas"), ["Cy", "Dee"]);
     assert.equal(errorCode(await call("move_in.preview", { files: hisFiles, person: "ines" })), "move_in_refused", "the same files never fill a second calendar");
