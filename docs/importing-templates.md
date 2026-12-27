@@ -157,13 +157,14 @@ memberships and credits → Configure products and issue coupons**.
 2. Set the event type's price in Dial and connect Stripe first. Without both a
    coupon cannot be used, even when nothing is left to pay. Give each event type a
    title that says whose it is, because the owner chooses it by title.
-3. For each one issue a coupon on that event type: the client's email address, the
+3. For each one issue a coupon on that event type: a product name, which the client
+   reads when they use it, such as "Follow-up package", the client's email address, the
    full price of a visit as the discount, the visits left as the uses, and the days
    until it runs out. It ends at the hour it was issued, so add a day. A gift
    certificate is one use of what is left on it. A coupon cannot be changed or
    withdrawn, so check each line before you issue it.
-4. The client books with that email address, or with the code shown once when you
-   issue it.
+4. Dial shows the code once, when you issue it, and sends the client nothing. Write to
+   them yourself. They book with that email address or with the code.
 
 A coupon works on one event type. With two people offering the same visit, ask the
 client whose it is for. Coupons work on the booking page only: a booking you make
