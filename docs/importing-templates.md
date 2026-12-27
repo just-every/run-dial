@@ -105,15 +105,27 @@ bookings, and give each set its own `accountId`, `name` and `handle`. Use a
 different event `slug` for each. Add the person in Dial first. Your agent then
 moves each set in with `person`; Settings fills the first person's calendar.
 
+Dial takes in one set at a time. The next one can only be looked at when the one
+before is completely in, and under **Ask first** each waits for a yes of its own. If
+everybody worked in one old account, one set for all of them needs one yes: write an
+event type for each person who offers it, and your agent gives each to its person with
+`choices.people`. Keep that `accountId` and the same sets for every later catch-up.
+
 ## From Acuity Scheduling
 
 Save these from Acuity's API with the owner's user ID and API key. All are reads:
 `appointments`, `appointment-types`, `calendars`, `certificates`, `clients`,
 `forms` and `blocks`.
 
-- One Acuity account holds every person. Split its appointments and types by
-  `calendarID` into one set of files for each person, for example with the account
-  IDs `1234-ann` and `1234-ben`.
+- One Acuity account holds every person, and a type there can belong to several of
+  them. Write one event type for each person who offers it, for example `7002-ann` and
+  `7002-ben`, and put each appointment under the one of its `calendarID`. Save them as
+  one set for everybody, or as one set for each person with the account IDs
+  `1234-ann` and `1234-ben`: [Several people](#several-people) says what each asks for.
+- Acuity's API gives no weekly hours. Read them, the notice and the limits off its
+  own **Availability** screen, or ask whoever keeps them.
+- What the desk wrote in an appointment's notes, such as cash taken, has no column.
+  Read the notes, have the desk confirm each amount, and write it in `paid`.
 - `appointments` answers with at most 100 rows, latest first, unless `max` asks
   for more. Count the rows against Acuity's own calendar before you move.
 - Cancelled appointments are left out unless asked for with `canceled=true`. For a
