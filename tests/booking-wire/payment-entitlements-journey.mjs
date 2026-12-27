@@ -51,7 +51,7 @@ export async function paymentEntitlements({data,call,webhook,stripeEvent,future}
  const codeMail=(await rows()).delivery_outbox.filter(row=>row.idempotency_key.startsWith('credit-code:'));
  assert.deepEqual(codeMail.map(row=>JSON.parse(row.payload_json).to),[email]);
  assert.equal((await data(`${root}/credit`,{email:'nobody-here@example.test',code:byMail,durationMinutes:30},409)).error.code,'credit_not_found','a mailed code works for its own address only');
- assert.match((await data(`${root}/credit`,{email,code:'GIFT-219F',durationMinutes:30},409)).error.message,/^This code opens no credit here\./u,'a client with a code from elsewhere is told so');
+ assert.match((await data(`${root}/credit`,{email,code:'GIFT-219F',durationMinutes:30},409)).error.message,/^This code opens no credit for this appointment\./u,'a client with a code from elsewhere is told so');
  const bookings=[];
  for(let i=0;i<3;i++)bookings.push(await data(`${root}/confirm`,await selection(points[i],{code:i===1?byMail:purchase.code}),201));
  const fourth=await data(`${root}/confirm`,await selection(points[3]),409);
