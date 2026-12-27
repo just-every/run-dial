@@ -41,7 +41,7 @@ If creating the event fails after someone has booked, the booking stays confirme
 
 ## Emails Dial sends
 
-Mail goes out from your verified sender address; Dial never reads replies sent to it. Confirmation pages and client emails offer **Add to calendar**, an `.ics` file. A reschedule updates the same calendar entry, and a cancellation marks it canceled.
+Mail goes out from your verified sender address; Dial never reads replies sent to it. Clients do answer these emails, so make it an address whose mailbox somebody reads. Confirmation pages and client emails offer **Add to calendar**, an `.ics` file. A reschedule updates the same calendar entry, and a cancellation marks it canceled.
 
 - **Confirmation.** The client and every operator get the time, answers and calendar status. The client's copy has their manage link. When a connected calendar receives the booking, Google separately sends the client its own invitation. If the meeting link is not ready, the email says so, and the client gets one more when it is.
 - **Changes.** A reschedule or cancellation emails the client and every operator once.
