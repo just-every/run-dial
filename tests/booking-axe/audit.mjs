@@ -33,6 +33,8 @@ export function auditor(page, width, scans) {
 }
 /** Reach a real control through the tab order, then activate using the keyboard. */
 export async function keyboardFocus(page, target) {
+  // A form is disabled until the page hydrates, and a disabled control is outside the tab order.
+  for (let wait = 0; wait < 100 && await target.isDisabled(); wait++) await page.waitForTimeout(100);
   for (let tabs = 0; tabs < 100; tabs++) {
     if (await target.evaluate(element => element === globalThis.document.activeElement)) {
       assert.ok(await target.evaluate(element => element.matches(":focus-visible")), "keyboard focus is visibly indicated");
