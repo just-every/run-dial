@@ -13,6 +13,7 @@ export const spanishConfirmation = {
   manage: "Gestionar reserva",
   manageText: "Gestionar esta reserva",
   calendar: "Añadir al calendario",
+  write: "Para escribir al anfitrión, abre tu reserva con el enlace de arriba. Es posible que nadie lea las respuestas a este correo.",
   sentBy: "Enviado por Dial",
   time: "Hora",
   inviteeTime: "Hora del invitado",

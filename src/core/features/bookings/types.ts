@@ -152,6 +152,7 @@ export type BookingActor = { type: "invitee" } | { type: "operator"; operatorId:
 export type BookingConfirmation = {
   entitlement?: Awaited<ReturnType<import("../payments/entitlements").Entitlements["forBooking"]>>;
   guests?: string[]; guestLimit?: number;
+  hostMessage?: { at: string; state: "sent" | "waiting" | "failed" };
   rescheduleRequest?: import("./reschedule-requests").RescheduleRequest;
   lockedTimezone?: string;
   browserTimezone?: string | null;

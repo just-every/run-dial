@@ -16,7 +16,8 @@ import { isOperatorNotification } from "./operator-mail";
 import { bookingCancellationMail, type BookingCancellationTemplate } from "./booking-mails";
 import { cancellationMoney } from "../bookings";
 import type { BookingMoney } from "../payments";
-import { escapeHtml, inviteeCalendarUrl, renderBrandedMail, validateMailUrl, type BrandedMailInput } from "./branded-layout";
+import { spanishConfirmation } from "../locales";
+import { escapeHtml, inviteeCalendarUrl, renderBrandedMail, validateMailUrl, whereToWrite, type BrandedMailInput } from "./branded-layout";
 import { hashToken } from "../../platform/auth/tokens";
 import { isMessageRefusal } from "../../shared/mail-refusals";
 import { addressOf, noAddress } from "../../shared/no-address";
@@ -268,6 +269,8 @@ export class ProviderDeliveryService {
         if (data) payload = inBusinessWords(payload, kind, data, await this.currentInviteeManageUrl(record, now), brand);
       }
     }
+    if (!frozen && payload.recipientRole === "invitee" && typeof payload.manageUrl === "string" && typeof payload.text === "string" && payload.text.includes(payload.manageUrl))
+      payload = { ...payload, text: `${payload.text}\n\n${payload.text.includes(spanishConfirmation.manageText) ? spanishConfirmation.write : whereToWrite}` };
     const message = toMailMessage(frozen ?? { ...payload, kind: answerKind(record, payload) }, providerKey);
     // The store takes no mail for a client without an address. This is the last look before anything is sent.
     if (!message || noAddress(message.to)) throw new ProviderFailure("invalid_delivery_payload", false);

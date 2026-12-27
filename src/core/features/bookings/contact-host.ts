@@ -4,6 +4,13 @@ import { noAddress, shownAddress } from "../../shared/no-address";
 import { personOfBooking } from "../../shared/people-sql";
 import type { BookingRecord } from "./types";
 
+/** The client's newest message to the host and how far it got, so that a return visit does not leave them guessing. */
+export async function lastHostMessage(binding: D1Database, bookingId: string) {
+  const row = await binding.prepare(`SELECT created_at AS at,MAX(state='succeeded') AS sent,MIN(state='failed') AS failed FROM delivery_outbox
+    WHERE booking_id=?1 AND idempotency_key LIKE 'booking:'||?1||':contact:%' GROUP BY created_at ORDER BY created_at DESC LIMIT 1`).bind(bookingId).first<{ at: string; sent: number; failed: number }>();
+  return row ? { at: row.at, state: row.sent ? "sent" as const : row.failed ? "failed" as const : "waiting" as const } : undefined;
+}
+
 /** A direct message is separate from booking notices: it neither changes the occurrence nor creates reminders.
  *  Where the mail service sets no Reply-To (`replies` false), the letter gives the client's address to write to instead. */
 export async function contactHost(binding: D1Database, booking: BookingRecord, key: string, message: string | undefined, now: string, replies: boolean) {

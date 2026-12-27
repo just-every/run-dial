@@ -10,7 +10,7 @@ import { GuestsRepository } from "./guests";
 import { offeredHoldPredicate } from "../booking-links";
 import { RescheduleRequestsRepository } from "./reschedule-requests";
 import { bookingCorrespondenceStatements } from "./booking-correspondence";
-import { contactHost } from "./contact-host";
+import { contactHost, lastHostMessage } from "./contact-host";
 import { inviteeChangePolicyPredicate, type EventTypeRecord } from "../event-types";
 import { bookingPresentationStatements } from "./booking-presentation";
 import { BookingLimits, activeApprovalIntervals, approvalHoldPredicate } from "../availability";
@@ -309,6 +309,8 @@ export class BookingsRepository {
   async contactHost(booking: BookingRecord, key: string, message: string | undefined, now: string, replies: boolean) {
     return contactHost(this.binding, booking, key, message, now, replies);
   }
+
+  lastHostMessage(bookingId: string) { return lastHostMessage(this.binding, bookingId); }
 
   async listOperatorRecipients() {
     const result = await this.binding.prepare("SELECT o.id,o.email,o.access_generation AS generation FROM operators o JOIN oa_operators a ON a.id=o.id WHERE o.removed_at IS NULL AND a.status='active' AND a.role='owner' ORDER BY o.created_at").all<{ id: string; email: string; generation: number }>();

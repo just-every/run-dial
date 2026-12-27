@@ -45,13 +45,13 @@ export async function bookingJourney(browser, origin, scans, errors, widths = [1
       await page.getByText("Checking current times…", { exact: true }).waitFor({ state: "hidden" });
       assert.equal(await page.getByLabel("View in timezone", { exact: true }).inputValue(), "Australia/Brisbane");
       assert.equal(await page.getByRole("button", { name: "Confirm reschedule", exact: true }).count(), 0, "no confirm before choosing an offered slot"); await audit("manage-error");
-      // A week with nothing free lets the client write to the host; a week with free times does not ask.
+      // Whatever the week offers, the client can write to the host, and the words stay while they look on.
       const contact = page.getByRole("region", { name: "Contact the host", exact: true }), times = "**/reschedule/availability?*";
-      assert.equal(await contact.count(), 0);
+      await contact.getByRole("button", { name: "Write to the host", exact: true }).click(); await contact.getByRole("textbox").fill("Is an evening possible?"); await audit("manage-write");
       await page.route(times, async route => { const response = await route.fetch(); await route.fulfill({ response, json: { ...await response.json(), slots: [], rankedSlots: [], recommendations: [] } }); });
-      await page.getByRole("button", { name: "Next week", exact: true }).click(); await contact.waitFor(); await audit("manage-empty-week");
-      await page.unroute(times); await page.getByRole("button", { name: "Previous week", exact: true }).click(); await contact.waitFor({ state: "detached" });
-      await page.getByRole("button", { name: "None of these times fit? Write to the host", exact: true }).click(); await contact.waitFor(); await audit("manage-no-time-fits");
+      await page.getByRole("button", { name: "Next week", exact: true }).click(); await page.getByText("Checking current times…", { exact: true }).waitFor({ state: "hidden" }); await audit("manage-empty-week");
+      await page.unroute(times); await page.getByRole("button", { name: "Previous week", exact: true }).click(); await page.locator(".pb-slot-button").first().waitFor();
+      assert.equal(await contact.getByRole("textbox").inputValue(), "Is an evening possible?");
       const endpoint = await (await page.request.get(`${origin}/api/public/manage/${token}/reschedule/availability?inviteeTimezone=Australia%2FBrisbane`)).json(); assert.ok(endpoint.slots.length);
       const actual = []; const days = page.locator(".pb-picker-day");
       for (let day = 0; day < await days.count(); day++) { await days.nth(day).click(); actual.push(...await page.locator(".pb-slot-button").evaluateAll(elements => elements.map(el => el.dataset.startAt))); }
@@ -68,7 +68,7 @@ export async function bookingJourney(browser, origin, scans, errors, widths = [1
       await page.getByRole("button", { name: "Cancel booking", exact: true }).click(); await page.getByLabel("Reason (optional)", { exact: true }).fill("We need more preparation time"); await page.getByRole("button", { name: "Confirm cancellation", exact: true }).click(); await page.getByText("This booking has been cancelled.", { exact: true }).waitFor();
       const afterCancel = await (await page.request.get(origin + "/__fixtures/status")).json();
       assert.ok(afterCancel.booking_history.some(row => row.booking_id === record.id && row.action === "cancelled" && row.reason === "We need more preparation time"));
-      await page.reload(); await page.locator("main[aria-busy=false]").waitFor(); assert.equal(await page.getByRole("button", { name: "Cancel booking", exact: true }).count(), 0); assert.equal(await page.getByRole("button", { name: "Reschedule booking", exact: true }).count(), 0); assert.equal(await page.locator("textarea, .pb-slot-button").count(), 0); await audit("cancelled");
+      await page.reload(); await page.locator("main[aria-busy=false]").waitFor(); assert.equal(await page.getByRole("button", { name: "Cancel booking", exact: true }).count(), 0); assert.equal(await page.getByRole("button", { name: "Reschedule booking", exact: true }).count(), 0); assert.equal(await page.locator("textarea, .pb-slot-button").count(), 0); await contact.getByRole("button", { name: "Write to the host", exact: true }).waitFor(); await audit("cancelled");
     } finally { await context.close(); }
   }
 }

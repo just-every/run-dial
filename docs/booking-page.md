@@ -75,7 +75,7 @@ A time is offered only if it fits your saved schedule, respects your scheduling 
 
 Dial rechecks your saved schedule and existing Dial bookings at confirmation, plus live busy times when a calendar is connected. If a detail cannot be accepted, Dial names the field and says what to enter, with an example for a phone number. If the time was taken, the client chooses again; if a connected calendar cannot be checked, confirmation stops.
 
-**Manage booking** opens a private link, with no account. Until the start time the client can reschedule on the same picker or cancel with an optional reason. If no new time fits, or a change is no longer allowed, the client can write to the host from the same page. The link works for 90 days after the start.
+**Manage booking** opens a private link, with no account. Until the start time the client can reschedule on the same picker or cancel with an optional reason. The client can write to the host from the same page at any time, also after the visit or a cancellation, and sees there whether an earlier message went out. The link works for 90 days after the start.
 
 ## Alternative requests
 

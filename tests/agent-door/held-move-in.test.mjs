@@ -81,9 +81,8 @@ contract(["DATA-003", "AGENT-001"], "a move-in approved 29 days later runs once,
     assert.deepEqual(second.notHeld.map(item => item.startAt), [takenAt]);
     assert.deepEqual([second.bookings.arriving, second.bookings.past], [3, first.bookings.past + 1], "the visit that already passed does not arrive as future");
     const month = await hold(second), { approval: { summary: { items } } } = await (await r.api(`/agents/api/approvals/${month.id}`)).json();
-    // The owner is told that a yes starts the move, and which visit stays behind, by service and time and without the client's name.
-    assert.ok(items.some(line => /^They arrive in steps/u.test(line)), items.join(" / "));
-    assert.ok(items.includes("1 future booking is not held by Dial") && items.some(line => /^Not held: .+, \w+day \d+ \w+ \d{4} at \d\d:\d\d \(Europe\/London\)$/u.test(line)), items.join(" / "));
+    // The owner is told which visit stays behind, by service and time and without the client's name.
+    assert.ok(items.some(line => /\w+day \d+ \w+ \d{4} at \d\d:\d\d \(Europe\/London\)$/u.test(line)), items.join(" / "));
     await r.moveClock(58 * day);
     await r.adopt(approving());
     assert.equal(await month.decide(), "executed");

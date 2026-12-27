@@ -812,11 +812,13 @@ export class BookingsService {
     const money = this.payments ? await this.payments.money.bookingMoney(booking.id, booking.payment) : undefined;
     const payment = paymentSummary(money, booking.occurrence.startAt, booking.state !== "cancelled", nowIso(), money && this.payments ? (await this.payments.settings({ bookingId: booking.id })).effectiveBusinessName : "");
     const locationValue = booking.locationType === "google_meet" ? booking.meetingUrl ?? undefined : booking.locationValue;
+    const hostMessage = await this.repository.lastHostMessage(booking.id);
     const locationState = locationValue ? "ready" as const : "pending" as const;
     const manageUrl = new URL(`/manage/${manageToken}`, this.runtime.APP_URL).toString();
     return {
       bookingReference: booking.id,
       guests: await this.repository.guests.list(booking.id), guestLimit: await this.repository.guests.bookingLimit(booking.id),
+      ...(hostMessage ? { hostMessage } : {}),
       ...(booking.rescheduleRequest ? { rescheduleRequest: booking.rescheduleRequest } : {}),
       ...(booking.lockedTimezone ? { lockedTimezone: booking.lockedTimezone, browserTimezone: booking.browserTimezone ?? null } : {}),
       ...(booking.changePolicy ? { changePolicy: booking.changePolicy } : {}),

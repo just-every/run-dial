@@ -52,7 +52,8 @@ contract("NOTIFY-005", "the managed mail service is told that mail answers its r
     assert.deepEqual(await post(`${manage}/contact-host`, { idempotencyKey: "vera-asks-for-friday", message: "Is Friday possible?" }), { sent: true });
     const wrote = () => sent.find(body => body.subject.startsWith("Message about"));
     for (let wait = 0; wait < 80 && !wrote(); wait++) await new Promise(resolve => setTimeout(resolve, 250));
-    assert.match(wrote().text, /Is Friday possible\?\n\nA reply to this email does not reach the client\. Write to vera@example\.invalid\.$/);
+    assert.ok(wrote().text.includes("Is Friday possible?") && wrote().text.trimEnd().endsWith("vera@example.invalid."), wrote().text);
+    assert.equal((await (await r.request(r.origin + manage)).json()).hostMessage?.state, "sent", "a return visit shows that it went out");
     await post(`${manage}/cancel`, {});
     assert.deepEqual(await kinds("vera@example.invalid", "Booking cancelled"), ["transactional"]);
 
