@@ -15,6 +15,15 @@ const htmlEscapes: Record<string, string> = {
 
 /** Dial never reads replies, and a managed sender may have no mailbox at all, so a letter with the client's link says where to write. */
 export const whereToWrite = "To write to the host, open your booking page with the link above. Replies to this email may not be read.";
+
+/** Check the finished text, while it still contains the client's actual or draft booking link. */
+export function withReplyNotice(mail: Record<string, unknown>) {
+  const { recipientRole, manageUrl, text } = mail;
+  if (recipientRole !== "invitee" || typeof manageUrl !== "string" || typeof text !== "string" || !text.includes(manageUrl)) return mail;
+  const notice = text.includes(spanishConfirmation.manageText) ? spanishConfirmation.write : whereToWrite;
+  return { ...mail, text: `${text}\n\n${notice}` };
+}
+
 export type BrandedMailFact = { label: string; value: string };
 export type BrandedMailAction = { label: string; href: string };
 export type BrandedMailInput = {

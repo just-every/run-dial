@@ -6943,11 +6943,11 @@
       "executable": false
     },
     "src/core/features/delivery/branded-layout.ts": {
-      "sha256": "714c1e720ca9ddff93b290ff2c267ef059bd1d14641d34447a50e4794c5d8f12",
+      "sha256": "fb666e00d9d82dbfee360c891ec5c30eea95ffa25c624ceb68be6e606efb7f00",
       "executable": false
     },
     "src/core/features/delivery/client-mail-preview.ts": {
-      "sha256": "d4dbfb4f5ad4edd5849d0c8e539267e355cfb4b581382c6dc2fd0b9b4f11ea1c",
+      "sha256": "4c0042732b7e9e974ff8d90a57782e7bc04306427003d75071341af5d60249ad",
       "executable": false
     },
     "src/core/features/delivery/confirmation-repository.ts": {
@@ -7043,7 +7043,7 @@
       "executable": false
     },
     "src/core/features/delivery/service.ts": {
-      "sha256": "8e88b121697d4f2c567bf132e53f24a06d6ccaf233e59917a57869178d08e6b4",
+      "sha256": "d5ad87ac15ea2a9e5bce9f9b354f6a0168645ef2c3ab72b0cb7fe940d2fe59cb",
       "executable": false
     },
     "src/core/features/delivery/ui/mail-preferences.tsx": {
