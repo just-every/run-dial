@@ -449,6 +449,29 @@ owner what is wrong. An agent can ask to cancel or move a visit, under the same 
 It cannot answer a request, give or take back a lasting yes, change policy or recall mail.
 After a No it does not ask for the same thing again under a new `idempotency_key`.
 
+#### Go back to 0.5.33
+
+There is no migration between these versions, and both read each other's backups. Keep the
+same store. Do steps 1 to 4 on 0.5.34.
+
+1. Stop agent work and desk invoicing. Settle or reject waiting requests: the words of some
+   requests differ, so a yes given to one afterwards can be refused.
+2. On each booking page that offers it, press **Look it up at Stripe and send it**, or
+   cancel the visit in Dial. Look at Stripe for every invoice that Dial still calls
+   unconfirmed or being voided, and for each cancelled visit that had one.
+3. Finish every move and every undo you started, until `dial.move_in.status` says
+   `completed` or the undo says `undone`.
+4. Wait until no mail is queued, then make a backup.
+5. Restore signed 0.5.33 on the same store and list the tools again.
+
+On 0.5.33, if the last step of a move answers `move_in_refused`, read
+`dial.move_in.status`. `completed` means that the whole move is in: do not undo it because
+of that answer. Under **Ask first** a later copy that brings nothing in asks again. Read
+`differences` in its preview for payments before you say yes, because the request leaves
+out a visit whose difference is settled.
+
+To come back, settle waiting requests, restore 0.5.34 and list the tools again.
+
 #### Go back to 0.5.32
 
 There is no migration between these versions, and both read each other's backups. Keep the
@@ -1252,7 +1275,9 @@ A Calendly capture holds past bookings only when it was made with `--since`.
    `fingerprint`. The schedule is unchanged.
 3. Call `dial.move_in.apply` until `state` is `completed`. A policy that holds
    `live` work asks a person once, before the first step. The request names the saved plan and counts,
-   never the files.
+   never the files. A catch-up that brings in no booking, no event type and no payment asks nobody.
+   After `move_in_refused`, read `dial.move_in.status` before anything else. `completed` means that
+   the whole move is in, also when a visit was changed since: do not undo it for that answer.
 4. Read `dial.move_in.status` and follow its `order`. Publish only after the old
    event types are off and the last capture is in. Then ask the owner to press
    **Copy booking link** and **Finish setup** at `/setup`: until they do, Dial shows

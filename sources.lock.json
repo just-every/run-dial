@@ -943,7 +943,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "864a444655e7b23801c2fa1b03a6e422ad6f25d93d5edfc60882cf3c4052e379",
+      "sha256": "1810266d6b086a8661847cc95fb0bb5f50b7fe8bf1085db8706f6b06e1c98271",
       "executable": false
     },
     "CLAUDE.md": {
@@ -951,7 +951,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "4d2e2bb60f339fbc86855d705d5a20e4d7abab0864c98e482fb51f74fc80573c",
+      "sha256": "fb43bfedab80ad75377cefca9b849c5c2f1708f39b4122738015543161503497",
       "executable": false
     },
     "DEMO.md": {
@@ -1031,7 +1031,7 @@
       "executable": false
     },
     "docs/updating.md": {
-      "sha256": "73402e3a1f1de8ed31dfe0fb846f1173644cd677663e09bdfa5244d8c93e9f21",
+      "sha256": "ade9f9b8849e83bd738531d269702681f6812635b28c632bb32515e5bca1b27d",
       "executable": false
     },
     "docs/WEBHOOKS.md": {
@@ -4699,7 +4699,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "5d2d7db36a6df79fed66a024e3d8f15b7d75a441b4032b0464082e27310d5a02",
+      "sha256": "dd6f5225e0b2d428f8b4b67805eeba5e329c213782f14f43e2637d06704cfa6f",
       "executable": false
     },
     "pnpm-lock.yaml": {
@@ -4731,7 +4731,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "9d2c4833bbff138c2e12a44eb57821fe43bd77ca8d8a15e95c312454cc505ba2",
+      "sha256": "fd65c181a7d984008e02d10161e374150e91d0892db23cde0611caa384b0adbe",
       "executable": false
     },
     "RELEASE.md": {
@@ -5543,7 +5543,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "644c94a15e8174e566d1efe81943e9b27f03170511ff8b66fde9885efdca1da4",
+      "sha256": "cf5b77bf3761ffb13f14538eecf111262e7ee0900f1390c55ff02a600dc98148",
       "executable": false
     },
     "src/agent-door/accounting-tools.ts": {
@@ -5739,7 +5739,7 @@
       "executable": false
     },
     "src/agent-door/README.md": {
-      "sha256": "4ff8c8a0a0b71f88aae3188a0213cdb8f8ad27fe1e210649f90d201c2aced5a4",
+      "sha256": "77efc02abf3218b99ecee3a634f2dd852c7f52d5976f49f0e3f7e9660f40b24d",
       "executable": false
     },
     "src/agent-door/refusals.ts": {

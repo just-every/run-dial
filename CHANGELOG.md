@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.5.34 — 2026-12-27
+
+Moving a full appointment book in says more and asks less. It was tried with a barber shop's book of 160 coming visits for three chairs, 67 of them without an email address.
+
+**Moving in**
+
+- **Who stays behind.** The preview, the saved plan and the status name the client of each visit that Dial does not hold or that arrives changed, and everybody in a group. Before, they named only the service. A visit that Dial holds on a colleague's calendar names nobody, because its client stands with that booking.
+- **Nothing new, nothing to ask.** Under **Ask first**, a later copy of the old book that brings in no booking, no event type and no payment goes in without a request. Each difference it finds is still asked by itself.
+- **Payments are always asked about.** A copy that would write a payment on a visit already here waits for a yes. The request now also counts visits whose difference you had already settled; 0.5.33 left those out.
+- The refusal for a second person's old account says that an agent can move it in.
+
+**What the owner is asked**
+
+- Visit times in a request about a moved visit are in the host's own time, with the day of the week.
+- A request to save an event's mail words shows them as a client reads them. Words that cannot be saved are refused before you are asked.
+
+The guides say what counts as edited when a move is undone, and when no lasting yes is offered.
+
+**Before updating**, settle every request that waits for a yes and back up. Look at each cancelled visit that had an invoice: it must be void in Stripe, or its payment refunded once. **If a move seemed to fail at its last step**, read its status. “Completed” means that everything is in, so do not take it out for that. There is no migration, setting or new permission.
+
+**After updating**, list the agent's tools again: descriptions and answers changed.
+
+Still open: Dial does not know of money you gave back outside Stripe. If you then cancel the visit in Dial, it refunds the payment at Stripe too. An invoice that was already sent keeps its price when you change the price later. After an undo, a visit that followed a change at the old scheduler stays, and the same files are then refused.
+
+Tried locally with invented visits, invented exports and simulated Stripe answers. No real Square or Calendly export, Stripe account, mailbox or hosted installation was used.
+
+To undo, [restore 0.5.33 on the same store](src/agent-door/README.md#go-back-to-0533).
+
 ## 0.5.33 — 2026-12-25
 
 Moving from Calendly to Dial and back is safer for a company with several people, and what Dial says about money matches what Stripe holds.
