@@ -19,16 +19,23 @@ export function EventEditorPage({ workspace = "/app" }: { workspace?: "/app" | "
   const busy = useRef(false), slugEdited = useRef(false);
   const [event, setEvent] = useState(defaultEventTypeInput);
   const [saving, setSaving] = useState(false), [error, setError] = useState("");
+  const [slugError, setSlugError] = useState("");
   function update<K extends keyof EventTypeInput>(key: K, value: EventTypeInput[K]) {
+    if (key === "slug" || (key === "title" && !slugEdited.current)) setSlugError("");
     if (key === "slug") slugEdited.current = true;
     setEvent(current => ({ ...current, [key]: value, ...(key === "title" && !slugEdited.current ? { slug: String(value).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 80) } : {}) }));
   }
   async function create(entry: React.FormEvent) {
     entry.preventDefault();
     if (!hydrated || busy.current) return;
-    busy.current = true; setSaving(true); setError("");
+    busy.current = true; setSaving(true); setError(""); setSlugError("");
     try {
       const response = await api.api.app["event-types"].$post({ json: event });
+      if (response.status === 409) {
+        const { error } = await response.json();
+        if (error.code === "event_slug_taken") return setSlugError(error.message);
+        throw new Error(error.message);
+      }
       if (!response.ok) throw new Error(await errorMessage(response));
       const saved = await response.json();
       hostSetupChanged();
@@ -39,7 +46,7 @@ export function EventEditorPage({ workspace = "/app" }: { workspace?: "/app" | "
   return <form className="grid gap-7" onSubmit={create}>
     <PageHeader eyebrow="Event type" title={event.title || "New event type"} description="Configure the guest-facing offer and the rules that govern its availability." actions={<><PlainLink to={`${workspace}/event-types`} className={buttonClassName("secondary")}>Back to event types</PlainLink><Button type="submit" disabled={!hydrated || saving}>{saving ? "Saving…" : "Save changes"}</Button></>} />
     {error ? <p role="alert" className={noticeClassName("error")}>{error}</p> : null}
-    <fieldset disabled={!hydrated || saving} className="grid gap-6 border-0 p-0"><EventFields event={event} update={update} /><QuestionsEditor questions={event.questions} onChange={questions => {
+    <fieldset disabled={!hydrated || saving} className="grid gap-6 border-0 p-0"><EventFields event={event} update={update} validation={field => field === "slug" ? slugError : undefined} /><QuestionsEditor questions={event.questions} onChange={questions => {
       if (event.postBookingRedirect) update("postBookingRedirect", { ...event.postBookingRedirect, fields: event.postBookingRedirect.fields.filter(field => !field.startsWith("answer.") || questions.some(question => question.key === field.slice(7) && !question.private)) });
       update("questions", questions);
     }} /><RedirectFields value={event.postBookingRedirect} questions={event.questions} onChange={value => update("postBookingRedirect", value)} /></fieldset>

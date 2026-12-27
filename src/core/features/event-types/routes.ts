@@ -55,7 +55,15 @@ export const eventTypeRoutes = new Hono<AppEnvironment>()
       const input = context.req.valid("json");
       const issue = await context.get("services").eventTypes.groupConfigurationIssue(input);
       if (issue) return apiError(context, 409, issue, groupConfigurationMessages[issue]);
-      return context.json(await context.get("services").eventTypes.createEventType(input), 201);
+      try {
+        return context.json(await context.get("services").eventTypes.createEventType(input), 201);
+      } catch (error) {
+        // Let the unique constraint decide, including when two drafts are saved together.
+        if (error instanceof Error && /^D1_ERROR: UNIQUE constraint failed: event_types\.slug(?::|$)/.test(error.message)) {
+          return apiError(context, 409, "event_slug_taken", "This address is already in use. Choose a different slug and save again.", ["slug"]);
+        }
+        throw error;
+      }
     })
     .post("/api/app/event-types/:id/duplicate", validate("param", idSchema), async context => {
       const event = await context.get("services").eventTypes.duplicateEventType(context.req.valid("param").id);

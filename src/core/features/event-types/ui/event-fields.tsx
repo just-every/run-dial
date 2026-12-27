@@ -1,6 +1,6 @@
 import { LocationFields } from "./location-fields";
 import { DurationFields } from "./duration-fields";
-import { useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import { FieldFailed, FieldSaved, type EventFieldSaving } from "./event-field-saving";
 import { Card, IconTile, Input, Select, Textarea } from "../../../app/ui/primitives";
 import { SectionHeading } from "../../../app/ui/page-header";
@@ -12,6 +12,10 @@ type Props = EventFieldSaving & { mode?: "essentials"; event: EventTypeInput; up
 export function EventFields({ event, update, mode, ...saving }: Props) {
   const [more, setMore] = useState(false);
   const id = useId();
+  const slugError = mode !== "essentials" && saving.validation?.("slug");
+  useEffect(() => {
+    if (slugError) document.getElementById(`${id}-slug`)?.focus();
+  }, [id, slugError]);
   if (mode === "essentials") return <div className="grid min-w-0 gap-4">
     <div className="grid gap-2"><div className="flex items-center justify-between gap-3 text-sm font-[650]"><label htmlFor={`${id}-name`}>Name</label><FieldSaved saving={saving} field="title" /></div><Input aria-label="Name" id={`${id}-name`} value={event.title} onChange={entry => update("title", entry.target.value)} onBlur={() => saving.onLeave?.("title")} aria-describedby={saving.state?.("title").failed ? `${id}-name-failed` : undefined} required /><FieldFailed saving={saving} field="title" id={`${id}-name-failed`} what="the name" /></div>
     <div className="grid gap-2"><div className="flex items-center justify-between gap-3 text-sm font-[650]"><label htmlFor={`${id}-description`}>Description</label><FieldSaved saving={saving} field="description" /></div><Textarea className="event-essentials-description" aria-label="Description" id={`${id}-description`} value={event.description} onChange={entry => update("description", entry.target.value)} onBlur={() => saving.onLeave?.("description")} aria-describedby={saving.state?.("description").failed ? `${id}-description-failed` : undefined} required /><FieldFailed saving={saving} field="description" id={`${id}-description-failed`} what="the description" /></div>
@@ -22,8 +26,10 @@ export function EventFields({ event, update, mode, ...saving }: Props) {
     <Card className="p-5 sm:p-6"><SectionHeading icon="file" title="Details" description="Start with the offer your guests will book." /><div className="mt-5 grid gap-4 sm:grid-cols-2"><Field label="Event name"><Input value={event.title} onChange={(entry) => update("title", entry.target.value)} required /></Field></div><DurationFields event={event} update={update} /></Card>
     <LocationFields event={event} update={update} />
     <Card className="p-5 sm:p-6"><Field label="Description" icon="file"><Textarea value={event.description} onChange={(entry) => update("description", entry.target.value)} required /></Field></Card>
-    <Card className="p-5 sm:p-6"><details open={more} onToggle={(entry) => setMore(entry.currentTarget.open)} className="group"><summary className="flex cursor-pointer list-none items-center gap-3 max-sm:min-h-11 text-[19px] font-[750] tracking-[-.01em] [&::-webkit-details-marker]:hidden"><span aria-hidden="true" className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-row"><span className="ml-0.5 h-0 w-0 border-y-[5px] border-l-[8px] border-y-transparent border-l-ink transition-transform group-open:rotate-90" /></span>More options</summary><div onInvalidCapture={() => setMore(true)} className="mt-5 grid gap-4 sm:grid-cols-2">
-      <Field label="Slug"><Input value={event.slug} onChange={(entry) => update("slug", entry.target.value.toLowerCase())} required pattern={"[a-z0-9\\-]+"} maxLength={80} /></Field>
+    <Card className="p-5 sm:p-6"><details open={more || !!slugError} onToggle={(entry) => setMore(entry.currentTarget.open)} className="group"><summary className="flex cursor-pointer list-none items-center gap-3 max-sm:min-h-11 text-[19px] font-[750] tracking-[-.01em] [&::-webkit-details-marker]:hidden"><span aria-hidden="true" className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-row"><span className="ml-0.5 h-0 w-0 border-y-[5px] border-l-[8px] border-y-transparent border-l-ink transition-transform group-open:rotate-90" /></span>More options</summary><div onInvalidCapture={() => setMore(true)} className="mt-5 grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-2"><Field label="Slug"><Input id={`${id}-slug`} aria-invalid={slugError ? true : undefined} aria-describedby={slugError ? `${id}-slug-failed` : undefined} value={event.slug} onChange={(entry) => update("slug", entry.target.value.toLowerCase())} required pattern={"[a-z0-9\\-]+"} maxLength={80} /></Field>
+        <FieldFailed saving={saving} field="slug" id={`${id}-slug-failed`} what="the address" />
+      </div>
       <Field label="Colour"><Input type="color" className="h-11 p-1" value={event.color} onChange={(entry) => update("color", entry.target.value)} /></Field>
       <Field label="Start increment"><Select value={event.slotIncrementMinutes} onChange={(entry) => update("slotIncrementMinutes", Number(entry.target.value) as EventTypeInput["slotIncrementMinutes"])}>{[5, 10, 15, 30, 45, 60].map((value) => <option value={value} key={value}>{value} minutes</option>)}</Select></Field>
       <Field label="Minimum notice"><Input type="number" min="0" max="10080" value={event.minimumNoticeMinutes} onChange={(entry) => update("minimumNoticeMinutes", Number(entry.target.value))} /></Field>

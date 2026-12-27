@@ -7279,7 +7279,7 @@
       "executable": false
     },
     "src/core/features/event-types/routes.ts": {
-      "sha256": "83b412d278bc51605e686df1da867b99eb93feafb6ab44110db86b041f7cc12f",
+      "sha256": "7382307b31e9031b9e7d50a3d047e0557ca23dd8aaa696fe713eb0f4d199950f",
       "executable": false
     },
     "src/core/features/event-types/service.ts": {
@@ -7363,7 +7363,7 @@
       "executable": false
     },
     "src/core/features/event-types/ui/event-editor-page.tsx": {
-      "sha256": "a15ad414bd8b1412c60cea2bfaa8cd35e25a20bbd7c2f936fcb11ac2368d9a05",
+      "sha256": "d1e419961235a4e9faa23c396fd19bf1a4b828dd65f7bb7715c74fb33331f832",
       "executable": false
     },
     "src/core/features/event-types/ui/event-field-saving.tsx": {
@@ -7371,7 +7371,7 @@
       "executable": false
     },
     "src/core/features/event-types/ui/event-fields.tsx": {
-      "sha256": "77fa3474b717dc1cc7422cedd1107f90d6328486226d437b568678bcaa0a627e",
+      "sha256": "e512ba4e3eda8b8e7343014fa9122dbe71bc96f5056244ce3bacd09df825a895",
       "executable": false
     },
     "src/core/features/event-types/ui/event-page-context.ts": {
