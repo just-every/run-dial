@@ -253,8 +253,10 @@ first. This scope can expose bookings, client history and payment details.
 On a standalone deployment, the installer needs an explicit verification
 key and an active owner to issue a scheduling grant. Without a key, the
 grant endpoint returns 404. Signing in as owner does not enable it.
-Stopping Business access leaves separate installer grants active. Revoke
-those grants in **Agents**.
+Stopping Business access does not revoke separate installer grants, but a
+grant alone does not keep access working. Each call still needs a current
+company policy, so these grants can stop working after the last policy
+expires. To end them, revoke them in **Agents**.
 
 ### Stripe payments (optional)
 

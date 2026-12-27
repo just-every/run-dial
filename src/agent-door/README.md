@@ -449,6 +449,28 @@ owner what is wrong. An agent can ask to cancel or move a visit, under the same 
 It cannot answer a request, give or take back a lasting yes, change policy or recall mail.
 After a No it does not ask for the same thing again under a new `idempotency_key`.
 
+#### Go back to 0.5.35
+
+There is no migration, and both versions read each other's backups. Keep the same store.
+Do steps 1 to 4 on 0.5.36.
+
+1. Stop agent work and desk invoicing. Settle or reject every waiting request.
+2. Finish each move and undo, until the status says `completed` or `undone`. Wait until
+   no mail is queued: clients' messages to the host are among it.
+3. Look up or cancel each booking with an unconfirmed invoice. Check Stripe for every
+   invoice still unconfirmed or being voided and for every cancelled visit that had one.
+4. Back up.
+5. Restore signed 0.5.35 on the same store and list the tools again. Do not restore the
+   backup or an old import into it: a saved import can still name a person you erased.
+
+Bookings, credits and messages stay. **On managed mail, Contact the host answers 503 again
+and keeps nothing**, while emails already sent still send clients there. Give clients
+another way to reach you that somebody checks. The page no longer says what a cancellation
+gives back. When the free window closes while it is open, 0.5.35 cancels all the same and
+the client can lose the use or the refund.
+
+To come back, settle waiting requests, restore 0.5.36 and list the tools again.
+
 #### Go back to 0.5.34
 
 There is no migration. Both versions read each other's backups. Keep the same store.
