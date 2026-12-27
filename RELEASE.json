@@ -1,9 +1,9 @@
 {
-  "version": "0.5.35",
-  "previousVersion": "0.5.34",
+  "version": "0.5.36",
+  "previousVersion": "0.5.35",
   "rer": "0.2.278",
   "date": "2026-12-27",
-  "publicReleaseNotes": "Two event types can have the same name, but each needs its own address. When you create the second one with an address already in use, Dial keeps your edits, opens More options and puts the cursor in Slug. Choose an unused slug and press Save changes to save the second draft. The first event type stays as it was.",
+  "publicReleaseNotes": "A practice that moves its calendars to Dial can now hear from clients on managed mail. Clients can write to the host from their booking page at any time while its link works. They also read whether a package, coupon or other credit gets its visit back before they cancel. If the free window closes while the page is open, Dial cancels nothing and shows the new terms first. Reload pages opened before the update. The request to move an old book in lists visits that Dial will not hold, and the guide covers several people from one old account and the way back. Dial does not read replies to its emails, so keep another way for clients to reach you, check that a test message arrives, and answer clients directly.",
   "screenshots": [
     {
       "path": ".github/assets/screenshots/bookings-1600.webp",
@@ -14,10 +14,14 @@
     }
   ],
   "contractChanges": {
-    "EVENT-001": "On creation, POST /api/app/event-types returns 409 event_slug_taken for an occupied slug. The form keeps the edits and focuses Slug in More options. Saving with an unused slug creates a separate draft and leaves the first event type unchanged. Observed on the built local Worker only. Hosted D1 remains unverified."
+    "BOOK-006": "The holder of a manage link can write to the host while the link works, on every mail service. POST /api/public/manage/:token/contact-host no longer returns 503 contact_host_unavailable on managed mail. Each recipient gets one email for a repeated request. Without a Reply-To the email names the client's address.",
+    "BOOK-008": "The cancel request may carry shown, the credit and money terms the client read. When they no longer hold it returns 409 cancellation_terms_changed and cancels nothing. A request without shown works as before.",
+    "PAY-004": "The manage page says before a cancellation whether the credit used goes back, and the page and the cancellation mail say afterwards whether it did.",
+    "NOTIFY-006": "Client mail with the manage link says to write to the host from there and that replies may not be read.",
+    "DATA-003": "The request to apply a move lists the service and time of up to ten future bookings that Dial will not hold, with their number and no client, and says that records arrive in steps."
   },
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Read docs/updating.md#coming-from-an-older-version for every intervening version, including the move and invoice checks in 0.5.34. Stop agent work and desk invoicing, settle waiting requests and back up. If an earlier save gave an uncertain error, check Event types for the draft before retrying. Check each cancelled visit with an invoice in Dial and Stripe. The invoice must be void or its payment refunded once. Warn the owner that Dial refunds at Stripe even if the desk already gave the money back another way. If the last step of a move on 0.5.33 answered move_in_refused, read dial.move_in.status. When it says completed, the whole move is in. Do not undo it because of that answer. There is no migration, setting, new grant or booking change. Merge, run the checks, deploy and list the tools again. Under Ask first, a catch-up with no new booking, event type or payment needs no approval of its own. Each difference still needs an answer. To go back, stop agent work and desk invoicing on 0.5.35, settle waiting requests, look up or cancel each booking with invoiceLookup, finish every move and undo, wait until no mail is queued, back up and restore signed 0.5.34 on the same store. See src/agent-door/README.md#go-back-to-0534."
+  "agentUpdateInstructions": "Read docs/updating.md#coming-from-an-older-version for every intervening version, including the move and invoice checks in 0.5.34. Stop agent work and desk invoicing, settle waiting requests, finish every move and undo, wait until no mail is queued and back up. Check each cancelled visit with an invoice in Dial and Stripe. The invoice must be void or its payment refunded once. Warn the owner that Dial refunds at Stripe even if the desk already gave the money back another way. On managed mail, Contact the host failed before this version and left no trace, so an empty delivery list does not show that nobody wrote. There is no migration, setting or new grant. Merge, run the checks, deploy and list the tools again. Have booking pages opened before the update reloaded before anyone cancels on them, because an old page sends no terms and is not protected. Ask the owner to send one message from a booking page of their own and to confirm that it arrived. Queued or accepted mail is no proof of arrival. Keep another monitored way for clients to reach the practice. Dial does not read replies to its emails, and on managed mail a reply to a client's message does not reach the client, so answer at the address it names. Never restore an old import after erasing a person. Check that only one service reminds the client of a visit you move in Dial. To go back, stop agent work and desk invoicing on 0.5.36, settle waiting requests, finish every move and undo, wait until no mail is queued, look up or cancel each booking with invoiceLookup, check Stripe, back up and restore signed 0.5.35 on the same store. Restore no backup or old import into it. 0.5.35 loses the cancellation warnings and Contact the host fails there again on managed mail. See src/agent-door/README.md#go-back-to-0535."
 }

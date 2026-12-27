@@ -1,7 +1,7 @@
 {
   "id": "dial",
   "name": "Dial",
-  "version": "0.5.35",
+  "version": "0.5.36",
   "maturity": "runtime-spine-public-port",
   "category": "scheduling",
   "spine": {

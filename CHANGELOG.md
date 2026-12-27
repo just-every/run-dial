@@ -1,5 +1,50 @@
 # Changelog
 
+## 0.5.36 — 2026-12-27
+
+A practice that moves its calendars to Dial can now hear from clients on managed mail, and clients read what a cancellation gives back before they confirm it.
+
+**Writing to the host**
+
+- **Contact the host works on managed mail.** Before, it answered 503 and kept nothing. Now Dial queues one email to the owner and, when a colleague has the visit and an address in Dial, one to that colleague. A retry or a double press sends no second one.
+- **At any time.** The client can write from the booking page for as long as its link works: also when no time fits, when the times cannot be read, after a cancellation and once the visit has begun. On a return visit the page says when they last wrote, or that the message may not have arrived.
+- **Writing there and replying to an email are two different things.** Dial never reads replies. Emails with the booking link now tell the client to write from the booking page.
+- **Answer the client directly.** On managed mail, a reply to the message you receive does not reach them. Write to the address it names, or phone.
+- **Keep a second way to reach you** that somebody checks, such as a phone number or a mailbox, and put it where clients see it. Send one message from a booking page of your own and see that it arrives. “Queued” and “You wrote to the host” do not prove that it reached your inbox.
+
+**Cancelling**
+
+- Before a client cancels, the page says whether the visit goes back to their package, membership, gift certificate or coupon. Afterwards the page and the cancellation email say whether it did.
+- **If the free window closes while the page is open, nothing is cancelled.** Dial shows the new terms for the credit or the card refund, and the client decides again.
+- **A page opened before the update does not have this protection.** Reload it before cancelling.
+
+**Moving calendars in**
+
+- The request to move a book in lists the service and time of up to ten coming visits that Dial will not hold, and how many there are. It also says that visits arrive in steps after your yes. Your agent can tell you whose they are.
+- The guide says how several people from one old account move in with one yes, and what Acuity does not hand over: weekly hours and what the desk wrote in notes.
+- Looking at a second old account too early now gives the true reason: the move before it is not finished.
+- **Moving a moved-in visit in Dial starts Dial's emails and reminders for it.** The page says so first, so that the client does not get reminders from both services.
+- To go back, the guide now says what to save, how to give coupons back to the old packages, and to undo the moves last.
+
+**Smaller things**
+
+- The booking page shows where the visit takes place. The front page of several people carries the business name from the payment settings.
+- A code that does not fit says that it belongs to one appointment type with one person. The coupon form says that you pass the code on yourself, and the invoice form that no reminder follows.
+- The overview shows who is signed in.
+
+**Before updating**, settle waiting requests, let queued mail go out, finish every move and undo, and back up. Keep the [0.5.34 move and payment checks](#0534--2026-12-27). There is no migration, setting or new permission.
+
+Still to watch:
+
+- **Never restore an old import after you erased a person.** The saved file can still name them.
+- Check each cancelled visit that had an invoice in Stripe. If you gave the money back in another way, Dial still refunds it at Stripe. If a client cancels a visit that you booked yourself, Dial may not refund an invoice they already paid. Look in Stripe, then refund it by hand if it is due.
+- The first reminder can come after a 24-hour limit for free cancellation has passed.
+- A booking that still waits for your approval has no way to write to the host.
+
+Tried on the built local Worker with an invented practice and stand-ins for the managed mail service and Stripe. The stand-in accepted the messages. No real email was sent, so delivery to an inbox is not promised. No hosted installation or real Acuity or Stripe account was used.
+
+To undo, [restore signed 0.5.35 on the same store](src/agent-door/README.md#go-back-to-0535).
+
 ## 0.5.35 — 2026-12-27
 
 **Save a second event type with the same name.** Dial suggests an address from the name. If that address is taken, stay on the form. Dial keeps your edits, opens **More options** and puts the cursor in **Slug**. Change just that part of the address, for example from `consultation` to `consultation-evening`, and press **Save changes**. You get a second draft. The first event type stays as it was.
