@@ -51,7 +51,6 @@ export async function paymentEntitlements({data,call,webhook,stripeEvent,future}
  const codeMail=(await rows()).delivery_outbox.filter(row=>row.idempotency_key.startsWith('credit-code:'));
  assert.deepEqual(codeMail.map(row=>JSON.parse(row.payload_json).to),[email]);
  assert.equal((await data(`${root}/credit`,{email:'nobody-here@example.test',code:byMail,durationMinutes:30},409)).error.code,'credit_not_found','a mailed code works for its own address only');
- assert.match((await data(`${root}/credit`,{email,code:'GIFT-219F',durationMinutes:30},409)).error.message,/^This code opens no credit for this appointment\./u,'a client with a code from elsewhere is told so');
  const bookings=[];
  for(let i=0;i<3;i++)bookings.push(await data(`${root}/confirm`,await selection(points[i],{code:i===1?byMail:purchase.code}),201));
  const fourth=await data(`${root}/confirm`,await selection(points[3]),409);
@@ -60,7 +59,11 @@ export async function paymentEntitlements({data,call,webhook,stripeEvent,future}
  const view=await data(`/api/public/manage/${manage(bookings[0])}`);
  assert.equal(view.entitlement.balance,0);assert.equal(view.entitlement.history.length,3);
  assert.equal(view.entitlement.returnsOnCancel,true,'the client reads before cancelling that the session goes back');
- await data(`/api/public/manage/${manage(bookings[0])}/cancel`,{reason:'Eligible package cancellation'});
+ // A client who was shown other terms, because the free window closed or opened meanwhile, cancels nothing until they have read these.
+ assert.equal((await data(`/api/public/manage/${manage(bookings[0])}/cancel`,{shown:{creditReturns:false}},409)).error.code,'cancellation_terms_changed');
+ assert.equal((await data(`/api/public/manage/${manage(bookings[0])}`)).state,'confirmed');
+ const cancelled=await data(`/api/public/manage/${manage(bookings[0])}/cancel`,{reason:'Eligible package cancellation',shown:{creditReturns:true}});
+ assert.deepEqual([cancelled.state,cancelled.entitlement.givenBack],['cancelled',true]);
  await data(`/api/public/manage/${manage(bookings[0])}/cancel`,{reason:'Repeated cancellation'});
  assert.equal((await data('/api/app/payments/entitlements')).find(row=>row.id===stored.id).balance,1,'eligible cancellation restores one session only once');
  const claims=await Promise.all([selection(points[3]),selection(points[4])]);

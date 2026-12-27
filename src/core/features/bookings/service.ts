@@ -47,6 +47,11 @@ import { paymentSummary, selectionPayment, type PaymentMailLines } from "./money
 
 const nonceLifetimeMs = 30 * 60 * 1000;
 const manageTokenLifetimeMs = 90 * 24 * 60 * 60 * 1000;
+export type ShownTerms = { creditReturns?: boolean; money?: { outcome: "refund" | "late_fee" | "none"; amountCents: number } };
+const sameTerms = (shown: ShownTerms, { entitlement, payment }: BookingConfirmation) => {
+  const nothing = { outcome: "none", amountCents: 0 }, before = shown.money ?? nothing, now = payment?.cancellation ?? nothing;
+  return (shown.creditReturns ?? false) === (entitlement?.returnsOnCancel ?? false) && before.outcome === now.outcome && before.amountCents === now.amountCents;
+};
 /** Money statements of a cancellation commit only with the cancellation that won at `now`. */
 const cancelledAt = (bookingId: string, now: string) => ({ sql: "EXISTS (SELECT 1 FROM bookings WHERE id = ? AND state = 'cancelled' AND cancelled_at = ?)", params: [bookingId, now] });
 
@@ -702,7 +707,9 @@ export class BookingsService {
   }
 
   /** `tool` is the credential that acts through the public API. The invitee's terms still decide the money (API-003). */
-  async cancelByManageToken(token: string, reason?: string, tool?: BookingTool) {
+  /** `shown` is what the client read about their money and credit before confirming. A cancellation that would do
+   * something else, because the free window closed meanwhile, changes nothing and says so. */
+  async cancelByManageToken(token: string, reason?: string, tool?: BookingTool, shown?: ShownTerms) {
     const result = await this.repository.findManageToken(await hashToken(token, this.runtime.SESSION_SECRET), nowIso());
     if (!result) return { kind: "not_found" as const };
     if (result.status !== "active") return { kind: "expired" as const };
@@ -714,6 +721,8 @@ export class BookingsService {
     // the cancellation that wins; a repeated cancel finds the booking cancelled and moves no more money.
     const now = nowIso();
     const plan = result.booking.state === "cancelled" ? undefined : await this.payments?.money.inviteeCancellationPlan(result.booking.id, result.booking.occurrence.startAt, now, cancelledAt(result.booking.id, now));
+    // Read after `now` was fixed: what still holds here holds for the cancellation too.
+    if (shown && result.booking.state !== "cancelled" && !sameTerms(shown, await this.toConfirmation(result.booking, profile, token))) return { kind: "terms_changed" as const };
     const manageUrl = await this.repository.storedManageUrl(result.booking.id) ? undefined : new URL(`/manage/${token}`, this.runtime.APP_URL).toString();
     const emails = await this.changeEmails(profile, result.booking, "booking_cancelled", reason, { ...changedBy(profile, tool), manageUrl, outcome: plan?.outcome });
     const booking = await this.repository.cancel(result.booking, tool ? { type: "system", id: toolActorId(tool), inviteeTerms: true } : { type: "invitee" }, reason?.trim() || undefined, now, tool ? emails : askedByInvitee(emails, now), plan?.statements);

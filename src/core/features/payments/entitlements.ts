@@ -15,7 +15,7 @@ import { isMailedCode, mailCreditCode } from "./credit-code";
 import { catalogWithSales, changeProduct, removeProduct, type ProductChange } from "./product-catalog";
 export { couponInput };
 import { receiveReturn, returnedMoney } from "./entitlement-returns";
-import { creditReturnsNow, entitlementSummary, reservedCredit, type Entitlement } from "./entitlement-repository";
+import { creditFate, creditReturnsNow, entitlementSummary, reservedCredit, type Entitlement } from "./entitlement-repository";
 import { personName } from "../../shared/one-line";
 export const productInput = z.object({kind:z.enum(["package","membership","gift"]),name:personName(120),sessions:z.number().int().min(1).max(1000),amountCents:z.number().int().min(50).max(99_999_999),validityDays:z.number().int().min(1).max(3660),currency:statedCurrency}).strict();
 type Product = {id:string;currency:Currency;event_type_id:string;kind:Entitlement["kind"];name:string;sessions:number;amount_cents:number;validity_days:number};
@@ -90,7 +90,8 @@ export class Entitlements {
  async redeemed(bookingIds:string[]) {return new Set((await this.db.prepare("SELECT booking_id AS id FROM payment_redemptions WHERE restored_at IS NULL AND booking_id IN (SELECT value FROM json_each(?))").bind(JSON.stringify(bookingIds)).all<{id:string}>()).results.map(row=>row.id));}
  /** What a credit paid of this booking's price. One package or membership unit covers a visit of any length. */
  async redemption(bookingId:string) {const row=await this.db.prepare("SELECT r.discount_cents AS discountCents,e.currency,e.kind<>'gift' AND e.is_coupon=0 AS anyLength FROM payment_redemptions r JOIN payment_entitlements e ON e.id=r.entitlement_id WHERE r.booking_id=?").bind(bookingId).first<{discountCents:number;currency:Currency;anyLength:number}>();return row?{discountCents:row.discountCents,currency:row.currency,coversAnyLength:row.anyLength===1}:undefined;}
- async forBooking(bookingId:string) {const row=await this.db.prepare(`SELECT e.*,p.name,e.balance-${reservedCredit} AS available_balance FROM payment_entitlements e JOIN payment_products p ON p.id=e.product_id JOIN payment_redemptions r ON r.entitlement_id=e.id WHERE r.booking_id=?`).bind("",bookingId).first<Entitlement>();return row?{...entitlementSummary(row),returnsOnCancel:await creditReturnsNow(this.db,bookingId,(await this.clock()).toISOString()),history:await this.history(row.id)}:undefined;}
+ async forBooking(bookingId:string) {const row=await this.db.prepare(`SELECT e.*,p.name,e.balance-${reservedCredit} AS available_balance FROM payment_entitlements e JOIN payment_products p ON p.id=e.product_id JOIN payment_redemptions r ON r.entitlement_id=e.id WHERE r.booking_id=?`).bind("",bookingId).first<Entitlement>();return row?{...entitlementSummary(row),returnsOnCancel:await creditReturnsNow(this.db,bookingId,(await this.clock()).toISOString()),givenBack:(await this.fate(bookingId))?.returned===true,history:await this.history(row.id)}:undefined;}
+ fate(bookingId:string) {return creditFate(this.db,bookingId);}
  private async history(id:string) {return (await this.db.prepare("SELECT booking_id AS bookingId,units,discount_cents AS discountCents,restored_at AS restoredAt,created_at AS createdAt FROM payment_redemptions WHERE entitlement_id=? ORDER BY created_at,id").bind(id).all()).results;}
  async erasePurchases(email:string,record:(account:string,session:string)=>Promise<void>,customer:(account:string,id:string)=>Promise<void>) {
   const rows=(await this.db.prepare("SELECT * FROM payment_entitlements WHERE purchaser_email_folded=? ORDER BY id").bind(foldEmail(email)).all<Entitlement>()).results;

@@ -17,6 +17,7 @@ import { bookingCancellationMail, type BookingCancellationTemplate } from "./boo
 import { cancellationMoney } from "../bookings";
 import type { BookingMoney } from "../payments";
 import { spanishConfirmation } from "../locales";
+import type { CreditKind } from "../../shared/credit-words";
 import { escapeHtml, inviteeCalendarUrl, renderBrandedMail, validateMailUrl, whereToWrite, type BrandedMailInput } from "./branded-layout";
 import { hashToken } from "../../platform/auth/tokens";
 import { isMessageRefusal } from "../../shared/mail-refusals";
@@ -45,6 +46,7 @@ export class ProviderDeliveryService {
     private readonly mailBrand?: MailBrandReader,
     private readonly letterStops?: LetterStops,
     private readonly bookingMoney?: (bookingId: string) => Promise<BookingMoney | undefined>,
+    private readonly bookingCredit?: (bookingId: string) => Promise<{ kind: CreditKind; returned: boolean } | undefined>,
   ) {}
 
   async processDue(limit = 25, now = new Date()) {
@@ -232,12 +234,13 @@ export class ProviderDeliveryService {
       if (!template || (payload.recipientRole !== "invitee" && payload.recipientRole !== "operator")) throw new ProviderFailure("invalid_delivery_payload", false);
       const snapshot = await this.repository.cancellationMailSnapshot(record);
       if (!snapshot || !record.bookingId) throw new ProviderFailure("invalid_delivery_payload", false);
-      const money = await this.bookingMoney?.(record.bookingId);
+      const [money, credit] = await Promise.all([this.bookingMoney?.(record.bookingId), this.bookingCredit?.(record.bookingId)]);
       payload = {
         ...payload,
         ...bookingCancellationMail({
           ...snapshot,
           payment: template.payment ?? (money && cancellationMoney(money, template.outcome)),
+          credit,
           hostName: template.hostName,
           calendarState: snapshot.calendarState,
           actor: template.actor,

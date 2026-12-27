@@ -23,6 +23,11 @@ const period="(e.kind<>'membership' OR r.created_at>=e.period_start)";
 export async function creditReturnsNow(db:D1Database,bookingId:string,now:string) {
  return Boolean(await db.prepare(`SELECT 1 FROM payment_redemptions r JOIN payment_entitlements e ON e.id=r.entitlement_id JOIN bookings b ON b.id=r.booking_id JOIN booking_occurrences o ON o.id=b.current_occurrence_id WHERE r.booking_id=? AND r.restored_at IS NULL AND ${period} AND ${insideWindow}`).bind(bookingId,now).first());
 }
+/** Which kind of credit paid for a booking, and whether a cancellation has given it back. */
+export async function creditFate(db:D1Database,bookingId:string) {
+ const row=await db.prepare("SELECT e.kind,e.is_coupon AS coupon,r.restored_at IS NOT NULL AS returned FROM payment_redemptions r JOIN payment_entitlements e ON e.id=r.entitlement_id WHERE r.booking_id=?").bind(bookingId).first<{kind:Entitlement["kind"];coupon:number;returned:number}>();
+ return row?{kind:row.coupon?"coupon" as const:row.kind,returned:row.returned===1}:undefined;
+}
 /** Only a winning eligible cancellation credits an un-restored redemption. Renewals never regain an old period's unit.
  * A client's own move does not reopen a free window that had closed. */
 export function restoreEntitlementStatements(db:D1Database,bookingId:string,now:string,host:boolean) {

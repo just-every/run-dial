@@ -21,4 +21,4 @@ export { creditRefusal, creditSales, entitlementGuard, redeemStatements, restore
 
 export { AppointmentProducts } from "./ui/appointment-products";
 export { BookingCredit, type AppliedCredit } from "./ui/booking-credit";
-export { EntitlementSummary } from "./ui/entitlement-summary";
+export { EntitlementSummary, type AppointmentCredit } from "./ui/entitlement-summary";

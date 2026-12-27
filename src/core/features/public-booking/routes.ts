@@ -31,7 +31,9 @@ const confirmationSchema = selectionSchema.extend({ clickIds: clickIdsSchema.opt
   shownPriceCents:z.number().int().min(0).max(99_999_999).optional(), shownPaymentCents:z.number().int().min(0).max(99_999_999).optional(), shownCurrency: z.string().max(3).optional(), billingAddress: billingAddressSchema.optional(), shownTaxCents: z.number().int().min(0).max(99_999_999).optional() });
 const taxQuoteSchema = z.object({ link: z.string().max(200).optional(), nonce: z.string().min(1).max(200), startAt: z.string().max(40), inviteeTimezone: z.string().max(80), billingAddress: billingAddressSchema }).strict();
 const manageRescheduleSchema = selectionSchema.extend({ nonce: z.string().max(200).optional(), reason: changeReason() });
-const cancelSchema = z.object({ reason: changeReason() });
+const cancelSchema = z.object({ reason: changeReason(),
+  // What the page said cancelling does to the client's credit and money.
+  shown: z.object({ creditReturns: z.boolean().optional(), money: z.object({ outcome: z.enum(["refund", "late_fee", "none"]), amountCents: z.number().int().min(0) }).strict().optional() }).strict().optional() });
 
 export const availabilityResponseSchema = z.object({
   state: z.literal("temporarily_unavailable"),
@@ -123,8 +125,9 @@ export const publicBookingRoutes = new Hono<AppEnvironment>()
     return rescheduleResult(context, result);
   })
   .post("/api/public/manage/:token/cancel", validate("param", recoverySchema), validate("json", cancelSchema), async (context) => {
-    const result = await context.get("services").bookings.cancelByManageToken(context.req.valid("param").token, context.req.valid("json").reason);
+    const result = await context.get("services").bookings.cancelByManageToken(context.req.valid("param").token, context.req.valid("json").reason, undefined, context.req.valid("json").shown);
     if (result.kind === "cancelled") return context.json(result.booking);
+    if (result.kind === "terms_changed") return apiError(context, 409, "cancellation_terms_changed", "Nothing was cancelled. What you get back has changed since you opened this page. Read it again below, then decide.");
     if (result.kind === "expired") return apiError(context, 410, "manage_token_expired", "This management link has expired. Start a new booking or contact the host.");
     if (result.kind === "policy_blocked") return apiError(context, 409, "reason" in result && typeof result.reason === "string" ? result.reason : "cancellation_window_closed", "This booking can no longer be cancelled online.");
     return apiError(context, 404, "manage_token_not_found", "This management link is not valid.");

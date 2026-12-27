@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { AppointmentCredit } from "../../payments/ui/entitlement-summary";
+import type { AppointmentCredit } from "../../payments";
 import { cancelPrompt, creditPrompt } from "./pay-step";
 import type { PaymentSummaryView } from "./types";
 

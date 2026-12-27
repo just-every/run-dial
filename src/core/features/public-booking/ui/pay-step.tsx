@@ -1,5 +1,6 @@
 import { moneyIn } from "../../../shared/currency";
-import { creditLabel, type AppointmentCredit } from "../../payments/ui/entitlement-summary";
+import { creditLabel, creditOutcome } from "../../../shared/credit-words";
+import type { AppointmentCredit } from "../../payments";
 import { format } from "./flow-shell";
 import type { PaymentSummaryView, SelectionPayment } from "./types";
 
@@ -49,6 +50,11 @@ export function cancelPrompt(payment?: PaymentSummaryView) {
   if (outcome?.outcome === "late_fee") return `Cancel this booking? This cannot be undone. The free cancellation window has passed, so the ${shown(outcome.amountCents)} late-cancellation fee is charged to your saved card.`;
   if (payment && payment.paidCents > 0) return "Cancel this booking? This cannot be undone. Under this booking's policy Dial issues no automatic refund; the host can still refund you.";
   return "Cancel this booking? This cannot be undone.";
+}
+
+/** What a finished cancellation did to it. */
+export function creditResult(credit?: AppointmentCredit) {
+  return credit?.givenBack === undefined ? undefined : creditOutcome(credit.kind, credit.givenBack);
 }
 
 /** What cancelling now does to the package, membership, gift certificate or coupon that paid for the visit. */
