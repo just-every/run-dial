@@ -52,7 +52,9 @@ export const internal = {
   booking_search_casefold: 'Normative Unicode folding data installed by the destination migration; contains no owner data',
   _rer_deploy_migrations: 'Installer-only migration claims and hashes; retain destination history instead of archiving it',
   d1_migrations: 'Installer migration ledger',
-  rer_first_run: 'Which company first content this installation applied (rer setup); the destination keeps its own marker', sqlite_sequence: 'SQLite sequence bookkeeping',
+  rer_first_run: 'Which company first content this installation applied (rer setup); the destination keeps its own marker',
+  rer_first_run_rows: 'Fingerprints of rows written by setup belong to this installation. The rows themselves travel in their product tables.',
+  sqlite_sequence: 'SQLite sequence bookkeeping',
   rer_migrations: 'Run Edit Run Platform migration ledger (names and file hashes); validated against the schema proof and kept on the destination instead of archiving it',
   sqlite_stat1: 'SQLite query planner statistics', sqlite_stat4: 'SQLite query planner samples',
 };

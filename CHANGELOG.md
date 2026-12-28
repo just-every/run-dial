@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.5.37 — 2026-12-28
+
+**Back up after company setup.** Dial can now export your profile, services and hours before your first booking and include appointments as you take them. Setup keeps a record of which rows it wrote. That record stays with the installation. An unknown application table still stops export and restore.
+
+**Before updating**, pause new work, including agent work and desk invoicing. Settle waiting requests, finish moves and undos, wait for queued mail and follow the [invoice and refund checks](#0534--2026-12-27). Stop dev or preview. Follow [Updating](docs/updating.md) and use a fresh filename for each backup.
+
+**If local export on 0.5.36 stopped with `archive-unclassified-schema` after company setup, you have no backup from that attempt.** Keep the stopped original intact. Make a private copy including the full current local store, files, settings and source. On the copy, use signed 0.5.37 with its source lock, preserving your changes. Without resetting or repeating setup, run `rer export --output exports/dial-before-update.rer`. Verify the archive, including your hours, services and the latest booking with its time and answers. Keep it privately. If you cannot verify it, stop before updating. Never delete an unfamiliar table to get past a refusal.
+
+There is no migration or change to the rer version. The backup check used a fictional business locally. It does not establish hosted behaviour or email delivery. Keep a second way for clients to reach you that someone checks. Queued mail does not prove arrival. Dial does not read replies to booking emails. Check replies separately and answer clients directly at the address in their message.
+
+**To return to 0.5.36**, pause and settle work as above while still on 0.5.37. Look up or cancel bookings with unconfirmed invoices. Check pending and voiding invoices, cancelled visits and refunds in Stripe. Secure a new, verified 0.5.37 backup first. Switch only the code to signed 0.5.36 with its own `sources.lock.json` on the same current store. Stay paused. The backup refusal returns on affected installations. Keep all later records. Never restore an older backup or import over them, or replay a booking, message or payment to find out whether it worked.
+
 ## 0.5.36 — 2026-12-27
 
 A practice that moves its calendars to Dial can now hear from clients on managed mail, and clients read what a cancellation gives back before they confirm it.
