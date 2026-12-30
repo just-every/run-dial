@@ -41,34 +41,53 @@ book available time, manage a booking through its private link, or ask the host
 for another window. Operators manage event types, availability, bookings,
 requests, and calendar connections.
 
-Public source: [just-every/run-dial](https://github.com/just-every/run-dial), release 0.2.0.
-Licensed under the [MIT License](LICENSE).
+[Source code](https://github.com/just-every/run-dial) · [Releases](https://github.com/just-every/run-dial/releases) · [MIT License](LICENSE)
 
 ## Run it on your computer
 
-One line installs the latest `rer`, clones Dial into `run-dial` and starts it. Git is required; rer brings Node and pnpm. Dial pins **rer 0.2.140**:
+You need Git and internet access for the first launch. Choose one of the two
+paths below. Both create a folder called `run-dial`.
+
+### Try the default branch
+
+This command installs the latest `rer`, clones `main` and starts Dial. The
+branch can include changes that haven't been released yet.
 
 ```sh
 curl -fsSL https://runeditrun.com/install.sh | sh -s -- dev just-every/run-dial
 ```
 
-Already have Node 22 or later? `npx -y @runeditrun/rer dev just-every/run-dial` does the same. To start it again later, run the same line from the same folder, or `cd run-dial && rer dev`. The default clone follows
-`main`. To start from the tagged **v0.5.0** release instead, clone it yourself and
-run `rer dev` in the checkout:
+If you already have Node 22 or later, you can use
+`npx -y @runeditrun/rer dev just-every/run-dial` instead. To restart, repeat
+the same command from the same folder or run `cd run-dial && rer dev` if
+`rer` is on your PATH.
+
+### Run a published release
+
+Find the tag marked **Latest** on [Dial’s releases page](https://github.com/just-every/run-dial/releases)
+or choose an older release to reproduce a specific version. For example,
+`v0.5.0` is a historical tag.
+
+If you need `rer`, install it with `curl -fsSL https://runeditrun.com/install.sh | sh`
+and follow any PATH instructions it prints. Replace `TAG` with the exact tag
+you chose, including the leading `v`.
 
 ```sh
-git clone --branch v0.5.0 https://github.com/just-every/run-dial.git run-dial
+git clone --branch TAG https://github.com/just-every/run-dial.git run-dial
 cd run-dial && rer dev
 ```
 
-A tag retains its own dependency pins; the commands and **rer 0.2.140** pin here
-describe current `main`.
+### What happens on first launch
 
-On a fresh checkout, `rer dev` selects Dial's pinned Node **22.20.0** and pnpm
-**10.12.4**, fetching either into its own cache when needed. It installs the
-locked dependencies and creates a local development owner automatically; you do
-not need to select those versions or run `rer install` or `rer setup` first.
-Allow network access for the first launch. After health checks it prints
+The installer or `npx` gets you started. Inside the checkout, `rer` uses the
+exact `@runeditrun/rer` version in that checkout’s [package.json](package.json)
+under `devDependencies`. Each tag keeps its own pins. The same file specifies
+Node in `engines.node` and pnpm in `packageManager`.
+
+On a fresh checkout, `rer dev` fetches the pinned Node and pnpm versions into
+its cache if needed, installs the locked dependencies and creates a local
+development owner. You can skip `rer install` and `rer setup` for this path.
+After health checks it prints
 `RER_READY`, `RER_SIGNED_IN EMAIL` and `RER_OPEN URL`. Open `RER_OPEN` on this
 computer to start signed in at the authenticated `/setup` workspace. The
 automatically created owner is local to this checkout. `RER_OPEN` carries this
