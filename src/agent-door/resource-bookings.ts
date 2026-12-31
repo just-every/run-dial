@@ -1,3 +1,4 @@
+import { deliveryStatusColumns } from "../core/features/delivery";
 import { attributionKeys } from "../core/features/bookings/link-context";
 import type { AppServices } from "../core/app/services";
 import type { BookingDelivery, BookingOccurrence, BookingRecord } from "../core/features/bookings/types";
@@ -11,10 +12,11 @@ import { nativeResource, recordCount, resourceText } from "./resource-definition
 /** Delivery payloads and email bodies carry capabilities, including nested frozen mail. */
 export function safeDelivery(delivery: BookingDelivery) {
   return {
-    id: delivery.id, kind: delivery.kind, occurrenceId: delivery.occurrenceId, state: delivery.confirmationSuppressed ? "suppressed" : delivery.state,
+    id: delivery.id, kind: delivery.kind, occurrenceId: delivery.occurrenceId, state: delivery.state,
+    ...(delivery.suppressionReason ? { suppressionReason: delivery.suppressionReason } : {}),
     recipientRole: delivery.recipientRole ?? null, noticeKind: delivery.noticeKind ?? null,
     attempts: delivery.attempts, ...explainMailFailure(delivery.lastErrorCode),
-    createdAt: delivery.createdAt, succeededAt: delivery.succeededAt,
+    createdAt: delivery.createdAt, succeededAt: delivery.suppressionReason ? null : delivery.succeededAt,
   };
 }
 
@@ -85,8 +87,8 @@ export function bookingResources(services: AppServices) {
     }, record => ({ kind: record.isCurrent ? "current-booking-occurrence" : "historical-booking-occurrence" })),
     nativeResource("deliveries", "Delivery status", async (id, ctx) => {
       const delivery = await ctx.db.prepare(`SELECT id, kind, booking_id AS bookingId, request_id AS requestId,
-        occurrence_id AS occurrenceId, state, attempts, last_error_code AS lastErrorCode,
-        created_at AS createdAt, updated_at AS updatedAt, succeeded_at AS succeededAt FROM delivery_outbox WHERE id=?`)
+        occurrence_id AS occurrenceId, ${deliveryStatusColumns()}, attempts, last_error_code AS lastErrorCode,
+        created_at AS createdAt, updated_at AS updatedAt, succeeded_at AS succeededAt FROM delivery_outbox d WHERE id=?`)
         .bind(id).first<DeliveryRow>();
       if (!delivery) return null;
       return { ...safeDelivery(delivery), bookingId: delivery.bookingId, requestId: delivery.requestId, updatedAt: delivery.updatedAt };

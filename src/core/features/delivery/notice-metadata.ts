@@ -4,6 +4,17 @@ export type NoticeMetadata = {
   noticeKind: "confirmation" | "reschedule" | "cancellation" | "reminder" | null;
 };
 
+/** Suppression is a terminal mail outcome. Keep the reason distinct from a calendar invitation. */
+export function deliveryStatusColumns(alias: "d" | "r" = "d") {
+  const mail = `${alias}.state='succeeded' AND ${alias}.kind IN ('mail_send','reminder')`;
+  const local = `json_extract(${alias}.payload_json,'$.mailSuppressed')=1`;
+  const invitation = `json_extract(${alias}.payload_json,'$.confirmationSuppressed')=1`;
+  return `CASE WHEN ${mail} AND (${local} OR ${invitation}) THEN 'suppressed' ELSE ${alias}.state END
+      AS ${alias === "d" ? "state" : "retryState"},
+    CASE WHEN ${mail} AND ${local} THEN 'This copy sends no email.' END
+      AS ${alias === "d" ? "suppressionReason" : "retrySuppressionReason"}`;
+}
+
 // Both booking history and recovery read the committed command. Guest mail
 // uses the invitee transport role, but must never use its manage-link templates.
 export const noticeColumns = `

@@ -17,6 +17,8 @@ function safeDelivery(delivery: Delivery) {
     occurrenceId: delivery.occurrenceId, createdAt: delivery.createdAt,
     recipientRole: delivery.recipientRole, noticeKind: delivery.noticeKind,
     recipient: delivery.recipient, ...failure, nextAttemptAt: delivery.nextAttemptAt,
+    ...(delivery.suppressionReason ? { suppressionReason: delivery.suppressionReason } : {}),
+    ...(delivery.retrySuppressionReason ? { retrySuppressionReason: delivery.retrySuppressionReason } : {}),
     ...(next && !delivery.retryId ? { next } : {}),
     retryId: delivery.retryId, retryState: delivery.retryState };
 }
@@ -25,7 +27,7 @@ export function deliveryTools(services: AppServices): ToolDefinition[] {
   return [
     nativeTool({
       name: "dial.delivery.list", title: "List safe delivery status", scope: "dial:read", readOnly: true,
-      description: "Read delivery and retry status by booking or erasure ID. Match occurrenceId, recipientRole and noticeKind to distinguish guest confirmations, changes and cancellations. succeeded means that the mail provider accepted the mail, not that it arrived. For a failure, read lastErrorCode, lastErrorReason, explanation and next. An unexplained code stands as the provider gave it. Superseded reminders are excluded.",
+      description: "Read delivery and retry status by booking or erasure ID. Match occurrenceId, recipientRole and noticeKind to distinguish guest confirmations, changes and cancellations. For mail, succeeded normally means provider acceptance. Older records may include unmarked suppression. Neither proves arrival. suppressed means no email was sent. Check suppressionReason and do not retry. For a failure, read lastErrorCode, lastErrorReason, explanation and next. An unexplained code stands as the provider gave it. Superseded reminders are excluded.",
       input: bookingId, outputSchema: objectOutput, classes: ["sensitive"], clauses: ["NOTIFY-005", "CAL-005"],
       classify: () => bookingReadClass(),
       async run({ id }) { return { result: { deliveries: (await services.deliveryRecovery.list(id)).map(safeDelivery) } }; },

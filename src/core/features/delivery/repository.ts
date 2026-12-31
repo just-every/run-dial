@@ -36,7 +36,7 @@ export class DeliveryRepository {
   private readonly db;
   readonly confirmations: ConfirmationDeliveryRepository;
 
-  constructor(private readonly binding: D1Database, readonly mailProvider: "resend" | "sendgrid" | "rer" | "development" | "none" = "resend", private readonly webhookConfigured = false) {
+  constructor(private readonly binding: D1Database, readonly mailProvider: "resend" | "sendgrid" | "rer" | "development" | "none" = "resend", private readonly webhookConfigured = false, private readonly mailSuppressed = false) {
     this.db = createDatabase(binding);
     this.confirmations = new ConfirmationDeliveryRepository(binding);
   }
@@ -97,8 +97,14 @@ export class DeliveryRepository {
 
   async succeeded(record: DeliveryOutboxRecord, providerMessageId?: string | null) {
     const timestamp = nowIso();
+    // A completed booking job stays terminal. Undefined means the sender was never invoked
+    // (e.g. a calendar invitation). Both a local sink and a provider may return a null receipt.
+    const suppressed = record.bookingId !== null && this.mailSuppressed && providerMessageId !== undefined
+      && (record.kind === "mail_send" || record.kind === "reminder");
     await this.binding.batch([
-      this.binding.prepare("UPDATE delivery_outbox SET state = 'succeeded', succeeded_at = ?, last_error_code = NULL, updated_at = ? WHERE id = ? AND state = 'processing' AND attempts = ?").bind(timestamp, timestamp, record.id, record.attempts),
+      this.binding.prepare(`UPDATE delivery_outbox SET state = 'succeeded', succeeded_at = ?, last_error_code = NULL, updated_at = ?,
+        payload_json = CASE WHEN ? THEN json_set(payload_json, '$.mailSuppressed', json('true')) ELSE payload_json END
+        WHERE id = ? AND state = 'processing' AND attempts = ?`).bind(timestamp, timestamp, Number(suppressed), record.id, record.attempts),
       this.binding.prepare("INSERT INTO delivery_attempts (id, outbox_id, attempt_number, outcome, provider_message_id, error_code, attempted_at) SELECT ?, id, ?, 'succeeded', ?, NULL, ? FROM delivery_outbox WHERE id = ? ON CONFLICT(outbox_id, attempt_number) DO NOTHING")
         .bind(createId(), record.attempts, providerMessageId ?? null, timestamp, record.id),
     ]);

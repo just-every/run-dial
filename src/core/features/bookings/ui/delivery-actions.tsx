@@ -5,7 +5,7 @@ import { DeliveryList, type Delivery } from "./delivery-list";
 import { Icon } from "../../../shared/drawing/icons";
 
 type Cleanup = { completedAt: string | null; lastErrorCode: string | null };
-function retryNotice(state: string) { return state === "succeeded" ? "This retry has already completed." : state === "failed" ? "This retry also failed. Review the latest failed delivery below." : "Retry queued. Provider delivery will be checked again."; }
+function retryNotice(state: string) { return state === "suppressed" ? "This retry was not sent." : state === "succeeded" ? "This retry has already completed." : state === "failed" ? "This retry also failed. Review the latest failed delivery below." : "Retry queued. Provider delivery will be checked again."; }
 
 export function useBookingDeliveries({ bookingId, remindersRestSince, onErased }: { bookingId: string; remindersRestSince?: string; onErased: (notice: string, id: string) => void }) {
   const [deliveries, setDeliveries] = useState<Delivery[]>();

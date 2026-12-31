@@ -4,6 +4,7 @@ import { explainMailFailure, neverRetried } from "../../../shared/mail-refusals"
 export type Delivery = {
   id: string; kind: string; state: string; attempts: number;
   lastErrorCode: string | null; retryState: string | null;
+  suppressionReason?: string | null; retrySuppressionReason?: string | null;
   recipient: string | null; subject: string | null;
 };
 
@@ -17,13 +18,13 @@ function deliveryLabel(kind: string) {
   }
 }
 
-function deliveryStatus(delivery: Delivery, state = delivery.state) {
-  switch (state) {
+function deliveryStatus(delivery: Delivery) {
+  switch (delivery.state) {
     case "pending": return delivery.attempts > 0 ? "Retrying" : "Queued";
     case "processing": return "Processing";
     case "succeeded": return ["mail_send", "reminder"].includes(delivery.kind) ? "Sent" : "Completed";
     case "failed": return "Failed";
-    case "suppressed": return "Not sent · calendar invitation";
+    case "suppressed": return `Not sent · ${delivery.suppressionReason ?? "calendar invitation"}`;
     default: throw new Error("Unknown delivery state");
   }
 }
@@ -49,7 +50,7 @@ export function DeliveryList({ deliveries, working, onRetry }: { deliveries: Del
       {delivery.attempts > 0 ? <p className="mt-1 text-muted">Attempts: {delivery.attempts}</p> : null}
       {delivery.lastErrorCode ? <p className="mt-1 text-danger">Last failure: {failureLabel(delivery.lastErrorCode)}</p> : null}
       <Explanation delivery={delivery} />
-      {delivery.retryState ? <p className="mt-2 text-soft">Retry: {deliveryStatus({ ...delivery, attempts: 0 }, delivery.retryState).toLowerCase()}</p> : null}
+      {delivery.retryState ? <p className="mt-2 text-soft">Retry: {deliveryStatus({ ...delivery, attempts: 0, state: delivery.retryState, suppressionReason: delivery.retrySuppressionReason }).toLowerCase()}</p> : null}
       {delivery.state === "failed" && !delivery.retryState ? delivery.lastErrorCode === "mail_outcome_unknown" || delivery.lastErrorCode === "operator_mail_outcome_unknown"
         ? <p className="mt-2 text-soft">Check this delivery with the mail provider before sending again. Its outcome is unknown.</p>
         : neverRetried.includes(delivery.lastErrorCode ?? "") ? null

@@ -41,10 +41,11 @@ export type BookingHistoryEntry = {
 };
 export type BookingDelivery = Partial<NoticeMetadata> & {
   confirmationSuppressed?: boolean;
+  suppressionReason?: string | null;
   id: string;
   kind: "calendar_upsert" | "calendar_cancel" | "mail_send" | "reminder";
   occurrenceId: string | null;
-  state: "pending" | "processing" | "succeeded" | "failed";
+  state: "pending" | "processing" | "succeeded" | "failed" | "suppressed";
   attempts: number;
   lastErrorCode: string | null;
   createdAt: string;
