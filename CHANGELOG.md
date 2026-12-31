@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.5.38 — 2026-12-31
+
+**Keep another monitored way for clients to reach you.** This update does not set up a sender, deploy a secret or prove webhook verification, receipt or delivery. Queued mail does not prove arrival. Dial does not read replies to booking emails. Check replies separately and answer clients directly at their own addresses.
+
+**Standalone Resend settings.** With `MAIL_PROVIDER=resend`, Dial expects `MAIL_FROM`, `MAIL_API_KEY` and `MAIL_WEBHOOK_KEY`. The standalone deployment plan now accepts the last of these as an optional secret under the same name. Keep both keys private. If you omit it on a fresh install, it stays unbound. An existing secret is retained. Provider defaults, the managed plan and app behaviour are unchanged.
+
+**Choose your checkout.** The default command follows `main`, which can include unreleased changes. For a published version, choose the tag marked **Latest** on [Dial’s releases page](https://github.com/just-every/run-dial/releases) or a specific older tag. The guide uses v0.5.0 as a historical example. Read the rer, Node and pnpm pins in that checkout’s `package.json`. Keep the local `RER_OPEN` link private. Dev and demo suppress mail.
+
+**Before updating**, follow [Updating](https://github.com/just-every/run-dial/blob/v0.5.38/docs/updating.md) and each intervening release. Pause writes, agents and desk invoicing. Settle requests, moves and undos. Drain queued mail. Look up or cancel bookings with unconfirmed invoices. Reconcile pending invoices, voids, cancelled visits and refunds at Stripe. Stop dev or preview. Save and verify a fresh private backup, including the latest appointments, services and hours. Preserve settings, files, source and local changes separately. Stop if backup fails. No migration or dependency change.
+
+**Keep restored copies isolated.** Remote restore is unavailable. Use an empty migrated destination. Keep requests, probes and writers off through import and retain the completed import record. With retained company setup, even a readiness probe can start the Worker, recreate deleted services under new published IDs or publish drafts. Before reopening, privately check the actual Worker through restart against the archive for IDs, deletions, draft visibility, old links and availability. Reconcile any previously changed copy separately.
+
+**To return to signed 0.5.37**, repeat the pause, reconciliation and verified backup on 0.5.38. Switch only the source to [0.5.37](https://github.com/just-every/run-dial/releases/tag/v0.5.37) with its own `sources.lock.json` on the same current store and settings. Stay paused. The old standalone plan omits the input. A source rollback cannot remove a bound secret. Removal needs separate authorization. Ignore the old guide’s stale release and rer numbers and use that checkout’s pins. Keep all later records. Never restore an older backup over them or replay a booking, message or payment to discover its outcome.
+
 ## 0.5.37 — 2026-12-28
 
 **Back up after company setup.** Dial can now export your profile, services and hours before your first booking and include appointments as you take them. Setup keeps a record of which rows it wrote. That record stays with the installation. An unknown application table still stops export and restore.

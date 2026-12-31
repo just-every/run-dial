@@ -1,9 +1,9 @@
 {
-  "version": "0.5.37",
-  "previousVersion": "0.5.36",
+  "version": "0.5.38",
+  "previousVersion": "0.5.37",
   "rer": "0.2.278",
-  "date": "2026-12-28",
-  "publicReleaseNotes": "You can back up Dial after setting up a company, even before your first booking. The backup keeps your profile, services, hours and appointments. If an earlier export stopped with archive-unclassified-schema, it gave you no backup. Keep the original installation intact and follow the 0.5.37 changelog before updating.",
+  "date": "2026-12-31",
+  "publicReleaseNotes": "Keep a monitored alternative for clients. No sender, deployed binding, webhook verification or delivery is established. The standalone plan now accepts the private MAIL_WEBHOOK_KEY for Resend. Omission leaves it unbound on a fresh install. The guide distinguishes main from the Latest release and explains where to find each checkout’s pins. Keep restored copies isolated until you check deletions and drafts.",
   "screenshots": [
     {
       "path": ".github/assets/screenshots/bookings-1600.webp",
@@ -13,11 +13,9 @@
       "height": 1000
     }
   ],
-  "contractChanges": {
-    "DATA-001": "Dial recognises rer_first_run_rows as a local record of what setup wrote. The records themselves travel in their usual tables. Unknown application tables still stop export and restore."
-  },
+  "contractChanges": {},
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Read the 0.5.37 changelog and docs/updating.md for every intervening version. Pause writes, agent work and desk invoicing. Settle waiting requests, finish moves and undos, drain mail and reconcile outstanding invoices and refunds. Stop dev or preview and back up under a new name. If 0.5.36 refuses the local export after company setup, keep the stopped original intact. Use the 0.5.37 exporter on a private copy as described in the changelog. Verify the archive including the latest booking, its time and answers, services and hours before continuing. Stop on any failure. No migration or pin change. Preserve customisations and check the merged source. Keep a monitored contact alternative. Queued mail does not prove delivery. Dial does not read email replies. Check reply delivery separately and answer clients directly at their own addresses. To go back, pause again on 0.5.37, settle all work as above, check invoice and refund outcomes at Stripe and secure a verified current 0.5.37 backup. Switch only the code to signed 0.5.36 with its own sources.lock.json on the same current store. Stay paused. The export refusal returns on affected installations. Never restore an earlier backup or import over current data or replay work with an uncertain outcome."
+  "agentUpdateInstructions": "Read the 0.5.38 changelog and docs/updating.md first. Before updating, follow Updating and each intervening release. Pause writes, agents and desk invoicing. Settle requests, moves and undos. Drain queued mail. Look up or cancel bookings with unconfirmed invoices. Reconcile pending invoices, voids, cancelled visits and refunds at Stripe. Stop dev or preview. Save and verify a fresh private backup, including the latest appointments, services and hours. Preserve settings, files, source and local changes separately. Stop if backup fails. No migration or dependency change. Keep restored copies isolated. Remote restore is unavailable. Use an empty migrated destination. Keep requests, probes and writers off through import and retain the completed import record. With retained company setup, even a readiness probe can start the Worker, recreate deleted services under new published IDs or publish drafts. Before reopening, privately check the actual Worker through restart against the archive for IDs, deletions, draft visibility, old links and availability. Reconcile any previously changed copy separately. To return to signed 0.5.37, repeat the pause, reconciliation and verified backup on 0.5.38. Switch only the source to 0.5.37 with its own sources.lock.json on the same current store and settings. Stay paused. The old standalone plan omits the input. A source rollback cannot remove a bound secret. Removal needs separate authorization. Ignore the old guide’s stale release and rer numbers and use that checkout’s pins. Keep all later records. Never restore an older backup over them or replay a booking, message or payment to discover its outcome."
 }
