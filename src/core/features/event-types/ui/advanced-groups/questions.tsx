@@ -11,5 +11,11 @@ export function Questions({ details }: { details: EventDetailsSave }) {
     if (redirect) details.type("postBookingRedirect", { ...redirect, fields: redirect.fields.filter(field => !field.startsWith("answer.") || questions.some(question => question.key === field.slice(7) && !question.private)) });
     if (choice) details.choose("questions", questions); else details.type("questions", questions);
   }
-  return <div onBlur={entry => { details.leave(entry.currentTarget.contains(entry.relatedTarget) ? undefined : "questions"); } } className="grid gap-3"><QuestionsEditor compact onLeave={() => details.leave("questions")} savedState={details.state("questions")} activeQuestion={activeQuestion} questions={details.values.questions} onChange={questions => update(questions, false)} onChoose={questions => update(questions, true)} />{details.validation("questions") ? <p className="autosave-failed" role="alert" tabIndex={-1} data-autosave-attention>{details.validation("questions")}</p> : <SaveFailed id="questions-save-failed" state={details.state("questions")} what="the questions" onRetry={details.retry} />}</div>;
+  const problem = details.validation("questions");
+  const blank = details.values.questions.findIndex(question => !question.label.trim());
+  const labelProblem = problem && blank >= 0 ? { index: blank, message: problem } : undefined;
+  return <div onBlur={entry => { details.leave(entry.currentTarget.contains(entry.relatedTarget) ? undefined : "questions"); }} className="grid gap-3">
+    <QuestionsEditor compact labelProblem={labelProblem} onLeave={() => details.leave("questions")} savedState={details.state("questions")} activeQuestion={activeQuestion} questions={details.values.questions} onChange={questions => update(questions, false)} onChoose={questions => update(questions, true)} />
+    {!labelProblem && <SaveFailed id="questions-save-failed" state={details.state("questions")} problem={problem} what="the questions" onRetry={details.retry} />}
+  </div>;
 }
