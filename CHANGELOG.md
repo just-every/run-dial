@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.5.39 — 2026-12-31
+
+We’re releasing this fix now because one local booking showed “Email Sent” twice even though Dial never called a mail provider.
+
+**Both attempts now show “Not sent · This copy sends no email.”** Dial marks newly suppressed booking emails and reminders as `suppressed` in booking and delivery records and in agent tools. You can’t retry those attempts. Older successes without that marker remain ambiguous.
+
+**Keep another way for clients to reach you that someone checks.** This update sets up no sender. Neither a queued message nor a provider’s acceptance proves arrival. Dial does not monitor replies to booking emails. Check replies separately and answer clients at their own addresses.
+
+**Editing booking questions with a keyboard.** If a blank question prevents you from closing Advanced settings, the warning now appears above the first blank question. The field stays in view as you tab back to it.
+
+**Before updating**, follow [Updating](https://github.com/just-every/run-dial/blob/v0.5.39/docs/updating.md) and each intervening release. Pause writes, agents and desk invoicing. Settle requests, moves and undos. Drain queued mail. Look up or cancel bookings with unconfirmed invoices. Reconcile pending invoices, voids, cancelled visits and refunds at Stripe. Stop dev or preview. Save and verify a fresh private backup, including the latest appointments, services and hours. Preserve settings, files, source and local changes separately. Stop if backup fails. No migration or dependency change.
+
+**Keep restored copies isolated.** Remote restore is unavailable. Use an empty migrated destination. Keep requests, probes and writers off through import and retain the completed import record. With retained company setup, even a readiness probe can start the Worker, recreate deleted services under new published IDs or publish drafts. Before reopening, privately check the actual Worker through restart against the archive for IDs, deletions, draft visibility, old links and availability. Reconcile any previously changed copy separately.
+
+**To return to signed 0.5.38**, repeat the pause, reconciliation and verified backup on 0.5.39. Switch only the source to [0.5.38](https://github.com/just-every/run-dial/releases/tag/v0.5.38) with its own `sources.lock.json` on the same current store and settings. Stay paused. The false “Email Sent” label and the keyboard focus problem return. Preserve existing bindings. Changing source cannot remove a bound secret. Removal needs separate authorization. Keep all later records. Never restore an older backup over them, repeat setup or replay a booking, message or payment to discover its outcome.
+
 ## 0.5.38 — 2026-12-31
 
 **Keep another monitored way for clients to reach you.** This update does not set up a sender, deploy a secret or prove webhook verification, receipt or delivery. Queued mail does not prove arrival. Dial does not read replies to booking emails. Check replies separately and answer clients directly at their own addresses.

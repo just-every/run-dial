@@ -1,9 +1,9 @@
 {
-  "version": "0.5.38",
-  "previousVersion": "0.5.37",
+  "version": "0.5.39",
+  "previousVersion": "0.5.38",
   "rer": "0.2.278",
   "date": "2026-12-31",
-  "publicReleaseNotes": "Keep a monitored alternative for clients. No sender, deployed binding, webhook verification or delivery is established. The standalone plan now accepts the private MAIL_WEBHOOK_KEY for Resend. Omission leaves it unbound on a fresh install. The guide distinguishes main from the Latest release and explains where to find each checkout’s pins. Keep restored copies isolated until you check deletions and drafts.",
+  "publicReleaseNotes": "We’re releasing this fix now because one local booking showed “Email Sent” twice even though Dial never called a mail provider. Both suppressed attempts now show “Not sent” with no retry. Older unmarked successes remain ambiguous. A blank booking question stays in view as you tab back to it. Keep another monitored contact route. This update sets up no sender, proves no arrival and does not monitor replies.",
   "screenshots": [
     {
       "path": ".github/assets/screenshots/bookings-1600.webp",
@@ -13,9 +13,13 @@
       "height": 1000
     }
   ],
-  "contractChanges": {},
+  "contractChanges": {
+    "OPER-004": "Newly suppressed booking mail and reminders show “Not sent” with the reason. These attempts cannot be retried. Older unmarked successes remain ambiguous.",
+    "AGENT-001": "Booking and delivery reads report suppressed mail with the reason when this copy sends no email. Treat suppressed as final. Never infer arrival from a successful job.",
+    "EVENT-003": "The validation warning appears above the first blank booking question in Advanced settings so the field stays visible on keyboard return."
+  },
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Read the 0.5.38 changelog and docs/updating.md first. Before updating, follow Updating and each intervening release. Pause writes, agents and desk invoicing. Settle requests, moves and undos. Drain queued mail. Look up or cancel bookings with unconfirmed invoices. Reconcile pending invoices, voids, cancelled visits and refunds at Stripe. Stop dev or preview. Save and verify a fresh private backup, including the latest appointments, services and hours. Preserve settings, files, source and local changes separately. Stop if backup fails. No migration or dependency change. Keep restored copies isolated. Remote restore is unavailable. Use an empty migrated destination. Keep requests, probes and writers off through import and retain the completed import record. With retained company setup, even a readiness probe can start the Worker, recreate deleted services under new published IDs or publish drafts. Before reopening, privately check the actual Worker through restart against the archive for IDs, deletions, draft visibility, old links and availability. Reconcile any previously changed copy separately. To return to signed 0.5.37, repeat the pause, reconciliation and verified backup on 0.5.38. Switch only the source to 0.5.37 with its own sources.lock.json on the same current store and settings. Stay paused. The old standalone plan omits the input. A source rollback cannot remove a bound secret. Removal needs separate authorization. Ignore the old guide’s stale release and rer numbers and use that checkout’s pins. Keep all later records. Never restore an older backup over them or replay a booking, message or payment to discover its outcome."
+  "agentUpdateInstructions": "Read the 0.5.39 changelog and docs/updating.md first. Before updating, follow Updating and each intervening release. Pause writes, agents and desk invoicing. Settle requests, moves and undos. Drain queued mail. Look up or cancel bookings with unconfirmed invoices. Reconcile pending invoices, voids, cancelled visits and refunds at Stripe. Stop dev or preview. Save and verify a fresh private backup, including the latest appointments, services and hours. Preserve settings, files, source and local changes separately. Stop if backup fails. No migration or dependency change. Keep restored copies isolated. Remote restore is unavailable. Use an empty migrated destination. Keep requests, probes and writers off through import and retain the completed import record. With retained company setup, even a readiness probe can start the Worker, recreate deleted services under new published IDs or publish drafts. Before reopening, privately check the actual Worker through restart against the archive for IDs, deletions, draft visibility, old links and availability. Reconcile any previously changed copy separately. To return to signed 0.5.38, repeat the pause, reconciliation and verified backup on 0.5.39. Switch only the source to 0.5.38 with its own sources.lock.json on the same current store and settings. Stay paused. The false “Email Sent” label and the keyboard focus problem return. Preserve existing bindings. Changing source cannot remove a bound secret. Removal needs separate authorization. Keep all later records. Never restore an older backup over them, repeat setup or replay a booking, message or payment to discover its outcome."
 }
